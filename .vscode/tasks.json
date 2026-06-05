@@ -1,0 +1,29 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build 6502",
+      "type": "shell",
+      "command": "make 6502",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build Z80",
+      "type": "shell",
+      "command": "make z80",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Install",
+      "type": "shell",
+      "command": "make install"
+    },
+    {
+      "label": "Clean",
+      "type": "shell",
+      "command": "make clean"
+    }
+  ]
+}

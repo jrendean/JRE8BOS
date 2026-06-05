@@ -1,0 +1,27 @@
+{
+  "configurations": [
+    {
+      "name": "Z80",
+      "includePath": [
+        "${workspaceFolder}/include"
+      ],
+      "defines": [
+        "__Z88DK__"
+      ],
+      "compilerPath": "zcc",
+      "cStandard": "c99"
+    },
+    {
+      "name": "6502",
+      "includePath": [
+        "${workspaceFolder}/include"
+      ],
+      "defines": [
+        "__CC65__"
+      ],
+      "compilerPath": "cl65",
+      "cStandard": "c99"
+    }
+  ],
+  "version": 4
+}

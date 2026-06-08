@@ -4,7 +4,13 @@
 void __fastcall__ terminal_init_asm(void);
 char __fastcall__ terminal_getc_asm(void);
 void __fastcall__ terminal_putc_asm(char c);
+void __fastcall__ lcd_init_asm(void);
+void __fastcall__ lcd_putc_asm(char c);
+void __fastcall__ lcd_clear_asm(void);
 void __fastcall__ capture_registers_asm(void);
+void __fastcall__ led_init_asm(void);
+void __fastcall__ led1_on_asm(void);
+void __fastcall__ led1_off_asm(void);
 
 extern unsigned char mos6502_reg_a;
 extern unsigned char mos6502_reg_x;
@@ -47,7 +53,25 @@ void terminal_putc(char c) {
     terminal_putc_asm(c);
 }
 
-void terminal_dump_registers(void) {
+void lcd_init(void) {
+    lcd_init_asm();
+}
+
+void lcd_putc(char c) {
+    lcd_putc_asm(c);
+}
+
+void lcd_clear(void) {
+    lcd_clear_asm();
+}
+
+void lcd_printstring(const char* s) {
+    while (*s) {
+        lcd_putc(*s++);
+    }
+}
+
+void dump_registers(void) {
     capture_registers_asm();
 
     terminal_puts_raw("\r\n6502 registers\r\n");
@@ -57,6 +81,26 @@ void terminal_dump_registers(void) {
     terminal_dump_byte("P", mos6502_reg_p);
     terminal_dump_byte("SP", mos6502_reg_sp);
     terminal_puts_raw("\r\n");
+}
+
+void platform_led_init(void) {
+    led_init_asm();
+}
+
+unsigned char platform_led_count(void) {
+    return 1;
+}
+
+void platform_led_set(unsigned char led, unsigned char on) {
+    if (led != 1) {
+        return;
+    }
+
+    if (on) {
+        led1_on_asm();
+    } else {
+        led1_off_asm();
+    }
 }
 
 void system_run_program(unsigned int address) {

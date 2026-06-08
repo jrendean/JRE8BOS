@@ -2,17 +2,7 @@ PUBLIC _terminal_init_asm
 PUBLIC _terminal_getc_asm
 PUBLIC _terminal_putc_asm
 
-; port definitions for the 16550 chip
-uart_base       equ     $20
-
-uart_register_0 equ     uart_base + 0
-uart_register_1 equ     uart_base + 1
-uart_register_2 equ     uart_base + 2
-uart_register_3 equ     uart_base + 3
-uart_register_4 equ     uart_base + 4
-uart_register_5 equ     uart_base + 5
-uart_register_6 equ     uart_base + 6
-uart_register_7 equ     uart_base + 7
+INCLUDE "io_z80.inc"
 
 _terminal_init_asm:
 		ld      a, $80           ; Line control register, Set DLAB=1
@@ -48,7 +38,7 @@ _terminal_putc_asm:
 		push    ix
 		call    tx_ready
         out     (uart_register_0), a
-        pop ix
+        pop     ix
 		ret
 
 

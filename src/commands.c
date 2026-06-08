@@ -1,0 +1,422 @@
+#include "commands.h"
+#include "console.h"
+#include "hal.h"
+#include <string.h>
+
+#define INPUT_BUFFER 64
+#define MAX_COMMAND_ARGS 8
+#define HEX_LINE_BUFFER 64
+
+typedef void (*command_handler_t)(int argc, char* argv[]);
+
+typedef struct {
+    const char* name;
+    command_handler_t handler;
+    const char* help;
+} command_entry_t;
+
+static void command_echo(int argc, char* argv[]);
+static void command_help(int argc, char* argv[]);
+static void command_ver(int argc, char* argv[]);
+static void command_dump(int argc, char* argv[]);
+static void command_lcd(int argc, char* argv[]);
+static void command_led(int argc, char* argv[]);
+static void command_loadhex(int argc, char* argv[]);
+static void command_run(int argc, char* argv[]);
+
+static const command_entry_t command_table[] = {
+    { "dump", command_dump, "dump - display CPU registers" },
+    { "echo", command_echo, "echo [args...] - print arguments" },
+    { "help", command_help, "help - list commands" },
+    { "lcd", command_lcd, "lcd <text...> - print text to LCD" },
+    { "led", command_led, "led <all|n> <on|off> - set LEDs" },
+    { "loadhex", command_loadhex, "loadhex - load Intel HEX over serial" },
+    { "run", command_run, "run [addr] - execute loaded code" },
+    { "ver", command_ver, "ver - display system version" },
+};
+
+#define COMMAND_COUNT (sizeof(command_table) / sizeof(command_table[0]))
+
+static unsigned int loaded_entry_address = 0;
+static unsigned char has_loaded_entry = 0;
+
+static int tokenize_command(char* cmd, char* argv[], int max_args) {
+    int argc = 0;
+
+    while (*cmd != '\0' && argc < max_args) {
+        while (*cmd == ' ' || *cmd == '\t') {
+            cmd++;
+        }
+
+        if (*cmd == '\0') {
+            break;
+        }
+
+        argv[argc++] = cmd;
+
+        while (*cmd != '\0' && *cmd != ' ' && *cmd != '\t') {
+            cmd++;
+        }
+
+        if (*cmd != '\0') {
+            *cmd++ = '\0';
+        }
+    }
+
+    return argc;
+}
+
+static int hex_digit_value(char c) {
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    return -1;
+}
+
+static int parse_hex_byte(const char* s, unsigned char* value) {
+    int high = hex_digit_value(s[0]);
+    int low = hex_digit_value(s[1]);
+
+    if (high < 0 || low < 0) {
+        return 0;
+    }
+
+    *value = (unsigned char)((high << 4) | low);
+    return 1;
+}
+
+static int parse_hex_word(const char* s, unsigned int* value) {
+    unsigned char high;
+    unsigned char low;
+
+    if (!parse_hex_byte(s, &high) || !parse_hex_byte(s + 2, &low)) {
+        return 0;
+    }
+
+    *value = ((unsigned int)high << 8) | low;
+    return 1;
+}
+
+static int parse_address_arg(const char* s, unsigned int* value) {
+    unsigned int result = 0;
+    int digits = 0;
+
+    while (*s != '\0') {
+        int digit = hex_digit_value(*s++);
+
+        if (digit < 0) {
+            return 0;
+        }
+
+        result = (result << 4) | (unsigned int)digit;
+        digits++;
+
+        if (digits > 4) {
+            return 0;
+        }
+    }
+
+    if (digits == 0) {
+        return 0;
+    }
+
+    *value = result;
+    return 1;
+}
+
+static void console_put_hex_nibble(unsigned char value) {
+    value &= 0x0f;
+    console_putc(value < 10 ? '0' + value : 'A' + value - 10);
+}
+
+static void console_put_hex8(unsigned char value) {
+    console_put_hex_nibble(value >> 4);
+    console_put_hex_nibble(value);
+}
+
+static void console_put_hex16(unsigned int value) {
+    console_put_hex8((unsigned char)(value >> 8));
+    console_put_hex8((unsigned char)value);
+}
+
+static int load_intel_hex_line(const char* line, unsigned int* bytes_loaded) {
+    unsigned char byte_count;
+    unsigned int address;
+    unsigned char record_type;
+    unsigned char checksum;
+    unsigned char sum;
+    unsigned int i;
+
+    if (line[0] == '\0') {
+        return 0;
+    }
+
+    if (line[0] != ':') {
+        console_puts("ERR: expected ':'\n");
+        return -1;
+    }
+
+    if (!parse_hex_byte(line + 1, &byte_count) ||
+        !parse_hex_word(line + 3, &address) ||
+        !parse_hex_byte(line + 7, &record_type)) {
+        console_puts("ERR: bad record header\n");
+        return -1;
+    }
+
+    if (strlen(line) < (unsigned int)(11 + (byte_count * 2))) {
+        console_puts("ERR: short record\n");
+        return -1;
+    }
+
+    sum = byte_count;
+    sum += (unsigned char)(address >> 8);
+    sum += (unsigned char)address;
+    sum += record_type;
+
+    for (i = 0; i < byte_count; i++) {
+        unsigned char data;
+
+        if (!parse_hex_byte(line + 9 + (i * 2), &data)) {
+            console_puts("ERR: bad data byte\n");
+            return -1;
+        }
+
+        sum += data;
+    }
+
+    if (!parse_hex_byte(line + 9 + (byte_count * 2), &checksum)) {
+        console_puts("ERR: bad checksum byte\n");
+        return -1;
+    }
+
+    sum += checksum;
+    if (sum != 0) {
+        console_puts("ERR: checksum mismatch\n");
+        return -1;
+    }
+
+    if (record_type == 0x00) {
+        for (i = 0; i < byte_count; i++) {
+            unsigned char data;
+
+            parse_hex_byte(line + 9 + (i * 2), &data);
+            *((unsigned char*)(address + i)) = data;
+        }
+
+        if (!has_loaded_entry || address < loaded_entry_address) {
+            loaded_entry_address = address;
+            has_loaded_entry = 1;
+        }
+        *bytes_loaded += byte_count;
+        return 0;
+    }
+
+    if (record_type == 0x01) {
+        return 1;
+    }
+
+    console_puts("ERR: unsupported record type ");
+    console_put_hex8(record_type);
+    console_putc('\n');
+    return -1;
+}
+
+static void command_echo(int argc, char* argv[]) {
+    int i;
+
+    for (i = 1; i < argc; i++) {
+        if (i > 1) {
+            console_putc(' ');
+        }
+        console_puts(argv[i]);
+    }
+
+    console_putc('\n');
+}
+
+static void command_help(int argc, char* argv[]) {
+    unsigned int i;
+
+    (void)argc;
+    (void)argv;
+
+    for (i = 0; i < COMMAND_COUNT; i++) {
+        console_puts(command_table[i].help);
+        console_putc('\n');
+    }
+}
+
+static void command_ver(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
+
+    console_puts("\r\nJRE8BOS v0.2\r\n");
+}
+
+static void command_dump(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
+
+    dump_registers();
+}
+
+static void command_lcd(int argc, char* argv[]) {
+    int i;
+
+    if (argc < 2) {
+        console_puts("Usage: lcd <text...>\n");
+        return;
+    }
+
+    for (i = 1; i < argc; i++) {
+        if (i > 1) {
+            lcd_putc(' ');
+        }
+        lcd_printstring(argv[i]);
+    }
+}
+
+static int parse_led_arg(const char* s, unsigned char* led) {
+    if (s[0] < '1' || s[0] > '9' || s[1] != '\0') {
+        return 0;
+    }
+
+    *led = (unsigned char)(s[0] - '0');
+    return 1;
+}
+
+static void command_led(int argc, char* argv[]) {
+    unsigned char count;
+    unsigned char led;
+    unsigned char on;
+
+    if (argc != 3) {
+        console_puts("Usage: led <all|n> <on|off>\n");
+        return;
+    }
+
+    if (strcmp(argv[2], "on") == 0) {
+        on = 1;
+    } else if (strcmp(argv[2], "off") == 0) {
+        on = 0;
+    } else {
+        console_puts("ERR: expected on or off\n");
+        return;
+    }
+
+    count = platform_led_count();
+
+    if (strcmp(argv[1], "all") == 0) {
+        for (led = 1; led <= count; led++) {
+            platform_led_set(led, on);
+        }
+        return;
+    }
+
+    if (!parse_led_arg(argv[1], &led) || led > count) {
+        console_puts("ERR: bad LED number\n");
+        return;
+    }
+
+    platform_led_set(led, on);
+}
+
+static void command_loadhex(int argc, char* argv[]) {
+    char line[HEX_LINE_BUFFER];
+    unsigned int bytes_loaded = 0;
+    int status;
+
+    (void)argc;
+    (void)argv;
+
+    console_puts("Paste Intel HEX, end with EOF record (:00000001FF)\n");
+    has_loaded_entry = 0;
+
+    while (1) {
+        console_getline(line, HEX_LINE_BUFFER);
+        status = load_intel_hex_line(line, &bytes_loaded);
+
+        if (status < 0) {
+            console_puts("Load failed\n");
+            return;
+        }
+
+        if (status > 0) {
+            break;
+        }
+    }
+
+    console_puts("Loaded ");
+    console_put_hex16(bytes_loaded);
+    console_puts(" bytes");
+
+    if (has_loaded_entry) {
+        console_puts(" at ");
+        console_put_hex16(loaded_entry_address);
+    }
+
+    console_putc('\n');
+}
+
+static void command_run(int argc, char* argv[]) {
+    unsigned int address;
+
+    if (argc > 2) {
+        console_puts("Usage: run [addr]\n");
+        return;
+    }
+
+    if (argc == 2) {
+        if (!parse_address_arg(argv[1], &address)) {
+            console_puts("ERR: bad address\n");
+            return;
+        }
+    } else {
+        if (!has_loaded_entry) {
+            console_puts("ERR: no loaded program\n");
+            return;
+        }
+        address = loaded_entry_address;
+    }
+
+    console_puts("Running ");
+    console_put_hex16(address);
+    console_putc('\n');
+    system_run_program(address);
+}
+
+void commands_execute(const char* cmd) {
+    char buffer[INPUT_BUFFER];
+    char* argv[MAX_COMMAND_ARGS];
+    int argc;
+    unsigned int i;
+
+    if (cmd[0] == '\0') {
+        return;
+    }
+
+    strncpy(buffer, cmd, INPUT_BUFFER - 1);
+    buffer[INPUT_BUFFER - 1] = '\0';
+
+    argc = tokenize_command(buffer, argv, MAX_COMMAND_ARGS);
+    if (argc == 0) {
+        return;
+    }
+
+    for (i = 0; i < COMMAND_COUNT; i++) {
+        if (strcmp(argv[0], command_table[i].name) == 0) {
+            command_table[i].handler(argc, argv);
+            return;
+        }
+    }
+
+    console_puts("Unknown command: ");
+    console_puts(argv[0]);
+    console_putc('\n');
+}

@@ -3,7 +3,15 @@
 void terminal_init_asm(void);
 char terminal_getc_asm(void);
 void terminal_putc_asm(char c);
+void lcd_init_asm(void);
+void lcd_putc_asm(char c);
+void lcd_clear_asm(void);
 void capture_registers_asm(void);
+void led_init_asm(void);
+void led1_on_asm(void);
+void led1_off_asm(void);
+void led2_on_asm(void);
+void led2_off_asm(void);
 
 extern unsigned int z80_reg_af;
 extern unsigned int z80_reg_bc;
@@ -59,7 +67,25 @@ void terminal_putc(char c) {
     terminal_putc_asm(c);
 }
 
-void terminal_dump_registers(void) {
+void lcd_init(void) {
+    lcd_init_asm();
+}
+
+void lcd_putc(char c) {
+    lcd_putc_asm(c);
+}
+
+void lcd_clear(void) {
+    lcd_clear_asm();
+}
+
+void lcd_printstring(const char* s) {
+    while (*s) {
+        lcd_putc(*s++);
+    }
+}
+
+void dump_registers(void) {
     capture_registers_asm();
 
     terminal_puts_raw("\r\nZ80 registers\r\n");
@@ -84,6 +110,33 @@ void terminal_dump_registers(void) {
     terminal_dump_pair("DE'", z80_reg_de_alt);
     terminal_dump_pair("HL'", z80_reg_hl_alt);
     terminal_puts_raw("\r\n");
+}
+
+void platform_led_init(void) {
+    led_init_asm();
+}
+
+unsigned char platform_led_count(void) {
+    return 2;
+}
+
+void platform_led_set(unsigned char led, unsigned char on) {
+    if (led == 1) {
+        if (on) {
+            led1_on_asm();
+        } else {
+            led1_off_asm();
+        }
+        return;
+    }
+
+    if (led == 2) {
+        if (on) {
+            led2_on_asm();
+        } else {
+            led2_off_asm();
+        }
+    }
 }
 
 void system_run_program(unsigned int address) {

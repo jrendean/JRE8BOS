@@ -8,7 +8,14 @@ extern "C" {
 void terminal_init(void);
 char terminal_getc(void);
 void terminal_putc(char c);
-void terminal_dump_registers(void);
+void lcd_init(void);
+void lcd_putc(char c);
+void lcd_clear(void);
+void lcd_printstring(const char* s);
+void dump_registers(void);
+void platform_led_init(void);
+unsigned char platform_led_count(void);
+void platform_led_set(unsigned char led, unsigned char on);
 void system_run_program(unsigned int address);
 
 #ifdef __cplusplus

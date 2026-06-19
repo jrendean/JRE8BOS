@@ -1,12 +1,25 @@
-#ifndef PLATFORM_H
-#define PLATFORM_H
+#ifndef HAL_H
+#define HAL_H
 
-#if defined(__CC65__)
-    #define PLATFORM_6502
-#elif defined(__Z88DK__)
-    #define PLATFORM_Z80
-#else
-    #error Unsupported platform
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+void platform_console_init(void);
+char platform_console_getc(void);
+void platform_console_putc(char c);
+void lcd_init(void);
+void lcd_putc(char c);
+void lcd_clear(void);
+void lcd_printstring(const char* s);
+void dump_registers(void);
+void platform_led_init(void);
+unsigned char platform_led_count(void);
+void platform_led_set(unsigned char led, unsigned char on);
+void system_run_program(unsigned int address);
+
+#ifdef __cplusplus
+}
 #endif
 
 #endif

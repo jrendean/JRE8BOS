@@ -1,6 +1,6 @@
 #include "commands.h"
 #include "console.h"
-#include "hal.h"
+#include "platform.h"
 #include <string.h>
 
 #define INPUT_BUFFER 64

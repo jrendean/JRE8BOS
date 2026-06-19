@@ -1,16 +1,9 @@
-#include "hal.h"
+#include "driver_6551.h"
+#include "driver_hd44780.h"
+#include "driver_led_bank.h"
+#include "platform.h"
 
-// Forward declarations of assembly routines
-void __fastcall__ terminal_init_asm(void);
-char __fastcall__ terminal_getc_asm(void);
-void __fastcall__ terminal_putc_asm(char c);
-void __fastcall__ lcd_init_asm(void);
-void __fastcall__ lcd_putc_asm(char c);
-void __fastcall__ lcd_clear_asm(void);
 void __fastcall__ capture_registers_asm(void);
-void __fastcall__ led_init_asm(void);
-void __fastcall__ led1_on_asm(void);
-void __fastcall__ led1_off_asm(void);
 
 extern unsigned char mos6502_reg_a;
 extern unsigned char mos6502_reg_x;
@@ -18,93 +11,215 @@ extern unsigned char mos6502_reg_y;
 extern unsigned char mos6502_reg_p;
 extern unsigned char mos6502_reg_sp;
 
-static void terminal_puts_raw(const char* s) {
-    while (*s) {
-        terminal_putc(*s++);
+#define MMIO8(address) (*((volatile unsigned char*)(address)))
+
+#define VIA2_PORTA 0xFE21
+#define VIA2_DDRA  0xFE23
+#define ACIA1_DATA    0xFE40
+#define ACIA1_STATUS  0xFE41
+#define ACIA1_COMMAND 0xFE42
+#define ACIA1_CONTROL 0xFE43
+
+#define PIN_LED 0x01
+#define LCD_RS  0x02
+#define LCD_RW  0x04
+#define LCD_E1  0x08
+#define LCD_D4  0x10
+#define LCD_D5  0x20
+#define LCD_D6  0x40
+#define LCD_D7  0x80
+
+#define LCD_DATA_MASK (LCD_D4 | LCD_D5 | LCD_D6 | LCD_D7)
+#define LCD_CTRL_MASK (LCD_RS | LCD_RW | LCD_E1)
+#define LCD_OUTPUT_MASK (PIN_LED | LCD_CTRL_MASK | LCD_DATA_MASK)
+
+#define ACIA_PARITY_DISABLE          0x00
+#define ACIA_ECHO_ENABLE             0x10
+#define ACIA_TX_INT_DISABLE_RTS_LOW  0x08
+#define ACIA_RX_INT_DISABLE          0x02
+#define ACIA_DTR_LOW                 0x01
+#define ACIA_STOP_BITS_1             0x00
+#define ACIA_DATA_BITS_8             0x00
+#define ACIA_CLOCK_INT               0x10
+#define ACIA_BAUD_19200              0x0F
+#define ACIA_STATUS_TX_EMPTY         0x10
+#define ACIA_STATUS_RX_FULL          0x08
+
+static unsigned char via2_porta_shadow;
+
+static unsigned char acia6551_read_hw(void* context, unsigned char reg) {
+    unsigned int base_address = *((unsigned int*)context);
+
+    return MMIO8(base_address + reg);
+}
+
+static void acia6551_write_hw(void* context, unsigned char reg, unsigned char value) {
+    unsigned int base_address = *((unsigned int*)context);
+
+    MMIO8(base_address + reg) = value;
+}
+
+static unsigned int acia6551_base_address = ACIA1_DATA;
+
+static acia6551_driver_t terminal_driver = {
+    &acia6551_base_address,
+    acia6551_read_hw,
+    acia6551_write_hw,
+    (unsigned char)(ACIA_PARITY_DISABLE |
+                    ACIA_ECHO_ENABLE |
+                    ACIA_TX_INT_DISABLE_RTS_LOW |
+                    ACIA_RX_INT_DISABLE |
+                    ACIA_DTR_LOW),
+    (unsigned char)(ACIA_STOP_BITS_1 |
+                    ACIA_DATA_BITS_8 |
+                    ACIA_CLOCK_INT |
+                    ACIA_BAUD_19200)
+};
+
+static void via2_porta_commit(void) {
+    MMIO8(VIA2_PORTA) = via2_porta_shadow;
+}
+
+static void hd44780_bus_init_hw(void* context) {
+    (void)context;
+    MMIO8(VIA2_DDRA) |= LCD_OUTPUT_MASK;
+    via2_porta_shadow &= (unsigned char)~(LCD_CTRL_MASK | LCD_DATA_MASK);
+    via2_porta_commit();
+}
+
+static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned char nibble) {
+    (void)context;
+    via2_porta_shadow &= (unsigned char)~(LCD_CTRL_MASK | LCD_DATA_MASK);
+    via2_porta_shadow |= (unsigned char)((nibble << 4) & LCD_DATA_MASK);
+    if (rs) {
+        via2_porta_shadow |= LCD_RS;
+    }
+
+    via2_porta_commit();
+    via2_porta_shadow |= LCD_E1;
+    via2_porta_commit();
+    via2_porta_shadow &= (unsigned char)~LCD_E1;
+    via2_porta_commit();
+}
+
+static void hd44780_delay_short_hw(void* context) {
+    volatile unsigned int delay;
+    (void)context;
+
+    for (delay = 0; delay < 0x0080; delay++) {
     }
 }
 
-static void terminal_put_hex_nibble(unsigned char value) {
-    value &= 0x0f;
-    terminal_putc(value < 10 ? '0' + value : 'A' + value - 10);
+static void hd44780_delay_long_hw(void* context) {
+    volatile unsigned int delay;
+    (void)context;
+
+    for (delay = 0; delay < 0x1000; delay++) {
+    }
 }
 
-static void terminal_put_hex8(unsigned char value) {
-    terminal_put_hex_nibble(value >> 4);
-    terminal_put_hex_nibble(value);
+static hd44780_driver_t lcd_driver = {
+    0,
+    hd44780_bus_init_hw,
+    hd44780_write_nibble_hw,
+    hd44780_delay_short_hw,
+    hd44780_delay_long_hw
+};
+
+static void led_bank_apply_hw(unsigned char state) {
+    MMIO8(VIA2_DDRA) |= PIN_LED;
+    via2_porta_shadow &= (unsigned char)~PIN_LED;
+    via2_porta_shadow |= (unsigned char)(state & PIN_LED);
+    via2_porta_commit();
 }
 
-static void terminal_dump_byte(const char* name, unsigned char value) {
-    terminal_puts_raw(name);
-    terminal_putc('=');
-    terminal_put_hex8(value);
-    terminal_putc(' ');
+static const unsigned char led_masks[] = { PIN_LED };
+
+static led_bank_driver_t led_driver = {
+    1,
+    led_masks,
+    0,
+    0,
+    led_bank_apply_hw
+};
+
+void platform_console_init(void) {
+    acia6551_init(&terminal_driver);
 }
 
-void terminal_init(void) {
-    terminal_init_asm();
+char platform_console_getc(void) {
+    return acia6551_getc(&terminal_driver);
 }
 
-char terminal_getc(void) {
-    return terminal_getc_asm();
-}
-
-void terminal_putc(char c) {
-    terminal_putc_asm(c);
+void platform_console_putc(char c) {
+    acia6551_putc(&terminal_driver, c);
 }
 
 void lcd_init(void) {
-    lcd_init_asm();
+    hd44780_init(&lcd_driver);
 }
 
 void lcd_putc(char c) {
-    lcd_putc_asm(c);
+    hd44780_putc(&lcd_driver, c);
 }
 
 void lcd_clear(void) {
-    lcd_clear_asm();
+    hd44780_clear(&lcd_driver);
 }
 
 void lcd_printstring(const char* s) {
-    while (*s) {
-        lcd_putc(*s++);
-    }
-}
-
-void dump_registers(void) {
-    capture_registers_asm();
-
-    terminal_puts_raw("\r\n6502 registers\r\n");
-    terminal_dump_byte("A", mos6502_reg_a);
-    terminal_dump_byte("X", mos6502_reg_x);
-    terminal_dump_byte("Y", mos6502_reg_y);
-    terminal_dump_byte("P", mos6502_reg_p);
-    terminal_dump_byte("SP", mos6502_reg_sp);
-    terminal_puts_raw("\r\n");
+    hd44780_puts(&lcd_driver, s);
 }
 
 void platform_led_init(void) {
-    led_init_asm();
+    led_bank_init(&led_driver);
 }
 
 unsigned char platform_led_count(void) {
-    return 1;
+    return led_bank_count(&led_driver);
 }
 
 void platform_led_set(unsigned char led, unsigned char on) {
-    if (led != 1) {
-        return;
-    }
-
-    if (on) {
-        led1_on_asm();
-    } else {
-        led1_off_asm();
-    }
+    led_bank_set(&led_driver, led, on);
 }
 
 void system_run_program(unsigned int address) {
     void (*program)(void) = (void (*)(void))address;
 
     program();
+}
+
+static void console_puts(const char* s) {
+    while (*s) {
+        platform_console_putc(*s++);
+    }
+}
+
+static void console_put_hex_nibble(unsigned char value) {
+    value &= 0x0f;
+    platform_console_putc(value < 10 ? '0' + value : 'A' + value - 10);
+}
+
+static void console_put_hex8(unsigned char value) {
+    console_put_hex_nibble(value >> 4);
+    console_put_hex_nibble(value);
+}
+
+static void console_dump_byte(const char* name, unsigned char value) {
+    console_puts(name);
+    platform_console_putc('=');
+    console_put_hex8(value);
+    platform_console_putc(' ');
+}
+
+void dump_registers(void) {
+    capture_registers_asm();
+
+    console_puts("\r\n6502 registers\r\n");
+    console_dump_byte("A", mos6502_reg_a);
+    console_dump_byte("X", mos6502_reg_x);
+    console_dump_byte("Y", mos6502_reg_y);
+    console_dump_byte("P", mos6502_reg_p);
+    console_dump_byte("SP", mos6502_reg_sp);
+    console_puts("\r\n");
 }

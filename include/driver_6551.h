@@ -1,0 +1,21 @@
+#ifndef DRIVER_6551_H
+#define DRIVER_6551_H
+
+typedef unsigned char (*acia6551_read_fn)(void* context, unsigned char reg);
+typedef void (*acia6551_write_fn)(void* context, unsigned char reg, unsigned char value);
+
+typedef struct {
+    void* context;
+    acia6551_read_fn read;
+    acia6551_write_fn write;
+    unsigned char command;
+    unsigned char control;
+} acia6551_driver_t;
+
+void acia6551_init(acia6551_driver_t* driver);
+char acia6551_getc(acia6551_driver_t* driver);
+void acia6551_putc(acia6551_driver_t* driver, char c);
+unsigned char acia6551_read_register(acia6551_driver_t* driver, unsigned char reg);
+void acia6551_write_register(acia6551_driver_t* driver, unsigned char reg, unsigned char value);
+
+#endif

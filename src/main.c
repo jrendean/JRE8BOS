@@ -1,5 +1,8 @@
 #include "console.h"
-#include "hal.h"
+#include "commands.h"
+#include "platform.h"
+
+#define INPUT_BUFFER 64
 
 int main(void) {
     console_init();
@@ -8,4 +11,15 @@ int main(void) {
 
     console_run();
     return 0;
+}
+
+void console_run(void) {
+    char buffer[INPUT_BUFFER];
+
+    console_puts("\033[2J\033[HJRE8BOS Ready\r\n");
+    while (1) {
+        console_puts("> ");
+        console_getline(buffer, INPUT_BUFFER);
+        commands_execute(buffer);
+    }
 }

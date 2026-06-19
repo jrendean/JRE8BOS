@@ -1,17 +1,11 @@
-#include "hal.h"
+#include "driver_16550.h"
+#include "driver_hd44780.h"
+#include "driver_led_bank.h"
+#include "platform.h"
 
-void terminal_init_asm(void);
-char terminal_getc_asm(void);
-void terminal_putc_asm(char c);
-void lcd_init_asm(void);
-void lcd_putc_asm(char c);
-void lcd_clear_asm(void);
+unsigned char z80_io_read_asm(unsigned char port) __z88dk_fastcall;
+void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
 void capture_registers_asm(void);
-void led_init_asm(void);
-void led1_on_asm(void);
-void led1_off_asm(void);
-void led2_on_asm(void);
-void led2_off_asm(void);
 
 extern unsigned int z80_reg_af;
 extern unsigned int z80_reg_bc;
@@ -27,120 +21,203 @@ extern unsigned int z80_reg_hl_alt;
 extern unsigned char z80_reg_i;
 extern unsigned char z80_reg_r;
 
-static void terminal_puts_raw(const char* s) {
-    while (*s) {
-        terminal_putc(*s++);
+#define UART16550_BASE_PORT 0x20
+#define UART16550_REG_MCR 4
+#define UART16550_MCR_RTS 0x02
+#define UART16550_MCR_LED1 0x04
+#define UART16550_MCR_LED2 0x08
+
+#define LCD_PORT_A 0x40
+#define LCD_CONTROL_PORT 0x43
+#define LCD_ALL_OUTPUT 0x80
+#define LCD_ENABLE 0x0F
+#define LCD_DISABLE 0x0E
+#define LCD_WRITE 0x0C
+#define LCD_COMMAND 0x0A
+#define LCD_DATA 0x0B
+
+static unsigned char uart16550_read_hw(void* context, unsigned char reg) {
+    unsigned char base_port = *((unsigned char*)context);
+
+    return z80_io_read_asm((unsigned char)(base_port + reg));
+}
+
+static void uart16550_write_hw(void* context, unsigned char reg, unsigned char value) {
+    unsigned char base_port = *((unsigned char*)context);
+    unsigned int port_and_value = ((unsigned int)(base_port + reg) << 8) | value;
+
+    z80_io_write_asm(port_and_value);
+}
+
+static void z80_port_write(unsigned char port, unsigned char value) {
+    z80_io_write_asm(((unsigned int)port << 8) | value);
+}
+
+static void hd44780_bus_init_hw(void* context) {
+    (void)context;
+    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
+    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
+}
+
+static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned char nibble) {
+    (void)context;
+    z80_port_write(LCD_CONTROL_PORT, rs ? LCD_DATA : LCD_COMMAND);
+    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
+    z80_port_write(LCD_PORT_A, (unsigned char)(nibble & 0x0f));
+    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
+    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
+}
+
+static void hd44780_delay_short_hw(void* context) {
+    (void)context;
+    volatile unsigned int delay;
+
+    for (delay = 0; delay < 0x0100; delay++) {
     }
 }
 
-static void terminal_put_hex_nibble(unsigned char value) {
-    value &= 0x0f;
-    terminal_putc(value < 10 ? '0' + value : 'A' + value - 10);
+static void hd44780_delay_long_hw(void* context) {
+    (void)context;
+    volatile unsigned int delay;
+
+    for (delay = 0; delay < 0x0800; delay++) {
+    }
 }
 
-static void terminal_put_hex8(unsigned char value) {
-    terminal_put_hex_nibble(value >> 4);
-    terminal_put_hex_nibble(value);
+static unsigned char uart16550_base_port = UART16550_BASE_PORT;
+
+static uart16550_driver_t terminal_driver = {
+    &uart16550_base_port,
+    uart16550_read_hw,
+    uart16550_write_hw,
+    0x03,
+    0x00,
+    0x03,
+    UART16550_MCR_RTS
+};
+
+static hd44780_driver_t lcd_driver = {
+    0,
+    hd44780_bus_init_hw,
+    hd44780_write_nibble_hw,
+    hd44780_delay_short_hw,
+    hd44780_delay_long_hw
+};
+
+static void led_bank_apply_hw(unsigned char state) {
+    unsigned char mcr = uart16550_read_register(&terminal_driver, UART16550_REG_MCR);
+    unsigned char preserved = (unsigned char)(mcr & (unsigned char)~(UART16550_MCR_LED1 | UART16550_MCR_LED2));
+
+    uart16550_write_register(&terminal_driver, UART16550_REG_MCR, (unsigned char)(preserved | state));
 }
 
-static void terminal_put_hex16(unsigned int value) {
-    terminal_put_hex8((unsigned char)(value >> 8));
-    terminal_put_hex8((unsigned char)value);
+static const unsigned char led_masks[] = { UART16550_MCR_LED1, UART16550_MCR_LED2 };
+
+static led_bank_driver_t led_driver = {
+    2,
+    led_masks,
+    0,
+    0,
+    led_bank_apply_hw
+};
+
+void platform_console_init(void) {
+    uart16550_init(&terminal_driver);
 }
 
-static void terminal_dump_pair(const char* name, unsigned int value) {
-    terminal_puts_raw(name);
-    terminal_putc('=');
-    terminal_put_hex16(value);
-    terminal_putc(' ');
+char platform_console_getc(void) {
+    return uart16550_getc(&terminal_driver);
 }
 
-void terminal_init(void) {
-    terminal_init_asm();
-}
-
-char terminal_getc(void) {
-    return terminal_getc_asm();
-}
-
-void terminal_putc(char c) {
-    terminal_putc_asm(c);
+void platform_console_putc(char c) {
+    uart16550_putc(&terminal_driver, c);
 }
 
 void lcd_init(void) {
-    lcd_init_asm();
+    hd44780_init(&lcd_driver);
 }
 
 void lcd_putc(char c) {
-    lcd_putc_asm(c);
+    hd44780_putc(&lcd_driver, c);
 }
 
 void lcd_clear(void) {
-    lcd_clear_asm();
+    hd44780_clear(&lcd_driver);
 }
 
 void lcd_printstring(const char* s) {
-    while (*s) {
-        lcd_putc(*s++);
-    }
-}
-
-void dump_registers(void) {
-    capture_registers_asm();
-
-    terminal_puts_raw("\r\nZ80 registers\r\n");
-    terminal_dump_pair("AF", z80_reg_af);
-    terminal_dump_pair("BC", z80_reg_bc);
-    terminal_dump_pair("DE", z80_reg_de);
-    terminal_dump_pair("HL", z80_reg_hl);
-    terminal_puts_raw("\r\n");
-
-    terminal_dump_pair("IX", z80_reg_ix);
-    terminal_dump_pair("IY", z80_reg_iy);
-    terminal_dump_pair("SP", z80_reg_sp);
-    terminal_puts_raw("I=");
-    terminal_put_hex8(z80_reg_i);
-    terminal_putc(' ');
-    terminal_puts_raw("R=");
-    terminal_put_hex8(z80_reg_r);
-    terminal_puts_raw("\r\n");
-
-    terminal_dump_pair("AF'", z80_reg_af_alt);
-    terminal_dump_pair("BC'", z80_reg_bc_alt);
-    terminal_dump_pair("DE'", z80_reg_de_alt);
-    terminal_dump_pair("HL'", z80_reg_hl_alt);
-    terminal_puts_raw("\r\n");
+    hd44780_puts(&lcd_driver, s);
 }
 
 void platform_led_init(void) {
-    led_init_asm();
+    led_bank_init(&led_driver);
 }
 
 unsigned char platform_led_count(void) {
-    return 2;
+    return led_bank_count(&led_driver);
 }
 
 void platform_led_set(unsigned char led, unsigned char on) {
-    if (led == 1) {
-        if (on) {
-            led1_on_asm();
-        } else {
-            led1_off_asm();
-        }
-        return;
-    }
-
-    if (led == 2) {
-        if (on) {
-            led2_on_asm();
-        } else {
-            led2_off_asm();
-        }
-    }
+    led_bank_set(&led_driver, led, on);
 }
 
 void system_run_program(unsigned int address) {
     void (*program)(void) = (void (*)(void))address;
 
     program();
+}
+
+static void console_puts(const char* s) {
+    while (*s) {
+        platform_console_putc(*s++);
+    }
+}
+
+static void console_put_hex_nibble(unsigned char value) {
+    value &= 0x0f;
+    platform_console_putc(value < 10 ? '0' + value : 'A' + value - 10);
+}
+
+static void console_put_hex8(unsigned char value) {
+    console_put_hex_nibble(value >> 4);
+    console_put_hex_nibble(value);
+}
+
+static void console_put_hex16(unsigned int value) {
+    console_put_hex8((unsigned char)(value >> 8));
+    console_put_hex8((unsigned char)value);
+}
+
+static void console_dump_pair(const char* name, unsigned int value) {
+    console_puts(name);
+    platform_console_putc('=');
+    console_put_hex16(value);
+    platform_console_putc(' ');
+}
+
+void dump_registers(void) {
+    capture_registers_asm();
+
+    console_puts("\r\nZ80 registers\r\n");
+    console_dump_pair("AF", z80_reg_af);
+    console_dump_pair("BC", z80_reg_bc);
+    console_dump_pair("DE", z80_reg_de);
+    console_dump_pair("HL", z80_reg_hl);
+    console_puts("\r\n");
+
+    console_dump_pair("IX", z80_reg_ix);
+    console_dump_pair("IY", z80_reg_iy);
+    console_dump_pair("SP", z80_reg_sp);
+    console_puts("I=");
+    console_put_hex8(z80_reg_i);
+    console_puts(" ");
+    console_puts("R=");
+    console_put_hex8(z80_reg_r);
+    console_puts("\r\n");
+
+    console_dump_pair("AF'", z80_reg_af_alt);
+    console_dump_pair("BC'", z80_reg_bc_alt);
+    console_dump_pair("DE'", z80_reg_de_alt);
+    console_dump_pair("HL'", z80_reg_hl_alt);
+    console_puts("\r\n");
 }

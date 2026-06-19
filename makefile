@@ -20,12 +20,10 @@ ${OUTDIR}:
 	$(CL65) --cpu 65C02 -t none \
 		-I include \
 		src/main.c src/console.c src/commands.c \
+		drivers/driver_6551.c drivers/driver_hd44780.c drivers/driver_led_bank.c \
 		platform/6502//system/interupt.s platform/6502//system/vectors.s platform/6502//system/wait.s platform/6502/system/sbc.lib \
 		platform/6502/platform_6502.c \
 		platform/6502/system_6502.s \
-		platform/6502/terminal_6502.s \
-		platform/6502/led_6502.s \
-		platform/6502/lcd_6502.s \
 		-C platform/6502/rom.cfg \
 		-l $(OUTDIR)/jre8bos_6502.lst \
 		-m $(OUTDIR)/jre8bos_6502.map \
@@ -36,11 +34,10 @@ z80:
 	$(Z88DK) +z80 --no-crt \
 		-Iinclude \
 		src/main.c src/console.c src/commands.c \
+		drivers/driver_16550.c drivers/driver_hd44780.c drivers/driver_led_bank.c \
 		platform/z80/platform_z80.c \
 		platform/z80/system_z80.asm \
-		platform/z80/terminal_z80.asm \
-		platform/z80/led_z80.asm \
-		platform/z80/lcd_z80.asm \
+		platform/z80/io_z80.asm \
 		-bn $(OUTDIR)/jre8bos_z80.bin \
 		-create-app -m -Cz--romsize=32768 
 

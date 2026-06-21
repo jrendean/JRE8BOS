@@ -1,13 +1,5 @@
 #include "driver_6551.h"
 
-#define ACIA6551_REG_DATA 0
-#define ACIA6551_REG_STATUS 1
-#define ACIA6551_REG_COMMAND 2
-#define ACIA6551_REG_CONTROL 3
-
-#define ACIA6551_STATUS_TX_EMPTY 0x10
-#define ACIA6551_STATUS_RX_FULL 0x08
-
 unsigned char acia6551_read_register(acia6551_driver_t* driver, unsigned char reg) {
     return driver->read(driver->context, reg);
 }

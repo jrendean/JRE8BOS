@@ -23,7 +23,7 @@ extern unsigned char z80_reg_i;
 extern unsigned char z80_reg_r;
 
 #define UART16550_BASE_PORT 0x20
-#define UART16550_REG_MCR 4
+
 #define UART16550_MCR_RTS 0x02
 #define UART16550_MCR_LED1 0x04
 #define UART16550_MCR_LED2 0x08
@@ -31,6 +31,7 @@ extern unsigned char z80_reg_r;
 #define LCD_PORT_A 0x40
 #define LCD_CONTROL_PORT 0x43
 #define LCD_ALL_OUTPUT 0x80
+
 #define LCD_ENABLE 0x0F
 #define LCD_DISABLE 0x0E
 #define LCD_WRITE 0x0C
@@ -109,7 +110,15 @@ static void led_bank_apply_hw(unsigned char state) {
     unsigned char mcr = uart16550_read_register(&terminal_driver, UART16550_REG_MCR);
     unsigned char preserved = (unsigned char)(mcr & (unsigned char)~(UART16550_MCR_LED1 | UART16550_MCR_LED2));
 
-    uart16550_write_register(&terminal_driver, UART16550_REG_MCR, (unsigned char)(preserved | state));
+    unsigned char final = (unsigned char)(preserved | state);
+
+    uart16550_write_register(&terminal_driver, UART16550_REG_MCR, final);
+}
+
+static unsigned char led_bank_read_hw(void) {
+    unsigned char mcr = uart16550_read_register(&terminal_driver, UART16550_REG_MCR);
+
+    return (unsigned char)(mcr & (UART16550_MCR_LED1 | UART16550_MCR_LED2));
 }
 
 static const unsigned char led_masks[] = { UART16550_MCR_LED1, UART16550_MCR_LED2 };
@@ -118,7 +127,7 @@ static led_bank_driver_t led_driver = {
     2,
     led_masks,
     0,
-    0,
+    led_bank_read_hw,
     led_bank_apply_hw
 };
 

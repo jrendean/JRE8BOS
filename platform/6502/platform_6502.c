@@ -134,13 +134,17 @@ static void led_bank_apply_hw(unsigned char state) {
     via2_porta_commit();
 }
 
+static unsigned char led_bank_read_hw(void) {
+    return (unsigned char)(via2_porta_shadow & PIN_LED);
+}
+
 static const unsigned char led_masks[] = { PIN_LED };
 
 static led_bank_driver_t led_driver = {
     1,
     led_masks,
     0,
-    0,
+    led_bank_read_hw,
     led_bank_apply_hw
 };
 

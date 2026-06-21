@@ -1,15 +1,5 @@
 #include "driver_16550.h"
 
-#define UART16550_REG_DATA 0
-#define UART16550_REG_IER 1
-#define UART16550_REG_LCR 3
-#define UART16550_REG_MCR 4
-#define UART16550_REG_LSR 5
-
-#define UART16550_LCR_DLAB 0x80
-#define UART16550_LSR_RX_READY 0x01
-#define UART16550_LSR_TX_EMPTY 0x20
-
 unsigned char uart16550_read_register(uart16550_driver_t* driver, unsigned char reg) {
     return driver->read(driver->context, reg);
 }

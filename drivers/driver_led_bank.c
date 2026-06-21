@@ -1,8 +1,7 @@
 #include "driver_led_bank.h"
 
 void led_bank_init(led_bank_driver_t* driver) {
-    driver->state = driver->initial_state;
-    driver->apply(driver->state);
+    driver->apply(driver->initial_state);
 }
 
 unsigned char led_bank_count(const led_bank_driver_t* driver) {
@@ -11,18 +10,20 @@ unsigned char led_bank_count(const led_bank_driver_t* driver) {
 
 void led_bank_set(led_bank_driver_t* driver, unsigned char led, unsigned char on) {
     unsigned char mask;
+    unsigned char state;
 
     if (led == 0 || led > driver->count) {
         return;
     }
 
     mask = driver->masks[led - 1];
+    state = driver->read();
 
     if (on) {
-        driver->state |= mask;
+        state |= mask;
     } else {
-        driver->state &= (unsigned char)~mask;
+        state &= (unsigned char)~mask;
     }
 
-    driver->apply(driver->state);
+    driver->apply(state);
 }

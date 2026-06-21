@@ -28,7 +28,7 @@ static const command_entry_t command_table[] = {
     { "dump", command_dump, "dump - display CPU registers" },
     { "echo", command_echo, "echo [args...] - print arguments" },
     { "help", command_help, "help - list commands" },
-    { "lcd", command_lcd, "lcd <text...> - print text to LCD" },
+    { "lcd", command_lcd, "lcd <clear|echo|goto> ... - control LCD" },
     { "led", command_led, "led <all|n> <on|off> - set LEDs" },
     { "loadhex", command_loadhex, "loadhex - load Intel HEX over serial" },
     { "run", command_run, "run [addr] - execute loaded code" },
@@ -130,19 +130,27 @@ static int parse_address_arg(const char* s, unsigned int* value) {
     return 1;
 }
 
-static void console_put_hex_nibble(unsigned char value) {
-    value &= 0x0f;
-    console_putc(value < 10 ? '0' + value : 'A' + value - 10);
-}
+static int parse_dec_u8_arg(const char* s, unsigned char* value) {
+    unsigned int result = 0;
 
-static void console_put_hex8(unsigned char value) {
-    console_put_hex_nibble(value >> 4);
-    console_put_hex_nibble(value);
-}
+    if (*s == '\0') {
+        return 0;
+    }
 
-static void console_put_hex16(unsigned int value) {
-    console_put_hex8((unsigned char)(value >> 8));
-    console_put_hex8((unsigned char)value);
+    while (*s != '\0') {
+        if (*s < '0' || *s > '9') {
+            return 0;
+        }
+
+        result = (result * 10) + (unsigned int)(*s - '0');
+        if (result > 255) {
+            return 0;
+        }
+        s++;
+    }
+
+    *value = (unsigned char)result;
+    return 1;
 }
 
 static int load_intel_hex_line(const char* line, unsigned int* bytes_loaded) {
@@ -268,18 +276,65 @@ static void command_dump(int argc, char* argv[]) {
 
 static void command_lcd(int argc, char* argv[]) {
     int i;
+    unsigned char x;
+    unsigned char y;
+    char* comma;
 
     if (argc < 2) {
-        console_puts("Usage: lcd <text...>\n");
+        console_puts("Usage: lcd <clear|echo|goto> ...\n");
+        console_puts("  lcd clear\n");
+        console_puts("  lcd echo <text...>\n");
+        console_puts("  lcd goto x,y\n");
         return;
     }
 
-    for (i = 1; i < argc; i++) {
-        if (i > 1) {
-            lcd_putc(' ');
+    if (strcmp(argv[1], "clear") == 0) {
+        if (argc != 2) {
+            console_puts("Usage: lcd clear\n");
+            return;
         }
-        lcd_printstring(argv[i]);
+        lcd_clear();
+        return;
     }
+
+    if (strcmp(argv[1], "echo") == 0) {
+        if (argc < 3) {
+            console_puts("Usage: lcd echo <text...>\n");
+            return;
+        }
+
+        for (i = 2; i < argc; i++) {
+            if (i > 2) {
+                lcd_putc(' ');
+            }
+            lcd_printstring(argv[i]);
+        }
+        return;
+    }
+
+    if (strcmp(argv[1], "goto") == 0) {
+        if (argc != 3) {
+            console_puts("Usage: lcd goto x,y\n");
+            return;
+        }
+
+        comma = strchr(argv[2], ',');
+        if (comma == 0) {
+            console_puts("ERR: expected x,y\n");
+            return;
+        }
+
+        *comma = '\0';
+        if (!parse_dec_u8_arg(argv[2], &x) || !parse_dec_u8_arg(comma + 1, &y)) {
+            console_puts("ERR: x and y must be 0..255\n");
+            return;
+        }
+
+        lcd_goto(x, y);
+        return;
+    }
+
+    console_puts("ERR: unknown lcd command\n");
 }
 
 static int parse_led_arg(const char* s, unsigned char* led) {

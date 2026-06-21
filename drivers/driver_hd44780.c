@@ -32,6 +32,15 @@ void hd44780_clear(hd44780_driver_t* driver) {
     driver->delay_long(driver->context);
 }
 
+void hd44780_set_cursor(hd44780_driver_t* driver, unsigned char x, unsigned char y) {
+    static const unsigned char row_offsets[] = { 0x00, 0x40, 0x14, 0x54 };
+    unsigned char row = (unsigned char)(y & 0x03);
+    unsigned char col = (unsigned char)(x & 0x3F);
+    unsigned char ddram_address = (unsigned char)(row_offsets[row] + col);
+
+    hd44780_write_byte(driver, 0, (unsigned char)(0x80 | ddram_address));
+}
+
 void hd44780_putc(hd44780_driver_t* driver, char c) {
     hd44780_write_byte(driver, 1, (unsigned char)c);
 }

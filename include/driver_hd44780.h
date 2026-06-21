@@ -15,6 +15,7 @@ typedef struct {
 
 void hd44780_init(hd44780_driver_t* driver);
 void hd44780_clear(hd44780_driver_t* driver);
+void hd44780_set_cursor(hd44780_driver_t* driver, unsigned char x, unsigned char y);
 void hd44780_putc(hd44780_driver_t* driver, char c);
 void hd44780_puts(hd44780_driver_t* driver, const char* s);
 

@@ -1,6 +1,7 @@
 #include "driver_6551.h"
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
+#include "console.h"
 #include "platform.h"
 
 void __fastcall__ capture_registers_asm(void);
@@ -167,6 +168,10 @@ void lcd_clear(void) {
     hd44780_clear(&lcd_driver);
 }
 
+void lcd_goto(unsigned char x, unsigned char y) {
+    hd44780_set_cursor(&lcd_driver, x, y);
+}
+
 void lcd_printstring(const char* s) {
     hd44780_puts(&lcd_driver, s);
 }
@@ -187,29 +192,6 @@ void system_run_program(unsigned int address) {
     void (*program)(void) = (void (*)(void))address;
 
     program();
-}
-
-static void console_puts(const char* s) {
-    while (*s) {
-        platform_console_putc(*s++);
-    }
-}
-
-static void console_put_hex_nibble(unsigned char value) {
-    value &= 0x0f;
-    platform_console_putc(value < 10 ? '0' + value : 'A' + value - 10);
-}
-
-static void console_put_hex8(unsigned char value) {
-    console_put_hex_nibble(value >> 4);
-    console_put_hex_nibble(value);
-}
-
-static void console_dump_byte(const char* name, unsigned char value) {
-    console_puts(name);
-    platform_console_putc('=');
-    console_put_hex8(value);
-    platform_console_putc(' ');
 }
 
 void dump_registers(void) {

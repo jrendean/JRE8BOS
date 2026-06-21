@@ -11,6 +11,7 @@ void platform_console_putc(char c);
 void lcd_init(void);
 void lcd_putc(char c);
 void lcd_clear(void);
+void lcd_goto(unsigned char x, unsigned char y);
 void lcd_printstring(const char* s);
 void dump_registers(void);
 void platform_led_init(void);

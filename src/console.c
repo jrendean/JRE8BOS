@@ -19,6 +19,30 @@ void console_puts(const char* s) {
     }
 }
 
+void console_put_hex8(unsigned char value) {
+    value &= 0x0f;
+    console_putc(value < 10 ? '0' + value : 'A' + value - 10);
+}
+
+void console_put_hex16(unsigned int value) {
+    console_put_hex8((unsigned char)(value >> 8));
+    console_put_hex8((unsigned char)value);
+}
+
+void console_dump_byte(const char* name, unsigned char value) {
+    console_puts(name);
+    console_putc('=');
+    console_put_hex8(value);
+    console_putc(' ');
+}
+
+void console_dump_pair(const char* name, unsigned int value) {
+    console_puts(name);
+    console_putc('=');
+    console_put_hex16(value);
+    console_putc(' ');
+}
+
 void console_getline(char* buffer, int maxlen) {
     int i = 0;
 

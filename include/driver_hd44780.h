@@ -3,13 +3,14 @@
 
 typedef void (*hd44780_init_bus_fn)(void* context);
 typedef void (*hd44780_write_nibble_fn)(void* context, unsigned char rs, unsigned char nibble);
+typedef unsigned char (*hd44780_is_busy_fn)(void* context);
 typedef void (*hd44780_delay_fn)(void* context);
 
 typedef struct {
     void* context;
     hd44780_init_bus_fn init_bus;
     hd44780_write_nibble_fn write_nibble;
-    hd44780_delay_fn delay_short;
+    hd44780_is_busy_fn is_busy;
     hd44780_delay_fn delay_long;
 } hd44780_driver_t;
 

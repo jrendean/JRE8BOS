@@ -103,8 +103,9 @@ static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned ch
     via2_porta_commit();
 }
 
-static unsigned char hd44780_is_busy_hw(void* context) {
-    unsigned char status;
+static unsigned char hd44780_read_status_hw(void* context) {
+    unsigned char high_nibble;
+    unsigned char low_nibble;
 
     (void)context;
     MMIO8(VIA2_DDRA) = (unsigned char)((MMIO8(VIA2_DDRA) & (unsigned char)~LCD_DATA_MASK) |
@@ -116,13 +117,13 @@ static unsigned char hd44780_is_busy_hw(void* context) {
 
     via2_porta_shadow |= LCD_E1;
     via2_porta_commit();
-    status = MMIO8(VIA2_PORTA);
+    high_nibble = MMIO8(VIA2_PORTA);
     via2_porta_shadow &= (unsigned char)~LCD_E1;
     via2_porta_commit();
 
     via2_porta_shadow |= LCD_E1;
     via2_porta_commit();
-    (void)MMIO8(VIA2_PORTA);
+    low_nibble = MMIO8(VIA2_PORTA);
     via2_porta_shadow &= (unsigned char)~LCD_E1;
     via2_porta_commit();
 
@@ -130,7 +131,8 @@ static unsigned char hd44780_is_busy_hw(void* context) {
     via2_porta_commit();
     MMIO8(VIA2_DDRA) |= LCD_DATA_MASK;
 
-    return (unsigned char)(status & LCD_D7);
+    return (unsigned char)((unsigned char)((high_nibble >> 4) << 4) |
+                           (unsigned char)(low_nibble >> 4));
 }
 
 static void hd44780_delay_long_hw(void* context) {
@@ -145,7 +147,7 @@ static hd44780_driver_t lcd_driver = {
     0,
     hd44780_bus_init_hw,
     hd44780_write_nibble_hw,
-    hd44780_is_busy_hw,
+    hd44780_read_status_hw,
     hd44780_delay_long_hw
 };
 

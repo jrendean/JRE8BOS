@@ -57,10 +57,17 @@ static void z80_port_write(unsigned char port, unsigned char value) {
     z80_io_write_asm(((unsigned int)port << 8) | value);
 }
 
+static void hd44780_bus_settle_hw(void) {
+    (void)z80_io_read_asm(LCD_PORT_A);
+    (void)z80_io_read_asm(LCD_PORT_A);
+}
+
 static void hd44780_bus_init_hw(void* context) {
     (void)context;
     z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
     z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
+    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
+    z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
 }
 
 static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned char nibble) {
@@ -68,30 +75,41 @@ static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned ch
     z80_port_write(LCD_CONTROL_PORT, rs ? LCD_DATA : LCD_COMMAND);
     z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
     z80_port_write(LCD_PORT_A, (unsigned char)(nibble & 0x0f));
+    hd44780_bus_settle_hw();
     z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
+    hd44780_bus_settle_hw();
     z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
+    hd44780_bus_settle_hw();
 }
 
-static unsigned char hd44780_is_busy_hw(void* context) {
-    unsigned char status;
+static unsigned char hd44780_read_status_hw(void* context) {
+    unsigned char high_nibble;
+    unsigned char low_nibble;
 
     (void)context;
     z80_port_write(LCD_CONTROL_PORT, LCD_PORT_A_INPUT);
+    z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
     z80_port_write(LCD_CONTROL_PORT, LCD_READ);
+    hd44780_bus_settle_hw();
+
+    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
+    hd44780_bus_settle_hw();
+    high_nibble = z80_io_read_asm(LCD_PORT_A);
+    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
+    hd44780_bus_settle_hw();
+
+    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
+    hd44780_bus_settle_hw();
+    low_nibble = z80_io_read_asm(LCD_PORT_A);
+    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
+    hd44780_bus_settle_hw();
+
+    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
+    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
     z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
 
-    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
-    status = z80_io_read_asm(LCD_PORT_A);
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
-
-    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
-    (void)z80_io_read_asm(LCD_PORT_A);
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
-
-    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
-    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
-
-    return (unsigned char)(status & 0x08);
+    return (unsigned char)(((unsigned char)(high_nibble & 0x0f) << 4) |
+                           (unsigned char)(low_nibble & 0x0f));
 }
 
 static void hd44780_delay_long_hw(void* context) {
@@ -118,7 +136,7 @@ static hd44780_driver_t lcd_driver = {
     0,
     hd44780_bus_init_hw,
     hd44780_write_nibble_hw,
-    hd44780_is_busy_hw,
+    hd44780_read_status_hw,
     hd44780_delay_long_hw
 };
 

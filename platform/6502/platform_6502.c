@@ -1,6 +1,7 @@
 #include "driver_6551.h"
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
+#include "spi_gpio.h"
 #include "console.h"
 #include "platform.h"
 
@@ -16,6 +17,8 @@ extern unsigned char mos6502_reg_sp;
 
 #define VIA2_PORTA 0xFE21
 #define VIA2_DDRA  0xFE23
+#define VIA2_PORTB 0xFE20
+#define VIA2_DDRB  0xFE22
 #define ACIA1_DATA    0xFE40
 #define ACIA1_STATUS  0xFE41
 #define ACIA1_COMMAND 0xFE42
@@ -29,6 +32,15 @@ extern unsigned char mos6502_reg_sp;
 #define LCD_D5  0x20
 #define LCD_D6  0x40
 #define LCD_D7  0x80
+
+#define SPI_SCK  0x01
+#define SPI_MOSI 0x02
+#define SPI_MISO 0x04
+#define SPI_CS   0x08
+#define SPI_CD   0x10
+#define SPI_WP   0x20
+#define SPI_OUTPUT_MASK (SPI_SCK | SPI_MOSI | SPI_CS)
+#define SPI_INPUT_MASK (SPI_MISO | SPI_CD | SPI_WP)
 
 #define LCD_DATA_MASK (LCD_D4 | LCD_D5 | LCD_D6 | LCD_D7)
 #define LCD_CTRL_MASK (LCD_RS | LCD_RW | LCD_E1)
@@ -47,6 +59,7 @@ extern unsigned char mos6502_reg_sp;
 #define ACIA_STATUS_RX_FULL          0x08
 
 static unsigned char via2_porta_shadow;
+static unsigned char via2_portb_shadow;
 
 static unsigned char acia6551_read_hw(void* context, unsigned char reg) {
     unsigned int base_address = *((unsigned int*)context);
@@ -80,6 +93,59 @@ static acia6551_driver_t terminal_driver = {
 static void via2_porta_commit(void) {
     MMIO8(VIA2_PORTA) = via2_porta_shadow;
 }
+
+static void via2_portb_commit(void) {
+    MMIO8(VIA2_PORTB) = via2_portb_shadow;
+}
+
+static void spi_set_cs_hw(void* context, unsigned char level) {
+    (void)context;
+    via2_portb_shadow &= (unsigned char)~SPI_CS;
+    if (level != 0) {
+        via2_portb_shadow |= SPI_CS;
+    }
+    via2_portb_commit();
+}
+
+static void spi_set_clk_hw(void* context, unsigned char level) {
+    (void)context;
+    via2_portb_shadow &= (unsigned char)~SPI_SCK;
+    if (level != 0) {
+        via2_portb_shadow |= SPI_SCK;
+    }
+    via2_portb_commit();
+}
+
+static void spi_set_mosi_hw(void* context, unsigned char level) {
+    (void)context;
+    via2_portb_shadow &= (unsigned char)~SPI_MOSI;
+    if (level != 0) {
+        via2_portb_shadow |= SPI_MOSI;
+    }
+    via2_portb_commit();
+}
+
+static unsigned char spi_read_miso_hw(void* context) {
+    (void)context;
+    return (unsigned char)((MMIO8(VIA2_PORTB) & SPI_MISO) != 0);
+}
+
+static void spi_delay_half_cycle_hw(void* context) {
+    volatile unsigned char delay;
+    (void)context;
+
+    for (delay = 0; delay < 8; delay++) {
+    }
+}
+
+static spi_gpio_t spi_bus = {
+    0,
+    spi_set_cs_hw,
+    spi_set_clk_hw,
+    spi_set_mosi_hw,
+    spi_read_miso_hw,
+    spi_delay_half_cycle_hw
+};
 
 static void hd44780_bus_init_hw(void* context) {
     (void)context;
@@ -214,6 +280,33 @@ unsigned char platform_led_count(void) {
 
 void platform_led_set(unsigned char led, unsigned char on) {
     led_bank_set(&led_driver, led, on);
+}
+
+void platform_spi_init(void) {
+    MMIO8(VIA2_DDRB) = (unsigned char)((MMIO8(VIA2_DDRB) & (unsigned char)~SPI_INPUT_MASK) |
+                                       SPI_OUTPUT_MASK);
+    via2_portb_shadow = MMIO8(VIA2_PORTB);
+    via2_portb_shadow &= (unsigned char)~(SPI_SCK | SPI_MOSI);
+    via2_portb_shadow |= SPI_CS;
+    via2_portb_commit();
+
+    spi_gpio_init(&spi_bus);
+}
+
+unsigned char platform_spi_transfer(unsigned char tx_byte) {
+    return spi_gpio_transfer(&spi_bus, tx_byte);
+}
+
+void platform_spi_set_cs(unsigned char level) {
+    spi_gpio_set_cs(&spi_bus, level ? 1 : 0);
+}
+
+unsigned char platform_spi_card_detect(void) {
+    return (unsigned char)((MMIO8(VIA2_PORTB) & SPI_CD) == 0);
+}
+
+unsigned char platform_spi_write_protect(void) {
+    return (unsigned char)((MMIO8(VIA2_PORTB) & SPI_WP) == 0);
 }
 
 void system_run_program(unsigned int address) {

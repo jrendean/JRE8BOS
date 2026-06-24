@@ -1,6 +1,7 @@
 #include "driver_16550.h"
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
+#include "spi_gpio.h"
 #include "console.h"
 #include "platform.h"
 
@@ -29,9 +30,11 @@ extern unsigned char z80_reg_r;
 #define UART16550_MCR_LED2 0x08
 
 #define LCD_PORT_A 0x40
+#define SPI_PORT_B 0x41
+#define SPI_PORT_C 0x42
 #define LCD_CONTROL_PORT 0x43
-#define LCD_ALL_OUTPUT 0x80
-#define LCD_PORT_A_INPUT 0x90
+#define LCD_ALL_OUTPUT 0x81
+#define LCD_PORT_A_INPUT 0x91
 
 #define LCD_ENABLE 0x0F
 #define LCD_DISABLE 0x0E
@@ -39,6 +42,15 @@ extern unsigned char z80_reg_r;
 #define LCD_WRITE 0x0C
 #define LCD_COMMAND 0x0A
 #define LCD_DATA 0x0B
+
+#define SPI_SCK  0x01
+#define SPI_MOSI 0x02
+#define SPI_CS   0x04
+#define SPI_MISO 0x01
+#define SPI_CD   0x02
+#define SPI_WP   0x04
+
+static unsigned char spi_portb_shadow;
 
 static unsigned char uart16550_read_hw(void* context, unsigned char reg) {
     unsigned char base_port = *((unsigned char*)context);
@@ -56,6 +68,57 @@ static void uart16550_write_hw(void* context, unsigned char reg, unsigned char v
 static void z80_port_write(unsigned char port, unsigned char value) {
     z80_io_write_asm(((unsigned int)port << 8) | value);
 }
+
+static void spi_portb_commit(void) {
+    z80_port_write(SPI_PORT_B, spi_portb_shadow);
+}
+
+static void spi_set_cs_hw(void* context, unsigned char level) {
+    (void)context;
+    spi_portb_shadow &= (unsigned char)~SPI_CS;
+    if (level != 0) {
+        spi_portb_shadow |= SPI_CS;
+    }
+    spi_portb_commit();
+}
+
+static void spi_set_clk_hw(void* context, unsigned char level) {
+    (void)context;
+    spi_portb_shadow &= (unsigned char)~SPI_SCK;
+    if (level != 0) {
+        spi_portb_shadow |= SPI_SCK;
+    }
+    spi_portb_commit();
+}
+
+static void spi_set_mosi_hw(void* context, unsigned char level) {
+    (void)context;
+    spi_portb_shadow &= (unsigned char)~SPI_MOSI;
+    if (level != 0) {
+        spi_portb_shadow |= SPI_MOSI;
+    }
+    spi_portb_commit();
+}
+
+static unsigned char spi_read_miso_hw(void* context) {
+    (void)context;
+    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & SPI_MISO) != 0);
+}
+
+static void spi_delay_half_cycle_hw(void* context) {
+    (void)context;
+    (void)z80_io_read_asm(SPI_PORT_C);
+    (void)z80_io_read_asm(SPI_PORT_C);
+}
+
+static spi_gpio_t spi_bus = {
+    0,
+    spi_set_cs_hw,
+    spi_set_clk_hw,
+    spi_set_mosi_hw,
+    spi_read_miso_hw,
+    spi_delay_half_cycle_hw
+};
 
 static void hd44780_bus_settle_hw(void) {
     (void)z80_io_read_asm(LCD_PORT_A);
@@ -207,6 +270,32 @@ unsigned char platform_led_count(void) {
 
 void platform_led_set(unsigned char led, unsigned char on) {
     led_bank_set(&led_driver, led, on);
+}
+
+void platform_spi_init(void) {
+    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
+    spi_portb_shadow = z80_io_read_asm(SPI_PORT_B);
+    spi_portb_shadow &= (unsigned char)~(SPI_SCK | SPI_MOSI);
+    spi_portb_shadow |= SPI_CS;
+    spi_portb_commit();
+
+    spi_gpio_init(&spi_bus);
+}
+
+unsigned char platform_spi_transfer(unsigned char tx_byte) {
+    return spi_gpio_transfer(&spi_bus, tx_byte);
+}
+
+void platform_spi_set_cs(unsigned char level) {
+    spi_gpio_set_cs(&spi_bus, level ? 1 : 0);
+}
+
+unsigned char platform_spi_card_detect(void) {
+    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & SPI_CD) == 0);
+}
+
+unsigned char platform_spi_write_protect(void) {
+    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & SPI_WP) == 0);
 }
 
 void system_run_program(unsigned int address) {

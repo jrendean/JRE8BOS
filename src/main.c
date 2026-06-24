@@ -7,6 +7,7 @@
 int main(void) {
     console_init();
     platform_led_init();
+    platform_spi_init();
     lcd_init();
 
     console_run();

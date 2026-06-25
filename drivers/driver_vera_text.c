@@ -322,8 +322,7 @@ void vera_text_set_color(vera_text_driver_t* driver, unsigned char color) {
 }
 
 void vera_text_init(vera_text_driver_t* driver) {
-    unsigned int i;
-    unsigned char saved_color;
+    // unsigned int i;
 
     vera_soft_reset(driver);
 
@@ -345,18 +344,12 @@ void vera_text_init(vera_text_driver_t* driver) {
     driver->write_register(driver->context, VERA_REG_L0_MAPBASE, (unsigned char)(driver->map_base >> 9));
     driver->write_register(driver->context, VERA_REG_L0_TILEBASE, driver->l0_tilebase);
 
-    for (i = 0; i < 7; i++) {
-        vera_delay_short();
-    }
+    // for (i = 0; i < 7; i++) {
+    //     vera_delay_short();
+    // }
 
-    // saved_color = driver->default_color;
     vera_text_set_cursor(driver, 0, 0);
     vera_text_clear(driver);
-
-    // driver->default_color = 0x1F;
-    // vera_text_set_cursor(driver, 0, 0);
-    // vera_text_puts(driver, "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
-    // driver->default_color = saved_color;
 }
 
 void vera_text_putc(vera_text_driver_t* driver, char c) {

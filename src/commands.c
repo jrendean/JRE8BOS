@@ -23,6 +23,7 @@ static void command_help(int argc, char* argv[]);
 static void command_ver(int argc, char* argv[]);
 static void command_dump(int argc, char* argv[]);
 static void command_lcd(int argc, char* argv[]);
+static void command_vera(int argc, char* argv[]);
 static void command_led(int argc, char* argv[]);
 static void command_loadhex(int argc, char* argv[]);
 static void command_run(int argc, char* argv[]);
@@ -39,6 +40,7 @@ static const command_entry_t command_table[] = {
     { "media", command_media, "media <init|dir|info|load> - media/FAT operations" },
     { "run", command_run, "run [addr] - execute loaded code" },
     { "sd", command_sd, "sd <status|init|read lba> - SD card diagnostics" },
+    { "vera", command_vera, "vera <clear|echo|goto> ... - control VERA" },
     { "ver", command_ver, "ver - display system version" },
 };
 
@@ -399,6 +401,70 @@ static void command_lcd(int argc, char* argv[]) {
     }
 
     console_puts("ERR: unknown lcd command\n");
+}
+
+static void command_vera(int argc, char* argv[]) {
+    int i;
+    unsigned char x;
+    unsigned char y;
+    char* comma;
+
+    if (argc < 2) {
+        console_puts("Usage: vera <clear|echo|goto> ...\n");
+        console_puts("  vera clear\n");
+        console_puts("  vera echo <text...>\n");
+        console_puts("  vera goto x,y\n");
+        return;
+    }
+
+    if (strcmp(argv[1], "clear") == 0) {
+        if (argc != 2) {
+            console_puts("Usage: vera clear\n");
+            return;
+        }
+        vera_clear();
+        return;
+    }
+
+    if (strcmp(argv[1], "echo") == 0) {
+        if (argc < 3) {
+            console_puts("Usage: vera echo <text...>\n");
+            return;
+        }
+
+        for (i = 2; i < argc; i++) {
+            if (i > 2) {
+                vera_printstring(" ");
+            }
+            vera_printstring(argv[i]);
+        }
+        vera_printstring("\n");
+        return;
+    }
+
+    if (strcmp(argv[1], "goto") == 0) {
+        if (argc != 3) {
+            console_puts("Usage: vera goto x,y\n");
+            return;
+        }
+
+        comma = strchr(argv[2], ',');
+        if (comma == 0) {
+            console_puts("ERR: expected x,y\n");
+            return;
+        }
+
+        *comma = '\0';
+        if (!parse_dec_u8_arg(argv[2], &x) || !parse_dec_u8_arg(comma + 1, &y)) {
+            console_puts("ERR: x and y must be 0..255\n");
+            return;
+        }
+
+        vera_goto(x, y);
+        return;
+    }
+
+    console_puts("ERR: unknown vera command\n");
 }
 
 static int parse_led_arg(const char* s, unsigned char* led) {

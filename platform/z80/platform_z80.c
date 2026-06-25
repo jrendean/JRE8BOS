@@ -1,6 +1,7 @@
 #include "driver_16550.h"
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
+#include "driver_vera_text.h"
 #include "spi_gpio.h"
 #include "console.h"
 #include "platform.h"
@@ -33,6 +34,7 @@ extern unsigned char z80_reg_r;
 #define SPI_PORT_B 0x41
 #define SPI_PORT_C 0x42
 #define LCD_CONTROL_PORT 0x43
+#define VERA_BASE_PORT 0x60
 #define LCD_ALL_OUTPUT 0x81
 #define LCD_PORT_A_INPUT 0x91
 
@@ -203,6 +205,27 @@ static hd44780_driver_t lcd_driver = {
     hd44780_delay_long_hw
 };
 
+static void vera_write_register_hw(void* context, unsigned char reg, unsigned char value) {
+    unsigned char base_port = *((unsigned char*)context);
+
+    z80_port_write((unsigned char)(base_port + reg), value);
+}
+
+static unsigned char vera_base_port = VERA_BASE_PORT;
+
+static vera_text_driver_t vera_driver = {
+    &vera_base_port,
+    vera_write_register_hw,
+    80,
+    30,
+    128,
+    64,
+    0x0F,
+    0x0000,
+    0x60,
+    0x78
+};
+
 static void led_bank_apply_hw(unsigned char state) {
     unsigned char mcr = uart16550_read_register(&terminal_driver, UART16550_REG_MCR);
     unsigned char preserved = (unsigned char)(mcr & (unsigned char)~(UART16550_MCR_LED1 | UART16550_MCR_LED2));
@@ -258,6 +281,35 @@ void lcd_goto(unsigned char x, unsigned char y) {
 
 void lcd_printstring(const char* s) {
     hd44780_puts(&lcd_driver, s);
+}
+
+void vera_init(void) {
+    vera_text_init(&vera_driver);
+}
+
+void vera_putc(char c) {
+    vera_text_putc(&vera_driver, c);
+}
+
+void vera_clear(void) {
+    vera_text_clear(&vera_driver);
+}
+
+void vera_setcolor(unsigned char color) {
+    vera_text_set_color(&vera_driver, color);
+}
+
+void vera_setborder(unsigned char color) {
+    vera_driver.write_register(vera_driver.context, 0x05, 0x00);
+    vera_driver.write_register(vera_driver.context, 0x0C, color);
+}
+
+void vera_goto(unsigned char x, unsigned char y) {
+    vera_text_set_cursor(&vera_driver, x, y);
+}
+
+void vera_printstring(const char* s) {
+    vera_text_puts(&vera_driver, s);
 }
 
 void platform_led_init(void) {

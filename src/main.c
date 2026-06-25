@@ -9,6 +9,8 @@ int main(void) {
     platform_led_init();
     platform_spi_init();
     lcd_init();
+    vera_init();
+    vera_printstring("JRE8BOS");
 
     console_run();
     return 0;
@@ -17,7 +19,8 @@ int main(void) {
 void console_run(void) {
     char buffer[INPUT_BUFFER];
 
-    console_puts("\033[2J\033[HJRE8BOS Ready\r\n");
+    //console_puts("\033[2J\033[HJRE8BOS Ready\r\n");
+    console_puts("JRE8BOS Ready\r\n");
     while (1) {
         console_puts("> ");
         console_getline(buffer, INPUT_BUFFER);

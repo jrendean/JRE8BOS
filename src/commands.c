@@ -405,6 +405,7 @@ static void command_lcd(int argc, char* argv[]) {
 
 static void command_vera(int argc, char* argv[]) {
     int i;
+    const char* p;
     unsigned char x;
     unsigned char y;
     char* comma;
@@ -412,7 +413,7 @@ static void command_vera(int argc, char* argv[]) {
     if (argc < 2) {
         console_puts("Usage: vera <clear|echo|goto> ...\n");
         console_puts("  vera clear\n");
-        console_puts("  vera echo <text...>\n");
+        console_puts("  vera echo <text...>  (supports \\n, \\r, \\t, \\\\)\n");
         console_puts("  vera goto x,y\n");
         return;
     }
@@ -428,17 +429,42 @@ static void command_vera(int argc, char* argv[]) {
 
     if (strcmp(argv[1], "echo") == 0) {
         if (argc < 3) {
-            console_puts("Usage: vera echo <text...>\n");
+            console_puts("Usage: vera echo <text...>  (supports \\n, \\r, \\t, \\\\)\n");
             return;
         }
 
         for (i = 2; i < argc; i++) {
             if (i > 2) {
-                vera_printstring(" ");
+                vera_putc(' ');
             }
-            vera_printstring(argv[i]);
+
+            p = argv[i];
+            while (*p != '\0') {
+                if (*p == '\\') {
+                    p++;
+                    if (*p == '\0') {
+                        vera_putc('\\');
+                        break;
+                    }
+
+                    if (*p == 'n') {
+                        vera_putc('\n');
+                    } else if (*p == 'r') {
+                        vera_putc('\r');
+                    } else if (*p == 't') {
+                        vera_putc('\t');
+                    } else {
+                        vera_putc('\\');
+                        vera_putc(*p);
+                    }
+                } else {
+                    vera_putc(*p);
+                }
+
+                p++;
+            }
         }
-        vera_printstring("\n");
+        vera_putc('\n');
         return;
     }
 

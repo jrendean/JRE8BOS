@@ -8,10 +8,9 @@ typedef void (*vera_delay_fn)(void* context);
 typedef struct {
     void* context;
     vera_write_register_fn write_register;
+    vera_read_register_fn read_register;
     unsigned char columns;
     unsigned char rows;
-    unsigned char map_columns;
-    unsigned char map_rows;
     unsigned char default_color;
     unsigned long map_base;
     unsigned char l0_config;

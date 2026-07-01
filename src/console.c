@@ -20,8 +20,13 @@ void console_puts(const char* s) {
 }
 
 void console_put_hex8(unsigned char value) {
-    value &= 0x0f;
-    console_putc(value < 10 ? '0' + value : 'A' + value - 10);
+    unsigned char nibble;
+
+    nibble = (unsigned char)((value >> 4) & 0x0f);
+    console_putc(nibble < 10 ? '0' + nibble : 'A' + nibble - 10);
+
+    nibble = (unsigned char)(value & 0x0f);
+    console_putc(nibble < 10 ? '0' + nibble : 'A' + nibble - 10);
 }
 
 void console_put_hex16(unsigned int value) {

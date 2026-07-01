@@ -211,19 +211,26 @@ static void vera_write_register_hw(void* context, unsigned char reg, unsigned ch
     z80_port_write((unsigned char)(base_port + reg), value);
 }
 
+static unsigned char vera_read_register_hw(void* context, unsigned char reg) {
+    unsigned char base_port = *((unsigned char*)context);
+
+    return z80_io_read_asm((unsigned char)(base_port + reg));
+}
+
 static unsigned char vera_base_port = VERA_BASE_PORT;
 
 static vera_text_driver_t vera_driver = {
     &vera_base_port,
     vera_write_register_hw,
-    80,
-    30,
-    128,
-    64,
-    0x0F,
-    0x0000,
-    0x60,
-    0x78
+    vera_read_register_hw,
+    //128, // columns
+    //60, // rows
+    80, // columns
+    30, // rows
+    0x0F, // deafult_color
+    0x0000, // map_base
+    0x60, // l0_config
+    0x78 // l0_tilebase
 };
 
 static void led_bank_apply_hw(unsigned char state) {

@@ -225,15 +225,20 @@ static void vera_write_register_hw(void* context, unsigned char reg, unsigned ch
     MMIO8(base_address + reg) = value;
 }
 
+static unsigned char vera_read_register_hw(void* context, unsigned char reg) {
+    unsigned int base_address = *((unsigned int*)context);
+
+    return MMIO8(base_address + reg);
+}
+
 static unsigned long vera_base_address = VERA_BASE;
 
 static vera_text_driver_t vera_driver = {
     &vera_base_address,
     vera_write_register_hw,
+    vera_read_register_hw,
     80,
     30,
-    128,
-    64,
     0x0F,
     0x0000,
     0x60,

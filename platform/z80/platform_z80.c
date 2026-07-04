@@ -35,6 +35,9 @@ extern unsigned char z80_reg_r;
 #define SPI_PORT_C 0x42
 #define LCD_CONTROL_PORT 0x43
 #define VERA_BASE_PORT 0x60
+#define VERA_SPI_DATA  0x1E
+#define VERA_SPI_CTRL  0x1F
+#define VERA_SPI_CS    0x01
 #define LCD_ALL_OUTPUT 0x81
 #define LCD_PORT_A_INPUT 0x91
 
@@ -52,7 +55,12 @@ extern unsigned char z80_reg_r;
 #define SPI_CD   0x02
 #define SPI_WP   0x04
 
+/* Set to 1 if CD/WP lines are physically wired on your adapter/board. */
+#define SPI_HAS_CD 0
+#define SPI_HAS_WP 0
+
 static unsigned char spi_portb_shadow;
+static unsigned char spi_bus_mode = PLATFORM_SPI_BUS_VERA;
 
 static unsigned char uart16550_read_hw(void* context, unsigned char reg) {
     unsigned char base_port = *((unsigned char*)context);
@@ -111,6 +119,16 @@ static void spi_delay_half_cycle_hw(void* context) {
     (void)context;
     (void)z80_io_read_asm(SPI_PORT_C);
     (void)z80_io_read_asm(SPI_PORT_C);
+}
+
+static void vera_spi_set_cs(unsigned char level) {
+    z80_port_write((unsigned char)(VERA_BASE_PORT + VERA_SPI_CTRL),
+                   (unsigned char)(level ? VERA_SPI_CS : 0x00));
+}
+
+static unsigned char vera_spi_transfer(unsigned char tx_byte) {
+    z80_port_write((unsigned char)(VERA_BASE_PORT + VERA_SPI_DATA), tx_byte);
+    return z80_io_read_asm((unsigned char)(VERA_BASE_PORT + VERA_SPI_DATA));
 }
 
 static spi_gpio_t spi_bus = {
@@ -319,6 +337,14 @@ void vera_printstring(const char* s) {
     vera_text_puts(&vera_driver, s);
 }
 
+void platform_vera_write_reg(unsigned char reg, unsigned char value) {
+    vera_write_register_hw(&vera_base_port, reg, value);
+}
+
+unsigned char platform_vera_read_reg(unsigned char reg) {
+    return vera_read_register_hw(&vera_base_port, reg);
+}
+
 void platform_led_init(void) {
     led_bank_init(&led_driver);
 }
@@ -332,6 +358,12 @@ void platform_led_set(unsigned char led, unsigned char on) {
 }
 
 void platform_spi_init(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        vera_spi_set_cs(1);
+        (void)vera_spi_transfer(0xFF);
+        return;
+    }
+
     z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
     spi_portb_shadow = z80_io_read_asm(SPI_PORT_B);
     spi_portb_shadow &= (unsigned char)~(SPI_SCK | SPI_MOSI);
@@ -342,19 +374,74 @@ void platform_spi_init(void) {
 }
 
 unsigned char platform_spi_transfer(unsigned char tx_byte) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return vera_spi_transfer(tx_byte);
+    }
+
     return spi_gpio_transfer(&spi_bus, tx_byte);
 }
 
 void platform_spi_set_cs(unsigned char level) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        vera_spi_set_cs(level ? 1 : 0);
+        return;
+    }
+
     spi_gpio_set_cs(&spi_bus, level ? 1 : 0);
 }
 
+unsigned char platform_spi_select_bus(unsigned char bus) {
+    if (bus != PLATFORM_SPI_BUS_GPIO && bus != PLATFORM_SPI_BUS_VERA) {
+        return 0;
+    }
+
+    spi_bus_mode = bus;
+    platform_spi_init();
+    return 1;
+}
+
+unsigned char platform_spi_get_bus(void) {
+    return spi_bus_mode;
+}
+
+unsigned char platform_spi_has_card_detect(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return 0;
+    }
+
+    return SPI_HAS_CD;
+}
+
+unsigned char platform_spi_has_write_protect(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return 0;
+    }
+
+    return SPI_HAS_WP;
+}
+
 unsigned char platform_spi_card_detect(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return 1;
+    }
+
     return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & SPI_CD) == 0);
 }
 
 unsigned char platform_spi_write_protect(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return 0;
+    }
+
     return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & SPI_WP) == 0);
+}
+
+unsigned char platform_spi_raw_inputs(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return z80_io_read_asm((unsigned char)(VERA_BASE_PORT + VERA_SPI_CTRL));
+    }
+
+    return z80_io_read_asm(SPI_PORT_C);
 }
 
 void system_run_program(unsigned int address) {

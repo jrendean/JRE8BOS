@@ -3,12 +3,15 @@
 #include "platform.h"
 
 #define INPUT_BUFFER 64
+#define ENABLE_LCD_INIT 1
 
 int main(void) {
     console_init();
     platform_led_init();
     platform_spi_init();
+#if ENABLE_LCD_INIT
     lcd_init();
+#endif
     vera_init();
     vera_printstring("JRE8BOS\n");
 

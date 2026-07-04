@@ -1,4 +1,3 @@
-PUBLIC _start           ; Entry point
 PUBLIC _capture_registers_asm
 PUBLIC _z80_reg_af
 PUBLIC _z80_reg_bc
@@ -15,13 +14,29 @@ PUBLIC _z80_reg_i
 PUBLIC _z80_reg_r
 EXTERN _main            ; C main function
 
+RAMBEG:	EQU 0x8000
 RAMEND:	EQU 0xffff
+ROMSIZE:	EQU 0x8000
+STACK_TOP:       EQU 0xFEFF
 
 _start:
 		DI
-        ld      sp, RAMEND      ; Initialize stack pointer to top of RAM
-		call    _main           ; Call main
-		jp      _start          ; Loop forever if main returns
+        ld      hl, 0x0000      ; Source: ROM base
+        ld      de, RAMBEG      ; Destination: RAM base
+        ld      bc, ROMSIZE     ; Copy full 32KB ROM image
+        ldir
+
+        ; Transfer execution to the relocated startup code in RAM.
+        ld      hl, _start_ram
+        ld      de, RAMBEG
+        add     hl, de
+        jp      (hl)
+
+_start_ram:
+        ld      sp, STACK_TOP   ; Keep $FF00-$FFFF reserved for runtime state
+_start_ram_loop:
+        call    _main           ; Call main
+        jr      _start_ram_loop ; Loop forever if main returns
 
 _capture_registers_asm:
         ld      (_z80_reg_bc), bc

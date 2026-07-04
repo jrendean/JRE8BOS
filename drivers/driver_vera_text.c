@@ -65,129 +65,11 @@ static const unsigned char vera_palette_data[512] = {
     0x06,0x08,0x08,0x0A,0x09,0x0C,0x0B,0x0F
 };
 
-//static unsigned char vera_default_font_data[2048];
-//static unsigned char vera_default_font_ready;
-
-static void vera_delay_short(void) {
-    volatile unsigned int delay;
-
-    for (delay = 0; delay < 0x6000; delay++) {
-    }
-}
-
-static unsigned char vera_text_compute_scale(unsigned int current, unsigned int reference) {
-    unsigned int scale;
-
-    if (current == 0 || reference == 0) {
-        return VERA_DC_SCALE_BASE;
-    }
-
-    scale = ((unsigned int)VERA_DC_SCALE_BASE * reference + (current / 2U)) / current;
-    if (scale > 0xFFU) {
-        scale = 0xFFU;
-    }
-
-    return (unsigned char)scale;
-}
 
 static void vera_soft_reset(vera_text_driver_t* driver) {
     driver->write_register(driver->context, VERA_REG_CTRL, 0x80);
-    //vera_delay_short();
     driver->write_register(driver->context, VERA_REG_CTRL, 0x00);
-    //vera_delay_short();
 }
-
-// static unsigned char vera_ascii_5x7_row(unsigned char c, unsigned char row) {
-//     if (c >= 'a' && c <= 'z') {
-//         c = (unsigned char)(c - ('a' - 'A'));
-//     }
-
-//     switch (c) {
-//         case 'A': { static const unsigned char p[7] = { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 }; return p[row]; }
-//         case 'B': { static const unsigned char p[7] = { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E }; return p[row]; }
-//         case 'C': { static const unsigned char p[7] = { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E }; return p[row]; }
-//         case 'D': { static const unsigned char p[7] = { 0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C }; return p[row]; }
-//         case 'E': { static const unsigned char p[7] = { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F }; return p[row]; }
-//         case 'F': { static const unsigned char p[7] = { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 }; return p[row]; }
-//         case 'G': { static const unsigned char p[7] = { 0x0F, 0x10, 0x10, 0x13, 0x11, 0x11, 0x0F }; return p[row]; }
-//         case 'H': { static const unsigned char p[7] = { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 }; return p[row]; }
-//         case 'I': { static const unsigned char p[7] = { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E }; return p[row]; }
-//         case 'J': { static const unsigned char p[7] = { 0x01, 0x01, 0x01, 0x01, 0x11, 0x11, 0x0E }; return p[row]; }
-//         case 'K': { static const unsigned char p[7] = { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 }; return p[row]; }
-//         case 'L': { static const unsigned char p[7] = { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F }; return p[row]; }
-//         case 'M': { static const unsigned char p[7] = { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 }; return p[row]; }
-//         case 'N': { static const unsigned char p[7] = { 0x11, 0x11, 0x19, 0x15, 0x13, 0x11, 0x11 }; return p[row]; }
-//         case 'O': { static const unsigned char p[7] = { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E }; return p[row]; }
-//         case 'P': { static const unsigned char p[7] = { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 }; return p[row]; }
-//         case 'Q': { static const unsigned char p[7] = { 0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D }; return p[row]; }
-//         case 'R': { static const unsigned char p[7] = { 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11 }; return p[row]; }
-//         case 'S': { static const unsigned char p[7] = { 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E }; return p[row]; }
-//         case 'T': { static const unsigned char p[7] = { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 }; return p[row]; }
-//         case 'U': { static const unsigned char p[7] = { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E }; return p[row]; }
-//         case 'V': { static const unsigned char p[7] = { 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04 }; return p[row]; }
-//         case 'W': { static const unsigned char p[7] = { 0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11 }; return p[row]; }
-//         case 'X': { static const unsigned char p[7] = { 0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11 }; return p[row]; }
-//         case 'Y': { static const unsigned char p[7] = { 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04 }; return p[row]; }
-//         case 'Z': { static const unsigned char p[7] = { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F }; return p[row]; }
-
-//         case '0': { static const unsigned char p[7] = { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E }; return p[row]; }
-//         case '1': { static const unsigned char p[7] = { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E }; return p[row]; }
-//         case '2': { static const unsigned char p[7] = { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F }; return p[row]; }
-//         case '3': { static const unsigned char p[7] = { 0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E }; return p[row]; }
-//         case '4': { static const unsigned char p[7] = { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 }; return p[row]; }
-//         case '5': { static const unsigned char p[7] = { 0x1F, 0x10, 0x10, 0x1E, 0x01, 0x01, 0x1E }; return p[row]; }
-//         case '6': { static const unsigned char p[7] = { 0x0E, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x0E }; return p[row]; }
-//         case '7': { static const unsigned char p[7] = { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 }; return p[row]; }
-//         case '8': { static const unsigned char p[7] = { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E }; return p[row]; }
-//         case '9': { static const unsigned char p[7] = { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x0E }; return p[row]; }
-
-//         case ' ': return 0x00;
-//         case '.': return (row == 6) ? 0x04 : 0x00;
-//         case ',': return (row == 5) ? 0x04 : ((row == 6) ? 0x08 : 0x00);
-//         case ':': return (row == 2 || row == 5) ? 0x04 : 0x00;
-//         case ';': return (row == 2) ? 0x04 : ((row == 5) ? 0x04 : ((row == 6) ? 0x08 : 0x00));
-//         case '-': return (row == 3) ? 0x0E : 0x00;
-//         case '_': return (row == 6) ? 0x1F : 0x00;
-//         case '=': return (row == 2 || row == 4) ? 0x0E : 0x00;
-//         case '+': return (row == 3) ? 0x0E : ((row == 2 || row == 4) ? 0x04 : 0x00);
-//         case '/': return (unsigned char)((row <= 6) ? (0x01 << row) : 0x00);
-//         case '\\': return (unsigned char)((row <= 6) ? (0x10 >> row) : 0x00);
-//         case '(': return (unsigned char)((row >= 1 && row <= 5) ? ((row == 1 || row == 5) ? 0x04 : 0x08) : 0x00);
-//         case ')': return (unsigned char)((row >= 1 && row <= 5) ? ((row == 1 || row == 5) ? 0x04 : 0x02) : 0x00);
-//         case '[': return (unsigned char)((row >= 1 && row <= 5) ? ((row == 1 || row == 5) ? 0x0E : 0x08) : 0x00);
-//         case ']': return (unsigned char)((row >= 1 && row <= 5) ? ((row == 1 || row == 5) ? 0x0E : 0x02) : 0x00);
-//         case '<': return (unsigned char)((row == 2) ? 0x02 : ((row == 3) ? 0x04 : ((row == 4) ? 0x02 : 0x00)));
-//         case '>': return (unsigned char)((row == 2) ? 0x08 : ((row == 3) ? 0x04 : ((row == 4) ? 0x08 : 0x00)));
-//         case '!': return (row <= 4) ? 0x04 : ((row == 6) ? 0x04 : 0x00);
-//         case '?': return (unsigned char)((row == 0) ? 0x0E : ((row == 1) ? 0x11 : ((row == 2) ? 0x01 : ((row == 3) ? 0x02 : ((row == 4) ? 0x04 : ((row == 6) ? 0x04 : 0x00))))));
-//         case '*': return (unsigned char)((row == 1 || row == 5) ? 0x11 : ((row == 3) ? 0x0A : 0x04));
-//         case '"': return (row == 0 || row == 1) ? 0x0A : 0x00;
-//         case '\'': return (row == 0 || row == 1) ? 0x04 : 0x00;
-
-//         default:
-//             if (c < 0x20) {
-//                 return 0x00;
-//             }
-//             return (unsigned char)((row == 0) ? 0x0E : ((row == 1 || row == 2) ? 0x11 : ((row == 3) ? 0x02 : ((row == 4) ? 0x04 : ((row == 6) ? 0x04 : 0x00)))));
-//     }
-// }
-
-// static void vera_build_default_font(void) {
-//     unsigned int c;
-//     unsigned int row;
-
-//     for (c = 0; c < 256; c++) {
-//         for (row = 0; row < 8; row++) {
-//             unsigned char bits = 0;
-//             if (row < 7) {
-//                 bits = (unsigned char)(vera_ascii_5x7_row((unsigned char)c, (unsigned char)row) << 1);
-//             }
-//             vera_default_font_data[(c * 8) + row] = bits;
-//         }
-//     }
-
-//     vera_default_font_ready = 1;
-// }
 
 static void vera_text_set_address(vera_text_driver_t* driver, unsigned long address) {
     driver->write_register(driver->context, VERA_REG_CTRL, 0x00);
@@ -256,38 +138,12 @@ static void vera_text_upload_palette(vera_text_driver_t* driver) {
 static void vera_text_upload_font(vera_text_driver_t* driver) {
     unsigned int i;
 
-    // if (agfa_font_code437_8x8_size < 2048U) {
-    //     // if (!vera_default_font_ready) {
-    //     //     vera_build_default_font();
-    //     // }
-    // }
-
     vera_text_set_address(driver, VERA_VRAM_FONT_ADDR);
     for (i = 0; i < 2048; i++) {
-        //if (agfa_font_code437_8x8_size >= 2048U) {
-            driver->write_register(driver->context, VERA_REG_DATA0, agfa_font_code437_8x8[i]);
-        //} else {
-        //     driver->write_register(driver->context, VERA_REG_DATA0, vera_default_font_data[i]);
-        // }
+        driver->write_register(driver->context, VERA_REG_DATA0, agfa_font_code437_8x8[i]);
     }
 }
 
-// static void vera_text_color_sweep(vera_text_driver_t* driver) {
-//     unsigned char color;
-//     unsigned char saved_color = driver->default_color;
-
-//     for (color = 0; color < 16; color++) {
-//         driver->write_register(driver->context, VERA_REG_CTRL, VERA_DCSEL_0);
-//         driver->write_register(driver->context, VERA_REG_DC_BORDER, color);
-//         driver->default_color = (unsigned char)((color << 4) | 0x0F);
-//         vera_text_clear(driver);
-//         vera_delay_short();
-//     }
-
-//     driver->write_register(driver->context, VERA_REG_CTRL, VERA_DCSEL_0);
-//     driver->write_register(driver->context, VERA_REG_DC_BORDER, 0x00);
-//     driver->default_color = saved_color;
-// }
 
 void vera_text_set_cursor(vera_text_driver_t* driver, unsigned char x, unsigned char y) {
     if (driver->columns == 0 || driver->rows == 0) {
@@ -382,8 +238,6 @@ void vera_text_set_color(vera_text_driver_t* driver, unsigned char color) {
 }
 
 void vera_text_init(vera_text_driver_t* driver) {
-    // unsigned int i;
-
     vera_soft_reset(driver);
 
     driver->write_register(driver->context, VERA_REG_CTRL, VERA_DCSEL_0);
@@ -402,10 +256,6 @@ void vera_text_init(vera_text_driver_t* driver) {
     driver->write_register(driver->context, VERA_REG_L0_TILEBASE, driver->l0_tilebase);
     driver->write_register(driver->context, VERA_REG_DC_HSCALE, 0x80);
     driver->write_register(driver->context, VERA_REG_DC_VSCALE, 0x40);
-
-    // for (i = 0; i < 7; i++) {
-    //     vera_delay_short();
-    // }
 
     vera_text_set_cursor(driver, 0, 0);
     vera_text_clear(driver);

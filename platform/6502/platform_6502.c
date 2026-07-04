@@ -25,6 +25,9 @@ extern unsigned char mos6502_reg_sp;
 #define ACIA1_COMMAND 0xFE42
 #define ACIA1_CONTROL 0xFE43
 #define VERA_BASE     0xFE60
+#define VERA_SPI_DATA 0x1E
+#define VERA_SPI_CTRL 0x1F
+#define VERA_SPI_CS   0x01
 
 #define PIN_LED 0x01
 #define LCD_RS  0x02
@@ -44,6 +47,10 @@ extern unsigned char mos6502_reg_sp;
 #define SPI_OUTPUT_MASK (SPI_SCK | SPI_MOSI | SPI_CS)
 #define SPI_INPUT_MASK (SPI_MISO | SPI_CD | SPI_WP)
 
+/* Set to 1 if CD/WP lines are physically wired on your adapter/board. */
+#define SPI_HAS_CD 0
+#define SPI_HAS_WP 0
+
 #define LCD_DATA_MASK (LCD_D4 | LCD_D5 | LCD_D6 | LCD_D7)
 #define LCD_CTRL_MASK (LCD_RS | LCD_RW | LCD_E1)
 #define LCD_OUTPUT_MASK (PIN_LED | LCD_CTRL_MASK | LCD_DATA_MASK)
@@ -62,6 +69,7 @@ extern unsigned char mos6502_reg_sp;
 
 static unsigned char via2_porta_shadow;
 static unsigned char via2_portb_shadow;
+static unsigned char spi_bus_mode = PLATFORM_SPI_BUS_VERA;
 
 static unsigned char acia6551_read_hw(void* context, unsigned char reg) {
     unsigned int base_address = *((unsigned int*)context);
@@ -138,6 +146,15 @@ static void spi_delay_half_cycle_hw(void* context) {
 
     for (delay = 0; delay < 8; delay++) {
     }
+}
+
+static void vera_spi_set_cs(unsigned char level) {
+    MMIO8(VERA_BASE + VERA_SPI_CTRL) = (unsigned char)(level ? VERA_SPI_CS : 0x00);
+}
+
+static unsigned char vera_spi_transfer(unsigned char tx_byte) {
+    MMIO8(VERA_BASE + VERA_SPI_DATA) = tx_byte;
+    return MMIO8(VERA_BASE + VERA_SPI_DATA);
 }
 
 static spi_gpio_t spi_bus = {
@@ -327,6 +344,14 @@ void vera_printstring(const char* s) {
     vera_text_puts(&vera_driver, s);
 }
 
+void platform_vera_write_reg(unsigned char reg, unsigned char value) {
+    vera_write_register_hw(&vera_base_address, reg, value);
+}
+
+unsigned char platform_vera_read_reg(unsigned char reg) {
+    return vera_read_register_hw(&vera_base_address, reg);
+}
+
 void platform_led_init(void) {
     led_bank_init(&led_driver);
 }
@@ -340,6 +365,12 @@ void platform_led_set(unsigned char led, unsigned char on) {
 }
 
 void platform_spi_init(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        vera_spi_set_cs(1);
+        (void)vera_spi_transfer(0xFF);
+        return;
+    }
+
     MMIO8(VIA2_DDRB) = (unsigned char)((MMIO8(VIA2_DDRB) & (unsigned char)~SPI_INPUT_MASK) |
                                        SPI_OUTPUT_MASK);
     via2_portb_shadow = MMIO8(VIA2_PORTB);
@@ -351,19 +382,74 @@ void platform_spi_init(void) {
 }
 
 unsigned char platform_spi_transfer(unsigned char tx_byte) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return vera_spi_transfer(tx_byte);
+    }
+
     return spi_gpio_transfer(&spi_bus, tx_byte);
 }
 
 void platform_spi_set_cs(unsigned char level) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        vera_spi_set_cs(level ? 1 : 0);
+        return;
+    }
+
     spi_gpio_set_cs(&spi_bus, level ? 1 : 0);
 }
 
+unsigned char platform_spi_select_bus(unsigned char bus) {
+    if (bus != PLATFORM_SPI_BUS_GPIO && bus != PLATFORM_SPI_BUS_VERA) {
+        return 0;
+    }
+
+    spi_bus_mode = bus;
+    platform_spi_init();
+    return 1;
+}
+
+unsigned char platform_spi_get_bus(void) {
+    return spi_bus_mode;
+}
+
+unsigned char platform_spi_has_card_detect(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return 0;
+    }
+
+    return SPI_HAS_CD;
+}
+
+unsigned char platform_spi_has_write_protect(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return 0;
+    }
+
+    return SPI_HAS_WP;
+}
+
 unsigned char platform_spi_card_detect(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return 1;
+    }
+
     return (unsigned char)((MMIO8(VIA2_PORTB) & SPI_CD) == 0);
 }
 
 unsigned char platform_spi_write_protect(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return 0;
+    }
+
     return (unsigned char)((MMIO8(VIA2_PORTB) & SPI_WP) == 0);
+}
+
+unsigned char platform_spi_raw_inputs(void) {
+    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
+        return MMIO8(VERA_BASE + VERA_SPI_CTRL);
+    }
+
+    return MMIO8(VIA2_PORTB);
 }
 
 void system_run_program(unsigned int address) {

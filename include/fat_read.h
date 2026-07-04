@@ -6,7 +6,7 @@
 
 typedef struct {
     char filename[FAT_MAX_FILENAME];
-    unsigned int file_size;
+    unsigned long file_size;
     unsigned int start_cluster;
     unsigned char is_dir;
     unsigned char is_valid;
@@ -32,9 +32,30 @@ typedef enum {
     FAT_ERR_READ
 } fat_status_t;
 
+#if defined(_Z80)
+typedef struct {
+    unsigned char valid;
+    unsigned char source;
+    unsigned char partition_type;
+    unsigned char sectors_per_cluster;
+    unsigned char num_fats;
+    unsigned int partition_lba;
+    unsigned int reserved_sectors;
+    unsigned int sectors_per_fat;
+    unsigned int root_entries;
+    unsigned int root_sector;
+    unsigned int data_sector;
+    fat_status_t last_status;
+} fat_diag_t;
+#endif
+
 fat_status_t fat_init(void);
 fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry);
 fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int* bytes_read);
 fat_status_t fat_list_files(fat_dirent_t* entries, unsigned int max_entries, unsigned int* count);
+fat_status_t fat_get_volume_label(char* label, unsigned int max_len);
+#if defined(_Z80)
+void fat_get_diag(fat_diag_t* diag);
+#endif
 
 #endif

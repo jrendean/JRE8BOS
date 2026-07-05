@@ -2,43 +2,6 @@
 #include "block_device.h"
 #include <string.h>
 
-#if defined(_Z80)
-#define FAT_BOOT_SECTOR_BUFFER_ADDR 0x8300U
-#define FAT_WORK_BUFFER_ADDR        0x8500U
-#define FAT_STATE_ADDR              0x8720U
-#define boot_sector ((unsigned char*)(unsigned int)FAT_BOOT_SECTOR_BUFFER_ADDR)
-#define fat_buffer  ((unsigned char*)(unsigned int)FAT_WORK_BUFFER_ADDR)
-
-typedef struct {
-    fat_params_t fat_params;
-    unsigned int fat_work_dir_sector;
-    unsigned int fat_work_dir_entries_per_sector;
-    unsigned int fat_work_entry_idx;
-    unsigned int fat_work_root_sectors;
-    unsigned char* fat_work_dir_entry_ptr;
-    block_device_status_t fat_work_status;
-    unsigned int fat_volume_lba;
-#if defined(_Z80)
-    fat_diag_t fat_diag;
-#endif
-} fat_runtime_state_t;
-
-static fat_runtime_state_t* fat_state_ptr(void) {
-    return (fat_runtime_state_t*)(unsigned int)FAT_STATE_ADDR;
-}
-
-#define fat_params fat_state_ptr()->fat_params
-#define fat_work_dir_sector fat_state_ptr()->fat_work_dir_sector
-#define fat_work_dir_entries_per_sector fat_state_ptr()->fat_work_dir_entries_per_sector
-#define fat_work_entry_idx fat_state_ptr()->fat_work_entry_idx
-#define fat_work_root_sectors fat_state_ptr()->fat_work_root_sectors
-#define fat_work_dir_entry_ptr fat_state_ptr()->fat_work_dir_entry_ptr
-#define fat_work_status fat_state_ptr()->fat_work_status
-#define fat_volume_lba fat_state_ptr()->fat_volume_lba
-#if defined(_Z80)
-#define fat_diag fat_state_ptr()->fat_diag
-#endif
-#else
 static unsigned char boot_sector[512];
 static unsigned char fat_buffer[512];
 static fat_params_t fat_params;
@@ -49,9 +12,11 @@ static unsigned int fat_work_root_sectors;
 static unsigned char* fat_work_dir_entry_ptr;
 static block_device_status_t fat_work_status;
 static unsigned int fat_volume_lba;
+#if defined(_FATDIAG)
+static fat_diag_t fat_diag;
 #endif
 
-#if defined(_Z80)
+#if defined(_FATDIAG)
 void fat_get_diag(fat_diag_t* diag) {
     if (diag == 0) {
         return;
@@ -248,6 +213,8 @@ fat_status_t fat_init(void) {
 #if defined(_Z80)
     unsigned char partition_idx;
     unsigned char found_partition = 0;
+#endif
+#if defined(_FATDIAG)
     memset(&fat_diag, 0, sizeof(fat_diag_t));
     fat_diag.last_status = FAT_ERR_FORMAT;
 #endif
@@ -257,20 +224,20 @@ fat_status_t fat_init(void) {
 
     fat_work_status = block_device_read(0, boot_sector);
     if (fat_work_status != BD_OK) {
-#if defined(_Z80)
+#if defined(_FATDIAG)
         fat_diag.last_status = fat_status_from_block_status(fat_work_status);
 #endif
         return fat_status_from_block_status(fat_work_status);
     }
 
     if (boot_sector[510] != 0x55 || boot_sector[511] != 0xAA) {
-#if defined(_Z80)
+#if defined(_FATDIAG)
         fat_diag.last_status = FAT_ERR_FORMAT;
 #endif
         return FAT_ERR_FORMAT;
     }
 
-#if defined(_Z80)
+#if defined(_FATDIAG)
     fat_diag.source = 1;
 #endif
 
@@ -285,12 +252,16 @@ fat_status_t fat_init(void) {
                 continue;
             }
 
+#if defined(_FATDIAG)
             fat_diag.partition_type = partition_type;
             fat_diag.partition_lba = (unsigned int)partition_lba;
+#endif
 
             fat_work_status = block_device_read((unsigned int)partition_lba, boot_sector);
             if (fat_work_status != BD_OK) {
+#if defined(_FATDIAG)
                 fat_diag.last_status = fat_status_from_block_status(fat_work_status);
+#endif
                 return fat_status_from_block_status(fat_work_status);
             }
 
@@ -303,13 +274,17 @@ fat_status_t fat_init(void) {
             }
 
             fat_volume_lba = (unsigned int)partition_lba;
+#if defined(_FATDIAG)
             fat_diag.source = 2;
+#endif
             found_partition = 1;
             break;
         }
 
         if (!found_partition) {
+#if defined(_FATDIAG)
             fat_diag.last_status = FAT_ERR_FORMAT;
+#endif
             return FAT_ERR_FORMAT;
         }
     }
@@ -324,7 +299,9 @@ fat_status_t fat_init(void) {
 
 #if defined(_Z80)
     if (!fat_bpb_is_supported(boot_sector)) {
+#if defined(_FATDIAG)
         fat_diag.last_status = FAT_ERR_FORMAT;
+#endif
         return FAT_ERR_FORMAT;
     }
 #else
@@ -341,7 +318,7 @@ fat_status_t fat_init(void) {
     fat_params.data_sector = fat_params.root_sector + 
                              ((fat_params.root_entries * 32 + 511) / 512);
 
-#if defined(_Z80)
+#if defined(_FATDIAG)
     fat_diag.valid = 1;
     fat_diag.partition_lba = fat_volume_lba;
     fat_diag.sectors_per_cluster = fat_params.sectors_per_cluster;

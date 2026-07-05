@@ -60,7 +60,7 @@ extern unsigned char z80_reg_r;
 #define SPI_HAS_WP 0
 
 static unsigned char spi_portb_shadow;
-static unsigned char spi_bus_mode = PLATFORM_SPI_BUS_VERA;
+static unsigned char spi_bus_mode;
 
 static unsigned char uart16550_read_hw(void* context, unsigned char reg) {
     unsigned char base_port = *((unsigned char*)context);
@@ -131,14 +131,7 @@ static unsigned char vera_spi_transfer(unsigned char tx_byte) {
     return z80_io_read_asm((unsigned char)(VERA_BASE_PORT + VERA_SPI_DATA));
 }
 
-static spi_gpio_t spi_bus = {
-    0,
-    spi_set_cs_hw,
-    spi_set_clk_hw,
-    spi_set_mosi_hw,
-    spi_read_miso_hw,
-    spi_delay_half_cycle_hw
-};
+static spi_gpio_t spi_bus;
 
 static void hd44780_bus_settle_hw(void) {
     (void)z80_io_read_asm(LCD_PORT_A);
@@ -203,25 +196,9 @@ static void hd44780_delay_long_hw(void* context) {
     }
 }
 
-static unsigned char uart16550_base_port = UART16550_BASE_PORT;
-
-static uart16550_driver_t terminal_driver = {
-    &uart16550_base_port,
-    uart16550_read_hw,
-    uart16550_write_hw,
-    0x03,
-    0x00,
-    0x03,
-    UART16550_MCR_RTS
-};
-
-static hd44780_driver_t lcd_driver = {
-    0,
-    hd44780_bus_init_hw,
-    hd44780_write_nibble_hw,
-    hd44780_read_status_hw,
-    hd44780_delay_long_hw
-};
+static unsigned char uart16550_base_port;
+static uart16550_driver_t terminal_driver;
+static hd44780_driver_t lcd_driver;
 
 static void vera_write_register_hw(void* context, unsigned char reg, unsigned char value) {
     unsigned char base_port = *((unsigned char*)context);
@@ -235,21 +212,8 @@ static unsigned char vera_read_register_hw(void* context, unsigned char reg) {
     return z80_io_read_asm((unsigned char)(base_port + reg));
 }
 
-static unsigned char vera_base_port = VERA_BASE_PORT;
-
-static vera_text_driver_t vera_driver = {
-    &vera_base_port,
-    vera_write_register_hw,
-    vera_read_register_hw,
-    //128, // columns
-    //60, // rows
-    80, // columns
-    30, // rows
-    0x0F, // deafult_color
-    0x0000, // map_base
-    0x60, // l0_config
-    0x78 // l0_tilebase
-};
+static unsigned char vera_base_port;
+static vera_text_driver_t vera_driver;
 
 static void led_bank_apply_hw(unsigned char state) {
     unsigned char mcr = uart16550_read_register(&terminal_driver, UART16550_REG_MCR);
@@ -268,15 +232,53 @@ static unsigned char led_bank_read_hw(void) {
 
 static const unsigned char led_masks[] = { UART16550_MCR_LED1, UART16550_MCR_LED2 };
 
-static led_bank_driver_t led_driver = {
-    2,
-    led_masks,
-    0,
-    led_bank_read_hw,
-    led_bank_apply_hw
-};
+static led_bank_driver_t led_driver;
+
+static void platform_configure_drivers(void) {
+    spi_bus_mode = PLATFORM_SPI_BUS_VERA;
+
+    spi_bus.context = 0;
+    spi_bus.set_cs = spi_set_cs_hw;
+    spi_bus.set_clk = spi_set_clk_hw;
+    spi_bus.set_mosi = spi_set_mosi_hw;
+    spi_bus.read_miso = spi_read_miso_hw;
+    spi_bus.delay_half_cycle = spi_delay_half_cycle_hw;
+
+    uart16550_base_port = UART16550_BASE_PORT;
+    terminal_driver.context = &uart16550_base_port;
+    terminal_driver.read = uart16550_read_hw;
+    terminal_driver.write = uart16550_write_hw;
+    terminal_driver.divisor_lsb = 0x03;
+    terminal_driver.divisor_msb = 0x00;
+    terminal_driver.line_control = 0x03;
+    terminal_driver.modem_control = UART16550_MCR_RTS;
+
+    lcd_driver.context = 0;
+    lcd_driver.init_bus = hd44780_bus_init_hw;
+    lcd_driver.write_nibble = hd44780_write_nibble_hw;
+    lcd_driver.read_status = hd44780_read_status_hw;
+    lcd_driver.delay_long = hd44780_delay_long_hw;
+
+    vera_base_port = VERA_BASE_PORT;
+    vera_driver.context = &vera_base_port;
+    vera_driver.write_register = vera_write_register_hw;
+    vera_driver.read_register = vera_read_register_hw;
+    vera_driver.columns = 80;
+    vera_driver.rows = 30;
+    vera_driver.default_color = 0x0F;
+    vera_driver.map_base = 0x0000;
+    vera_driver.l0_config = 0x60;
+    vera_driver.l0_tilebase = 0x78;
+
+    led_driver.count = 2;
+    led_driver.masks = led_masks;
+    led_driver.initial_state = 0;
+    led_driver.read = led_bank_read_hw;
+    led_driver.apply = led_bank_apply_hw;
+}
 
 void platform_console_init(void) {
+    platform_configure_drivers();
     uart16550_init(&terminal_driver);
 }
 

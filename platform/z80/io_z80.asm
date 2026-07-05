@@ -19,6 +19,7 @@ lcd_port_b      equ     $41
 lcd_port_c      equ     $42
 lcd_control     equ     $43
 
+SECTION code_driver
 
 _z80_io_read_asm:
         push    ix

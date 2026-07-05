@@ -10,11 +10,6 @@
 #define INPUT_BUFFER 96
 #define MAX_COMMAND_ARGS 8
 #define HEX_LINE_BUFFER 64
-#define PROBE_RAM_BSS_ADDR   0x8000U
-#define PROBE_RAM_DATA_ADDR  0x8001U
-#define PROBE_RAM_MAGIC_ADDR 0x8002U
-#define PROBE_RAM_MAGIC      0x5AU
-
 typedef void (*command_handler_t)(int argc, char* argv[]);
 
 typedef struct {
@@ -53,34 +48,17 @@ static const command_entry_t command_table[] = {
 
 #define COMMAND_COUNT (sizeof(command_table) / sizeof(command_table[0]))
 
-static unsigned int loaded_entry_address = 0;
-static unsigned char has_loaded_entry = 0;
-#if defined(_Z80)
-#define MEDIA_ENTRIES_ADDR              0x8800U
-#define MEDIA_FILE_ENTRY_ADDR           0x8D00U
-#define SD_COMMAND_VOLUME_LABEL_ADDR    0x8D20U
-#define SD_COMMAND_SECTOR_BUFFER_ADDR   0x8E00U
-
-#define media_entries ((fat_dirent_t*)(unsigned int)MEDIA_ENTRIES_ADDR)
-#define media_file_entry (*((fat_dirent_t*)(unsigned int)MEDIA_FILE_ENTRY_ADDR))
-#define sd_command_volume_label ((char*)(unsigned int)SD_COMMAND_VOLUME_LABEL_ADDR)
-#define sd_command_sector_buffer ((unsigned char*)(unsigned int)SD_COMMAND_SECTOR_BUFFER_ADDR)
-#else
+static unsigned int loaded_entry_address;
+static unsigned char has_loaded_entry;
 static fat_dirent_t media_entries[FAT_MAX_FILES];
 static fat_dirent_t media_file_entry;
 static char sd_command_volume_label[12];
 static unsigned char sd_command_sector_buffer[512];
-#endif
 static sd_spi_status_t sd_command_sd_status;
+static unsigned char media_ready;
 #if defined(_Z80)
 static sd_spi_status_t sd2_last_status;
-#define MEDIA_Z80_READY_ADDR 0x8712U
-static unsigned char* media_z80_ready_ptr(void) {
-    return (unsigned char*)(unsigned int)MEDIA_Z80_READY_ADDR;
-}
-#define media_z80_ready (*media_z80_ready_ptr())
-#define SD2_SECTOR_BUFFER_ADDR 0x8100U
-#define SD2_SECTOR_BUFFER ((unsigned char*)(unsigned int)SD2_SECTOR_BUFFER_ADDR)
+static unsigned char sd2_sector_buffer[512];
 
 static void sd2_driver_write_reg(void* context, unsigned char reg, unsigned char value) {
     (void)context;
@@ -228,7 +206,6 @@ static const char* fat_status_text(fat_status_t status) {
     return "unknown";
 }
 
-#if defined(_Z80)
 static fat_status_t fat_status_from_block_status(block_device_status_t status) {
     switch (status) {
         case BD_OK:
@@ -244,18 +221,18 @@ static fat_status_t fat_status_from_block_status(block_device_status_t status) {
 }
 
 static fat_status_t media_prepare_fat(void) {
+    block_device_status_t bd_status;
+#if defined(_Z80)
     vera_sd_driver_t driver;
     sd_spi_status_t sd_status;
-    block_device_status_t bd_status;
 
-#if defined(_Z80)
     /* Match the proven sd2 flow: direct VERA init + LBA0 read before FAT parse. */
     vera_sd_driver_init(&driver, 0, sd2_driver_write_reg, sd2_driver_read_reg);
     sd_status = vera_sd_init_card(&driver);
     if (sd_status != SD_SPI_OK) {
         return fat_status_from_block_status(BD_ERR_IO);
     }
-    sd_status = vera_sd_read_block(&driver, 0, SD2_SECTOR_BUFFER);
+    sd_status = vera_sd_read_block(&driver, 0, sd2_sector_buffer);
     if (sd_status != SD_SPI_OK) {
         return fat_status_from_block_status(BD_ERR_IO);
     }
@@ -276,7 +253,6 @@ static fat_status_t media_prepare_fat(void) {
 
     return fat_init();
 }
-#endif
 
 static int parse_dec_u8_arg(const char* s, unsigned char* value) {
     unsigned int result = 0;
@@ -694,6 +670,7 @@ static void command_run(int argc, char* argv[]) {
 
 static void command_sd(int argc, char* argv[]) {
     unsigned int lba = 0;
+    unsigned char i;
 
     if (argc > 2) {
         console_puts("Usage: sd [hex_lba]\n");
@@ -706,8 +683,6 @@ static void command_sd(int argc, char* argv[]) {
             return;
         }
     }
-
-    unsigned char i;
 
     if (!command_sd_select_gpio_bus()) {
         return;
@@ -743,7 +718,10 @@ static void command_sd(int argc, char* argv[]) {
 }
 
 static void command_sd2(int argc, char* argv[]) {
+#if defined(_Z80)
     unsigned int lba = 0;
+    unsigned char i;
+    vera_sd_driver_t driver;
 
     if (argc > 2) {
         console_puts("Usage: sd2 [hex_lba]\n");
@@ -757,9 +735,6 @@ static void command_sd2(int argc, char* argv[]) {
         }
     }
 
-    unsigned char i;
-    vera_sd_driver_t driver;
-
     vera_sd_driver_init(&driver, 0, sd2_driver_write_reg, sd2_driver_read_reg);
 
     sd2_last_status = vera_sd_init_card(&driver);
@@ -771,7 +746,7 @@ static void command_sd2(int argc, char* argv[]) {
         return;
     }
 
-    sd2_last_status = vera_sd_read_block(&driver, lba, SD2_SECTOR_BUFFER);
+    sd2_last_status = vera_sd_read_block(&driver, lba, sd2_sector_buffer);
 
     if (sd2_last_status != SD_SPI_OK) {
         console_puts("SD2 read: ");
@@ -785,106 +760,26 @@ static void command_sd2(int argc, char* argv[]) {
     console_puts("]:");
     for (i = 0; i < 16; i++) {
         console_putc(' ');
-        console_put_hex8(SD2_SECTOR_BUFFER[i]);
+        console_put_hex8(sd2_sector_buffer[i]);
     }
     console_puts(" sig=");
-    console_put_hex8(SD2_SECTOR_BUFFER[510]);
-    console_put_hex8(SD2_SECTOR_BUFFER[511]);
+    console_put_hex8(sd2_sector_buffer[510]);
+    console_put_hex8(sd2_sector_buffer[511]);
     console_putc('\n');
+#else
+    (void)argc;
+    (void)argv;
+    console_puts("SD2 is not supported on this platform\n");
+#endif
 }
 
 static void command_media(int argc, char* argv[]) {
-#if !defined(_Z80)
     fat_status_t status;
     unsigned int count;
     unsigned int i;
-
-    if (argc < 2) {
-        console_puts("Usage: media <init|dir|info|load> ...\n");
-        return;
-    }
-
-    if (strcmp(argv[1], "init") == 0) {
-        status = fat_init();
-        console_puts("FAT init: ");
-        console_puts(fat_status_text(status));
-        console_putc('\n');
-        return;
-    }
-
-    if (strcmp(argv[1], "dir") == 0) {
-        status = fat_list_files(media_entries, FAT_MAX_FILES, &count);
-        if (status != FAT_OK) {
-            console_puts("FAT dir error\n");
-            return;
-        }
-
-        console_puts("Files:\n");
-        for (i = 0; i < count; i++) {
-            if (media_entries[i].is_valid) {
-                console_puts("  ");
-                console_puts(media_entries[i].filename);
-                console_puts(" ");
-                console_put_hex16((unsigned int)(media_entries[i].file_size >> 16));
-                console_put_hex16((unsigned int)media_entries[i].file_size);
-                console_putc('\n');
-            }
-        }
-        return;
-    }
-
-    if (strcmp(argv[1], "info") == 0) {
-        if (argc != 3) {
-            console_puts("Usage: media info <filename>\n");
-            return;
-        }
-        status = fat_find_file(argv[2], &media_file_entry);
-        if (status != FAT_OK) {
-            console_puts("File not found\n");
-            return;
-        }
-        console_puts(argv[2]);
-        console_puts(" size=");
-        console_put_hex16((unsigned int)(media_file_entry.file_size >> 16));
-        console_put_hex16((unsigned int)media_file_entry.file_size);
-        console_puts(" cluster=");
-        console_put_hex16(media_file_entry.start_cluster);
-        console_putc('\n');
-        return;
-    }
-
-    if (strcmp(argv[1], "load") == 0) {
-        unsigned int bytes_read;
-        if (argc != 3) {
-            console_puts("Usage: media load <filename>\n");
-            return;
-        }
-        status = fat_find_file(argv[2], &media_file_entry);
-        if (status != FAT_OK) {
-            console_puts("File not found\n");
-            return;
-        }
-        console_puts("Loading ");
-        console_puts(argv[2]);
-        console_puts(" to $8000\n");
-        loaded_entry_address = 0x8000;
-        has_loaded_entry = 1;
-        status = fat_read_file(&media_file_entry, 0, (unsigned char*)0x8000, &bytes_read);
-        if (status != FAT_OK) {
-            console_puts("Load failed\n");
-            return;
-        }
-        console_puts("Loaded ");
-        console_put_hex16(bytes_read);
-        console_puts(" bytes\n");
-        return;
-    }
-
-    console_puts("ERR: unknown media command\n");
-#else
-    fat_status_t status;
-    unsigned int count;
-    unsigned int i;
+#if defined(_FATDIAG)
+    fat_diag_t diag;
+#endif
 
     if (argc < 2) {
         console_puts("Usage: media <init|label|dir|info|load> ...\n");
@@ -892,14 +787,13 @@ static void command_media(int argc, char* argv[]) {
     }
 
     if (strcmp(argv[1], "init") == 0) {
-        fat_diag_t diag;
-
         status = media_prepare_fat();
-        media_z80_ready = (status == FAT_OK) ? 1 : 0;
+        media_ready = (status == FAT_OK) ? 1 : 0;
         console_puts("FAT init: ");
         console_puts(fat_status_text(status));
         console_putc('\n');
 
+        #if defined(_FATDIAG)
         fat_get_diag(&diag);
         console_puts("FAT diag src=");
         console_put_hex8(diag.source);
@@ -916,10 +810,11 @@ static void command_media(int argc, char* argv[]) {
         console_puts(" nf=");
         console_put_hex8(diag.num_fats);
         console_putc('\n');
+        #endif
         return;
     }
 
-    if (!media_z80_ready) {
+    if (!media_ready) {
         console_puts("ERR: run media init first\n");
         return;
     }
@@ -937,7 +832,7 @@ static void command_media(int argc, char* argv[]) {
         } else if (status == FAT_ERR_NOTFOUND) {
             console_puts("VOL: <none>\n");
         } else {
-            media_z80_ready = 0;
+            media_ready = 0;
             console_puts("VOL: ");
             console_puts(fat_status_text(status));
             console_putc('\n');
@@ -948,7 +843,7 @@ static void command_media(int argc, char* argv[]) {
     if (strcmp(argv[1], "dir") == 0) {
         status = fat_list_files(media_entries, FAT_MAX_FILES, &count);
         if (status != FAT_OK) {
-            media_z80_ready = 0;
+            media_ready = 0;
             console_puts("FAT dir: ");
             console_puts(fat_status_text(status));
             console_putc('\n');
@@ -977,7 +872,7 @@ static void command_media(int argc, char* argv[]) {
 
         status = fat_find_file(argv[2], &media_file_entry);
         if (status != FAT_OK) {
-            media_z80_ready = 0;
+            media_ready = 0;
             console_puts("File not found\n");
             return;
         }
@@ -1000,7 +895,7 @@ static void command_media(int argc, char* argv[]) {
 
         status = fat_find_file(argv[2], &media_file_entry);
         if (status != FAT_OK) {
-            media_z80_ready = 0;
+            media_ready = 0;
             console_puts("File not found\n");
             return;
         }
@@ -1011,7 +906,7 @@ static void command_media(int argc, char* argv[]) {
         has_loaded_entry = 1;
         status = fat_read_file(&media_file_entry, 0, (unsigned char*)0x8000, &bytes_read);
         if (status != FAT_OK) {
-            media_z80_ready = 0;
+            media_ready = 0;
             console_puts("Load failed\n");
             return;
         }
@@ -1022,7 +917,6 @@ static void command_media(int argc, char* argv[]) {
     }
 
     console_puts("ERR: unknown media command\n");
-#endif
 }
 
 void commands_execute(const char* cmd) {

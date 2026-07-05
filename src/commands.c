@@ -8,7 +8,7 @@
 #include <string.h>
 
 #define INPUT_BUFFER 96
-#define MAX_COMMAND_ARGS 8
+#define MAX_COMMAND_ARGS 20
 #define HEX_LINE_BUFFER 64
 typedef void (*command_handler_t)(int argc, char* argv[]);
 
@@ -22,54 +22,45 @@ static void command_echo(int argc, char* argv[]);
 static void command_help(int argc, char* argv[]);
 static void command_ver(int argc, char* argv[]);
 static void command_dump(int argc, char* argv[]);
+static void command_fill(int argc, char* argv[]);
 static void command_lcd(int argc, char* argv[]);
 static void command_vera(int argc, char* argv[]);
 static void command_led(int argc, char* argv[]);
 static void command_loadhex(int argc, char* argv[]);
+static void command_reg(int argc, char* argv[]);
 static void command_run(int argc, char* argv[]);
 static void command_sd(int argc, char* argv[]);
-static void command_sd2(int argc, char* argv[]);
 static void command_media(int argc, char* argv[]);
+static void command_write(int argc, char* argv[]);
 
 static const command_entry_t command_table[] = {
-    { "dump", command_dump, "dump - display CPU registers" },
+    { "dump", command_dump, "dump <addr> [len] - display memory" },
     { "echo", command_echo, "echo [args...] - print arguments" },
+    { "fill", command_fill, "fill <addr> <len> <byte> - fill memory" },
     { "help", command_help, "help - list commands" },
     { "lcd", command_lcd, "lcd <clear|echo|goto> ... - control LCD" },
     { "led", command_led, "led <all|n> <on|off> - set LEDs" },
     { "loadhex", command_loadhex, "loadhex - load Intel HEX over serial" },
-    { "media", command_media, "media <init|label|dir|info|load> - media/FAT operations" },
+    { "media", command_media, "media <init [gpio|vera]|label|dir|info|load|dump> - media/FAT operations" },
+    { "reg", command_reg, "reg - display CPU registers" },
     { "run", command_run, "run [addr] - execute loaded code" },
-    { "sd", command_sd, "sd [hex_lba] - one-shot 8255 SPI SD init + read" },
-    { "sd2", command_sd2, "sd2 [hex_lba] - one-shot VERA SPI SD init + read" },
+    { "sd", command_sd, "sd [gpio|vera] [hex_lba] - one-shot SD init + read" },
     { "vera", command_vera, "vera <clear|echo|goto> ... - control VERA" },
     { "ver", command_ver, "ver - display system version" },
+    { "write", command_write, "write <addr> <byte...> - write memory bytes" },
 };
 
 #define COMMAND_COUNT (sizeof(command_table) / sizeof(command_table[0]))
 
 static unsigned int loaded_entry_address;
+static unsigned int loaded_byte_count;
 static unsigned char has_loaded_entry;
 static fat_dirent_t media_entries[FAT_MAX_FILES];
 static fat_dirent_t media_file_entry;
 static char sd_command_volume_label[12];
 static unsigned char sd_command_sector_buffer[512];
-static sd_spi_status_t sd_command_sd_status;
 static unsigned char media_ready;
-#if defined(_Z80)
-static sd_spi_status_t sd2_last_status;
-static unsigned char sd2_sector_buffer[512];
-
-static void sd2_driver_write_reg(void* context, unsigned char reg, unsigned char value) {
-    (void)context;
-    platform_vera_write_reg(reg, value);
-}
-
-static unsigned char sd2_driver_read_reg(void* context, unsigned char reg) {
-    (void)context;
-    return platform_vera_read_reg(reg);
-}
-#endif
+static block_device_backend_t media_backend = BLOCK_DEVICE_BACKEND_VERA_SD;
 
 static int tokenize_command(char* cmd, char* argv[], int max_args) {
     int argc = 0;
@@ -160,30 +151,27 @@ static int parse_address_arg(const char* s, unsigned int* value) {
     return 1;
 }
 
-static unsigned char command_sd_select_gpio_bus(void) {
-#if defined(_Z80)
-    if (!platform_spi_select_bus(PLATFORM_SPI_BUS_GPIO)) {
-        console_puts("ERR: 8255/GPIO SPI bus not supported\n");
+static int parse_hex_byte_arg(const char* s, unsigned char* value) {
+    unsigned int parsed;
+
+    if (!parse_address_arg(s, &parsed) || parsed > 0xFF) {
         return 0;
     }
-    sd_spi_reset();
-#endif
 
+    *value = (unsigned char)parsed;
     return 1;
 }
 
-static const char* sd_status_text(sd_spi_status_t status) {
+static const char* block_status_text(block_device_status_t status) {
     switch (status) {
-        case SD_SPI_OK:
+        case BD_OK:
             return "ok";
-        case SD_SPI_ERR_NO_CARD:
-            return "no-card";
-        case SD_SPI_ERR_TIMEOUT:
+        case BD_ERR_MEDIA:
+            return "media";
+        case BD_ERR_IO:
+            return "io";
+        case BD_ERR_TIMEOUT:
             return "timeout";
-        case SD_SPI_ERR_R1:
-            return "r1";
-        case SD_SPI_ERR_TOKEN:
-            return "token";
     }
 
     return "unknown";
@@ -206,6 +194,31 @@ static const char* fat_status_text(fat_status_t status) {
     return "unknown";
 }
 
+static const char* block_backend_name(block_device_backend_t backend) {
+    switch (backend) {
+        case BLOCK_DEVICE_BACKEND_SD_SPI:
+            return "gpio";
+        case BLOCK_DEVICE_BACKEND_VERA_SD:
+            return "vera";
+    }
+
+    return "unknown";
+}
+
+static unsigned char parse_block_backend_arg(const char* s, block_device_backend_t* backend) {
+    if (strcmp(s, "gpio") == 0) {
+        *backend = BLOCK_DEVICE_BACKEND_SD_SPI;
+        return 1;
+    }
+
+    if (strcmp(s, "vera") == 0) {
+        *backend = BLOCK_DEVICE_BACKEND_VERA_SD;
+        return 1;
+    }
+
+    return 0;
+}
+
 static fat_status_t fat_status_from_block_status(block_device_status_t status) {
     switch (status) {
         case BD_OK:
@@ -220,31 +233,12 @@ static fat_status_t fat_status_from_block_status(block_device_status_t status) {
     }
 }
 
-static fat_status_t media_prepare_fat(void) {
+static fat_status_t media_prepare_fat(block_device_backend_t backend) {
     block_device_status_t bd_status;
-#if defined(_Z80)
-    vera_sd_driver_t driver;
-    sd_spi_status_t sd_status;
 
-    /* Match the proven sd2 flow: direct VERA init + LBA0 read before FAT parse. */
-    vera_sd_driver_init(&driver, 0, sd2_driver_write_reg, sd2_driver_read_reg);
-    sd_status = vera_sd_init_card(&driver);
-    if (sd_status != SD_SPI_OK) {
-        return fat_status_from_block_status(BD_ERR_IO);
-    }
-    sd_status = vera_sd_read_block(&driver, 0, sd2_sector_buffer);
-    if (sd_status != SD_SPI_OK) {
-        return fat_status_from_block_status(BD_ERR_IO);
-    }
-
-    if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {
+    if (!block_device_set_backend(backend)) {
         return FAT_ERR_MEDIA;
     }
-#else
-    if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_SD_SPI)) {
-        return FAT_ERR_MEDIA;
-    }
-#endif
 
     bd_status = block_device_init();
     if (bd_status != BD_OK) {
@@ -252,6 +246,42 @@ static fat_status_t media_prepare_fat(void) {
     }
 
     return fat_init();
+}
+
+static void dump_memory_bytes(const unsigned char* data, unsigned int address, unsigned int length) {
+    unsigned int offset = 0;
+    unsigned int i;
+    unsigned int line_count;
+
+    while (offset < length) {
+        line_count = length - offset;
+        if (line_count > 16) {
+            line_count = 16;
+        }
+
+        console_put_hex16(address + offset);
+        console_putc(':');
+        for (i = 0; i < line_count; i++) {
+            console_putc(' ');
+            console_put_hex8(data[offset + i]);
+        }
+        for (i = line_count; i < 16; i++) {
+            console_puts("   ");
+        }
+
+        console_puts("  |");
+        for (i = 0; i < line_count; i++) {
+            unsigned char ch = data[offset + i];
+            if (ch >= 0x20 && ch <= 0x7E) {
+                console_putc((char)ch);
+            } else {
+                console_putc('.');
+            }
+        }
+        console_putc('|');
+        console_putc('\n');
+        offset += line_count;
+    }
 }
 
 static int parse_dec_u8_arg(const char* s, unsigned char* value) {
@@ -275,14 +305,6 @@ static int parse_dec_u8_arg(const char* s, unsigned char* value) {
 
     *value = (unsigned char)result;
     return 1;
-}
-
-static int parse_u8_arg(const char* s, unsigned char* value) {
-    if (parse_dec_u8_arg(s, value)) {
-        return 1;
-    }
-
-    return parse_hex_byte(s, value);
 }
 
 static int load_intel_hex_line(const char* line, unsigned int* bytes_loaded) {
@@ -400,10 +422,62 @@ static void command_ver(int argc, char* argv[]) {
 }
 
 static void command_dump(int argc, char* argv[]) {
-    (void)argc;
-    (void)argv;
+    unsigned int address;
+    unsigned int length = 0x40;
 
-    dump_registers();
+    if (argc < 2 || argc > 3) {
+        console_puts("Usage: dump <addr> [len]\n");
+        return;
+    }
+
+    if (!parse_address_arg(argv[1], &address)) {
+        console_puts("ERR: bad address\n");
+        return;
+    }
+
+    if (argc == 3 && !parse_address_arg(argv[2], &length)) {
+        console_puts("ERR: bad length\n");
+        return;
+    }
+
+    dump_memory_bytes((const unsigned char*)address, address, length);
+}
+
+static void command_fill(int argc, char* argv[]) {
+    unsigned int address;
+    unsigned int length;
+    unsigned int i;
+    unsigned char value;
+    unsigned char* dest;
+
+    if (argc != 4) {
+        console_puts("Usage: fill <addr> <len> <byte>\n");
+        return;
+    }
+
+    if (!parse_address_arg(argv[1], &address)) {
+        console_puts("ERR: bad address\n");
+        return;
+    }
+    if (!parse_address_arg(argv[2], &length)) {
+        console_puts("ERR: bad length\n");
+        return;
+    }
+    if (!parse_hex_byte_arg(argv[3], &value)) {
+        console_puts("ERR: bad byte\n");
+        return;
+    }
+
+    dest = (unsigned char*)address;
+    for (i = 0; i < length; i++) {
+        dest[i] = value;
+    }
+
+    console_puts("Filled ");
+    console_put_hex16(length);
+    console_puts(" bytes at ");
+    console_put_hex16(address);
+    console_putc('\n');
 }
 
 static void command_lcd(int argc, char* argv[]) {
@@ -614,6 +688,7 @@ static void command_loadhex(int argc, char* argv[]) {
 
     console_puts("Paste Intel HEX, end with EOF record (:00000001FF)\n");
     has_loaded_entry = 0;
+    loaded_byte_count = 0;
 
     while (1) {
         console_getline(line, HEX_LINE_BUFFER);
@@ -638,7 +713,15 @@ static void command_loadhex(int argc, char* argv[]) {
         console_put_hex16(loaded_entry_address);
     }
 
+    loaded_byte_count = bytes_loaded;
     console_putc('\n');
+}
+
+static void command_reg(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
+
+    dump_registers();
 }
 
 static void command_run(int argc, char* argv[]) {
@@ -668,43 +751,99 @@ static void command_run(int argc, char* argv[]) {
     system_run_program(address);
 }
 
+static void command_write(int argc, char* argv[]) {
+    unsigned int address;
+    unsigned int i;
+    unsigned char value;
+    unsigned char* dest;
+
+    if (argc < 3) {
+        console_puts("Usage: write <addr> <byte...>\n");
+        return;
+    }
+
+    if (!parse_address_arg(argv[1], &address)) {
+        console_puts("ERR: bad address\n");
+        return;
+    }
+
+    dest = (unsigned char*)address;
+    for (i = 2; i < (unsigned int)argc; i++) {
+        if (!parse_hex_byte_arg(argv[i], &value)) {
+            console_puts("ERR: bad byte\n");
+            return;
+        }
+        dest[i - 2] = value;
+    }
+
+    console_puts("Wrote ");
+    console_put_hex16((unsigned int)(argc - 2));
+    console_puts(" bytes at ");
+    console_put_hex16(address);
+    console_putc('\n');
+}
+
 static void command_sd(int argc, char* argv[]) {
     unsigned int lba = 0;
     unsigned char i;
+    unsigned char arg_index = 1;
+    block_device_backend_t backend = media_backend;
+    block_device_status_t status;
 
-    if (argc > 2) {
-        console_puts("Usage: sd [hex_lba]\n");
+    if (argc > 3) {
+        console_puts("Usage: sd [gpio|vera] [hex_lba]\n");
         return;
     }
 
-    if (argc == 2) {
-        if (!parse_address_arg(argv[1], &lba)) {
+    if (argc > arg_index && parse_block_backend_arg(argv[arg_index], &backend)) {
+        arg_index++;
+    }
+
+    if (argc > arg_index) {
+        if (!parse_address_arg(argv[arg_index], &lba)) {
             console_puts("ERR: bad hex LBA\n");
             return;
         }
+        arg_index++;
     }
 
-    if (!command_sd_select_gpio_bus()) {
+    if (argc != arg_index) {
+        console_puts("Usage: sd [gpio|vera] [hex_lba]\n");
         return;
     }
 
-    sd_command_sd_status = sd_spi_init();
-    if (sd_command_sd_status != SD_SPI_OK) {
-        console_puts("SD init: ");
-        console_puts(sd_status_text(sd_command_sd_status));
+    if (!block_device_set_backend(backend)) {
+        console_puts("ERR: SPI device not supported\n");
+        return;
+    }
+    if (backend != media_backend) {
+        media_ready = 0;
+    }
+    media_backend = backend;
+
+    status = block_device_init();
+    if (status != BD_OK) {
+        console_puts("SD ");
+        console_puts(block_backend_name(backend));
+        console_puts(" init: ");
+        console_puts(block_status_text(status));
         console_putc('\n');
         return;
     }
 
-    sd_command_sd_status = sd_spi_read_block(lba, sd_command_sector_buffer);
-    if (sd_command_sd_status != SD_SPI_OK) {
-        console_puts("SD read: ");
-        console_puts(sd_status_text(sd_command_sd_status));
+    status = block_device_read(lba, sd_command_sector_buffer);
+    if (status != BD_OK) {
+        console_puts("SD ");
+        console_puts(block_backend_name(backend));
+        console_puts(" read: ");
+        console_puts(block_status_text(status));
         console_putc('\n');
         return;
     }
 
     console_puts("SD[");
+    console_puts(block_backend_name(backend));
+    console_putc(':');
     console_put_hex16(lba);
     console_puts("]:");
     for (i = 0; i < 16; i++) {
@@ -717,79 +856,39 @@ static void command_sd(int argc, char* argv[]) {
     console_putc('\n');
 }
 
-static void command_sd2(int argc, char* argv[]) {
-#if defined(_Z80)
-    unsigned int lba = 0;
-    unsigned char i;
-    vera_sd_driver_t driver;
-
-    if (argc > 2) {
-        console_puts("Usage: sd2 [hex_lba]\n");
-        return;
-    }
-
-    if (argc == 2) {
-        if (!parse_address_arg(argv[1], &lba)) {
-            console_puts("ERR: bad hex LBA\n");
-            return;
-        }
-    }
-
-    vera_sd_driver_init(&driver, 0, sd2_driver_write_reg, sd2_driver_read_reg);
-
-    sd2_last_status = vera_sd_init_card(&driver);
-
-    if (sd2_last_status != SD_SPI_OK) {
-        console_puts("SD2 init: ");
-        console_puts(sd_status_text(sd2_last_status));
-        console_putc('\n');
-        return;
-    }
-
-    sd2_last_status = vera_sd_read_block(&driver, lba, sd2_sector_buffer);
-
-    if (sd2_last_status != SD_SPI_OK) {
-        console_puts("SD2 read: ");
-        console_puts(sd_status_text(sd2_last_status));
-        console_putc('\n');
-        return;
-    }
-
-    console_puts("SD2[");
-    console_put_hex16(lba);
-    console_puts("]:");
-    for (i = 0; i < 16; i++) {
-        console_putc(' ');
-        console_put_hex8(sd2_sector_buffer[i]);
-    }
-    console_puts(" sig=");
-    console_put_hex8(sd2_sector_buffer[510]);
-    console_put_hex8(sd2_sector_buffer[511]);
-    console_putc('\n');
-#else
-    (void)argc;
-    (void)argv;
-    console_puts("SD2 is not supported on this platform\n");
-#endif
-}
-
 static void command_media(int argc, char* argv[]) {
     fat_status_t status;
     unsigned int count;
     unsigned int i;
+    block_device_backend_t backend;
 #if defined(_FATDIAG)
     fat_diag_t diag;
 #endif
 
     if (argc < 2) {
-        console_puts("Usage: media <init|label|dir|info|load> ...\n");
+        console_puts("Usage: media <init [gpio|vera]|label|dir|info|load|dump> ...\n");
         return;
     }
 
     if (strcmp(argv[1], "init") == 0) {
-        status = media_prepare_fat();
+        backend = media_backend;
+        if (argc > 3) {
+            console_puts("Usage: media init [gpio|vera]\n");
+            return;
+        }
+        if (argc == 3 && !parse_block_backend_arg(argv[2], &backend)) {
+            console_puts("ERR: expected gpio or vera\n");
+            return;
+        }
+
+        status = media_prepare_fat(backend);
+        if (status == FAT_OK) {
+            media_backend = backend;
+        }
         media_ready = (status == FAT_OK) ? 1 : 0;
-        console_puts("FAT init: ");
+        console_puts("FAT ");
+        console_puts(block_backend_name(backend));
+        console_puts(" init: ");
         console_puts(fat_status_text(status));
         console_putc('\n');
 
@@ -888,9 +987,19 @@ static void command_media(int argc, char* argv[]) {
 
     if (strcmp(argv[1], "load") == 0) {
         unsigned int bytes_read;
-        if (argc != 3) {
-            console_puts("Usage: media load <filename>\n");
+        unsigned char dump_after_load = 0;
+
+        if (argc != 3 && argc != 4) {
+            console_puts("Usage: media load <filename> [dump]\n");
             return;
+        }
+
+        if (argc == 4) {
+            if (strcmp(argv[3], "dump") != 0) {
+                console_puts("Usage: media load <filename> [dump]\n");
+                return;
+            }
+            dump_after_load = 1;
         }
 
         status = fat_find_file(argv[2], &media_file_entry);
@@ -903,6 +1012,7 @@ static void command_media(int argc, char* argv[]) {
         console_puts(argv[2]);
         console_puts(" to $8000\n");
         loaded_entry_address = 0x8000;
+        loaded_byte_count = 0;
         has_loaded_entry = 1;
         status = fat_read_file(&media_file_entry, 0, (unsigned char*)0x8000, &bytes_read);
         if (status != FAT_OK) {
@@ -910,9 +1020,58 @@ static void command_media(int argc, char* argv[]) {
             console_puts("Load failed\n");
             return;
         }
+        loaded_byte_count = bytes_read;
         console_puts("Loaded ");
         console_put_hex16(bytes_read);
         console_puts(" bytes\n");
+
+        if (dump_after_load) {
+            dump_memory_bytes((const unsigned char*)loaded_entry_address, loaded_entry_address, loaded_byte_count);
+        }
+        return;
+    }
+
+    if (strcmp(argv[1], "dump") == 0) {
+        unsigned int bytes_read;
+        unsigned int length = 0x40;
+
+        if (argc != 3 && argc != 4) {
+            console_puts("Usage: media dump <filename> [len]\n");
+            return;
+        }
+
+        if (argc == 4 && !parse_address_arg(argv[3], &length)) {
+            console_puts("ERR: bad length\n");
+            return;
+        }
+
+        status = fat_find_file(argv[2], &media_file_entry);
+        if (status != FAT_OK) {
+            media_ready = 0;
+            console_puts("File not found\n");
+            return;
+        }
+
+        if (length > sizeof(sd_command_sector_buffer)) {
+            length = sizeof(sd_command_sector_buffer);
+        }
+        if ((unsigned long)length > media_file_entry.file_size) {
+            length = (unsigned int)media_file_entry.file_size;
+        }
+
+        status = fat_read_file(&media_file_entry, 0, sd_command_sector_buffer, &bytes_read);
+        if (status != FAT_OK) {
+            media_ready = 0;
+            console_puts("Dump failed\n");
+            return;
+        }
+        if (bytes_read < length) {
+            length = bytes_read;
+        }
+
+        console_puts(argv[2]);
+        console_puts(":\n");
+        dump_memory_bytes(sd_command_sector_buffer, 0, length);
         return;
     }
 

@@ -71,7 +71,6 @@ static fat_dirent_t media_file_entry;
 static char sd_command_volume_label[12];
 static unsigned char sd_command_sector_buffer[512];
 #endif
-static unsigned int sd_command_lba;
 static sd_spi_status_t sd_command_sd_status;
 #if defined(_Z80)
 static sd_spi_status_t sd2_last_status;
@@ -93,18 +92,6 @@ static unsigned char sd2_driver_read_reg(void* context, unsigned char reg) {
     return platform_vera_read_reg(reg);
 }
 #endif
-
-static volatile unsigned char* probe_bss_slot(void) {
-    return (volatile unsigned char*)(unsigned int)PROBE_RAM_BSS_ADDR;
-}
-
-static volatile unsigned char* probe_data_slot(void) {
-    return (volatile unsigned char*)(unsigned int)PROBE_RAM_DATA_ADDR;
-}
-
-static volatile unsigned char* probe_magic_slot(void) {
-    return (volatile unsigned char*)(unsigned int)PROBE_RAM_MAGIC_ADDR;
-}
 
 static int tokenize_command(char* cmd, char* argv[], int max_args) {
     int argc = 0;
@@ -290,42 +277,6 @@ static fat_status_t media_prepare_fat(void) {
     return fat_init();
 }
 #endif
-
-static void command_sd_read(unsigned int lba) {
-    unsigned char i;
-
-    if (!command_sd_select_gpio_bus()) {
-        return;
-    }
-
-    sd_command_sd_status = sd_spi_init();
-    if (sd_command_sd_status != SD_SPI_OK) {
-        console_puts("SD init: ");
-        console_puts(sd_status_text(sd_command_sd_status));
-        console_putc('\n');
-        return;
-    }
-
-    sd_command_sd_status = sd_spi_read_block(lba, sd_command_sector_buffer);
-    if (sd_command_sd_status != SD_SPI_OK) {
-        console_puts("SD read: ");
-        console_puts(sd_status_text(sd_command_sd_status));
-        console_putc('\n');
-        return;
-    }
-
-    console_puts("SD[");
-    console_put_hex16(lba);
-    console_puts("]:");
-    for (i = 0; i < 16; i++) {
-        console_putc(' ');
-        console_put_hex8(sd_command_sector_buffer[i]);
-    }
-    console_puts(" sig=");
-    console_put_hex8(sd_command_sector_buffer[510]);
-    console_put_hex8(sd_command_sector_buffer[511]);
-    console_putc('\n');
-}
 
 static int parse_dec_u8_arg(const char* s, unsigned char* value) {
     unsigned int result = 0;
@@ -742,7 +693,7 @@ static void command_run(int argc, char* argv[]) {
 }
 
 static void command_sd(int argc, char* argv[]) {
-    sd_command_lba = 0;
+    unsigned int lba = 0;
 
     if (argc > 2) {
         console_puts("Usage: sd [hex_lba]\n");
@@ -750,17 +701,62 @@ static void command_sd(int argc, char* argv[]) {
     }
 
     if (argc == 2) {
-        if (!parse_address_arg(argv[1], &sd_command_lba)) {
+        if (!parse_address_arg(argv[1], &lba)) {
             console_puts("ERR: bad hex LBA\n");
             return;
         }
     }
 
-    command_sd_read(sd_command_lba);
+    unsigned char i;
+
+    if (!command_sd_select_gpio_bus()) {
+        return;
+    }
+
+    sd_command_sd_status = sd_spi_init();
+    if (sd_command_sd_status != SD_SPI_OK) {
+        console_puts("SD init: ");
+        console_puts(sd_status_text(sd_command_sd_status));
+        console_putc('\n');
+        return;
+    }
+
+    sd_command_sd_status = sd_spi_read_block(lba, sd_command_sector_buffer);
+    if (sd_command_sd_status != SD_SPI_OK) {
+        console_puts("SD read: ");
+        console_puts(sd_status_text(sd_command_sd_status));
+        console_putc('\n');
+        return;
+    }
+
+    console_puts("SD[");
+    console_put_hex16(lba);
+    console_puts("]:");
+    for (i = 0; i < 16; i++) {
+        console_putc(' ');
+        console_put_hex8(sd_command_sector_buffer[i]);
+    }
+    console_puts(" sig=");
+    console_put_hex8(sd_command_sector_buffer[510]);
+    console_put_hex8(sd_command_sector_buffer[511]);
+    console_putc('\n');
 }
 
-#if defined(_Z80)
-static void command_sd2_read(unsigned int lba) {
+static void command_sd2(int argc, char* argv[]) {
+    unsigned int lba = 0;
+
+    if (argc > 2) {
+        console_puts("Usage: sd2 [hex_lba]\n");
+        return;
+    }
+
+    if (argc == 2) {
+        if (!parse_address_arg(argv[1], &lba)) {
+            console_puts("ERR: bad hex LBA\n");
+            return;
+        }
+    }
+
     unsigned char i;
     vera_sd_driver_t driver;
 
@@ -795,32 +791,6 @@ static void command_sd2_read(unsigned int lba) {
     console_put_hex8(SD2_SECTOR_BUFFER[510]);
     console_put_hex8(SD2_SECTOR_BUFFER[511]);
     console_putc('\n');
-}
-#endif
-
-static void command_sd2(int argc, char* argv[]) {
-#if !defined(_Z80)
-    (void)argc;
-    (void)argv;
-    console_puts("sd2 is available on the Z80 build only\n");
-    return;
-#else
-    unsigned int lba = 0;
-
-    if (argc > 2) {
-        console_puts("Usage: sd2 [hex_lba]\n");
-        return;
-    }
-
-    if (argc == 2) {
-        if (!parse_address_arg(argv[1], &lba)) {
-            console_puts("ERR: bad hex LBA\n");
-            return;
-        }
-    }
-
-    command_sd2_read(lba);
-#endif
 }
 
 static void command_media(int argc, char* argv[]) {

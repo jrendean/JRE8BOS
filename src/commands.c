@@ -28,7 +28,6 @@ static void command_help(int argc, char* argv[]);
 static void command_ver(int argc, char* argv[]);
 static void command_dump(int argc, char* argv[]);
 static void command_lcd(int argc, char* argv[]);
-static void command_probe(int argc, char* argv[]);
 static void command_vera(int argc, char* argv[]);
 static void command_led(int argc, char* argv[]);
 static void command_loadhex(int argc, char* argv[]);
@@ -44,14 +43,9 @@ static const command_entry_t command_table[] = {
     { "lcd", command_lcd, "lcd <clear|echo|goto> ... - control LCD" },
     { "led", command_led, "led <all|n> <on|off> - set LEDs" },
     { "loadhex", command_loadhex, "loadhex - load Intel HEX over serial" },
-#if defined(_Z80)
     { "media", command_media, "media <init|label|dir|info|load> - media/FAT operations" },
-#else
-    { "media", command_media, "media <init|dir|info|load> - media/FAT operations" },
-#endif
-    { "probe", command_probe, "probe <bss|data> <get|set value> - test mutable storage" },
     { "run", command_run, "run [addr] - execute loaded code" },
-    { "sd", command_sd, "sd <status|bus|probe|init|read lba|label|raw> - SD card diagnostics" },
+    { "sd", command_sd, "sd [hex_lba] - one-shot 8255 SPI SD init + read" },
     { "sd2", command_sd2, "sd2 [hex_lba] - one-shot VERA SPI SD init + read" },
     { "vera", command_vera, "vera <clear|echo|goto> ... - control VERA" },
     { "ver", command_ver, "ver - display system version" },
@@ -79,9 +73,6 @@ static unsigned char sd_command_sector_buffer[512];
 #endif
 static unsigned int sd_command_lba;
 static sd_spi_status_t sd_command_sd_status;
-static fat_status_t sd_command_fat_status;
-static unsigned char sd_command_bus;
-static unsigned char sd_probe_saved_bus;
 #if defined(_Z80)
 static sd_spi_status_t sd2_last_status;
 #define MEDIA_Z80_READY_ADDR 0x8712U
@@ -204,14 +195,16 @@ static int parse_address_arg(const char* s, unsigned int* value) {
     return 1;
 }
 
-static const char* sd_bus_text(unsigned char bus) {
-    if (bus == PLATFORM_SPI_BUS_GPIO) {
-        return "gpio";
+static unsigned char command_sd_select_gpio_bus(void) {
+#if defined(_Z80)
+    if (!platform_spi_select_bus(PLATFORM_SPI_BUS_GPIO)) {
+        console_puts("ERR: 8255/GPIO SPI bus not supported\n");
+        return 0;
     }
-    if (bus == PLATFORM_SPI_BUS_VERA) {
-        return "vera";
-    }
-    return "unknown";
+    sd_spi_reset();
+#endif
+
+    return 1;
 }
 
 static const char* sd_status_text(sd_spi_status_t status) {
@@ -298,26 +291,12 @@ static fat_status_t media_prepare_fat(void) {
 }
 #endif
 
-static void command_sd_status(void) {
-    sd_command_sd_status = sd_spi_init();
-
-    console_puts("SD init=");
-    console_puts(sd_command_sd_status == SD_SPI_OK ? "yes" : "no");
-    console_puts(" bus=");
-    console_puts(sd_bus_text(platform_spi_get_bus()));
-    console_puts(" last=");
-    console_puts(sd_status_text(sd_command_sd_status));
-    console_puts(" cmd=");
-    console_put_hex8(sd_spi_last_cmd());
-    console_puts(" r1=");
-    console_put_hex8(sd_spi_last_r1());
-    console_puts(" tok=");
-    console_put_hex8(sd_spi_last_token());
-    console_putc('\n');
-}
-
 static void command_sd_read(unsigned int lba) {
     unsigned char i;
+
+    if (!command_sd_select_gpio_bus()) {
+        return;
+    }
 
     sd_command_sd_status = sd_spi_init();
     if (sd_command_sd_status != SD_SPI_OK) {
@@ -345,72 +324,6 @@ static void command_sd_read(unsigned int lba) {
     console_puts(" sig=");
     console_put_hex8(sd_command_sector_buffer[510]);
     console_put_hex8(sd_command_sector_buffer[511]);
-    console_putc('\n');
-}
-
-static void command_sd_raw(void) {
-    unsigned char i;
-
-    platform_spi_set_cs(1);
-    (void)platform_spi_transfer(0xFF);
-    console_puts(" cs1=");
-    for (i = 0; i < 4; i++) {
-        if (i != 0) {
-            console_putc(',');
-        }
-        console_put_hex8(platform_spi_transfer(0xFF));
-    }
-
-    platform_spi_set_cs(0);
-    (void)platform_spi_transfer(0xFF);
-    console_puts(" cs0=");
-    for (i = 0; i < 4; i++) {
-        if (i != 0) {
-            console_putc(',');
-        }
-        console_put_hex8(platform_spi_transfer(0xFF));
-    }
-    platform_spi_set_cs(1);
-    (void)platform_spi_transfer(0xFF);
-    console_putc('\n');
-}
-
-static void command_sd_probe_bus(unsigned char bus) {
-    if (!platform_spi_select_bus(bus)) {
-        console_puts("  ");
-        console_puts(sd_bus_text(bus));
-        console_puts(": unsupported\n");
-        return;
-    }
-
-    sd_spi_reset();
-    sd_command_sd_status = sd_spi_init();
-
-    console_puts("  ");
-    console_puts(sd_bus_text(bus));
-    console_puts(": ");
-    console_puts(sd_status_text(sd_command_sd_status));
-    console_puts(" cmd=");
-    console_put_hex8(sd_spi_last_cmd());
-    console_puts(" r1=");
-    console_put_hex8(sd_spi_last_r1());
-    console_puts(" tok=");
-    console_put_hex8(sd_spi_last_token());
-    console_putc('\n');
-}
-
-static void command_sd_probe(void) {
-    sd_probe_saved_bus = platform_spi_get_bus();
-
-    console_puts("SD probe:\n");
-    command_sd_probe_bus(PLATFORM_SPI_BUS_VERA);
-    command_sd_probe_bus(PLATFORM_SPI_BUS_GPIO);
-
-    (void)platform_spi_select_bus(sd_probe_saved_bus);
-    sd_spi_reset();
-
-    console_puts("SD probe restore bus=");
-    console_puts(sd_bus_text(platform_spi_get_bus()));
     console_putc('\n');
 }
 
@@ -629,83 +542,6 @@ static void command_lcd(int argc, char* argv[]) {
     console_puts("ERR: unknown lcd command\n");
 }
 
-static void command_probe_report(const char* label, volatile unsigned char* value) {
-    console_puts(label);
-    console_puts(" addr=");
-    console_put_hex16((unsigned int)(unsigned long)value);
-    console_puts(" value=");
-    console_put_hex8(*value);
-    console_putc('\n');
-}
-
-static void command_probe(int argc, char* argv[]) {
-    volatile unsigned char* slot;
-    unsigned char value;
-
-    if (*probe_magic_slot() != PROBE_RAM_MAGIC) {
-        *probe_bss_slot() = 0x00;
-        *probe_data_slot() = 0xA5;
-        *probe_magic_slot() = PROBE_RAM_MAGIC;
-    }
-
-    if (argc < 2) {
-        console_puts("Usage: probe <bss|data|both> <get|set value>\n");
-        console_puts("  probe both\n");
-        console_puts("  probe bss get\n");
-        console_puts("  probe bss set <value>\n");
-        console_puts("  probe data get\n");
-        console_puts("  probe data set <value>\n");
-        return;
-    }
-
-    if (strcmp(argv[1], "both") == 0) {
-        command_probe_report("bss", probe_bss_slot());
-        command_probe_report("data", probe_data_slot());
-        return;
-    }
-
-    if (argc < 3) {
-        console_puts("Usage: probe <bss|data> <get|set value>\n");
-        console_puts("  probe bss get\n");
-        console_puts("  probe bss set <value>\n");
-        console_puts("  probe data get\n");
-        console_puts("  probe data set <value>\n");
-        return;
-    }
-
-    if (strcmp(argv[1], "bss") == 0) {
-        slot = probe_bss_slot();
-    } else if (strcmp(argv[1], "data") == 0) {
-        slot = probe_data_slot();
-    } else {
-        console_puts("ERR: expected bss, data, or both\n");
-        return;
-    }
-
-    if (strcmp(argv[2], "get") == 0) {
-        command_probe_report(argv[1], slot);
-        return;
-    }
-
-    if (strcmp(argv[2], "set") == 0) {
-        if (argc != 4) {
-            console_puts("Usage: probe <bss|data> set <value>\n");
-            return;
-        }
-
-        if (!parse_u8_arg(argv[3], &value)) {
-            console_puts("ERR: value must be decimal or 2-digit hex\n");
-            return;
-        }
-
-        *slot = value;
-        command_probe_report(argv[1], slot);
-        return;
-    }
-
-    console_puts("ERR: expected get or set\n");
-}
-
 static void command_vera(int argc, char* argv[]) {
     int i;
     const char* p;
@@ -906,144 +742,21 @@ static void command_run(int argc, char* argv[]) {
 }
 
 static void command_sd(int argc, char* argv[]) {
-    if (argc < 2) {
-        console_puts("Usage: sd <status|bus|probe|init|read lba|label|raw>\n");
+    sd_command_lba = 0;
+
+    if (argc > 2) {
+        console_puts("Usage: sd [hex_lba]\n");
         return;
     }
 
-    if (strcmp(argv[1], "status") == 0) {
-        if (argc != 2) {
-            console_puts("Usage: sd status\n");
-            return;
-        }
-        command_sd_status();
-        return;
-    }
-
-    if (strcmp(argv[1], "init") == 0) {
-        if (argc != 2) {
-            console_puts("Usage: sd init\n");
-            return;
-        }
-
-        sd_command_sd_status = sd_spi_init();
-        console_puts("SD init: ");
-        console_puts(sd_status_text(sd_command_sd_status));
-        console_putc('\n');
-        return;
-    }
-
-    if (strcmp(argv[1], "bus") == 0) {
-        if (argc == 2) {
-            console_puts("SD bus: ");
-            console_puts(sd_bus_text(platform_spi_get_bus()));
-            console_putc('\n');
-            return;
-        }
-
-        if (argc != 3) {
-            console_puts("Usage: sd bus [gpio|vera]\n");
-            return;
-        }
-
-        if (strcmp(argv[2], "gpio") == 0) {
-            sd_command_bus = PLATFORM_SPI_BUS_GPIO;
-        } else if (strcmp(argv[2], "vera") == 0) {
-            sd_command_bus = PLATFORM_SPI_BUS_VERA;
-        } else {
-            console_puts("ERR: expected gpio or vera\n");
-            return;
-        }
-
-        if (!platform_spi_select_bus(sd_command_bus)) {
-            console_puts("ERR: SD bus not supported\n");
-            return;
-        }
-
-        sd_spi_reset();
-        console_puts("SD bus set to ");
-        console_puts(sd_bus_text(platform_spi_get_bus()));
-        console_putc('\n');
-        return;
-    }
-
-    if (strcmp(argv[1], "probe") == 0) {
-        if (argc != 2) {
-            console_puts("Usage: sd probe\n");
-            return;
-        }
-
-        command_sd_probe();
-        return;
-    }
-
-    if (strcmp(argv[1], "read") == 0) {
-        if (argc != 3) {
-            console_puts("Usage: sd read <hex_lba>\n");
-            return;
-        }
-
-        if (!parse_address_arg(argv[2], &sd_command_lba)) {
+    if (argc == 2) {
+        if (!parse_address_arg(argv[1], &sd_command_lba)) {
             console_puts("ERR: bad hex LBA\n");
             return;
         }
-
-        command_sd_read(sd_command_lba);
-        return;
     }
 
-    if (strcmp(argv[1], "label") == 0) {
-        if (argc != 2) {
-            console_puts("Usage: sd label\n");
-            return;
-        }
-
-        sd_command_sd_status = sd_spi_init();
-        if (sd_command_sd_status != SD_SPI_OK) {
-            console_puts("SD init: ");
-            console_puts(sd_status_text(sd_command_sd_status));
-            console_putc('\n');
-            return;
-        }
-
-        sd_command_fat_status = fat_init();
-        if (sd_command_fat_status != FAT_OK) {
-            console_puts("FAT init: ");
-            console_puts(fat_status_text(sd_command_fat_status));
-            console_putc('\n');
-            return;
-        }
-
-        sd_command_fat_status = fat_get_volume_label(sd_command_volume_label, sizeof(sd_command_volume_label));
-        if (sd_command_fat_status == FAT_OK) {
-            console_puts("SD label: ");
-            if (sd_command_volume_label[0]) {
-                console_puts(sd_command_volume_label);
-            } else {
-                console_puts("<empty>");
-            }
-            console_putc('\n');
-        } else if (sd_command_fat_status == FAT_ERR_NOTFOUND) {
-            console_puts("SD label: <none>\n");
-        } else {
-            console_puts("SD label: ");
-            console_puts(fat_status_text(sd_command_fat_status));
-            console_putc('\n');
-        }
-        return;
-    }
-
-    if (strcmp(argv[1], "raw") == 0) {
-        if (argc != 2) {
-            console_puts("Usage: sd raw\n");
-            return;
-        }
-
-        command_sd_raw();
-        return;
-    }
-
-    console_puts("ERR: unknown sd command\n");
+    command_sd_read(sd_command_lba);
 }
 
 #if defined(_Z80)

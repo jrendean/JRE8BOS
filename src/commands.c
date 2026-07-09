@@ -18,7 +18,6 @@ typedef struct {
     const char* help;
 } command_entry_t;
 
-static void command_echo(int argc, char* argv[]);
 static void command_help(int argc, char* argv[]);
 static void command_ver(int argc, char* argv[]);
 static void command_dump(int argc, char* argv[]);
@@ -35,7 +34,6 @@ static void command_write(int argc, char* argv[]);
 
 static const command_entry_t command_table[] = {
     { "dump", command_dump, "dump <addr> [len] - display memory" },
-    { "echo", command_echo, "echo [args...] - print arguments" },
     { "fill", command_fill, "fill <addr> <len> <byte> - fill memory" },
     { "help", command_help, "help - list commands" },
     { "lcd", command_lcd, "lcd <clear|echo|goto> ... - control LCD" },
@@ -387,19 +385,6 @@ static int load_intel_hex_line(const char* line, unsigned int* bytes_loaded) {
     console_put_hex8(record_type);
     console_putc('\n');
     return -1;
-}
-
-static void command_echo(int argc, char* argv[]) {
-    int i;
-
-    for (i = 1; i < argc; i++) {
-        if (i > 1) {
-            console_putc(' ');
-        }
-        console_puts(argv[i]);
-    }
-
-    console_putc('\n');
 }
 
 static void command_help(int argc, char* argv[]) {

@@ -131,89 +131,33 @@ static void fat_8_3_to_str(const unsigned char* entry, char* name) {
     name[j] = '\0';
 }
 
-#if defined(_Z80)
-static unsigned char fat_is_valid_cluster_size(unsigned char sectors_per_cluster) {
-    switch (sectors_per_cluster) {
-        case 1:
-        case 2:
-        case 4:
-        case 8:
-        case 16:
-        case 32:
-        case 64:
-        case 128:
-            return 1;
-        default:
-            return 0;
-    }
-}
-
-static unsigned char fat_partition_type_supported(unsigned char partition_type) {
-    switch (partition_type) {
-        case 0x01: /* FAT12 */
-        case 0x04: /* FAT16 <32MB */
-        case 0x06: /* FAT16 */
-        case 0x0E: /* FAT16 LBA */
-            return 1;
-        default:
-            return 0;
-    }
-}
-
 static unsigned char fat_bpb_is_supported(const unsigned char* sector) {
-    unsigned char jump0 = sector[0];
-    unsigned char jump1 = sector[1];
-    unsigned char media = sector[21];
     unsigned int bytes_per_sector = read_u16_le(&sector[11]);
     unsigned char sectors_per_cluster = sector[13];
     unsigned int reserved_sectors = read_u16_le(&sector[14]);
     unsigned char num_fats = sector[16];
-    unsigned int total_sectors_16 = read_u16_le(&sector[19]);
-    unsigned long total_sectors_32 = read_u32_le(&sector[32]);
     unsigned int sectors_per_fat = read_u16_le(&sector[22]);
     unsigned int root_entries = read_u16_le(&sector[17]);
-    unsigned char boot_sig = sector[38];
-
-    if (jump0 != 0xE9 && !(jump0 == 0xEB && jump1 <= 0x7F)) {
-        return 0;
-    }
 
     if (bytes_per_sector != 512) {
         return 0;
     }
-    if (!fat_is_valid_cluster_size(sectors_per_cluster)) {
+    if (sectors_per_cluster == 0) {
         return 0;
     }
     if (reserved_sectors == 0 || num_fats == 0) {
         return 0;
     }
-    if (total_sectors_16 == 0 && total_sectors_32 == 0) {
-        return 0;
-    }
-    if (media != 0xF8 && media != 0xF0) {
-        return 0;
-    }
-    if (boot_sig != 0x29) {
-        return 0;
-    }
-    if (sector[54] != 'F' || sector[55] != 'A' || sector[56] != 'T') {
-        return 0;
-    }
-
-    /* Current directory walker expects FAT12/16 style fixed root directory. */
     if (root_entries == 0 || sectors_per_fat == 0) {
         return 0;
     }
 
     return 1;
 }
-#endif
 
 fat_status_t fat_init(void) {
-#if defined(_Z80)
     unsigned char partition_idx;
     unsigned char found_partition = 0;
-#endif
 #if defined(_FATDIAG)
     memset(&fat_diag, 0, sizeof(fat_diag_t));
     fat_diag.last_status = FAT_ERR_FORMAT;
@@ -241,14 +185,15 @@ fat_status_t fat_init(void) {
     fat_diag.source = 1;
 #endif
 
-#if defined(_Z80)
     if (!fat_bpb_is_supported(boot_sector)) {
         for (partition_idx = 0; partition_idx < 4; partition_idx++) {
             unsigned int part_entry = 446U + ((unsigned int)partition_idx * 16U);
             unsigned char partition_type = boot_sector[part_entry + 4];
             unsigned long partition_lba = read_u32_le(&boot_sector[part_entry + 8]);
 
-            if (!fat_partition_type_supported(partition_type) || partition_lba == 0 || partition_lba > 0xFFFFUL) {
+            if ((partition_type != 0x01 && partition_type != 0x04 &&
+                 partition_type != 0x06 && partition_type != 0x0E) ||
+                partition_lba == 0 || partition_lba > 0xFFFFUL) {
                 continue;
             }
 
@@ -288,7 +233,6 @@ fat_status_t fat_init(void) {
             return FAT_ERR_FORMAT;
         }
     }
-#endif
 
     fat_params.bytes_per_sector = read_u16_le(&boot_sector[11]);
     fat_params.sectors_per_cluster = boot_sector[13];
@@ -297,20 +241,12 @@ fat_status_t fat_init(void) {
     fat_params.root_entries = read_u16_le(&boot_sector[17]);
     fat_params.sectors_per_fat = read_u16_le(&boot_sector[22]);
 
-#if defined(_Z80)
     if (!fat_bpb_is_supported(boot_sector)) {
 #if defined(_FATDIAG)
         fat_diag.last_status = FAT_ERR_FORMAT;
 #endif
         return FAT_ERR_FORMAT;
     }
-#else
-    if (fat_params.bytes_per_sector != 512 ||
-        fat_params.sectors_per_cluster == 0 ||
-        fat_params.num_fats == 0) {
-        return FAT_ERR_FORMAT;
-    }
-#endif
 
     fat_params.root_sector = fat_volume_lba + fat_params.reserved_sectors + 
                              (fat_params.num_fats * fat_params.sectors_per_fat);
@@ -463,24 +399,12 @@ fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
                 continue;
             }
 
-#if defined(_Z80)
-            {
-                unsigned char attr = fat_work_dir_entry_ptr[11];
-                if ((attr & 0x08) != 0 && (attr & 0x10) == 0) {
-                    if (fat_label_field_has_text(fat_work_dir_entry_ptr)) {
-                        fat_copy_label_field(fat_work_dir_entry_ptr, label, max_len);
-                        return FAT_OK;
-                    }
-                }
-            }
-#else
             if ((fat_work_dir_entry_ptr[11] & 0x08) != 0 && (fat_work_dir_entry_ptr[11] & 0x10) == 0) {
                 if (fat_label_field_has_text(fat_work_dir_entry_ptr)) {
                     fat_copy_label_field(fat_work_dir_entry_ptr, label, max_len);
                     return FAT_OK;
                 }
             }
-#endif
         }
     }
 

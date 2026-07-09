@@ -1,6 +1,6 @@
 # SD SPI Wiring Plan (Approved Pin Map)
 
-Date: 2026-06-22
+Date: 2026-07-08
 Project: JRE8BOS
 Status: Draft for hardware wiring review
 
@@ -16,11 +16,12 @@ Software path assumptions:
 
 ## Platform Constraints (Existing Usage)
 - 6502: VIA2 Port A is already in active use for LCD + LED and should remain unchanged.
+- 6502: SD GPIO SPI is assigned to VIA1 Port B.
 - Z80: 8255 Port A and Port C control bits used by LCD flow should remain unchanged.
 
 ## Approved Pin Map
 
-### 6502 + 6522 VIA2
+### 6502 + 6522 VIA1
 - PB0 -> SD SCK
 - PB1 -> SD MOSI (DI)
 - PB2 <- SD MISO (DO)
@@ -28,6 +29,10 @@ Software path assumptions:
 - PB4 <- SD CD (Card Detect, optional logic but wired in v1)
 - PB5 <- SD WP (Write Protect, optional logic but wired in v1)
 - PB6/PB7 reserved
+
+Software note: the current 6502 build leaves CD/WP checks disabled by default
+(`SPI_HAS_CD`/`SPI_HAS_WP` are 0), so PB4/PB5 may be wired now and enabled
+later after the input polarity/pull-ups are confirmed.
 
 ### Z80 + 8255
 - PB0 -> SD SCK

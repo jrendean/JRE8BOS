@@ -16,6 +16,8 @@ extern unsigned char mos6502_reg_sp;
 
 #define MMIO8(address) (*((volatile unsigned char*)(address)))
 
+#define VIA1_PORTB 0xFE00
+#define VIA1_DDRB  0xFE02
 #define VIA2_PORTA 0xFE21
 #define VIA2_DDRA  0xFE23
 #define VIA2_PORTB 0xFE20
@@ -67,8 +69,8 @@ extern unsigned char mos6502_reg_sp;
 #define ACIA_STATUS_TX_EMPTY         0x10
 #define ACIA_STATUS_RX_FULL          0x08
 
+static unsigned char via1_portb_shadow;
 static unsigned char via2_porta_shadow;
-static unsigned char via2_portb_shadow;
 static unsigned char spi_bus_mode = PLATFORM_SPI_BUS_VERA;
 
 static unsigned char acia6551_read_hw(void* context, unsigned char reg) {
@@ -100,44 +102,44 @@ static acia6551_driver_t terminal_driver = {
                     ACIA_BAUD_19200)
 };
 
+static void via1_portb_commit(void) {
+    MMIO8(VIA1_PORTB) = via1_portb_shadow;
+}
+
 static void via2_porta_commit(void) {
     MMIO8(VIA2_PORTA) = via2_porta_shadow;
 }
 
-static void via2_portb_commit(void) {
-    MMIO8(VIA2_PORTB) = via2_portb_shadow;
-}
-
 static void spi_set_cs_hw(void* context, unsigned char level) {
     (void)context;
-    via2_portb_shadow &= (unsigned char)~SPI_CS;
+    via1_portb_shadow &= (unsigned char)~SPI_CS;
     if (level != 0) {
-        via2_portb_shadow |= SPI_CS;
+        via1_portb_shadow |= SPI_CS;
     }
-    via2_portb_commit();
+    via1_portb_commit();
 }
 
 static void spi_set_clk_hw(void* context, unsigned char level) {
     (void)context;
-    via2_portb_shadow &= (unsigned char)~SPI_SCK;
+    via1_portb_shadow &= (unsigned char)~SPI_SCK;
     if (level != 0) {
-        via2_portb_shadow |= SPI_SCK;
+        via1_portb_shadow |= SPI_SCK;
     }
-    via2_portb_commit();
+    via1_portb_commit();
 }
 
 static void spi_set_mosi_hw(void* context, unsigned char level) {
     (void)context;
-    via2_portb_shadow &= (unsigned char)~SPI_MOSI;
+    via1_portb_shadow &= (unsigned char)~SPI_MOSI;
     if (level != 0) {
-        via2_portb_shadow |= SPI_MOSI;
+        via1_portb_shadow |= SPI_MOSI;
     }
-    via2_portb_commit();
+    via1_portb_commit();
 }
 
 static unsigned char spi_read_miso_hw(void* context) {
     (void)context;
-    return (unsigned char)((MMIO8(VIA2_PORTB) & SPI_MISO) != 0);
+    return (unsigned char)((MMIO8(VIA1_PORTB) & SPI_MISO) != 0);
 }
 
 static void spi_delay_half_cycle_hw(void* context) {
@@ -371,12 +373,12 @@ void platform_spi_init(void) {
         return;
     }
 
-    MMIO8(VIA2_DDRB) = (unsigned char)((MMIO8(VIA2_DDRB) & (unsigned char)~SPI_INPUT_MASK) |
+    MMIO8(VIA1_DDRB) = (unsigned char)((MMIO8(VIA1_DDRB) & (unsigned char)~SPI_INPUT_MASK) |
                                        SPI_OUTPUT_MASK);
-    via2_portb_shadow = MMIO8(VIA2_PORTB);
-    via2_portb_shadow &= (unsigned char)~(SPI_SCK | SPI_MOSI);
-    via2_portb_shadow |= SPI_CS;
-    via2_portb_commit();
+    via1_portb_shadow = MMIO8(VIA1_PORTB);
+    via1_portb_shadow &= (unsigned char)~(SPI_SCK | SPI_MOSI);
+    via1_portb_shadow |= SPI_CS;
+    via1_portb_commit();
 
     spi_gpio_init(&spi_bus);
 }
@@ -433,7 +435,7 @@ unsigned char platform_spi_card_detect(void) {
         return 1;
     }
 
-    return (unsigned char)((MMIO8(VIA2_PORTB) & SPI_CD) == 0);
+    return (unsigned char)((MMIO8(VIA1_PORTB) & SPI_CD) == 0);
 }
 
 unsigned char platform_spi_write_protect(void) {
@@ -441,7 +443,7 @@ unsigned char platform_spi_write_protect(void) {
         return 0;
     }
 
-    return (unsigned char)((MMIO8(VIA2_PORTB) & SPI_WP) == 0);
+    return (unsigned char)((MMIO8(VIA1_PORTB) & SPI_WP) == 0);
 }
 
 unsigned char platform_spi_raw_inputs(void) {
@@ -449,7 +451,7 @@ unsigned char platform_spi_raw_inputs(void) {
         return MMIO8(VERA_BASE + VERA_SPI_CTRL);
     }
 
-    return MMIO8(VIA2_PORTB);
+    return MMIO8(VIA1_PORTB);
 }
 
 void system_run_program(unsigned int address) {

@@ -6,12 +6,13 @@
 #include "block_device.h"
 #include "fat_read.h"
 #include "driver_vera_sd.h"
+#include "transient.h"
 #include <string.h>
 
 #define INPUT_BUFFER 96
 #define MAX_COMMAND_ARGS 20
 #define HEX_LINE_BUFFER 64
-#if defined(SYSTEM_IMAGE)
+#if defined(SYSTEM_IMAGE) && !defined(SYSTEM_CORE_ONLY)
 #define FULL_COMMANDS 1
 #endif
 #if defined(_Z80)
@@ -25,12 +26,12 @@
 #define MEDIA_DEFAULT_LOAD_ADDR 0x9000
 #define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
 #define TRANSIENT_LOAD_ADDR 0xC000
-#define TRANSIENT_MAX_BYTES 0x1000
+#define TRANSIENT_MAX_BYTES 0x1800
 #elif defined(_6502)
 #define MEDIA_DEFAULT_LOAD_ADDR 0x3000
 #define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_SD_SPI
-#define TRANSIENT_LOAD_ADDR 0x7200
-#define TRANSIENT_MAX_BYTES 0x0E00
+#define TRANSIENT_LOAD_ADDR 0x6000
+#define TRANSIENT_MAX_BYTES 0x2000
 #else
 #define MEDIA_DEFAULT_LOAD_ADDR 0x8000
 #define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_SD_SPI
@@ -49,8 +50,10 @@ static const char* fat_status_text(fat_status_t status);
 #if !defined(SYSTEM_IMAGE)
 static void command_boot(int argc, char* argv[]);
 #endif
-#if defined(FULL_COMMANDS)
+#if defined(SYSTEM_IMAGE) || defined(FULL_COMMANDS)
 static void command_help(int argc, char* argv[]);
+#endif
+#if defined(FULL_COMMANDS)
 static void command_ver(int argc, char* argv[]);
 static void command_dump(int argc, char* argv[]);
 static void command_fill(int argc, char* argv[]);
@@ -74,7 +77,11 @@ static const command_entry_t command_table[] = {
 #if defined(FULL_COMMANDS)
     { "dump", command_dump, "dump <addr> [len]" },
     { "fill", command_fill, "fill <addr> <len> <byte>" },
+#endif
+#if defined(SYSTEM_IMAGE) || defined(FULL_COMMANDS)
     { "help", command_help, "help - list commands" },
+#endif
+#if defined(FULL_COMMANDS)
     { "lcd", command_lcd, "lcd <clear|echo|goto> ..." },
     { "led", command_led, "led <all|n> <on|off>" },
     { "loadhex", command_loadhex, "loadhex - Intel HEX" },
@@ -170,7 +177,7 @@ static unsigned char build_transient_filename(const char* command, char* filenam
     return 1;
 }
 
-static unsigned char try_transient_command(const char* command) {
+static unsigned char try_transient_command(const char* command_line, const char* command) {
     char filename[13];
     fat_status_t status;
     unsigned int bytes_read;
@@ -216,6 +223,8 @@ static unsigned char try_transient_command(const char* command) {
     loaded_entry_address = TRANSIENT_LOAD_ADDR;
     loaded_byte_count = bytes_read;
     has_loaded_entry = 1;
+    strncpy(transient_command_line, command_line, TRANSIENT_CMDLINE_MAX - 1);
+    transient_command_line[TRANSIENT_CMDLINE_MAX - 1] = '\0';
 
     console_puts("Running ");
     console_put_hex16(TRANSIENT_LOAD_ADDR);
@@ -618,7 +627,7 @@ unsigned char commands_boot_system(void) {
 }
 #endif
 
-#if defined(FULL_COMMANDS)
+#if defined(SYSTEM_IMAGE) || defined(FULL_COMMANDS)
 static void command_help(int argc, char* argv[]) {
     unsigned int i;
 
@@ -629,6 +638,11 @@ static void command_help(int argc, char* argv[]) {
         console_puts(command_table[i].help);
         console_putc('\n');
     }
+
+#if defined(SYSTEM_CORE_ONLY)
+    console_puts("apps: led, lcd, vera, debug\n");
+    console_puts("debug <dump|fill|write|reg|loadhex|help> ...\n");
+#endif
 }
 #endif
 
@@ -1405,7 +1419,7 @@ void commands_execute(const char* cmd) {
     }
 
 #if defined(SYSTEM_IMAGE)
-    if (try_transient_command(argv[0])) {
+    if (try_transient_command(cmd, argv[0])) {
         return;
     }
 #endif

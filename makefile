@@ -4,6 +4,8 @@ Z88DK = zcc
 OUTDIR = output
 OUT6502 = $(OUTDIR)/6502
 OUTZ80 = $(OUTDIR)/z80
+OUT6502APPS = $(OUT6502)/apps
+OUTZ80APPS = $(OUTZ80)/apps
 SYSTEM_BIOS_ADDR_6502 ?= 0xFF80
 SYSTEM_BIOS_ADDR_Z80 ?= 0x7E00
 SYSTEM_LOAD_ADDR_6502 ?= 0x3000
@@ -23,9 +25,9 @@ endif
 
 all: directories 6502 z80 z80_load
 
-system: directories transient_6502 transient_z80
+system: directories apps_6502 apps_z80
 
-directories: ${OUTDIR} ${OUT6502} ${OUTZ80}
+directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${OUT6502APPS} ${OUTZ80APPS}
 
 ${OUTDIR}:
 	${MKDIR} ${OUTDIR} ${MKDIR_QUIET}
@@ -35,6 +37,12 @@ ${OUT6502}: ${OUTDIR}
 
 ${OUTZ80}: ${OUTDIR}
 	${MKDIR} ${OUTZ80} ${MKDIR_QUIET}
+
+${OUT6502APPS}: ${OUT6502}
+	${MKDIR} ${OUT6502APPS} ${MKDIR_QUIET}
+
+${OUTZ80APPS}: ${OUTZ80}
+	${MKDIR} ${OUTZ80APPS} ${MKDIR_QUIET}
 
 6502: directories
 	$(CL65) --cpu 65C02 -t none \
@@ -73,6 +81,7 @@ system_6502: directories
 	$(CL65) --cpu 65C02 -t none \
 		-D _6502 \
 		-D SYSTEM_IMAGE \
+		-D SYSTEM_CORE_ONLY \
 		-D SYSTEM_BIOS_ADDR=$(SYSTEM_BIOS_ADDR_6502) \
 		-D SYSTEM_LOAD_ADDR=$(SYSTEM_LOAD_ADDR_6502) \
 		-I include \
@@ -84,24 +93,87 @@ system_6502: directories
 		-o $(OUT6502)/sys.bin
 	del *.o
 
-transient_6502: system_6502
+apps_6502: app_6502_hello app_6502_led app_6502_lcd app_6502_vera app_6502_debug
+
+app_6502_hello: system_6502
 	$(CL65) --cpu 65C02 -t none \
 		-D _6502 \
 		-D SYSTEM_IMAGE \
 		-D SYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_6502) \
 		-I include \
 		platform/6502/transient_start.s \
-		src/hello_main.c \
+		apps/hello.c \
 		-C platform/6502/transient.cfg \
-		-l $(OUT6502)/hello.lst \
-		-m $(OUT6502)/hello.map \
-		-o $(OUT6502)/HELLO.COM
+		-l $(OUT6502APPS)/hello.lst \
+		-m $(OUT6502APPS)/hello.map \
+		-o $(OUT6502APPS)/HELLO.COM
+	del *.o
+
+app_6502_led: system_6502
+	$(CL65) --cpu 65C02 -t none \
+		-D _6502 \
+		-D SYSTEM_IMAGE \
+		-D SYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_6502) \
+		-I include \
+		-I apps \
+		platform/6502/transient_start.s \
+		apps/led.c \
+		-C platform/6502/transient.cfg \
+		-l $(OUT6502APPS)/led.lst \
+		-m $(OUT6502APPS)/led.map \
+		-o $(OUT6502APPS)/LED.COM
+	del *.o
+
+app_6502_lcd: system_6502
+	$(CL65) --cpu 65C02 -t none \
+		-D _6502 \
+		-D SYSTEM_IMAGE \
+		-D SYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_6502) \
+		-I include \
+		-I apps \
+		platform/6502/transient_start.s \
+		apps/lcd.c \
+		-C platform/6502/transient.cfg \
+		-l $(OUT6502APPS)/lcd.lst \
+		-m $(OUT6502APPS)/lcd.map \
+		-o $(OUT6502APPS)/LCD.COM
+	del *.o
+
+app_6502_vera: system_6502
+	$(CL65) --cpu 65C02 -t none \
+		-D _6502 \
+		-D SYSTEM_IMAGE \
+		-D SYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_6502) \
+		-I include \
+		-I apps \
+		platform/6502/transient_start.s \
+		apps/vera.c \
+		-C platform/6502/transient.cfg \
+		-l $(OUT6502APPS)/vera.lst \
+		-m $(OUT6502APPS)/vera.map \
+		-o $(OUT6502APPS)/VERA.COM
+	del *.o
+
+app_6502_debug: system_6502
+	$(CL65) --cpu 65C02 -t none \
+		-D _6502 \
+		-D SYSTEM_IMAGE \
+		-D SYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_6502) \
+		-I include \
+		-I apps \
+		platform/6502/transient_start.s \
+		apps/debug.c \
+		-C platform/6502/transient.cfg \
+		-l $(OUT6502APPS)/debug.lst \
+		-m $(OUT6502APPS)/debug.map \
+		-o $(OUT6502APPS)/DEBUG.COM
 	del *.o
 
 system_z80: directories
 	$(Z88DK) +z80 --no-crt \
 		-D_Z80 \
 		-DSYSTEM_IMAGE \
+		-DSYSTEM_CORE_ONLY \
 		-DSYSTEM_BIOS_ADDR=$(SYSTEM_BIOS_ADDR_Z80) \
 		-DSYSTEM_LOAD_ADDR=$(SYSTEM_LOAD_ADDR_Z80) \
 		-Iinclude \
@@ -111,7 +183,9 @@ system_z80: directories
 		-bn $(OUTZ80)/sys.bin \
 		-create-app -m -zorg=$(SYSTEM_LOAD_ORG_Z80)
 
-transient_z80: system_z80
+apps_z80: app_z80_hello app_z80_led app_z80_lcd app_z80_vera app_z80_debug
+
+app_z80_hello: system_z80
 	$(Z88DK) +z80 --no-crt \
 		-D_Z80 \
 		-DSYSTEM_IMAGE \
@@ -119,8 +193,60 @@ transient_z80: system_z80
 		-Iinclude \
 		platform/z80/transient_memory.asm \
 		platform/z80/transient_start.asm \
-		src/hello_main.c \
-		-bn $(OUTZ80)/HELLO.COM \
+		apps/hello.c \
+		-bn $(OUTZ80APPS)/HELLO.COM \
+		-create-app -m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
+
+app_z80_led: system_z80
+	$(Z88DK) +z80 --no-crt \
+		-D_Z80 \
+		-DSYSTEM_IMAGE \
+		-DSYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_Z80) \
+		-Iinclude \
+		-Iapps \
+		platform/z80/transient_memory.asm \
+		platform/z80/transient_start.asm \
+		apps/led.c \
+		-bn $(OUTZ80APPS)/LED.COM \
+		-create-app -m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
+
+app_z80_lcd: system_z80
+	$(Z88DK) +z80 --no-crt \
+		-D_Z80 \
+		-DSYSTEM_IMAGE \
+		-DSYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_Z80) \
+		-Iinclude \
+		-Iapps \
+		platform/z80/transient_memory.asm \
+		platform/z80/transient_start.asm \
+		apps/lcd.c \
+		-bn $(OUTZ80APPS)/LCD.COM \
+		-create-app -m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
+
+app_z80_vera: system_z80
+	$(Z88DK) +z80 --no-crt \
+		-D_Z80 \
+		-DSYSTEM_IMAGE \
+		-DSYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_Z80) \
+		-Iinclude \
+		-Iapps \
+		platform/z80/transient_memory.asm \
+		platform/z80/transient_start.asm \
+		apps/vera.c \
+		-bn $(OUTZ80APPS)/VERA.COM \
+		-create-app -m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
+
+app_z80_debug: system_z80
+	$(Z88DK) +z80 --no-crt \
+		-D_Z80 \
+		-DSYSTEM_IMAGE \
+		-DSYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_Z80) \
+		-Iinclude \
+		-Iapps \
+		platform/z80/transient_memory.asm \
+		platform/z80/transient_start.asm \
+		apps/debug.c \
+		-bn $(OUTZ80APPS)/DEBUG.COM \
 		-create-app -m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 
 z80_load: directories

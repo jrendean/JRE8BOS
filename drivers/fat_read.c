@@ -131,6 +131,26 @@ static void fat_8_3_to_str(const unsigned char* entry, char* name) {
     name[j] = '\0';
 }
 
+static char fat_upper_char(char c) {
+    if (c >= 'a' && c <= 'z') {
+        return (char)(c - ('a' - 'A'));
+    }
+
+    return c;
+}
+
+static unsigned char fat_name_equals(const char* a, const char* b) {
+    while (*a != '\0' && *b != '\0') {
+        if (fat_upper_char(*a) != fat_upper_char(*b)) {
+            return 0;
+        }
+        a++;
+        b++;
+    }
+
+    return (unsigned char)(*a == '\0' && *b == '\0');
+}
+
 static unsigned char fat_bpb_is_supported(const unsigned char* sector) {
     unsigned int bytes_per_sector = read_u16_le(&sector[11]);
     unsigned char sectors_per_cluster = sector[13];
@@ -309,7 +329,7 @@ fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry) {
 
             fat_8_3_to_str(dir_entry_ptr, entry->filename);
 
-            if (strcmp(entry->filename, filename) == 0) {
+            if (fat_name_equals(entry->filename, filename)) {
                 entry->file_size = read_u32_le(&dir_entry_ptr[28]);
                 entry->start_cluster = read_u16_le(&dir_entry_ptr[26]);
                 entry->is_dir = (dir_entry_ptr[11] & 0x10) != 0;
@@ -423,57 +443,109 @@ fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
     return FAT_ERR_NOTFOUND;
 }
 
-fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int* bytes_read) {
-    unsigned int cluster;
-    unsigned int cluster_sector;
+static unsigned char fat_cluster_is_eof(unsigned int cluster) {
+    return (unsigned char)(cluster < 2 || cluster >= 0xFFF8);
+}
+
+static fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster) {
     unsigned int fat_sector;
     unsigned int fat_offset;
-    unsigned long bytes_to_read;
-    unsigned int clusters_to_skip;
-    unsigned int bytes_in_cluster;
+
+    fat_sector = fat_volume_lba + fat_params.reserved_sectors + (cluster / 256);
+    fat_offset = (cluster % 256) * 2;
+
+    fat_work_status = block_device_read(fat_sector, fat_buffer);
+    if (fat_work_status != BD_OK) {
+        return fat_status_from_block_status(fat_work_status);
+    }
+
+    *next_cluster = read_u16_le(&fat_buffer[fat_offset]);
+    return FAT_OK;
+}
+
+fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
+    unsigned int cluster;
+    unsigned int cluster_sector;
+    unsigned int sector_idx;
+    unsigned int copy_count;
+    unsigned int i;
+    unsigned int total_read;
+    unsigned long bytes_left;
+    fat_status_t status;
 
     if (!fat_params.valid || !entry->is_valid) {
         return FAT_ERR_FORMAT;
     }
 
     *bytes_read = 0;
-    cluster = entry->start_cluster;
-    bytes_in_cluster = fat_params.sectors_per_cluster * 512;
-    clusters_to_skip = offset / bytes_in_cluster;
-
-    if (offset >= entry->file_size) {
+    if (max_bytes == 0 || offset >= entry->file_size) {
         return FAT_OK;
     }
+    if (offset != 0) {
+        return FAT_ERR_READ;
+    }
 
-    while (clusters_to_skip > 0 && cluster != 0xFFF && cluster != 0xFFFF) {
-        fat_sector = fat_volume_lba + fat_params.reserved_sectors + (cluster / 256);
-        fat_offset = (cluster % 256) * 2;
+    cluster = entry->start_cluster;
+    bytes_left = entry->file_size - offset;
+    if (bytes_left > max_bytes) {
+        bytes_left = max_bytes;
+    }
+    total_read = 0;
 
-        fat_work_status = block_device_read(fat_sector, fat_buffer);
-        if (fat_work_status != BD_OK) {
-            return fat_status_from_block_status(fat_work_status);
+    while (bytes_left > 0 && !fat_cluster_is_eof(cluster)) {
+        sector_idx = 0;
+        cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
+
+        while (sector_idx < fat_params.sectors_per_cluster && bytes_left > 0) {
+            copy_count = 512;
+            if ((unsigned long)copy_count > bytes_left) {
+                copy_count = (unsigned int)bytes_left;
+            }
+
+            if (copy_count == 512) {
+                fat_work_status = block_device_read(cluster_sector + sector_idx, buffer + total_read);
+                if (fat_work_status != BD_OK) {
+                    return fat_status_from_block_status(fat_work_status);
+                }
+            } else {
+                fat_work_status = block_device_read(cluster_sector + sector_idx, fat_buffer);
+                if (fat_work_status != BD_OK) {
+                    return fat_status_from_block_status(fat_work_status);
+                }
+                for (i = 0; i < copy_count; i++) {
+                    buffer[total_read + i] = fat_buffer[i];
+                }
+            }
+
+            total_read += copy_count;
+            bytes_left -= copy_count;
+            sector_idx++;
         }
 
-        cluster = read_u16_le(&fat_buffer[fat_offset]);
-        clusters_to_skip--;
+        if (bytes_left > 0) {
+            status = fat_next_cluster(cluster, &cluster);
+            if (status != FAT_OK) {
+                return status;
+            }
+        }
     }
 
-    if (cluster == 0 || cluster == 0xFFF || cluster == 0xFFFF) {
+    *bytes_read = total_read;
+    return FAT_OK;
+}
+
+fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int* bytes_read) {
+    unsigned long bytes_left;
+
+    if (!entry->is_valid || offset >= entry->file_size) {
+        *bytes_read = 0;
         return FAT_OK;
     }
 
-    bytes_to_read = entry->file_size - offset;
-    if (bytes_to_read > 512) {
-        bytes_to_read = 512;
+    bytes_left = entry->file_size - offset;
+    if (bytes_left > 0xFFFFUL) {
+        bytes_left = 0xFFFFUL;
     }
 
-    cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
-
-    fat_work_status = block_device_read(cluster_sector, buffer);
-    if (fat_work_status != BD_OK) {
-        return fat_status_from_block_status(fat_work_status);
-    }
-
-    *bytes_read = (unsigned int)bytes_to_read;
-    return FAT_OK;
+    return fat_read_file_bytes(entry, offset, buffer, (unsigned int)bytes_left, bytes_read);
 }

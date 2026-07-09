@@ -1,5 +1,6 @@
 #include "commands.h"
 #include "console.h"
+#include "bios.h"
 #include "platform.h"
 #include "sd_spi.h"
 #include "block_device.h"
@@ -10,6 +11,32 @@
 #define INPUT_BUFFER 96
 #define MAX_COMMAND_ARGS 20
 #define HEX_LINE_BUFFER 64
+#if defined(SYSTEM_IMAGE)
+#define FULL_COMMANDS 1
+#endif
+#if defined(_Z80)
+#define SYSTEM_NAME "Z80"
+#elif defined(_6502)
+#define SYSTEM_NAME "6502"
+#else
+#define SYSTEM_NAME "unknown"
+#endif
+#if defined(_Z80)
+#define MEDIA_DEFAULT_LOAD_ADDR 0x9000
+#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
+#define TRANSIENT_LOAD_ADDR 0xC000
+#define TRANSIENT_MAX_BYTES 0x1000
+#elif defined(_6502)
+#define MEDIA_DEFAULT_LOAD_ADDR 0x3000
+#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_SD_SPI
+#define TRANSIENT_LOAD_ADDR 0x7200
+#define TRANSIENT_MAX_BYTES 0x0E00
+#else
+#define MEDIA_DEFAULT_LOAD_ADDR 0x8000
+#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_SD_SPI
+#define TRANSIENT_LOAD_ADDR 0xA000
+#define TRANSIENT_MAX_BYTES 0x1000
+#endif
 typedef void (*command_handler_t)(int argc, char* argv[]);
 
 typedef struct {
@@ -18,6 +45,11 @@ typedef struct {
     const char* help;
 } command_entry_t;
 
+static const char* fat_status_text(fat_status_t status);
+#if !defined(SYSTEM_IMAGE)
+static void command_boot(int argc, char* argv[]);
+#endif
+#if defined(FULL_COMMANDS)
 static void command_help(int argc, char* argv[]);
 static void command_ver(int argc, char* argv[]);
 static void command_dump(int argc, char* argv[]);
@@ -27,25 +59,41 @@ static void command_vera(int argc, char* argv[]);
 static void command_led(int argc, char* argv[]);
 static void command_loadhex(int argc, char* argv[]);
 static void command_reg(int argc, char* argv[]);
-static void command_run(int argc, char* argv[]);
 static void command_sd(int argc, char* argv[]);
+#endif
+static void command_run(int argc, char* argv[]);
 static void command_media(int argc, char* argv[]);
+#if defined(FULL_COMMANDS)
 static void command_write(int argc, char* argv[]);
+#endif
 
 static const command_entry_t command_table[] = {
-    { "dump", command_dump, "dump <addr> [len] - display memory" },
-    { "fill", command_fill, "fill <addr> <len> <byte> - fill memory" },
+#if !defined(SYSTEM_IMAGE)
+    { "boot", command_boot, "boot - load and run SYS.BIN" },
+#endif
+#if defined(FULL_COMMANDS)
+    { "dump", command_dump, "dump <addr> [len]" },
+    { "fill", command_fill, "fill <addr> <len> <byte>" },
     { "help", command_help, "help - list commands" },
-    { "lcd", command_lcd, "lcd <clear|echo|goto> ... - control LCD" },
-    { "led", command_led, "led <all|n> <on|off> - set LEDs" },
-    { "loadhex", command_loadhex, "loadhex - load Intel HEX over serial" },
-    { "media", command_media, "media <init [gpio|vera]|label|dir|info|load|dump> - media/FAT operations" },
-    { "reg", command_reg, "reg - display CPU registers" },
-    { "run", command_run, "run [addr] - execute loaded code" },
-    { "sd", command_sd, "sd [gpio|vera] [hex_lba] - one-shot SD init + read" },
-    { "vera", command_vera, "vera <clear|echo|goto> ... - control VERA" },
-    { "ver", command_ver, "ver - display system version" },
-    { "write", command_write, "write <addr> <byte...> - write memory bytes" },
+    { "lcd", command_lcd, "lcd <clear|echo|goto> ..." },
+    { "led", command_led, "led <all|n> <on|off>" },
+    { "loadhex", command_loadhex, "loadhex - Intel HEX" },
+#endif
+#if defined(FULL_COMMANDS)
+    { "media", command_media, "media <init|label|dir|info|load|dump>" },
+#else
+    { "media", command_media, "media <init|load>" },
+#endif
+#if defined(FULL_COMMANDS)
+    { "reg", command_reg, "reg - CPU registers" },
+#endif
+    { "run", command_run, "run [addr]" },
+#if defined(FULL_COMMANDS)
+    { "sd", command_sd, "sd [gpio|vera] [lba]" },
+    { "vera", command_vera, "vera <clear|echo|goto> ..." },
+    { "ver", command_ver, "ver - version" },
+    { "write", command_write, "write <addr> <byte...>" },
+#endif
 };
 
 #define COMMAND_COUNT (sizeof(command_table) / sizeof(command_table[0]))
@@ -53,12 +101,16 @@ static const command_entry_t command_table[] = {
 static unsigned int loaded_entry_address;
 static unsigned int loaded_byte_count;
 static unsigned char has_loaded_entry;
+#if defined(FULL_COMMANDS)
 static fat_dirent_t media_entries[FAT_MAX_FILES];
+#endif
 static fat_dirent_t media_file_entry;
+#if defined(FULL_COMMANDS)
 static char sd_command_volume_label[12];
 static unsigned char sd_command_sector_buffer[512];
+#endif
 static unsigned char media_ready;
-static block_device_backend_t media_backend = BLOCK_DEVICE_BACKEND_VERA_SD;
+static block_device_backend_t media_backend = MEDIA_DEFAULT_BACKEND;
 
 static int tokenize_command(char* cmd, char* argv[], int max_args) {
     int argc = 0;
@@ -86,6 +138,93 @@ static int tokenize_command(char* cmd, char* argv[], int max_args) {
     return argc;
 }
 
+#if defined(SYSTEM_IMAGE)
+static char ascii_upper_char(char c) {
+    if (c >= 'a' && c <= 'z') {
+        return (char)(c - ('a' - 'A'));
+    }
+
+    return c;
+}
+
+static unsigned char build_transient_filename(const char* command, char* filename, unsigned int max_len) {
+    unsigned int i = 0;
+
+    if (max_len < 13 || command[0] == '\0') {
+        return 0;
+    }
+
+    while (command[i] != '\0') {
+        if (command[i] == '.' || i >= 8) {
+            return 0;
+        }
+        filename[i] = ascii_upper_char(command[i]);
+        i++;
+    }
+
+    filename[i++] = '.';
+    filename[i++] = 'C';
+    filename[i++] = 'O';
+    filename[i++] = 'M';
+    filename[i] = '\0';
+    return 1;
+}
+
+static unsigned char try_transient_command(const char* command) {
+    char filename[13];
+    fat_status_t status;
+    unsigned int bytes_read;
+
+    if (!build_transient_filename(command, filename, sizeof(filename))) {
+        return 0;
+    }
+
+    status = fat_find_file(filename, &media_file_entry);
+    if (status == FAT_ERR_NOTFOUND) {
+        return 0;
+    }
+    if (status != FAT_OK) {
+        console_puts("Transient FAT: ");
+        console_puts(fat_status_text(status));
+        console_putc('\n');
+        return 1;
+    }
+    if (media_file_entry.file_size > TRANSIENT_MAX_BYTES) {
+        console_puts(filename);
+        console_puts(" too large\n");
+        return 1;
+    }
+
+    console_puts("Loading ");
+    console_puts(filename);
+    console_puts(" to $");
+    console_put_hex16(TRANSIENT_LOAD_ADDR);
+    console_putc('\n');
+
+    status = fat_read_file_bytes(&media_file_entry,
+                                 0,
+                                 (unsigned char*)TRANSIENT_LOAD_ADDR,
+                                 (unsigned int)media_file_entry.file_size,
+                                 &bytes_read);
+    if (status != FAT_OK) {
+        console_puts("Transient load: ");
+        console_puts(fat_status_text(status));
+        console_putc('\n');
+        return 1;
+    }
+
+    loaded_entry_address = TRANSIENT_LOAD_ADDR;
+    loaded_byte_count = bytes_read;
+    has_loaded_entry = 1;
+
+    console_puts("Running ");
+    console_put_hex16(TRANSIENT_LOAD_ADDR);
+    console_putc('\n');
+    bios_run_program(TRANSIENT_LOAD_ADDR);
+    return 1;
+}
+#endif
+
 static int hex_digit_value(char c) {
     if (c >= '0' && c <= '9') {
         return c - '0';
@@ -99,6 +238,7 @@ static int hex_digit_value(char c) {
     return -1;
 }
 
+#if defined(FULL_COMMANDS)
 static int parse_hex_byte(const char* s, unsigned char* value) {
     int high = hex_digit_value(s[0]);
     int low = hex_digit_value(s[1]);
@@ -122,6 +262,7 @@ static int parse_hex_word(const char* s, unsigned int* value) {
     *value = ((unsigned int)high << 8) | low;
     return 1;
 }
+#endif
 
 static int parse_address_arg(const char* s, unsigned int* value) {
     unsigned int result = 0;
@@ -149,6 +290,7 @@ static int parse_address_arg(const char* s, unsigned int* value) {
     return 1;
 }
 
+#if defined(FULL_COMMANDS)
 static int parse_hex_byte_arg(const char* s, unsigned char* value) {
     unsigned int parsed;
 
@@ -159,7 +301,9 @@ static int parse_hex_byte_arg(const char* s, unsigned char* value) {
     *value = (unsigned char)parsed;
     return 1;
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static const char* block_status_text(block_device_status_t status) {
     switch (status) {
         case BD_OK:
@@ -174,6 +318,7 @@ static const char* block_status_text(block_device_status_t status) {
 
     return "unknown";
 }
+#endif
 
 static const char* fat_status_text(fat_status_t status) {
     switch (status) {
@@ -246,6 +391,7 @@ static fat_status_t media_prepare_fat(block_device_backend_t backend) {
     return fat_init();
 }
 
+#if defined(FULL_COMMANDS)
 static void dump_memory_bytes(const unsigned char* data, unsigned int address, unsigned int length) {
     unsigned int offset = 0;
     unsigned int i;
@@ -281,7 +427,9 @@ static void dump_memory_bytes(const unsigned char* data, unsigned int address, u
         offset += line_count;
     }
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static int parse_dec_u8_arg(const char* s, unsigned char* value) {
     unsigned int result = 0;
 
@@ -304,7 +452,9 @@ static int parse_dec_u8_arg(const char* s, unsigned char* value) {
     *value = (unsigned char)result;
     return 1;
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static int load_intel_hex_line(const char* line, unsigned int* bytes_loaded) {
     unsigned char byte_count;
     unsigned int address;
@@ -386,7 +536,89 @@ static int load_intel_hex_line(const char* line, unsigned int* bytes_loaded) {
     console_putc('\n');
     return -1;
 }
+#endif
 
+#if !defined(SYSTEM_IMAGE)
+static unsigned char boot_find_file(const char** filename) {
+    if (fat_find_file("SYS.BIN", &media_file_entry) == FAT_OK) {
+        *filename = "SYS.BIN";
+        return 1;
+    }
+
+    if (fat_find_file("SYSTEM.BIN", &media_file_entry) == FAT_OK) {
+        *filename = "SYSTEM.BIN";
+        return 1;
+    }
+
+    return 0;
+}
+
+unsigned char commands_boot_system(void) {
+    fat_status_t status;
+    unsigned int bytes_read;
+    unsigned int max_bytes;
+    const char* filename = 0;
+
+    console_puts("Boot ");
+    console_puts(block_backend_name(MEDIA_DEFAULT_BACKEND));
+    console_puts(": init\n");
+
+    status = media_prepare_fat(MEDIA_DEFAULT_BACKEND);
+    if (status != FAT_OK) {
+        media_ready = 0;
+        console_puts("Boot FAT: ");
+        console_puts(fat_status_text(status));
+        console_putc('\n');
+        return 0;
+    }
+
+    media_backend = MEDIA_DEFAULT_BACKEND;
+    media_ready = 1;
+
+    if (!boot_find_file(&filename)) {
+        console_puts("Boot file not found\n");
+        return 0;
+    }
+
+    console_puts("Loading ");
+    console_puts(filename);
+    console_puts(" to $");
+    console_put_hex16(MEDIA_DEFAULT_LOAD_ADDR);
+    console_putc('\n');
+
+    loaded_entry_address = MEDIA_DEFAULT_LOAD_ADDR;
+    loaded_byte_count = 0;
+    has_loaded_entry = 1;
+    max_bytes = (media_file_entry.file_size > 0xFFFFUL) ? 0xFFFFU : (unsigned int)media_file_entry.file_size;
+
+    status = fat_read_file_bytes(&media_file_entry, 0, (unsigned char*)MEDIA_DEFAULT_LOAD_ADDR, max_bytes, &bytes_read);
+    if (status != FAT_OK) {
+        media_ready = 0;
+        loaded_byte_count = 0;
+        console_puts("Boot load: ");
+        console_puts(fat_status_text(status));
+        console_putc('\n');
+        return 0;
+    }
+
+    loaded_byte_count = bytes_read;
+    console_puts("Loaded ");
+    console_put_hex16(bytes_read);
+    console_puts(" bytes\n");
+    console_puts("Running ");
+    console_put_hex16(MEDIA_DEFAULT_LOAD_ADDR);
+    console_putc('\n');
+
+    bios_run_program(MEDIA_DEFAULT_LOAD_ADDR);
+    return 1;
+}
+#else
+unsigned char commands_boot_system(void) {
+    return 0;
+}
+#endif
+
+#if defined(FULL_COMMANDS)
 static void command_help(int argc, char* argv[]) {
     unsigned int i;
 
@@ -398,14 +630,31 @@ static void command_help(int argc, char* argv[]) {
         console_putc('\n');
     }
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static void command_ver(int argc, char* argv[]) {
     (void)argc;
     (void)argv;
 
-    console_puts("\r\nJRE8BOS v0.2\r\n");
+    console_puts("\r\nJRE8BOS (" SYSTEM_NAME ") v0.2\r\n");
 }
+#endif
 
+#if !defined(SYSTEM_IMAGE)
+static void command_boot(int argc, char* argv[]) {
+    (void)argv;
+
+    if (argc != 1) {
+        console_puts("Usage: boot\n");
+        return;
+    }
+
+    (void)commands_boot_system();
+}
+#endif
+
+#if defined(FULL_COMMANDS)
 static void command_dump(int argc, char* argv[]) {
     unsigned int address;
     unsigned int length = 0x40;
@@ -427,7 +676,9 @@ static void command_dump(int argc, char* argv[]) {
 
     dump_memory_bytes((const unsigned char*)address, address, length);
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static void command_fill(int argc, char* argv[]) {
     unsigned int address;
     unsigned int length;
@@ -464,7 +715,9 @@ static void command_fill(int argc, char* argv[]) {
     console_put_hex16(address);
     console_putc('\n');
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static void command_lcd(int argc, char* argv[]) {
     int i;
     unsigned char x;
@@ -484,7 +737,7 @@ static void command_lcd(int argc, char* argv[]) {
             console_puts("Usage: lcd clear\n");
             return;
         }
-        lcd_clear();
+        bios_lcd_clear();
         return;
     }
 
@@ -496,9 +749,9 @@ static void command_lcd(int argc, char* argv[]) {
 
         for (i = 2; i < argc; i++) {
             if (i > 2) {
-                lcd_putc(' ');
+                bios_lcd_putc(' ');
             }
-            lcd_printstring(argv[i]);
+            bios_lcd_puts(argv[i]);
         }
         return;
     }
@@ -521,13 +774,15 @@ static void command_lcd(int argc, char* argv[]) {
             return;
         }
 
-        lcd_goto(x, y);
+        bios_lcd_goto(x, y);
         return;
     }
 
     console_puts("ERR: unknown lcd command\n");
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static void command_vera(int argc, char* argv[]) {
     int i;
     const char* p;
@@ -548,7 +803,7 @@ static void command_vera(int argc, char* argv[]) {
             console_puts("Usage: vera clear\n");
             return;
         }
-        vera_clear();
+        bios_vera_clear();
         return;
     }
 
@@ -560,7 +815,7 @@ static void command_vera(int argc, char* argv[]) {
 
         for (i = 2; i < argc; i++) {
             if (i > 2) {
-                vera_putc(' ');
+                bios_vera_putc(' ');
             }
 
             p = argv[i];
@@ -568,28 +823,28 @@ static void command_vera(int argc, char* argv[]) {
                 if (*p == '\\') {
                     p++;
                     if (*p == '\0') {
-                        vera_putc('\\');
+                        bios_vera_putc('\\');
                         break;
                     }
 
                     if (*p == 'n') {
-                        vera_putc('\n');
+                        bios_vera_putc('\n');
                     } else if (*p == 'r') {
-                        vera_putc('\r');
+                        bios_vera_putc('\r');
                     } else if (*p == 't') {
-                        vera_putc('\t');
+                        bios_vera_putc('\t');
                     } else {
-                        vera_putc('\\');
-                        vera_putc(*p);
+                        bios_vera_putc('\\');
+                        bios_vera_putc(*p);
                     }
                 } else {
-                    vera_putc(*p);
+                    bios_vera_putc(*p);
                 }
 
                 p++;
             }
         }
-        vera_putc('\n');
+        bios_vera_putc('\n');
         return;
     }
 
@@ -611,13 +866,15 @@ static void command_vera(int argc, char* argv[]) {
             return;
         }
 
-        vera_goto(x, y);
+        bios_vera_goto(x, y);
         return;
     }
 
     console_puts("ERR: unknown vera command\n");
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static int parse_led_arg(const char* s, unsigned char* led) {
     if (s[0] < '1' || s[0] > '9' || s[1] != '\0') {
         return 0;
@@ -626,7 +883,9 @@ static int parse_led_arg(const char* s, unsigned char* led) {
     *led = (unsigned char)(s[0] - '0');
     return 1;
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static void command_led(int argc, char* argv[]) {
     unsigned char count;
     unsigned char led;
@@ -646,11 +905,11 @@ static void command_led(int argc, char* argv[]) {
         return;
     }
 
-    count = platform_led_count();
+    count = bios_led_count();
 
     if (strcmp(argv[1], "all") == 0) {
         for (led = 1; led <= count; led++) {
-            platform_led_set(led, on);
+            bios_led_set(led, on);
         }
         return;
     }
@@ -660,9 +919,11 @@ static void command_led(int argc, char* argv[]) {
         return;
     }
 
-    platform_led_set(led, on);
+    bios_led_set(led, on);
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static void command_loadhex(int argc, char* argv[]) {
     char line[HEX_LINE_BUFFER];
     unsigned int bytes_loaded = 0;
@@ -701,13 +962,16 @@ static void command_loadhex(int argc, char* argv[]) {
     loaded_byte_count = bytes_loaded;
     console_putc('\n');
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static void command_reg(int argc, char* argv[]) {
     (void)argc;
     (void)argv;
 
-    dump_registers();
+    bios_dump_registers();
 }
+#endif
 
 static void command_run(int argc, char* argv[]) {
     unsigned int address;
@@ -733,9 +997,10 @@ static void command_run(int argc, char* argv[]) {
     console_puts("Running ");
     console_put_hex16(address);
     console_putc('\n');
-    system_run_program(address);
+    bios_run_program(address);
 }
 
+#if defined(FULL_COMMANDS)
 static void command_write(int argc, char* argv[]) {
     unsigned int address;
     unsigned int i;
@@ -767,7 +1032,9 @@ static void command_write(int argc, char* argv[]) {
     console_put_hex16(address);
     console_putc('\n');
 }
+#endif
 
+#if defined(FULL_COMMANDS)
 static void command_sd(int argc, char* argv[]) {
     unsigned int lba = 0;
     unsigned char i;
@@ -840,10 +1107,13 @@ static void command_sd(int argc, char* argv[]) {
     console_put_hex8(sd_command_sector_buffer[511]);
     console_putc('\n');
 }
+#endif
 
 static void command_media(int argc, char* argv[]) {
     fat_status_t status;
+#if defined(FULL_COMMANDS)
     unsigned int count;
+#endif
     unsigned int i;
     block_device_backend_t backend;
 #if defined(_FATDIAG)
@@ -851,7 +1121,11 @@ static void command_media(int argc, char* argv[]) {
 #endif
 
     if (argc < 2) {
+#if defined(FULL_COMMANDS)
         console_puts("Usage: media <init [gpio|vera]|label|dir|info|load|dump> ...\n");
+#else
+        console_puts("Usage: media <init [gpio|vera]|load> ...\n");
+#endif
         return;
     }
 
@@ -903,6 +1177,7 @@ static void command_media(int argc, char* argv[]) {
         return;
     }
 
+#if defined(FULL_COMMANDS)
     if (strcmp(argv[1], "label") == 0) {
         status = fat_get_volume_label(sd_command_volume_label, sizeof(sd_command_volume_label));
         if (status == FAT_OK) {
@@ -969,22 +1244,56 @@ static void command_media(int argc, char* argv[]) {
         console_putc('\n');
         return;
     }
+#endif
 
     if (strcmp(argv[1], "load") == 0) {
         unsigned int bytes_read;
+        unsigned int max_bytes;
+        unsigned int load_address = MEDIA_DEFAULT_LOAD_ADDR;
+#if defined(FULL_COMMANDS)
         unsigned char dump_after_load = 0;
+        unsigned char saw_address = 0;
+        unsigned char saw_dump = 0;
+#else
+        unsigned char saw_address = 0;
+#endif
 
-        if (argc != 3 && argc != 4) {
-            console_puts("Usage: media load <filename> [dump]\n");
+#if defined(FULL_COMMANDS)
+        if (argc < 3 || argc > 5) {
+            console_puts("Usage: media load <filename> [addr] [dump]\n");
             return;
         }
+#else
+        if (argc < 3 || argc > 4) {
+            console_puts("Usage: media load <filename> [addr]\n");
+            return;
+        }
+#endif
 
-        if (argc == 4) {
-            if (strcmp(argv[3], "dump") != 0) {
-                console_puts("Usage: media load <filename> [dump]\n");
+        for (i = 3; i < (unsigned int)argc; i++) {
+#if defined(FULL_COMMANDS)
+            if (strcmp(argv[i], "dump") == 0) {
+                if (saw_dump) {
+                    console_puts("ERR: duplicate dump\n");
+                    return;
+                }
+                saw_dump = 1;
+                dump_after_load = 1;
+                continue;
+            }
+#endif
+
+            if (saw_address) {
+                console_puts("ERR: only one load address allowed\n");
                 return;
             }
-            dump_after_load = 1;
+            if (parse_address_arg(argv[i], &load_address)) {
+                saw_address = 1;
+                continue;
+            }
+
+            console_puts("ERR: bad address\n");
+            return;
         }
 
         status = fat_find_file(argv[2], &media_file_entry);
@@ -995,11 +1304,14 @@ static void command_media(int argc, char* argv[]) {
         }
         console_puts("Loading ");
         console_puts(argv[2]);
-        console_puts(" to $8000\n");
-        loaded_entry_address = 0x8000;
+        console_puts(" to $");
+        console_put_hex16(load_address);
+        console_putc('\n');
+        loaded_entry_address = load_address;
         loaded_byte_count = 0;
         has_loaded_entry = 1;
-        status = fat_read_file(&media_file_entry, 0, (unsigned char*)0x8000, &bytes_read);
+        max_bytes = (media_file_entry.file_size > 0xFFFFUL) ? 0xFFFFU : (unsigned int)media_file_entry.file_size;
+        status = fat_read_file_bytes(&media_file_entry, 0, (unsigned char*)load_address, max_bytes, &bytes_read);
         if (status != FAT_OK) {
             media_ready = 0;
             console_puts("Load failed\n");
@@ -1010,12 +1322,15 @@ static void command_media(int argc, char* argv[]) {
         console_put_hex16(bytes_read);
         console_puts(" bytes\n");
 
+#if defined(FULL_COMMANDS)
         if (dump_after_load) {
             dump_memory_bytes((const unsigned char*)loaded_entry_address, loaded_entry_address, loaded_byte_count);
         }
+#endif
         return;
     }
 
+#if defined(FULL_COMMANDS)
     if (strcmp(argv[1], "dump") == 0) {
         unsigned int bytes_read;
         unsigned int length = 0x40;
@@ -1044,7 +1359,7 @@ static void command_media(int argc, char* argv[]) {
             length = (unsigned int)media_file_entry.file_size;
         }
 
-        status = fat_read_file(&media_file_entry, 0, sd_command_sector_buffer, &bytes_read);
+        status = fat_read_file_bytes(&media_file_entry, 0, sd_command_sector_buffer, length, &bytes_read);
         if (status != FAT_OK) {
             media_ready = 0;
             console_puts("Dump failed\n");
@@ -1059,6 +1374,7 @@ static void command_media(int argc, char* argv[]) {
         dump_memory_bytes(sd_command_sector_buffer, 0, length);
         return;
     }
+#endif
 
     console_puts("ERR: unknown media command\n");
 }
@@ -1087,6 +1403,12 @@ void commands_execute(const char* cmd) {
             return;
         }
     }
+
+#if defined(SYSTEM_IMAGE)
+    if (try_transient_command(argv[0])) {
+        return;
+    }
+#endif
 
     console_puts("Unknown command: ");
     console_puts(argv[0]);

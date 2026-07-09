@@ -1,4 +1,5 @@
 #include "sd_spi.h"
+#include "bios.h"
 #include "platform.h"
 
 #define SD_R1_IDLE 0x01
@@ -61,25 +62,25 @@ static void sd_set_last_token_value(unsigned char value) {
 
 static void sd_spi_clock_bytes(unsigned char count) {
     while (count-- != 0) {
-        (void)platform_spi_transfer(0xFF);
+        (void)bios_spi_transfer(0xFF);
     }
 }
 
 static void sd_spi_select(void) {
-    platform_spi_set_cs(0);
-    (void)platform_spi_transfer(0xFF);
+    bios_spi_set_cs(0);
+    (void)bios_spi_transfer(0xFF);
 }
 
 static void sd_spi_deselect(void) {
-    platform_spi_set_cs(1);
-    (void)platform_spi_transfer(0xFF);
+    bios_spi_set_cs(1);
+    (void)bios_spi_transfer(0xFF);
 }
 
 static unsigned char sd_spi_wait_r1(unsigned int attempts) {
     unsigned char r1;
 
     while (attempts-- != 0) {
-        r1 = platform_spi_transfer(0xFF);
+        r1 = bios_spi_transfer(0xFF);
         if ((r1 & 0x80) == 0) {
             return r1;
         }
@@ -92,12 +93,12 @@ static unsigned char sd_spi_cmd(unsigned char cmd, unsigned long arg, unsigned c
     unsigned char r1;
 
     sd_set_last_cmd_value(cmd);
-    platform_spi_transfer((unsigned char)(0x40 | cmd));
-    platform_spi_transfer((unsigned char)(arg >> 24));
-    platform_spi_transfer((unsigned char)(arg >> 16));
-    platform_spi_transfer((unsigned char)(arg >> 8));
-    platform_spi_transfer((unsigned char)arg);
-    platform_spi_transfer((unsigned char)(crc | 0x01));
+    bios_spi_transfer((unsigned char)(0x40 | cmd));
+    bios_spi_transfer((unsigned char)(arg >> 24));
+    bios_spi_transfer((unsigned char)(arg >> 16));
+    bios_spi_transfer((unsigned char)(arg >> 8));
+    bios_spi_transfer((unsigned char)arg);
+    bios_spi_transfer((unsigned char)(crc | 0x01));
 
     r1 = sd_spi_wait_r1(4096);
     sd_set_last_r1_value(r1);
@@ -140,12 +141,12 @@ sd_spi_status_t sd_spi_init(void) {
     unsigned int attempts;
 
     sd_spi_reset();
-    if (platform_spi_has_card_detect() && platform_spi_card_detect() == 0) {
+    if (bios_spi_has_card_detect() && bios_spi_card_detect() == 0) {
         sd_set_last_status(SD_SPI_ERR_NO_CARD);
         return sd_get_last_status();
     }
 
-    platform_spi_set_cs(1);
+    bios_spi_set_cs(1);
     sd_spi_clock_bytes(12);
 
     sd_spi_select();
@@ -164,10 +165,10 @@ sd_spi_status_t sd_spi_init(void) {
         return sd_get_last_status();
     }
 
-    r7_0 = platform_spi_transfer(0xFF);
-    r7_1 = platform_spi_transfer(0xFF);
-    r7_2 = platform_spi_transfer(0xFF);
-    r7_3 = platform_spi_transfer(0xFF);
+    r7_0 = bios_spi_transfer(0xFF);
+    r7_1 = bios_spi_transfer(0xFF);
+    r7_2 = bios_spi_transfer(0xFF);
+    r7_3 = bios_spi_transfer(0xFF);
     sd_spi_deselect();
 
     if (r1 != SD_R1_IDLE && r1 != 0x05) {
@@ -201,16 +202,16 @@ sd_spi_status_t sd_spi_init(void) {
         sd_spi_select();
         r1 = sd_spi_cmd(58, 0, 0x01);
         if (r1 == SD_R1_READY) {
-            ocr3 = platform_spi_transfer(0xFF);
-            (void)platform_spi_transfer(0xFF);
-            (void)platform_spi_transfer(0xFF);
-            (void)platform_spi_transfer(0xFF);
+            ocr3 = bios_spi_transfer(0xFF);
+            (void)bios_spi_transfer(0xFF);
+            (void)bios_spi_transfer(0xFF);
+            (void)bios_spi_transfer(0xFF);
             sd_set_high_capacity((unsigned char)((ocr3 & 0x40) != 0));
         } else {
-            (void)platform_spi_transfer(0xFF);
-            (void)platform_spi_transfer(0xFF);
-            (void)platform_spi_transfer(0xFF);
-            (void)platform_spi_transfer(0xFF);
+            (void)bios_spi_transfer(0xFF);
+            (void)bios_spi_transfer(0xFF);
+            (void)bios_spi_transfer(0xFF);
+            (void)bios_spi_transfer(0xFF);
             sd_set_high_capacity(0);
         }
         sd_spi_deselect();
@@ -276,7 +277,7 @@ sd_spi_status_t sd_spi_read_block(unsigned int lba, unsigned char* buffer) {
 
     token = 0xFF;
     for (i = 0; i < 4096; i++) {
-        token = platform_spi_transfer(0xFF);
+        token = bios_spi_transfer(0xFF);
         if (token != 0xFF) {
             break;
         }
@@ -290,11 +291,11 @@ sd_spi_status_t sd_spi_read_block(unsigned int lba, unsigned char* buffer) {
     }
 
     for (i = 0; i < 512; i++) {
-        buffer[i] = platform_spi_transfer(0xFF);
+        buffer[i] = bios_spi_transfer(0xFF);
     }
 
-    (void)platform_spi_transfer(0xFF);
-    (void)platform_spi_transfer(0xFF);
+    (void)bios_spi_transfer(0xFF);
+    (void)bios_spi_transfer(0xFF);
     sd_spi_deselect();
 
     sd_set_last_token_value(token);

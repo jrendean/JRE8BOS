@@ -1,16 +1,16 @@
 #include "console.h"
 #include "commands.h"
-#include "platform.h"
+#include "bios.h"
 
 void console_init(void) {
-    platform_console_init();
+    bios_console_init();
 }
 
 void console_putc(char c) {
     if (c == '\n') {
-        platform_console_putc('\r');
+        bios_console_putc('\r');
     }
-    platform_console_putc(c);
+    bios_console_putc(c);
 }
 
 void console_puts(const char* s) {
@@ -52,7 +52,7 @@ void console_getline(char* buffer, int maxlen) {
     int i = 0;
 
     while (i < maxlen - 1) {
-        char c = platform_console_getc();
+        char c = bios_console_getc();
 
         if (c == '\r' || c == '\n') {
             console_putc('\n');

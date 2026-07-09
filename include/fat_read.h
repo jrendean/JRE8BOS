@@ -52,6 +52,7 @@ typedef struct {
 fat_status_t fat_init(void);
 fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry);
 fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int* bytes_read);
+fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
 fat_status_t fat_list_files(fat_dirent_t* entries, unsigned int max_entries, unsigned int* count);
 fat_status_t fat_get_volume_label(char* label, unsigned int max_len);
 #if defined(_FATDIAG)

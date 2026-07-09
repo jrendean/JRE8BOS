@@ -1,5 +1,6 @@
 #include "block_device.h"
 #include "sd_spi.h"
+#include "bios.h"
 #include "platform.h"
 #if defined(_Z80)
 #include "driver_vera_sd.h"
@@ -11,12 +12,12 @@ static vera_sd_driver_t block_device_vera_driver;
 
 static void block_device_vera_write_reg(void* context, unsigned char reg, unsigned char value) {
     (void)context;
-    platform_vera_write_reg(reg, value);
+    bios_vera_write_reg(reg, value);
 }
 
 static unsigned char block_device_vera_read_reg(void* context, unsigned char reg) {
     (void)context;
-    return platform_vera_read_reg(reg);
+    return bios_vera_read_reg(reg);
 }
 #endif
 
@@ -35,7 +36,7 @@ static block_device_status_t block_device_status_from_sd(sd_spi_status_t status)
 
 unsigned char block_device_set_backend(block_device_backend_t backend) {
     if (backend == BLOCK_DEVICE_BACKEND_SD_SPI) {
-        if (!platform_spi_select_bus(PLATFORM_SPI_BUS_GPIO)) {
+        if (!bios_spi_select_bus(PLATFORM_SPI_BUS_GPIO)) {
             return 0;
         }
         sd_spi_reset();
@@ -50,7 +51,7 @@ unsigned char block_device_set_backend(block_device_backend_t backend) {
                     block_device_vera_write_reg,
                     block_device_vera_read_reg);
 #else
-        if (!platform_spi_select_bus(PLATFORM_SPI_BUS_VERA)) {
+        if (!bios_spi_select_bus(PLATFORM_SPI_BUS_VERA)) {
             return 0;
         }
         sd_spi_reset();

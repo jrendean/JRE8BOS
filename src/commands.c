@@ -118,6 +118,7 @@ static unsigned char sd_command_sector_buffer[512];
 #endif
 static unsigned char media_ready;
 static block_device_backend_t media_backend = MEDIA_DEFAULT_BACKEND;
+static const char* current_command_line;
 
 static int tokenize_command(char* cmd, char* argv[], int max_args) {
     int argc = 0;
@@ -186,7 +187,13 @@ static unsigned char try_transient_command(const char* command_line, const char*
         return 0;
     }
 
-    status = fat_find_file(filename, &media_file_entry);
+    status = FAT_ERR_NOTFOUND;
+#if defined(SYSTEM_IMAGE)
+    status = fat_find_file_in_dir("APPS", filename, &media_file_entry);
+#endif
+    if (status == FAT_ERR_NOTFOUND) {
+        status = fat_find_file(filename, &media_file_entry);
+    }
     if (status == FAT_ERR_NOTFOUND) {
         return 0;
     }
@@ -640,7 +647,7 @@ static void command_help(int argc, char* argv[]) {
     }
 
 #if defined(SYSTEM_CORE_ONLY)
-    console_puts("apps: led, lcd, vera, debug\n");
+    console_puts("apps: led, lcd, vera, debug, media, sd\n");
     console_puts("debug <dump|fill|write|reg|loadhex|help> ...\n");
 #endif
 }
@@ -1390,6 +1397,11 @@ static void command_media(int argc, char* argv[]) {
     }
 #endif
 
+#if defined(SYSTEM_CORE_ONLY)
+    if (try_transient_command(current_command_line, "media")) {
+        return;
+    }
+#endif
     console_puts("ERR: unknown media command\n");
 }
 
@@ -1405,6 +1417,7 @@ void commands_execute(const char* cmd) {
 
     strncpy(buffer, cmd, INPUT_BUFFER - 1);
     buffer[INPUT_BUFFER - 1] = '\0';
+    current_command_line = cmd;
 
     argc = tokenize_command(buffer, argv, MAX_COMMAND_ARGS);
     if (argc == 0) {

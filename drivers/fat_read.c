@@ -16,6 +16,9 @@ static unsigned int fat_volume_lba;
 static fat_diag_t fat_diag;
 #endif
 
+static unsigned char fat_cluster_is_eof(unsigned int cluster);
+static fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster);
+
 #if defined(_FATDIAG)
 void fat_get_diag(fat_diag_t* diag) {
     if (diag == 0) {
@@ -175,6 +178,14 @@ static unsigned char fat_bpb_is_supported(const unsigned char* sector) {
     return 1;
 }
 
+static void fat_fill_dirent(const unsigned char* dir_entry_ptr, fat_dirent_t* entry) {
+    fat_8_3_to_str(dir_entry_ptr, entry->filename);
+    entry->file_size = read_u32_le(&dir_entry_ptr[28]);
+    entry->start_cluster = read_u16_le(&dir_entry_ptr[26]);
+    entry->is_dir = (dir_entry_ptr[11] & 0x10) != 0;
+    entry->is_valid = 1;
+}
+
 fat_status_t fat_init(void) {
     unsigned char partition_idx;
     unsigned char found_partition = 0;
@@ -330,10 +341,7 @@ fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry) {
             fat_8_3_to_str(dir_entry_ptr, entry->filename);
 
             if (fat_name_equals(entry->filename, filename)) {
-                entry->file_size = read_u32_le(&dir_entry_ptr[28]);
-                entry->start_cluster = read_u16_le(&dir_entry_ptr[26]);
-                entry->is_dir = (dir_entry_ptr[11] & 0x10) != 0;
-                entry->is_valid = 1;
+                fat_fill_dirent(dir_entry_ptr, entry);
                 return FAT_OK;
             }
         }
@@ -437,6 +445,67 @@ fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
         if (fat_label_field_has_text(&boot_sector[43])) {
             fat_copy_label_field(&boot_sector[43], label, max_len);
             return FAT_OK;
+        }
+    }
+
+    return FAT_ERR_NOTFOUND;
+}
+
+fat_status_t fat_find_file_in_dir(const char* dirname, const char* filename, fat_dirent_t* entry) {
+    fat_dirent_t dir_entry;
+    unsigned int cluster;
+    unsigned int cluster_sector;
+    unsigned int sector_idx;
+    unsigned int entry_idx;
+    unsigned char* dir_entry_ptr;
+    fat_status_t status;
+
+    status = fat_find_file(dirname, &dir_entry);
+    if (status != FAT_OK) {
+        return status;
+    }
+    if (!dir_entry.is_dir || dir_entry.start_cluster < 2) {
+        return FAT_ERR_NOTFOUND;
+    }
+
+    entry->is_valid = 0;
+    cluster = dir_entry.start_cluster;
+
+    while (!fat_cluster_is_eof(cluster)) {
+        cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
+
+        for (sector_idx = 0; sector_idx < fat_params.sectors_per_cluster; sector_idx++) {
+            fat_work_status = block_device_read(cluster_sector + sector_idx, fat_buffer);
+            if (fat_work_status != BD_OK) {
+                return fat_status_from_block_status(fat_work_status);
+            }
+
+            for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
+                dir_entry_ptr = &fat_buffer[entry_idx * 32];
+
+                if (dir_entry_ptr[0] == 0x00) {
+                    return FAT_ERR_NOTFOUND;
+                }
+
+                if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11])) {
+                    continue;
+                }
+
+                if (!is_valid_dirent(dir_entry_ptr[11])) {
+                    continue;
+                }
+
+                fat_8_3_to_str(dir_entry_ptr, entry->filename);
+                if (fat_name_equals(entry->filename, filename)) {
+                    fat_fill_dirent(dir_entry_ptr, entry);
+                    return FAT_OK;
+                }
+            }
+        }
+
+        status = fat_next_cluster(cluster, &cluster);
+        if (status != FAT_OK) {
+            return status;
         }
     }
 

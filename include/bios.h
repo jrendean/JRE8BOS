@@ -50,9 +50,10 @@ typedef struct {
     fat_status_t (*fat_read_file_bytes)(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
     fat_status_t (*fat_list_files)(fat_dirent_t* entries, unsigned int max_entries, unsigned int* count);
     fat_status_t (*fat_get_volume_label)(char* label, unsigned int max_len);
+    fat_status_t (*fat_find_file_in_dir)(const char* dirname, const char* filename, fat_dirent_t* entry);
 } bios_vector_table_t;
 
-#define BIOS_ABI_VERSION 0x0001
+#define BIOS_ABI_VERSION 0x0002
 
 extern const bios_vector_table_t bios;
 
@@ -105,6 +106,7 @@ extern const bios_vector_table_t bios;
 #define bios_fat_read_file_bytes system_bios->fat_read_file_bytes
 #define bios_fat_list_files     system_bios->fat_list_files
 #define bios_fat_get_volume_label system_bios->fat_get_volume_label
+#define bios_fat_find_file_in_dir system_bios->fat_find_file_in_dir
 #else
 #define bios_console_init       platform_console_init
 #define bios_console_getc       platform_console_getc
@@ -149,6 +151,7 @@ extern const bios_vector_table_t bios;
 #define bios_fat_read_file_bytes fat_read_file_bytes
 #define bios_fat_list_files     fat_list_files
 #define bios_fat_get_volume_label fat_get_volume_label
+#define bios_fat_find_file_in_dir fat_find_file_in_dir
 #endif
 
 #endif

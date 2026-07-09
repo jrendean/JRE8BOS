@@ -43,11 +43,12 @@
 .import _fat_read_file_bytes
 .import _fat_list_files
 .import _fat_get_volume_label
+.import _fat_find_file_in_dir
 
 .segment "BIOSVEC"
 
 _bios:
-        .word   $0001
+        .word   $0002
         .word   _platform_console_init
         .word   _platform_console_getc
         .word   _platform_console_putc
@@ -91,3 +92,4 @@ _bios:
         .word   _fat_read_file_bytes
         .word   _fat_list_files
         .word   _fat_get_volume_label
+        .word   _fat_find_file_in_dir

@@ -43,12 +43,13 @@ EXTERN _fat_read_file
 EXTERN _fat_read_file_bytes
 EXTERN _fat_list_files
 EXTERN _fat_get_volume_label
+EXTERN _fat_find_file_in_dir
 
 SECTION code_biosvec
 org 0x7E00
 
 _bios:
-        DEFW    0x0001
+        DEFW    0x0002
         DEFW    _platform_console_init
         DEFW    _platform_console_getc
         DEFW    _platform_console_putc
@@ -92,3 +93,4 @@ _bios:
         DEFW    _fat_read_file_bytes
         DEFW    _fat_list_files
         DEFW    _fat_get_volume_label
+        DEFW    _fat_find_file_in_dir

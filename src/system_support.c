@@ -1,5 +1,6 @@
 #include "bios.h"
 #include "console.h"
+#include "jre_util.h"
 #include "block_device.h"
 #include "fat_read.h"
 
@@ -10,73 +11,33 @@ void console_init(void) {
 #endif
 
 void console_putc(char c) {
-    if (c == '\n') {
-        bios_console_putc('\r');
-    }
-    bios_console_putc(c);
+    jre_console_putc(c);
 }
 
 void console_puts(const char* s) {
-    while (*s != '\0') {
-        console_putc(*s++);
-    }
+    jre_console_puts(s);
 }
 
 void console_put_hex8(unsigned char value) {
-    unsigned char nibble;
-
-    nibble = (unsigned char)((value >> 4) & 0x0f);
-    console_putc((char)(nibble < 10 ? '0' + nibble : 'A' + nibble - 10));
-
-    nibble = (unsigned char)(value & 0x0f);
-    console_putc((char)(nibble < 10 ? '0' + nibble : 'A' + nibble - 10));
+    jre_console_put_hex8(value);
 }
 
 void console_put_hex16(unsigned int value) {
-    console_put_hex8((unsigned char)(value >> 8));
-    console_put_hex8((unsigned char)value);
+    jre_console_put_hex16(value);
 }
 
 #if !defined(SYSTEM_CORE_ONLY)
 void console_dump_byte(const char* name, unsigned char value) {
-    console_puts(name);
-    console_putc('=');
-    console_put_hex8(value);
-    console_putc(' ');
+    jre_console_dump_byte(name, value);
 }
 
 void console_dump_pair(const char* name, unsigned int value) {
-    console_puts(name);
-    console_putc('=');
-    console_put_hex16(value);
-    console_putc(' ');
+    jre_console_dump_pair(name, value);
 }
 #endif
 
 void console_getline(char* buffer, int maxlen) {
-    int i = 0;
-
-    while (i < maxlen - 1) {
-        char c = bios_console_getc();
-
-        if (c == '\r' || c == '\n') {
-            console_putc('\n');
-            break;
-        }
-
-        if (c == 8 || c == 127) {
-            if (i > 0) {
-                i--;
-                console_puts("\b \b");
-            }
-            continue;
-        }
-
-        buffer[i++] = c;
-        console_putc(c);
-    }
-
-    buffer[i] = '\0';
+    jre_console_getline(buffer, maxlen);
 }
 
 block_device_status_t block_device_init(void) {
@@ -109,6 +70,10 @@ fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry) {
     return bios_fat_find_file(filename, entry);
 }
 
+fat_status_t fat_find_file_in_dir(const char* dirname, const char* filename, fat_dirent_t* entry) {
+    return bios_fat_find_file_in_dir(dirname, filename, entry);
+}
+
 #if !defined(SYSTEM_CORE_ONLY)
 fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int* bytes_read) {
     return bios_fat_read_file(entry, offset, buffer, bytes_read);
@@ -130,34 +95,15 @@ fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
 #endif
 
 int strcmp(const char* a, const char* b) {
-    while (*a != '\0' && *a == *b) {
-        a++;
-        b++;
-    }
-    return (int)(unsigned char)*a - (int)(unsigned char)*b;
+    return jre_strcmp(a, b);
 }
 
 #if !defined(SYSTEM_CORE_ONLY)
 unsigned int strlen(const char* s) {
-    unsigned int len = 0;
-
-    while (*s++ != '\0') {
-        len++;
-    }
-    return len;
+    return jre_strlen(s);
 }
 #endif
 
 char* strncpy(char* dst, const char* src, unsigned int max_len) {
-    char* out = dst;
-
-    while (max_len != 0 && *src != '\0') {
-        *dst++ = *src++;
-        max_len--;
-    }
-    while (max_len != 0) {
-        *dst++ = '\0';
-        max_len--;
-    }
-    return out;
+    return jre_strncpy(dst, src, max_len);
 }

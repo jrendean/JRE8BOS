@@ -21,6 +21,9 @@ static unsigned char block_device_vera_read_reg(void* context, unsigned char reg
 }
 #endif
 
+#define BLOCK_DEVICE_INIT_ATTEMPTS 3
+#define BLOCK_DEVICE_READ_ATTEMPTS 3
+
 static block_device_status_t block_device_status_from_sd(sd_spi_status_t status) {
     switch (status) {
         case SD_SPI_OK:
@@ -69,6 +72,7 @@ block_device_backend_t block_device_get_backend(void) {
 
 block_device_status_t block_device_init(void) {
     sd_spi_status_t status;
+    unsigned char attempt;
 
     if (block_device_backend == BLOCK_DEVICE_BACKEND_VERA_SD) {
 #if defined(_Z80)
@@ -82,17 +86,28 @@ block_device_status_t block_device_init(void) {
         status = vera_sd_init_card(driver);
         return block_device_status_from_sd(status);
 #else
-        status = sd_spi_init();
+        for (attempt = 0; attempt < BLOCK_DEVICE_INIT_ATTEMPTS; attempt++) {
+            status = sd_spi_init();
+            if (status == SD_SPI_OK) {
+                return BD_OK;
+            }
+        }
         return block_device_status_from_sd(status);
 #endif
     }
 
-    status = sd_spi_init();
+    for (attempt = 0; attempt < BLOCK_DEVICE_INIT_ATTEMPTS; attempt++) {
+        status = sd_spi_init();
+        if (status == SD_SPI_OK) {
+            return BD_OK;
+        }
+    }
     return block_device_status_from_sd(status);
 }
 
 block_device_status_t block_device_read(unsigned int lba, unsigned char* buffer) {
     sd_spi_status_t status;
+    unsigned char attempt;
 
     if (block_device_backend == BLOCK_DEVICE_BACKEND_VERA_SD) {
 #if defined(_Z80)
@@ -103,12 +118,22 @@ block_device_status_t block_device_read(unsigned int lba, unsigned char* buffer)
     status = vera_sd_read_block(driver, lba, buffer);
         return block_device_status_from_sd(status);
 #else
-        status = sd_spi_read_block(lba, buffer);
+        for (attempt = 0; attempt < BLOCK_DEVICE_READ_ATTEMPTS; attempt++) {
+            status = sd_spi_read_block(lba, buffer);
+            if (status == SD_SPI_OK) {
+                return BD_OK;
+            }
+        }
         return block_device_status_from_sd(status);
 #endif
     }
 
-    status = sd_spi_read_block(lba, buffer);
+    for (attempt = 0; attempt < BLOCK_DEVICE_READ_ATTEMPTS; attempt++) {
+        status = sd_spi_read_block(lba, buffer);
+        if (status == SD_SPI_OK) {
+            return BD_OK;
+        }
+    }
     return block_device_status_from_sd(status);
 }
 

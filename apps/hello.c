@@ -1,4 +1,4 @@
-#include "jre_util.h"
+#include "app_common.h"
 
 #if defined(_Z80)
 #define SYSTEM_NAME "Z80"
@@ -9,7 +9,10 @@
 #endif
 
 void transient_main(void) {
-    jre_console_puts("Hello from ");
-    jre_console_puts(SYSTEM_NAME);
-    jre_console_puts(" HELLO.COM\n");
+    app_puts("Hello from ");
+    app_puts(SYSTEM_NAME);
+    app_puts(" HELLO.COM\n");
+    app_puts("BDOS ");
+    app_put_hex16(bdos_get_version());
+    app_puts("\n");
 }

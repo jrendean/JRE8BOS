@@ -147,7 +147,7 @@ sd_spi_status_t sd_spi_init(void) {
     }
 
     bios_spi_set_cs(1);
-    sd_spi_clock_bytes(12);
+    sd_spi_clock_bytes(32);
 
     sd_spi_select();
     r1 = sd_spi_cmd(0, 0, 0x95);

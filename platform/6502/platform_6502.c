@@ -454,12 +454,6 @@ unsigned char platform_spi_raw_inputs(void) {
     return MMIO8(VIA1_PORTB);
 }
 
-void system_run_program(unsigned int address) {
-    void (*program)(void) = (void (*)(void))address;
-
-    program();
-}
-
 void dump_registers(void) {
     capture_registers_asm();
 

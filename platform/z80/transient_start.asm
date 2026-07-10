@@ -1,5 +1,6 @@
 PUBLIC _transient_start
 EXTERN _transient_main
+EXTERN _app_exit_success
 EXTERN __BSS_head
 EXTERN __BSS_UNINITIALIZED_head
 
@@ -16,4 +17,5 @@ _transient_start:
         ldir
 _clear_bss_done:
         call    _transient_main
+        call    _app_exit_success
         ret

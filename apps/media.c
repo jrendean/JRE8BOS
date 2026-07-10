@@ -37,7 +37,7 @@ static void media_label(int argc) {
         return;
     }
 
-    status = bios_fat_get_volume_label(media_volume_label, sizeof(media_volume_label));
+    status = os->fat_get_volume_label(media_volume_label, sizeof(media_volume_label));
     if (status == FAT_OK) {
         app_puts("VOL: ");
         if (media_volume_label[0]) {
@@ -65,7 +65,7 @@ static void media_dir(int argc) {
         return;
     }
 
-    status = bios_fat_list_files(media_entries, FAT_MAX_FILES, &count);
+    status = os->fat_list_files(media_entries, FAT_MAX_FILES, &count);
     if (status != FAT_OK) {
         app_puts("FAT dir: ");
         app_puts(fat_status_text(status));
@@ -97,7 +97,7 @@ static void media_info(int argc, char* argv[]) {
         return;
     }
 
-    status = bios_fat_find_file(argv[2], &media_file_entry);
+    status = os->fat_find_file(argv[2], &media_file_entry);
     if (status != FAT_OK) {
         app_puts("File not found\n");
         return;
@@ -130,7 +130,7 @@ static void media_dump(int argc, char* argv[]) {
         return;
     }
 
-    status = bios_fat_find_file(argv[2], &media_file_entry);
+    status = os->fat_find_file(argv[2], &media_file_entry);
     if (status != FAT_OK) {
         app_puts("File not found\n");
         return;
@@ -143,7 +143,7 @@ static void media_dump(int argc, char* argv[]) {
         length = (unsigned int)media_file_entry.file_size;
     }
 
-    status = bios_fat_read_file_bytes(&media_file_entry, 0, media_buffer, length, &bytes_read);
+    status = os->fat_read_file_bytes(&media_file_entry, 0, media_buffer, length, &bytes_read);
     if (status != FAT_OK) {
         app_puts("Dump failed\n");
         return;

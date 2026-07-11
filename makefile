@@ -18,6 +18,13 @@ TRANSIENT_LOAD_ORG_Z80 ?= 49152
 
 TRACE_DEFS_6502 ?= -D JRE_TRACE
 TRACE_DEFS_Z80 ?= -DJRE_TRACE
+ROM_DEFS_6502 ?= -D ROM_MINIMAL
+
+ROM_SRCS_6502 = \
+	src/main.c src/console.c src/jre_console.c src/commands.c \
+	drivers/driver_6551.c drivers/driver_hd44780.c drivers/driver_vera_text.c drivers/agfa_font_code437.c \
+	drivers/driver_vera_sd.c drivers/block_device.c drivers/fat_read.c \
+	platform/6502/platform_6502.c
 
 APP_NAMES = hello led lcd vera debug media sd
 
@@ -81,12 +88,11 @@ ${SDZ80}: ${SDDIR}
 	$(CL65) --cpu 65C02 -t none \
 		-D _6502 \
 		$(TRACE_DEFS_6502) \
+		$(ROM_DEFS_6502) \
 		-I include \
-		src/main.c src/console.c src/jre_console.c src/commands.c \
-		drivers/driver_6551.c drivers/driver_hd44780.c drivers/driver_led_bank.c drivers/driver_vera_text.c drivers/agfa_font_code437.c drivers/spi_gpio.c drivers/sd_spi.c drivers/block_device.c drivers/fat_read.c \
+		$(ROM_SRCS_6502) \
 		platform/6502/bios_vectors.s \
 		platform/6502//system/interupt.s platform/6502//system/vectors.s platform/6502//system/wait.s platform/6502/system/sbc.lib \
-		platform/6502/platform_6502.c \
 		platform/6502/run_program.s \
 		platform/6502/system_6502.s \
 		-C platform/6502/rom.cfg \

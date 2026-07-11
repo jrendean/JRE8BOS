@@ -16,7 +16,7 @@
 #define TRANSIENT_MAX_BYTES 0x1800
 #elif defined(_6502)
 #define MEDIA_DEFAULT_LOAD_ADDR 0x3000
-#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_SD_SPI
+#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
 #define TRANSIENT_LOAD_ADDR 0x6000
 #define TRANSIENT_MAX_BYTES 0x2000
 #else
@@ -54,6 +54,7 @@ typedef struct {
 static const char* fat_status_text(fat_status_t status);
 #if !defined(SYSTEM_IMAGE)
 static void command_boot(int argc, char* argv[]);
+static void command_vtest(int argc, char* argv[]);
 #endif
 #if defined(SYSTEM_IMAGE)
 static void command_help(int argc, char* argv[]);
@@ -78,6 +79,7 @@ static const command_entry_t command_table[] = {
 #endif
 #if !defined(SYSTEM_IMAGE)
     { "media", command_media, "media <init|load>" },
+    { "vtest", command_vtest, "vtest - VERA register readback" },
 #endif
     { "run", command_run, "run [addr]" },
 };
@@ -91,6 +93,8 @@ static fat_dirent_t media_file_entry;
 #if !defined(SYSTEM_IMAGE)
 static unsigned char media_ready;
 static block_device_backend_t media_backend = MEDIA_DEFAULT_BACKEND;
+static unsigned char media_sector_buffer[BLOCK_SIZE];
+static fat_dirent_t media_dir_entries[8];
 #endif
 static const char* current_command_line;
 
@@ -271,11 +275,7 @@ static fat_status_t command_cache_find(const char* filename, fat_dirent_t* entry
         }
     }
 
-    if (command_cache_full) {
-        return fat_find_file(filename, entry);
-    }
-
-    return FAT_ERR_NOTFOUND;
+    return fat_find_file(filename, entry);
 }
 
 static void command_cache_invalidate(void) {
@@ -465,35 +465,130 @@ static fat_status_t fat_status_from_block_status(block_device_status_t status) {
     }
 }
 
+#define MEDIA_PREPARE_ATTEMPTS 3
+
 static fat_status_t media_prepare_fat(block_device_backend_t backend) {
     block_device_status_t bd_status;
+    fat_status_t fat_status = FAT_ERR_READ;
+    unsigned char attempt;
 
     if (!block_device_set_backend(backend)) {
         return FAT_ERR_MEDIA;
     }
 
-    bd_status = block_device_init();
-    if (bd_status != BD_OK) {
-        return fat_status_from_block_status(bd_status);
+    for (attempt = 0; attempt < MEDIA_PREPARE_ATTEMPTS; attempt++) {
+        bd_status = block_device_init();
+        if (bd_status != BD_OK) {
+            fat_status = fat_status_from_block_status(bd_status);
+            continue;
+        }
+
+        fat_status = fat_init();
+        if (fat_status == FAT_OK) {
+            return FAT_OK;
+        }
     }
 
-    return fat_init();
+    return fat_status;
+}
+
+static void media_print_sector_sample(block_device_backend_t backend, unsigned int lba) {
+    block_device_status_t bd_status;
+    unsigned int i;
+
+    if (!block_device_set_backend(backend)) {
+        console_puts("S:d\n");
+        return;
+    }
+
+    bd_status = block_device_init();
+    if (bd_status != BD_OK) {
+        console_puts("S:i ");
+        console_put_hex8((unsigned char)bd_status);
+        console_putc('\n');
+        return;
+    }
+
+    bd_status = block_device_read(lba, media_sector_buffer);
+    if (bd_status != BD_OK) {
+        console_puts("S:r ");
+        console_put_hex8((unsigned char)bd_status);
+        console_putc('\n');
+        return;
+    }
+
+    console_putc('S');
+    console_put_hex16(lba);
+    console_puts(" s=");
+    console_put_hex8(media_sector_buffer[510]);
+    console_put_hex8(media_sector_buffer[511]);
+    console_putc('\n');
+
+    for (i = 0x01C0; i < 0x0200; i++) {
+        if ((i & 0x0F) == 0) {
+            console_put_hex16(i);
+            console_putc(':');
+        }
+        console_putc(' ');
+        console_put_hex8(media_sector_buffer[i]);
+        if ((i & 0x0F) == 0x0F) {
+            console_putc('\n');
+        }
+    }
+}
+
+static void media_print_dir(void) {
+    fat_status_t status;
+    unsigned int count = 0;
+    unsigned int i;
+
+    status = fat_list_files(media_dir_entries,
+                            sizeof(media_dir_entries) / sizeof(media_dir_entries[0]),
+                            &count);
+    if (status != FAT_OK) {
+        console_puts("DIR: ");
+        console_puts(fat_status_text(status));
+        console_putc('\n');
+        return;
+    }
+
+    console_puts("Files:\n");
+    for (i = 0; i < count; i++) {
+        if (!media_dir_entries[i].is_valid || media_dir_entries[i].is_dir) {
+            continue;
+        }
+        console_puts("  ");
+        console_puts(media_dir_entries[i].filename);
+        console_putc(' ');
+        console_put_hex16((unsigned int)media_dir_entries[i].file_size);
+        console_putc('\n');
+    }
+    if (count == sizeof(media_dir_entries) / sizeof(media_dir_entries[0])) {
+        console_puts("<more>\n");
+    }
 }
 #endif
 
 #if !defined(SYSTEM_IMAGE)
-static unsigned char boot_find_file(const char** filename) {
-    if (fat_find_file("SYS.BIN", &media_file_entry) == FAT_OK) {
+static fat_status_t boot_find_file(const char** filename) {
+    fat_status_t status;
+
+    status = fat_find_file("SYS.BIN", &media_file_entry);
+    if (status == FAT_OK) {
         *filename = "SYS.BIN";
-        return 1;
+        return FAT_OK;
+    }
+    if (status != FAT_ERR_NOTFOUND) {
+        return status;
     }
 
-    if (fat_find_file("SYSTEM.BIN", &media_file_entry) == FAT_OK) {
+    status = fat_find_file("SYSTEM.BIN", &media_file_entry);
+    if (status == FAT_OK) {
         *filename = "SYSTEM.BIN";
-        return 1;
+        return FAT_OK;
     }
 
-    return 0;
+    return status;
 }
 
 unsigned char commands_boot_system(void) {
@@ -518,8 +613,11 @@ unsigned char commands_boot_system(void) {
     media_backend = MEDIA_DEFAULT_BACKEND;
     media_ready = 1;
 
-    if (!boot_find_file(&filename)) {
-        console_puts("Boot file not found\n");
+    status = boot_find_file(&filename);
+    if (status != FAT_OK) {
+        console_puts("Boot file: ");
+        console_puts(fat_status_text(status));
+        console_putc('\n');
         return 0;
     }
 
@@ -765,6 +863,45 @@ static void command_boot(int argc, char* argv[]) {
 
     (void)commands_boot_system();
 }
+
+static void vtest_register(unsigned char reg, unsigned char value, unsigned char* ok) {
+    unsigned char old_value;
+    unsigned char read_value;
+
+    old_value = bios_vera_read_reg(reg);
+    bios_vera_write_reg(reg, value);
+    read_value = bios_vera_read_reg(reg);
+    bios_vera_write_reg(reg, old_value);
+
+    console_puts("r");
+    console_put_hex8(reg);
+    console_puts(" w");
+    console_put_hex8(value);
+    console_puts(" r");
+    console_put_hex8(read_value);
+    if (read_value == value) {
+        console_puts(" ok\n");
+    } else {
+        console_puts(" FAIL\n");
+        *ok = 0;
+    }
+}
+
+static void command_vtest(int argc, char* argv[]) {
+    unsigned char ok = 1;
+
+    (void)argv;
+    if (argc != 1) {
+        console_puts("Usage: vtest\n");
+        return;
+    }
+
+    console_puts("VERA regs\n");
+    vtest_register(0x00, 0x12, &ok);
+    vtest_register(0x01, 0x34, &ok);
+    vtest_register(0x02, 0x10, &ok);
+    console_puts(ok ? "VERA ok\n" : "VERA FAIL\n");
+}
 #endif
 
 static void command_run(int argc, char* argv[]) {
@@ -804,7 +941,7 @@ static void command_media(int argc, char* argv[]) {
 #endif
 
     if (argc < 2) {
-        console_puts("Usage: media <init [gpio|vera]|load> ...\n");
+        console_puts("Usage: media <init|dir|sector|load> ...\n");
         return;
     }
 
@@ -859,12 +996,46 @@ static void command_media(int argc, char* argv[]) {
         return;
     }
 
+    if (strcmp(argv[1], "sector") == 0) {
+        unsigned char arg_index = 2;
+        unsigned int lba = 0;
+
+        backend = media_backend;
+        if (argc > arg_index && parse_block_backend_arg(argv[arg_index], &backend)) {
+            arg_index++;
+        }
+        if (argc > arg_index) {
+            if (!parse_address_arg(argv[arg_index], &lba)) {
+                console_puts("ERR:L\n");
+                return;
+            }
+            arg_index++;
+        }
+        if (argc != arg_index) {
+            console_puts("Usage: media sector [d] [l]\n");
+            return;
+        }
+
+        media_print_sector_sample(backend, lba);
+        return;
+    }
+
 #if !defined(SYSTEM_IMAGE)
     if (!media_ready) {
         console_puts("ERR: run media init first\n");
         return;
     }
 #endif
+
+    if (strcmp(argv[1], "dir") == 0) {
+        if (argc != 2) {
+            console_puts("Usage: media dir\n");
+            return;
+        }
+
+        media_print_dir();
+        return;
+    }
 
     if (strcmp(argv[1], "load") == 0) {
         unsigned int bytes_read;
@@ -897,8 +1068,12 @@ static void command_media(int argc, char* argv[]) {
 
         status = fat_find_file(argv[2], &media_file_entry);
         if (status != FAT_OK) {
-            media_ready = 0;
-            console_puts("File not found\n");
+            if (status != FAT_ERR_NOTFOUND) {
+                media_ready = 0;
+            }
+            console_puts("Load: ");
+            console_puts(fat_status_text(status));
+            console_putc('\n');
             return;
         }
         trace_puts("Loading ");
@@ -912,8 +1087,9 @@ static void command_media(int argc, char* argv[]) {
         max_bytes = (media_file_entry.file_size > 0xFFFFUL) ? 0xFFFFU : (unsigned int)media_file_entry.file_size;
         status = fat_read_file_bytes(&media_file_entry, 0, (unsigned char*)load_address, max_bytes, &bytes_read);
         if (status != FAT_OK) {
-            media_ready = 0;
-            console_puts("Load failed\n");
+            console_puts("Load: ");
+            console_puts(fat_status_text(status));
+            console_putc('\n');
             return;
         }
         loaded_byte_count = bytes_read;

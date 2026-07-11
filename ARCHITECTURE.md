@@ -1,0 +1,442 @@
+# JRE8BOS Architecture
+
+This document describes the current shape and intended design of JRE8BOS. It is the
+high-level map for the project: what each binary is responsible for, how the source
+tree is organized, where platform-specific code belongs, and what boundaries should
+stay stable as the system grows.
+
+For exact ABI tables, vector addresses, call numbers, memory maps, and transient app
+contracts, see [ABI.md](ABI.md). For planned changes and larger design work, see
+[ROADMAP.md](ROADMAP.md).
+
+## Design Goals
+
+JRE8BOS is a small ROM-booted operating environment for homebrew 8-bit systems. The
+core design goal is to keep the ROM as small and fixed as possible while allowing the
+real operating system to evolve on removable media.
+
+The ROM should only contain:
+
+- hardware initialization required to reach the boot device;
+- BIOS vectors used by the loaded system;
+- SD/FAT loading code needed to find and load the system image;
+- minimal diagnostic commands useful when the system fails to boot.
+
+The loaded system image, `SYS.BIN`, should contain:
+
+- the command shell;
+- OS vectors and syscall/BDOS-style services;
+- console behavior;
+- reusable parsing, string, dump, and file-loading helpers;
+- FAT/block device operations used by commands and apps;
+- transient `.COM` app loading and dispatch.
+
+Transient apps should stay small. They should call into `SYS.BIN` through the OS ABI
+instead of statically carrying duplicate console, parser, filesystem, dump, or device
+support code.
+
+The design is intentionally influenced by CP/M and DOS:
+
+- a ROM BIOS owns the lowest-level machine interface;
+- the loaded system owns BDOS-like services and a command processor;
+- transient apps are simple `.COM`-style binaries loaded into a known region;
+- a stable vector/call table is preferred over direct linking to system internals.
+
+JRE8BOS is not currently CP/M-compatible or DOS-compatible. The current goal is to
+borrow the useful structure while keeping the implementation small and portable.
+
+## System Layers
+
+### ROM BIOS
+
+The ROM BIOS is the first-stage runtime. It is built separately for each CPU/platform
+and is expected to live in ROM or EEPROM.
+
+Current ROM responsibilities:
+
+- initialize enough hardware to report status and access storage;
+- initialize the platform console path;
+- install or expose the BIOS vector table;
+- provide low-level BIOS functions such as character output, character input,
+  LED control, block reads, VERA calls, and program/system launch support;
+- attempt to load the system image from SD/FAT storage;
+- fall back to a small diagnostic monitor if the system cannot be loaded.
+
+ROM source lives under [src/rom](src/rom), with platform-specific support under
+`platform/<cpu>/rom`.
+
+The ROM command set is intentionally separate from the system shell command set. ROM
+commands should remain focused on boot failure diagnosis: identifying hardware,
+checking storage, dumping a little memory, and manually retrying the system boot.
+
+### System Image
+
+`SYS.BIN` is the loaded operating system image. It is the main environment users and
+apps interact with after boot.
+
+Current system responsibilities:
+
+- install the OS vector table and syscall entry point;
+- provide the shell prompt and built-in commands;
+- load and run transient `.COM` apps;
+- provide shared console, string, parse, dump, FAT, and block services;
+- expose BDOS-style app calls through the app syscall ABI;
+- manage command-line passing and transient app cache state.
+
+System source lives under [src/sys](src/sys), with the shared console implementation
+in [src/console.c](src/console.c). Platform-specific system startup and call-gate
+code lives under `platform/<cpu>/sys`.
+
+### Transient Apps
+
+Apps are `.COM`-style transient programs. They are linked for fixed transient load
+addresses today and use per-CPU app startup/syscall stubs.
+
+Current app responsibilities:
+
+- start from the platform app runtime entry point;
+- use OS/BDOS calls for console and system services;
+- avoid carrying duplicate system helpers where an OS call exists;
+- exit back to the system shell through the app ABI.
+
+App source lives under [apps](apps). Platform app startup and syscall stubs live
+under `platform/<cpu>/app`.
+
+Current example apps include:
+
+- `HELLO.COM`
+- `LED.COM`
+- `LCD.COM`
+- `DEBUG.COM`
+- `MEDIA.COM`
+- `SD.COM`
+- `VERA.COM`
+
+The current app model is simple and fixed-address. Future memory management work is
+tracked in [ROADMAP.md](ROADMAP.md), including arbitrary load locations, arbitrary
+program sizes, relocation or headers, and RAM banking.
+
+### Drivers
+
+Reusable hardware and storage support lives under [drivers](drivers). Drivers are
+used by ROM, system, and apps only where appropriate for that binary's role.
+
+Current driver areas include:
+
+- block device abstraction;
+- FAT file access;
+- SPI support;
+- SD card access;
+- UART support;
+- LCD/HD44780 support;
+- LED bank support;
+- VERA support.
+
+The intended rule is that ROM should only link the drivers it needs to boot and
+diagnose failures. Richer commands and reusable user-facing behavior should move into
+`SYS.BIN` or apps.
+
+## Boot Flow
+
+The current boot flow is:
+
+1. The CPU starts in the platform ROM runtime.
+2. ROM startup initializes C runtime support where needed.
+3. ROM platform initialization brings up basic I/O.
+4. ROM initializes the console path and available diagnostic devices.
+5. ROM exposes the BIOS vector table at the platform-defined address.
+6. ROM attempts to locate and load the system image from FAT storage.
+7. If the system image loads successfully, ROM jumps to the system entry point.
+8. If boot fails, ROM remains in the diagnostic monitor.
+9. `SYS.BIN` starts, initializes the OS vector table and syscall gate, and enters the
+   shell.
+10. The shell runs built-in commands or loads transient `.COM` apps.
+
+Today the ROM is expected to boot the system from SD card. The system image can then
+provide richer file, shell, and app services without requiring the ROM to be rebuilt.
+
+## Source Layout
+
+The source tree is organized by binary role first, then by CPU/platform where needed.
+
+Top-level layout:
+
+```text
+apps/                 Transient .COM application sources
+docs/plans/           Design notes and hardware planning documents, if present
+drivers/              Reusable hardware, storage, and filesystem drivers
+include/              Shared public headers and ABI declarations
+load/                 Loadable/test assembly programs and support material
+platform/             CPU/platform-specific startup, memory, and ABI glue
+src/                  Shared, ROM, and system C sources
+ARCHITECTURE.md       High-level design and code layout
+ABI.md                Current ABI, vectors, memory maps, and app contract
+ROADMAP.md            Planned features and open design work
+```
+
+`src` layout:
+
+```text
+src/console.c         Shared console implementation
+src/rom/              ROM monitor, ROM boot, and ROM-only commands
+src/sys/              Loaded system shell, services, commands, and utilities
+```
+
+Platform layout:
+
+```text
+platform/6502/common/ Shared 6502 platform C support
+platform/6502/rom/    6502 ROM linker config, vectors, runtime, and launch code
+platform/6502/sys/    6502 system image startup, config, and OS call entry
+platform/6502/app/    6502 transient app startup, config, and syscall stubs
+
+platform/z80/common/  Shared Z80 platform C/assembly support
+platform/z80/rom/     Z80 ROM memory model, BIOS vectors, and launch code
+platform/z80/sys/     Z80 system image memory/startup and OS call entry
+platform/z80/app/     Z80 transient app memory/startup and syscall stubs
+```
+
+This split is intentional. Files should live in the narrowest role directory that can
+own them:
+
+- `common` for code shared by all binary types on the same CPU/platform;
+- `rom` for code/configuration only needed by ROM builds;
+- `sys` for code/configuration only needed by `SYS.BIN`;
+- `app` for transient app runtime and linker configuration.
+
+## ABI Boundaries
+
+There are two important ABI boundaries:
+
+1. ROM BIOS to loaded system.
+2. Loaded system to transient apps.
+
+The BIOS ABI is the stable surface provided by ROM. It lets `SYS.BIN` call low-level
+machine services without knowing the exact ROM implementation.
+
+The OS ABI is the stable surface provided by `SYS.BIN`. It lets apps call console,
+filesystem, process, and utility services without linking those services into every
+app.
+
+The current ABI uses vector tables and platform-specific call gates. The exact
+addresses, slot order, call numbers, calling conventions, and memory maps are
+documented in [ABI.md](ABI.md).
+
+When adding ABI features:
+
+- append new vector entries where possible;
+- avoid changing existing vector order or call numbers;
+- document the change in `ABI.md` in the same commit;
+- keep app-facing behavior independent of private system function names;
+- prefer OS services over app-local duplicated helpers.
+
+## Memory Model
+
+The current system uses fixed memory regions per CPU:
+
+- ROM lives at the platform ROM address range.
+- `SYS.BIN` is loaded to a platform-defined system load address.
+- Transient apps are loaded to a platform-defined app load address.
+- Command-line and app-cache buffers live near the OS vector/call-gate region.
+
+Exact addresses are documented in [ABI.md](ABI.md).
+
+The current model is simple and easy to reason about, but it has known limitations:
+
+- transient apps must fit in the fixed app area;
+- programs are not relocatable;
+- there is no program header describing load requirements;
+- there is no allocator for arbitrary program placement;
+- there is no RAM banking yet;
+- ROM is not currently banked out after boot.
+
+The intended future model is to add memory banking and program metadata so the system
+can reclaim ROM address space where hardware permits, load programs into arbitrary
+available memory, and support larger apps without forcing every platform into the same
+flat-memory layout.
+
+## Build Model
+
+The makefile builds ROMs, system images, apps, and SD-card staging directories.
+
+Common build targets:
+
+```text
+make rom_6502
+make rom_z80
+make system
+make sd
+make clean
+```
+
+`make system` builds both CPU system images and apps, then stages SD output.
+
+Current output layout:
+
+```text
+output/6502/          6502 ROM, SYS.BIN, apps, and staged SD files
+output/z80/           Z80 ROM, SYS.BIN, apps, and staged SD files
+```
+
+The ROM and system builds intentionally use different source lists. This prevents the
+ROM from accidentally inheriting full shell/app behavior and helps keep ROM size
+controlled.
+
+Trace flags are currently configurable from the make command line. For size-sensitive
+builds, tracing can be disabled by overriding the trace definitions.
+
+Example:
+
+```text
+make system TRACE_DEFS_6502= TRACE_DEFS_Z80=
+make rom_6502 TRACE_DEFS_6502=
+make rom_z80 TRACE_DEFS_Z80=
+```
+
+## Storage and Filesystem Model
+
+Storage is accessed through a block-device layer with FAT support above it.
+
+The current boot expectation is:
+
+- ROM initializes the storage path;
+- ROM reads FAT media;
+- ROM loads `SYS.BIN` from the SD card;
+- `SYS.BIN` later provides richer media commands and app loading.
+
+The default tested boot path uses SD card media. VERA SD support is part of the
+current storage story, and SPI/GPIO SD support exists where the platform wiring and
+drivers provide it.
+
+The storage direction is:
+
+- keep only boot-critical file loading in ROM;
+- move browsing, diagnostics, app loading, and richer file operations into `SYS.BIN`;
+- expose stable filesystem calls through the OS ABI when apps need them.
+
+## Console and Device I/O Model
+
+The current console implementation is shared in `src/console.c`. Platform code
+provides the low-level character input/output implementation.
+
+Current output/input paths include platform console support and VERA text support
+where available. Future work tracked in [ROADMAP.md](ROADMAP.md) includes making the
+console device routing more explicit:
+
+- input from serial UART;
+- input from PS/2 keyboard once added;
+- output to serial console;
+- output to VERA text;
+- selectable or mirrored console routes.
+
+The intended model is for the system to own user-facing console policy while BIOS
+keeps only the minimum console behavior needed for boot diagnostics.
+
+## Command Model
+
+There are two command environments:
+
+- ROM diagnostic monitor commands.
+- System shell commands.
+
+ROM commands live in `src/rom/commands.c`. They should remain minimal and should only
+support recovery and diagnosis when `SYS.BIN` cannot boot.
+
+System shell commands live in `src/sys/commands.c`. They may use system services,
+shared helpers, FAT operations, and app launching behavior.
+
+External commands are transient `.COM` apps loaded by the system. This keeps optional
+features out of the core system image when they do not need to be resident.
+
+The long-term direction is to make built-ins and external commands feel closer to
+CP/M/DOS while preserving the small-system constraints.
+
+## Platform Porting Model
+
+Each CPU/platform port needs four classes of support:
+
+- common low-level platform routines;
+- ROM startup/linking/vector code;
+- system image startup/linking/vector code;
+- app startup/linking/syscall code.
+
+The current supported CPU families are:
+
+- 6502;
+- Z80.
+
+Planned future CPU families include:
+
+- 8088/8086;
+- 68000.
+
+A new platform should start by creating:
+
+```text
+platform/<cpu>/common/
+platform/<cpu>/rom/
+platform/<cpu>/sys/
+platform/<cpu>/app/
+```
+
+Then it should define:
+
+- memory layout;
+- ROM entry/reset behavior;
+- BIOS vector table location and call method;
+- system load address and OS vector/call-gate location;
+- transient app load address and maximum size;
+- app syscall stub;
+- console and block-device implementations.
+
+Once those pieces exist, the common C sources should compile with as few
+CPU-specific branches as possible.
+
+## Current Limitations
+
+The architecture is already split into ROM, system, app, driver, and platform layers,
+but several areas are still intentionally simple.
+
+Known limitations:
+
+- no RAM bank switching yet;
+- ROM is not swapped out after startup;
+- apps load at fixed addresses;
+- apps have fixed maximum sizes;
+- no relocatable binary format;
+- no app header/metadata format;
+- console routing is not yet a first-class system setting;
+- VERA text color/background control is still app/command-level work;
+- ABI documentation exists, but compatibility policy is still informal;
+- CP/M/DOS alignment is structural rather than compatibility-grade;
+- trace-enabled builds are larger unless trace definitions are disabled.
+
+These are not design failures; they are the next boundaries to make explicit as the
+system matures.
+
+## Maintenance Rules
+
+Use these rules when changing the architecture:
+
+- Keep ROM minimal.
+- Put user-facing shell behavior in `SYS.BIN`, not ROM.
+- Put optional commands in apps when they do not need to be resident.
+- Put shared app services behind OS calls instead of copying helpers into apps.
+- Put CPU-specific startup, memory maps, vectors, and syscall stubs under
+  `platform/<cpu>`.
+- Put hardware drivers under `drivers` unless they are purely platform glue.
+- Update [ABI.md](ABI.md) whenever addresses, vectors, call numbers, or transient
+  contracts change.
+- Update [ROADMAP.md](ROADMAP.md) when an architectural limitation becomes planned
+  work or gets completed.
+- Prefer adding ABI entries over changing existing ones.
+- Avoid `#if` branches in shared command code by splitting ROM/system/app ownership.
+
+## Related Documents
+
+- [ABI.md](ABI.md): current ABI, BIOS vectors, OS vectors, memory maps, and app
+  contracts.
+- [ROADMAP.md](ROADMAP.md): planned memory banking, device routing, VERA commands,
+  CP/M/DOS alignment, and additional CPU ports.
+- [VERA_WIRING_PLAN.md](VERA_WIRING_PLAN.md): VERA integration notes.
+- [SD_SPI_WIRING_PLAN.md](SD_SPI_WIRING_PLAN.md): SD/SPI wiring notes.

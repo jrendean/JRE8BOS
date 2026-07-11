@@ -1,0 +1,166 @@
+# JRE8BOS Roadmap
+
+This is a working todo list for larger system direction. The current shape is:
+
+- ROM boots from SD, exposes minimal diagnostics, and provides BIOS vectors.
+- `SYS.BIN` owns the shell, OS vectors, shared utilities, FAT access, and transient app dispatch.
+- `.COM` apps use the OS/BIOS vector surfaces instead of linking repeated helper code.
+
+## Memory Banking And ROM Removal
+
+Todo:
+- Add RAM bank switching support.
+- Add the ability to swap out or disable ROM after startup to reclaim as much address space as possible.
+- Add memory management so programs can load to arbitrary addresses and support larger/arbitrary sizes.
+
+Implementation thoughts:
+- Define a platform memory-control API in the BIOS vector table first. Keep it small: query memory layout, select RAM bank, map/unmap ROM, and copy between banks.
+- Make ROM responsible only for loading `SYS.BIN`, installing BIOS entry points somewhere stable, and handing off. If ROM can be unmapped, BIOS entry stubs must live in RAM or in a small non-switched page.
+- Reserve a fixed low or high RAM page for:
+  - BIOS/OS call gates
+  - current bank state
+  - interrupt/vector trampolines
+  - transient command line/cache metadata
+- Teach `SYS.BIN` to maintain a memory map with regions such as resident system, transient program, file buffers, banked buffers, and free RAM.
+- Replace the single fixed transient load address model with a loader contract:
+  - load address
+  - entry address
+  - required contiguous bytes
+  - optional banked pages
+  - relocation/format marker if we add one later
+- Consider starting with a simple header before going fully general. A small executable header could include magic, ABI version, load address, entry address, minimum OS version, and image size.
+
+Questions to settle:
+- Which hardware register or latch controls ROM/RAM banking on each platform?
+- Do 6502 and Z80 expose compatible bank units, or should the OS present a portable abstraction over platform-specific sizes?
+- Should apps be CP/M-style fixed `.COM` images first, with a later extended executable format for arbitrary placement?
+
+## Console/Input/Output Routing
+
+Todo:
+- Support console input from serial UART or PS/2 keyboard.
+- Support output to serial console or VERA text.
+- Add PS/2 keyboard hardware/software support.
+
+Implementation thoughts:
+- Split console into device drivers and routing policy:
+  - input devices: UART, PS/2 keyboard
+  - output devices: UART, VERA text, possibly LCD for diagnostics only
+  - console router: active input, active output, mirror output, fallback device
+- Extend BIOS/OS vectors with console device selection and capability queries.
+- Keep ROM default conservative: UART first, optionally VERA output if initialized. ROM diagnostics should still work when keyboard/VERA are absent.
+- Let `SYS.BIN` own richer console policy, such as:
+  - `console in uart|ps2`
+  - `console out uart|vera|both`
+  - `console status`
+- PS/2 should probably enter as a driver with scan-code decode isolated from the console router. That lets us later support raw key events as well as translated characters.
+- VERA text output should be treated as a console backend, not only an app feature. The current VERA driver already has enough primitives for putc, clear, color, border, and cursor movement.
+
+Questions to settle:
+- Should input be single-source only, or should UART and keyboard both feed a shared input queue?
+- Do we want ANSI escape handling in the VERA backend, or should shell/apps use explicit OS calls for color/cursor?
+
+## VERA Text Commands
+
+Todo:
+- Expand `VERA.COM` with commands for text color and background color.
+- Add commands for border/background where the hardware supports it.
+
+Implementation thoughts:
+- Short-term commands:
+  - `vera clear`
+  - `vera echo ...`
+  - `vera goto x,y`
+  - `vera color fg[,bg]`
+  - `vera border color`
+  - `vera status`
+- The BIOS already exposes `vera_set_color` and `vera_set_border`. If `vera_set_color` currently only preserves or forces part of the color byte, update the VERA text driver to make foreground/background explicit.
+- Use numeric parsing already exposed through OS vectors, and accept both hex and small decimal where useful.
+- Consider a shared color parser later if LCD/console/VERA all start needing color-like arguments.
+
+Questions to settle:
+- Do we want color names (`red`, `cyan`, `white`) or only numeric values?
+- Should `VERA.COM` change the current console output color if VERA is selected as the console backend, or only the VERA device state?
+
+## CP/M And DOS Alignment
+
+Todo:
+- Finish aligning the system model toward CP/M and/or DOS conventions.
+- Decide which compatibility concepts are worth preserving and which are only inspiration.
+
+Implementation thoughts:
+- Current `.COM` transient apps already resemble CP/M-style command programs. Make that contract explicit:
+  - fixed transient load address for classic `.COM`
+  - command line buffer provided by OS
+  - BDOS-like calls for console, file, and process services
+  - return/exit convention
+- Keep the BIOS/BDOS distinction:
+  - BIOS: platform hardware and boot services
+  - BDOS/OS: files, console routing, process loading, command execution, memory services
+- Add a Program Segment Prefix-like area only if useful. A small transient metadata block could hold command line, default drive, return code, and file control blocks or handles.
+- Decide on file API style:
+  - CP/M-like FCBs are simple and retro-authentic.
+  - DOS-like handles are easier for larger files and future directories.
+  - A hybrid can expose handles in the OS vector table while providing CP/M-like compatibility wrappers later.
+- Normalize command behavior:
+  - `DIR`, `TYPE`, `LOAD`, `RUN`, external `.COM` commands
+  - error text and return codes
+  - drive prefix model, even if only `A:` exists initially
+- Preserve simple `.COM` apps for small systems, then add an extended executable format for arbitrary load addresses once memory management exists.
+
+Possible next milestones:
+1. Keep `ABI.md` current as BIOS vectors, OS vectors, transient memory maps, and `.COM` assumptions change.
+2. Add return codes and a last-error convention to app exit.
+3. Add a file-open/read/close OS API that apps can use without touching FAT internals.
+4. Add a tiny executable header for non-`.COM` programs.
+5. Add banked-memory APIs only after the fixed memory map is written down.
+
+## Additional Processor Ports
+
+Todo:
+- Add support for more CPU families.
+- Initial candidates:
+  - Intel 8088/8086
+  - Motorola 68000
+
+Implementation thoughts:
+- Keep the current platform split as the template:
+  - `platform/<cpu>/common`
+  - `platform/<cpu>/rom`
+  - `platform/<cpu>/sys`
+  - `platform/<cpu>/app`
+- Define the portable OS contract before adding more ports. The more stable the BIOS/OS/app ABI is, the less each CPU port has to rediscover.
+- 8088/8086 will likely want special attention around segmented memory:
+  - decide whether apps see a flat-ish near-memory model or explicit segment:offset services
+  - define call gates that can preserve compiler ABI expectations
+  - decide whether `.COM` compatibility is a real target or just inspiration
+- 68000 will likely be cleaner for flat addressing but needs its own startup, vector table, exception handling, and calling convention glue.
+- Avoid baking 16-bit pointer assumptions too deeply into OS structs if 68000 support is a real goal. Where possible, use explicit fixed-width ABI fields or platform-specific vector structs.
+- Add a small porting checklist:
+  - compiler/toolchain choice
+  - ROM linker/memory map
+  - loaded system linker/memory map
+  - transient app linker/memory map
+  - BIOS vector table and call stubs
+  - OS call gate and app syscall stubs
+  - console driver
+  - block device driver
+  - interrupt/exception startup
+
+Questions to settle:
+- Should all CPU families expose the exact same C structs for BIOS/OS vectors, or should each architecture have a binary ABI with matching semantic operations?
+- Is 8088/8086 DOS compatibility an objective, or should JRE8BOS stay its own OS with DOS-like conventions?
+- For 68000, do we want to support native larger address spaces immediately, or start with a constrained 16-bit-friendly profile?
+
+## General Cleanup Items
+
+Todo:
+- Make trace builds opt-in for release size.
+- Add a size report target that prints ROM payload, padded ROM size, `SYS.BIN`, and all `.COM` sizes.
+- Keep ROM diagnostics minimal as new system features grow.
+- Continue moving repeated app logic behind OS vectors when it clearly saves space.
+
+Implementation thoughts:
+- A `make size` or `make report` target would make it easier to see when a refactor helps or hurts.
+- Keep ABI versions bumped whenever vectors change.
+- Prefer adding new vector entries at the end of structs to reduce churn.

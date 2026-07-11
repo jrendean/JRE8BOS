@@ -1,28 +1,7 @@
 #include "bios.h"
-#include "console.h"
-#include "jre_util.h"
+#include "sys_util.h"
 #include "block_device.h"
 #include "fat_read.h"
-
-void console_putc(char c) {
-    jre_console_putc(c);
-}
-
-void console_puts(const char* s) {
-    jre_console_puts(s);
-}
-
-void console_put_hex8(unsigned char value) {
-    jre_console_put_hex8(value);
-}
-
-void console_put_hex16(unsigned int value) {
-    jre_console_put_hex16(value);
-}
-
-void console_getline(char* buffer, int maxlen) {
-    jre_console_getline(buffer, maxlen);
-}
 
 block_device_status_t block_device_init(void) {
     return bios_block_init();
@@ -53,9 +32,9 @@ fat_status_t fat_list_files(fat_dirent_t* entries, unsigned int max_entries, uns
 }
 
 int strcmp(const char* a, const char* b) {
-    return jre_strcmp(a, b);
+    return sys_strcmp(a, b);
 }
 
 char* strncpy(char* dst, const char* src, unsigned int max_len) {
-    return jre_strncpy(dst, src, max_len);
+    return sys_strncpy(dst, src, max_len);
 }

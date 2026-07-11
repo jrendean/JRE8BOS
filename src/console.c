@@ -1,36 +1,74 @@
 #include "console.h"
-#include "commands.h"
 #include "bios.h"
-#include "jre_util.h"
 
 void console_init(void) {
     bios_console_init();
 }
 
 void console_putc(char c) {
-    jre_console_putc(c);
+    if (c == '\n') {
+        bios_console_putc('\r');
+    }
+    bios_console_putc(c);
 }
 
 void console_puts(const char* s) {
-    jre_console_puts(s);
+    while (*s != '\0') {
+        console_putc(*s++);
+    }
 }
 
 void console_put_hex8(unsigned char value) {
-    jre_console_put_hex8(value);
+    unsigned char nibble;
+
+    nibble = (unsigned char)((value >> 4) & 0x0F);
+    console_putc((char)(nibble < 10 ? '0' + nibble : 'A' + nibble - 10));
+
+    nibble = (unsigned char)(value & 0x0F);
+    console_putc((char)(nibble < 10 ? '0' + nibble : 'A' + nibble - 10));
 }
 
 void console_put_hex16(unsigned int value) {
-    jre_console_put_hex16(value);
+    console_put_hex8((unsigned char)(value >> 8));
+    console_put_hex8((unsigned char)value);
 }
 
 void console_dump_byte(const char* name, unsigned char value) {
-    jre_console_dump_byte(name, value);
+    console_puts(name);
+    console_putc('=');
+    console_put_hex8(value);
+    console_putc(' ');
 }
 
 void console_dump_pair(const char* name, unsigned int value) {
-    jre_console_dump_pair(name, value);
+    console_puts(name);
+    console_putc('=');
+    console_put_hex16(value);
+    console_putc(' ');
 }
 
 void console_getline(char* buffer, int maxlen) {
-    jre_console_getline(buffer, maxlen);
+    int i = 0;
+
+    while (i < maxlen - 1) {
+        char c = bios_console_getc();
+
+        if (c == '\r' || c == '\n') {
+            console_putc('\n');
+            break;
+        }
+
+        if (c == 8 || c == 127) {
+            if (i > 0) {
+                i--;
+                console_puts("\b \b");
+            }
+            continue;
+        }
+
+        buffer[i++] = c;
+        console_putc(c);
+    }
+
+    buffer[i] = '\0';
 }

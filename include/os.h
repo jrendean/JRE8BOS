@@ -5,7 +5,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0001
+#define OS_ABI_VERSION 0x0002
 
 #define OS_FN_GET_VERSION  0x00
 #define OS_FN_CONSOLE_PUTC 0x01
@@ -48,6 +48,20 @@ typedef struct {
     fat_status_t (*fat_read_file_bytes)(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
     fat_status_t (*fat_list_files)(fat_dirent_t* entries, unsigned int max_entries, unsigned int* count);
     fat_status_t (*fat_get_volume_label)(char* label, unsigned int max_len);
+
+    int (*strcmp)(const char* a, const char* b);
+    char* (*strchr)(char* s, char c);
+    unsigned int (*strlen)(const char* s);
+    char* (*strncpy)(char* dst, const char* src, unsigned int max_len);
+    void (*strcopy)(char* dst, const char* src, unsigned int max_len);
+    int (*tokenize)(char* cmd, char* argv[], int max_args);
+    int (*parse_hex_byte)(const char* s, unsigned char* value);
+    int (*parse_hex_word)(const char* s, unsigned int* value);
+    int (*parse_address_arg)(const char* s, unsigned int* value);
+    int (*parse_hex_byte_arg)(const char* s, unsigned char* value);
+    int (*parse_dec_u8_arg)(const char* s, unsigned char* value);
+    int (*get_args)(char* buffer, char* argv[], int max_args);
+    void (*dump_memory_bytes)(const unsigned char* data, unsigned int address, unsigned int length);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)

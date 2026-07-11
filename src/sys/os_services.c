@@ -4,6 +4,7 @@
 #include "console.h"
 #include "block_device.h"
 #include "fat_read.h"
+#include "sys_util.h"
 
 static void os_exec_command(const char* command_line) {
     commands_execute(command_line);
@@ -37,6 +38,11 @@ static fat_status_t os_fat_get_volume_label(char* label, unsigned int max_len) {
     return bios_fat_get_volume_label(label, max_len);
 }
 
+static int os_get_args(char* buffer, char* argv[], int max_args) {
+    sys_strcopy(buffer, transient_command_line, TRANSIENT_CMDLINE_MAX);
+    return sys_tokenize(buffer, argv, max_args);
+}
+
 static const os_vector_table_t os_services = {
     OS_ABI_VERSION,
     transient_command_line,
@@ -57,7 +63,20 @@ static const os_vector_table_t os_services = {
     fat_find_file_in_dir,
     fat_read_file_bytes,
     os_fat_list_files,
-    os_fat_get_volume_label
+    os_fat_get_volume_label,
+    sys_strcmp,
+    sys_strchr,
+    sys_strlen,
+    sys_strncpy,
+    sys_strcopy,
+    sys_tokenize,
+    sys_parse_hex_byte,
+    sys_parse_hex_word,
+    sys_parse_address_arg,
+    sys_parse_hex_byte_arg,
+    sys_parse_dec_u8_arg,
+    os_get_args,
+    sys_dump_memory_bytes
 };
 
 static void os_install_call_gate(void) {

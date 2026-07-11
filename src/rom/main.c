@@ -4,7 +4,6 @@
 
 #define INPUT_BUFFER 64
 #define ENABLE_LCD_INIT 1
-#define ENABLE_AUTOBOOT 1
 
 #if defined(_Z80)
 #define SYSTEM_NAME "Z80"
@@ -24,10 +23,8 @@ int main(void) {
     bios_vera_init();
     bios_vera_puts("JRE8BOS (" SYSTEM_NAME ")\n");
 
-#if ENABLE_AUTOBOOT
-    console_puts("\033[2J\033[HJRE8BOS (" SYSTEM_NAME ") Ready\r\n");
+    console_puts("\033[2J\033[HJRE8BOS (" SYSTEM_NAME ")\r\n");
     (void)commands_boot_system();
-#endif
     console_run();
     return 0;
 }
@@ -35,10 +32,6 @@ int main(void) {
 void console_run(void) {
     char buffer[INPUT_BUFFER];
 
-#if !ENABLE_AUTOBOOT
-    console_puts("\033[2J\033[HJRE8BOS (" SYSTEM_NAME ") Ready\r\n");
-#endif
-    //console_puts("JRE8BOS Ready\r\n");
     while (1) {
         console_puts("> ");
         console_getline(buffer, INPUT_BUFFER);

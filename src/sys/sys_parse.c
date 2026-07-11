@@ -1,6 +1,6 @@
-#include "jre_util.h"
+#include "sys_util.h"
 
-int jre_tokenize(char* cmd, char* argv[], int max_args) {
+int sys_tokenize(char* cmd, char* argv[], int max_args) {
     int argc = 0;
 
     while (*cmd != '\0' && argc < max_args) {
@@ -23,7 +23,7 @@ int jre_tokenize(char* cmd, char* argv[], int max_args) {
     return argc;
 }
 
-int jre_hex_digit_value(char c) {
+int sys_hex_digit_value(char c) {
     if (c >= '0' && c <= '9') {
         return c - '0';
     }
@@ -36,9 +36,9 @@ int jre_hex_digit_value(char c) {
     return -1;
 }
 
-int jre_parse_hex_byte(const char* s, unsigned char* value) {
-    int high = jre_hex_digit_value(s[0]);
-    int low = jre_hex_digit_value(s[1]);
+int sys_parse_hex_byte(const char* s, unsigned char* value) {
+    int high = sys_hex_digit_value(s[0]);
+    int low = sys_hex_digit_value(s[1]);
 
     if (high < 0 || low < 0) {
         return 0;
@@ -48,11 +48,11 @@ int jre_parse_hex_byte(const char* s, unsigned char* value) {
     return 1;
 }
 
-int jre_parse_hex_word(const char* s, unsigned int* value) {
+int sys_parse_hex_word(const char* s, unsigned int* value) {
     unsigned char high;
     unsigned char low;
 
-    if (!jre_parse_hex_byte(s, &high) || !jre_parse_hex_byte(s + 2, &low)) {
+    if (!sys_parse_hex_byte(s, &high) || !sys_parse_hex_byte(s + 2, &low)) {
         return 0;
     }
 
@@ -60,12 +60,12 @@ int jre_parse_hex_word(const char* s, unsigned int* value) {
     return 1;
 }
 
-int jre_parse_address_arg(const char* s, unsigned int* value) {
+int sys_parse_address_arg(const char* s, unsigned int* value) {
     unsigned int result = 0;
     int digits = 0;
 
     while (*s != '\0') {
-        int digit = jre_hex_digit_value(*s++);
+        int digit = sys_hex_digit_value(*s++);
 
         if (digit < 0) {
             return 0;
@@ -86,10 +86,10 @@ int jre_parse_address_arg(const char* s, unsigned int* value) {
     return 1;
 }
 
-int jre_parse_hex_byte_arg(const char* s, unsigned char* value) {
+int sys_parse_hex_byte_arg(const char* s, unsigned char* value) {
     unsigned int parsed;
 
-    if (!jre_parse_address_arg(s, &parsed) || parsed > 0xFF) {
+    if (!sys_parse_address_arg(s, &parsed) || parsed > 0xFF) {
         return 0;
     }
 
@@ -97,7 +97,7 @@ int jre_parse_hex_byte_arg(const char* s, unsigned char* value) {
     return 1;
 }
 
-int jre_parse_dec_u8_arg(const char* s, unsigned char* value) {
+int sys_parse_dec_u8_arg(const char* s, unsigned char* value) {
     unsigned int result = 0;
 
     if (*s == '\0') {

@@ -10,8 +10,8 @@ This plan defines a practical wiring target for attaching a VERA (Video Embedded
 - Z80 build
 
 It aligns with the current software defaults in the codebase:
-- 6502 VERA MMIO base: `0xFE60` in `platform/6502/platform_6502.c`
-- Z80 VERA I/O base: `0x60` in `platform/z80/platform_z80.c`
+- 6502 VERA MMIO base: `0xFE60` in `platform/6502/common/platform_6502.c`
+- Z80 VERA I/O base: `0x60` in `platform/z80/common/platform_z80.c`
 - VERA register offsets used by driver: `0x00` through `0x2E` in `drivers/driver_vera_text.c`
 
 ## Assumptions
@@ -100,8 +100,8 @@ Address decode therefore must support at least base + `0x2E`.
 
 ## Software Constants to Change If Needed
 If your hardware decode uses different locations, update:
-- 6502 base in `platform/6502/platform_6502.c` (`VERA_BASE`)
-- Z80 base in `platform/z80/platform_z80.c` (`VERA_BASE_PORT`)
+- 6502 base in `platform/6502/common/platform_6502.c` (`VERA_BASE`)
+- Z80 base in `platform/z80/common/platform_z80.c` (`VERA_BASE_PORT`)
 
 ## Notes
 - This plan is bus-level and decode-level by design so it can fit multiple VERA board variants.

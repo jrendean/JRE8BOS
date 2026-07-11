@@ -1,0 +1,21 @@
+#ifndef SYS_UTIL_H
+#define SYS_UTIL_H
+
+void sys_dump_memory_bytes(const unsigned char* data, unsigned int address, unsigned int length);
+
+int sys_strcmp(const char* a, const char* b);
+char* sys_strchr(char* s, char c);
+unsigned int sys_strlen(const char* s);
+char* sys_strncpy(char* dst, const char* src, unsigned int max_len);
+void sys_strcopy(char* dst, const char* src, unsigned int max_len);
+char sys_ascii_upper_char(char c);
+
+int sys_tokenize(char* cmd, char* argv[], int max_args);
+int sys_hex_digit_value(char c);
+int sys_parse_hex_byte(const char* s, unsigned char* value);
+int sys_parse_hex_word(const char* s, unsigned int* value);
+int sys_parse_address_arg(const char* s, unsigned int* value);
+int sys_parse_hex_byte_arg(const char* s, unsigned char* value);
+int sys_parse_dec_u8_arg(const char* s, unsigned char* value);
+
+#endif

@@ -1,6 +1,6 @@
-#include "jre_util.h"
+#include "sys_util.h"
 
-int jre_strcmp(const char* a, const char* b) {
+int sys_strcmp(const char* a, const char* b) {
     while (*a != '\0' && *a == *b) {
         a++;
         b++;
@@ -8,7 +8,7 @@ int jre_strcmp(const char* a, const char* b) {
     return (int)(unsigned char)*a - (int)(unsigned char)*b;
 }
 
-char* jre_strchr(char* s, char c) {
+char* sys_strchr(char* s, char c) {
     while (*s != '\0') {
         if (*s == c) {
             return s;
@@ -18,7 +18,7 @@ char* jre_strchr(char* s, char c) {
     return 0;
 }
 
-unsigned int jre_strlen(const char* s) {
+unsigned int sys_strlen(const char* s) {
     unsigned int len = 0;
 
     while (*s++ != '\0') {
@@ -27,7 +27,7 @@ unsigned int jre_strlen(const char* s) {
     return len;
 }
 
-char* jre_strncpy(char* dst, const char* src, unsigned int max_len) {
+char* sys_strncpy(char* dst, const char* src, unsigned int max_len) {
     char* out = dst;
 
     while (max_len != 0 && *src != '\0') {
@@ -41,7 +41,7 @@ char* jre_strncpy(char* dst, const char* src, unsigned int max_len) {
     return out;
 }
 
-void jre_strcopy(char* dst, const char* src, unsigned int max_len) {
+void sys_strcopy(char* dst, const char* src, unsigned int max_len) {
     if (max_len == 0) {
         return;
     }
@@ -53,7 +53,7 @@ void jre_strcopy(char* dst, const char* src, unsigned int max_len) {
     *dst = '\0';
 }
 
-char jre_ascii_upper_char(char c) {
+char sys_ascii_upper_char(char c) {
     if (c >= 'a' && c <= 'z') {
         return (char)(c - ('a' - 'A'));
     }

@@ -3,7 +3,7 @@
 .import _console_puts
 .importzp ptr1
 
-OS_ABI_VERSION = $0001
+OS_ABI_VERSION = $0002
 TRANSIENT_CMDLINE_ADDR = $5F80
 
 BDOS_FN_GET_VERSION = $00

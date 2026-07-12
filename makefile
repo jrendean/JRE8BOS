@@ -30,13 +30,13 @@ APP_COM_debug = DEBUG.COM
 APP_COM_media = MEDIA.COM
 APP_COM_sd = SD.COM
 
-APP_SRCS_hello = apps/hello.c
-APP_SRCS_led =  apps/led.c
-APP_SRCS_lcd =  apps/lcd.c
-APP_SRCS_vera = apps/vera.c
-APP_SRCS_debug = apps/debug.c
-APP_SRCS_media = apps/media.c
-APP_SRCS_sd = apps/sd.c
+APP_SRCS_hello = src/apps/hello.c
+APP_SRCS_led =  src/apps/led.c
+APP_SRCS_lcd =  src/apps/lcd.c
+APP_SRCS_vera = src/apps/vera.c
+APP_SRCS_debug = src/apps/debug.c
+APP_SRCS_media = src/apps/media.c
+APP_SRCS_sd = src/apps/sd.c
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := powershell -NoProfile -Command New-Item -ItemType Directory -Force -Path
@@ -83,16 +83,16 @@ rom_6502: directories
 		-D _6502 \
 		$(TRACE_DEFS_6502) \
 		$(ROM_DEFS_6502) \
-		-I include \
+		-I src/include \
 		src/rom/main.c src/console.c src/rom/commands.c \
-		drivers/driver_6551.c drivers/driver_hd44780.c drivers/driver_vera_text.c drivers/agfa_font_code437.c \
-		drivers/driver_vera_sd.c drivers/block_device.c drivers/fat_read.c \
-		platform/6502/common/platform_6502.c \
-		platform/6502/rom/bios_vectors.s \
-		platform/6502/rom/runtime/interupt.s platform/6502/rom/runtime/vectors.s platform/6502/rom/runtime/wait.s platform/6502/rom/runtime/sbc.lib \
-		platform/6502/rom/run_program.s \
-		platform/6502/rom/system_6502.s \
-		-C platform/6502/rom/rom.cfg \
+		src/drivers/driver_6551.c src/drivers/driver_hd44780.c src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
+		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/platform/6502/common/platform_6502.c \
+		src/platform/6502/rom/bios_vectors.s \
+		src/platform/6502/rom/runtime/interupt.s src/platform/6502/rom/runtime/vectors.s src/platform/6502/rom/runtime/wait.s src/platform/6502/rom/runtime/sbc.lib \
+		src/platform/6502/rom/run_program.s \
+		src/platform/6502/rom/system_6502.s \
+		-C src/platform/6502/rom/rom.cfg \
 		-l $(OUT6502)/jre8bos.lst \
 		-m $(OUT6502)/jre8bos.map \
 		-o $(OUT6502)/jre8bos.bin
@@ -105,11 +105,12 @@ system_6502: directories
 		-D SYSTEM_CORE_ONLY \
 		-D SYSTEM_BIOS_ADDR=$(SYSTEM_BIOS_ADDR_6502) \
 		-D SYSTEM_LOAD_ADDR=$(SYSTEM_LOAD_ADDR_6502) \
-		-I include \
-		platform/6502/sys/system_image_start.s \
-		platform/6502/sys/os_call_entry.s \
-		src/sys/system_main.c src/sys/system_support.c src/sys/os_services.c src/console.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/sys_dump.c src/sys/commands.c \
-		-C platform/6502/sys/system_image.cfg \
+		-I src/include \
+		src/platform/6502/sys/system_image_start.s \
+		src/platform/6502/sys/os_call_entry.s \
+		src/sys/system_main.c src/sys/system_support.c src/sys/os_services.c src/console.c \
+		src/sys/sys_string.c src/sys/sys_parse.c src/sys/sys_dump.c src/sys/commands.c \
+		-C src/platform/6502/sys/system_image.cfg \
 		-l $(OUT6502)/sys.lst \
 		-m $(OUT6502)/sys.map \
 		-o $(OUT6502)/sys.bin
@@ -123,11 +124,11 @@ app_6502_$(1): system_6502
 		$(TRACE_DEFS_6502) \
 		-D SYSTEM_IMAGE \
 		-D SYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_6502) \
-		-I include \
-		-I apps \
-		platform/6502/app/transient_start.s \
-		platform/6502/app/app_syscall.s $$(APP_SRCS_$(1)) \
-		-C platform/6502/app/transient.cfg \
+		-I src/include \
+		-I src/apps \
+		src/platform/6502/app/transient_start.s \
+		src/platform/6502/app/app_syscall.s $$(APP_SRCS_$(1)) \
+		-C src/platform/6502/app/transient.cfg \
 		-l $(OUT6502)/$(1).lst \
 		-m $(OUT6502)/$(1).map \
 		-o $(OUT6502)/$$(APP_COM_$(1))
@@ -142,16 +143,16 @@ rom_z80: directories
 	$(Z88DK) +z80 --no-crt \
 		-D_Z80 \
 		$(TRACE_DEFS_Z80) \
-		-Iinclude \
-		platform/z80/rom/memory_z80.asm \
+		-Isrc/include \
+		src/platform/z80/rom/memory_z80.asm \
 		src/rom/main.c src/console.c src/rom/commands.c \
-		drivers/driver_16550.c drivers/driver_hd44780.c drivers/driver_led_bank.c \
-		drivers/driver_vera_text.c drivers/agfa_font_code437.c \
-		drivers/driver_vera_sd.c drivers/spi_gpio.c drivers/sd_spi.c drivers/block_device.c drivers/fat_read.c \
-		platform/z80/rom/bios_vectors.asm \
-		platform/z80/common/platform_z80.c \
-		platform/z80/rom/system_z80.asm \
-		platform/z80/common/io_z80.asm \
+		src/drivers/driver_16550.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
+		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
+		src/drivers/driver_vera_sd.c src/drivers/spi_gpio.c src/drivers/sd_spi.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/platform/z80/rom/bios_vectors.asm \
+		src/platform/z80/common/platform_z80.c \
+		src/platform/z80/rom/system_z80.asm \
+		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/jre8bos.bin \
 		-create-app -m -Cz--romsize=32768 
 	powershell -NoProfile -Command "$$rom=[IO.File]::ReadAllBytes('$(OUTZ80)/jre8bos.rom'); $$vec=[IO.File]::ReadAllBytes('$(OUTZ80)/jre8bos_code_biosvec.bin'); [Array]::Copy($$vec,0,$$rom,$(SYSTEM_BIOS_ADDR_Z80),$$vec.Length); [IO.File]::WriteAllBytes('$(OUTZ80)/jre8bos.rom',$$rom)"
@@ -164,10 +165,10 @@ system_z80: directories
 		-DSYSTEM_CORE_ONLY \
 		-DSYSTEM_BIOS_ADDR=$(SYSTEM_BIOS_ADDR_Z80) \
 		-DSYSTEM_LOAD_ADDR=$(SYSTEM_LOAD_ADDR_Z80) \
-		-Iinclude \
-		platform/z80/sys/system_image_memory.asm \
-		platform/z80/sys/system_image_start.asm \
-		platform/z80/sys/os_call_entry.asm \
+		-Isrc/include \
+		src/platform/z80/sys/system_image_memory.asm \
+		src/platform/z80/sys/system_image_start.asm \
+		src/platform/z80/sys/os_call_entry.asm \
 		src/sys/system_main.c src/sys/system_support.c src/sys/os_services.c src/console.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/sys_dump.c src/sys/commands.c \
 		-bn $(OUTZ80)/sys.bin \
 		-create-app -m -zorg=$(SYSTEM_LOAD_ORG_Z80)
@@ -181,11 +182,11 @@ app_z80_$(1): system_z80
 		$(TRACE_DEFS_Z80) \
 		-DSYSTEM_IMAGE \
 		-DSYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_Z80) \
-		-Iinclude \
-		-Iapps \
-		platform/z80/app/transient_memory.asm \
-		platform/z80/app/transient_start.asm \
-		platform/z80/app/app_syscall.asm $$(APP_SRCS_$(1)) \
+		-Isrc/include \
+		-Isrc/apps \
+		src/platform/z80/app/transient_memory.asm \
+		src/platform/z80/app/transient_start.asm \
+		src/platform/z80/app/app_syscall.asm $$(APP_SRCS_$(1)) \
 		-bn $(OUTZ80)/$$(APP_COM_$(1)) \
 		-create-app -m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 endef
@@ -197,7 +198,7 @@ sd_z80: apps_z80 ${SDZ80}
 
 z80_load: directories
 	del $(OUTZ80)\testload__.ihx
-	zcc +z80 --no-crt load/lcdtest.asm -m -o $(OUTZ80)\testload
+	zcc +z80 --no-crt src/load/lcdtest.asm -m -o $(OUTZ80)\testload
 	z88dk-appmake +glue -b $(OUTZ80)\testload --ihex
 
 install:

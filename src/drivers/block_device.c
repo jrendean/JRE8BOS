@@ -1,7 +1,5 @@
 #include "block_device.h"
-#if !defined(ROM_MINIMAL)
 #include "sd_spi.h"
-#endif
 #include "bios.h"
 #include "platform.h"
 #include "driver_vera_sd.h"
@@ -37,16 +35,12 @@ static block_device_status_t block_device_status_from_sd(sd_spi_status_t status)
 
 unsigned char block_device_set_backend(block_device_backend_t backend) {
     if (backend == BLOCK_DEVICE_BACKEND_SD_SPI) {
-#if defined(ROM_MINIMAL)
-        return 0;
-#else
         if (!bios_spi_select_bus(PLATFORM_SPI_BUS_GPIO)) {
             return 0;
         }
         sd_spi_reset();
         block_device_backend = backend;
         return 1;
-#endif
     }
 
     if (backend == BLOCK_DEVICE_BACKEND_VERA_SD) {
@@ -86,9 +80,6 @@ block_device_status_t block_device_init(void) {
         return block_device_status_from_sd(status);
     }
 
-#if defined(ROM_MINIMAL)
-    return BD_ERR_MEDIA;
-#else
     for (attempt = 0; attempt < BLOCK_DEVICE_INIT_ATTEMPTS; attempt++) {
         status = sd_spi_init();
         if (status == SD_SPI_OK) {
@@ -96,7 +87,6 @@ block_device_status_t block_device_init(void) {
         }
     }
     return block_device_status_from_sd(status);
-#endif
 }
 
 block_device_status_t block_device_read(unsigned int lba, unsigned char* buffer) {
@@ -117,11 +107,6 @@ block_device_status_t block_device_read(unsigned int lba, unsigned char* buffer)
         return block_device_status_from_sd(status);
     }
 
-#if defined(ROM_MINIMAL)
-    (void)lba;
-    (void)buffer;
-    return BD_ERR_MEDIA;
-#else
     for (attempt = 0; attempt < BLOCK_DEVICE_READ_ATTEMPTS; attempt++) {
         status = sd_spi_read_block(lba, buffer);
         if (status == SD_SPI_OK) {
@@ -129,7 +114,6 @@ block_device_status_t block_device_read(unsigned int lba, unsigned char* buffer)
         }
     }
     return block_device_status_from_sd(status);
-#endif
 }
 
 unsigned char block_device_is_ready(void) {
@@ -137,9 +121,5 @@ unsigned char block_device_is_ready(void) {
         vera_sd_driver_t* driver = &block_device_vera_driver;
         return (unsigned char)(driver->write_reg != 0 && driver->read_reg != 0 && driver->initialized);
     }
-#if defined(ROM_MINIMAL)
-    return 0;
-#else
     return sd_spi_is_initialized();
-#endif
 }

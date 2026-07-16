@@ -1,22 +1,10 @@
 #include "driver_6551.h"
 #include "driver_hd44780.h"
-#include "driver_vera_text.h"
-#if !defined(ROM_MINIMAL)
 #include "driver_led_bank.h"
+#include "driver_vera_text.h"
 #include "spi_gpio.h"
-#endif
 #include "console.h"
 #include "platform.h"
-
-#if !defined(ROM_MINIMAL)
-void __fastcall__ capture_registers_asm(void);
-
-extern unsigned char mos6502_reg_a;
-extern unsigned char mos6502_reg_x;
-extern unsigned char mos6502_reg_y;
-extern unsigned char mos6502_reg_p;
-extern unsigned char mos6502_reg_sp;
-#endif
 
 #define MMIO8(address) (*((volatile unsigned char*)(address)))
 
@@ -75,9 +63,7 @@ extern unsigned char mos6502_reg_sp;
 
 static unsigned char spi_bus_mode = PLATFORM_SPI_BUS_GPIO;
 static unsigned char via2_porta_shadow;
-#if !defined(ROM_MINIMAL)
 static unsigned char via1_portb_shadow;
-#endif
 
 static unsigned char acia6551_read_hw(void* context, unsigned char reg) {
     unsigned int base_address = *((unsigned int*)context);
@@ -91,34 +77,17 @@ static void acia6551_write_hw(void* context, unsigned char reg, unsigned char va
     MMIO8(base_address + reg) = value;
 }
 
-static unsigned int acia6551_base_address = ACIA1_DATA;
+static unsigned int acia6551_base_address;
+static acia6551_driver_t terminal_driver;
 
-static acia6551_driver_t terminal_driver = {
-    &acia6551_base_address,
-    acia6551_read_hw,
-    acia6551_write_hw,
-    (unsigned char)(ACIA_PARITY_DISABLE |
-                    ACIA_ECHO_ENABLE |
-                    ACIA_TX_INT_DISABLE_RTS_LOW |
-                    ACIA_RX_INT_DISABLE |
-                    ACIA_DTR_LOW),
-    (unsigned char)(ACIA_STOP_BITS_1 |
-                    ACIA_DATA_BITS_8 |
-                    ACIA_CLOCK_INT |
-                    ACIA_BAUD_19200)
-};
-
-#if !defined(ROM_MINIMAL)
 static void via1_portb_commit(void) {
     MMIO8(VIA1_PORTB) = via1_portb_shadow;
 }
-#endif
 
 static void via2_porta_commit(void) {
     MMIO8(VIA2_PORTA) = via2_porta_shadow;
 }
 
-#if !defined(ROM_MINIMAL)
 static void spi_set_cs_hw(void* context, unsigned char level) {
     (void)context;
     via1_portb_shadow &= (unsigned char)~SPI_CS;
@@ -176,7 +145,6 @@ static spi_gpio_t spi_bus = {
     spi_read_miso_hw,
     spi_delay_half_cycle_hw
 };
-#endif
 
 static void hd44780_bus_init_hw(void* context) {
     (void)context;
@@ -240,13 +208,7 @@ static void hd44780_delay_long_hw(void* context) {
     }
 }
 
-static hd44780_driver_t lcd_driver = {
-    0,
-    hd44780_bus_init_hw,
-    hd44780_write_nibble_hw,
-    hd44780_read_status_hw,
-    hd44780_delay_long_hw
-};
+static hd44780_driver_t lcd_driver;
 
 static void vera_write_register_hw(void* context, unsigned char reg, unsigned char value) {
     unsigned int base_address = *((unsigned int*)context);
@@ -260,21 +222,9 @@ static unsigned char vera_read_register_hw(void* context, unsigned char reg) {
     return MMIO8(base_address + reg);
 }
 
-static unsigned int vera_base_address = VERA_BASE;
+static unsigned int vera_base_address;
+static vera_text_driver_t vera_driver;
 
-static vera_text_driver_t vera_driver = {
-    &vera_base_address,
-    vera_write_register_hw,
-    vera_read_register_hw,
-    80,
-    30,
-    0x0F,
-    0x0000,
-    0x60,
-    0x78
-};
-
-#if !defined(ROM_MINIMAL)
 static void led_bank_apply_hw(unsigned char state) {
     MMIO8(VIA2_DDRA) |= PIN_LED;
     via2_porta_shadow &= (unsigned char)~PIN_LED;
@@ -288,16 +238,60 @@ static unsigned char led_bank_read_hw(void) {
 
 static const unsigned char led_masks[] = { PIN_LED };
 
-static led_bank_driver_t led_driver = {
-    1,
-    led_masks,
-    0,
-    led_bank_read_hw,
-    led_bank_apply_hw
-};
-#endif
+static led_bank_driver_t led_driver;
+
+static void platform_configure_drivers(void) {
+    via1_portb_shadow = MMIO8(VIA1_PORTB);
+    via2_porta_shadow = MMIO8(VIA2_PORTA);
+
+    acia6551_base_address = ACIA1_DATA;
+    terminal_driver.context = &acia6551_base_address;
+    terminal_driver.read = acia6551_read_hw;
+    terminal_driver.write = acia6551_write_hw;
+    terminal_driver.command = (unsigned char)(ACIA_PARITY_DISABLE |
+                                              ACIA_ECHO_ENABLE |
+                                              ACIA_TX_INT_DISABLE_RTS_LOW |
+                                              ACIA_RX_INT_DISABLE |
+                                              ACIA_DTR_LOW);
+    terminal_driver.control = (unsigned char)(ACIA_STOP_BITS_1 |
+                                              ACIA_DATA_BITS_8 |
+                                              ACIA_CLOCK_INT |
+                                              ACIA_BAUD_19200);
+
+    lcd_driver.context = 0;
+    lcd_driver.init_bus = hd44780_bus_init_hw;
+    lcd_driver.write_nibble = hd44780_write_nibble_hw;
+    lcd_driver.read_status = hd44780_read_status_hw;
+    lcd_driver.delay_long = hd44780_delay_long_hw;
+
+    vera_base_address = VERA_BASE;
+    vera_driver.context = &vera_base_address;
+    vera_driver.write_register = vera_write_register_hw;
+    vera_driver.read_register = vera_read_register_hw;
+    vera_driver.columns = 80;
+    vera_driver.rows = 30;
+    vera_driver.default_color = 0x0F;
+    vera_driver.map_base = 0x0000;
+    vera_driver.l0_config = 0x60;
+    vera_driver.l0_tilebase = 0x78;
+
+    led_driver.count = 1;
+    led_driver.masks = led_masks;
+    led_driver.initial_state = 0;
+    led_driver.read = led_bank_read_hw;
+    led_driver.apply = led_bank_apply_hw;
+
+    spi_bus.context = 0;
+    spi_bus.set_cs = spi_set_cs_hw;
+    spi_bus.set_clk = spi_set_clk_hw;
+    spi_bus.set_mosi = spi_set_mosi_hw;
+    spi_bus.read_miso = spi_read_miso_hw;
+    spi_bus.delay_half_cycle = spi_delay_half_cycle_hw;
+
+}
 
 void platform_console_init(void) {
+    platform_configure_drivers();
     acia6551_init(&terminal_driver);
 }
 
@@ -310,6 +304,7 @@ void platform_console_putc(char c) {
 }
 
 void lcd_init(void) {
+    platform_configure_drivers();
     hd44780_init(&lcd_driver);
 }
 
@@ -330,6 +325,7 @@ void lcd_printstring(const char* s) {
 }
 
 void vera_init(void) {
+    platform_configure_drivers();
     vera_text_init(&vera_driver);
 }
 
@@ -367,32 +363,19 @@ unsigned char platform_vera_read_reg(unsigned char reg) {
 }
 
 void platform_led_init(void) {
-#if !defined(ROM_MINIMAL)
+    platform_configure_drivers();
     led_bank_init(&led_driver);
-#endif
 }
 
 unsigned char platform_led_count(void) {
-#if !defined(ROM_MINIMAL)
     return led_bank_count(&led_driver);
-#else
-    return 0;
-#endif
 }
 
 void platform_led_set(unsigned char led, unsigned char on) {
-#if !defined(ROM_MINIMAL)
     led_bank_set(&led_driver, led, on);
-#else
-    (void)led;
-    (void)on;
-#endif
 }
 
 void platform_spi_init(void) {
-#if defined(ROM_MINIMAL)
-    spi_bus_mode = PLATFORM_SPI_BUS_VERA;
-#else
     if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
         vera_spi_set_cs(1);
         (void)vera_spi_transfer(0xFF);
@@ -407,43 +390,26 @@ void platform_spi_init(void) {
     via1_portb_commit();
 
     spi_gpio_init(&spi_bus);
-#endif
 }
 
 unsigned char platform_spi_transfer(unsigned char tx_byte) {
-#if defined(ROM_MINIMAL)
-    (void)tx_byte;
-    return 0xFF;
-#else
     if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
         return vera_spi_transfer(tx_byte);
     }
 
     return spi_gpio_transfer(&spi_bus, tx_byte);
-#endif
 }
 
 void platform_spi_set_cs(unsigned char level) {
-#if defined(ROM_MINIMAL)
-    (void)level;
-#else
     if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
         vera_spi_set_cs(level ? 1 : 0);
         return;
     }
 
     spi_gpio_set_cs(&spi_bus, level ? 1 : 0);
-#endif
 }
 
 unsigned char platform_spi_select_bus(unsigned char bus) {
-#if defined(ROM_MINIMAL)
-    if (bus != PLATFORM_SPI_BUS_VERA) {
-        return 0;
-    }
-    spi_bus_mode = bus;
-    return 1;
-#else
     if (bus != PLATFORM_SPI_BUS_GPIO && bus != PLATFORM_SPI_BUS_VERA) {
         return 0;
     }
@@ -451,7 +417,6 @@ unsigned char platform_spi_select_bus(unsigned char bus) {
     spi_bus_mode = bus;
     platform_spi_init();
     return 1;
-#endif
 }
 
 unsigned char platform_spi_get_bus(void) {
@@ -459,75 +424,54 @@ unsigned char platform_spi_get_bus(void) {
 }
 
 unsigned char platform_spi_has_card_detect(void) {
-#if defined(ROM_MINIMAL)
-    return 0;
-#else
     if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
         return 0;
     }
 
     return SPI_HAS_CD;
-#endif
 }
 
 unsigned char platform_spi_has_write_protect(void) {
-#if defined(ROM_MINIMAL)
-    return 0;
-#else
     if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
         return 0;
     }
 
     return SPI_HAS_WP;
-#endif
 }
 
 unsigned char platform_spi_card_detect(void) {
-#if defined(ROM_MINIMAL)
-    return 1;
-#else
     if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
         return 1;
     }
 
     return (unsigned char)((MMIO8(VIA1_PORTB) & SPI_CD) == 0);
-#endif
 }
 
 unsigned char platform_spi_write_protect(void) {
-#if defined(ROM_MINIMAL)
-    return 0;
-#else
     if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
         return 0;
     }
 
     return (unsigned char)((MMIO8(VIA1_PORTB) & SPI_WP) == 0);
-#endif
 }
 
 unsigned char platform_spi_raw_inputs(void) {
-#if defined(ROM_MINIMAL)
-    return MMIO8(VERA_BASE + VERA_SPI_CTRL);
-#else
     if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
         return MMIO8(VERA_BASE + VERA_SPI_CTRL);
     }
 
     return MMIO8(VIA1_PORTB);
-#endif
 }
 
 void dump_registers(void) {
-#if !defined(ROM_MINIMAL)
-    capture_registers_asm();
-
-    console_puts("\r\n6502 registers\r\n");
-    console_dump_byte("A", mos6502_reg_a);
-    console_dump_byte("X", mos6502_reg_x);
-    console_dump_byte("Y", mos6502_reg_y);
-    console_dump_byte("P", mos6502_reg_p);
-    console_dump_byte("SP", mos6502_reg_sp);
+    console_puts("\r\n6502 platform\r\n");
+    console_dump_byte("V1B", MMIO8(VIA1_PORTB));
+    console_dump_byte("D1B", MMIO8(VIA1_DDRB));
+    console_dump_byte("V2A", MMIO8(VIA2_PORTA));
+    console_dump_byte("D2A", MMIO8(VIA2_DDRA));
     console_puts("\r\n");
-#endif
+    console_dump_byte("ACIAS", MMIO8(ACIA1_STATUS));
+    console_dump_byte("ACIAC", MMIO8(ACIA1_CONTROL));
+    console_dump_byte("SPI", spi_bus_mode);
+    console_puts("\r\n");
 }

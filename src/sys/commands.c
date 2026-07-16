@@ -47,12 +47,14 @@ static void command_dir(int argc, char* argv[]);
 static void command_load(int argc, char* argv[]);
 static void command_type(int argc, char* argv[]);
 static void command_run(int argc, char* argv[]);
+static void command_console(int argc, char* argv[]);
 
 static const command_entry_t command_table[] = {
-    { "help", command_help, "help - list commands" },
-    { "dir", command_dir, "dir - list files" },
-    { "load", command_load, "load <filename> [addr]" },
-    { "type", command_type, "type <filename>" },
+    { "help", command_help, "help" },
+    { "console", command_console, "console out s|v|b" },
+    { "dir", command_dir, "dir" },
+    { "load", command_load, "load file [addr]" },
+    { "type", command_type, "type file" },
     { "run", command_run, "run [addr]" },
 };
 
@@ -62,7 +64,6 @@ static unsigned int loaded_entry_address;
 static unsigned int loaded_byte_count;
 static unsigned char has_loaded_entry;
 static fat_dirent_t media_file_entry;
-static const char* current_command_line;
 
 static fat_dirent_t command_cache[COMMAND_CACHE_MAX];
 static unsigned char shell_type_buffer[SHELL_TYPE_BUFFER_SIZE];
@@ -330,7 +331,33 @@ static void command_help(int argc, char* argv[]) {
     }
 
     console_puts("external: led lcd vera debug media sd\n");
-    console_puts("debug <dump|fill|write|reg|loadhex|help> ...\n");
+}
+
+static void command_console(int argc, char* argv[]) {
+    unsigned char output;
+
+    if (argc == 3 && sys_strcmp(argv[1], "out") == 0) {
+        if (argv[2][0] == 's') {
+            output = CONSOLE_OUTPUT_SERIAL;
+        } else if (argv[2][0] == 'v') {
+            output = CONSOLE_OUTPUT_VERA;
+        } else if (argv[2][0] == 'b') {
+            output = CONSOLE_OUTPUT_BOTH;
+        } else {
+            console_puts("Usage: console out <s|v|b>\n");
+            return;
+        }
+
+        if (!console_set_output(output)) {
+            console_puts("ERR: console\n");
+            return;
+        }
+
+        console_puts("ok\n");
+        return;
+    }
+
+    console_puts("Usage: console out <s|v|b>\n");
 }
 
 static void shell_print_dir_name(const char* filename) {
@@ -548,8 +575,6 @@ void commands_execute(const char* cmd) {
 
     sys_strncpy(buffer, cmd, INPUT_BUFFER - 1);
     buffer[INPUT_BUFFER - 1] = '\0';
-    current_command_line = cmd;
-
     argc = sys_tokenize(buffer, argv, MAX_COMMAND_ARGS);
     if (argc == 0) {
         return;

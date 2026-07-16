@@ -3,7 +3,6 @@
 #include "bios.h"
 
 #define INPUT_BUFFER 64
-#define ENABLE_LCD_INIT 1
 
 #if defined(_Z80)
 #define SYSTEM_NAME "Z80"
@@ -15,15 +14,19 @@
 
 int main(void) {
     console_init();
+    console_puts("\033[2J\033[HJRE8BOS (" SYSTEM_NAME ")\r\n");
+    console_puts("UART\n");
+
     bios_led_init();
     bios_spi_init();
-#if ENABLE_LCD_INIT
     bios_lcd_init();
-#endif
-    bios_vera_init();
-    bios_vera_puts("JRE8BOS (" SYSTEM_NAME ")\n");
 
-    console_puts("\033[2J\033[HJRE8BOS (" SYSTEM_NAME ")\r\n");
+    if (console_autodetect_output()) {
+        console_puts("VERA ok\n");
+    } else {
+        console_puts("VERA none\n");
+    }
+
     (void)commands_boot_system();
     console_run();
     return 0;

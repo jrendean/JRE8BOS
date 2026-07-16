@@ -1,0 +1,33 @@
+(kicad_sch
+	(version 20230121)
+	(generator "eeschema")
+	(uuid "a511e080-526a-4bce-9567-f5fe447361b3")
+	(paper "A4")
+	(title_block
+		(title "Memory Card - Config Jumpers")
+		(date "2026-07-16")
+		(rev "draft")
+	)
+	(text "Configuration sheet.\n\nStraps/jumpers to place here:\n- MAP0/MAP1 boot map select\n- MODE16 enable\n- ROM overlay default\n- SRAM address routing mode: linear versus banked high-address selection\n- Optional write protect for ROM/flash programming controls"
+		(at 20 25 0)
+		(effects (font (size 1.5 1.5)) (justify left))
+		(uuid "d129d4a4-df1a-4943-a84c-64185f4a4083")
+	)
+	(symbol
+		(lib_id "JRE8BOS_Memory:CONFIG_STRAPS")
+		(at 105 90 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "99213740-f139-4961-a653-1cef2d59220e")
+		(property "Reference" "J2" (at 105 72 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "CONFIG_STRAPS" (at 105 108 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_2x06_P2.54mm_Vertical" (at 105 112 0) (effects (font (size 1.27 1.27)) hide))
+		(property "Datasheet" "~" (at 105 115 0) (effects (font (size 1.27 1.27)) hide))
+	)
+	(sheet_instances
+		(path "/a511e080-526a-4bce-9567-f5fe447361b3" (page "8"))
+	)
+)

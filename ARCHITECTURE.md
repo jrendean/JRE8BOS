@@ -163,7 +163,7 @@ Top-level layout:
 
 ```text
 apps/                 Transient .COM application sources
-docs/plans/           Design notes and hardware planning documents, if present
+docs/wiring/          Hardware wiring plans and pin-map notes
 drivers/              Reusable hardware, storage, and filesystem drivers
 include/              Shared public headers and ABI declarations
 load/                 Loadable/test assembly programs and support material
@@ -438,5 +438,9 @@ Use these rules when changing the architecture:
   contracts.
 - [ROADMAP.md](ROADMAP.md): planned memory banking, device routing, VERA commands,
   CP/M/DOS alignment, and additional CPU ports.
-- [VERA_WIRING_PLAN.md](VERA_WIRING_PLAN.md): VERA integration notes.
-- [SD_SPI_WIRING_PLAN.md](SD_SPI_WIRING_PLAN.md): SD/SPI wiring notes.
+- [docs/wiring/VERA_WIRING_PLAN.md](docs/wiring/VERA_WIRING_PLAN.md): VERA
+  integration notes.
+- [docs/wiring/SD_SPI_WIRING_PLAN.md](docs/wiring/SD_SPI_WIRING_PLAN.md): SD/SPI
+  wiring notes.
+- [docs/wiring/PS2_KEYBOARD_WIRING_PLAN.md](docs/wiring/PS2_KEYBOARD_WIRING_PLAN.md):
+  PS/2 keyboard wiring notes.

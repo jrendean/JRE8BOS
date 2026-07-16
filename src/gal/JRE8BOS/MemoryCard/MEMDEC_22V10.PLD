@@ -1,0 +1,94 @@
+Name            MEMDEC;
+Partno          MEMDEC-22V10;
+Revision        01;
+Date            07/16/26;
+Designer        JR Endean;
+Company         ;
+Location        USA;
+Assembly        Modular Memory Card;
+Device          p22v10;
+
+/*
+ * JRE8BOS modular memory card decode/strobe GAL.
+ *
+ * Purpose:
+ * - Decodes RAM versus ROM regions for early 8-bit compatibility modes.
+ * - Supports ROM-out/RAM-in using FULL_RAM from MEMBANK.
+ * - Qualifies chip enables and strobes with byte-lane enables.
+ *
+ * Notes:
+ * - This is intentionally conservative and combinatorial.
+ * - MODE map straps:
+ *     MAP1 MAP0 = 00: 6502-style: RAM low, ROM high unless FULL_RAM
+ *     MAP1 MAP0 = 01: Z80-style:  ROM low, RAM high unless FULL_RAM
+ *     MAP1 MAP0 = 10: linear RAM, no ROM decode
+ *     MAP1 MAP0 = 11: all RAM, no ROM decode
+ * - For memory-mapped I/O holes, the CPU card should not assert MEMREQ_N for
+ *   the I/O window. It should translate that CPU address range into IOREQ_N and
+ *   IOSELx_N instead.
+ * - READY_N is left inactive in this first version.
+ */
+
+/* Pin Map
+       --------
+RD_N       |1     24| Vcc
+WR_N       |2     23| /LOW_RAM_CE
+MEMREQ_N   |3     22| /HIGH_RAM_CE
+A15        |4     21| /ROM_CE
+A14        |5     20| /LOW_OE
+A13        |6     19| /LOW_WE
+BE0_N      |7     18| /HIGH_OE
+BE1_N      |8     17| /HIGH_WE
+FULL_RAM   |9     16| RAM_REGION
+MAP0       |10    15| ROM_REGION
+MAP1       |11    14| READY_N
+Gnd        |12    13| MODE16
+       --------
+*/
+
+Pin 1  = RD_N;
+Pin 2  = WR_N;
+Pin 3  = MEMREQ_N;
+Pin 4  = A15;
+Pin 5  = A14;
+Pin 6  = A13;
+Pin 7  = BE0_N;
+Pin 8  = BE1_N;
+Pin 9  = FULL_RAM;
+Pin 10 = MAP0;
+Pin 11 = MAP1;
+Pin 13 = MODE16;
+
+Pin 23 = LOW_RAM_CE;
+Pin 22 = HIGH_RAM_CE;
+Pin 21 = ROM_CE;
+Pin 20 = LOW_OE;
+Pin 19 = LOW_WE;
+Pin 18 = HIGH_OE;
+Pin 17 = HIGH_WE;
+Pin 16 = RAM_REGION;
+Pin 15 = ROM_REGION;
+Pin 14 = READY_N;
+
+MAP_6502  = !MAP1 & !MAP0;
+MAP_Z80   = !MAP1 &  MAP0;
+MAP_LIN   =  MAP1 & !MAP0;
+MAP_RAM   =  MAP1 &  MAP0;
+
+/* Region decode. A13/A14 are kept as spare inputs for later finer maps. */
+ROM_REGION = !FULL_RAM & ((MAP_6502 & A15) # (MAP_Z80 & !A15));
+RAM_REGION =  FULL_RAM # (MAP_6502 & !A15) # (MAP_Z80 & A15) # MAP_LIN # MAP_RAM;
+
+/* Active-low chip enables. */
+!LOW_RAM_CE  = !MEMREQ_N & RAM_REGION & !BE0_N;
+!HIGH_RAM_CE = !MEMREQ_N & RAM_REGION & MODE16 & !BE1_N;
+!ROM_CE      = !MEMREQ_N & ROM_REGION & !BE0_N;
+
+/* Active-low output and write strobes. */
+!LOW_OE  = !RD_N & (!LOW_RAM_CE # !ROM_CE);
+!LOW_WE  = !WR_N & !LOW_RAM_CE;
+!HIGH_OE = !RD_N & !HIGH_RAM_CE;
+!HIGH_WE = !WR_N & !HIGH_RAM_CE;
+
+/* No wait states for fast SRAM/ROM in the first version. */
+READY_N = 1;

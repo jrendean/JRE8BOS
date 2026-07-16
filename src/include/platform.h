@@ -38,6 +38,11 @@ unsigned char platform_spi_has_write_protect(void);
 unsigned char platform_spi_card_detect(void);
 unsigned char platform_spi_write_protect(void);
 unsigned char platform_spi_raw_inputs(void);
+void platform_ps2_keyboard_init(void);
+unsigned char platform_ps2_keyboard_reset(void);
+unsigned char platform_ps2_keyboard_read_scancode(unsigned char* scancode);
+unsigned char platform_ps2_keyboard_read_char(char* c);
+char platform_ps2_keyboard_getc(void);
 void system_run_program(unsigned int address);
 
 #ifdef __cplusplus

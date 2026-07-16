@@ -1,6 +1,7 @@
 #include "driver_16550.h"
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
+#include "driver_ps2_keyboard.h"
 #include "driver_vera_text.h"
 #include "spi_gpio.h"
 #include "console.h"
@@ -8,21 +9,6 @@
 
 unsigned char z80_io_read_asm(unsigned char port) __z88dk_fastcall;
 void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
-void capture_registers_asm(void);
-
-extern unsigned int z80_reg_af;
-extern unsigned int z80_reg_bc;
-extern unsigned int z80_reg_de;
-extern unsigned int z80_reg_hl;
-extern unsigned int z80_reg_ix;
-extern unsigned int z80_reg_iy;
-extern unsigned int z80_reg_sp;
-extern unsigned int z80_reg_af_alt;
-extern unsigned int z80_reg_bc_alt;
-extern unsigned int z80_reg_de_alt;
-extern unsigned int z80_reg_hl_alt;
-extern unsigned char z80_reg_i;
-extern unsigned char z80_reg_r;
 
 #define UART16550_BASE_PORT 0x20
 
@@ -55,6 +41,12 @@ extern unsigned char z80_reg_r;
 #define SPI_CD   0x02
 #define SPI_WP   0x04
 
+#define PS2_CLK_OUT  0x40
+#define PS2_DATA_OUT 0x80
+#define PS2_CLK_IN   0x04
+#define PS2_DATA_IN  0x08
+#define PS2_OUTPUT_MASK (PS2_CLK_OUT | PS2_DATA_OUT)
+
 /* Set to 1 if CD/WP lines are physically wired on your adapter/board. */
 #define SPI_HAS_CD 0
 #define SPI_HAS_WP 0
@@ -81,6 +73,15 @@ static void z80_port_write(unsigned char port, unsigned char value) {
 
 static void spi_portb_commit(void) {
     z80_port_write(SPI_PORT_B, spi_portb_shadow);
+}
+
+static void ps2_set_line_low_hw(unsigned char mask, unsigned char low) {
+    if (low != 0) {
+        spi_portb_shadow &= (unsigned char)~mask;
+    } else {
+        spi_portb_shadow |= mask;
+    }
+    spi_portb_commit();
 }
 
 static void spi_set_cs_hw(void* context, unsigned char level) {
@@ -116,6 +117,32 @@ static unsigned char spi_read_miso_hw(void* context) {
 }
 
 static void spi_delay_half_cycle_hw(void* context) {
+    (void)context;
+    (void)z80_io_read_asm(SPI_PORT_C);
+    (void)z80_io_read_asm(SPI_PORT_C);
+}
+
+static void ps2_set_clock_low_hw(void* context, unsigned char low) {
+    (void)context;
+    ps2_set_line_low_hw(PS2_CLK_OUT, low);
+}
+
+static void ps2_set_data_low_hw(void* context, unsigned char low) {
+    (void)context;
+    ps2_set_line_low_hw(PS2_DATA_OUT, low);
+}
+
+static unsigned char ps2_read_clock_hw(void* context) {
+    (void)context;
+    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & PS2_CLK_IN) != 0);
+}
+
+static unsigned char ps2_read_data_hw(void* context) {
+    (void)context;
+    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & PS2_DATA_IN) != 0);
+}
+
+static void ps2_delay_hw(void* context) {
     (void)context;
     (void)z80_io_read_asm(SPI_PORT_C);
     (void)z80_io_read_asm(SPI_PORT_C);
@@ -199,6 +226,7 @@ static void hd44780_delay_long_hw(void* context) {
 static unsigned char uart16550_base_port;
 static uart16550_driver_t terminal_driver;
 static hd44780_driver_t lcd_driver;
+static ps2_keyboard_driver_t ps2_keyboard;
 
 static void vera_write_register_hw(void* context, unsigned char reg, unsigned char value) {
     unsigned char base_port = *((unsigned char*)context);
@@ -243,6 +271,13 @@ static void platform_configure_drivers(void) {
     spi_bus.set_mosi = spi_set_mosi_hw;
     spi_bus.read_miso = spi_read_miso_hw;
     spi_bus.delay_half_cycle = spi_delay_half_cycle_hw;
+
+    ps2_keyboard.context = 0;
+    ps2_keyboard.set_clock_low = ps2_set_clock_low_hw;
+    ps2_keyboard.set_data_low = ps2_set_data_low_hw;
+    ps2_keyboard.read_clock = ps2_read_clock_hw;
+    ps2_keyboard.read_data = ps2_read_data_hw;
+    ps2_keyboard.delay = ps2_delay_hw;
 
     uart16550_base_port = UART16550_BASE_PORT;
     terminal_driver.context = &uart16550_base_port;
@@ -369,7 +404,7 @@ void platform_spi_init(void) {
     z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
     spi_portb_shadow = z80_io_read_asm(SPI_PORT_B);
     spi_portb_shadow &= (unsigned char)~(SPI_SCK | SPI_MOSI);
-    spi_portb_shadow |= SPI_CS;
+    spi_portb_shadow |= (unsigned char)(SPI_CS | PS2_OUTPUT_MASK);
     spi_portb_commit();
 
     spi_gpio_init(&spi_bus);
@@ -446,6 +481,32 @@ unsigned char platform_spi_raw_inputs(void) {
     return z80_io_read_asm(SPI_PORT_C);
 }
 
+void platform_ps2_keyboard_init(void) {
+    platform_configure_drivers();
+    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
+    spi_portb_shadow = z80_io_read_asm(SPI_PORT_B);
+    spi_portb_shadow |= PS2_OUTPUT_MASK;
+    spi_portb_commit();
+    ps2_keyboard_init(&ps2_keyboard);
+}
+
+unsigned char platform_ps2_keyboard_reset(void) {
+    platform_ps2_keyboard_init();
+    return ps2_keyboard_send_command(&ps2_keyboard, 0xFF);
+}
+
+unsigned char platform_ps2_keyboard_read_scancode(unsigned char* scancode) {
+    return ps2_keyboard_read_scancode(&ps2_keyboard, scancode);
+}
+
+unsigned char platform_ps2_keyboard_read_char(char* c) {
+    return ps2_keyboard_read_char(&ps2_keyboard, c);
+}
+
+char platform_ps2_keyboard_getc(void) {
+    return ps2_keyboard_getc(&ps2_keyboard);
+}
+
 void system_run_program(unsigned int address) {
     void (*program)(void) = (void (*)(void))address;
 
@@ -453,28 +514,14 @@ void system_run_program(unsigned int address) {
 }
 
 void dump_registers(void) {
-    capture_registers_asm();
-
-    console_puts("\r\nZ80 registers\r\n");
-    console_dump_pair("AF", z80_reg_af);
-    console_dump_pair("BC", z80_reg_bc);
-    console_dump_pair("DE", z80_reg_de);
-    console_dump_pair("HL", z80_reg_hl);
+    console_puts("\r\nZ80 platform\r\n");
+    console_dump_byte("UART", UART16550_BASE_PORT);
+    console_dump_byte("LCR", uart16550_read_register(&terminal_driver, UART16550_REG_LCR));
+    console_dump_byte("MCR", uart16550_read_register(&terminal_driver, UART16550_REG_MCR));
     console_puts("\r\n");
-
-    console_dump_pair("IX", z80_reg_ix);
-    console_dump_pair("IY", z80_reg_iy);
-    console_dump_pair("SP", z80_reg_sp);
-    console_puts("I=");
-    console_put_hex8(z80_reg_i);
-    console_puts(" ");
-    console_puts("R=");
-    console_put_hex8(z80_reg_r);
-    console_puts("\r\n");
-
-    console_dump_pair("AF'", z80_reg_af_alt);
-    console_dump_pair("BC'", z80_reg_bc_alt);
-    console_dump_pair("DE'", z80_reg_de_alt);
-    console_dump_pair("HL'", z80_reg_hl_alt);
+    console_dump_byte("PA", z80_io_read_asm(LCD_PORT_A));
+    console_dump_byte("PB", z80_io_read_asm(SPI_PORT_B));
+    console_dump_byte("PC", z80_io_read_asm(SPI_PORT_C));
+    console_dump_byte("SPI", spi_bus_mode);
     console_puts("\r\n");
 }

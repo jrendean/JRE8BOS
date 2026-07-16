@@ -39,8 +39,9 @@ Questions to settle:
 
 Todo:
 - Support console input from serial UART or PS/2 keyboard.
-- Support output to serial console or VERA text.
+- Expand output routing beyond the initial serial/VERA/both system setting.
 - Add PS/2 keyboard hardware/software support.
+- Probe boot-time devices and report what was found. Treat the UART as always present, mirror output to VERA when register readback succeeds, and replace unconditional LCD init with a presence check.
 
 Implementation thoughts:
 - Split console into device drivers and routing policy:
@@ -51,10 +52,15 @@ Implementation thoughts:
 - Keep ROM default conservative: UART first, optionally VERA output if initialized. ROM diagnostics should still work when keyboard/VERA are absent.
 - Let `SYS.BIN` own richer console policy, such as:
   - `console in uart|ps2`
-  - `console out uart|vera|both`
+  - `console out serial|vera|both`
   - `console status`
+- Current first step: system console output defaults to serial and can be switched
+  to VERA or mirrored to both from the shell.
+- ROM and `SYS.BIN` should use the same console autodetect path so booting from SD can show the same device report on serial and VERA.
+- LCD detection likely needs either a safe HD44780 busy/status read with timeout or a platform capability override for write-only wiring.
 - PS/2 should probably enter as a driver with scan-code decode isolated from the console router. That lets us later support raw key events as well as translated characters.
 - VERA text output should be treated as a console backend, not only an app feature. The current VERA driver already has enough primitives for putc, clear, color, border, and cursor movement.
+- VERA can start as a direct character backend. Add a text buffer only if we need redraw, scrollback, richer terminal behavior, or output replay after switching routes.
 
 Questions to settle:
 - Should input be single-source only, or should UART and keyboard both feed a shared input queue?
@@ -81,6 +87,29 @@ Implementation thoughts:
 Questions to settle:
 - Do we want color names (`red`, `cyan`, `white`) or only numeric values?
 - Should `VERA.COM` change the current console output color if VERA is selected as the console backend, or only the VERA device state?
+
+## Game Controller Input
+
+Todo:
+- Add SNES controller support after the keyboard console path is usable.
+- Provide a portable controller API that can report raw button state and controller presence.
+
+Implementation thoughts:
+- Use the existing `snes.s` reference as the hardware template:
+  - latch the controller state
+  - clock out three bytes per controller
+  - read active-low data lines for up to two controllers
+- Preserve the useful byte layout from the reference:
+  - byte 0: `B/Y/Select/Start/Up/Down/Left/Right`
+  - byte 1: `A/X/L/R` plus constant high bits for SNES detection
+  - byte 2: presence marker, with `$00` meaning present and `$FF` meaning absent
+- Start with a shared C driver that takes platform callbacks for latch, clock, and data lines, mirroring the PS/2 driver shape.
+- On 6502, the reference wiring uses VIA2 PA1 latch, PA2 clock, PA3 data1, and PA4 data2. Confirm this does not conflict with the final LCD and PS/2 pin assignments.
+- On Z80, pick an 8255 mapping that keeps data pins on inputs and latch/clock on outputs; avoid consuming SPI card-detect/write-protect inputs if possible.
+
+Questions to settle:
+- Should controller state be exposed through BIOS vectors, OS vectors, or both?
+- Do we want a polling command/app first, or should controllers feed a system input device abstraction?
 
 ## CP/M And DOS Alignment
 

@@ -1,15 +1,58 @@
 #include "console.h"
 #include "bios.h"
 
+static unsigned char console_output = CONSOLE_OUTPUT_SERIAL;
 void console_init(void) {
     bios_console_init();
+    console_output = CONSOLE_OUTPUT_SERIAL;
+}
+
+unsigned char console_probe_vera(void) {
+    unsigned char old_value = bios_vera_read_reg(0x00);
+    unsigned char read_value;
+
+    bios_vera_write_reg(0x00, 0x12);
+    read_value = bios_vera_read_reg(0x00);
+    bios_vera_write_reg(0x00, old_value);
+
+    return (unsigned char)(read_value == 0x12);
+}
+
+unsigned char console_autodetect_output(void) {
+    if (console_probe_vera()) {
+        return console_set_output(CONSOLE_OUTPUT_BOTH);
+    }
+
+    return 0;
+}
+
+unsigned char console_set_output(unsigned char output) {
+    if (output != CONSOLE_OUTPUT_SERIAL &&
+        output != CONSOLE_OUTPUT_VERA &&
+        output != CONSOLE_OUTPUT_BOTH) {
+        return 0;
+    }
+
+    if (output == CONSOLE_OUTPUT_VERA || output == CONSOLE_OUTPUT_BOTH) {
+        bios_vera_init();
+    }
+
+    console_output = output;
+    return 1;
 }
 
 void console_putc(char c) {
     if (c == '\n') {
-        bios_console_putc('\r');
+        if (console_output == CONSOLE_OUTPUT_SERIAL || console_output == CONSOLE_OUTPUT_BOTH) {
+            bios_console_putc('\r');
+        }
     }
-    bios_console_putc(c);
+    if (console_output == CONSOLE_OUTPUT_SERIAL || console_output == CONSOLE_OUTPUT_BOTH) {
+        bios_console_putc(c);
+    }
+    if (console_output == CONSOLE_OUTPUT_VERA || console_output == CONSOLE_OUTPUT_BOTH) {
+        bios_vera_putc(c);
+    }
 }
 
 void console_puts(const char* s) {

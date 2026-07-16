@@ -1,0 +1,38 @@
+(kicad_sch
+	(version 20230121)
+	(generator "eeschema")
+	(uuid "ed33e462-6e12-4666-a9b7-444e83ece480")
+	(paper "A4")
+	(title_block
+		(title "Memory Card - Power and Decoupling")
+		(date "2026-07-16")
+		(rev "draft")
+	)
+	(text "Power and decoupling sheet.\n\nBackplane supplies +5V and GND only.\n\nPlace:\n- Local bulk capacitor near connector\n- 0.1 uF decoupling at each GAL, SRAM, ROM/flash, and transceiver\n- Optional power LED/test points\n- No local 3.3V unless a future memory device requires it"
+		(at 20 25 0)
+		(effects (font (size 1.5 1.5)) (justify left))
+		(uuid "cd5a2da3-5b55-4025-93c0-a70445013ba2")
+	)
+	(symbol
+		(lib_id "JRE8BOS_Memory:POWER_DECOUPLING_BLOCK")
+		(at 105 90 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "2447df8d-1b0b-463b-8c7d-70a4ff756d30")
+		(property "Reference" "PWR1" (at 105 74 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "LOCAL_5V_DECOUPLING" (at 105 106 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 105 110 0) (effects (font (size 1.27 1.27)) hide))
+		(property "Datasheet" "~" (at 105 113 0) (effects (font (size 1.27 1.27)) hide))
+	)
+	(text "TODO: Add individual 0.1 uF capacitors at U1-U7 and bulk capacitance near J1."
+		(at 45 135 0)
+		(effects (font (size 1.27 1.27)) (justify left))
+		(uuid "3f8c2361-7902-4643-8ca7-458c82c2173b")
+	)
+	(sheet_instances
+		(path "/ed33e462-6e12-4666-a9b7-444e83ece480" (page "9"))
+	)
+)

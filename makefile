@@ -18,7 +18,6 @@ TRANSIENT_LOAD_ORG_Z80 ?= 49152
 
 TRACE_DEFS_6502 ?= -D JRE_TRACE
 TRACE_DEFS_Z80 ?= -DJRE_TRACE
-ROM_DEFS_6502 ?= -D ROM_MINIMAL
 
 APP_NAMES = hello led lcd vera debug media sd
 
@@ -82,16 +81,15 @@ rom_6502: directories
 	$(CL65) --cpu 65C02 -t none \
 		-D _6502 \
 		$(TRACE_DEFS_6502) \
-		$(ROM_DEFS_6502) \
 		-I src/include \
 		src/rom/main.c src/console.c src/rom/commands.c \
-		src/drivers/driver_6551.c src/drivers/driver_hd44780.c src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
-		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/drivers/driver_6551.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
+		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
+		src/drivers/driver_vera_sd.c src/drivers/spi_gpio.c src/drivers/sd_spi.c src/drivers/block_device.c src/drivers/fat_read.c \
 		src/platform/6502/common/platform_6502.c \
 		src/platform/6502/rom/bios_vectors.s \
 		src/platform/6502/rom/runtime/interupt.s src/platform/6502/rom/runtime/vectors.s src/platform/6502/rom/runtime/wait.s src/platform/6502/rom/runtime/sbc.lib \
 		src/platform/6502/rom/run_program.s \
-		src/platform/6502/rom/system_6502.s \
 		-C src/platform/6502/rom/rom.cfg \
 		-l $(OUT6502)/jre8bos.lst \
 		-m $(OUT6502)/jre8bos.map \
@@ -149,6 +147,7 @@ rom_z80: directories
 		src/drivers/driver_16550.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
 		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
 		src/drivers/driver_vera_sd.c src/drivers/spi_gpio.c src/drivers/sd_spi.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/drivers/driver_ps2_keyboard.c \
 		src/platform/z80/rom/bios_vectors.asm \
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/rom/system_z80.asm \

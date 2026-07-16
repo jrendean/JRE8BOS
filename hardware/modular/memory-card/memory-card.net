@@ -1,0 +1,446 @@
+(export
+	(version "E")
+	(design
+		(source "C:\\git\\jrendean\\JRE8BOS\\hardware\\modular\\memory-card\\memory-card.kicad_sch")
+		(date "2026-07-15T22:11:13")
+		(tool "Eeschema 10.0.4")
+		(sheet
+			(number "1")
+			(name "/")
+			(tstamps "/")
+			(title_block
+				(title "JRE8BOS Modular Memory Card")
+				(company "JRE8BOS")
+				(rev "draft")
+				(date "2026-07-16")
+				(source "memory-card.kicad_sch")
+				(comment
+					(number "1")
+					(value "KiCad source schematic scaffold")
+				)
+				(comment
+					(number "2")
+					(value "Universal 512 KiB SRAM based memory card")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "2")
+			(name "/bus-interface/")
+			(tstamps "/b6b45ef8-f55a-4cfc-9a3c-a242761671d9/")
+			(title_block
+				(title "Memory Card - Bus Interface")
+				(company)
+				(rev "draft-pinlevel-1")
+				(date "2026-07-16")
+				(source "bus-interface.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "3")
+			(name "/sram-low/")
+			(tstamps "/ebf69ce1-beb2-4df2-b15f-423771079999/")
+			(title_block
+				(title "Memory Card - Low Byte SRAM")
+				(company)
+				(rev "draft-pinlevel-1")
+				(date "2026-07-16")
+				(source "sram-low.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "4")
+			(name "/config-jumpers/")
+			(tstamps "/a511e080-526a-4bce-9567-f5fe447361b3/")
+			(title_block
+				(title "Memory Card - Config Jumpers")
+				(company)
+				(rev "draft")
+				(date "2026-07-16")
+				(source "config-jumpers.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "5")
+			(name "/gal-membank/")
+			(tstamps "/a6c4c1c8-8c50-4f92-8c7e-f34e61e175c0/")
+			(title_block
+				(title "Memory Card - MEMBANK GAL22V10")
+				(company)
+				(rev "draft")
+				(date "2026-07-16")
+				(source "gal-membank.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "6")
+			(name "/sram-high/")
+			(tstamps "/779a9956-3752-4b7b-a25a-7dcc9bc08208/")
+			(title_block
+				(title "Memory Card - High Byte SRAM")
+				(company)
+				(rev "draft-pinlevel-1")
+				(date "2026-07-16")
+				(source "sram-high.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "7")
+			(name "/power-decoupling/")
+			(tstamps "/ed33e462-6e12-4666-a9b7-444e83ece480/")
+			(title_block
+				(title "Memory Card - Power and Decoupling")
+				(company)
+				(rev "draft")
+				(date "2026-07-16")
+				(source "power-decoupling.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "8")
+			(name "/gal-memdec/")
+			(tstamps "/d251a59f-e698-4a59-94ff-f51b292167ab/")
+			(title_block
+				(title "Memory Card - MEMDEC GAL22V10")
+				(company)
+				(rev "draft")
+				(date "2026-07-16")
+				(source "gal-memdec.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "9")
+			(name "/rom-flash/")
+			(tstamps "/454c0b19-5f92-47ef-9d1a-4fd49dc7e9cd/")
+			(title_block
+				(title "Memory Card - ROM/Flash")
+				(company)
+				(rev "draft-pinlevel-1")
+				(date "2026-07-16")
+				(source "rom-flash.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+	)
+	(components)
+	(groups)
+	(variants)
+	(libparts)
+	(libraries)
+	(nets)
+)

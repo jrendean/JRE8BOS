@@ -1,6 +1,7 @@
 (kicad_sch
-	(version 20230121)
+	(version 20260306)
 	(generator "eeschema")
+	(generator_version "10.0")
 	(uuid "2d2f7c7a-5e9c-4be2-91e2-0704c199e5d1")
 	(paper "A3")
 	(title_block
@@ -11,140 +12,334 @@
 		(comment 1 "KiCad source schematic scaffold")
 		(comment 2 "Universal 512 KiB SRAM based memory card")
 	)
+	(lib_symbols)
 	(text "Universal memory card: 512 KiB x 8 SRAM building blocks, two GAL22V10s, ROM-out/RAM-in, optional 16-bit high byte lane."
+		(exclude_from_sim no)
 		(at 20 20 0)
-		(effects (font (size 2.0 2.0)) (justify left))
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left)
+		)
 		(uuid "7f83b05c-cb83-48fe-9cbe-dbf0a9133321")
 	)
 	(sheet
-		(at 20 40)
+		(at 190 85)
 		(size 70 24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
 		(fields_autoplaced yes)
-		(stroke (width 0.1524) (type solid))
-		(fill (color 0 0 0 0.0000))
-		(uuid "b6b45ef8-f55a-4cfc-9a3c-a242761671d9")
-		(property "Sheetname" "bus-interface"
-			(at 20 38.9124 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
+		(stroke
+			(width 0.1524)
+			(type solid)
 		)
-		(property "Sheetfile" "sheets/bus-interface.kicad_sch"
-			(at 20 64.6124 0)
-			(effects (font (size 1.27 1.27)) (justify left top))
+		(fill
+			(color 0 0 0 0)
 		)
-	)
-	(sheet
-		(at 105 40)
-		(size 70 24)
-		(fields_autoplaced yes)
-		(stroke (width 0.1524) (type solid))
-		(fill (color 0 0 0 0.0000))
-		(uuid "a6c4c1c8-8c50-4f92-8c7e-f34e61e175c0")
-		(property "Sheetname" "gal-membank"
-			(at 105 38.9124 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "454c0b19-5f92-47ef-9d1a-4fd49dc7e9cd")
+		(property "Sheetname" "rom-flash"
+			(at 190 83.9124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
 		)
-		(property "Sheetfile" "sheets/gal-membank.kicad_sch"
-			(at 105 64.6124 0)
-			(effects (font (size 1.27 1.27)) (justify left top))
-		)
-	)
-	(sheet
-		(at 190 40)
-		(size 70 24)
-		(fields_autoplaced yes)
-		(stroke (width 0.1524) (type solid))
-		(fill (color 0 0 0 0.0000))
-		(uuid "d251a59f-e698-4a59-94ff-f51b292167ab")
-		(property "Sheetname" "gal-memdec"
-			(at 190 38.9124 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
-		)
-		(property "Sheetfile" "sheets/gal-memdec.kicad_sch"
-			(at 190 64.6124 0)
-			(effects (font (size 1.27 1.27)) (justify left top))
-		)
-	)
-	(sheet
-		(at 20 85)
-		(size 70 24)
-		(fields_autoplaced yes)
-		(stroke (width 0.1524) (type solid))
-		(fill (color 0 0 0 0.0000))
-		(uuid "ebf69ce1-beb2-4df2-b15f-423771079999")
-		(property "Sheetname" "sram-low"
-			(at 20 83.9124 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
-		)
-		(property "Sheetfile" "sheets/sram-low.kicad_sch"
-			(at 20 109.6124 0)
-			(effects (font (size 1.27 1.27)) (justify left top))
+		(property "Sheetfile" "sheets/rom-flash.kicad_sch"
+			(at 190 109.6124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
 		)
 	)
 	(sheet
 		(at 105 85)
 		(size 70 24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
 		(fields_autoplaced yes)
-		(stroke (width 0.1524) (type solid))
-		(fill (color 0 0 0 0.0000))
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
 		(uuid "779a9956-3752-4b7b-a25a-7dcc9bc08208")
 		(property "Sheetname" "sram-high"
 			(at 105 83.9124 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
 		)
 		(property "Sheetfile" "sheets/sram-high.kicad_sch"
 			(at 105 109.6124 0)
-			(effects (font (size 1.27 1.27)) (justify left top))
-		)
-	)
-	(sheet
-		(at 190 85)
-		(size 70 24)
-		(fields_autoplaced yes)
-		(stroke (width 0.1524) (type solid))
-		(fill (color 0 0 0 0.0000))
-		(uuid "454c0b19-5f92-47ef-9d1a-4fd49dc7e9cd")
-		(property "Sheetname" "rom-flash"
-			(at 190 83.9124 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
-		)
-		(property "Sheetfile" "sheets/rom-flash.kicad_sch"
-			(at 190 109.6124 0)
-			(effects (font (size 1.27 1.27)) (justify left top))
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
 		)
 	)
 	(sheet
 		(at 20 130)
 		(size 70 24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
 		(fields_autoplaced yes)
-		(stroke (width 0.1524) (type solid))
-		(fill (color 0 0 0 0.0000))
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
 		(uuid "a511e080-526a-4bce-9567-f5fe447361b3")
 		(property "Sheetname" "config-jumpers"
 			(at 20 128.9124 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
 		)
 		(property "Sheetfile" "sheets/config-jumpers.kicad_sch"
 			(at 20 154.6124 0)
-			(effects (font (size 1.27 1.27)) (justify left top))
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+	)
+	(sheet
+		(at 105 40)
+		(size 70 24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "a6c4c1c8-8c50-4f92-8c7e-f34e61e175c0")
+		(property "Sheetname" "gal-membank"
+			(at 105 38.9124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "sheets/gal-membank.kicad_sch"
+			(at 105 64.6124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+	)
+	(sheet
+		(at 20 40)
+		(size 70 24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "b6b45ef8-f55a-4cfc-9a3c-a242761671d9")
+		(property "Sheetname" "bus-interface"
+			(at 20 38.9124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "sheets/bus-interface.kicad_sch"
+			(at 20 64.6124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+	)
+	(sheet
+		(at 190 40)
+		(size 70 24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "d251a59f-e698-4a59-94ff-f51b292167ab")
+		(property "Sheetname" "gal-memdec"
+			(at 190 38.9124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "sheets/gal-memdec.kicad_sch"
+			(at 190 64.6124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+	)
+	(sheet
+		(at 20 85)
+		(size 70 24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "ebf69ce1-beb2-4df2-b15f-423771079999")
+		(property "Sheetname" "sram-low"
+			(at 20 83.9124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "sheets/sram-low.kicad_sch"
+			(at 20 109.6124 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
 		)
 	)
 	(sheet
 		(at 105 130)
 		(size 70 24)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
 		(fields_autoplaced yes)
-		(stroke (width 0.1524) (type solid))
-		(fill (color 0 0 0 0.0000))
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
 		(uuid "ed33e462-6e12-4666-a9b7-444e83ece480")
 		(property "Sheetname" "power-decoupling"
 			(at 105 128.9124 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
 		)
 		(property "Sheetfile" "sheets/power-decoupling.kicad_sch"
 			(at 105 154.6124 0)
-			(effects (font (size 1.27 1.27)) (justify left top))
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
 		)
 	)
 	(sheet_instances
-		(path "/" (page "1"))
+		(path "/"
+			(page "1")
+		)
 	)
+	(embedded_fonts no)
 )

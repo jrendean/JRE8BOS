@@ -1,0 +1,31 @@
+ERC report (2026-07-16T08:20:58, Encoding UTF8)
+Report includes: Errors, Warnings
+
+***** Sheet /
+
+***** Sheet /bus-interface/
+
+***** Sheet /sram-low/
+
+***** Sheet /config-jumpers/
+
+***** Sheet /gal-membank/
+
+***** Sheet /sram-high/
+
+***** Sheet /power-decoupling/
+
+***** Sheet /gal-memdec/
+
+***** Sheet /rom-flash/
+
+ ** ERC messages: 0  Errors 0  Warnings 0
+
+ ** Ignored checks:
+    - Input pin not driven by any Output pins
+    - Label connected to only one pin
+    - Global label only appears once in the schematic
+    - Symbol pin or wire end off connection grid
+    - Four connection points are joined together
+    - SPICE model issue
+    - Assigned footprint doesn't match footprint filters

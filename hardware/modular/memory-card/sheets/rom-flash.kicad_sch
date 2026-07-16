@@ -1,6 +1,7 @@
 (kicad_sch
-	(version 20230121)
+	(version 20260306)
 	(generator "eeschema")
+	(generator_version "10.0")
 	(uuid "454c0b19-5f92-47ef-9d1a-4fd49dc7e9cd")
 	(paper "A4")
 	(title_block
@@ -8,107 +9,1567 @@
 		(date "2026-07-16")
 		(rev "draft-pinlevel-1")
 	)
+	(lib_symbols
+		(symbol "Memory_Flash:SST39SF040"
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "U"
+				(at 2.54 33.02 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "SST39SF040"
+				(at 0 -30.48 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" "http://ww1.microchip.com/downloads/en/DeviceDoc/25022B.pdf"
+				(at 0 7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Silicon Storage Technology (SSF) 512k x 8 Flash ROM"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "512k flash rom"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "SST39SF040_0_0"
+				(pin power_in line
+					(at 0 -34.29 90)
+					(length 5.08)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "16"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 0 36.83 270)
+					(length 5.08)
+					(name "VCC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "32"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(symbol "SST39SF040_0_1"
+				(rectangle
+					(start -10.16 31.75)
+					(end 10.16 -29.21)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+			)
+			(symbol "SST39SF040_1_1"
+				(pin input line
+					(at -15.24 -15.24 0)
+					(length 5.08)
+					(name "A18"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 -10.16 0)
+					(length 5.08)
+					(name "A16"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 -7.62 0)
+					(length 5.08)
+					(name "A15"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 0 0)
+					(length 5.08)
+					(name "A12"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 12.7 0)
+					(length 5.08)
+					(name "A7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 15.24 0)
+					(length 5.08)
+					(name "A6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 17.78 0)
+					(length 5.08)
+					(name "A5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 20.32 0)
+					(length 5.08)
+					(name "A4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "8"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 22.86 0)
+					(length 5.08)
+					(name "A3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "9"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 25.4 0)
+					(length 5.08)
+					(name "A2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "10"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 27.94 0)
+					(length 5.08)
+					(name "A1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "11"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 30.48 0)
+					(length 5.08)
+					(name "A0"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "12"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin tri_state line
+					(at 15.24 30.48 180)
+					(length 5.08)
+					(name "D0"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "13"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin tri_state line
+					(at 15.24 27.94 180)
+					(length 5.08)
+					(name "D1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "14"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin tri_state line
+					(at 15.24 25.4 180)
+					(length 5.08)
+					(name "D2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "15"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin tri_state line
+					(at 15.24 22.86 180)
+					(length 5.08)
+					(name "D3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "17"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin tri_state line
+					(at 15.24 20.32 180)
+					(length 5.08)
+					(name "D4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "18"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin tri_state line
+					(at 15.24 17.78 180)
+					(length 5.08)
+					(name "D5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "19"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin tri_state line
+					(at 15.24 15.24 180)
+					(length 5.08)
+					(name "D6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "20"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin tri_state line
+					(at 15.24 12.7 180)
+					(length 5.08)
+					(name "D7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "21"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input input_low
+					(at -15.24 -25.4 0)
+					(length 5.08)
+					(name "CE"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "22"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 5.08 0)
+					(length 5.08)
+					(name "A10"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "23"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input input_low
+					(at -15.24 -27.94 0)
+					(length 5.08)
+					(name "OE"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "24"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 2.54 0)
+					(length 5.08)
+					(name "A11"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "25"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 7.62 0)
+					(length 5.08)
+					(name "A9"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "26"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 10.16 0)
+					(length 5.08)
+					(name "A8"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "27"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 -2.54 0)
+					(length 5.08)
+					(name "A13"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "28"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 -5.08 0)
+					(length 5.08)
+					(name "A14"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "29"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 -12.7 0)
+					(length 5.08)
+					(name "A17"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "30"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input input_low
+					(at -15.24 -20.32 0)
+					(length 5.08)
+					(name "PGM"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "31"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+	)
 	(text "Boot ROM/flash lane. The MEMBANK GAL can disable ROM after boot so SRAM occupies the full 64 KiB visible address space."
+		(exclude_from_sim no)
 		(at 18 18 0)
-		(effects (font (size 1.27 1.27)) (justify left))
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
 		(uuid "a90a83ab-4a2e-446f-8e04-33d0e306d2d1")
+	)
+	(text "Wire targets: ROM_CE_N and LOW_OE_N select flash for reads. WE_N should be strapped high unless in-system flash programming is intentionally supported. ROMB0-ROMB1 can drive upper flash address bits for alternate boot images."
+		(exclude_from_sim no)
+		(at 18 140 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "feae1f4b-b9ad-4900-a742-cfdab4bf9b71")
+	)
+	(global_label "ROM_WE_N"
+		(shape input)
+		(at 99.76 110.32 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "bfd6344e-090e-49ae-87e9-0049a1c110db")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 110.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "ROMA17_STRAP"
+		(shape input)
+		(at 99.76 102.7 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "142f169e-191d-48e7-b678-7a79b2acd7de")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 102.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A14"
+		(shape input)
+		(at 99.76 95.08 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "a58062da-90cc-4751-a4f8-cc7c353d5e36")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 95.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A13"
+		(shape input)
+		(at 99.76 92.54 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "4437f602-c30e-427a-a0a1-65ebd92d1e8d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 92.54 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A8"
+		(shape input)
+		(at 99.76 79.84 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "a9d643c9-c273-4575-8153-54462e43630c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 79.84 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A9"
+		(shape input)
+		(at 99.76 82.38 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "a149b53b-fa57-4377-8a8c-706b29f840fd")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 82.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A11"
+		(shape input)
+		(at 99.76 87.46 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "010b0605-8b81-40c0-97eb-df3a0881df96")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 87.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_OE_N"
+		(shape input)
+		(at 99.76 117.94 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "4a23f0e4-a867-4945-b650-6998da8d8b14")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 117.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A10"
+		(shape input)
+		(at 99.76 84.92 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "b6fc861a-e468-4aca-855b-8ffdfea413a4")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 84.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "ROM_CE_N"
+		(shape input)
+		(at 99.76 115.4 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "096d0129-550b-4214-9a48-4b23abf4b5f6")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 115.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A0"
+		(shape input)
+		(at 99.76 59.52 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9aaaab6f-72e4-40f1-93f4-f6a7160a339b")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 59.52 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A1"
+		(shape input)
+		(at 99.76 62.06 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "b8a38b9e-b534-4f6c-a1c6-4167cb7ae7a2")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 62.06 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A2"
+		(shape input)
+		(at 99.76 64.6 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "b51202bd-e947-44cd-a788-69257c8b63cc")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 64.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A3"
+		(shape input)
+		(at 99.76 67.14 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f36d3e4a-976f-4056-a185-8c02d093a114")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 67.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A4"
+		(shape input)
+		(at 99.76 69.68 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "a546300d-0008-4da7-9896-11907e7d4839")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 69.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A5"
+		(shape input)
+		(at 99.76 72.22 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "0b58e312-750a-4feb-96f2-e3e227328e9d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 72.22 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A6"
+		(shape input)
+		(at 99.76 74.76 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "78541a9a-a2f5-400b-974f-218e97e8bbe9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 74.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A7"
+		(shape input)
+		(at 99.76 77.3 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "dec1593a-bbf2-49f0-9564-720125fe62f2")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 77.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A12"
+		(shape input)
+		(at 99.76 90 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "96ec59a0-116c-47b1-b3ea-16069c80f76c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 90 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "ROMB0"
+		(shape input)
+		(at 99.76 97.62 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "00c32caa-fa03-44ee-9c75-185709ad674c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 97.62 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "ROMB1"
+		(shape input)
+		(at 99.76 100.16 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "61db3e64-401f-4a0b-b1cf-b77ee4226e4c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 100.16 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "ROMA18_STRAP"
+		(shape input)
+		(at 99.76 105.24 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e57f7198-4cb8-4ef7-a8b7-d538fd64930f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 99.76 105.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ0"
+		(shape bidirectional)
+		(at 130.24 59.52 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "3bb65512-2e4c-461f-9af9-c8c312a41c1e")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 130.24 59.52 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ1"
+		(shape bidirectional)
+		(at 130.24 62.06 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "7db31062-d48c-4d70-aeea-2702074f3c0f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 130.24 62.06 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ2"
+		(shape bidirectional)
+		(at 130.24 64.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "da6b3efb-9515-45d8-a96c-d058aab1024d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 130.24 64.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ3"
+		(shape bidirectional)
+		(at 130.24 67.14 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "8c7679c1-792b-4f9a-9ac7-af8e96bd23ba")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 130.24 67.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ4"
+		(shape bidirectional)
+		(at 130.24 69.68 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "2e26ad16-0c13-4aad-af02-6b727d32fec4")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 130.24 69.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ5"
+		(shape bidirectional)
+		(at 130.24 72.22 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "5bca34f3-d4c5-4a4d-96d7-631d2f02e5fe")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 130.24 72.22 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ6"
+		(shape bidirectional)
+		(at 130.24 74.76 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "73da7fc5-e7c2-4613-8091-4b7fb8c8a9c1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 130.24 74.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ7"
+		(shape bidirectional)
+		(at 130.24 77.3 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "7d75f336-7f35-4b9f-935e-c44fe37afe96")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 130.24 77.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "+5V"
+		(shape input)
+		(at 115 53.17 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "a5dcc1c8-1f78-4540-a776-765d0a6a0513")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 115 53.17 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "GND"
+		(shape input)
+		(at 115 124.29 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "2b0729ee-ffe4-4c36-85fe-4155d45a4587")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 115 124.29 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 	)
 	(symbol
 		(lib_id "Memory_Flash:SST39SF040")
 		(at 115 90 0)
 		(unit 1)
+		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
+		(in_pos_files yes)
 		(dnp no)
 		(uuid "7c4eaf4d-1ccd-4e87-a6cb-06ad6ce7aedc")
 		(property "Reference" "U7"
 			(at 104.84 64.6 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
 		)
 		(property "Value" "SST39SF040 BOOT FLASH"
 			(at 117.54 64.6 0)
-			(effects (font (size 1.27 1.27)) (justify left bottom))
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
 		)
 		(property "Footprint" "Package_DIP:DIP-32_W15.24mm"
 			(at 115 87.46 0)
-			(effects (font (size 1.27 1.27)) hide)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
 		)
-		(property "Datasheet" "~"
+		(property "Datasheet" "http://ww1.microchip.com/downloads/en/DeviceDoc/25022B.pdf"
 			(at 115 87.46 0)
-			(effects (font (size 1.27 1.27)) hide)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
 		)
-	)
-	(global_label "ROMA18_STRAP" (shape input) (at 99.76 74.76 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000001"))
-	(global_label "ROMA17_STRAP" (shape input) (at 99.76 77.3 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000002"))
-	(global_label "ROMB1" (shape input) (at 99.76 79.84 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000003"))
-	(global_label "ROMB0" (shape input) (at 99.76 82.38 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000004"))
-	(global_label "A14" (shape input) (at 99.76 84.92 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000005"))
-	(global_label "A13" (shape input) (at 99.76 87.46 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000006"))
-	(global_label "A12" (shape input) (at 99.76 90 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000007"))
-	(global_label "A11" (shape input) (at 99.76 92.54 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000008"))
-	(global_label "A10" (shape input) (at 99.76 95.08 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000009"))
-	(global_label "A9" (shape input) (at 99.76 97.62 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000010"))
-	(global_label "A8" (shape input) (at 99.76 100.16 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000011"))
-	(global_label "A7" (shape input) (at 99.76 102.7 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000012"))
-	(global_label "A6" (shape input) (at 99.76 105.24 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000013"))
-	(global_label "A5" (shape input) (at 99.76 107.78 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000014"))
-	(global_label "A4" (shape input) (at 99.76 110.32 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000015"))
-	(global_label "A3" (shape input) (at 99.76 112.86 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000016"))
-	(global_label "A2" (shape input) (at 99.76 115.4 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000017"))
-	(global_label "A1" (shape input) (at 99.76 117.94 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000018"))
-	(global_label "A0" (shape input) (at 99.76 120.48 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000019"))
-	(global_label "ROM_CE_N" (shape input) (at 99.76 64.6 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000020"))
-	(global_label "LOW_OE_N" (shape input) (at 99.76 62.06 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000021"))
-	(global_label "ROM_WE_N" (shape input) (at 99.76 69.68 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a0f1a003-0001-4000-8000-000000000022"))
-	(global_label "LOW_DQ0" (shape bidirectional) (at 130.24 120.48 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000023"))
-	(global_label "LOW_DQ1" (shape bidirectional) (at 130.24 117.94 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000024"))
-	(global_label "LOW_DQ2" (shape bidirectional) (at 130.24 115.4 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000025"))
-	(global_label "LOW_DQ3" (shape bidirectional) (at 130.24 112.86 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000026"))
-	(global_label "LOW_DQ4" (shape bidirectional) (at 130.24 110.32 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000027"))
-	(global_label "LOW_DQ5" (shape bidirectional) (at 130.24 107.78 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000028"))
-	(global_label "LOW_DQ6" (shape bidirectional) (at 130.24 105.24 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000029"))
-	(global_label "LOW_DQ7" (shape bidirectional) (at 130.24 102.7 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000030"))
-	(global_label "+5V" (shape input) (at 115 126.83 90) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000031"))
-	(global_label "GND" (shape input) (at 115 55.71 270) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a0f1a003-0001-4000-8000-000000000032"))
-	(text "Wire targets: ROM_CE_N and LOW_OE_N select flash for reads. WE_N should be strapped high unless in-system flash programming is intentionally supported. ROMB0-ROMB1 can drive upper flash address bits for alternate boot images."
-		(at 18 140 0)
-		(effects (font (size 1.27 1.27)) (justify left))
-		(uuid "feae1f4b-b9ad-4900-a742-cfdab4bf9b71")
-	)
-	(wire (pts (xy 99.76 74.76) (xy 102.3 74.76)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_001"))
-	(wire (pts (xy 99.76 77.3) (xy 102.3 77.3)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_002"))
-	(wire (pts (xy 99.76 79.84) (xy 102.3 79.84)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_003"))
-	(wire (pts (xy 99.76 82.38) (xy 102.3 82.38)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_004"))
-	(wire (pts (xy 99.76 84.92) (xy 102.3 84.92)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_005"))
-	(wire (pts (xy 99.76 87.46) (xy 102.3 87.46)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_006"))
-	(wire (pts (xy 99.76 90) (xy 102.3 90)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_007"))
-	(wire (pts (xy 99.76 92.54) (xy 102.3 92.54)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_008"))
-	(wire (pts (xy 99.76 95.08) (xy 102.3 95.08)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_009"))
-	(wire (pts (xy 99.76 97.62) (xy 102.3 97.62)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_010"))
-	(wire (pts (xy 99.76 100.16) (xy 102.3 100.16)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_011"))
-	(wire (pts (xy 99.76 102.7) (xy 102.3 102.7)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_012"))
-	(wire (pts (xy 99.76 105.24) (xy 102.3 105.24)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_013"))
-	(wire (pts (xy 99.76 107.78) (xy 102.3 107.78)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_014"))
-	(wire (pts (xy 99.76 110.32) (xy 102.3 110.32)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_015"))
-	(wire (pts (xy 99.76 112.86) (xy 102.3 112.86)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_016"))
-	(wire (pts (xy 99.76 115.4) (xy 102.3 115.4)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_017"))
-	(wire (pts (xy 99.76 117.94) (xy 102.3 117.94)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_018"))
-	(wire (pts (xy 99.76 120.48) (xy 102.3 120.48)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_019"))
-	(wire (pts (xy 99.76 64.6) (xy 102.3 64.6)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_020"))
-	(wire (pts (xy 99.76 62.06) (xy 102.3 62.06)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_021"))
-	(wire (pts (xy 99.76 69.68) (xy 102.3 69.68)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_022"))
-	(wire (pts (xy 130.24 120.48) (xy 127.7 120.48)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_023"))
-	(wire (pts (xy 130.24 117.94) (xy 127.7 117.94)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_024"))
-	(wire (pts (xy 130.24 115.4) (xy 127.7 115.4)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_025"))
-	(wire (pts (xy 130.24 112.86) (xy 127.7 112.86)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_026"))
-	(wire (pts (xy 130.24 110.32) (xy 127.7 110.32)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_027"))
-	(wire (pts (xy 130.24 107.78) (xy 127.7 107.78)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_028"))
-	(wire (pts (xy 130.24 105.24) (xy 127.7 105.24)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_029"))
-	(wire (pts (xy 130.24 102.7) (xy 127.7 102.7)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_030"))
-	(wire (pts (xy 115 126.83) (xy 115 124.29)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_031"))
-	(wire (pts (xy 115 55.71) (xy 115 58.25)) (stroke (width 0) (type default)) (uuid "wire_stub_autogen_rom_flash_032"))
-	(sheet_instances
-		(path "/454c0b19-5f92-47ef-9d1a-4fd49dc7e9cd" (page "7"))
+		(property "Description" "Silicon Storage Technology (SSF) 512k x 8 Flash ROM"
+			(at 115 90 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "15"
+			(uuid "d3e15a50-0b12-46bb-a51e-5e36f6be6c0f")
+		)
+		(pin "14"
+			(uuid "1014d25f-fcc8-44bd-9be5-6b93e29e356d")
+		)
+		(pin "19"
+			(uuid "24c1d68c-a335-4b7d-9b78-70c027e46397")
+		)
+		(pin "21"
+			(uuid "c0239ca7-f009-4b3f-980d-0a46be10343e")
+		)
+		(pin "6"
+			(uuid "7fc5a61c-f974-44e4-a3e8-5fcb71f21627")
+		)
+		(pin "24"
+			(uuid "28ba89f1-617c-4fea-8a81-252c3c4fce73")
+		)
+		(pin "4"
+			(uuid "ff15c0f2-ff80-4d53-90c2-5bf75d7d715c")
+		)
+		(pin "9"
+			(uuid "9bba4757-0bc2-4904-835e-b96798080428")
+		)
+		(pin "11"
+			(uuid "75339acc-49ee-4fa1-a2fd-f37d15a7a1e1")
+		)
+		(pin "13"
+			(uuid "0410a1ea-4f22-4cb2-a0f4-92fe3c8beed6")
+		)
+		(pin "5"
+			(uuid "a3df7b5a-2c1c-4950-b720-d263b0bf2834")
+		)
+		(pin "7"
+			(uuid "bb5dbc9b-da0c-4452-b047-2bbb5084d334")
+		)
+		(pin "8"
+			(uuid "17995c26-4f4e-4eed-8ce3-390b2ed0e2bd")
+		)
+		(pin "10"
+			(uuid "cc1748cc-7f38-4bfb-ab55-80c003ddbb42")
+		)
+		(pin "12"
+			(uuid "17bc8f32-8bb6-47e9-ad53-309da54ca615")
+		)
+		(pin "17"
+			(uuid "917a8a1b-e2a4-45da-b3b9-c5cd6135ca1b")
+		)
+		(pin "18"
+			(uuid "8410d844-bb48-4e07-9d1c-4180292101d4")
+		)
+		(pin "20"
+			(uuid "8dccecfa-c901-44ba-901d-2bc19ad9c5cf")
+		)
+		(pin "22"
+			(uuid "21960494-4ed6-4f9b-8669-508119187b22")
+		)
+		(pin "23"
+			(uuid "51070107-cfae-4e0a-b772-4fcd94e29598")
+		)
+		(pin "31"
+			(uuid "bdf0f3ff-64d5-4e3b-8333-0988514a6c36")
+		)
+		(pin "27"
+			(uuid "d1328947-3050-4118-968a-c12ab9328a7c")
+		)
+		(pin "30"
+			(uuid "bb3ba0df-0991-445b-9c90-2656b12a177e")
+		)
+		(pin "28"
+			(uuid "cb888aef-9abe-47be-936f-2e776683c27d")
+		)
+		(pin "29"
+			(uuid "93a2d6c8-0efb-415c-80c4-5d556203c1ec")
+		)
+		(pin "26"
+			(uuid "8a0dda79-ec02-4dbf-8368-e13b49ee42c7")
+		)
+		(pin "25"
+			(uuid "9d1c1f96-ac9e-48ba-8d21-1b5e1727337a")
+		)
+		(pin "16"
+			(uuid "80b86b96-57ff-4094-aff7-9683c6a29281")
+		)
+		(pin "1"
+			(uuid "b6da0878-7466-47c0-8500-7d8122ea3be9")
+		)
+		(pin "32"
+			(uuid "ec123e66-d883-46e5-9489-c413bb039d2b")
+		)
+		(pin "2"
+			(uuid "9d8266d0-404d-4149-a1bd-0267b6902242")
+		)
+		(pin "3"
+			(uuid "62108fd0-c3ca-4f03-a1fc-5967820a3be6")
+		)
+		(instances
+			(project "memory-card"
+				(path "/2d2f7c7a-5e9c-4be2-91e2-0704c199e5d1/454c0b19-5f92-47ef-9d1a-4fd49dc7e9cd"
+					(reference "U7")
+					(unit 1)
+				)
+			)
+		)
 	)
 )

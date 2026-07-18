@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "JRE8BOS_Z80CPU")(type "KiCad")(uri "${KIPRJMOD}/z80-cpu-card.kicad_sym")(options "")(descr "JRE8BOS modular Z80 CPU card symbols"))
+)

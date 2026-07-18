@@ -245,84 +245,18 @@
 		)
 		(uuid "d129d4a4-df1a-4943-a84c-64185f4a4083")
 	)
-	(global_label "MAP0"
-		(shape bidirectional)
-		(at 89.76 82.38 180)
+	(global_label "+5V"
+		(shape input)
+		(at 120.24 84.92 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right)
+			(justify left)
 		)
-		(uuid "1cbf7fe2-d63e-4f37-b200-c73aa373fc02")
+		(uuid "042e0cda-e150-44c5-9838-d01e0a21a5d1")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 89.76 82.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "MAP1"
-		(shape bidirectional)
-		(at 89.76 84.92 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "e7edb8f7-09f8-4a32-8aa4-64aec88754a9")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 89.76 84.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "MODE16"
-		(shape bidirectional)
-		(at 89.76 87.46 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "7b92953f-654b-4274-9b0b-f03601fea771")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 89.76 87.46 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "FULL_RAM"
-		(shape bidirectional)
-		(at 89.76 90 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "5fdccffb-64f5-497e-84e1-fa89184382bf")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 89.76 90 0)
+			(at 120.24 84.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -355,6 +289,72 @@
 			)
 		)
 	)
+	(global_label "MAP0"
+		(shape bidirectional)
+		(at 89.76 82.38 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "1cbf7fe2-d63e-4f37-b200-c73aa373fc02")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 89.76 82.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "FULL_RAM"
+		(shape bidirectional)
+		(at 89.76 90 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "5fdccffb-64f5-497e-84e1-fa89184382bf")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 89.76 90 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "MODE16"
+		(shape bidirectional)
+		(at 89.76 87.46 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "7b92953f-654b-4274-9b0b-f03601fea771")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 89.76 87.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
 	(global_label "ROM_WE_N"
 		(shape bidirectional)
 		(at 89.76 95.08 180)
@@ -377,28 +377,6 @@
 			)
 		)
 	)
-	(global_label "+5V"
-		(shape input)
-		(at 120.24 84.92 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "042e0cda-e150-44c5-9838-d01e0a21a5d1")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 120.24 84.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "GND"
 		(shape input)
 		(at 120.24 87.46 0)
@@ -411,6 +389,28 @@
 		(uuid "b1c8ed8e-1fd3-4b63-9e44-6eba37cedb0c")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 120.24 87.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "MAP1"
+		(shape bidirectional)
+		(at 89.76 84.92 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e7edb8f7-09f8-4a32-8aa4-64aec88754a9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 89.76 84.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

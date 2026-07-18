@@ -1206,18 +1206,18 @@
 		)
 		(uuid "c2df45d6-64dd-44e6-8834-a7ba8a64ddc0")
 	)
-	(global_label "LOW_DATA_DIR"
+	(global_label "A15"
 		(shape input)
-		(at 52.3 102.16 180)
+		(at 132.3 107.24 180)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
 			(justify right)
 		)
-		(uuid "2ffe6ca1-150a-44dd-9b7e-4c77ee2fefe1")
+		(uuid "00101884-e920-423f-9721-07ac89978ef4")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 102.16 0)
+			(at 132.3 107.24 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1228,18 +1228,18 @@
 			)
 		)
 	)
-	(global_label "D0"
+	(global_label "LOW_DQ6"
 		(shape bidirectional)
-		(at 52.3 79.3 180)
+		(at 157.7 84.38 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right)
+			(justify left)
 		)
-		(uuid "88a543c3-f78b-4f22-8b25-37f610453c56")
+		(uuid "04e1d706-2eeb-4fa7-8dbc-aa0832439625")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 79.3 0)
+			(at 157.7 84.38 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1250,172 +1250,18 @@
 			)
 		)
 	)
-	(global_label "D1"
-		(shape bidirectional)
-		(at 52.3 81.84 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "b766abf4-bcf9-4802-9f90-c68d8d7262e0")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 81.84 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D2"
-		(shape bidirectional)
-		(at 52.3 84.38 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "9b026ca2-0f5f-4f4d-8051-aae1b40997ab")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 84.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D3"
-		(shape bidirectional)
-		(at 52.3 86.92 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "7414ee79-babd-4b35-a3f0-1ea3b48f4955")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 86.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D4"
-		(shape bidirectional)
-		(at 52.3 89.46 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "7cb3e6a3-f780-4781-98e1-fa82792807e1")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 89.46 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D5"
-		(shape bidirectional)
-		(at 52.3 92 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "c7edd79f-a394-4538-9f32-c84a999a9e30")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D6"
-		(shape bidirectional)
-		(at 52.3 94.54 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "ef8c1c2f-432c-4c73-bf21-d1c09538d3e5")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 94.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D7"
-		(shape bidirectional)
-		(at 52.3 97.08 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "6da18f10-f3db-44b0-8248-303fe1bc6a6c")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 97.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_XCVR_OE_N"
+	(global_label "A6"
 		(shape input)
-		(at 52.3 104.7 180)
+		(at 132.3 84.38 180)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
 			(justify right)
 		)
-		(uuid "cee8d849-4342-4e9e-bdd9-32aa45488344")
+		(uuid "092137e3-040e-4c38-a6b8-fcad26bc67b3")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 52.3 104.7 0)
+			(at 132.3 84.38 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1426,62 +1272,18 @@
 			)
 		)
 	)
-	(global_label "LOW_DQ0"
-		(shape bidirectional)
-		(at 77.7 79.3 0)
+	(global_label "RAMB0"
+		(shape input)
+		(at 132.3 109.78 180)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left)
+			(justify right)
 		)
-		(uuid "86f34bf1-e2ee-402d-92b0-b0bb55d4d058")
+		(uuid "0ab9c567-4cc9-4606-8449-10b8f16d8c33")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 77.7 79.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ1"
-		(shape bidirectional)
-		(at 77.7 81.84 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "67eef042-9677-4e23-bf27-dec144d6cc40")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 77.7 81.84 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ2"
-		(shape bidirectional)
-		(at 77.7 84.38 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "af809179-f75e-4fd8-a331-0fcccc87198c")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 77.7 84.38 0)
+			(at 132.3 109.78 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1536,18 +1338,40 @@
 			)
 		)
 	)
-	(global_label "LOW_DQ5"
-		(shape bidirectional)
-		(at 77.7 92 0)
+	(global_label "A11"
+		(shape input)
+		(at 132.3 97.08 180)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left)
+			(justify right)
 		)
-		(uuid "d7f7212b-ba6e-4c4d-9cce-ff126de332d0")
+		(uuid "2514e13b-792b-459d-88bf-1c5b157513de")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 77.7 92 0)
+			(at 132.3 97.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DATA_DIR"
+		(shape input)
+		(at 52.3 102.16 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "2ffe6ca1-150a-44dd-9b7e-4c77ee2fefe1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 102.16 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1602,94 +1426,6 @@
 			)
 		)
 	)
-	(global_label "+5V"
-		(shape input)
-		(at 65 71.68 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "ecf0bfcc-7679-4a7a-9e78-4f649b5a24e1")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 65 71.68 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "GND"
-		(shape input)
-		(at 65 112.32 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "d7122a0f-f90f-4f10-9c94-3b603a3e7a8b")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 65 112.32 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "RAMB2"
-		(shape input)
-		(at 132.3 114.86 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "52ac04d8-55b9-4db1-8974-e9f4b28fa7d1")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 114.86 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "RAMB0"
-		(shape input)
-		(at 132.3 109.78 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "0ab9c567-4cc9-4606-8449-10b8f16d8c33")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 109.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "A14"
 		(shape input)
 		(at 132.3 104.7 180)
@@ -1702,556 +1438,6 @@
 		(uuid "3433ea40-125e-4fdb-8a8f-37ca3fc2e846")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 132.3 104.7 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A12"
-		(shape input)
-		(at 132.3 99.62 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "7db400c0-042c-4459-a960-bf094a02ea2d")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 99.62 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A7"
-		(shape input)
-		(at 132.3 86.92 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "e5f9afd3-e6f1-4005-b369-28da66e74698")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 86.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A6"
-		(shape input)
-		(at 132.3 84.38 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "092137e3-040e-4c38-a6b8-fcad26bc67b3")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 84.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A5"
-		(shape input)
-		(at 132.3 81.84 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "f0d79ebe-d935-414c-b3c6-5e29f73e64e5")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 81.84 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A4"
-		(shape input)
-		(at 132.3 79.3 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "eae60089-6e98-4540-bc49-dd86799f3f47")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 79.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A3"
-		(shape input)
-		(at 132.3 76.76 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "9dc52a1d-ee5c-4e8e-a8be-ed981ba831f2")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 76.76 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A2"
-		(shape input)
-		(at 132.3 74.22 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "edf9a1f5-580c-4781-b73f-cf088ed9d266")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 74.22 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A1"
-		(shape input)
-		(at 132.3 71.68 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "89339912-adfa-4131-9ce6-37ebad9cd56c")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 71.68 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A0"
-		(shape input)
-		(at 132.3 69.14 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "596f2803-d0fb-4670-b32c-9e2d1c8604b9")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 69.14 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A10"
-		(shape input)
-		(at 132.3 94.54 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "66e342be-27ea-41d1-8b4c-02c517c653a1")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 94.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A11"
-		(shape input)
-		(at 132.3 97.08 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "2514e13b-792b-459d-88bf-1c5b157513de")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 97.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A9"
-		(shape input)
-		(at 132.3 92 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "8237bd89-146c-45e7-9a44-2d669ec8bd3f")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A8"
-		(shape input)
-		(at 132.3 89.46 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "ece5d201-3cd2-4606-8a96-1af6f9016b8c")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 89.46 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A13"
-		(shape input)
-		(at 132.3 102.16 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "aef155ab-ace7-49f4-a12a-35529ea7d6c5")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 102.16 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "RAMB1"
-		(shape input)
-		(at 132.3 112.32 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "f97b29af-dc7e-4ae1-9c37-9b0d28cd898d")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 112.32 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "A15"
-		(shape input)
-		(at 132.3 107.24 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "00101884-e920-423f-9721-07ac89978ef4")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 132.3 107.24 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ0"
-		(shape bidirectional)
-		(at 157.7 69.14 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "f5e91f7e-3dfc-4c65-8170-d074ad48cebc")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 157.7 69.14 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ1"
-		(shape bidirectional)
-		(at 157.7 71.68 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "912f60ca-57e6-4fe4-a9c7-75bd36000d40")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 157.7 71.68 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ2"
-		(shape bidirectional)
-		(at 157.7 74.22 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "ca065f3e-dc4d-4d9c-8edd-d69e148d45a9")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 157.7 74.22 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ3"
-		(shape bidirectional)
-		(at 157.7 76.76 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "4effd1a7-6d9b-414a-b366-addc1a1e6d72")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 157.7 76.76 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ4"
-		(shape bidirectional)
-		(at 157.7 79.3 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "65bdc0d2-ac8e-4b1f-8564-d98dfa35527d")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 157.7 79.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ5"
-		(shape bidirectional)
-		(at 157.7 81.84 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "fec81da6-99d5-4d5f-bf4a-30fd16dc846d")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 157.7 81.84 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ6"
-		(shape bidirectional)
-		(at 157.7 84.38 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "04e1d706-2eeb-4fa7-8dbc-aa0832439625")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 157.7 84.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_DQ7"
-		(shape bidirectional)
-		(at 157.7 86.92 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "9d8b44b1-a710-4050-b026-fd49abdca672")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 157.7 86.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "LOW_RAM_CE_N"
-		(shape input)
-		(at 157.7 94.54 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "8d17871b-339a-4332-9bb0-bd0d8252b548")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 157.7 94.54 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2284,6 +1470,138 @@
 			)
 		)
 	)
+	(global_label "LOW_DQ3"
+		(shape bidirectional)
+		(at 157.7 76.76 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "4effd1a7-6d9b-414a-b366-addc1a1e6d72")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 157.7 76.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "RAMB2"
+		(shape input)
+		(at 132.3 114.86 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "52ac04d8-55b9-4db1-8974-e9f4b28fa7d1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 114.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A0"
+		(shape input)
+		(at 132.3 69.14 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "596f2803-d0fb-4670-b32c-9e2d1c8604b9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 69.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ4"
+		(shape bidirectional)
+		(at 157.7 79.3 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "65bdc0d2-ac8e-4b1f-8564-d98dfa35527d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 157.7 79.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A10"
+		(shape input)
+		(at 132.3 94.54 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "66e342be-27ea-41d1-8b4c-02c517c653a1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 94.54 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ1"
+		(shape bidirectional)
+		(at 77.7 81.84 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "67eef042-9677-4e23-bf27-dec144d6cc40")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 77.7 81.84 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
 	(global_label "LOW_WE_N"
 		(shape input)
 		(at 157.7 99.62 0)
@@ -2296,6 +1614,402 @@
 		(uuid "680cdfe9-635f-45d0-b340-d726916cd954")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 157.7 99.62 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "D7"
+		(shape bidirectional)
+		(at 52.3 97.08 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "6da18f10-f3db-44b0-8248-303fe1bc6a6c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 97.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "D3"
+		(shape bidirectional)
+		(at 52.3 86.92 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "7414ee79-babd-4b35-a3f0-1ea3b48f4955")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 86.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "D4"
+		(shape bidirectional)
+		(at 52.3 89.46 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "7cb3e6a3-f780-4781-98e1-fa82792807e1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 89.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A12"
+		(shape input)
+		(at 132.3 99.62 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "7db400c0-042c-4459-a960-bf094a02ea2d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 99.62 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A9"
+		(shape input)
+		(at 132.3 92 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "8237bd89-146c-45e7-9a44-2d669ec8bd3f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ0"
+		(shape bidirectional)
+		(at 77.7 79.3 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "86f34bf1-e2ee-402d-92b0-b0bb55d4d058")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 77.7 79.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "D0"
+		(shape bidirectional)
+		(at 52.3 79.3 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "88a543c3-f78b-4f22-8b25-37f610453c56")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 79.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A1"
+		(shape input)
+		(at 132.3 71.68 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "89339912-adfa-4131-9ce6-37ebad9cd56c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 71.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_RAM_CE_N"
+		(shape input)
+		(at 157.7 94.54 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "8d17871b-339a-4332-9bb0-bd0d8252b548")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 157.7 94.54 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ1"
+		(shape bidirectional)
+		(at 157.7 71.68 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "912f60ca-57e6-4fe4-a9c7-75bd36000d40")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 157.7 71.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "D2"
+		(shape bidirectional)
+		(at 52.3 84.38 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9b026ca2-0f5f-4f4d-8051-aae1b40997ab")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 84.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ7"
+		(shape bidirectional)
+		(at 157.7 86.92 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "9d8b44b1-a710-4050-b026-fd49abdca672")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 157.7 86.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A3"
+		(shape input)
+		(at 132.3 76.76 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9dc52a1d-ee5c-4e8e-a8be-ed981ba831f2")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 76.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A13"
+		(shape input)
+		(at 132.3 102.16 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "aef155ab-ace7-49f4-a12a-35529ea7d6c5")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 102.16 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ2"
+		(shape bidirectional)
+		(at 77.7 84.38 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "af809179-f75e-4fd8-a331-0fcccc87198c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 77.7 84.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "D1"
+		(shape bidirectional)
+		(at 52.3 81.84 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "b766abf4-bcf9-4802-9f90-c68d8d7262e0")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 81.84 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "D5"
+		(shape bidirectional)
+		(at 52.3 92 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "c7edd79f-a394-4538-9f32-c84a999a9e30")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ2"
+		(shape bidirectional)
+		(at 157.7 74.22 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "ca065f3e-dc4d-4d9c-8edd-d69e148d45a9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 157.7 74.22 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2328,6 +2042,226 @@
 			)
 		)
 	)
+	(global_label "LOW_XCVR_OE_N"
+		(shape input)
+		(at 52.3 104.7 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "cee8d849-4342-4e9e-bdd9-32aa45488344")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 104.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "GND"
+		(shape input)
+		(at 65 112.32 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d7122a0f-f90f-4f10-9c94-3b603a3e7a8b")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 65 112.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ5"
+		(shape bidirectional)
+		(at 77.7 92 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d7f7212b-ba6e-4c4d-9cce-ff126de332d0")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 77.7 92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A7"
+		(shape input)
+		(at 132.3 86.92 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e5f9afd3-e6f1-4005-b369-28da66e74698")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 86.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A4"
+		(shape input)
+		(at 132.3 79.3 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "eae60089-6e98-4540-bc49-dd86799f3f47")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 79.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A8"
+		(shape input)
+		(at 132.3 89.46 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "ece5d201-3cd2-4606-8a96-1af6f9016b8c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 89.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "+5V"
+		(shape input)
+		(at 65 71.68 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "ecf0bfcc-7679-4a7a-9e78-4f649b5a24e1")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 65 71.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A2"
+		(shape input)
+		(at 132.3 74.22 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "edf9a1f5-580c-4781-b73f-cf088ed9d266")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 74.22 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "D6"
+		(shape bidirectional)
+		(at 52.3 94.54 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "ef8c1c2f-432c-4c73-bf21-d1c09538d3e5")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 52.3 94.54 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "A5"
+		(shape input)
+		(at 132.3 81.84 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f0d79ebe-d935-414c-b3c6-5e29f73e64e5")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 81.84 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
 	(global_label "GND"
 		(shape input)
 		(at 145 119.94 90)
@@ -2340,6 +2274,72 @@
 		(uuid "f2f89f84-3533-4479-91a7-9af0b71feb39")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 145 119.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ0"
+		(shape bidirectional)
+		(at 157.7 69.14 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "f5e91f7e-3dfc-4c65-8170-d074ad48cebc")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 157.7 69.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "RAMB1"
+		(shape input)
+		(at 132.3 112.32 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f97b29af-dc7e-4ae1-9c37-9b0d28cd898d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 132.3 112.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "LOW_DQ5"
+		(shape bidirectional)
+		(at 157.7 81.84 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "fec81da6-99d5-4d5f-bf4a-30fd16dc846d")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 157.7 81.84 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

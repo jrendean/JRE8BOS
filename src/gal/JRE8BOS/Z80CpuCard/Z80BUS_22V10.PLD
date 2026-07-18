@@ -1,0 +1,80 @@
+Name            Z80BUS;
+Partno          Z80CPU-CARD;
+Revision        01;
+Date            07/18/26;
+Designer        JR Endea;
+Company         ;
+Location        USA;
+Assembly        None;
+Device          p22v10;
+
+/*
+ * JRE8BOS modular Z80 CPU-card GAL.
+ *
+ * Scope for the first card revision:
+ * - Decode Z80 I/O cycles into backplane IOSEL0_N..IOSEL7_N using A5-A7.
+ * - Control the 74HCT245 data transceiver.
+ * - Native Z80 MREQ_N, IORQ_N, RD_N, and WR_N are passed to the backplane as
+ *   bus strobes outside this GAL.
+ * - BE0_N is tied asserted low, BE1_N tied deasserted high on the schematic.
+ */
+
+/* Pin map
+        --------
+RD_N       |1     24| Vcc
+WR_N       |2     23| IOSEL0_N
+MREQ_N     |3     22| IOSEL1_N
+IORQ_N     |4     21| IOSEL2_N
+M1_N       |5     20| IOSEL3_N
+RESET_N    |6     19| IOSEL4_N
+A5         |7     18| IOSEL5_N
+A6         |8     17| IOSEL6_N
+A7         |9     16| IOSEL7_N
+GND_TIE    |10    15| DATA_DIR
+RFSH_N     |11    14| DATA_OE_N
+Gnd        |12    13| READY_N
+        --------
+*/
+
+Pin 1  = RD_N;
+Pin 2  = WR_N;
+Pin 3  = MREQ_N;
+Pin 4  = IORQ_N;
+Pin 5  = M1_N;
+Pin 6  = RESET_N;
+Pin 7  = A5;
+Pin 8  = A6;
+Pin 9  = A7;
+Pin 10 = GND_TIE;
+Pin 11 = RFSH_N;
+Pin 13 = READY_N;
+
+Pin 23 = IOSEL0_N;
+Pin 22 = IOSEL1_N;
+Pin 21 = IOSEL2_N;
+Pin 20 = IOSEL3_N;
+Pin 19 = IOSEL4_N;
+Pin 18 = IOSEL5_N;
+Pin 17 = IOSEL6_N;
+Pin 16 = IOSEL7_N;
+Pin 15 = DATA_DIR;
+Pin 14 = DATA_OE_N;
+
+IO_CYCLE = !IORQ_N & M1_N;        /* Ignore interrupt acknowledge for IOSEL decode. */
+BUS_CYCLE = (!MREQ_N # !IORQ_N) & RFSH_N;
+READ_OR_WRITE = !RD_N # !WR_N;
+
+!IOSEL0_N = IO_CYCLE & !A7 & !A6 & !A5;
+!IOSEL1_N = IO_CYCLE & !A7 & !A6 &  A5;
+!IOSEL2_N = IO_CYCLE & !A7 &  A6 & !A5;
+!IOSEL3_N = IO_CYCLE & !A7 &  A6 &  A5;
+!IOSEL4_N = IO_CYCLE &  A7 & !A6 & !A5;
+!IOSEL5_N = IO_CYCLE &  A7 & !A6 &  A5;
+!IOSEL6_N = IO_CYCLE &  A7 &  A6 & !A5;
+!IOSEL7_N = IO_CYCLE &  A7 &  A6 &  A5;
+
+/* 74HCT245 direction: high means CPU/card A-side drives backplane B-side. */
+DATA_DIR = !WR_N;
+
+/* Enable data transceiver only during memory or I/O reads/writes, not refresh. */
+!DATA_OE_N = BUS_CYCLE & READ_OR_WRITE;

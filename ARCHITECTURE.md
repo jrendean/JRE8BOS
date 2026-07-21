@@ -18,7 +18,7 @@ real operating system to evolve on removable media.
 The ROM should only contain:
 
 - hardware initialization required to reach the boot device;
-- BIOS vectors used by the loaded system;
+- a small ROM boot-services vector table for low-level bootstrap entry points;
 - SD/FAT loading code needed to find and load the system image;
 - minimal diagnostic commands useful when the system fails to boot.
 
@@ -37,7 +37,7 @@ support code.
 
 The design is intentionally influenced by CP/M and DOS:
 
-- a ROM BIOS owns the lowest-level machine interface;
+- ROM boot services own the lowest-level machine interface;
 - the loaded system owns BDOS-like services and a command processor;
 - transient apps are simple `.COM`-style binaries loaded into a known region;
 - a stable vector/call table is preferred over direct linking to system internals.
@@ -47,18 +47,18 @@ borrow the useful structure while keeping the implementation small and portable.
 
 ## System Layers
 
-### ROM BIOS
+### ROM Boot Services
 
-The ROM BIOS is the first-stage runtime. It is built separately for each CPU/platform
+The ROM is the first-stage runtime. It is built separately for each CPU/platform
 and is expected to live in ROM or EEPROM.
 
 Current ROM responsibilities:
 
 - initialize enough hardware to report status and access storage;
 - initialize the platform console path;
-- install or expose the BIOS vector table;
-- provide low-level BIOS functions such as character output, character input,
-  LED control, block reads, VERA calls, and program/system launch support;
+- install or expose the boot-services vector table;
+- provide low-level boot services such as character output, character input,
+  VERA register/text calls, and program/system launch support;
 - attempt to load the system image from SD/FAT storage;
 - fall back to a small diagnostic monitor if the system cannot be loaded.
 
@@ -125,8 +125,7 @@ Current driver areas include:
 
 - block device abstraction;
 - FAT file access;
-- SPI support;
-- SD card access;
+- VERA SD card access;
 - UART support;
 - LCD/HD44780 support;
 - LED bank support;
@@ -144,11 +143,12 @@ The current boot flow is:
 2. ROM startup initializes C runtime support where needed.
 3. ROM platform initialization brings up basic I/O.
 4. ROM initializes the console path and available diagnostic devices.
-5. ROM exposes the BIOS vector table at the platform-defined address.
+5. ROM exposes the boot-services vector table at the platform-defined address.
 6. ROM attempts to locate and load the system image from FAT storage.
 7. If the system image loads successfully, ROM jumps to the system entry point.
 8. If boot fails, ROM remains in the diagnostic monitor.
-9. `SYS.BIN` starts, initializes the OS vector table and syscall gate, and enters the
+9. `SYS.BIN` starts, reclaims the boot ROM address space as RAM on current 6502 and
+   Z80 hardware, initializes the OS vector table and syscall gate, and enters the
    shell.
 10. The shell runs built-in commands or loads transient `.COM` apps.
 
@@ -191,7 +191,7 @@ platform/6502/sys/    6502 system image startup, config, and OS call entry
 platform/6502/app/    6502 transient app startup, config, and syscall stubs
 
 platform/z80/common/  Shared Z80 platform C/assembly support
-platform/z80/rom/     Z80 ROM memory model, BIOS vectors, and launch code
+platform/z80/rom/     Z80 ROM memory model, boot-services vectors, and launch code
 platform/z80/sys/     Z80 system image memory/startup and OS call entry
 platform/z80/app/     Z80 transient app memory/startup and syscall stubs
 ```
@@ -208,11 +208,12 @@ own them:
 
 There are two important ABI boundaries:
 
-1. ROM BIOS to loaded system.
+1. ROM boot services to loaded system.
 2. Loaded system to transient apps.
 
-The BIOS ABI is the stable surface provided by ROM. It lets `SYS.BIN` call low-level
-machine services without knowing the exact ROM implementation.
+The boot-services ABI is the stable surface provided by ROM. Current `SYS.BIN`
+images are self-contained after handoff, so this table is kept small and focused on
+bootstrap entry points rather than user-facing system services.
 
 The OS ABI is the stable surface provided by `SYS.BIN`. It lets apps call console,
 filesystem, process, and utility services without linking those services into every
@@ -247,13 +248,14 @@ The current model is simple and easy to reason about, but it has known limitatio
 - programs are not relocatable;
 - there is no program header describing load requirements;
 - there is no allocator for arbitrary program placement;
-- there is no RAM banking yet;
-- ROM is not currently banked out after boot.
+- there is no general RAM banking API yet;
+- ROM reclaim is currently a fixed platform startup action rather than a general
+  memory-management service.
 
 The intended future model is to add memory banking and program metadata so the system
-can reclaim ROM address space where hardware permits, load programs into arbitrary
-available memory, and support larger apps without forcing every platform into the same
-flat-memory layout.
+can use the additional 512 KiB SRAM fitted to both current platforms, load programs
+into arbitrary available memory, and support larger apps without forcing every
+platform into the same flat-memory layout.
 
 ## Build Model
 
@@ -265,7 +267,6 @@ Common build targets:
 make rom_6502
 make rom_z80
 make system
-make sd
 make clean
 ```
 
@@ -274,8 +275,10 @@ make clean
 Current output layout:
 
 ```text
-output/6502/          6502 ROM, SYS.BIN, apps, and staged SD files
-output/z80/           Z80 ROM, SYS.BIN, apps, and staged SD files
+output/6502/          6502 ROM, SYS.BIN, and apps
+output/z80/           Z80 ROM, SYS.BIN, and apps
+output/sd/6502/       staged 6502 SYS.BIN and apps
+output/sd/z80/        staged Z80 SYS.BIN and apps
 ```
 
 The ROM and system builds intentionally use different source lists. This prevents the
@@ -305,8 +308,8 @@ The current boot expectation is:
 - `SYS.BIN` later provides richer media commands and app loading.
 
 The default tested boot path uses SD card media. VERA SD support is part of the
-current storage story, and SPI/GPIO SD support exists where the platform wiring and
-drivers provide it.
+current storage story. The older GPIO SD/SPI backend has been removed from current
+ROM and system builds.
 
 The storage direction is:
 
@@ -329,7 +332,7 @@ console device routing more explicit:
 - output to VERA text;
 - selectable or mirrored console routes.
 
-The intended model is for the system to own user-facing console policy while BIOS
+The intended model is for the system to own user-facing console policy while ROM
 keeps only the minimum console behavior needed for boot diagnostics.
 
 ## Command Model
@@ -383,7 +386,7 @@ Then it should define:
 
 - memory layout;
 - ROM entry/reset behavior;
-- BIOS vector table location and call method;
+- boot-services vector table location and call method;
 - system load address and OS vector/call-gate location;
 - transient app load address and maximum size;
 - app syscall stub;
@@ -399,8 +402,8 @@ but several areas are still intentionally simple.
 
 Known limitations:
 
-- no RAM bank switching yet;
-- ROM is not swapped out after startup;
+- no general RAM bank switching API yet;
+- ROM reclaim is platform startup code rather than an app-visible memory service;
 - apps load at fixed addresses;
 - apps have fixed maximum sizes;
 - no relocatable binary format;
@@ -434,7 +437,7 @@ Use these rules when changing the architecture:
 
 ## Related Documents
 
-- [ABI.md](ABI.md): current ABI, BIOS vectors, OS vectors, memory maps, and app
+- [ABI.md](ABI.md): current ABI, boot-services vectors, OS vectors, memory maps, and app
   contracts.
 - [ROADMAP.md](ROADMAP.md): planned memory banking, device routing, VERA commands,
   CP/M/DOS alignment, and additional CPU ports.

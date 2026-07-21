@@ -1,19 +1,19 @@
 #include "console.h"
-#include "bios.h"
+#include "boot_services.h"
 
 static unsigned char console_output = CONSOLE_OUTPUT_SERIAL;
 void console_init(void) {
-    bios_console_init();
+    boot_console_init();
     console_output = CONSOLE_OUTPUT_SERIAL;
 }
 
 unsigned char console_probe_vera(void) {
-    unsigned char old_value = bios_vera_read_reg(0x00);
+    unsigned char old_value = boot_vera_read_reg(0x00);
     unsigned char read_value;
 
-    bios_vera_write_reg(0x00, 0x12);
-    read_value = bios_vera_read_reg(0x00);
-    bios_vera_write_reg(0x00, old_value);
+    boot_vera_write_reg(0x00, 0x12);
+    read_value = boot_vera_read_reg(0x00);
+    boot_vera_write_reg(0x00, old_value);
 
     return (unsigned char)(read_value == 0x12);
 }
@@ -34,7 +34,7 @@ unsigned char console_set_output(unsigned char output) {
     }
 
     if (output == CONSOLE_OUTPUT_VERA || output == CONSOLE_OUTPUT_BOTH) {
-        bios_vera_init();
+        boot_vera_init();
     }
 
     console_output = output;
@@ -44,14 +44,14 @@ unsigned char console_set_output(unsigned char output) {
 void console_putc(char c) {
     if (c == '\n') {
         if (console_output == CONSOLE_OUTPUT_SERIAL || console_output == CONSOLE_OUTPUT_BOTH) {
-            bios_console_putc('\r');
+            boot_console_putc('\r');
         }
     }
     if (console_output == CONSOLE_OUTPUT_SERIAL || console_output == CONSOLE_OUTPUT_BOTH) {
-        bios_console_putc(c);
+        boot_console_putc(c);
     }
     if (console_output == CONSOLE_OUTPUT_VERA || console_output == CONSOLE_OUTPUT_BOTH) {
-        bios_vera_putc(c);
+        boot_vera_putc(c);
     }
 }
 
@@ -94,7 +94,7 @@ void console_getline(char* buffer, int maxlen) {
     int i = 0;
 
     while (i < maxlen - 1) {
-        char c = bios_console_getc();
+        char c = boot_console_getc();
 
         if (c == '\r' || c == '\n') {
             console_putc('\n');

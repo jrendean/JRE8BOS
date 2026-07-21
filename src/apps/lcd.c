@@ -22,7 +22,7 @@ void transient_main(void) {
             app_puts("Usage: lcd clear\n");
             return;
         }
-        bios_lcd_clear();
+        app_lcd_clear();
         return;
     }
 
@@ -34,9 +34,9 @@ void transient_main(void) {
 
         for (i = 2; i < argc; i++) {
             if (i > 2) {
-                bios_lcd_putc(' ');
+                app_lcd_putc(' ');
             }
-            bios_lcd_puts(argv[i]);
+            app_lcd_puts(argv[i]);
         }
         return;
     }
@@ -59,7 +59,7 @@ void transient_main(void) {
             return;
         }
 
-        bios_lcd_goto(x, y);
+        app_lcd_goto(x, y);
         return;
     }
 

@@ -36,7 +36,7 @@ A12   |6     19| /IO1
 A11   |7     18| /IO2
 A10   |8     17| /IO3
 A9    |9     16| /IO4
-A8    |10    15| A4
+A8    |10    15| /RESET
 A7    |11    14| A5
 Gnd   |12    13| A6 
        --------
@@ -59,55 +59,74 @@ Pin 10 =  A8;
 Pin 11 =  A7;
 Pin 13 =  A6;
 Pin 14 =  A5;
-Pin 15 =  A4;
+Pin 15 =  RESET_N;
+
 /*
- * Outputs:  define outputs - all are simple combinatorial
+ * Outputs. RAM/ROM/I/O selects are active low; ROM_DISABLED is active high.
  */
 Pin 23 = OE;     /* to RAM and ROM chips */
 Pin 22 = WE;     /* to RAM and ROM chips */
 Pin 21 = RAM;    /* to RAM /CS pin */
 Pin 20 = ROM;    /* to ROM /CS pin */
-Pin 19 = CS1;    /* to IO Device #1 /CS */
-Pin 18 = CS2;    /* to IO Device #2 /CS */
-Pin 17 = CS3;    /* to IO Device #3 /CS */
-Pin 16 = CS4;    /* to IO Device #4 /CS */
+Pin 19 = ROM_DISABLED; /* high after write to $8000-$80FF, cleared by RESET_N */
+Pin 18 = CS2;    /* to IO Device #2 /CS: VIA2 at $FE20-$FE3F */
+Pin 17 = CS3;    /* to IO Device #3 /CS: ACIA at $FE40-$FE5F */
+Pin 16 = CS4;    /* to IO Device #4 /CS: VERA at $FE60-$FE7F */
 
 /*
  * Logic:  All outputs are active low signals in the target system.
  */
 
-/* original from website
-$0000-$01FF - RAM (zero page and stack space)
-$0200-$020F - IO Device #1 (16 bytes) 
-$0210-$021F - IO Device #2 (16 bytes) 
-$0220-$022F - IO Device #3 (16 bytes) 
-$0230-$023F - IO Device #4 (16 bytes) 
-$0240-$02FF - unassigned (can be externally decoded for use) 
-$0300-$7FFF - RAM 
-$8000-$FFFF - ROM 
-ROM = !A15;
-RAM = A15 # (!A14 & !A13 & !A12 & !A11 & !A10 & A9 & !A8);
-CS1 = !(!A15 & !A14 & !A13 & !A12 & !A11 & !A10 & A9 & !A8 & !A7 & !A6 & !A5 & !A4);
-CS2 = !(!A15 & !A14 & !A13 & !A12 & !A11 & !A10 & A9 & !A8 & !A7 & !A6 & !A5 & A4);
-CS3 = !(!A15 & !A14 & !A13 & !A12 & !A11 & !A10 & A9 & !A8 & !A7 & !A6 & A5 & !A4);
-CS4 = !(!A15 & !A14 & !A13 & !A12 & !A11 & !A10 & A9 & !A8 & !A7 & !A6 & A5 & A4);
-*/
 /*
-$0000-$01FF - RAM (zero page and stack space)
-$0300-$7FFF - RAM 
-$8000-$800F - IO Device #1 (16 bytes) 
-$8010-$801F - IO Device #2 (16 bytes) 
-$8020-$802F - IO Device #3 (16 bytes) 
-$8030-$803F - IO Device #4 (16 bytes) 
-$8040-$80FF - unassigned (can be externally decoded for use) 
-$8100-$FFFF - ROM 
-*/
-ROM = !A15 # (!A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8);
-RAM = A15;
-CS1 = !(A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & !A7 & !A6 & !A5 & !A4);
-CS2 = !(A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & !A7 & !A6 & !A5 & A4);
-CS3 = !(A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & !A7 & !A6 & A5 & !A4);
-CS4 = !(A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & !A7 & !A6 & A5 & A4);
+ * Current JRE8BOS 6502 map:
+ *
+ * Reset / boot:
+ *   $0000-$7FFF  RAM
+ *   $8000-$FDFF  ROM; writing $8000-$80FF reclaims ROM
+ *   $FE00-$FEFF  I/O page; no RAM/ROM selected
+ *   $FF00-$FFFF  ROM
+ *
+ * After ROM_DISABLED:
+ *   $0000-$FDFF  RAM
+ *   $FE00-$FEFF  I/O page; no RAM/ROM selected
+ *   $FF00-$FFFF  RAM
+ *
+ * Software currently writes $04 to $8003. The GAL only decodes the write; the
+ * value is ignored. RESET_N must be wired to pin 15, replacing the old A4 input.
+ * Pin 19 is used as a GAL feedback output for ROM_DISABLED, replacing the old
+ * IO1 chip-select. This preserves the old 32-byte slots for VIA2, ACIA, and VERA.
+ */
 
-WE = !(PHI2 & !RW);
-OE = !(PHI2 & RW);
+CONTROL_WINDOW = A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8;
+HIGH_IO_WINDOW = A15 &  A14 &  A13 &  A12 &  A11 &  A10 &  A9 & !A8;
+
+ROM_SWAP_SEL = PHI2 & !RW & !ROM_DISABLED & CONTROL_WINDOW;
+ROM_DISABLED = RESET_N & (ROM_DISABLED # ROM_SWAP_SEL);
+
+VIA2_SEL = HIGH_IO_WINDOW & !A7 & !A6 &  A5; /* $FE20-$FE3F */
+ACIA_SEL = HIGH_IO_WINDOW & !A7 &  A6 & !A5; /* $FE40-$FE5F */
+VERA_SEL = HIGH_IO_WINDOW & !A7 &  A6 &  A5; /* $FE60-$FE7F */
+
+!RAM = !A15
+     # ROM_DISABLED & !A14
+     # ROM_DISABLED & !A13
+     # ROM_DISABLED & !A12
+     # ROM_DISABLED & !A11
+     # ROM_DISABLED & !A10
+     # ROM_DISABLED & !A9
+     # ROM_DISABLED &  A8;
+
+!ROM = A15 & !ROM_DISABLED & !A14
+     # A15 & !ROM_DISABLED & !A13
+     # A15 & !ROM_DISABLED & !A12
+     # A15 & !ROM_DISABLED & !A11
+     # A15 & !ROM_DISABLED & !A10
+     # A15 & !ROM_DISABLED & !A9
+     # A15 & !ROM_DISABLED &  A8;
+
+!WE = PHI2 & !RW;
+!OE = PHI2 &  RW;
+
+!CS2 = VIA2_SEL;
+!CS3 = ACIA_SEL;
+!CS4 = VERA_SEL;

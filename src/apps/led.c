@@ -31,11 +31,11 @@ void transient_main(void) {
         return;
     }
 
-    count = bios_led_count();
+    count = app_led_count();
 
     if (app_strcmp(argv[1], "all") == 0) {
         for (led = 1; led <= count; led++) {
-            bios_led_set(led, on);
+            app_led_set(led, on);
         }
         return;
     }
@@ -45,5 +45,5 @@ void transient_main(void) {
         return;
     }
 
-    bios_led_set(led, on);
+    app_led_set(led, on);
 }

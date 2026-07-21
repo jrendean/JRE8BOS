@@ -19,22 +19,11 @@ static const char* block_status_text(block_device_status_t status) {
 }
 
 static const char* block_backend_name(block_device_backend_t backend) {
-    switch (backend) {
-        case BLOCK_DEVICE_BACKEND_SD_SPI:
-            return "gpio";
-        case BLOCK_DEVICE_BACKEND_VERA_SD:
-            return "vera";
-    }
-
-    return "unknown";
+    (void)backend;
+    return "vera";
 }
 
 static unsigned char parse_block_backend_arg(const char* s, block_device_backend_t* backend) {
-    if (app_strcmp(s, "gpio") == 0) {
-        *backend = BLOCK_DEVICE_BACKEND_SD_SPI;
-        return 1;
-    }
-
     if (app_strcmp(s, "vera") == 0) {
         *backend = BLOCK_DEVICE_BACKEND_VERA_SD;
         return 1;
@@ -54,7 +43,7 @@ void transient_main(void) {
     block_device_status_t status;
 
     if (argc > 3) {
-        app_puts("Usage: sd [gpio|vera] [hex_lba]\n");
+        app_puts("Usage: sd [vera] [hex_lba]\n");
         return;
     }
 
@@ -71,12 +60,12 @@ void transient_main(void) {
     }
 
     if (argc != arg_index) {
-        app_puts("Usage: sd [gpio|vera] [hex_lba]\n");
+        app_puts("Usage: sd [vera] [hex_lba]\n");
         return;
     }
 
     if (!os->block_set_backend(backend)) {
-        app_puts("ERR: SPI device not supported\n");
+        app_puts("ERR: SD device not supported\n");
         return;
     }
 

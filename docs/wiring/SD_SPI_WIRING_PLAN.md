@@ -2,12 +2,16 @@
 
 Date: 2026-07-08
 Project: JRE8BOS
-Status: Draft for hardware wiring review
+Status: Historical reference; not used by current ROM/system builds
 
 ## Scope
-This note captures the approved SD-over-SPI pin map and wiring guidance for:
+This note captures the former SD-over-GPIO-SPI pin map and wiring guidance for:
 - 6502 system (6522 VIA)
 - Z80 system (8255 PPI)
+
+Current software uses VERA SD on both 6502 and Z80. The GPIO SD/SPI backend has
+been removed from current ROM and `SYS.BIN` builds to keep the images smaller and
+to align the two platforms.
 
 Software path assumptions:
 - SD-first approach

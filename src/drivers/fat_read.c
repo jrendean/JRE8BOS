@@ -2,6 +2,10 @@
 #include "block_device.h"
 #include <string.h>
 
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
+
 static unsigned char boot_sector[512];
 static unsigned char fat_buffer[512];
 static fat_params_t fat_params;
@@ -14,6 +18,10 @@ static block_device_status_t fat_work_status;
 static unsigned int fat_volume_lba;
 #if defined(_FATDIAG)
 static fat_diag_t fat_diag;
+#endif
+
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
 #endif
 
 static unsigned char fat_cluster_is_eof(unsigned int cluster);

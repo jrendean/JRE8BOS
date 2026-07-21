@@ -27,17 +27,6 @@ void platform_led_init(void);
 unsigned char platform_led_count(void);
 void platform_led_set(unsigned char led, unsigned char on);
 void platform_spi_init(void);
-unsigned char platform_spi_transfer(unsigned char tx_byte);
-void platform_spi_set_cs(unsigned char level);
-#define PLATFORM_SPI_BUS_GPIO 0
-#define PLATFORM_SPI_BUS_VERA 1
-unsigned char platform_spi_select_bus(unsigned char bus);
-unsigned char platform_spi_get_bus(void);
-unsigned char platform_spi_has_card_detect(void);
-unsigned char platform_spi_has_write_protect(void);
-unsigned char platform_spi_card_detect(void);
-unsigned char platform_spi_write_protect(void);
-unsigned char platform_spi_raw_inputs(void);
 void platform_ps2_keyboard_init(void);
 unsigned char platform_ps2_keyboard_reset(void);
 unsigned char platform_ps2_keyboard_read_scancode(unsigned char* scancode);

@@ -1,5 +1,7 @@
 CL65 = cl65
 Z88DK = zcc
+CL65_OPT_FLAGS ?= -Os
+Z88DK_OPT_FLAGS ?= -SO3
 
 OUTDIR = output
 OUT6502 = $(OUTDIR)/6502
@@ -7,17 +9,16 @@ OUTZ80 = $(OUTDIR)/z80
 SDDIR = $(OUTDIR)/sd
 SD6502 = $(SDDIR)/6502
 SDZ80 = $(SDDIR)/z80
-SYSTEM_BIOS_ADDR_6502 ?= 0xFF80
-SYSTEM_BIOS_ADDR_Z80 ?= 0x7E00
-SYSTEM_LOAD_ADDR_6502 ?= 0x3000
-SYSTEM_LOAD_ADDR_Z80 ?= 0x9000
-SYSTEM_LOAD_ORG_Z80 ?= 36864
-TRANSIENT_BIOS_ADDR_6502 ?= $(SYSTEM_BIOS_ADDR_6502)
-TRANSIENT_BIOS_ADDR_Z80 ?= $(SYSTEM_BIOS_ADDR_Z80)
-TRANSIENT_LOAD_ORG_Z80 ?= 49152
+BOOT_SERVICES_ADDR_Z80 ?= 0x7E00
+SYS_LOAD_ADDR_6502 ?= 0x0A00
+SYS_LOAD_ADDR_Z80 ?= 0x9000
+SYS_LOAD_ORG_Z80 ?= 36864
+MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0x8003
+TRANSIENT_LOAD_ORG_Z80 ?= 8192
 
 TRACE_DEFS_6502 ?= -D JRE_TRACE
 TRACE_DEFS_Z80 ?= -DJRE_TRACE
+TRACE_DEFS_SYS_6502 ?=
 
 APP_NAMES = hello led lcd vera debug media sd
 
@@ -51,11 +52,9 @@ endif
 
 all: directories rom_6502 rom_z80 #z80_load
 
-system: directories apps_6502 apps_z80 sd
+system: directories apps_6502 apps_z80
 
-sd: sd_6502 sd_z80
-
-.PHONY: all system sd directories rom_6502 rom_z80 system_6502 system_z80 apps_6502 apps_z80 sd_6502 sd_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
+.PHONY: all system directories rom_6502 rom_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
 directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${SDDIR} ${SD6502} ${SDZ80}
 
@@ -79,17 +78,20 @@ ${SDZ80}: ${SDDIR}
 
 rom_6502: directories
 	$(CL65) --cpu 65C02 -t none \
+		$(CL65_OPT_FLAGS) \
 		-D _6502 \
 		$(TRACE_DEFS_6502) \
+		-D JRE8BOS_ROM \
+		-D BOOT_SYSTEM_LOAD_ADDR=$(SYS_LOAD_ADDR_6502) \
 		-I src/include \
 		src/rom/main.c src/console.c src/rom/commands.c \
-		src/drivers/driver_6551.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
+		src/drivers/driver_6551.c \
 		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
-		src/drivers/driver_vera_sd.c src/drivers/spi_gpio.c src/drivers/sd_spi.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
 		src/platform/6502/common/platform_6502.c \
-		src/platform/6502/rom/bios_vectors.s \
+		src/platform/6502/rom/boot_services_vectors.s \
 		src/platform/6502/rom/runtime/interupt.s src/platform/6502/rom/runtime/vectors.s src/platform/6502/rom/runtime/wait.s src/platform/6502/rom/runtime/sbc.lib \
-		src/platform/6502/rom/run_program.s \
+		src/platform/6502/common/run_program.s \
 		-C src/platform/6502/rom/rom.cfg \
 		-l $(OUT6502)/jre8bos.lst \
 		-m $(OUT6502)/jre8bos.map \
@@ -97,31 +99,36 @@ rom_6502: directories
 
 system_6502: directories
 	$(CL65) --cpu 65C02 -t none \
+		$(CL65_OPT_FLAGS) \
 		-D _6502 \
-		$(TRACE_DEFS_6502) \
-		-D SYSTEM_IMAGE \
-		-D SYSTEM_CORE_ONLY \
-		-D SYSTEM_BIOS_ADDR=$(SYSTEM_BIOS_ADDR_6502) \
-		-D SYSTEM_LOAD_ADDR=$(SYSTEM_LOAD_ADDR_6502) \
+		$(TRACE_DEFS_SYS_6502) \
+		-D JRE8BOS_SYSTEM \
+		-D MEMORY_FULL_RAM_CONTROL_ADDR=$(MEMORY_FULL_RAM_CONTROL_ADDR_6502) \
 		-I src/include \
 		src/platform/6502/sys/system_image_start.s \
 		src/platform/6502/sys/os_call_entry.s \
-		src/sys/system_main.c src/sys/system_support.c src/sys/os_services.c src/console.c \
+		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/memory_control.c \
 		src/sys/sys_string.c src/sys/sys_parse.c src/sys/sys_dump.c src/sys/commands.c \
+		src/drivers/driver_6551.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
+		src/drivers/driver_vera_text.c \
+		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/platform/6502/common/platform_6502.c \
+		src/platform/6502/common/run_program.s \
 		-C src/platform/6502/sys/system_image.cfg \
 		-l $(OUT6502)/sys.lst \
 		-m $(OUT6502)/sys.map \
 		-o $(OUT6502)/sys.bin
 
-apps_6502: $(addprefix app_6502_,$(APP_NAMES))
+apps_6502: $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
+	$(COPY_SD_6502)
 
 define APP_6502_RULE
 app_6502_$(1): system_6502
 	$(CL65) --cpu 65C02 -t none \
+		$(CL65_OPT_FLAGS) \
 		-D _6502 \
 		$(TRACE_DEFS_6502) \
-		-D SYSTEM_IMAGE \
-		-D SYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_6502) \
+		-D JRE8BOS_APP \
 		-I src/include \
 		-I src/apps \
 		src/platform/6502/app/transient_start.s \
@@ -134,53 +141,57 @@ endef
 
 $(foreach app,$(APP_NAMES),$(eval $(call APP_6502_RULE,$(app))))
 
-sd_6502: apps_6502 ${SD6502}
-	$(COPY_SD_6502)
-
 rom_z80: directories
 	$(Z88DK) +z80 --no-crt \
+		$(Z88DK_OPT_FLAGS) \
 		-D_Z80 \
 		$(TRACE_DEFS_Z80) \
+		-DJRE8BOS_ROM \
+		-DBOOT_SYSTEM_LOAD_ADDR=$(SYS_LOAD_ADDR_Z80) \
 		-Isrc/include \
 		src/platform/z80/rom/memory_z80.asm \
 		src/rom/main.c src/console.c src/rom/commands.c \
-		src/drivers/driver_16550.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
+		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
-		src/drivers/driver_vera_sd.c src/drivers/spi_gpio.c src/drivers/sd_spi.c src/drivers/block_device.c src/drivers/fat_read.c \
-		src/drivers/driver_ps2_keyboard.c \
-		src/platform/z80/rom/bios_vectors.asm \
+		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/platform/z80/rom/boot_services_vectors.asm \
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/rom/system_z80.asm \
 		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/jre8bos.bin \
 		-create-app -m -Cz--romsize=32768 
-	powershell -NoProfile -Command "$$rom=[IO.File]::ReadAllBytes('$(OUTZ80)/jre8bos.rom'); $$vec=[IO.File]::ReadAllBytes('$(OUTZ80)/jre8bos_code_biosvec.bin'); [Array]::Copy($$vec,0,$$rom,$(SYSTEM_BIOS_ADDR_Z80),$$vec.Length); [IO.File]::WriteAllBytes('$(OUTZ80)/jre8bos.rom',$$rom)"
+	powershell -NoProfile -Command "$$rom=[IO.File]::ReadAllBytes('$(OUTZ80)/jre8bos.rom'); $$vec=[IO.File]::ReadAllBytes('$(OUTZ80)/jre8bos_code_bootsvcvec.bin'); [Array]::Copy($$vec,0,$$rom,$(BOOT_SERVICES_ADDR_Z80),$$vec.Length); [IO.File]::WriteAllBytes('$(OUTZ80)/jre8bos.rom',$$rom)"
 
 system_z80: directories
 	$(Z88DK) +z80 --no-crt \
+		$(Z88DK_OPT_FLAGS) \
 		-D_Z80 \
 		$(TRACE_DEFS_Z80) \
-		-DSYSTEM_IMAGE \
-		-DSYSTEM_CORE_ONLY \
-		-DSYSTEM_BIOS_ADDR=$(SYSTEM_BIOS_ADDR_Z80) \
-		-DSYSTEM_LOAD_ADDR=$(SYSTEM_LOAD_ADDR_Z80) \
+		-DJRE8BOS_SYSTEM \
 		-Isrc/include \
 		src/platform/z80/sys/system_image_memory.asm \
 		src/platform/z80/sys/system_image_start.asm \
 		src/platform/z80/sys/os_call_entry.asm \
-		src/sys/system_main.c src/sys/system_support.c src/sys/os_services.c src/console.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/sys_dump.c src/sys/commands.c \
+		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/sys_dump.c src/sys/commands.c \
+		src/drivers/driver_16550.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
+		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c \
+		src/drivers/block_device.c src/drivers/fat_read.c \
+		src/drivers/driver_ps2_keyboard.c \
+		src/platform/z80/common/platform_z80.c \
+		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/sys.bin \
-		-create-app -m -zorg=$(SYSTEM_LOAD_ORG_Z80)
+		-create-app -m -zorg=$(SYS_LOAD_ORG_Z80)
 
-apps_z80: $(addprefix app_z80_,$(APP_NAMES))
+apps_z80: $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
+	$(COPY_SD_Z80)
 
 define APP_Z80_RULE
 app_z80_$(1): system_z80
 	$(Z88DK) +z80 --no-crt \
+		$(Z88DK_OPT_FLAGS) \
 		-D_Z80 \
 		$(TRACE_DEFS_Z80) \
-		-DSYSTEM_IMAGE \
-		-DSYSTEM_BIOS_ADDR=$(TRANSIENT_BIOS_ADDR_Z80) \
+		-DJRE8BOS_APP \
 		-Isrc/include \
 		-Isrc/apps \
 		src/platform/z80/app/transient_memory.asm \
@@ -191,9 +202,6 @@ app_z80_$(1): system_z80
 endef
 
 $(foreach app,$(APP_NAMES),$(eval $(call APP_Z80_RULE,$(app))))
-
-sd_z80: apps_z80 ${SDZ80}
-	$(COPY_SD_Z80)
 
 z80_load: directories
 	del $(OUTZ80)\testload__.ihx

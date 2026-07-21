@@ -14,11 +14,11 @@
 #define OS_FN_EXIT         0x40
 
 #if defined(_Z80)
-#define OS_VECTOR_ADDR 0xBF00
-#define OS_CALL_ADDR   0xBF40
+#define OS_VECTOR_ADDR 0xFD00
+#define OS_CALL_ADDR   0xFD80
 #elif defined(_6502)
-#define OS_VECTOR_ADDR 0x5F00
-#define OS_CALL_ADDR   0x5F40
+#define OS_VECTOR_ADDR 0x8000
+#define OS_CALL_ADDR   0x8058
 #else
 #define OS_VECTOR_ADDR 0x9F00
 #define OS_CALL_ADDR   0x9F40
@@ -62,6 +62,16 @@ typedef struct {
     int (*parse_dec_u8_arg)(const char* s, unsigned char* value);
     int (*get_args)(char* buffer, char* argv[], int max_args);
     void (*dump_memory_bytes)(const unsigned char* data, unsigned int address, unsigned int length);
+
+    void (*lcd_clear)(void);
+    void (*lcd_putc)(char c);
+    void (*lcd_puts)(const char* s);
+    void (*lcd_goto)(unsigned char x, unsigned char y);
+    void (*vera_clear)(void);
+    void (*vera_putc)(char c);
+    void (*vera_goto)(unsigned char x, unsigned char y);
+    unsigned char (*led_count)(void);
+    void (*led_set)(unsigned char led, unsigned char on);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)

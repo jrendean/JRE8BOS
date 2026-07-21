@@ -23,7 +23,7 @@ void transient_main(void) {
             app_puts("Usage: vera clear\n");
             return;
         }
-        bios_vera_clear();
+        app_vera_clear();
         return;
     }
 
@@ -35,7 +35,7 @@ void transient_main(void) {
 
         for (i = 2; i < argc; i++) {
             if (i > 2) {
-                bios_vera_putc(' ');
+                app_vera_putc(' ');
             }
 
             p = argv[i];
@@ -43,28 +43,28 @@ void transient_main(void) {
                 if (*p == '\\') {
                     p++;
                     if (*p == '\0') {
-                        bios_vera_putc('\\');
+                        app_vera_putc('\\');
                         break;
                     }
 
                     if (*p == 'n') {
-                        bios_vera_putc('\n');
+                        app_vera_putc('\n');
                     } else if (*p == 'r') {
-                        bios_vera_putc('\r');
+                        app_vera_putc('\r');
                     } else if (*p == 't') {
-                        bios_vera_putc('\t');
+                        app_vera_putc('\t');
                     } else {
-                        bios_vera_putc('\\');
-                        bios_vera_putc(*p);
+                        app_vera_putc('\\');
+                        app_vera_putc(*p);
                     }
                 } else {
-                    bios_vera_putc(*p);
+                    app_vera_putc(*p);
                 }
 
                 p++;
             }
         }
-        bios_vera_putc('\n');
+        app_vera_putc('\n');
         return;
     }
 
@@ -86,7 +86,7 @@ void transient_main(void) {
             return;
         }
 
-        bios_vera_goto(x, y);
+        app_vera_goto(x, y);
         return;
     }
 

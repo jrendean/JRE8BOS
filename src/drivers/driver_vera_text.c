@@ -1,5 +1,11 @@
 #include "driver_vera_text.h"
 
+#if defined(JRE8BOS_ROM)
+#define VERA_TEXT_WITH_ASSETS 1
+#else
+#define VERA_TEXT_WITH_ASSETS 0
+#endif
+
 #define VERA_REG_ADDR_L 0x00
 #define VERA_REG_ADDR_M 0x01
 #define VERA_REG_ADDR_H 0x02
@@ -13,6 +19,8 @@
 #define VERA_REG_L0_CONFIG   0x0D
 #define VERA_REG_L0_MAPBASE  0x0E
 #define VERA_REG_L0_TILEBASE 0x0F
+#define VERA_REG_L0_VSCROLL_L 0x12
+#define VERA_REG_L0_VSCROLL_H 0x13
 
 #define VERA_ADDR_INC_1 0x10
 
@@ -30,8 +38,8 @@
 #define VERA_MAP_ROWS    64U
 #define VERA_MAP_ROW_STRIDE_BYTES (VERA_MAP_COLUMNS * 2U)
 
+#if VERA_TEXT_WITH_ASSETS
 extern const unsigned char agfa_font_code437_8x8[2048];
-extern const unsigned int agfa_font_code437_8x8_size;
 
 static const unsigned char vera_palette_data[512] = {
     0x00,0x00,0xFF,0x0F,0x00,0x08,0xFE,0x0A,0x4C,0x0C,0xC5,0x00,0x0A,0x00,0xE7,0x0E,
@@ -64,36 +72,21 @@ static const unsigned char vera_palette_data[512] = {
     0x15,0x06,0x26,0x08,0x28,0x0A,0x3A,0x0C,0x3C,0x0F,0x01,0x02,0x03,0x04,0x04,0x06,
     0x06,0x08,0x08,0x0A,0x09,0x0C,0x0B,0x0F
 };
+#endif
 
 
+#if VERA_TEXT_WITH_ASSETS
 static void vera_soft_reset(vera_text_driver_t* driver) {
     driver->write_register(driver->context, VERA_REG_CTRL, 0x80);
     driver->write_register(driver->context, VERA_REG_CTRL, 0x00);
 }
+#endif
 
 static void vera_text_set_address(vera_text_driver_t* driver, unsigned long address) {
     driver->write_register(driver->context, VERA_REG_CTRL, 0x00);
     driver->write_register(driver->context, VERA_REG_ADDR_L, (unsigned char)(address & 0x00ff));
     driver->write_register(driver->context, VERA_REG_ADDR_M, (unsigned char)((address >> 8) & 0x00ff));
     driver->write_register(driver->context, VERA_REG_ADDR_H, (unsigned char)(VERA_ADDR_INC_1 | ((address >> 16) & 0x01)));
-}
-
-static unsigned long vera_text_get_address(const vera_text_driver_t* driver) {
-    unsigned long address;
-    unsigned char low;
-    unsigned char mid;
-    unsigned char high;
-
-    driver->write_register(driver->context, VERA_REG_CTRL, 0x00);
-    low = driver->read_register(driver->context, VERA_REG_ADDR_L);
-    mid = driver->read_register(driver->context, VERA_REG_ADDR_M);
-    high = driver->read_register(driver->context, VERA_REG_ADDR_H);
-
-    address = (unsigned long)low;
-    address |= ((unsigned long)mid << 8);
-    address |= ((unsigned long)(high & 0x01) << 16);
-
-    return address;
 }
 
 static unsigned long vera_text_position_to_address(const vera_text_driver_t* driver,
@@ -113,6 +106,27 @@ static unsigned long vera_text_position_to_address(const vera_text_driver_t* dri
         row = (unsigned int)driver->rows - 1U;
     }
 
+    row += (unsigned int)driver->scroll_row;
+    if (row >= VERA_MAP_ROWS) {
+        row -= VERA_MAP_ROWS;
+    }
+
+    return (unsigned long)(driver->map_base + (((unsigned long)row * (unsigned long)VERA_MAP_ROW_STRIDE_BYTES) + ((unsigned long)col << 1)));
+}
+
+static unsigned long vera_text_physical_row_to_address(const vera_text_driver_t* driver,
+                                                       unsigned char x,
+                                                       unsigned char row) {
+    unsigned int col = (unsigned int)x;
+
+    if (driver->columns != 0 && col >= (unsigned int)driver->columns) {
+        col = (unsigned int)driver->columns - 1U;
+    }
+
+    if (row >= VERA_MAP_ROWS) {
+        row = 0;
+    }
+
     return (unsigned long)(driver->map_base + (((unsigned long)row * (unsigned long)VERA_MAP_ROW_STRIDE_BYTES) + ((unsigned long)col << 1)));
 }
 
@@ -126,6 +140,46 @@ static void vera_text_write_cell(vera_text_driver_t* driver,
     driver->write_register(driver->context, VERA_REG_DATA0, color);
 }
 
+static void vera_text_blank_physical_row(vera_text_driver_t* driver, unsigned char row) {
+    unsigned int i;
+
+    vera_text_set_address(driver, vera_text_physical_row_to_address(driver, 0, row));
+    for (i = 0; i < (unsigned int)driver->columns; i++) {
+        driver->write_register(driver->context, VERA_REG_DATA0, ' ');
+        driver->write_register(driver->context, VERA_REG_DATA0, driver->default_color);
+    }
+}
+
+static void vera_text_set_scroll(vera_text_driver_t* driver) {
+    unsigned int pixel_row = (unsigned int)driver->scroll_row << 3;
+
+    driver->write_register(driver->context, VERA_REG_L0_VSCROLL_L, (unsigned char)pixel_row);
+    driver->write_register(driver->context, VERA_REG_L0_VSCROLL_H, (unsigned char)(pixel_row >> 8));
+}
+
+static void vera_text_scroll_up(vera_text_driver_t* driver) {
+    unsigned char blank_row;
+
+    if (driver->rows < 2) {
+        vera_text_blank_physical_row(driver, driver->scroll_row);
+        return;
+    }
+
+    driver->scroll_row = (unsigned char)(driver->scroll_row + 1);
+    if (driver->scroll_row >= VERA_MAP_ROWS) {
+        driver->scroll_row = 0;
+    }
+
+    blank_row = (unsigned char)(driver->scroll_row + driver->rows - 1);
+    if (blank_row >= VERA_MAP_ROWS) {
+        blank_row = (unsigned char)(blank_row - VERA_MAP_ROWS);
+    }
+
+    vera_text_blank_physical_row(driver, blank_row);
+    vera_text_set_scroll(driver);
+}
+
+#if VERA_TEXT_WITH_ASSETS
 static void vera_text_upload_palette(vera_text_driver_t* driver) {
     unsigned int i;
 
@@ -143,6 +197,7 @@ static void vera_text_upload_font(vera_text_driver_t* driver) {
         driver->write_register(driver->context, VERA_REG_DATA0, agfa_font_code437_8x8[i]);
     }
 }
+#endif
 
 
 void vera_text_set_cursor(vera_text_driver_t* driver, unsigned char x, unsigned char y) {
@@ -151,40 +206,28 @@ void vera_text_set_cursor(vera_text_driver_t* driver, unsigned char x, unsigned 
     }
 
     if (x >= driver->columns) {
-        x = 0;
+        x = (unsigned char)(driver->columns - 1);
     }
 
     if (y >= driver->rows) {
-        y = 0;
+        y = (unsigned char)(driver->rows - 1);
     }
 
+    driver->cursor_x = x;
+    driver->cursor_y = y;
     vera_text_set_address(driver, vera_text_position_to_address(driver, x, y));
 }
 
 static void vera_text_emit_char(vera_text_driver_t* driver,
                                 unsigned char c) {
-    unsigned long address;
-    unsigned long offset;
     unsigned char x;
     unsigned char y;
 
-    address = vera_text_get_address(driver);
-    if (address < driver->map_base) {
-        address = driver->map_base;
-    }
-
-    offset = (unsigned long)(address - driver->map_base);
-    y = (unsigned char)((offset >> 8) & 0xff);
-    x = (unsigned char)(((unsigned char)offset) >> 1);
-
-    if (driver->rows != 0 && y >= driver->rows) {
-        y = 0;
-    }
-    if (driver->columns != 0 && x >= driver->columns) {
-        x = 0;
-    }
+    x = driver->cursor_x;
+    y = driver->cursor_y;
 
     if (c == '\r') {
+        vera_text_set_cursor(driver, 0, y);
         return;
     }
 
@@ -192,9 +235,29 @@ static void vera_text_emit_char(vera_text_driver_t* driver,
         x = 0;
         y = (unsigned char)(y + 1);
         if (y >= driver->rows) {
-            y = 0;
+            vera_text_scroll_up(driver);
+            y = (unsigned char)(driver->rows - 1);
         }
-        vera_text_set_address(driver, vera_text_position_to_address(driver, x, y));
+        vera_text_set_cursor(driver, x, y);
+        return;
+    }
+
+    if (c == '\b' || c == 0x7F) {
+        if (x > 0) {
+            x = (unsigned char)(x - 1);
+        } else if (y > 0) {
+            y = (unsigned char)(y - 1);
+            x = (unsigned char)(driver->columns - 1);
+        }
+        vera_text_write_cell(driver, x, y, ' ', driver->default_color);
+        vera_text_set_cursor(driver, x, y);
+        return;
+    }
+
+    if (c == '\t') {
+        do {
+            vera_text_emit_char(driver, ' ');
+        } while ((driver->cursor_x & 0x03) != 0);
         return;
     }
 
@@ -206,28 +269,26 @@ static void vera_text_emit_char(vera_text_driver_t* driver,
         x = 0;
         y = (unsigned char)(y + 1);
         if (y >= driver->rows) {
-            y = 0;
+            vera_text_scroll_up(driver);
+            y = (unsigned char)(driver->rows - 1);
         }
-        vera_text_set_address(driver, vera_text_position_to_address(driver, x, y));
     }
+
+    vera_text_set_cursor(driver, x, y);
 }
 
 void vera_text_clear(vera_text_driver_t* driver) {
-    unsigned int total_cells;
     unsigned int row;
-    unsigned int i;
 
     if (driver->columns == 0 || driver->rows == 0) {
         return;
     }
 
-    total_cells = (unsigned int)driver->columns * (unsigned int)driver->rows;
-    for (row = 0; row < (unsigned int)driver->rows; row++) {
-        vera_text_set_address(driver, vera_text_position_to_address(driver, 0, (unsigned char)row));
-        for (i = 0; i < (unsigned int)driver->columns; i++) {
-            driver->write_register(driver->context, VERA_REG_DATA0, ' ');
-            driver->write_register(driver->context, VERA_REG_DATA0, driver->default_color);
-        }
+    driver->scroll_row = 0;
+    vera_text_set_scroll(driver);
+
+    for (row = 0; row < VERA_MAP_ROWS; row++) {
+        vera_text_blank_physical_row(driver, (unsigned char)row);
     }
 
     vera_text_set_cursor(driver, 0, 0);
@@ -238,7 +299,9 @@ void vera_text_set_color(vera_text_driver_t* driver, unsigned char color) {
 }
 
 void vera_text_init(vera_text_driver_t* driver) {
+#if VERA_TEXT_WITH_ASSETS
     vera_soft_reset(driver);
+#endif
 
     driver->write_register(driver->context, VERA_REG_CTRL, VERA_DCSEL_0);
     driver->write_register(driver->context, VERA_REG_DC_HSCALE, 0x80);
@@ -248,12 +311,16 @@ void vera_text_init(vera_text_driver_t* driver) {
     driver->write_register(driver->context, VERA_REG_CTRL, VERA_DCSEL_0);
     driver->write_register(driver->context, VERA_REG_DC_VIDEO, 0x11);
 
+#if VERA_TEXT_WITH_ASSETS
     vera_text_upload_palette(driver);
     vera_text_upload_font(driver);
+#endif
 
     driver->write_register(driver->context, VERA_REG_L0_CONFIG, driver->l0_config);
     driver->write_register(driver->context, VERA_REG_L0_MAPBASE, (unsigned char)(driver->map_base >> 9));
     driver->write_register(driver->context, VERA_REG_L0_TILEBASE, driver->l0_tilebase);
+    driver->scroll_row = 0;
+    vera_text_set_scroll(driver);
     driver->write_register(driver->context, VERA_REG_DC_HSCALE, 0x80);
     driver->write_register(driver->context, VERA_REG_DC_VSCALE, 0x40);
 

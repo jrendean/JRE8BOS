@@ -3,9 +3,12 @@ EXTERN _system_main
 EXTERN __BSS_head
 EXTERN __BSS_UNINITIALIZED_head
 
+STACK_TOP:       EQU 0x8FFF
+
 SECTION code_crt_init
 
 _system_start:
+        ld      sp, STACK_TOP
         ld      hl, __BSS_head
         ld      de, __BSS_head + 1
         ld      bc, __BSS_UNINITIALIZED_head - __BSS_head

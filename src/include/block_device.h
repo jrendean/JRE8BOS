@@ -11,8 +11,7 @@ typedef enum {
 } block_device_status_t;
 
 typedef enum {
-    BLOCK_DEVICE_BACKEND_SD_SPI = 0,
-    BLOCK_DEVICE_BACKEND_VERA_SD = 1
+    BLOCK_DEVICE_BACKEND_VERA_SD = 0
 } block_device_backend_t;
 
 block_device_status_t block_device_init(void);

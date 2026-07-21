@@ -1,4 +1,4 @@
-org 0xC000
+org 0x2000
 
 section code_crt_init
 section code_crt_init_exit
@@ -59,7 +59,7 @@ section data_compiler
 section data_user
 
 SECTION BSS
-org 0xD800
+org 0x7800
 
 section bss_align_256
 align 256

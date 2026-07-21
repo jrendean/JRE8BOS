@@ -2,22 +2,42 @@
 
 This is a working todo list for larger system direction. The current shape is:
 
-- ROM boots from SD, exposes minimal diagnostics, and provides BIOS vectors.
+- ROM boots from SD, exposes minimal diagnostics, and provides boot-services vectors.
 - `SYS.BIN` owns the shell, OS vectors, shared utilities, FAT access, and transient app dispatch.
-- `.COM` apps use the OS/BIOS vector surfaces instead of linking repeated helper code.
+- `.COM` apps use the OS vector surface instead of linking repeated helper code.
 
 ## Memory Banking And ROM Removal
 
+Current state:
+- 6502 and Z80 systems both reclaim the boot ROM address space during `SYS.BIN`
+  startup.
+- Both current systems have 512 KiB SRAM installed, but only the CPU-visible 64 KiB
+  address space is used by the OS today.
+- VERA SD is the current block backend; GPIO SD/SPI is no longer part of ROM or
+  system builds.
+
 Todo:
-- Add RAM bank switching support.
-- Add the ability to swap out or disable ROM after startup to reclaim as much address space as possible.
+- Add RAM bank switching support for the extra SRAM address lines.
+- Turn the current startup-time ROM disable path into a documented memory-control
+  service.
 - Add memory management so programs can load to arbitrary addresses and support larger/arbitrary sizes.
 
+Recommended next milestone:
+1. Define the memory-control ABI and data model without changing app loading yet.
+2. Add platform hooks for querying total RAM, fixed RAM, banked window size, and
+   current bank state.
+3. Pick one common first banked window shape for both platforms, then expose
+   platform-specific details behind OS calls.
+4. Add a diagnostic command/app that can select banks, fill/test banked RAM, and copy
+   data between fixed RAM and a banked window.
+5. Only after the bank hardware and diagnostics are stable, teach the transient
+   loader about larger or bank-assisted programs.
+
 Implementation thoughts:
-- Define a platform memory-control API in the BIOS vector table first. Keep it small: query memory layout, select RAM bank, map/unmap ROM, and copy between banks.
-- Make ROM responsible only for loading `SYS.BIN`, installing BIOS entry points somewhere stable, and handing off. If ROM can be unmapped, BIOS entry stubs must live in RAM or in a small non-switched page.
+- Define a platform memory-control API in the OS table first. Keep it small: query memory layout, select RAM bank, map/unmap ROM, and copy between banks.
+- Make ROM responsible only for loading `SYS.BIN`, installing boot-service entry points somewhere stable, and handing off. If ROM can be unmapped, entry stubs must live in RAM or in a small non-switched page.
 - Reserve a fixed low or high RAM page for:
-  - BIOS/OS call gates
+  - boot-services/OS call gates
   - current bank state
   - interrupt/vector trampolines
   - transient command line/cache metadata
@@ -31,7 +51,9 @@ Implementation thoughts:
 - Consider starting with a simple header before going fully general. A small executable header could include magic, ABI version, load address, entry address, minimum OS version, and image size.
 
 Questions to settle:
-- Which hardware register or latch controls ROM/RAM banking on each platform?
+- Which I/O address should hold the bank/control register on each platform, and can
+  the same logical register layout be used for both?
+- Should the first banked window be 16 KiB, 32 KiB, or platform-specific?
 - Do 6502 and Z80 expose compatible bank units, or should the OS present a portable abstraction over platform-specific sizes?
 - Should apps be CP/M-style fixed `.COM` images first, with a later extended executable format for arbitrary placement?
 
@@ -48,7 +70,7 @@ Implementation thoughts:
   - input devices: UART, PS/2 keyboard
   - output devices: UART, VERA text, possibly LCD for diagnostics only
   - console router: active input, active output, mirror output, fallback device
-- Extend BIOS/OS vectors with console device selection and capability queries.
+- Extend OS vectors with console device selection and capability queries.
 - Keep ROM default conservative: UART first, optionally VERA output if initialized. ROM diagnostics should still work when keyboard/VERA are absent.
 - Let `SYS.BIN` own richer console policy, such as:
   - `console in uart|ps2`
@@ -80,7 +102,7 @@ Implementation thoughts:
   - `vera color fg[,bg]`
   - `vera border color`
   - `vera status`
-- The BIOS already exposes `vera_set_color` and `vera_set_border`. If `vera_set_color` currently only preserves or forces part of the color byte, update the VERA text driver to make foreground/background explicit.
+- The boot-services and OS tables already expose `vera_set_color` and `vera_set_border`. If `vera_set_color` currently only preserves or forces part of the color byte, update the VERA text driver to make foreground/background explicit.
 - Use numeric parsing already exposed through OS vectors, and accept both hex and small decimal where useful.
 - Consider a shared color parser later if LCD/console/VERA all start needing color-like arguments.
 
@@ -108,7 +130,7 @@ Implementation thoughts:
 - On Z80, pick an 8255 mapping that keeps data pins on inputs and latch/clock on outputs; avoid consuming SPI card-detect/write-protect inputs if possible.
 
 Questions to settle:
-- Should controller state be exposed through BIOS vectors, OS vectors, or both?
+- Should controller state be exposed through OS vectors only, or should ROM diagnostics also get a tiny boot-service hook?
 - Do we want a polling command/app first, or should controllers feed a system input device abstraction?
 
 ## CP/M And DOS Alignment
@@ -123,8 +145,8 @@ Implementation thoughts:
   - command line buffer provided by OS
   - BDOS-like calls for console, file, and process services
   - return/exit convention
-- Keep the BIOS/BDOS distinction:
-  - BIOS: platform hardware and boot services
+- Keep the boot-services/BDOS distinction:
+  - ROM boot services: platform hardware needed for boot and diagnostics
   - BDOS/OS: files, console routing, process loading, command execution, memory services
 - Add a Program Segment Prefix-like area only if useful. A small transient metadata block could hold command line, default drive, return code, and file control blocks or handles.
 - Decide on file API style:
@@ -138,11 +160,12 @@ Implementation thoughts:
 - Preserve simple `.COM` apps for small systems, then add an extended executable format for arbitrary load addresses once memory management exists.
 
 Possible next milestones:
-1. Keep `ABI.md` current as BIOS vectors, OS vectors, transient memory maps, and `.COM` assumptions change.
+1. Keep `ABI.md` current as boot-services vectors, OS vectors, transient memory maps, and `.COM` assumptions change.
 2. Add return codes and a last-error convention to app exit.
 3. Add a file-open/read/close OS API that apps can use without touching FAT internals.
 4. Add a tiny executable header for non-`.COM` programs.
-5. Add banked-memory APIs only after the fixed memory map is written down.
+5. Add banked-memory APIs now that both current platforms have ROM reclaim and 512 KiB
+   SRAM; keep fixed `.COM` loading until bank diagnostics are proven.
 
 ## Additional Processor Ports
 
@@ -158,7 +181,7 @@ Implementation thoughts:
   - `platform/<cpu>/rom`
   - `platform/<cpu>/sys`
   - `platform/<cpu>/app`
-- Define the portable OS contract before adding more ports. The more stable the BIOS/OS/app ABI is, the less each CPU port has to rediscover.
+- Define the portable OS contract before adding more ports. The more stable the boot-services/OS/app ABI is, the less each CPU port has to rediscover.
 - 8088/8086 will likely want special attention around segmented memory:
   - decide whether apps see a flat-ish near-memory model or explicit segment:offset services
   - define call gates that can preserve compiler ABI expectations
@@ -170,14 +193,14 @@ Implementation thoughts:
   - ROM linker/memory map
   - loaded system linker/memory map
   - transient app linker/memory map
-  - BIOS vector table and call stubs
+  - boot-services vector table and call stubs
   - OS call gate and app syscall stubs
   - console driver
   - block device driver
   - interrupt/exception startup
 
 Questions to settle:
-- Should all CPU families expose the exact same C structs for BIOS/OS vectors, or should each architecture have a binary ABI with matching semantic operations?
+- Should all CPU families expose the exact same C structs for boot-services/OS vectors, or should each architecture have a binary ABI with matching semantic operations?
 - Is 8088/8086 DOS compatibility an objective, or should JRE8BOS stay its own OS with DOS-like conventions?
 - For 68000, do we want to support native larger address spaces immediately, or start with a constrained 16-bit-friendly profile?
 

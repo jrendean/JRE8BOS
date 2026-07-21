@@ -15,6 +15,9 @@ typedef struct {
     unsigned long map_base;
     unsigned char l0_config;
     unsigned char l0_tilebase;
+    unsigned char cursor_x;
+    unsigned char cursor_y;
+    unsigned char scroll_row;
 } vera_text_driver_t;
 
 void vera_text_init(vera_text_driver_t* driver);

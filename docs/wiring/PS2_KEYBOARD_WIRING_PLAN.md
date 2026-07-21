@@ -86,4 +86,4 @@ Use open-collector buffering or equivalent transistor/MOSFET stages so PB6/PB7 o
 - Pick final non-conflicting 6502 pins if LCD and PS/2 must be usable at the same time.
 - Pick final Z80 8255 input pins that do not collide with SD card-detect/write-protect.
 - Decide whether PS/2 should be polled, interrupt-driven, or buffered by a small input queue.
-- Add a small keyboard test command/app once the BIOS/OS routing decision is made.
+- Add a small keyboard test command/app once the boot-services/OS routing decision is made.

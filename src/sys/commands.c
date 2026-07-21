@@ -1,8 +1,8 @@
 #include "commands.h"
 #include "console.h"
-#include "bios.h"
 #include "block_device.h"
 #include "fat_read.h"
+#include "platform.h"
 #include "transient.h"
 #include "sys_util.h"
 
@@ -14,11 +14,11 @@
 #define SHELL_DIR_COLUMNS 4
 
 #if defined(_Z80)
-#define TRANSIENT_LOAD_ADDR 0xC000
+#define TRANSIENT_LOAD_ADDR 0x2000
 #define TRANSIENT_MAX_BYTES 0x1800
 #elif defined(_6502)
-#define TRANSIENT_LOAD_ADDR 0x6000
-#define TRANSIENT_MAX_BYTES 0x2000
+#define TRANSIENT_LOAD_ADDR 0x8100
+#define TRANSIENT_MAX_BYTES 0x6F00
 #else
 #define TRANSIENT_LOAD_ADDR 0xA000
 #define TRANSIENT_MAX_BYTES 0x1000
@@ -65,8 +65,9 @@ static unsigned int loaded_byte_count;
 static unsigned char has_loaded_entry;
 static fat_dirent_t media_file_entry;
 
-static fat_dirent_t command_cache[COMMAND_CACHE_MAX];
-static unsigned char shell_type_buffer[SHELL_TYPE_BUFFER_SIZE];
+#define command_cache ((fat_dirent_t*)TRANSIENT_LOAD_ADDR)
+#define shell_type_buffer ((unsigned char*)((unsigned char*)TRANSIENT_LOAD_ADDR + (COMMAND_CACHE_MAX * sizeof(fat_dirent_t))))
+
 static unsigned int command_cache_count;
 static unsigned char command_cache_valid;
 static unsigned char command_cache_full;
@@ -152,7 +153,7 @@ static void transient_run_cached(const char* command_line) {
     trace_puts("Running cached ");
     trace_put_hex16(TRANSIENT_LOAD_ADDR);
     trace_putc('\n');
-    bios_run_program(TRANSIENT_LOAD_ADDR);
+    system_run_program(TRANSIENT_LOAD_ADDR);
 }
 
 static void transient_update_cache(const char* filename, unsigned int file_size) {
@@ -178,6 +179,7 @@ static fat_status_t command_cache_refresh(void) {
     command_cache_valid = 0;
     command_cache_count = 0;
     command_cache_full = 0;
+    transient_invalidate_cache();
 
     status = fat_list_files(command_cache, COMMAND_CACHE_MAX, &count);
     if (status != FAT_OK) {
@@ -311,7 +313,7 @@ static unsigned char try_transient_command(const char* command_line, const char*
     trace_puts("Running ");
     trace_put_hex16(TRANSIENT_LOAD_ADDR);
     trace_putc('\n');
-    bios_run_program(TRANSIENT_LOAD_ADDR);
+    system_run_program(TRANSIENT_LOAD_ADDR);
     return 1;
 }
 
@@ -414,6 +416,7 @@ static void command_dir(int argc, char* argv[]) {
 
     status = fat_list_files(command_cache, SHELL_DIR_MAX, &count);
     command_cache_invalidate();
+    transient_invalidate_cache();
     if (status != FAT_OK) {
         console_puts("DIR: ");
         console_puts(fat_status_text(status));
@@ -517,6 +520,7 @@ static void command_type(int argc, char* argv[]) {
 
     length = (media_file_entry.file_size > SHELL_TYPE_BUFFER_SIZE) ?
              SHELL_TYPE_BUFFER_SIZE : (unsigned int)media_file_entry.file_size;
+    transient_invalidate_cache();
     status = fat_read_file_bytes(&media_file_entry, 0, shell_type_buffer, length, &bytes_read);
     if (status != FAT_OK) {
         console_puts("TYPE: ");
@@ -560,7 +564,7 @@ static void command_run(int argc, char* argv[]) {
     trace_puts("Running ");
     trace_put_hex16(address);
     trace_putc('\n');
-    bios_run_program(address);
+    system_run_program(address);
 }
 
 void commands_execute(const char* cmd) {

@@ -1,6 +1,6 @@
 #include "commands.h"
 #include "console.h"
-#include "bios.h"
+#include "boot_services.h"
 #include "block_device.h"
 #include "fat_read.h"
 
@@ -9,14 +9,20 @@
 #define MEDIA_PREPARE_ATTEMPTS 3
 
 #if defined(_Z80)
-#define MEDIA_DEFAULT_LOAD_ADDR 0x9000
+#ifndef BOOT_SYSTEM_LOAD_ADDR
+#define BOOT_SYSTEM_LOAD_ADDR 0x9000
+#endif
+#define MEDIA_DEFAULT_LOAD_ADDR BOOT_SYSTEM_LOAD_ADDR
 #define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
 #elif defined(_6502)
-#define MEDIA_DEFAULT_LOAD_ADDR 0x3000
+#ifndef BOOT_SYSTEM_LOAD_ADDR
+#define BOOT_SYSTEM_LOAD_ADDR 0x0A00
+#endif
+#define MEDIA_DEFAULT_LOAD_ADDR BOOT_SYSTEM_LOAD_ADDR
 #define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
 #else
 #define MEDIA_DEFAULT_LOAD_ADDR 0x8000
-#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_SD_SPI
+#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
 #endif
 
 #if defined(JRE_TRACE)
@@ -156,22 +162,11 @@ static const char* fat_status_text(fat_status_t status) {
 }
 
 static const char* block_backend_name(block_device_backend_t backend) {
-    switch (backend) {
-        case BLOCK_DEVICE_BACKEND_SD_SPI:
-            return "gpio";
-        case BLOCK_DEVICE_BACKEND_VERA_SD:
-            return "vera";
-    }
-
-    return "unknown";
+    (void)backend;
+    return "vera";
 }
 
 static unsigned char parse_block_backend_arg(const char* s, block_device_backend_t* backend) {
-    if (rom_strcmp(s, "gpio") == 0) {
-        *backend = BLOCK_DEVICE_BACKEND_SD_SPI;
-        return 1;
-    }
-
     if (rom_strcmp(s, "vera") == 0) {
         *backend = BLOCK_DEVICE_BACKEND_VERA_SD;
         return 1;
@@ -299,7 +294,7 @@ unsigned char commands_boot_system(void) {
     trace_put_hex16(MEDIA_DEFAULT_LOAD_ADDR);
     trace_putc('\n');
 
-    bios_run_program(MEDIA_DEFAULT_LOAD_ADDR);
+    boot_run_program(MEDIA_DEFAULT_LOAD_ADDR);
     return 1;
 }
 
@@ -383,11 +378,11 @@ static void command_media(int argc, char* argv[]) {
     if (rom_strcmp(argv[1], "init") == 0) {
         backend = media_backend;
         if (argc > 3) {
-            console_puts("Usage: media init [gpio|vera]\n");
+            console_puts("Usage: media init [vera]\n");
             return;
         }
         if (argc == 3 && !parse_block_backend_arg(argv[2], &backend)) {
-            console_puts("ERR: expected gpio or vera\n");
+            console_puts("ERR: expected vera\n");
             return;
         }
 
@@ -420,7 +415,7 @@ static void command_media(int argc, char* argv[]) {
             arg_index++;
         }
         if (argc != arg_index) {
-            console_puts("Usage: media sector [d] [l]\n");
+            console_puts("Usage: media sector [vera] [l]\n");
             return;
         }
 
@@ -455,17 +450,17 @@ static void command_run(int argc, char* argv[]) {
     trace_puts("Running ");
     trace_put_hex16(address);
     trace_putc('\n');
-    bios_run_program(address);
+    boot_run_program(address);
 }
 
 static void vtest_register(unsigned char reg, unsigned char value, unsigned char* ok) {
     unsigned char old_value;
     unsigned char read_value;
 
-    old_value = bios_vera_read_reg(reg);
-    bios_vera_write_reg(reg, value);
-    read_value = bios_vera_read_reg(reg);
-    bios_vera_write_reg(reg, old_value);
+    old_value = boot_vera_read_reg(reg);
+    boot_vera_write_reg(reg, value);
+    read_value = boot_vera_read_reg(reg);
+    boot_vera_write_reg(reg, old_value);
 
     console_puts("r");
     console_put_hex8(reg);

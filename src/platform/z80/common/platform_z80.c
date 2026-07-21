@@ -1,9 +1,10 @@
 #include "driver_16550.h"
+#if !defined(JRE8BOS_ROM)
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
 #include "driver_ps2_keyboard.h"
+#endif
 #include "driver_vera_text.h"
-#include "spi_gpio.h"
 #include "console.h"
 #include "platform.h"
 
@@ -34,25 +35,17 @@ void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
 #define LCD_COMMAND 0x0A
 #define LCD_DATA 0x0B
 
-#define SPI_SCK  0x01
-#define SPI_MOSI 0x02
-#define SPI_CS   0x04
-#define SPI_MISO 0x01
-#define SPI_CD   0x02
-#define SPI_WP   0x04
-
+#if !defined(JRE8BOS_ROM)
 #define PS2_CLK_OUT  0x40
 #define PS2_DATA_OUT 0x80
 #define PS2_CLK_IN   0x04
 #define PS2_DATA_IN  0x08
 #define PS2_OUTPUT_MASK (PS2_CLK_OUT | PS2_DATA_OUT)
-
-/* Set to 1 if CD/WP lines are physically wired on your adapter/board. */
-#define SPI_HAS_CD 0
-#define SPI_HAS_WP 0
+#else
+#define PS2_OUTPUT_MASK 0
+#endif
 
 static unsigned char spi_portb_shadow;
-static unsigned char spi_bus_mode;
 
 static unsigned char uart16550_read_hw(void* context, unsigned char reg) {
     unsigned char base_port = *((unsigned char*)context);
@@ -75,6 +68,7 @@ static void spi_portb_commit(void) {
     z80_port_write(SPI_PORT_B, spi_portb_shadow);
 }
 
+#if !defined(JRE8BOS_ROM)
 static void ps2_set_line_low_hw(unsigned char mask, unsigned char low) {
     if (low != 0) {
         spi_portb_shadow &= (unsigned char)~mask;
@@ -83,45 +77,9 @@ static void ps2_set_line_low_hw(unsigned char mask, unsigned char low) {
     }
     spi_portb_commit();
 }
+#endif
 
-static void spi_set_cs_hw(void* context, unsigned char level) {
-    (void)context;
-    spi_portb_shadow &= (unsigned char)~SPI_CS;
-    if (level != 0) {
-        spi_portb_shadow |= SPI_CS;
-    }
-    spi_portb_commit();
-}
-
-static void spi_set_clk_hw(void* context, unsigned char level) {
-    (void)context;
-    spi_portb_shadow &= (unsigned char)~SPI_SCK;
-    if (level != 0) {
-        spi_portb_shadow |= SPI_SCK;
-    }
-    spi_portb_commit();
-}
-
-static void spi_set_mosi_hw(void* context, unsigned char level) {
-    (void)context;
-    spi_portb_shadow &= (unsigned char)~SPI_MOSI;
-    if (level != 0) {
-        spi_portb_shadow |= SPI_MOSI;
-    }
-    spi_portb_commit();
-}
-
-static unsigned char spi_read_miso_hw(void* context) {
-    (void)context;
-    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & SPI_MISO) != 0);
-}
-
-static void spi_delay_half_cycle_hw(void* context) {
-    (void)context;
-    (void)z80_io_read_asm(SPI_PORT_C);
-    (void)z80_io_read_asm(SPI_PORT_C);
-}
-
+#if !defined(JRE8BOS_ROM)
 static void ps2_set_clock_low_hw(void* context, unsigned char low) {
     (void)context;
     ps2_set_line_low_hw(PS2_CLK_OUT, low);
@@ -147,6 +105,7 @@ static void ps2_delay_hw(void* context) {
     (void)z80_io_read_asm(SPI_PORT_C);
     (void)z80_io_read_asm(SPI_PORT_C);
 }
+#endif
 
 static void vera_spi_set_cs(unsigned char level) {
     z80_port_write((unsigned char)(VERA_BASE_PORT + VERA_SPI_CTRL),
@@ -158,8 +117,7 @@ static unsigned char vera_spi_transfer(unsigned char tx_byte) {
     return z80_io_read_asm((unsigned char)(VERA_BASE_PORT + VERA_SPI_DATA));
 }
 
-static spi_gpio_t spi_bus;
-
+#if !defined(JRE8BOS_ROM)
 static void hd44780_bus_settle_hw(void) {
     (void)z80_io_read_asm(LCD_PORT_A);
     (void)z80_io_read_asm(LCD_PORT_A);
@@ -222,11 +180,16 @@ static void hd44780_delay_long_hw(void* context) {
     for (delay = 0; delay < 0x0800; delay++) {
     }
 }
+#endif
 
 static unsigned char uart16550_base_port;
 static uart16550_driver_t terminal_driver;
+#if !defined(JRE8BOS_ROM)
 static hd44780_driver_t lcd_driver;
+#endif
+#if !defined(JRE8BOS_ROM)
 static ps2_keyboard_driver_t ps2_keyboard;
+#endif
 
 static void vera_write_register_hw(void* context, unsigned char reg, unsigned char value) {
     unsigned char base_port = *((unsigned char*)context);
@@ -243,6 +206,7 @@ static unsigned char vera_read_register_hw(void* context, unsigned char reg) {
 static unsigned char vera_base_port;
 static vera_text_driver_t vera_driver;
 
+#if !defined(JRE8BOS_ROM)
 static void led_bank_apply_hw(unsigned char state) {
     unsigned char mcr = uart16550_read_register(&terminal_driver, UART16550_REG_MCR);
     unsigned char preserved = (unsigned char)(mcr & (unsigned char)~(UART16550_MCR_LED1 | UART16550_MCR_LED2));
@@ -261,23 +225,17 @@ static unsigned char led_bank_read_hw(void) {
 static const unsigned char led_masks[] = { UART16550_MCR_LED1, UART16550_MCR_LED2 };
 
 static led_bank_driver_t led_driver;
+#endif
 
 static void platform_configure_drivers(void) {
-    spi_bus_mode = PLATFORM_SPI_BUS_VERA;
-
-    spi_bus.context = 0;
-    spi_bus.set_cs = spi_set_cs_hw;
-    spi_bus.set_clk = spi_set_clk_hw;
-    spi_bus.set_mosi = spi_set_mosi_hw;
-    spi_bus.read_miso = spi_read_miso_hw;
-    spi_bus.delay_half_cycle = spi_delay_half_cycle_hw;
-
+#if !defined(JRE8BOS_ROM)
     ps2_keyboard.context = 0;
     ps2_keyboard.set_clock_low = ps2_set_clock_low_hw;
     ps2_keyboard.set_data_low = ps2_set_data_low_hw;
     ps2_keyboard.read_clock = ps2_read_clock_hw;
     ps2_keyboard.read_data = ps2_read_data_hw;
     ps2_keyboard.delay = ps2_delay_hw;
+#endif
 
     uart16550_base_port = UART16550_BASE_PORT;
     terminal_driver.context = &uart16550_base_port;
@@ -288,11 +246,13 @@ static void platform_configure_drivers(void) {
     terminal_driver.line_control = 0x03;
     terminal_driver.modem_control = UART16550_MCR_RTS;
 
+#if !defined(JRE8BOS_ROM)
     lcd_driver.context = 0;
     lcd_driver.init_bus = hd44780_bus_init_hw;
     lcd_driver.write_nibble = hd44780_write_nibble_hw;
     lcd_driver.read_status = hd44780_read_status_hw;
     lcd_driver.delay_long = hd44780_delay_long_hw;
+#endif
 
     vera_base_port = VERA_BASE_PORT;
     vera_driver.context = &vera_base_port;
@@ -305,11 +265,13 @@ static void platform_configure_drivers(void) {
     vera_driver.l0_config = 0x60;
     vera_driver.l0_tilebase = 0x78;
 
+#if !defined(JRE8BOS_ROM)
     led_driver.count = 2;
     led_driver.masks = led_masks;
     led_driver.initial_state = 0;
     led_driver.read = led_bank_read_hw;
     led_driver.apply = led_bank_apply_hw;
+#endif
 }
 
 void platform_console_init(void) {
@@ -325,6 +287,7 @@ void platform_console_putc(char c) {
     uart16550_putc(&terminal_driver, c);
 }
 
+#if !defined(JRE8BOS_ROM)
 void lcd_init(void) {
     hd44780_init(&lcd_driver);
 }
@@ -344,6 +307,7 @@ void lcd_goto(unsigned char x, unsigned char y) {
 void lcd_printstring(const char* s) {
     hd44780_puts(&lcd_driver, s);
 }
+#endif
 
 void vera_init(void) {
     vera_text_init(&vera_driver);
@@ -382,6 +346,7 @@ unsigned char platform_vera_read_reg(unsigned char reg) {
     return vera_read_register_hw(&vera_base_port, reg);
 }
 
+#if !defined(JRE8BOS_ROM)
 void platform_led_init(void) {
     led_bank_init(&led_driver);
 }
@@ -393,94 +358,14 @@ unsigned char platform_led_count(void) {
 void platform_led_set(unsigned char led, unsigned char on) {
     led_bank_set(&led_driver, led, on);
 }
+#endif
 
 void platform_spi_init(void) {
-    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
-        vera_spi_set_cs(1);
-        (void)vera_spi_transfer(0xFF);
-        return;
-    }
-
-    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
-    spi_portb_shadow = z80_io_read_asm(SPI_PORT_B);
-    spi_portb_shadow &= (unsigned char)~(SPI_SCK | SPI_MOSI);
-    spi_portb_shadow |= (unsigned char)(SPI_CS | PS2_OUTPUT_MASK);
-    spi_portb_commit();
-
-    spi_gpio_init(&spi_bus);
+    vera_spi_set_cs(1);
+    (void)vera_spi_transfer(0xFF);
 }
 
-unsigned char platform_spi_transfer(unsigned char tx_byte) {
-    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
-        return vera_spi_transfer(tx_byte);
-    }
-
-    return spi_gpio_transfer(&spi_bus, tx_byte);
-}
-
-void platform_spi_set_cs(unsigned char level) {
-    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
-        vera_spi_set_cs(level ? 1 : 0);
-        return;
-    }
-
-    spi_gpio_set_cs(&spi_bus, level ? 1 : 0);
-}
-
-unsigned char platform_spi_select_bus(unsigned char bus) {
-    if (bus != PLATFORM_SPI_BUS_GPIO && bus != PLATFORM_SPI_BUS_VERA) {
-        return 0;
-    }
-
-    spi_bus_mode = bus;
-    platform_spi_init();
-    return 1;
-}
-
-unsigned char platform_spi_get_bus(void) {
-    return spi_bus_mode;
-}
-
-unsigned char platform_spi_has_card_detect(void) {
-    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
-        return 0;
-    }
-
-    return SPI_HAS_CD;
-}
-
-unsigned char platform_spi_has_write_protect(void) {
-    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
-        return 0;
-    }
-
-    return SPI_HAS_WP;
-}
-
-unsigned char platform_spi_card_detect(void) {
-    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
-        return 1;
-    }
-
-    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & SPI_CD) == 0);
-}
-
-unsigned char platform_spi_write_protect(void) {
-    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
-        return 0;
-    }
-
-    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & SPI_WP) == 0);
-}
-
-unsigned char platform_spi_raw_inputs(void) {
-    if (spi_bus_mode == PLATFORM_SPI_BUS_VERA) {
-        return z80_io_read_asm((unsigned char)(VERA_BASE_PORT + VERA_SPI_CTRL));
-    }
-
-    return z80_io_read_asm(SPI_PORT_C);
-}
-
+#if !defined(JRE8BOS_ROM)
 void platform_ps2_keyboard_init(void) {
     platform_configure_drivers();
     z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
@@ -506,6 +391,7 @@ unsigned char platform_ps2_keyboard_read_char(char* c) {
 char platform_ps2_keyboard_getc(void) {
     return ps2_keyboard_getc(&ps2_keyboard);
 }
+#endif
 
 void system_run_program(unsigned int address) {
     void (*program)(void) = (void (*)(void))address;
@@ -522,6 +408,6 @@ void dump_registers(void) {
     console_dump_byte("PA", z80_io_read_asm(LCD_PORT_A));
     console_dump_byte("PB", z80_io_read_asm(SPI_PORT_B));
     console_dump_byte("PC", z80_io_read_asm(SPI_PORT_C));
-    console_dump_byte("SPI", spi_bus_mode);
+    console_dump_byte("SPI", z80_io_read_asm((unsigned char)(VERA_BASE_PORT + VERA_SPI_CTRL)));
     console_puts("\r\n");
 }

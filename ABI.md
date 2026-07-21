@@ -11,7 +11,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - 6502: `output/6502/sys.bin`
   - Z80: `output/z80/sys.bin`
 - Transient apps:
-  - `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `MEDIA.COM`, `SD.COM`, `BANK.COM`
+  - `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LABEL.COM`, `LS.COM`, `HEXDUMP.COM`
 
 ## Build Roles
 
@@ -37,7 +37,7 @@ If boot fails, ROM remains in a minimal diagnostic monitor. ROM commands current
 - `help`
 - `boot`
 - `media init [vera]`
-- `media sector [vera] [hex_lba]`
+- `media sector [vera] [lba]`
 - `run [addr]`
 - `vtest`
 
@@ -77,7 +77,7 @@ In ROM builds, the `boot_*` macros resolve directly to platform functions. Curre
 
 The OS ABI is the `SYS.BIN`-provided service table used by transient apps.
 
-- ABI version: `0x0002`
+- ABI version: `0x0006`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8058`
@@ -95,39 +95,50 @@ The OS vector order is part of the ABI:
 7. `console_getline`
 8. `console_put_hex8`
 9. `console_put_hex16`
-10. `dump_registers`
-11. `block_set_backend`
-12. `block_init`
-13. `block_read`
-14. `block_is_ready`
-15. `block_get_backend`
-16. `fat_find_file`
-17. `fat_find_file_in_dir`
-18. `fat_read_file_bytes`
-19. `fat_list_files`
-20. `fat_get_volume_label`
-21. `strcmp`
-22. `strchr`
-23. `strlen`
-24. `strncpy`
-25. `strcopy`
-26. `tokenize`
-27. `parse_hex_byte`
-28. `parse_hex_word`
-29. `parse_address_arg`
-30. `parse_hex_byte_arg`
-31. `parse_dec_u8_arg`
-32. `get_args`
-33. `dump_memory_bytes`
-34. `lcd_clear`
-35. `lcd_putc`
-36. `lcd_puts`
-37. `lcd_goto`
-38. `vera_clear`
-39. `vera_putc`
-40. `vera_goto`
-41. `led_count`
-42. `led_set`
+10. `console_put_dec16`
+11. `console_put_dec32`
+12. `dump_registers`
+13. `block_set_backend`
+14. `block_init`
+15. `block_read`
+16. `block_is_ready`
+17. `block_get_backend`
+18. `fat_find_file`
+19. `fat_find_file_in_dir`
+20. `fat_read_file_bytes`
+21. `fat_list_files`
+22. `fat_get_volume_label`
+23. `file_open_read`
+24. `file_read`
+25. `file_close`
+26. `file_stat`
+27. `dir_open`
+28. `dir_read`
+29. `dir_close`
+30. `strcmp`
+31. `strchr`
+32. `strlen`
+33. `strncpy`
+34. `strcopy`
+35. `tokenize`
+36. `parse_hex_byte`
+37. `parse_hex_word`
+38. `parse_address_arg`
+39. `parse_hex_byte_arg`
+40. `parse_dec_u8_arg`
+41. `parse_number_arg`
+42. `parse_number_u8_arg`
+43. `get_args`
+44. `dump_memory_bytes`
+45. `lcd_clear`
+46. `lcd_putc`
+47. `lcd_puts`
+48. `lcd_goto`
+49. `vera_clear`
+50. `vera_putc`
+51. `vera_goto`
+52. `led_count`
+53. `led_set`
 
 `SYS.BIN` installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -148,6 +159,12 @@ Current BDOS function numbers:
 - `0x10`: `BDOS_FN_GET_CMDLINE`
 - `0x40`: `BDOS_FN_EXIT`
 
+`BDOS_FN_EXIT` records the transient app return code in `SYS.BIN` and returns to the
+app. Apps that call `app_exit(code)` should return from `transient_main()` after
+setting the code. The transient startup no longer forces success after
+`transient_main()` returns, so apps that do not call `app_exit()` inherit the shell's
+default code of `0`.
+
 6502 app syscall stubs are in `platform/6502/app/app_syscall.s`.
 
 - Call number is passed in `A`.
@@ -165,6 +182,18 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
 
 - `app_putc`, `app_puts`, `app_get_version`, command-line, and exit helpers use the BDOS call-gate stubs.
 - Shared utilities, FAT/block helpers, console hex output, dump helpers, LCD, VERA, and LED calls use the RAM OS vector table.
+- Simple sequential file reads use the `file_open_read`, `file_read`, and
+  `file_close` OS vectors. `file_open_read` accepts the same single-drive `A:`
+  prefix as the shell and supports root files plus one-level paths such as
+  `DIR1/1.TXT`. This is currently a single-open-file API, not a DOS-like handle
+  table.
+- File metadata and directory enumeration use `file_stat`, `dir_open`,
+  `dir_read`, and `dir_close`. Directory enumeration supports the root directory
+  and one-level 8.3 FAT subdirectories on the current single `A:` drive.
+- User numeric arguments use a shared parser: bare numbers are decimal, and a
+  leading `$` marks hexadecimal. For example, `10` is decimal ten and `$10` is
+  hexadecimal sixteen. Intel HEX record parsing remains raw fixed-width
+  hexadecimal.
 
 ## Transient App Contract
 
@@ -197,7 +226,13 @@ Transient cache layout:
 - `file_size`
 - `valid`
 
-The shell builds a transient filename by uppercasing commands of up to 8 characters and appending `.COM`. For example, `debug dump 6000` searches for `DEBUG.COM`, stores the full command line in the transient command buffer, loads the app, and runs it.
+The shell builds a transient filename by uppercasing commands of up to 8 characters and appending `.COM`. For example, `debug dump $6000` searches for `DEBUG.COM`, stores the full command line in the transient command buffer, loads the app, and runs it.
+
+System command names, transient command lookup, and FAT filename lookup are
+case-insensitive. The shell accepts an optional `A:` drive prefix for the current
+single-drive root, such as `DIR A:`, `TYPE A:README.TXT`, `LOAD A:TEST.BIN`, or
+`A:DEBUG dump 6000`. Other drive letters are rejected by built-in file commands and
+do not resolve as transient commands.
 
 The shell caches the most recently loaded transient app by filename and size. If the next invocation matches, the shell reuses the loaded image and only updates the command line before running.
 
@@ -286,6 +321,7 @@ Memory definition: `platform/z80/app/transient_memory.asm`
 - `load <filename> [addr]`
 - `type <filename>`
 - `run [addr]`
+- `status`
 
 External `.COM` commands currently built by the makefile:
 
@@ -294,9 +330,21 @@ External `.COM` commands currently built by the makefile:
 - `LCD.COM`
 - `VERA.COM`
 - `DEBUG.COM`
-- `MEDIA.COM`
 - `SD.COM`
 - `BANK.COM`
+- `CAT.COM`
+- `LABEL.COM`
+- `LS.COM`
+- `HEXDUMP.COM`
+
+The current file-oriented apps are:
+
+- `CAT.COM <file>` prints a file through the OS sequential-read API.
+- `LABEL.COM` prints the current `A:` volume label.
+- `LS.COM [A:][DIR]` lists root or one 8.3 subdirectory, one entry per line, with
+  a directory/file marker and a decimal byte size.
+- `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
+  columns.
 
 `BANK.COM` is currently a safe banked-RAM diagnostic scaffold. It reports the planned
 16 KiB bank window at `0x4000` with 32 logical banks for the installed 512 KiB SRAM,

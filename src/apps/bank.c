@@ -32,7 +32,7 @@ static void bank_unavailable(void) {
 static unsigned char bank_parse_bank(const char* s, unsigned char* bank) {
     unsigned char value;
 
-    if (!app_parse_dec_u8_arg(s, &value) && !app_parse_hex_byte_arg(s, &value)) {
+    if (!app_parse_number_u8_arg(s, &value)) {
         return 0;
     }
 
@@ -62,7 +62,7 @@ static unsigned char bank_parse_offset(const char* s, unsigned int* offset) {
 static unsigned char bank_parse_count(const char* s, unsigned char* count) {
     unsigned char value;
 
-    if (!app_parse_dec_u8_arg(s, &value) && !app_parse_hex_byte_arg(s, &value)) {
+    if (!app_parse_number_u8_arg(s, &value)) {
         return 0;
     }
 
@@ -91,19 +91,20 @@ static unsigned char bank_select_or_report(unsigned char bank) {
     }
 
     app_puts("Bank ");
+    app_putc('$');
     app_put_hex8(bank);
     app_puts(" selected\n");
     return 1;
 }
 
 static void bank_info(void) {
-    app_puts("window base: ");
+    app_puts("window base: $");
     app_put_hex16(BANK_WINDOW_BASE);
     app_putc('\n');
-    app_puts("window size: ");
+    app_puts("window size: $");
     app_put_hex16(BANK_WINDOW_SIZE);
     app_putc('\n');
-    app_puts("banks: ");
+    app_puts("banks: $");
     app_put_hex8(BANK_TOTAL_BANKS);
     app_putc('\n');
     app_puts("backend: ");
@@ -151,8 +152,10 @@ static void bank_peek(int argc, char* argv[]) {
         return;
     }
 
-    if (argc == 5 && !app_parse_address_arg(argv[4], &length)) {
-        app_puts("ERR: bad length\n");
+    if (argc == 5 && !app_parse_number_arg(argv[4], &length)) {
+        app_puts("ERR: bad length ");
+        app_puts(argv[4]);
+        app_putc('\n');
         return;
     }
 
@@ -203,15 +206,18 @@ static void bank_poke(int argc, char* argv[]) {
     dest = (unsigned char*)(BANK_WINDOW_BASE + offset);
     for (i = 4; i < (unsigned int)argc; i++) {
         if (!app_parse_hex_byte_arg(argv[i], &value)) {
-            app_puts("ERR: bad byte\n");
+            app_puts("ERR: bad byte ");
+            app_puts(argv[i]);
+            app_putc('\n');
             return;
         }
         dest[i - 4] = value;
     }
 
     app_puts("Wrote ");
+    app_putc('$');
     app_put_hex16((unsigned int)(argc - 4));
-    app_puts(" bytes at ");
+    app_puts(" bytes at $");
     app_put_hex16((unsigned int)(BANK_WINDOW_BASE + offset));
     app_putc('\n');
 }
@@ -227,8 +233,10 @@ static void bank_fill(int argc, char* argv[]) {
         return;
     }
 
-    if (!app_parse_hex_byte_arg(argv[2], &value)) {
-        app_puts("ERR: bad byte\n");
+    if (!app_parse_number_u8_arg(argv[2], &value)) {
+        app_puts("ERR: bad byte ");
+        app_puts(argv[2]);
+        app_putc('\n');
         return;
     }
 
@@ -246,6 +254,7 @@ static void bank_fill(int argc, char* argv[]) {
     }
 
     app_puts("Filled bank ");
+    app_putc('$');
     app_put_hex8(bank);
     app_putc('\n');
 }
@@ -290,8 +299,9 @@ static void bank_test(int argc, char* argv[]) {
         for (i = 0; i < BANK_WINDOW_SIZE; i++) {
             if (dest[i] != value) {
                 app_puts("FAIL bank ");
+                app_putc('$');
                 app_put_hex8(bank);
-                app_puts(" offset ");
+                app_puts(" offset $");
                 app_put_hex16(i);
                 app_putc('\n');
                 return;

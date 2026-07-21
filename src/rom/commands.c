@@ -3,6 +3,7 @@
 #include "boot_services.h"
 #include "block_device.h"
 #include "fat_read.h"
+#include "sys_util.h"
 
 #define INPUT_BUFFER 64
 #define MAX_COMMAND_ARGS 8
@@ -103,45 +104,6 @@ static int tokenize_command(char* cmd, char* argv[], int max_args) {
     }
 
     return argc;
-}
-
-static int hex_digit_value(char c) {
-    if (c >= '0' && c <= '9') {
-        return c - '0';
-    }
-    if (c >= 'A' && c <= 'F') {
-        return c - 'A' + 10;
-    }
-    if (c >= 'a' && c <= 'f') {
-        return c - 'a' + 10;
-    }
-    return -1;
-}
-
-static int parse_address_arg(const char* s, unsigned int* value) {
-    unsigned int result = 0;
-    int digits = 0;
-
-    while (*s != '\0') {
-        int digit = hex_digit_value(*s++);
-
-        if (digit < 0) {
-            return 0;
-        }
-
-        result = (unsigned int)((result << 4) | (unsigned int)digit);
-        digits++;
-        if (digits > 4) {
-            return 0;
-        }
-    }
-
-    if (digits == 0) {
-        return 0;
-    }
-
-    *value = result;
-    return 1;
 }
 
 static const char* fat_status_text(fat_status_t status) {
@@ -287,10 +249,10 @@ unsigned char commands_boot_system(void) {
     }
 
     loaded_byte_count = bytes_read;
-    trace_puts("Loaded ");
+    trace_puts("Loaded $");
     trace_put_hex16(bytes_read);
     trace_puts(" bytes\n");
-    trace_puts("Running ");
+    trace_puts("Running $");
     trace_put_hex16(MEDIA_DEFAULT_LOAD_ADDR);
     trace_putc('\n');
 
@@ -332,7 +294,7 @@ static void media_print_sector_sample(block_device_backend_t backend, unsigned i
 
     bd_status = block_device_init();
     if (bd_status != BD_OK) {
-        console_puts("S:i ");
+        console_puts("S:i $");
         console_put_hex8((unsigned char)bd_status);
         console_putc('\n');
         return;
@@ -340,13 +302,14 @@ static void media_print_sector_sample(block_device_backend_t backend, unsigned i
 
     bd_status = block_device_read(lba, media_sector_buffer);
     if (bd_status != BD_OK) {
-        console_puts("S:r ");
+        console_puts("S:r $");
         console_put_hex8((unsigned char)bd_status);
         console_putc('\n');
         return;
     }
 
     console_putc('S');
+    console_putc('$');
     console_put_hex16(lba);
     console_puts(" s=");
     console_put_hex8(media_sector_buffer[510]);
@@ -408,14 +371,16 @@ static void command_media(int argc, char* argv[]) {
             arg_index++;
         }
         if (argc > arg_index) {
-            if (!parse_address_arg(argv[arg_index], &lba)) {
-                console_puts("ERR:L\n");
+            if (!sys_parse_address_arg(argv[arg_index], &lba)) {
+                console_puts("ERR: bad LBA ");
+                console_puts(argv[arg_index]);
+                console_putc('\n');
                 return;
             }
             arg_index++;
         }
         if (argc != arg_index) {
-            console_puts("Usage: media sector [vera] [l]\n");
+            console_puts("Usage: media sector [vera] [lba]\n");
             return;
         }
 
@@ -435,7 +400,7 @@ static void command_run(int argc, char* argv[]) {
     }
 
     if (argc == 2) {
-        if (!parse_address_arg(argv[1], &address)) {
+        if (!sys_parse_address_arg(argv[1], &address)) {
             console_puts("ERR: bad address\n");
             return;
         }
@@ -447,7 +412,7 @@ static void command_run(int argc, char* argv[]) {
         address = loaded_entry_address;
     }
 
-    trace_puts("Running ");
+    trace_puts("Running $");
     trace_put_hex16(address);
     trace_putc('\n');
     boot_run_program(address);
@@ -462,11 +427,11 @@ static void vtest_register(unsigned char reg, unsigned char value, unsigned char
     read_value = boot_vera_read_reg(reg);
     boot_vera_write_reg(reg, old_value);
 
-    console_puts("r");
+    console_puts("r$");
     console_put_hex8(reg);
-    console_puts(" w");
+    console_puts(" w$");
     console_put_hex8(value);
-    console_puts(" r");
+    console_puts(" r$");
     console_put_hex8(read_value);
     if (read_value == value) {
         console_puts(" ok\n");

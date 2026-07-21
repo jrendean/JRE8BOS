@@ -104,8 +104,10 @@ static void debug_dump(int argc, char* argv[]) {
         return;
     }
 
-    if (argc == 4 && !app_parse_address_arg(argv[3], &length)) {
-        app_puts("ERR: bad length\n");
+    if (argc == 4 && !app_parse_number_arg(argv[3], &length)) {
+        app_puts("ERR: bad length ");
+        app_puts(argv[3]);
+        app_putc('\n');
         return;
     }
 
@@ -128,8 +130,10 @@ static void debug_fill(int argc, char* argv[]) {
         app_puts("ERR: bad address\n");
         return;
     }
-    if (!app_parse_address_arg(argv[3], &length)) {
-        app_puts("ERR: bad length\n");
+    if (!app_parse_number_arg(argv[3], &length)) {
+        app_puts("ERR: bad length ");
+        app_puts(argv[3]);
+        app_putc('\n');
         return;
     }
     if (!app_parse_hex_byte_arg(argv[4], &value)) {
@@ -143,8 +147,9 @@ static void debug_fill(int argc, char* argv[]) {
     }
 
     app_puts("Filled ");
+    app_putc('$');
     app_put_hex16(length);
-    app_puts(" bytes at ");
+    app_puts(" bytes at $");
     app_put_hex16(address);
     app_putc('\n');
 }
@@ -175,8 +180,9 @@ static void debug_write(int argc, char* argv[]) {
     }
 
     app_puts("Wrote ");
+    app_putc('$');
     app_put_hex16((unsigned int)(argc - 3));
-    app_puts(" bytes at ");
+    app_puts(" bytes at $");
     app_put_hex16(address);
     app_putc('\n');
 }
@@ -205,11 +211,12 @@ static void debug_loadhex(void) {
     }
 
     app_puts("Loaded ");
+    app_putc('$');
     app_put_hex16(bytes_loaded);
     app_puts(" bytes");
 
     if (has_entry) {
-        app_puts(" at ");
+        app_puts(" at $");
         app_put_hex16(entry_address);
     }
 

@@ -17,6 +17,8 @@
 #define app_exit_success bdos_exit_success
 #define app_put_hex8 os->console_put_hex8
 #define app_put_hex16 os->console_put_hex16
+#define app_put_dec16 os->console_put_dec16
+#define app_put_dec32 os->console_put_dec32
 #define app_getline os->console_getline
 #define app_strcmp os->strcmp
 #define app_strchr os->strchr
@@ -26,8 +28,17 @@
 #define app_parse_address_arg os->parse_address_arg
 #define app_parse_hex_byte_arg os->parse_hex_byte_arg
 #define app_parse_dec_u8_arg os->parse_dec_u8_arg
+#define app_parse_number_arg os->parse_number_arg
+#define app_parse_number_u8_arg os->parse_number_u8_arg
 #define app_get_args os->get_args
 #define app_dump_memory_bytes os->dump_memory_bytes
+#define app_file_open_read os->file_open_read
+#define app_file_read os->file_read
+#define app_file_close os->file_close
+#define app_file_stat os->file_stat
+#define app_dir_open os->dir_open
+#define app_dir_read os->dir_read
+#define app_dir_close os->dir_close
 #define app_lcd_clear os->lcd_clear
 #define app_lcd_putc os->lcd_putc
 #define app_lcd_puts os->lcd_puts

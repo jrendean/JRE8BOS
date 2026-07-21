@@ -12,6 +12,7 @@ void sys_dump_memory_bytes(const unsigned char* data, unsigned int address, unsi
             line_count = 16;
         }
 
+        console_putc('$');
         console_put_hex16(address + offset);
         console_putc(':');
         for (i = 0; i < line_count; i++) {

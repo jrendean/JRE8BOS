@@ -5,7 +5,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0002
+#define OS_ABI_VERSION 0x0006
 
 #define OS_FN_GET_VERSION  0x00
 #define OS_FN_CONSOLE_PUTC 0x01
@@ -25,6 +25,12 @@
 #endif
 
 typedef struct {
+    char filename[FAT_MAX_FILENAME];
+    unsigned long file_size;
+    unsigned char is_dir;
+} os_file_info_t;
+
+typedef struct {
     unsigned int abi_version;
     const char* command_line;
     void (*exec)(const char* command_line);
@@ -35,6 +41,8 @@ typedef struct {
     void (*console_getline)(char* buffer, int maxlen);
     void (*console_put_hex8)(unsigned char value);
     void (*console_put_hex16)(unsigned int value);
+    void (*console_put_dec16)(unsigned int value);
+    void (*console_put_dec32)(unsigned long value);
     void (*dump_registers)(void);
 
     unsigned char (*block_set_backend)(block_device_backend_t backend);
@@ -48,6 +56,13 @@ typedef struct {
     fat_status_t (*fat_read_file_bytes)(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
     fat_status_t (*fat_list_files)(fat_dirent_t* entries, unsigned int max_entries, unsigned int* count);
     fat_status_t (*fat_get_volume_label)(char* label, unsigned int max_len);
+    fat_status_t (*file_open_read)(const char* filename);
+    fat_status_t (*file_read)(unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
+    void (*file_close)(void);
+    fat_status_t (*file_stat)(const char* filename, os_file_info_t* info);
+    fat_status_t (*dir_open)(const char* dirname);
+    fat_status_t (*dir_read)(os_file_info_t* info, unsigned char* found);
+    void (*dir_close)(void);
 
     int (*strcmp)(const char* a, const char* b);
     char* (*strchr)(char* s, char c);
@@ -60,6 +75,8 @@ typedef struct {
     int (*parse_address_arg)(const char* s, unsigned int* value);
     int (*parse_hex_byte_arg)(const char* s, unsigned char* value);
     int (*parse_dec_u8_arg)(const char* s, unsigned char* value);
+    int (*parse_number_arg)(const char* s, unsigned int* value);
+    int (*parse_number_u8_arg)(const char* s, unsigned char* value);
     int (*get_args)(char* buffer, char* argv[], int max_args);
     void (*dump_memory_bytes)(const unsigned char* data, unsigned int address, unsigned int length);
 

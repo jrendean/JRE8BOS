@@ -1,8 +1,9 @@
 PUBLIC _os_machine_call_entry
 EXTERN _console_putc
 EXTERN _console_puts
+EXTERN _os_transient_return_code
 
-OS_ABI_VERSION EQU 0x0002
+OS_ABI_VERSION EQU 0x0006
 TRANSIENT_CMDLINE_ADDR EQU 0xFE00
 
 BDOS_FN_GET_VERSION EQU 0x00
@@ -50,5 +51,7 @@ os_console_puts:
         ret
 
 os_exit:
+        ld      a,l
+        ld      (_os_transient_return_code),a
         ld      h,0
         ret

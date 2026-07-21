@@ -76,6 +76,29 @@ void console_put_hex16(unsigned int value) {
     console_put_hex8((unsigned char)value);
 }
 
+void console_put_dec32(unsigned long value) {
+    char digits[10];
+    unsigned char count = 0;
+
+    if (value == 0) {
+        console_putc('0');
+        return;
+    }
+
+    while (value > 0 && count < sizeof(digits)) {
+        digits[count++] = (char)('0' + (value % 10UL));
+        value /= 10UL;
+    }
+
+    while (count > 0) {
+        console_putc(digits[--count]);
+    }
+}
+
+void console_put_dec16(unsigned int value) {
+    console_put_dec32((unsigned long)value);
+}
+
 void console_dump_byte(const char* name, unsigned char value) {
     console_puts(name);
     console_putc('=');

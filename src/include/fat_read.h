@@ -1,7 +1,7 @@
 #ifndef FAT_READ_H
 #define FAT_READ_H
 
-#define FAT_MAX_FILENAME 12
+#define FAT_MAX_FILENAME 13
 #define FAT_MAX_FILES 64
 
 typedef struct {
@@ -51,11 +51,15 @@ typedef struct {
 
 fat_status_t fat_init(void);
 fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry);
+fat_status_t fat_find_path(const char* path, fat_dirent_t* entry);
 fat_status_t fat_find_file_in_dir(const char* dirname, const char* filename, fat_dirent_t* entry);
 fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int* bytes_read);
 fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
 fat_status_t fat_list_files(fat_dirent_t* entries, unsigned int max_entries, unsigned int* count);
 fat_status_t fat_get_volume_label(char* label, unsigned int max_len);
+fat_status_t fat_dir_open(const char* dirname);
+fat_status_t fat_dir_open_root(void);
+fat_status_t fat_dir_read_next(fat_dirent_t* entry, unsigned char* found);
 #if defined(_FATDIAG)
 void fat_get_diag(fat_diag_t* diag);
 #endif

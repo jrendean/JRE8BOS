@@ -1,5 +1,4 @@
 .import _transient_main
-.import _app_exit_success
 .import __BSS_RUN__, __BSS_SIZE__
 .import __RAM_START__, __RAM_SIZE__
 .importzp c_sp, ptr1, ptr2
@@ -49,5 +48,4 @@ clear_bss_dec_low:
 
 clear_bss_done:
         jsr     _transient_main
-        jsr     _app_exit_success
         rts

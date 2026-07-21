@@ -19,37 +19,46 @@ TRANSIENT_LOAD_ORG_Z80 ?= 8192
 TRACE_DEFS_6502 ?= -D JRE_TRACE
 TRACE_DEFS_Z80 ?= -DJRE_TRACE
 TRACE_DEFS_SYS_6502 ?=
+TRACE_DEFS_SYS_Z80 ?=
 
-APP_NAMES = hello led lcd vera debug media sd bank
+APP_NAMES = hello led lcd vera debug sd bank cat label ls hexdump
 
 APP_COM_hello = HELLO.COM
 APP_COM_led = LED.COM
 APP_COM_lcd = LCD.COM
 APP_COM_vera = VERA.COM
 APP_COM_debug = DEBUG.COM
-APP_COM_media = MEDIA.COM
 APP_COM_sd = SD.COM
 APP_COM_bank = BANK.COM
+APP_COM_cat = CAT.COM
+APP_COM_label = LABEL.COM
+APP_COM_ls = LS.COM
+APP_COM_hexdump = HEXDUMP.COM
 
 APP_SRCS_hello = src/apps/hello.c
 APP_SRCS_led =  src/apps/led.c
 APP_SRCS_lcd =  src/apps/lcd.c
 APP_SRCS_vera = src/apps/vera.c
 APP_SRCS_debug = src/apps/debug.c
-APP_SRCS_media = src/apps/media.c
 APP_SRCS_sd = src/apps/sd.c
 APP_SRCS_bank = src/apps/bank.c
+APP_SRCS_cat = src/apps/cat.c src/apps/app_status.c
+APP_SRCS_label = src/apps/label.c src/apps/app_status.c
+APP_SRCS_ls = src/apps/ls.c src/apps/app_status.c
+APP_SRCS_hexdump = src/apps/hexdump.c src/apps/app_status.c
+
+APP_COMS = $(foreach app,$(APP_NAMES),$(APP_COM_$(app)))
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := powershell -NoProfile -Command New-Item -ItemType Directory -Force -Path
     MKDIR_QUIET := > NUL
-    COPY_SD_6502 := powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue '$(SD6502)/*.COM','$(SD6502)/SYS.BIN'; Copy-Item -Force '$(OUT6502)/sys.bin' '$(SD6502)/SYS.BIN'; Copy-Item -Force '$(OUT6502)/*.COM' '$(SD6502)'"
-    COPY_SD_Z80 := powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue '$(SDZ80)/*.COM','$(SDZ80)/SYS.BIN'; Copy-Item -Force '$(OUTZ80)/sys.bin' '$(SDZ80)/SYS.BIN'; Copy-Item -Force '$(OUTZ80)/*.COM' '$(SDZ80)'"
+    COPY_SD_6502 := powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue -Path '$(SD6502)\*.COM','$(SD6502)\SYS.BIN'; Copy-Item -Force '$(OUT6502)\sys.bin' '$(SD6502)\SYS.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';)"
+    COPY_SD_Z80 := powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue -Path '$(SDZ80)\*.COM','$(SDZ80)\SYS.BIN'; Copy-Item -Force '$(OUTZ80)\sys.bin' '$(SDZ80)\SYS.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';)"
 else
     MKDIR := mkdir -p
     MKDIR_QUIET := >/dev/null
-    COPY_SD_6502 := rm -f $(SD6502)/*.COM $(SD6502)/SYS.BIN && cp $(OUT6502)/sys.bin $(SD6502)/SYS.BIN && cp $(OUT6502)/*.COM $(SD6502)/
-    COPY_SD_Z80 := rm -f $(SDZ80)/*.COM $(SDZ80)/SYS.BIN && cp $(OUTZ80)/sys.bin $(SDZ80)/SYS.BIN && cp $(OUTZ80)/*.COM $(SDZ80)/
+    COPY_SD_6502 := rm -f $(SD6502)/*.COM $(SD6502)/SYS.BIN && cp $(OUT6502)/sys.bin $(SD6502)/SYS.BIN && cp $(foreach com,$(APP_COMS),$(OUT6502)/$(com)) $(SD6502)/
+    COPY_SD_Z80 := rm -f $(SDZ80)/*.COM $(SDZ80)/SYS.BIN && cp $(OUTZ80)/sys.bin $(SDZ80)/SYS.BIN && cp $(foreach com,$(APP_COMS),$(OUTZ80)/$(com)) $(SDZ80)/
 endif
 
 all: directories rom_6502 rom_z80 #z80_load
@@ -86,7 +95,7 @@ rom_6502: directories
 		-D JRE8BOS_ROM \
 		-D BOOT_SYSTEM_LOAD_ADDR=$(SYS_LOAD_ADDR_6502) \
 		-I src/include \
-		src/rom/main.c src/console.c src/rom/commands.c \
+		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
 		src/drivers/driver_6551.c \
 		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
@@ -152,7 +161,7 @@ rom_z80: directories
 		-DBOOT_SYSTEM_LOAD_ADDR=$(SYS_LOAD_ADDR_Z80) \
 		-Isrc/include \
 		src/platform/z80/rom/memory_z80.asm \
-		src/rom/main.c src/console.c src/rom/commands.c \
+		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
 		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
@@ -168,7 +177,7 @@ system_z80: directories
 	$(Z88DK) +z80 --no-crt \
 		$(Z88DK_OPT_FLAGS) \
 		-D_Z80 \
-		$(TRACE_DEFS_Z80) \
+		$(TRACE_DEFS_SYS_Z80) \
 		-DJRE8BOS_SYSTEM \
 		-Isrc/include \
 		src/platform/z80/sys/system_image_memory.asm \

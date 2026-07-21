@@ -108,10 +108,13 @@ Current example apps include:
 - `LED.COM`
 - `LCD.COM`
 - `DEBUG.COM`
-- `MEDIA.COM`
 - `SD.COM`
 - `VERA.COM`
 - `BANK.COM`
+- `CAT.COM`
+- `LABEL.COM`
+- `LS.COM`
+- `HEXDUMP.COM`
 
 The current app model is simple and fixed-address. Future memory management work is
 tracked in [ROADMAP.md](ROADMAP.md), including arbitrary load locations, arbitrary

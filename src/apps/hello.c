@@ -13,6 +13,6 @@ void transient_main(void) {
     app_puts(PLATFORM_NAME);
     app_puts(" HELLO.COM\n");
     app_puts("BDOS ");
-    app_put_hex16(app_get_version());
+    app_put_dec16(app_get_version());
     app_puts("\n");
 }

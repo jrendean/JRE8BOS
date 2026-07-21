@@ -43,7 +43,7 @@ void transient_main(void) {
     block_device_status_t status;
 
     if (argc > 3) {
-        app_puts("Usage: sd [vera] [hex_lba]\n");
+        app_puts("Usage: sd [vera] [lba]\n");
         return;
     }
 
@@ -53,14 +53,16 @@ void transient_main(void) {
 
     if (argc > arg_index) {
         if (!app_parse_address_arg(argv[arg_index], &lba)) {
-            app_puts("ERR: bad hex LBA\n");
+            app_puts("ERR: bad LBA ");
+            app_puts(argv[arg_index]);
+            app_putc('\n');
             return;
         }
         arg_index++;
     }
 
     if (argc != arg_index) {
-        app_puts("Usage: sd [vera] [hex_lba]\n");
+        app_puts("Usage: sd [vera] [lba]\n");
         return;
     }
 
@@ -91,7 +93,7 @@ void transient_main(void) {
 
     app_puts("SD[");
     app_puts(block_backend_name(backend));
-    app_putc(':');
+    app_puts(":$");
     app_put_hex16(lba);
     app_puts("]:");
     for (i = 0; i < 16; i++) {

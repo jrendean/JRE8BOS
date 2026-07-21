@@ -62,24 +62,38 @@ int sys_parse_hex_word(const char* s, unsigned int* value) {
 
 int sys_parse_address_arg(const char* s, unsigned int* value) {
     unsigned int result = 0;
-    int digits = 0;
+    unsigned char is_hex = 0;
 
-    while (*s != '\0') {
-        int digit = sys_hex_digit_value(*s++);
-
-        if (digit < 0) {
-            return 0;
-        }
-
-        result = (unsigned int)((result << 4) | (unsigned int)digit);
-        digits++;
-        if (digits > 4) {
+    if (*s == '\0') {
+        return 0;
+    }
+    if (*s == '$') {
+        is_hex = 1;
+        s++;
+        if (*s == '\0') {
             return 0;
         }
     }
-
-    if (digits == 0) {
-        return 0;
+    while (*s != '\0') {
+        if (is_hex) {
+            int digit = sys_hex_digit_value(*s);
+            if (digit < 0) {
+                return 0;
+            }
+            if (result > 0x0FFFU) {
+                return 0;
+            }
+            result = (unsigned int)((result << 4) | (unsigned int)digit);
+        } else {
+            if (*s < '0' || *s > '9') {
+                return 0;
+            }
+            if (result > 6553U || (result == 6553U && *s > '5')) {
+                return 0;
+            }
+            result = (result * 10U) + (unsigned int)(*s - '0');
+        }
+        s++;
     }
 
     *value = result;
@@ -117,5 +131,20 @@ int sys_parse_dec_u8_arg(const char* s, unsigned char* value) {
     }
 
     *value = (unsigned char)result;
+    return 1;
+}
+
+int sys_parse_number_arg(const char* s, unsigned int* value) {
+    return sys_parse_address_arg(s, value);
+}
+
+int sys_parse_number_u8_arg(const char* s, unsigned char* value) {
+    unsigned int parsed;
+
+    if (!sys_parse_number_arg(s, &parsed) || parsed > 0xFFU) {
+        return 0;
+    }
+
+    *value = (unsigned char)parsed;
     return 1;
 }

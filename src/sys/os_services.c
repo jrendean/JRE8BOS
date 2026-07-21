@@ -6,7 +6,25 @@
 #include "platform.h"
 #include "sys_util.h"
 
+unsigned char os_transient_return_code;
+
 static unsigned char os_lcd_initialized;
+static fat_dirent_t os_open_file;
+static unsigned int os_open_file_offset;
+static unsigned char os_open_file_valid;
+static unsigned char os_dir_open_valid;
+
+static const char* os_strip_current_drive(const char* path) {
+    if (path[0] != '\0' && path[1] == ':' && sys_ascii_upper_char(path[0]) == 'A') {
+        return path + 2;
+    }
+
+    return path;
+}
+
+static unsigned char os_uses_supported_drive(const char* path) {
+    return (unsigned char)(path[1] != ':' || sys_ascii_upper_char(path[0]) == 'A');
+}
 
 static void os_exec_command(const char* command_line) {
     commands_execute(command_line);
@@ -67,6 +85,128 @@ static fat_status_t os_fat_get_volume_label(char* label, unsigned int max_len) {
     return fat_get_volume_label(label, max_len);
 }
 
+static fat_status_t os_file_open_read(const char* filename) {
+    fat_status_t status;
+
+    os_open_file_valid = 0;
+    os_open_file_offset = 0;
+    if (!os_uses_supported_drive(filename)) {
+        return FAT_ERR_NOTFOUND;
+    }
+    filename = os_strip_current_drive(filename);
+    status = fat_find_path(filename, &os_open_file);
+    if (status != FAT_OK) {
+        return status;
+    }
+    if (os_open_file.is_dir) {
+        os_open_file.is_valid = 0;
+        return FAT_ERR_NOTFOUND;
+    }
+
+    os_open_file_valid = 1;
+    return FAT_OK;
+}
+
+static fat_status_t os_file_read(unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
+    fat_status_t status;
+    unsigned int max_read;
+
+    if (bytes_read != 0) {
+        *bytes_read = 0;
+    }
+    if (!os_open_file_valid || bytes_read == 0) {
+        return FAT_ERR_FORMAT;
+    }
+    if (os_open_file_offset == 0xFFFFU) {
+        return FAT_OK;
+    }
+    max_read = (unsigned int)(0xFFFFU - os_open_file_offset);
+    if (max_bytes > max_read) {
+        max_bytes = max_read;
+    }
+
+    status = fat_read_file_bytes(&os_open_file, os_open_file_offset, buffer, max_bytes, bytes_read);
+    if (status == FAT_OK) {
+        os_open_file_offset += *bytes_read;
+    }
+    return status;
+}
+
+static void os_file_close(void) {
+    os_open_file_valid = 0;
+    os_open_file_offset = 0;
+}
+
+static void os_fill_file_info(os_file_info_t* info, const fat_dirent_t* entry) {
+    sys_strcopy(info->filename, entry->filename, sizeof(info->filename));
+    info->file_size = entry->file_size;
+    info->is_dir = entry->is_dir;
+}
+
+static fat_status_t os_file_stat(const char* filename, os_file_info_t* info) {
+    fat_dirent_t entry;
+    fat_status_t status;
+
+    if (info == 0 || !os_uses_supported_drive(filename)) {
+        return FAT_ERR_NOTFOUND;
+    }
+
+    filename = os_strip_current_drive(filename);
+    status = fat_find_path(filename, &entry);
+    if (status != FAT_OK) {
+        return status;
+    }
+
+    os_fill_file_info(info, &entry);
+    return FAT_OK;
+}
+
+static fat_status_t os_dir_open(const char* dirname) {
+    fat_status_t status;
+
+    os_dir_open_valid = 0;
+    if (dirname != 0 && dirname[0] != '\0') {
+        if (!os_uses_supported_drive(dirname)) {
+            return FAT_ERR_NOTFOUND;
+        }
+        dirname = os_strip_current_drive(dirname);
+    } else {
+        dirname = "";
+    }
+
+    status = fat_dir_open(dirname);
+    if (status != FAT_OK) {
+        return status;
+    }
+    os_dir_open_valid = 1;
+    return FAT_OK;
+}
+
+static fat_status_t os_dir_read(os_file_info_t* info, unsigned char* found) {
+    fat_dirent_t entry;
+    fat_status_t status;
+
+    if (!os_dir_open_valid || info == 0 || found == 0) {
+        return FAT_ERR_FORMAT;
+    }
+
+    status = fat_dir_read_next(&entry, found);
+    if (status != FAT_OK) {
+        return status;
+    }
+    if (!*found) {
+        os_dir_open_valid = 0;
+        return FAT_OK;
+    }
+
+    os_fill_file_info(info, &entry);
+    return FAT_OK;
+}
+
+static void os_dir_close(void) {
+    os_dir_open_valid = 0;
+}
+
 static int os_get_args(char* buffer, char* argv[], int max_args) {
     sys_strcopy(buffer, transient_command_line, TRANSIENT_CMDLINE_MAX);
     return sys_tokenize(buffer, argv, max_args);
@@ -100,6 +240,8 @@ void os_init(void) {
     os->console_getline = console_getline;
     os->console_put_hex8 = console_put_hex8;
     os->console_put_hex16 = console_put_hex16;
+    os->console_put_dec16 = console_put_dec16;
+    os->console_put_dec32 = console_put_dec32;
     os->dump_registers = os_dump_registers;
     os->block_set_backend = block_device_set_backend;
     os->block_init = block_device_init;
@@ -111,6 +253,13 @@ void os_init(void) {
     os->fat_read_file_bytes = fat_read_file_bytes;
     os->fat_list_files = os_fat_list_files;
     os->fat_get_volume_label = os_fat_get_volume_label;
+    os->file_open_read = os_file_open_read;
+    os->file_read = os_file_read;
+    os->file_close = os_file_close;
+    os->file_stat = os_file_stat;
+    os->dir_open = os_dir_open;
+    os->dir_read = os_dir_read;
+    os->dir_close = os_dir_close;
     os->strcmp = sys_strcmp;
     os->strchr = sys_strchr;
     os->strlen = sys_strlen;
@@ -122,6 +271,8 @@ void os_init(void) {
     os->parse_address_arg = sys_parse_address_arg;
     os->parse_hex_byte_arg = sys_parse_hex_byte_arg;
     os->parse_dec_u8_arg = sys_parse_dec_u8_arg;
+    os->parse_number_arg = sys_parse_number_arg;
+    os->parse_number_u8_arg = sys_parse_number_u8_arg;
     os->get_args = os_get_args;
     os->dump_memory_bytes = sys_dump_memory_bytes;
     os->lcd_clear = os_lcd_clear;
@@ -135,4 +286,6 @@ void os_init(void) {
     os->led_set = platform_led_set;
     os_install_call_gate();
     cache->valid = 0;
+    os_file_close();
+    os_dir_close();
 }

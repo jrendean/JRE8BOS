@@ -17,5 +17,7 @@ int sys_parse_hex_word(const char* s, unsigned int* value);
 int sys_parse_address_arg(const char* s, unsigned int* value);
 int sys_parse_hex_byte_arg(const char* s, unsigned char* value);
 int sys_parse_dec_u8_arg(const char* s, unsigned char* value);
+int sys_parse_number_arg(const char* s, unsigned int* value);
+int sys_parse_number_u8_arg(const char* s, unsigned char* value);
 
 #endif

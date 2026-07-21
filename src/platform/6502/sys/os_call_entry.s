@@ -1,9 +1,10 @@
 .export _os_machine_call_entry
 .import _console_putc
 .import _console_puts
+.import _os_transient_return_code
 .importzp ptr1
 
-OS_ABI_VERSION = $0002
+OS_ABI_VERSION = $0006
 TRANSIENT_CMDLINE_ADDR = $8060
 
 BDOS_FN_GET_VERSION = $00
@@ -58,5 +59,6 @@ os_console_puts:
 
 os_exit:
         txa
+        sta     _os_transient_return_code
         ldx     #$00
         rts

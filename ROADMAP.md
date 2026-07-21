@@ -142,6 +142,24 @@ Questions to settle:
 
 ## CP/M And DOS Alignment
 
+Current state:
+- Built-in command names, transient `.COM` lookup, and FAT filename lookup are
+  case-insensitive.
+- The system accepts `A:` as the current drive prefix for built-in file commands and
+  transient command lookup. Additional drives are not implemented yet.
+- External transient commands remain simple fixed-address `.COM` images.
+- Apps have a minimal single-open-file sequential read API through the OS vector
+  table, proven by `CAT.COM`.
+- Apps can query file metadata and enumerate the root directory or one-level 8.3
+  FAT subdirectories through OS vectors, proven by `LS.COM`, `LABEL.COM`, and
+  `HEXDUMP.COM`.
+- File reads now support root files and one-level paths such as `DIR1/1.TXT`;
+  there is not yet a current-directory model or nested directory traversal.
+- User-facing numeric arguments now share the same convention across ROM, system,
+  and apps: bare numbers are decimal, while `$` introduces hexadecimal.
+- Transient apps can set a return code through `app_exit(code)`, and the shell can
+  report the last code with `status`.
+
 Todo:
 - Finish aligning the system model toward CP/M and/or DOS conventions.
 - Decide which compatibility concepts are worth preserving and which are only inspiration.
@@ -168,10 +186,14 @@ Implementation thoughts:
 
 Possible next milestones:
 1. Keep `ABI.md` current as boot-services vectors, OS vectors, transient memory maps, and `.COM` assumptions change.
-2. Add return codes and a last-error convention to app exit.
-3. Add a file-open/read/close OS API that apps can use without touching FAT internals.
-4. Add a tiny executable header for non-`.COM` programs.
-5. Add banked-memory APIs now that both current platforms have ROM reclaim and 512 KiB
+2. Expand the current return-code support into a fuller last-error convention with
+   named error sources and optional text.
+3. Expand the initial read/stat/dir APIs into either CP/M-like FCBs, DOS-like
+   handles, or a small hybrid once more than one open file or writable files are
+   needed.
+4. Add FAT write support for file create/write/close, then directory create/remove.
+5. Add a tiny executable header for non-`.COM` programs.
+6. Add banked-memory APIs now that both current platforms have ROM reclaim and 512 KiB
    SRAM; keep fixed `.COM` loading until bank diagnostics are proven.
 
 ## Additional Processor Ports

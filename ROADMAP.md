@@ -142,6 +142,20 @@ Questions to settle:
 
 ## CP/M And DOS Alignment
 
+Direction:
+- JRE8BOS is not trying to become binary-compatible with CP/M or DOS.
+- The programming model should remain JRE8BOS-native: apps are built against the
+  JRE8BOS OS/BDOS-style ABI and can be recompiled from source for each supported
+  CPU.
+- CP/M and DOS are references for useful conventions, command behavior, filesystem
+  shape, and user expectations.
+- A future compatibility loader or shim for selected CP/M/DOS programs may be
+  explored later, but it is explicitly low priority and should not distort the
+  native ABI or short-term app model.
+- Do not add DOS PSP, DOS `INT 21h`, CP/M FCB binary compatibility, or segmented
+  DOS process assumptions unless a future compatibility layer is intentionally
+  designed.
+
 Current state:
 - Built-in command names, transient `.COM` lookup, and FAT filename lookup are
   case-insensitive.
@@ -153,16 +167,18 @@ Current state:
 - Apps can query file metadata and enumerate the root directory or one-level 8.3
   FAT subdirectories through OS vectors, proven by `LS.COM`, `LABEL.COM`, and
   `HEXDUMP.COM`.
-- File reads now support root files and one-level paths such as `DIR1/1.TXT`;
-  there is not yet a current-directory model or nested directory traversal.
+- File reads now support root files, one-level paths such as `DIR1/1.TXT`, and a
+  one-level current-directory model shared by built-ins and apps.
 - User-facing numeric arguments now share the same convention across ROM, system,
   and apps: bare numbers are decimal, while `$` introduces hexadecimal.
 - Transient apps can set a return code through `app_exit(code)`, and the shell can
   report the last code with `status`.
 
 Todo:
-- Finish aligning the system model toward CP/M and/or DOS conventions.
-- Decide which compatibility concepts are worth preserving and which are only inspiration.
+- Keep aligning user-visible behavior with the best parts of CP/M and DOS while
+  preserving a native, portable JRE8BOS app ABI.
+- Treat compatibility concepts as inspiration unless they clearly improve the
+  native system.
 
 Implementation thoughts:
 - Current `.COM` transient apps already resemble CP/M-style command programs. Make that contract explicit:
@@ -173,28 +189,64 @@ Implementation thoughts:
 - Keep the boot-services/BDOS distinction:
   - ROM boot services: platform hardware needed for boot and diagnostics
   - BDOS/OS: files, console routing, process loading, command execution, memory services
-- Add a Program Segment Prefix-like area only if useful. A small transient metadata block could hold command line, default drive, return code, and file control blocks or handles.
-- Decide on file API style:
-  - CP/M-like FCBs are simple and retro-authentic.
-  - DOS-like handles are easier for larger files and future directories.
-  - A hybrid can expose handles in the OS vector table while providing CP/M-like compatibility wrappers later.
+- Add a small native transient metadata block if useful. It can borrow ideas from a
+  DOS PSP or CP/M command tail without being binary-compatible with either system.
+  Candidate fields include command line, default drive, current directory, return
+  code, last error, and file handles.
+- Prefer a native handle-based file API in the OS vector table. CP/M-like FCB
+  wrappers can be added later for source-level convenience if they help small apps,
+  but binary FCB compatibility is not a goal.
 - Normalize command behavior:
   - `DIR`, `TYPE`, `LOAD`, `RUN`, external `.COM` commands
   - error text and return codes
   - drive prefix model, even if only `A:` exists initially
 - Preserve simple `.COM` apps for small systems, then add an extended executable format for arbitrary load addresses once memory management exists.
+- Long-term compatibility experiments, if any, should live above the native OS
+  model as optional loaders, translators, or shims.
 
 Possible next milestones:
-1. Keep `ABI.md` current as boot-services vectors, OS vectors, transient memory maps, and `.COM` assumptions change.
-2. Expand the current return-code support into a fuller last-error convention with
-   named error sources and optional text.
-3. Expand the initial read/stat/dir APIs into either CP/M-like FCBs, DOS-like
-   handles, or a small hybrid once more than one open file or writable files are
-   needed.
-4. Add FAT write support for file create/write/close, then directory create/remove.
-5. Add a tiny executable header for non-`.COM` programs.
-6. Add banked-memory APIs now that both current platforms have ROM reclaim and 512 KiB
-   SRAM; keep fixed `.COM` loading until bank diagnostics are proven.
+1. Files and paths:
+   - Extend the current directory support beyond the first one-level model.
+   - Add path normalization for `A:`, `/`, `\`, `.`, and `..` where practical.
+   - Extend path traversal beyond the current one-level 8.3 support.
+   - Add wildcard matching for commands such as `dir *.com`, `del *.tmp`, and
+     `copy *.txt`.
+   - Add file attributes where FAT exposes them: directory, read-only, hidden,
+     system, archive.
+   - Add create, update, append, delete, rename, copy, move, mkdir, and rmdir.
+   - Add volume label writing through `LABEL.COM`.
+2. Errors and status:
+   - Expand the current return-code support into a fuller last-error convention with
+     named error source, numeric code, and optional text.
+   - Keep error formatting shared between built-ins and apps.
+   - Decide which errors should be user text and which should stay compact status
+     identifiers.
+3. Disk and system metadata:
+   - Report free space, total space, cluster size, filesystem type, and current
+     volume label.
+   - Add media-change or media-reinit policy so stale FAT state is handled
+     predictably.
+   - Add date/time support if FAT timestamps become meaningful.
+4. Memory and process management:
+   - Add a tiny executable header for non-`.COM` programs.
+   - Add memory layout query APIs and, later, allocation APIs.
+   - Add banked-memory APIs now that both current platforms have ROM reclaim and
+     512 KiB SRAM; keep fixed `.COM` loading until bank diagnostics are proven.
+   - Add larger/arbitrary program loading only after memory metadata is stable.
+5. Console and terminal:
+   - Add explicit console routing/status APIs.
+   - Improve line editing with cursor movement, deletion, and command recall.
+   - Decide whether to support ANSI/VT escape handling or a smaller native terminal
+     control API.
+6. Shell behavior:
+   - Add command search path once current directories and drives exist.
+   - Add batch/submission files.
+   - Add redirection only after write APIs and handle-style file services exist.
+   - Consider pipes only after process and stream abstractions exist.
+7. Compatibility experiments:
+   - Optionally explore a CP/M or DOS compatibility loader/shim much later.
+   - Keep any compatibility layer separate from the native JRE8BOS ABI so normal
+     apps can continue to be recompiled from source for JRE8BOS.
 
 ## Additional Processor Ports
 

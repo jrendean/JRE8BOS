@@ -42,8 +42,11 @@ The design is intentionally influenced by CP/M and DOS:
 - transient apps are simple `.COM`-style binaries loaded into a known region;
 - a stable vector/call table is preferred over direct linking to system internals.
 
-JRE8BOS is not currently CP/M-compatible or DOS-compatible. The current goal is to
-borrow the useful structure while keeping the implementation small and portable.
+JRE8BOS is not intended to be CP/M-compatible or DOS-compatible at the native ABI
+level. The current goal is to borrow useful structure and user-facing conventions
+while keeping the implementation small, portable, and recompilable from source for
+each supported CPU. Optional compatibility loaders or shims can be explored later,
+but they should sit above the native OS model rather than shape it.
 
 ## System Layers
 
@@ -415,7 +418,7 @@ Known limitations:
 - console routing is not yet a first-class system setting;
 - VERA text color/background control is still app/command-level work;
 - ABI documentation exists, but compatibility policy is still informal;
-- CP/M/DOS alignment is structural rather than compatibility-grade;
+- CP/M/DOS alignment is convention-level rather than binary compatibility;
 - trace-enabled builds are larger unless trace definitions are disabled.
 
 These are not design failures; they are the next boundaries to make explicit as the
@@ -429,6 +432,8 @@ Use these rules when changing the architecture:
 - Put user-facing shell behavior in `SYS.BIN`, not ROM.
 - Put optional commands in apps when they do not need to be resident.
 - Put shared app services behind OS calls instead of copying helpers into apps.
+- Keep user-visible parsing and error formatting in shared helpers so built-ins and
+  `.COM` apps report the same failures for files, paths, and numeric arguments.
 - Put CPU-specific startup, memory maps, vectors, and syscall stubs under
   `platform/<cpu>`.
 - Put hardware drivers under `drivers` unless they are purely platform glue.

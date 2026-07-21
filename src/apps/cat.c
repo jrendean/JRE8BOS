@@ -22,9 +22,7 @@ void transient_main(void) {
 
     status = app_file_open_read(argv[1]);
     if (status != FAT_OK) {
-        app_puts("CAT: ");
-        app_puts(app_fat_status_text(status));
-        app_putc('\n');
+        app_print_fat_error("CAT", argv[1], status);
         app_exit(1);
         return;
     }
@@ -33,9 +31,7 @@ void transient_main(void) {
         status = app_file_read(cat_buffer, sizeof(cat_buffer), &bytes_read);
         if (status != FAT_OK) {
             app_file_close();
-            app_puts("CAT: ");
-            app_puts(app_fat_status_text(status));
-            app_putc('\n');
+            app_print_fat_error("CAT", argv[1], status);
             app_exit(1);
             return;
         }

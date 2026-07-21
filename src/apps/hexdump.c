@@ -30,11 +30,7 @@ void transient_main(void) {
 
     status = app_file_open_read(argv[1]);
     if (status != FAT_OK) {
-        app_puts("HEXDUMP: ");
-        app_puts(argv[1]);
-        app_putc(' ');
-        app_puts(app_fat_status_text(status));
-        app_putc('\n');
+        app_print_fat_error("HEXDUMP", argv[1], status);
         app_exit(1);
         return;
     }
@@ -48,9 +44,7 @@ void transient_main(void) {
         status = app_file_read(hexdump_buffer, want, &bytes_read);
         if (status != FAT_OK) {
             app_file_close();
-            app_puts("HEXDUMP: ");
-            app_puts(app_fat_status_text(status));
-            app_putc('\n');
+            app_print_fat_error("HEXDUMP", argv[1], status);
             app_exit(1);
             return;
         }

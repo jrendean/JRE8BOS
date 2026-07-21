@@ -43,9 +43,7 @@ void transient_main(void) {
 
     status = app_dir_open(dirname);
     if (status != FAT_OK) {
-        app_puts("LS: ");
-        app_puts(app_fat_status_text(status));
-        app_putc('\n');
+        app_print_fat_error("LS", dirname, status);
         app_exit(1);
         return;
     }
@@ -59,9 +57,7 @@ void transient_main(void) {
         status = app_dir_read(&info, &found);
         if (status != FAT_OK) {
             app_dir_close();
-            app_puts("LS: ");
-            app_puts(app_fat_status_text(status));
-            app_putc('\n');
+            app_print_fat_error("LS", dirname, status);
             app_exit(1);
             return;
         }

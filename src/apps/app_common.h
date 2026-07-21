@@ -48,5 +48,7 @@
 #define app_vera_goto os->vera_goto
 #define app_led_count os->led_count
 #define app_led_set os->led_set
+#define app_chdir os->chdir
+#define app_getcwd os->getcwd
 
 #endif

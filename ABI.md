@@ -77,7 +77,7 @@ In ROM builds, the `boot_*` macros resolve directly to platform functions. Curre
 
 The OS ABI is the `SYS.BIN`-provided service table used by transient apps.
 
-- ABI version: `0x0006`
+- ABI version: `0x0007`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8058`
@@ -139,6 +139,8 @@ The OS vector order is part of the ABI:
 51. `vera_goto`
 52. `led_count`
 53. `led_set`
+54. `chdir`
+55. `getcwd`
 
 `SYS.BIN` installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -190,6 +192,9 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
 - File metadata and directory enumeration use `file_stat`, `dir_open`,
   `dir_read`, and `dir_close`. Directory enumeration supports the root directory
   and one-level 8.3 FAT subdirectories on the current single `A:` drive.
+- The current directory is owned by `SYS.BIN` and exposed to apps through `chdir`
+  and `getcwd`. Relative app file opens use the current directory; explicit root
+  paths can use a leading `/` or `\`.
 - User numeric arguments use a shared parser: bare numbers are decimal, and a
   leading `$` marks hexadecimal. For example, `10` is decimal ten and `$10` is
   hexadecimal sixteen. Intel HEX record parsing remains raw fixed-width
@@ -317,6 +322,8 @@ Memory definition: `platform/z80/app/transient_memory.asm`
 `SYS.BIN` currently provides these built-in commands:
 
 - `help`
+- `cd [dir]`
+- `pwd`
 - `dir`
 - `load <filename> [addr]`
 - `type <filename>`

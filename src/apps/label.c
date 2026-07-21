@@ -34,8 +34,6 @@ void transient_main(void) {
         return;
     }
 
-    app_puts("LABEL: ");
-    app_puts(app_fat_status_text(status));
-    app_putc('\n');
+    app_print_fat_error("LABEL", "", status);
     app_exit(1);
 }

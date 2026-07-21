@@ -1,4 +1,5 @@
 #include "app_status.h"
+#include "app_common.h"
 
 const char* app_fat_status_text(fat_status_t status) {
     switch (status) {
@@ -15,4 +16,15 @@ const char* app_fat_status_text(fat_status_t status) {
     }
 
     return "unknown";
+}
+
+void app_print_fat_error(const char* command, const char* target, fat_status_t status) {
+    app_puts(command);
+    app_puts(": ");
+    if (target != 0 && target[0] != '\0') {
+        app_puts(target);
+        app_putc(' ');
+    }
+    app_puts(app_fat_status_text(status));
+    app_putc('\n');
 }

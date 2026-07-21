@@ -5,7 +5,9 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0006
+#define OS_ABI_VERSION 0x0007
+
+#define OS_PATH_MAX 32
 
 #define OS_FN_GET_VERSION  0x00
 #define OS_FN_CONSOLE_PUTC 0x01
@@ -89,11 +91,16 @@ typedef struct {
     void (*vera_goto)(unsigned char x, unsigned char y);
     unsigned char (*led_count)(void);
     void (*led_set)(unsigned char led, unsigned char on);
+    fat_status_t (*chdir)(const char* path);
+    void (*getcwd)(char* buffer, unsigned int max_len);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)
 
 void os_init(void);
 void os_machine_call_entry(void);
+fat_status_t os_find_path(const char* path, fat_dirent_t* entry);
+fat_status_t os_chdir(const char* path);
+void os_getcwd(char* buffer, unsigned int max_len);
 
 #endif

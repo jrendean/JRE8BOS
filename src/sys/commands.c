@@ -5,6 +5,7 @@
 #include "platform.h"
 #include "transient.h"
 #include "sys_util.h"
+#include "os.h"
 
 #define INPUT_BUFFER 96
 #define MAX_COMMAND_ARGS 20
@@ -43,6 +44,8 @@ typedef struct {
 } command_entry_t;
 
 static void command_help(int argc, char* argv[]);
+static void command_cd(int argc, char* argv[]);
+static void command_pwd(int argc, char* argv[]);
 static void command_dir(int argc, char* argv[]);
 static void command_load(int argc, char* argv[]);
 static void command_type(int argc, char* argv[]);
@@ -53,6 +56,8 @@ static void command_status(int argc, char* argv[]);
 static const command_entry_t command_table[] = {
     { "help", command_help, "help" },
     { "console", command_console, "console out s|v|b" },
+    { "cd", command_cd, "cd [dir]" },
+    { "pwd", command_pwd, "pwd" },
     { "dir", command_dir, "dir" },
     { "load", command_load, "load file [addr]" },
     { "type", command_type, "type file" },
@@ -92,6 +97,17 @@ static const char* fat_status_text(fat_status_t status) {
     }
 
     return "unknown";
+}
+
+static void shell_print_fat_error(const char* command, const char* target, fat_status_t status) {
+    console_puts(command);
+    console_puts(": ");
+    if (target != 0 && target[0] != '\0') {
+        console_puts(target);
+        console_putc(' ');
+    }
+    console_puts(fat_status_text(status));
+    console_putc('\n');
 }
 
 static unsigned char ascii_name_equals(const char* a, const char* b) {
@@ -303,9 +319,7 @@ static unsigned char try_transient_command(const char* command_line, const char*
         return 0;
     }
     if (status != FAT_OK) {
-        console_puts("Transient FAT: ");
-        console_puts(fat_status_text(status));
-        console_putc('\n');
+        shell_print_fat_error("Transient", filename, status);
         shell_last_status = 1;
         return 1;
     }
@@ -328,9 +342,7 @@ static unsigned char try_transient_command(const char* command_line, const char*
                                  (unsigned int)media_file_entry.file_size,
                                  &bytes_read);
     if (status != FAT_OK) {
-        console_puts("Transient load: ");
-        console_puts(fat_status_text(status));
-        console_putc('\n');
+        shell_print_fat_error("Transient", filename, status);
         shell_last_status = 1;
         return 1;
     }
@@ -413,6 +425,58 @@ static void command_status(int argc, char* argv[]) {
     console_putc('\n');
 }
 
+static void shell_print_cwd(void) {
+    char cwd[OS_PATH_MAX];
+
+    os_getcwd(cwd, sizeof(cwd));
+    console_puts("A:\\");
+    if (cwd[0] != '\0') {
+        console_puts(cwd);
+    }
+    console_putc('\n');
+}
+
+static void command_cd(int argc, char* argv[]) {
+    fat_status_t status;
+
+    if (argc > 2) {
+        console_puts("Usage: cd [dir]\n");
+        shell_last_status = 1;
+        return;
+    }
+    if (argc == 1) {
+        shell_print_cwd();
+        return;
+    }
+
+    if (!shell_uses_supported_drive(argv[1])) {
+        console_puts("CD: bad drive\n");
+        shell_last_status = 1;
+        return;
+    }
+
+    status = os_chdir(argv[1]);
+    if (status != FAT_OK) {
+        shell_print_fat_error("CD", argv[1], status);
+        shell_last_status = 1;
+        return;
+    }
+
+    shell_print_cwd();
+}
+
+static void command_pwd(int argc, char* argv[]) {
+    (void)argv;
+
+    if (argc != 1) {
+        console_puts("Usage: pwd\n");
+        shell_last_status = 1;
+        return;
+    }
+
+    shell_print_cwd();
+}
+
 static void shell_print_dir_name(const char* filename) {
     unsigned int i = 0;
     unsigned int name_chars = 0;
@@ -456,6 +520,7 @@ static void command_dir(int argc, char* argv[]) {
     fat_status_t status;
     unsigned int printed = 0;
     unsigned char found;
+    os_file_info_t info;
     const char* dirname = "";
 
     if (argc > 2) {
@@ -474,22 +539,20 @@ static void command_dir(int argc, char* argv[]) {
 
     command_cache_invalidate();
     transient_invalidate_cache();
-    status = fat_dir_open(dirname);
+    status = os->dir_open(dirname);
     if (status != FAT_OK) {
-        console_puts("DIR: ");
-        console_puts(fat_status_text(status));
-        console_putc('\n');
+        shell_print_fat_error("DIR", dirname, status);
         shell_last_status = 1;
         return;
     }
 
     console_puts("A: ");
     while (1) {
-        status = fat_dir_read_next(&media_file_entry, &found);
+        status = os->dir_read(&info, &found);
         if (status != FAT_OK) {
-            console_puts("\nDIR: ");
-            console_puts(fat_status_text(status));
             console_putc('\n');
+            os->dir_close();
+            shell_print_fat_error("DIR", dirname, status);
             shell_last_status = 1;
             return;
         }
@@ -497,7 +560,7 @@ static void command_dir(int argc, char* argv[]) {
             break;
         }
 
-        shell_print_dir_name(media_file_entry.filename);
+        shell_print_dir_name(info.filename);
         printed++;
         if ((printed % SHELL_DIR_COLUMNS) == 0) {
             console_puts("\nA: ");
@@ -509,6 +572,7 @@ static void command_dir(int argc, char* argv[]) {
     if (printed == 0 || (printed % SHELL_DIR_COLUMNS) != 0) {
         console_putc('\n');
     }
+    os->dir_close();
 }
 
 static void command_load(int argc, char* argv[]) {
@@ -535,11 +599,16 @@ static void command_load(int argc, char* argv[]) {
         return;
     }
 
-    status = fat_find_path(filename, &media_file_entry);
+    status = os_find_path(filename, &media_file_entry);
     if (status != FAT_OK) {
+        shell_print_fat_error("LOAD", filename, status);
+        shell_last_status = 1;
+        return;
+    }
+    if (media_file_entry.is_dir) {
         console_puts("LOAD: ");
-        console_puts(fat_status_text(status));
-        console_putc('\n');
+        console_puts(filename);
+        console_puts(" is directory\n");
         shell_last_status = 1;
         return;
     }
@@ -553,9 +622,7 @@ static void command_load(int argc, char* argv[]) {
     max_bytes = (media_file_entry.file_size > 0xFFFFUL) ? 0xFFFFU : (unsigned int)media_file_entry.file_size;
     status = fat_read_file_bytes(&media_file_entry, 0, (unsigned char*)load_address, max_bytes, &bytes_read);
     if (status != FAT_OK) {
-        console_puts("LOAD: ");
-        console_puts(fat_status_text(status));
-        console_putc('\n');
+        shell_print_fat_error("LOAD", filename, status);
         shell_last_status = 1;
         return;
     }
@@ -589,16 +656,16 @@ static void command_type(int argc, char* argv[]) {
     }
     filename = shell_strip_current_drive(argv[1]);
 
-    status = fat_find_path(filename, &media_file_entry);
+    status = os_find_path(filename, &media_file_entry);
     if (status != FAT_OK) {
-        console_puts("TYPE: ");
-        console_puts(fat_status_text(status));
-        console_putc('\n');
+        shell_print_fat_error("TYPE", filename, status);
         shell_last_status = 1;
         return;
     }
     if (media_file_entry.is_dir) {
-        console_puts("TYPE: is directory\n");
+        console_puts("TYPE: ");
+        console_puts(filename);
+        console_puts(" is directory\n");
         shell_last_status = 1;
         return;
     }
@@ -608,9 +675,7 @@ static void command_type(int argc, char* argv[]) {
     transient_invalidate_cache();
     status = fat_read_file_bytes(&media_file_entry, 0, shell_type_buffer, length, &bytes_read);
     if (status != FAT_OK) {
-        console_puts("TYPE: ");
-        console_puts(fat_status_text(status));
-        console_putc('\n');
+        shell_print_fat_error("TYPE", filename, status);
         shell_last_status = 1;
         return;
     }

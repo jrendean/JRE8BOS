@@ -15,9 +15,15 @@ Current state:
   address space is used by the OS today.
 - VERA SD is the current block backend; GPIO SD/SPI is no longer part of ROM or
   system builds.
+- `BANK.COM` is a transient diagnostic scaffold for the planned 16 KiB bank window.
+  It documents the command surface using explicit bank arguments, matching the
+  stateless `.COM` model, and refuses destructive operations until the hardware
+  bank-select backend is enabled.
 
 Todo:
 - Add RAM bank switching support for the extra SRAM address lines.
+- Define a bank-select hardware path that does not depend on stealing scarce pins
+  from the current Z80 or 6502 GALs.
 - Turn the current startup-time ROM disable path into a documented memory-control
   service.
 - Add memory management so programs can load to arbitrary addresses and support larger/arbitrary sizes.
@@ -28,8 +34,8 @@ Recommended next milestone:
    current bank state.
 3. Pick one common first banked window shape for both platforms, then expose
    platform-specific details behind OS calls.
-4. Add a diagnostic command/app that can select banks, fill/test banked RAM, and copy
-   data between fixed RAM and a banked window.
+4. Enable the diagnostic command/app backend so it can select banks, fill/test
+   banked RAM, and copy data between fixed RAM and a banked window.
 5. Only after the bank hardware and diagnostics are stable, teach the transient
    loader about larger or bank-assisted programs.
 
@@ -53,7 +59,8 @@ Implementation thoughts:
 Questions to settle:
 - Which I/O address should hold the bank/control register on each platform, and can
   the same logical register layout be used for both?
-- Should the first banked window be 16 KiB, 32 KiB, or platform-specific?
+- The first shared target is a 16 KiB banked RAM window, with platform-specific
+  decode hidden behind the same command/API surface.
 - Do 6502 and Z80 expose compatible bank units, or should the OS present a portable abstraction over platform-specific sizes?
 - Should apps be CP/M-style fixed `.COM` images first, with a later extended executable format for arbitrary placement?
 

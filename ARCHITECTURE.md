@@ -111,6 +111,7 @@ Current example apps include:
 - `MEDIA.COM`
 - `SD.COM`
 - `VERA.COM`
+- `BANK.COM`
 
 The current app model is simple and fixed-address. Future memory management work is
 tracked in [ROADMAP.md](ROADMAP.md), including arbitrary load locations, arbitrary

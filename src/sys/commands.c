@@ -332,7 +332,7 @@ static void command_help(int argc, char* argv[]) {
         console_putc('\n');
     }
 
-    console_puts("external: led lcd vera debug media sd\n");
+    console_puts("external: led lcd vera debug media sd bank\n");
 }
 
 static void command_console(int argc, char* argv[]) {

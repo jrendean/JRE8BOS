@@ -11,7 +11,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - 6502: `output/6502/sys.bin`
   - Z80: `output/z80/sys.bin`
 - Transient apps:
-  - `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `MEDIA.COM`, `SD.COM`
+  - `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `MEDIA.COM`, `SD.COM`, `BANK.COM`
 
 ## Build Roles
 
@@ -296,6 +296,12 @@ External `.COM` commands currently built by the makefile:
 - `DEBUG.COM`
 - `MEDIA.COM`
 - `SD.COM`
+- `BANK.COM`
+
+`BANK.COM` is currently a safe banked-RAM diagnostic scaffold. It reports the planned
+16 KiB bank window at `0x4000` with 32 logical banks for the installed 512 KiB SRAM,
+but its destructive operations refuse to run until a platform bank-select backend is
+enabled.
 
 ## Current Limitations
 

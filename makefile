@@ -20,7 +20,7 @@ TRACE_DEFS_6502 ?= -D JRE_TRACE
 TRACE_DEFS_Z80 ?= -DJRE_TRACE
 TRACE_DEFS_SYS_6502 ?=
 
-APP_NAMES = hello led lcd vera debug media sd
+APP_NAMES = hello led lcd vera debug media sd bank
 
 APP_COM_hello = HELLO.COM
 APP_COM_led = LED.COM
@@ -29,6 +29,7 @@ APP_COM_vera = VERA.COM
 APP_COM_debug = DEBUG.COM
 APP_COM_media = MEDIA.COM
 APP_COM_sd = SD.COM
+APP_COM_bank = BANK.COM
 
 APP_SRCS_hello = src/apps/hello.c
 APP_SRCS_led =  src/apps/led.c
@@ -37,6 +38,7 @@ APP_SRCS_vera = src/apps/vera.c
 APP_SRCS_debug = src/apps/debug.c
 APP_SRCS_media = src/apps/media.c
 APP_SRCS_sd = src/apps/sd.c
+APP_SRCS_bank = src/apps/bank.c
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := powershell -NoProfile -Command New-Item -ItemType Directory -Force -Path

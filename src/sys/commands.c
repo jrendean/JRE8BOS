@@ -12,7 +12,7 @@
 #define COMMAND_CACHE_MAX 12
 #define SHELL_DIR_MAX COMMAND_CACHE_MAX
 #define SHELL_TYPE_BUFFER_SIZE 64
-#define SHELL_DIR_COLUMNS 4
+#define SHELL_DIR_COLUMNS 3
 
 #if defined(_Z80)
 #define TRANSIENT_LOAD_ADDR 0x2000
@@ -58,7 +58,7 @@ static const command_entry_t command_table[] = {
     { "console", command_console, "console out s|v|b" },
     { "cd", command_cd, "cd [dir]" },
     { "pwd", command_pwd, "pwd" },
-    { "dir", command_dir, "dir" },
+    { "dir", command_dir, "dir [A:][DIR|PATTERN]" },
     { "load", command_load, "load file [addr]" },
     { "type", command_type, "type file" },
     { "run", command_run, "run [addr]" },
@@ -136,6 +136,76 @@ static const char* shell_strip_current_drive(const char* path) {
 
 static unsigned char shell_uses_supported_drive(const char* path) {
     return (unsigned char)(path[1] != ':' || sys_ascii_upper_char(path[0]) == 'A');
+}
+
+static unsigned char shell_split_dir_pattern(const char* arg,
+                                             char* dirname,
+                                             unsigned int dirname_max,
+                                             char* pattern,
+                                             unsigned int pattern_max) {
+    const char* path;
+    const char* scan;
+    const char* last_sep = 0;
+    unsigned int len = 0;
+
+    if (dirname_max == 0 || pattern_max == 0) {
+        return 0;
+    }
+
+    dirname[0] = '\0';
+    sys_strcopy(pattern, "*", pattern_max);
+    if (arg == 0 || arg[0] == '\0') {
+        return 1;
+    }
+    if (!shell_uses_supported_drive(arg)) {
+        return 0;
+    }
+
+    path = shell_strip_current_drive(arg);
+    if (!sys_has_wildcard(path)) {
+        if (sys_strlen(path) >= dirname_max) {
+            return 0;
+        }
+        sys_strcopy(dirname, path, dirname_max);
+        return 1;
+    }
+
+    scan = path;
+    while (*scan != '\0') {
+        if (*scan == '/' || *scan == '\\') {
+            last_sep = scan;
+        }
+        scan++;
+    }
+
+    if (last_sep == 0) {
+        if (sys_strlen(path) >= pattern_max) {
+            return 0;
+        }
+        sys_strcopy(pattern, path, pattern_max);
+        return 1;
+    }
+
+    if (last_sep == path) {
+        if (dirname_max < 2) {
+            return 0;
+        }
+        dirname[0] = *last_sep;
+        dirname[1] = '\0';
+    } else while (path < last_sep) {
+        if (len >= dirname_max - 1) {
+            dirname[0] = '\0';
+            return 0;
+        }
+        dirname[len++] = *path++;
+        dirname[len] = '\0';
+    }
+    if (sys_strlen(last_sep + 1) >= pattern_max) {
+        return 0;
+    }
+    sys_strcopy(pattern, last_sep + 1, pattern_max);
+
+    return (unsigned char)(pattern[0] != '\0');
 }
 
 static unsigned char filename_has_com_extension(const char* filename) {
@@ -516,25 +586,35 @@ static void shell_print_dir_name(const char* filename) {
     }
 }
 
+static void shell_print_file_attrs(unsigned char attributes) {
+    console_putc((attributes & FAT_ATTR_READ_ONLY) ? 'R' : '-');
+    console_putc((attributes & FAT_ATTR_HIDDEN) ? 'H' : '-');
+    console_putc((attributes & FAT_ATTR_SYSTEM) ? 'S' : '-');
+    console_putc((attributes & FAT_ATTR_DIRECTORY) ? 'D' : '-');
+    console_putc((attributes & FAT_ATTR_ARCHIVE) ? 'A' : '-');
+}
+
 static void command_dir(int argc, char* argv[]) {
     fat_status_t status;
     unsigned int printed = 0;
     unsigned char found;
     os_file_info_t info;
-    const char* dirname = "";
+    char dirname[OS_PATH_MAX];
+    char pattern[FAT_MAX_FILENAME];
+    const char* arg = "";
 
     if (argc > 2) {
-        console_puts("Usage: dir [A:][DIR]\n");
+        console_puts("Usage: dir [A:][DIR|PATTERN]\n");
         shell_last_status = 1;
         return;
     }
     if (argc == 2) {
-        if (!shell_uses_supported_drive(argv[1])) {
-            console_puts("DIR: bad drive\n");
-            shell_last_status = 1;
-            return;
-        }
-        dirname = shell_strip_current_drive(argv[1]);
+        arg = argv[1];
+    }
+    if (!shell_split_dir_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
+        console_puts("DIR: bad path\n");
+        shell_last_status = 1;
+        return;
     }
 
     command_cache_invalidate();
@@ -559,8 +639,13 @@ static void command_dir(int argc, char* argv[]) {
         if (!found) {
             break;
         }
+        if (!sys_wildcard_match(pattern, info.filename)) {
+            continue;
+        }
 
         shell_print_dir_name(info.filename);
+        console_putc(' ');
+        shell_print_file_attrs(info.attributes);
         printed++;
         if ((printed % SHELL_DIR_COLUMNS) == 0) {
             console_puts("\nA: ");

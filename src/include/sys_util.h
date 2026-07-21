@@ -9,6 +9,8 @@ unsigned int sys_strlen(const char* s);
 char* sys_strncpy(char* dst, const char* src, unsigned int max_len);
 void sys_strcopy(char* dst, const char* src, unsigned int max_len);
 char sys_ascii_upper_char(char c);
+unsigned char sys_has_wildcard(const char* s);
+unsigned char sys_wildcard_match(const char* pattern, const char* text);
 
 int sys_tokenize(char* cmd, char* argv[], int max_args);
 int sys_hex_digit_value(char c);

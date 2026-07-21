@@ -30,10 +30,12 @@
 #define trace_puts console_puts
 #define trace_putc console_putc
 #define trace_put_hex16 console_put_hex16
+#define trace_put_dec16 console_put_dec16
 #else
 #define trace_puts(s) ((void)0)
 #define trace_putc(c) ((void)0)
 #define trace_put_hex16(v) ((void)0)
+#define trace_put_dec16(v) ((void)0)
 #endif
 
 typedef void (*command_handler_t)(int argc, char* argv[]);
@@ -203,10 +205,6 @@ unsigned char commands_boot_system(void) {
     unsigned int max_bytes;
     const char* filename = 0;
 
-    trace_puts("Boot ");
-    trace_puts(block_backend_name(MEDIA_DEFAULT_BACKEND));
-    trace_puts(": init\n");
-
     status = media_prepare_fat(MEDIA_DEFAULT_BACKEND);
     if (status != FAT_OK) {
         media_ready = 0;
@@ -231,7 +229,7 @@ unsigned char commands_boot_system(void) {
     trace_puts(filename);
     trace_puts(" to $");
     trace_put_hex16(MEDIA_DEFAULT_LOAD_ADDR);
-    trace_putc('\n');
+    trace_puts("...\n");
 
     loaded_entry_address = MEDIA_DEFAULT_LOAD_ADDR;
     loaded_byte_count = 0;
@@ -249,10 +247,10 @@ unsigned char commands_boot_system(void) {
     }
 
     loaded_byte_count = bytes_read;
-    trace_puts("Loaded $");
-    trace_put_hex16(bytes_read);
-    trace_puts(" bytes\n");
-    trace_puts("Running $");
+    trace_puts("Loaded ");
+    trace_put_dec16(bytes_read);
+    trace_puts(" bytes, running ");
+    trace_putc('$');
     trace_put_hex16(MEDIA_DEFAULT_LOAD_ADDR);
     trace_putc('\n');
 
@@ -412,7 +410,8 @@ static void command_run(int argc, char* argv[]) {
         address = loaded_entry_address;
     }
 
-    trace_puts("Running $");
+    trace_puts("Running ");
+    trace_putc('$');
     trace_put_hex16(address);
     trace_putc('\n');
     boot_run_program(address);

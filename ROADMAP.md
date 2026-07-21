@@ -169,6 +169,10 @@ Current state:
   `HEXDUMP.COM`.
 - File reads now support root files, one-level paths such as `DIR1/1.TXT`, and a
   one-level current-directory model shared by built-ins and apps.
+- `DIR` and `LS.COM` support shared, case-insensitive `*` and `?` wildcard
+  matching against displayed 8.3 names.
+- File metadata now carries FAT attributes through the OS API, and directory
+  listings show `RHSDA` flags.
 - User-facing numeric arguments now share the same convention across ROM, system,
   and apps: bare numbers are decimal, while `$` introduces hexadecimal.
 - Transient apps can set a return code through `app_exit(code)`, and the shell can
@@ -209,10 +213,10 @@ Possible next milestones:
    - Extend the current directory support beyond the first one-level model.
    - Add path normalization for `A:`, `/`, `\`, `.`, and `..` where practical.
    - Extend path traversal beyond the current one-level 8.3 support.
-   - Add wildcard matching for commands such as `dir *.com`, `del *.tmp`, and
-     `copy *.txt`.
-   - Add file attributes where FAT exposes them: directory, read-only, hidden,
-     system, archive.
+   - Reuse wildcard matching in future file-management commands such as
+     `del *.tmp` and `copy *.txt`.
+   - Use FAT attributes for filtering and write-safety decisions in future file
+     management commands.
    - Add create, update, append, delete, rename, copy, move, mkdir, and rmdir.
    - Add volume label writing through `LABEL.COM`.
 2. Errors and status:

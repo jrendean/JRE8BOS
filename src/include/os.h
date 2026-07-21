@@ -5,7 +5,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0007
+#define OS_ABI_VERSION 0x0009
 
 #define OS_PATH_MAX 32
 
@@ -20,7 +20,7 @@
 #define OS_CALL_ADDR   0xFD80
 #elif defined(_6502)
 #define OS_VECTOR_ADDR 0x8000
-#define OS_CALL_ADDR   0x8058
+#define OS_CALL_ADDR   0x8078
 #else
 #define OS_VECTOR_ADDR 0x9F00
 #define OS_CALL_ADDR   0x9F40
@@ -29,6 +29,7 @@
 typedef struct {
     char filename[FAT_MAX_FILENAME];
     unsigned long file_size;
+    unsigned char attributes;
     unsigned char is_dir;
 } os_file_info_t;
 
@@ -93,6 +94,8 @@ typedef struct {
     void (*led_set)(unsigned char led, unsigned char on);
     fat_status_t (*chdir)(const char* path);
     void (*getcwd)(char* buffer, unsigned int max_len);
+    unsigned char (*has_wildcard)(const char* s);
+    unsigned char (*wildcard_match)(const char* pattern, const char* text);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)

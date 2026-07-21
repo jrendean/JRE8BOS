@@ -23,6 +23,9 @@
 #define app_strcmp os->strcmp
 #define app_strchr os->strchr
 #define app_strlen os->strlen
+#define app_strcopy os->strcopy
+#define app_has_wildcard os->has_wildcard
+#define app_wildcard_match os->wildcard_match
 #define app_parse_hex_byte os->parse_hex_byte
 #define app_parse_hex_word os->parse_hex_word
 #define app_parse_address_arg os->parse_address_arg

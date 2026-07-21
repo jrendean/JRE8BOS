@@ -4,10 +4,18 @@
 #define FAT_MAX_FILENAME 13
 #define FAT_MAX_FILES 64
 
+#define FAT_ATTR_READ_ONLY 0x01
+#define FAT_ATTR_HIDDEN    0x02
+#define FAT_ATTR_SYSTEM    0x04
+#define FAT_ATTR_VOLUME    0x08
+#define FAT_ATTR_DIRECTORY 0x10
+#define FAT_ATTR_ARCHIVE   0x20
+
 typedef struct {
     char filename[FAT_MAX_FILENAME];
     unsigned long file_size;
     unsigned int start_cluster;
+    unsigned char attributes;
     unsigned char is_dir;
     unsigned char is_valid;
 } fat_dirent_t;

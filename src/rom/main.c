@@ -15,7 +15,6 @@
 int main(void) {
     console_init();
     console_puts("\033[2J\033[HJRE8BOS (" PLATFORM_NAME ")\r\n");
-    console_puts("UART\n");
 
     platform_spi_init();
     boot_vera_init();

@@ -236,6 +236,7 @@ static void os_file_close(void) {
 static void os_fill_file_info(os_file_info_t* info, const fat_dirent_t* entry) {
     sys_strcopy(info->filename, entry->filename, sizeof(info->filename));
     info->file_size = entry->file_size;
+    info->attributes = entry->attributes;
     info->is_dir = entry->is_dir;
 }
 
@@ -425,6 +426,8 @@ void os_init(void) {
     os->led_set = platform_led_set;
     os->chdir = os_chdir;
     os->getcwd = os_getcwd;
+    os->has_wildcard = sys_has_wildcard;
+    os->wildcard_match = sys_wildcard_match;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

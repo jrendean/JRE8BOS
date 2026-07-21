@@ -59,3 +59,44 @@ char sys_ascii_upper_char(char c) {
     }
     return c;
 }
+
+unsigned char sys_has_wildcard(const char* s) {
+    while (*s != '\0') {
+        if (*s == '*' || *s == '?') {
+            return 1;
+        }
+        s++;
+    }
+
+    return 0;
+}
+
+unsigned char sys_wildcard_match(const char* pattern, const char* text) {
+    const char* star = 0;
+    const char* retry = 0;
+
+    while (*text != '\0') {
+        if (*pattern == '*') {
+            star = pattern++;
+            retry = text;
+            continue;
+        }
+        if (*pattern == '?' ||
+            sys_ascii_upper_char(*pattern) == sys_ascii_upper_char(*text)) {
+            pattern++;
+            text++;
+            continue;
+        }
+        if (star != 0) {
+            pattern = star + 1;
+            text = ++retry;
+            continue;
+        }
+        return 0;
+    }
+
+    while (*pattern == '*') {
+        pattern++;
+    }
+    return (unsigned char)(*pattern == '\0');
+}

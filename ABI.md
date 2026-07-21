@@ -77,10 +77,10 @@ In ROM builds, the `boot_*` macros resolve directly to platform functions. Curre
 
 The OS ABI is the `SYS.BIN`-provided service table used by transient apps.
 
-- ABI version: `0x0007`
+- ABI version: `0x0009`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
-- 6502 OS machine call address: `0x8058`
+- 6502 OS machine call address: `0x8078`
 - Z80 OS vector table address: `0xFD00`
 - Z80 OS machine call address: `0xFD80`
 
@@ -141,13 +141,15 @@ The OS vector order is part of the ABI:
 53. `led_set`
 54. `chdir`
 55. `getcwd`
+56. `has_wildcard`
+57. `wildcard_match`
 
 `SYS.BIN` installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
 Current call-gate installation:
 
 - Z80: writes `JP os_machine_call_entry` at `0xFD80`
-- 6502: writes `JMP os_machine_call_entry` at `0x8058`
+- 6502: writes `JMP os_machine_call_entry` at `0x8078`
 
 ## BDOS-Style App Calls
 
@@ -199,6 +201,11 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   leading `$` marks hexadecimal. For example, `10` is decimal ten and `$10` is
   hexadecimal sixteen. Intel HEX record parsing remains raw fixed-width
   hexadecimal.
+- Wildcard matching is shared through the OS table. Current matching is
+  case-insensitive and supports `*` and `?` against displayed 8.3 names such as
+  `HELLO.TXT` or `DIR.2`.
+- File metadata includes the raw FAT attribute byte. Directory listings display
+  the common `RHSDA` flags: read-only, hidden, system, directory, and archive.
 
 ## Transient App Contract
 
@@ -216,8 +223,8 @@ Current transient maximum sizes enforced by the shell:
 
 Current command-line and cache addresses:
 
-- 6502 command line: `0x8060`
-- 6502 transient cache: `0x80C0`
+- 6502 command line: `0x8080`
+- 6502 transient cache: `0x80E0`
 - Z80 command line: `0xFE00`
 - Z80 transient cache: `0xFE80`
 
@@ -266,9 +273,9 @@ Linker config: `platform/6502/sys/system_image.cfg`
 - Zero page: `0x0000` size `0x001A`
 - System RAM image: starts at `0x0A00`, size `0x7600`
 - OS vector table: `0x8000`
-- OS call gate: `0x8058`
-- Transient command line: `0x8060`
-- Transient cache: `0x80C0`
+- OS call gate: `0x8078`
+- Transient command line: `0x8080`
+- Transient cache: `0x80E0`
 - High system BSS: `0xF000`-`0xFDFF`
 - The 6502 system image disables boot ROM before installing the OS table and initializing media.
 - The default 6502 ROM-disable control write is `0x04` to `0x8003`. The 6502 GAL treats `$8000-$80FF` as a ROM-disable trigger only while ROM is still enabled; after that write, `$8000+` becomes RAM so the OS vector table at `$8000` is usable.
@@ -298,7 +305,7 @@ Memory definition: `platform/z80/rom/memory_z80.asm`
 Memory definition: `platform/z80/sys/system_image_memory.asm`
 
 - System code origin: `0x9000`
-- System BSS origin: `0xF6C0`
+- System BSS origin: `0xF800`
 - System stack top: `0x8FFF`
 - OS vector table: `0xFD00`
 - OS call gate: `0xFD80`
@@ -324,7 +331,7 @@ Memory definition: `platform/z80/app/transient_memory.asm`
 - `help`
 - `cd [dir]`
 - `pwd`
-- `dir`
+- `dir [A:][DIR|PATTERN]`
 - `load <filename> [addr]`
 - `type <filename>`
 - `run [addr]`
@@ -348,8 +355,10 @@ The current file-oriented apps are:
 
 - `CAT.COM <file>` prints a file through the OS sequential-read API.
 - `LABEL.COM` prints the current `A:` volume label.
-- `LS.COM [A:][DIR]` lists root or one 8.3 subdirectory, one entry per line, with
-  a directory/file marker and a decimal byte size.
+- `LS.COM [A:][DIR|PATTERN]` lists root or one 8.3 subdirectory, one entry per
+  line, with a directory/file marker, `RHSDA` attributes, and a decimal byte
+  size. `DIR` and `LS.COM` support `*` and `?` wildcards, including forms such
+  as `*.COM` and `DIR1/*.TXT`.
 - `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
   columns.
 

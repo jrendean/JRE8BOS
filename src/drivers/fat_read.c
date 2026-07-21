@@ -226,7 +226,8 @@ static void fat_fill_dirent(const unsigned char* dir_entry_ptr, fat_dirent_t* en
     fat_8_3_to_str(dir_entry_ptr, entry->filename);
     entry->file_size = read_u32_le(&dir_entry_ptr[28]);
     entry->start_cluster = read_u16_le(&dir_entry_ptr[26]);
-    entry->is_dir = (dir_entry_ptr[11] & 0x10) != 0;
+    entry->attributes = dir_entry_ptr[11];
+    entry->is_dir = (entry->attributes & FAT_ATTR_DIRECTORY) != 0;
     entry->is_valid = 1;
 }
 
@@ -460,7 +461,8 @@ fat_status_t fat_list_files(fat_dirent_t* entries, unsigned int max_entries, uns
             fat_8_3_to_str(dir_entry_ptr, entries[file_count].filename);
             entries[file_count].file_size = read_u32_le(&dir_entry_ptr[28]);
             entries[file_count].start_cluster = read_u16_le(&dir_entry_ptr[26]);
-            entries[file_count].is_dir = (dir_entry_ptr[11] & 0x10) != 0;
+            entries[file_count].attributes = dir_entry_ptr[11];
+            entries[file_count].is_dir = (entries[file_count].attributes & FAT_ATTR_DIRECTORY) != 0;
             entries[file_count].is_valid = 1;
             
             file_count++;

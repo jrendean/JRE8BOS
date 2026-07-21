@@ -192,6 +192,7 @@ system_z80: directories
 		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/sys.bin \
 		-create-app -m -zorg=$(SYS_LOAD_ORG_Z80)
+	powershell -NoProfile -Command "$$max=0xF800-$(SYS_LOAD_ORG_Z80); $$len=(Get-Item '$(OUTZ80)/sys.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 SYS.BIN too large: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
 apps_z80: $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)

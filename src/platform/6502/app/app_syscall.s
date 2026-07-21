@@ -10,7 +10,7 @@
 .export _app_exit_success
 .importzp ptr1
 
-OS_CALL_ADDR = $8058
+OS_CALL_ADDR = $8078
 BDOS_FN_GET_VERSION = $00
 BDOS_FN_CONSOLE_PUTC = $01
 BDOS_FN_CONSOLE_PUTS = $02

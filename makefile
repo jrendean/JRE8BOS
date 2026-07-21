@@ -21,7 +21,7 @@ TRACE_DEFS_Z80 ?= -DJRE_TRACE
 TRACE_DEFS_SYS_6502 ?=
 TRACE_DEFS_SYS_Z80 ?=
 
-APP_NAMES = hello led lcd vera debug sd bank cat label ls hexdump
+APP_NAMES = hello led lcd vera debug sd bank cat type load label ls hexdump touch del ren
 
 APP_COM_hello = HELLO.COM
 APP_COM_led = LED.COM
@@ -31,9 +31,14 @@ APP_COM_debug = DEBUG.COM
 APP_COM_sd = SD.COM
 APP_COM_bank = BANK.COM
 APP_COM_cat = CAT.COM
+APP_COM_type = TYPE.COM
+APP_COM_load = LOAD.COM
 APP_COM_label = LABEL.COM
 APP_COM_ls = LS.COM
 APP_COM_hexdump = HEXDUMP.COM
+APP_COM_touch = TOUCH.COM
+APP_COM_del = DEL.COM
+APP_COM_ren = REN.COM
 
 APP_SRCS_hello = src/apps/hello.c
 APP_SRCS_led =  src/apps/led.c
@@ -43,9 +48,14 @@ APP_SRCS_debug = src/apps/debug.c
 APP_SRCS_sd = src/apps/sd.c
 APP_SRCS_bank = src/apps/bank.c
 APP_SRCS_cat = src/apps/cat.c src/apps/app_status.c
+APP_SRCS_type = src/apps/type.c src/apps/app_status.c
+APP_SRCS_load = src/apps/load.c src/apps/app_status.c
 APP_SRCS_label = src/apps/label.c src/apps/app_status.c
 APP_SRCS_ls = src/apps/ls.c src/apps/app_status.c
 APP_SRCS_hexdump = src/apps/hexdump.c src/apps/app_status.c
+APP_SRCS_touch = src/apps/touch.c src/apps/app_status.c
+APP_SRCS_del = src/apps/del.c src/apps/app_status.c
+APP_SRCS_ren = src/apps/ren.c src/apps/app_status.c
 
 APP_COMS = $(foreach app,$(APP_NAMES),$(APP_COM_$(app)))
 
@@ -187,7 +197,6 @@ system_z80: directories
 		src/drivers/driver_16550.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
 		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c \
 		src/drivers/block_device.c src/drivers/fat_read.c \
-		src/drivers/driver_ps2_keyboard.c \
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/sys.bin \

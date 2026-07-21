@@ -65,14 +65,6 @@ static unsigned char ls_split_dir_pattern(const char* arg,
     }
 
     path = ls_strip_current_drive(arg);
-    if (!app_has_wildcard(path)) {
-        if (app_strlen(path) >= dirname_max) {
-            return 0;
-        }
-        app_strcopy(dirname, path, dirname_max);
-        return 1;
-    }
-
     scan = path;
     while (*scan != '\0') {
         if (*scan == '/' || *scan == '\\') {
@@ -82,6 +74,13 @@ static unsigned char ls_split_dir_pattern(const char* arg,
     }
 
     if (last_sep == 0) {
+        if (!app_has_wildcard(path)) {
+            if (app_strlen(path) >= dirname_max) {
+                return 0;
+            }
+            app_strcopy(dirname, path, dirname_max);
+            return 1;
+        }
         if (app_strlen(path) >= pattern_max) {
             return 0;
         }
@@ -138,6 +137,17 @@ void transient_main(void) {
     }
 
     status = app_dir_open(dirname);
+    if (status == FAT_ERR_NOTFOUND && argc == 2) {
+        const char* path = ls_strip_current_drive(arg);
+        if (!app_has_wildcard(path)) {
+            if (path[0] != '\0' && app_strchr((char*)path, '/') == 0 && app_strchr((char*)path, '\\') == 0 &&
+                app_strlen(path) < sizeof(pattern)) {
+                app_strcopy(pattern, path, sizeof(pattern));
+                dirname[0] = '\0';
+                status = app_dir_open(dirname);
+            }
+        }
+    }
     if (status != FAT_OK) {
         app_print_fat_error("LS", dirname, status);
         app_exit(1);

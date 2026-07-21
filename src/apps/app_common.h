@@ -39,6 +39,9 @@
 #define app_file_read os->file_read
 #define app_file_close os->file_close
 #define app_file_stat os->file_stat
+#define app_file_create_zero os->file_create_zero
+#define app_file_delete_zero os->file_delete_zero
+#define app_file_rename os->file_rename
 #define app_dir_open os->dir_open
 #define app_dir_read os->dir_read
 #define app_dir_close os->dir_close

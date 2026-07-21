@@ -21,7 +21,7 @@ The build uses one role define per binary kind:
 - `JRE8BOS_SYSTEM`: RAM-resident `SYS.BIN`.
 - `JRE8BOS_APP`: transient `.COM` apps.
 
-Role-specific trimming is derived from those symbols. ROM builds omit LCD, LED, and PS/2 support. System builds omit GPIO SD/SPI and VERA asset upload because they run from reclaimed RAM, use VERA SD, and inherit VERA font setup from ROM.
+Role-specific trimming is derived from those symbols. ROM builds omit LCD, LED, and PS/2 support. System builds omit GPIO SD/SPI, PS/2 keyboard support, and VERA asset upload because they run from reclaimed RAM, use VERA SD/UART console input, and inherit VERA font setup from ROM.
 
 ## Boot Model
 
@@ -77,7 +77,7 @@ In ROM builds, the `boot_*` macros resolve directly to platform functions. Curre
 
 The OS ABI is the `SYS.BIN`-provided service table used by transient apps.
 
-- ABI version: `0x0009`
+- ABI version: `0x000C`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -143,6 +143,9 @@ The OS vector order is part of the ABI:
 55. `getcwd`
 56. `has_wildcard`
 57. `wildcard_match`
+58. `file_create_zero`
+59. `file_delete_zero`
+60. `file_rename`
 
 `SYS.BIN` installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -206,6 +209,15 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   `HELLO.TXT` or `DIR.2`.
 - File metadata includes the raw FAT attribute byte. Directory listings display
   the common `RHSDA` flags: read-only, hidden, system, directory, and archive.
+- Zero-byte file creation is exposed through `file_create_zero`. It accepts the
+  same single-drive `A:` prefix and one-level path model as file reads. This is
+  currently an 8.3 create-only primitive, not a general write handle API.
+- Zero-byte file deletion is exposed through `file_delete_zero`. It uses the same
+  path model and currently refuses directories, read-only/hidden/system files,
+  and any file with allocated data.
+- File rename is exposed through `file_rename`. It renames an existing entry
+  inside the same root/current/one-level directory and refuses duplicate target
+  names plus read-only/hidden/system/volume entries.
 
 ## Transient App Contract
 
@@ -332,8 +344,6 @@ Memory definition: `platform/z80/app/transient_memory.asm`
 - `cd [dir]`
 - `pwd`
 - `dir [A:][DIR|PATTERN]`
-- `load <filename> [addr]`
-- `type <filename>`
 - `run [addr]`
 - `status`
 
@@ -347,13 +357,21 @@ External `.COM` commands currently built by the makefile:
 - `SD.COM`
 - `BANK.COM`
 - `CAT.COM`
+- `TYPE.COM`
+- `LOAD.COM`
 - `LABEL.COM`
 - `LS.COM`
 - `HEXDUMP.COM`
+- `TOUCH.COM`
+- `DEL.COM`
+- `REN.COM`
 
 The current file-oriented apps are:
 
 - `CAT.COM <file>` prints a file through the OS sequential-read API.
+- `TYPE.COM <file>` prints a file through the OS sequential-read API.
+- `LOAD.COM <file> <addr>` loads a file to an explicit address. Since this is an
+  external app, use `RUN <addr>` with an explicit address after loading.
 - `LABEL.COM` prints the current `A:` volume label.
 - `LS.COM [A:][DIR|PATTERN]` lists root or one 8.3 subdirectory, one entry per
   line, with a directory/file marker, `RHSDA` attributes, and a decimal byte
@@ -361,11 +379,30 @@ The current file-oriented apps are:
   as `*.COM` and `DIR1/*.TXT`.
 - `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
   columns.
+- `TOUCH.COM <file>` creates a zero-byte 8.3 file through the OS create-zero API.
+- `DEL.COM <file>` deletes a zero-byte normal 8.3 file through the OS
+  delete-zero API.
+- `REN.COM <old> <new>` renames a root/current/one-level 8.3 entry in place.
+  The new name may be a bare filename or the same directory path plus a new
+  filename, such as `REN DIR1/OLD.TXT DIR1/NEW.TXT`.
 
 `BANK.COM` is currently a safe banked-RAM diagnostic scaffold. It reports the planned
 16 KiB bank window at `0x4000` with 32 logical banks for the installed 512 KiB SRAM,
 but its destructive operations refuse to run until a platform bank-select backend is
 enabled.
+
+`TOUCH.COM` is currently a write-path probe. It creates a zero-byte 8.3 file
+in the current directory, root directory, or a one-level 8.3 subdirectory path,
+and refuses duplicate names. It does not yet allocate file data clusters.
+
+`DEL.COM` is currently a matching cleanup probe. It deletes zero-byte 8.3 files in
+the current directory, root directory, or a one-level 8.3 subdirectory path. It
+refuses directories, read-only/hidden/system files, and non-empty files until FAT
+cluster-chain updates are implemented.
+
+`REN.COM` renames entries in place without moving data clusters. The new name must
+stay in the same directory as the old path; cross-directory moves are not
+implemented yet.
 
 ## Current Limitations
 

@@ -16,6 +16,7 @@ typedef enum {
 
 block_device_status_t block_device_init(void);
 block_device_status_t block_device_read(unsigned int lba, unsigned char* buffer);
+block_device_status_t block_device_write(unsigned int lba, const unsigned char* buffer);
 unsigned char block_device_is_ready(void);
 unsigned char block_device_set_backend(block_device_backend_t backend);
 block_device_backend_t block_device_get_backend(void);

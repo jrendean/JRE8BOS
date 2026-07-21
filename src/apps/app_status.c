@@ -13,6 +13,8 @@ const char* app_fat_status_text(fat_status_t status) {
             return "notfound";
         case FAT_ERR_READ:
             return "read";
+        case FAT_ERR_DENIED:
+            return "denied";
     }
 
     return "unknown";

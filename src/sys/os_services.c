@@ -257,6 +257,33 @@ static fat_status_t os_file_stat(const char* filename, os_file_info_t* info) {
     return FAT_OK;
 }
 
+fat_status_t os_create_file_zero(const char* path) {
+    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
+        return FAT_ERR_NOTFOUND;
+    }
+
+    return fat_create_file_zero_path(os_path_buffer);
+}
+
+fat_status_t os_delete_file_zero(const char* path) {
+    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
+        return FAT_ERR_NOTFOUND;
+    }
+
+    return fat_delete_file_zero_path(os_path_buffer);
+}
+
+fat_status_t os_rename_file(const char* old_path, const char* new_filename) {
+    if (new_filename == 0 || os_path_has_separator(os_strip_current_drive(new_filename))) {
+        return FAT_ERR_NOTFOUND;
+    }
+    if (!os_resolve_path(old_path, os_path_buffer, sizeof(os_path_buffer), 1)) {
+        return FAT_ERR_NOTFOUND;
+    }
+
+    return fat_rename_path(os_path_buffer, os_strip_current_drive(new_filename));
+}
+
 static fat_status_t os_dir_open(const char* dirname) {
     fat_status_t status;
 
@@ -428,6 +455,9 @@ void os_init(void) {
     os->getcwd = os_getcwd;
     os->has_wildcard = sys_has_wildcard;
     os->wildcard_match = sys_wildcard_match;
+    os->file_create_zero = os_create_file_zero;
+    os->file_delete_zero = os_delete_file_zero;
+    os->file_rename = os_rename_file;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

@@ -173,6 +173,15 @@ Current state:
   matching against displayed 8.3 names.
 - File metadata now carries FAT attributes through the OS API, and directory
   listings show `RHSDA` flags.
+- The block layer and FAT layer have initial single-sector write support, proven
+  through a conservative `touch <file>` built-in and `file_create_zero` OS vector
+  that create zero-byte 8.3 files in root, the current directory, or one-level
+  subdirectories.
+- The matching conservative delete path exists through `del <file>` and
+  `file_delete_zero`; it removes only zero-byte normal files and refuses files
+  that require FAT-chain updates.
+- In-place rename exists through `REN.COM` and `file_rename` for root/current or
+  one-level directory entries.
 - User-facing numeric arguments now share the same convention across ROM, system,
   and apps: bare numbers are decimal, while `$` introduces hexadecimal.
 - Transient apps can set a return code through `app_exit(code)`, and the shell can
@@ -217,7 +226,8 @@ Possible next milestones:
      `del *.tmp` and `copy *.txt`.
    - Use FAT attributes for filtering and write-safety decisions in future file
      management commands.
-   - Add create, update, append, delete, rename, copy, move, mkdir, and rmdir.
+   - Add data-writing create/update/append, delete with cluster-chain freeing,
+     copy, move, mkdir, and rmdir.
    - Add volume label writing through `LABEL.COM`.
 2. Errors and status:
    - Expand the current return-code support into a fuller last-error convention with

@@ -27,5 +27,8 @@ sd_spi_status_t vera_sd_init_card(vera_sd_driver_t* driver);
 sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
                                    unsigned int lba,
                                    unsigned char* buffer);
+sd_spi_status_t vera_sd_write_block(vera_sd_driver_t* driver,
+                                    unsigned int lba,
+                                    const unsigned char* buffer);
 
 #endif

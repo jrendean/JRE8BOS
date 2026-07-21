@@ -2,7 +2,9 @@
 #if !defined(JRE8BOS_ROM)
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
+#if defined(JRE8BOS_ENABLE_PS2)
 #include "driver_ps2_keyboard.h"
+#endif
 #endif
 #include "driver_vera_text.h"
 #include "console.h"
@@ -35,7 +37,7 @@ void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
 #define LCD_COMMAND 0x0A
 #define LCD_DATA 0x0B
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
 #define PS2_CLK_OUT  0x40
 #define PS2_DATA_OUT 0x80
 #define PS2_CLK_IN   0x04
@@ -68,7 +70,7 @@ static void spi_portb_commit(void) {
     z80_port_write(SPI_PORT_B, spi_portb_shadow);
 }
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
 static void ps2_set_line_low_hw(unsigned char mask, unsigned char low) {
     if (low != 0) {
         spi_portb_shadow &= (unsigned char)~mask;
@@ -79,7 +81,7 @@ static void ps2_set_line_low_hw(unsigned char mask, unsigned char low) {
 }
 #endif
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
 static void ps2_set_clock_low_hw(void* context, unsigned char low) {
     (void)context;
     ps2_set_line_low_hw(PS2_CLK_OUT, low);
@@ -187,7 +189,7 @@ static uart16550_driver_t terminal_driver;
 #if !defined(JRE8BOS_ROM)
 static hd44780_driver_t lcd_driver;
 #endif
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
 static ps2_keyboard_driver_t ps2_keyboard;
 #endif
 
@@ -228,7 +230,7 @@ static led_bank_driver_t led_driver;
 #endif
 
 static void platform_configure_drivers(void) {
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
     ps2_keyboard.context = 0;
     ps2_keyboard.set_clock_low = ps2_set_clock_low_hw;
     ps2_keyboard.set_data_low = ps2_set_data_low_hw;
@@ -365,7 +367,7 @@ void platform_spi_init(void) {
     (void)vera_spi_transfer(0xFF);
 }
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
 void platform_ps2_keyboard_init(void) {
     platform_configure_drivers();
     z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);

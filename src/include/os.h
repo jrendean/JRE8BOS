@@ -5,7 +5,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0009
+#define OS_ABI_VERSION 0x000C
 
 #define OS_PATH_MAX 32
 
@@ -96,6 +96,9 @@ typedef struct {
     void (*getcwd)(char* buffer, unsigned int max_len);
     unsigned char (*has_wildcard)(const char* s);
     unsigned char (*wildcard_match)(const char* pattern, const char* text);
+    fat_status_t (*file_create_zero)(const char* filename);
+    fat_status_t (*file_delete_zero)(const char* filename);
+    fat_status_t (*file_rename)(const char* old_path, const char* new_filename);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)
@@ -103,6 +106,9 @@ typedef struct {
 void os_init(void);
 void os_machine_call_entry(void);
 fat_status_t os_find_path(const char* path, fat_dirent_t* entry);
+fat_status_t os_create_file_zero(const char* path);
+fat_status_t os_delete_file_zero(const char* path);
+fat_status_t os_rename_file(const char* old_path, const char* new_filename);
 fat_status_t os_chdir(const char* path);
 void os_getcwd(char* buffer, unsigned int max_len);
 

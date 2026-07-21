@@ -6,11 +6,51 @@ This is a working todo list for larger system direction. The current shape is:
 - `SYS.BIN` owns the shell, OS vectors, shared utilities, FAT access, and transient app dispatch.
 - `.COM` apps use the OS vector surface instead of linking repeated helper code.
 
+## Current Focus
+
+Status as of the current filesystem/memory checkpoint:
+
+- Z80 has validated the recent FAT write-management additions, including
+  `MKDIR.COM` and `RMDIR.COM`.
+- 6502 now loads a much larger `SYS.BIN`, but freezes immediately after the ROM
+  reports the loaded byte count. This points at a resident image/load-stack/memory
+  layout problem rather than a FAT command behavior problem.
+- Further filesystem feature work is paused until the 6502 `SYS.BIN` size and
+  loading model are made robust.
+- The active pivot is memory and process management, starting with a safer model
+  for loading, entering, stacking, and relocating or staging `SYS.BIN`.
+
+Paused filesystem work to resume after memory/layout stabilization:
+
+- Files and paths: deeper current-directory/path traversal, path normalization,
+  nested `mkdir`/`rmdir`, wildcard file operations, copy/move, append/update, and
+  multi-cluster file creation.
+- Errors and status: fuller last-error reporting, shared built-in/app error
+  formatting, and clearer human-facing error text.
+- Disk and system metadata: free/total space, cluster size, filesystem type,
+  media-change/reinit policy, volume label writing, and future FAT timestamp
+  support.
+
+Immediate memory/layout questions:
+
+- Where should the 6502 ROM loader keep its C stack while reading `SYS.BIN`?
+- Should 6502 `SYS.BIN` reclaim ROM in a tiny assembly prelude before entering C
+  so the system C stack can live safely in high RAM?
+- Should `SYS.BIN` become a staged image with a small low-memory loader plus a
+  high-memory resident body after ROM is disabled?
+- Should the fixed 6502 OS vector/command-line/cache page remain at `$8000`, or
+  should those addresses be moved/abstracted as part of the memory ABI?
+- Should memory size reports and map checks become mandatory build output before
+  more resident FAT features are added?
+
 ## Memory Banking And ROM Removal
 
 Current state:
 - 6502 and Z80 systems both reclaim the boot ROM address space during `SYS.BIN`
   startup.
+- The 6502 memory map is currently under pressure: the loaded system image is
+  close enough to `$8000` that both the ROM loader's C stack and the system's own
+  early C stack need an explicit, verified home.
 - Both current systems have 512 KiB SRAM installed, but only the CPU-visible 64 KiB
   address space is used by the OS today.
 - VERA SD is the current block backend; GPIO SD/SPI is no longer part of ROM or
@@ -21,6 +61,16 @@ Current state:
   bank-select backend is enabled.
 
 Todo:
+- Stabilize the 6502 `SYS.BIN` load/entry/stack model before adding more resident
+  filesystem features.
+- Add build-time checks for 6502 ROM loader BSS end, loader stack boundary,
+  `SYS.BIN` load range, system early stack range, OS vector page, and high-BSS
+  use.
+- Decide whether the 6502 system startup should disable ROM in assembly before
+  calling C, allowing the system C stack and resident high memory state to move
+  above `$8000`.
+- Consider splitting `SYS.BIN` into a tiny first-stage image and a second-stage
+  resident image once ROM has been reclaimed.
 - Add RAM bank switching support for the extra SRAM address lines.
 - Define a bank-select hardware path that does not depend on stealing scarce pins
   from the current Z80 or 6502 GALs.
@@ -29,14 +79,19 @@ Todo:
 - Add memory management so programs can load to arbitrary addresses and support larger/arbitrary sizes.
 
 Recommended next milestone:
-1. Define the memory-control ABI and data model without changing app loading yet.
-2. Add platform hooks for querying total RAM, fixed RAM, banked window size, and
+1. Fix and document the 6502 `SYS.BIN` load/entry/stack model so large system
+   images boot reliably.
+2. Add a size/map report target that prints ROM BSS end, loader/system stack
+   limits, `SYS.BIN` start/end, high-BSS usage, and transient space for both
+   platforms.
+3. Define the memory-control ABI and data model without changing app loading yet.
+4. Add platform hooks for querying total RAM, fixed RAM, banked window size, and
    current bank state.
-3. Pick one common first banked window shape for both platforms, then expose
+5. Pick one common first banked window shape for both platforms, then expose
    platform-specific details behind OS calls.
-4. Enable the diagnostic command/app backend so it can select banks, fill/test
+6. Enable the diagnostic command/app backend so it can select banks, fill/test
    banked RAM, and copy data between fixed RAM and a banked window.
-5. Only after the bank hardware and diagnostics are stable, teach the transient
+7. Only after the bank hardware and diagnostics are stable, teach the transient
    loader about larger or bank-assisted programs.
 
 Implementation thoughts:
@@ -174,14 +229,24 @@ Current state:
 - File metadata now carries FAT attributes through the OS API, and directory
   listings show `RHSDA` flags.
 - The block layer and FAT layer have initial single-sector write support, proven
-  through a conservative `touch <file>` built-in and `file_create_zero` OS vector
+  through conservative `TOUCH.COM` and `file_create_zero` support
   that create zero-byte 8.3 files in root, the current directory, or one-level
   subdirectories.
-- The matching conservative delete path exists through `del <file>` and
-  `file_delete_zero`; it removes only zero-byte normal files and refuses files
-  that require FAT-chain updates.
+- File deletion exists through `DEL.COM` and the historical `file_delete_zero`
+  OS vector name; it removes normal files and frees their FAT cluster chains
+  while refusing directories and read-only/hidden/system files.
 - In-place rename exists through `REN.COM` and `file_rename` for root/current or
   one-level directory entries.
+- First create-with-data support exists through `ECHO.COM` and the
+  `file_write_new` OS vector. It creates new one-cluster 8.3 text files and
+  refuses overwrite.
+- Root-directory creation and removal exists through `MKDIR.COM`, `RMDIR.COM`,
+  and the `dir_create`/`dir_remove` OS vectors. These commands currently require
+  empty 8.3 directories and do not create or remove current-directory or nested
+  paths such as `SUB` from inside `DIR1` or `DIR1/SUB` yet.
+- Duplicate create/rename targets now use a distinct `exists` status instead of
+  the generic `format` status.
+- Removing a non-empty directory reports `notempty`.
 - User-facing numeric arguments now share the same convention across ROM, system,
   and apps: bare numbers are decimal, while `$` introduces hexadecimal.
 - Transient apps can set a return code through `app_exit(code)`, and the shell can
@@ -218,6 +283,8 @@ Implementation thoughts:
   model as optional loaders, translators, or shims.
 
 Possible next milestones:
+Paused until the 6502 memory/layout problem is resolved:
+
 1. Files and paths:
    - Extend the current directory support beyond the first one-level model.
    - Add path normalization for `A:`, `/`, `\`, `.`, and `..` where practical.
@@ -226,8 +293,9 @@ Possible next milestones:
      `del *.tmp` and `copy *.txt`.
    - Use FAT attributes for filtering and write-safety decisions in future file
      management commands.
-   - Add data-writing create/update/append, delete with cluster-chain freeing,
-     copy, move, mkdir, and rmdir.
+   - Extend data-writing beyond the current one-cluster create-only path:
+     nested mkdir/rmdir, overwrite/update, append, multi-cluster file creation,
+     copy, move, and volume label writing.
    - Add volume label writing through `LABEL.COM`.
 2. Errors and status:
    - Expand the current return-code support into a fuller last-error convention with
@@ -241,7 +309,14 @@ Possible next milestones:
    - Add media-change or media-reinit policy so stale FAT state is handled
      predictably.
    - Add date/time support if FAT timestamps become meaningful.
+Active next milestone:
+
 4. Memory and process management:
+   - First stabilize 6502 `SYS.BIN` loading and early stack placement.
+   - Decide whether ROM reclaim should happen in assembly before entering C on
+     6502.
+   - Add map/size guardrails so future resident growth fails at build time with
+     actionable memory-range errors instead of freezing on hardware.
    - Add a tiny executable header for non-`.COM` programs.
    - Add memory layout query APIs and, later, allocation APIs.
    - Add banked-memory APIs now that both current platforms have ROM reclaim and
@@ -255,7 +330,9 @@ Possible next milestones:
 6. Shell behavior:
    - Add command search path once current directories and drives exist.
    - Add batch/submission files.
-   - Add redirection only after write APIs and handle-style file services exist.
+   - Add shell-level redirection after write APIs and handle-style file services
+     exist. `ECHO.COM` currently implements its own DOS-like `>` syntax as the
+     first write-path probe.
    - Consider pipes only after process and stream abstractions exist.
 7. Compatibility experiments:
    - Optionally explore a CP/M or DOS compatibility loader/shim much later.

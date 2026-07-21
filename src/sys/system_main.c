@@ -19,17 +19,21 @@ static void system_media_init(void) {
     fat_status_t status;
 
     if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {
-        console_puts("Media: backend\n");
+        console_puts("Media backend\n");
         return;
     }
     if (block_device_init() != BD_OK) {
-        console_puts("Media: block\n");
+        console_puts("Media block\n");
         return;
     }
     status = fat_init();
     if (status != FAT_OK) {
-        console_puts("Media: FAT ");
-        console_put_hex8((unsigned char)status);
+        console_puts("Media FAT ");
+        if (status == FAT_ERR_FORMAT) {
+            console_puts("format");
+        } else {
+            console_put_hex8((unsigned char)status);
+        }
         console_putc('\n');
     }
 }
@@ -40,11 +44,11 @@ void system_main(void) {
     console_init();
     (void)console_autodetect_output();
     if (memory_reclaim_boot_rom() != MEMORY_RECLAIM_BOOT_ROM_DONE) {
-        console_puts("ROM reclaim: fail\n");
+        console_puts("ROM!\n");
     }
     os_init();
     system_media_init();
-    console_puts("JRE8BOS (" PLATFORM_NAME ") system\n");
+    console_puts("JRE8BOS\n");
     while (1) {
         console_puts("$ ");
         console_getline(buffer, SYS_INPUT_BUFFER);

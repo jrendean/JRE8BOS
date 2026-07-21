@@ -8,6 +8,10 @@
 
 unsigned char os_transient_return_code;
 
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
+
 static unsigned char os_lcd_initialized;
 static fat_dirent_t os_open_file;
 static unsigned int os_open_file_offset;
@@ -15,6 +19,10 @@ static unsigned char os_open_file_valid;
 static unsigned char os_dir_open_valid;
 static char os_current_dir[FAT_MAX_FILENAME];
 static char os_path_buffer[OS_PATH_MAX];
+
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
+#endif
 
 static const char* os_strip_current_drive(const char* path) {
     if (path[0] != '\0' && path[1] == ':' && sys_ascii_upper_char(path[0]) == 'A') {
@@ -174,10 +182,6 @@ static block_device_backend_t os_block_get_backend(void) {
     return block_device_get_backend();
 }
 
-static fat_status_t os_fat_list_files(fat_dirent_t* entries, unsigned int max_entries, unsigned int* count) {
-    return fat_list_files(entries, max_entries, count);
-}
-
 static fat_status_t os_fat_get_volume_label(char* label, unsigned int max_len) {
     return fat_get_volume_label(label, max_len);
 }
@@ -282,6 +286,30 @@ fat_status_t os_rename_file(const char* old_path, const char* new_filename) {
     }
 
     return fat_rename_path(os_path_buffer, os_strip_current_drive(new_filename));
+}
+
+fat_status_t os_write_file_new(const char* path, const unsigned char* data, unsigned int length) {
+    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
+        return FAT_ERR_NOTFOUND;
+    }
+
+    return fat_write_file_new_path(os_path_buffer, data, length);
+}
+
+fat_status_t os_mkdir(const char* path) {
+    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
+        return FAT_ERR_NOTFOUND;
+    }
+
+    return fat_mkdir_path(os_path_buffer);
+}
+
+fat_status_t os_rmdir(const char* path) {
+    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
+        return FAT_ERR_NOTFOUND;
+    }
+
+    return fat_rmdir_path(os_path_buffer);
 }
 
 static fat_status_t os_dir_open(const char* dirname) {
@@ -418,7 +446,6 @@ void os_init(void) {
     os->fat_find_file = fat_find_file;
     os->fat_find_file_in_dir = fat_find_file_in_dir;
     os->fat_read_file_bytes = fat_read_file_bytes;
-    os->fat_list_files = os_fat_list_files;
     os->fat_get_volume_label = os_fat_get_volume_label;
     os->file_open_read = os_file_open_read;
     os->file_read = os_file_read;
@@ -458,6 +485,9 @@ void os_init(void) {
     os->file_create_zero = os_create_file_zero;
     os->file_delete_zero = os_delete_file_zero;
     os->file_rename = os_rename_file;
+    os->file_write_new = os_write_file_new;
+    os->dir_create = os_mkdir;
+    os->dir_remove = os_rmdir;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

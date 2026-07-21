@@ -15,6 +15,10 @@ const char* app_fat_status_text(fat_status_t status) {
             return "read";
         case FAT_ERR_DENIED:
             return "denied";
+        case FAT_ERR_EXISTS:
+            return "exists";
+        case FAT_ERR_NOTEMPTY:
+            return "notempty";
     }
 
     return "unknown";

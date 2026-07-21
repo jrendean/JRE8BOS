@@ -28,6 +28,7 @@ typedef struct {
     unsigned char num_fats;
     unsigned int root_entries;
     unsigned int sectors_per_fat;
+    unsigned int cluster_count;
     unsigned int root_sector;
     unsigned int data_sector;
 } fat_params_t;
@@ -38,7 +39,9 @@ typedef enum {
     FAT_ERR_FORMAT,
     FAT_ERR_NOTFOUND,
     FAT_ERR_READ,
-    FAT_ERR_DENIED
+    FAT_ERR_DENIED,
+    FAT_ERR_EXISTS,
+    FAT_ERR_NOTEMPTY
 } fat_status_t;
 
 #if defined(_FATDIAG)
@@ -64,12 +67,14 @@ fat_status_t fat_find_path(const char* path, fat_dirent_t* entry);
 fat_status_t fat_find_file_in_dir(const char* dirname, const char* filename, fat_dirent_t* entry);
 fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int* bytes_read);
 fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
-fat_status_t fat_list_files(fat_dirent_t* entries, unsigned int max_entries, unsigned int* count);
 fat_status_t fat_get_volume_label(char* label, unsigned int max_len);
 fat_status_t fat_create_file_zero(const char* filename);
 fat_status_t fat_create_file_zero_path(const char* path);
+fat_status_t fat_write_file_new_path(const char* path, const unsigned char* data, unsigned int length);
 fat_status_t fat_delete_file_zero_path(const char* path);
 fat_status_t fat_rename_path(const char* old_path, const char* new_filename);
+fat_status_t fat_mkdir_path(const char* path);
+fat_status_t fat_rmdir_path(const char* path);
 fat_status_t fat_dir_open(const char* dirname);
 fat_status_t fat_dir_open_root(void);
 fat_status_t fat_dir_read_next(fat_dirent_t* entry, unsigned char* found);

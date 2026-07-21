@@ -11,7 +11,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - 6502: `output/6502/sys.bin`
   - Z80: `output/z80/sys.bin`
 - Transient apps:
-  - `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LABEL.COM`, `LS.COM`, `HEXDUMP.COM`
+  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `LS.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`
 
 ## Build Roles
 
@@ -29,8 +29,14 @@ ROM initializes hardware, attempts to initialize FAT media, searches for `SYS.BI
 
 Current system load addresses:
 
-- 6502: `0x0A00`
-- Z80: `0x9000`
+- 6502: `0x0910`
+- Z80: `0x8800`
+
+The 6502 `0x0910` load address is under active review. Current hardware reports
+the expected loaded byte count for the larger `SYS.BIN`, then freezes after ROM
+handoff. The working hypothesis is that the image, ROM loader C stack, and early
+system C stack still need a more explicit memory contract before more resident FAT
+features are added.
 
 If boot fails, ROM remains in a minimal diagnostic monitor. ROM commands currently include:
 
@@ -77,7 +83,7 @@ In ROM builds, the `boot_*` macros resolve directly to platform functions. Curre
 
 The OS ABI is the `SYS.BIN`-provided service table used by transient apps.
 
-- ABI version: `0x000C`
+- ABI version: `0x000E`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -106,46 +112,48 @@ The OS vector order is part of the ABI:
 18. `fat_find_file`
 19. `fat_find_file_in_dir`
 20. `fat_read_file_bytes`
-21. `fat_list_files`
-22. `fat_get_volume_label`
-23. `file_open_read`
-24. `file_read`
-25. `file_close`
-26. `file_stat`
-27. `dir_open`
-28. `dir_read`
-29. `dir_close`
-30. `strcmp`
-31. `strchr`
-32. `strlen`
-33. `strncpy`
-34. `strcopy`
-35. `tokenize`
-36. `parse_hex_byte`
-37. `parse_hex_word`
-38. `parse_address_arg`
-39. `parse_hex_byte_arg`
-40. `parse_dec_u8_arg`
-41. `parse_number_arg`
-42. `parse_number_u8_arg`
-43. `get_args`
-44. `dump_memory_bytes`
-45. `lcd_clear`
-46. `lcd_putc`
-47. `lcd_puts`
-48. `lcd_goto`
-49. `vera_clear`
-50. `vera_putc`
-51. `vera_goto`
-52. `led_count`
-53. `led_set`
-54. `chdir`
-55. `getcwd`
-56. `has_wildcard`
-57. `wildcard_match`
-58. `file_create_zero`
-59. `file_delete_zero`
-60. `file_rename`
+21. `fat_get_volume_label`
+22. `file_open_read`
+23. `file_read`
+24. `file_close`
+25. `file_stat`
+26. `dir_open`
+27. `dir_read`
+28. `dir_close`
+29. `strcmp`
+30. `strchr`
+31. `strlen`
+32. `strncpy`
+33. `strcopy`
+34. `tokenize`
+35. `parse_hex_byte`
+36. `parse_hex_word`
+37. `parse_address_arg`
+38. `parse_hex_byte_arg`
+39. `parse_dec_u8_arg`
+40. `parse_number_arg`
+41. `parse_number_u8_arg`
+42. `get_args`
+43. `dump_memory_bytes`
+44. `lcd_clear`
+45. `lcd_putc`
+46. `lcd_puts`
+47. `lcd_goto`
+48. `vera_clear`
+49. `vera_putc`
+50. `vera_goto`
+51. `led_count`
+52. `led_set`
+53. `chdir`
+54. `getcwd`
+55. `has_wildcard`
+56. `wildcard_match`
+57. `file_create_zero`
+58. `file_delete_zero`
+59. `file_rename`
+60. `file_write_new`
+61. `dir_create`
+62. `dir_remove`
 
 `SYS.BIN` installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -212,12 +220,23 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
 - Zero-byte file creation is exposed through `file_create_zero`. It accepts the
   same single-drive `A:` prefix and one-level path model as file reads. This is
   currently an 8.3 create-only primitive, not a general write handle API.
-- Zero-byte file deletion is exposed through `file_delete_zero`. It uses the same
-  path model and currently refuses directories, read-only/hidden/system files,
-  and any file with allocated data.
+- File deletion is exposed through `file_delete_zero`. The vector name is
+  historical; it now deletes normal files with or without allocated clusters,
+  frees the FAT cluster chain, and still refuses directories plus
+  read-only/hidden/system files.
 - File rename is exposed through `file_rename`. It renames an existing entry
   inside the same root/current/one-level directory and refuses duplicate target
   names plus read-only/hidden/system/volume entries.
+- New-file data creation is exposed through `file_write_new`. It accepts the same
+  single-drive `A:` prefix and one-level path model, allocates one FAT cluster,
+  writes the supplied bytes, creates the directory entry, and refuses duplicate
+  names. This is currently a create-only primitive, not overwrite, append, or a
+  general handle API.
+- Directory creation/removal is exposed through `dir_create` and `dir_remove`.
+  These currently create and remove empty 8.3 directories in the root directory
+  only. From a subdirectory, use a leading slash such as `MKDIR /NEWDIR` for a
+  root-relative directory. Current-directory and nested path traversal for
+  `MKDIR SUB`, `MKDIR DIR1/SUB`, and `RMDIR DIR1/SUB` is not implemented yet.
 
 ## Transient App Contract
 
@@ -283,7 +302,7 @@ The ROM initializes VERA text assets before booting the loaded system image. Thi
 Linker config: `platform/6502/sys/system_image.cfg`
 
 - Zero page: `0x0000` size `0x001A`
-- System RAM image: starts at `0x0A00`, size `0x7600`
+- System RAM image: starts at `0x0910`, size `0x76F0`
 - OS vector table: `0x8000`
 - OS call gate: `0x8078`
 - Transient command line: `0x8080`
@@ -293,6 +312,10 @@ Linker config: `platform/6502/sys/system_image.cfg`
 - The default 6502 ROM-disable control write is `0x04` to `0x8003`. The 6502 GAL treats `$8000-$80FF` as a ROM-disable trigger only while ROM is still enabled; after that write, `$8000+` becomes RAM so the OS vector table at `$8000` is usable.
 - The current 6502 GAL source repurposes the old `A4` input on GAL pin 15 as `RESET_N`, and pin 19 as the `ROM_DISABLED` latch state. Pin 20 remains the `/ROM` chip-select, and pins 16-18 remain the 32-byte chip-selects for VERA, ACIA, and VIA2.
 - The standalone 6502 system currently uses VERA SD as its block backend and omits GPIO SD/SPI code to fit below `0x8000`.
+- The current 6502 loaded-system range is too close to the top of low RAM to be
+  considered settled. The next memory-management pass should explicitly reserve
+  loader stack, early system stack, resident image, OS vectors, transient metadata,
+  and high-BSS regions.
 
 ### Transient App Image
 
@@ -316,9 +339,9 @@ Memory definition: `platform/z80/rom/memory_z80.asm`
 
 Memory definition: `platform/z80/sys/system_image_memory.asm`
 
-- System code origin: `0x9000`
+- System code origin: `0x8800`
 - System BSS origin: `0xF800`
-- System stack top: `0x8FFF`
+- System stack top: `0x87FF`
 - OS vector table: `0xFD00`
 - OS call gate: `0xFD80`
 - Transient command line: `0xFE00`
@@ -340,16 +363,15 @@ Memory definition: `platform/z80/app/transient_memory.asm`
 
 `SYS.BIN` currently provides these built-in commands:
 
-- `help`
+- `console out s|v|b`
 - `cd [dir]`
-- `pwd`
-- `dir [A:][DIR|PATTERN]`
 - `run [addr]`
 - `status`
 
 External `.COM` commands currently built by the makefile:
 
 - `HELLO.COM`
+- `HELP.COM`
 - `LED.COM`
 - `LCD.COM`
 - `VERA.COM`
@@ -360,11 +382,16 @@ External `.COM` commands currently built by the makefile:
 - `TYPE.COM`
 - `LOAD.COM`
 - `LABEL.COM`
+- `PWD.COM`
+- `DIR.COM`
 - `LS.COM`
 - `HEXDUMP.COM`
 - `TOUCH.COM`
 - `DEL.COM`
 - `REN.COM`
+- `ECHO.COM`
+- `MKDIR.COM`
+- `RMDIR.COM`
 
 The current file-oriented apps are:
 
@@ -373,18 +400,27 @@ The current file-oriented apps are:
 - `LOAD.COM <file> <addr>` loads a file to an explicit address. Since this is an
   external app, use `RUN <addr>` with an explicit address after loading.
 - `LABEL.COM` prints the current `A:` volume label.
+- `PWD.COM` prints the current directory.
+- `DIR.COM [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory in a
+  compact DOS-style column format with `RHSDA` attributes.
 - `LS.COM [A:][DIR|PATTERN]` lists root or one 8.3 subdirectory, one entry per
   line, with a directory/file marker, `RHSDA` attributes, and a decimal byte
-  size. `DIR` and `LS.COM` support `*` and `?` wildcards, including forms such
+  size. `DIR.COM` and `LS.COM` support `*` and `?` wildcards, including forms such
   as `*.COM` and `DIR1/*.TXT`.
 - `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
   columns.
 - `TOUCH.COM <file>` creates a zero-byte 8.3 file through the OS create-zero API.
-- `DEL.COM <file>` deletes a zero-byte normal 8.3 file through the OS
-  delete-zero API.
+- `DEL.COM <file>` deletes a normal 8.3 file through the OS delete API and frees
+  its FAT cluster chain.
 - `REN.COM <old> <new>` renames a root/current/one-level 8.3 entry in place.
   The new name may be a bare filename or the same directory path plus a new
   filename, such as `REN DIR1/OLD.TXT DIR1/NEW.TXT`.
+- `ECHO.COM <text>` prints text. `ECHO.COM <text> > <file>` creates a new 8.3
+  file containing the text plus a trailing newline. The redirection marker may
+  be separate or attached to the output name, for example
+  `ECHO HELLO > NOTE.TXT` or `ECHO HELLO >NOTE.TXT`.
+- `MKDIR.COM <dir>` creates an empty 8.3 directory in the root directory.
+- `RMDIR.COM <dir>` removes an empty 8.3 directory from the root directory.
 
 `BANK.COM` is currently a safe banked-RAM diagnostic scaffold. It reports the planned
 16 KiB bank window at `0x4000` with 32 logical banks for the installed 512 KiB SRAM,
@@ -395,14 +431,20 @@ enabled.
 in the current directory, root directory, or a one-level 8.3 subdirectory path,
 and refuses duplicate names. It does not yet allocate file data clusters.
 
-`DEL.COM` is currently a matching cleanup probe. It deletes zero-byte 8.3 files in
-the current directory, root directory, or a one-level 8.3 subdirectory path. It
-refuses directories, read-only/hidden/system files, and non-empty files until FAT
-cluster-chain updates are implemented.
+`DEL.COM` deletes 8.3 files in the current directory, root directory, or a
+one-level 8.3 subdirectory path. It refuses directories and
+read-only/hidden/system files.
 
 `REN.COM` renames entries in place without moving data clusters. The new name must
 stay in the same directory as the old path; cross-directory moves are not
 implemented yet.
+
+`ECHO.COM` is the first data-writing probe. It creates a new file with one
+allocated cluster, writes the requested text, and refuses overwrite. Multi-cluster
+files, append, update, and shell-level redirection are not implemented yet.
+
+Duplicate create/rename targets report `exists` instead of the lower-level
+`format` status. Attempts to remove non-empty directories report `notempty`.
 
 ## Current Limitations
 
@@ -412,4 +454,6 @@ implemented yet.
 - The BDOS call gate exposes only a small subset of OS services; richer app services are intentionally routed through `app_common.h` to the RAM OS vector table.
 - No banked memory ABI exists yet.
 - The additional SRAM beyond the CPU-visible 64 KiB is not yet managed by the OS.
+- The 6502 `SYS.BIN` load/entry/stack model is not yet robust for continued
+  resident growth.
 - Console routing is not abstracted; current console input/output is effectively platform UART-backed, with VERA available through boot services/app calls rather than as a selectable console backend.

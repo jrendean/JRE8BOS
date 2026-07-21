@@ -11,13 +11,13 @@
 
 #if defined(_Z80)
 #ifndef BOOT_SYSTEM_LOAD_ADDR
-#define BOOT_SYSTEM_LOAD_ADDR 0x9000
+#define BOOT_SYSTEM_LOAD_ADDR 0x8800
 #endif
 #define MEDIA_DEFAULT_LOAD_ADDR BOOT_SYSTEM_LOAD_ADDR
 #define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
 #elif defined(_6502)
 #ifndef BOOT_SYSTEM_LOAD_ADDR
-#define BOOT_SYSTEM_LOAD_ADDR 0x0A00
+#define BOOT_SYSTEM_LOAD_ADDR 0x0910
 #endif
 #define MEDIA_DEFAULT_LOAD_ADDR BOOT_SYSTEM_LOAD_ADDR
 #define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
@@ -122,6 +122,10 @@ static const char* fat_status_text(fat_status_t status) {
             return "read";
         case FAT_ERR_DENIED:
             return "denied";
+        case FAT_ERR_EXISTS:
+            return "exists";
+        case FAT_ERR_NOTEMPTY:
+            return "notempty";
     }
 
     return "unknown";

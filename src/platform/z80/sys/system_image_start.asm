@@ -3,7 +3,7 @@ EXTERN _system_main
 EXTERN __BSS_head
 EXTERN __BSS_UNINITIALIZED_head
 
-STACK_TOP:       EQU 0x8FFF
+STACK_TOP:       EQU 0x87FF
 
 SECTION code_crt_init
 

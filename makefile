@@ -10,9 +10,9 @@ SDDIR = $(OUTDIR)/sd
 SD6502 = $(SDDIR)/6502
 SDZ80 = $(SDDIR)/z80
 BOOT_SERVICES_ADDR_Z80 ?= 0x7E00
-SYS_LOAD_ADDR_6502 ?= 0x0A00
-SYS_LOAD_ADDR_Z80 ?= 0x9000
-SYS_LOAD_ORG_Z80 ?= 36864
+SYS_LOAD_ADDR_6502 ?= 0x0910
+SYS_LOAD_ADDR_Z80 ?= 0x8800
+SYS_LOAD_ORG_Z80 ?= 34816
 MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0x8003
 TRANSIENT_LOAD_ORG_Z80 ?= 8192
 
@@ -21,8 +21,9 @@ TRACE_DEFS_Z80 ?= -DJRE_TRACE
 TRACE_DEFS_SYS_6502 ?=
 TRACE_DEFS_SYS_Z80 ?=
 
-APP_NAMES = hello led lcd vera debug sd bank cat type load label ls hexdump touch del ren
+APP_NAMES = help hello led lcd vera debug sd bank cat type load label pwd dir ls hexdump touch del ren echo mkdir rmdir
 
+APP_COM_help = HELP.COM
 APP_COM_hello = HELLO.COM
 APP_COM_led = LED.COM
 APP_COM_lcd = LCD.COM
@@ -34,12 +35,18 @@ APP_COM_cat = CAT.COM
 APP_COM_type = TYPE.COM
 APP_COM_load = LOAD.COM
 APP_COM_label = LABEL.COM
+APP_COM_pwd = PWD.COM
+APP_COM_dir = DIR.COM
 APP_COM_ls = LS.COM
 APP_COM_hexdump = HEXDUMP.COM
 APP_COM_touch = TOUCH.COM
 APP_COM_del = DEL.COM
 APP_COM_ren = REN.COM
+APP_COM_echo = ECHO.COM
+APP_COM_mkdir = MKDIR.COM
+APP_COM_rmdir = RMDIR.COM
 
+APP_SRCS_help = src/apps/help.c
 APP_SRCS_hello = src/apps/hello.c
 APP_SRCS_led =  src/apps/led.c
 APP_SRCS_lcd =  src/apps/lcd.c
@@ -51,11 +58,16 @@ APP_SRCS_cat = src/apps/cat.c src/apps/app_status.c
 APP_SRCS_type = src/apps/type.c src/apps/app_status.c
 APP_SRCS_load = src/apps/load.c src/apps/app_status.c
 APP_SRCS_label = src/apps/label.c src/apps/app_status.c
+APP_SRCS_pwd = src/apps/pwd.c
+APP_SRCS_dir = src/apps/dir.c src/apps/app_status.c
 APP_SRCS_ls = src/apps/ls.c src/apps/app_status.c
 APP_SRCS_hexdump = src/apps/hexdump.c src/apps/app_status.c
 APP_SRCS_touch = src/apps/touch.c src/apps/app_status.c
 APP_SRCS_del = src/apps/del.c src/apps/app_status.c
 APP_SRCS_ren = src/apps/ren.c src/apps/app_status.c
+APP_SRCS_echo = src/apps/echo.c src/apps/app_status.c
+APP_SRCS_mkdir = src/apps/mkdir.c src/apps/app_status.c
+APP_SRCS_rmdir = src/apps/rmdir.c src/apps/app_status.c
 
 APP_COMS = $(foreach app,$(APP_NAMES),$(APP_COM_$(app)))
 

@@ -9,7 +9,6 @@
 
 #define INPUT_BUFFER 96
 #define MAX_COMMAND_ARGS 20
-#define SHELL_DIR_COLUMNS 3
 
 #if defined(_Z80)
 #define TRANSIENT_LOAD_ADDR 0x2000
@@ -37,33 +36,39 @@ typedef void (*command_handler_t)(int argc, char* argv[]);
 typedef struct {
     const char* name;
     command_handler_t handler;
-    const char* help;
 } command_entry_t;
 
-static void command_help(int argc, char* argv[]);
 static void command_cd(int argc, char* argv[]);
-static void command_pwd(int argc, char* argv[]);
-static void command_dir(int argc, char* argv[]);
 static void command_run(int argc, char* argv[]);
 static void command_console(int argc, char* argv[]);
 static void command_status(int argc, char* argv[]);
 
+static void command_console_usage(void) {
+    console_puts("con out s|v|b\n");
+}
+
 static const command_entry_t command_table[] = {
-    { "help", command_help, "help" },
-    { "console", command_console, "console out s|v|b" },
-    { "cd", command_cd, "cd [dir]" },
-    { "pwd", command_pwd, "pwd" },
-    { "dir", command_dir, "dir [A:][DIR|PATTERN]" },
-    { "run", command_run, "run [addr]" },
-    { "status", command_status, "status" },
+    { "console", command_console },
+    { "cd", command_cd },
+    { "run", command_run },
+    { "status", command_status },
 };
 
 #define COMMAND_COUNT (sizeof(command_table) / sizeof(command_table[0]))
 
 static unsigned int loaded_entry_address;
-static unsigned int loaded_byte_count;
 static unsigned char has_loaded_entry;
+
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
+
 static fat_dirent_t media_file_entry;
+
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
+#endif
+
 static unsigned char shell_last_status;
 
 extern unsigned char os_transient_return_code;
@@ -82,6 +87,10 @@ static const char* fat_status_text(fat_status_t status) {
             return "read";
         case FAT_ERR_DENIED:
             return "denied";
+        case FAT_ERR_EXISTS:
+            return "exists";
+        case FAT_ERR_NOTEMPTY:
+            return "notempty";
     }
 
     return "unknown";
@@ -126,86 +135,6 @@ static unsigned char shell_uses_supported_drive(const char* path) {
     return (unsigned char)(path[1] != ':' || sys_ascii_upper_char(path[0]) == 'A');
 }
 
-static unsigned char shell_path_has_separator(const char* path) {
-    while (*path != '\0') {
-        if (*path == '/' || *path == '\\') {
-            return 1;
-        }
-        path++;
-    }
-
-    return 0;
-}
-
-static unsigned char shell_split_dir_pattern(const char* arg,
-                                             char* dirname,
-                                             unsigned int dirname_max,
-                                             char* pattern,
-                                             unsigned int pattern_max) {
-    const char* path;
-    const char* scan;
-    const char* last_sep = 0;
-    unsigned int len = 0;
-
-    if (dirname_max == 0 || pattern_max == 0) {
-        return 0;
-    }
-
-    dirname[0] = '\0';
-    sys_strcopy(pattern, "*", pattern_max);
-    if (arg == 0 || arg[0] == '\0') {
-        return 1;
-    }
-    if (!shell_uses_supported_drive(arg)) {
-        return 0;
-    }
-
-    path = shell_strip_current_drive(arg);
-    scan = path;
-    while (*scan != '\0') {
-        if (*scan == '/' || *scan == '\\') {
-            last_sep = scan;
-        }
-        scan++;
-    }
-
-    if (last_sep == 0) {
-        if (!sys_has_wildcard(path)) {
-            if (sys_strlen(path) >= dirname_max) {
-                return 0;
-            }
-            sys_strcopy(dirname, path, dirname_max);
-            return 1;
-        }
-        if (sys_strlen(path) >= pattern_max) {
-            return 0;
-        }
-        sys_strcopy(pattern, path, pattern_max);
-        return 1;
-    }
-
-    if (last_sep == path) {
-        if (dirname_max < 2) {
-            return 0;
-        }
-        dirname[0] = *last_sep;
-        dirname[1] = '\0';
-    } else while (path < last_sep) {
-        if (len >= dirname_max - 1) {
-            dirname[0] = '\0';
-            return 0;
-        }
-        dirname[len++] = *path++;
-        dirname[len] = '\0';
-    }
-    if (sys_strlen(last_sep + 1) >= pattern_max) {
-        return 0;
-    }
-    sys_strcopy(pattern, last_sep + 1, pattern_max);
-
-    return (unsigned char)(pattern[0] != '\0');
-}
-
 static unsigned char transient_cache_matches(const char* filename) {
     transient_cache_t* cache = transient_cache;
     unsigned int i = 0;
@@ -237,7 +166,6 @@ static void transient_run_cached(const char* command_line) {
 
     transient_set_command_line(command_line);
     loaded_entry_address = TRANSIENT_LOAD_ADDR;
-    loaded_byte_count = cache->file_size;
     has_loaded_entry = 1;
     os_transient_return_code = 0;
     trace_puts("Running cached $");
@@ -254,12 +182,6 @@ static void transient_update_cache(const char* filename, unsigned int file_size)
     cache->filename[sizeof(cache->filename) - 1] = '\0';
     cache->file_size = file_size;
     cache->valid = 1;
-}
-
-static void transient_invalidate_cache(void) {
-    transient_cache_t* cache = transient_cache;
-
-    cache->valid = 0;
 }
 
 static unsigned char build_transient_filename(const char* command, char* filename, unsigned int max_len) {
@@ -338,7 +260,6 @@ static unsigned char try_transient_command(const char* command_line, const char*
     }
 
     loaded_entry_address = TRANSIENT_LOAD_ADDR;
-    loaded_byte_count = bytes_read;
     has_loaded_entry = 1;
     transient_set_command_line(command_line);
     transient_update_cache(filename, bytes_read);
@@ -352,24 +273,6 @@ static unsigned char try_transient_command(const char* command_line, const char*
     return 1;
 }
 
-unsigned char commands_boot_system(void) {
-    return 0;
-}
-
-static void command_help(int argc, char* argv[]) {
-    unsigned int i;
-
-    (void)argc;
-    (void)argv;
-
-    for (i = 0; i < COMMAND_COUNT; i++) {
-        console_puts(command_table[i].help);
-        console_putc('\n');
-    }
-
-    console_puts("external: led lcd vera debug sd bank cat type load label ls hexdump touch del ren\n");
-}
-
 static void command_console(int argc, char* argv[]) {
     unsigned char output;
 
@@ -381,13 +284,13 @@ static void command_console(int argc, char* argv[]) {
         } else if (argv[2][0] == 'b') {
             output = CONSOLE_OUTPUT_BOTH;
         } else {
-            console_puts("Usage: console out <s|v|b>\n");
+            command_console_usage();
             shell_last_status = 1;
             return;
         }
 
         if (!console_set_output(output)) {
-            console_puts("ERR: console\n");
+            console_puts("CON: out\n");
             shell_last_status = 1;
             return;
         }
@@ -396,7 +299,7 @@ static void command_console(int argc, char* argv[]) {
         return;
     }
 
-    console_puts("Usage: console out <s|v|b>\n");
+    command_console_usage();
     shell_last_status = 1;
 }
 
@@ -404,7 +307,7 @@ static void command_status(int argc, char* argv[]) {
     (void)argv;
 
     if (argc != 1) {
-        console_puts("Usage: status\n");
+        console_puts("status\n");
         shell_last_status = 1;
         return;
     }
@@ -430,7 +333,7 @@ static void command_cd(int argc, char* argv[]) {
     fat_status_t status;
 
     if (argc > 2) {
-        console_puts("Usage: cd [dir]\n");
+        console_puts("cd [dir]\n");
         shell_last_status = 1;
         return;
     }
@@ -440,7 +343,7 @@ static void command_cd(int argc, char* argv[]) {
     }
 
     if (!shell_uses_supported_drive(argv[1])) {
-        console_puts("CD: bad drive\n");
+        console_puts("CD: drive\n");
         shell_last_status = 1;
         return;
     }
@@ -455,158 +358,24 @@ static void command_cd(int argc, char* argv[]) {
     shell_print_cwd();
 }
 
-static void command_pwd(int argc, char* argv[]) {
-    (void)argv;
-
-    if (argc != 1) {
-        console_puts("Usage: pwd\n");
-        shell_last_status = 1;
-        return;
-    }
-
-    shell_print_cwd();
-}
-
-static void shell_print_dir_name(const char* filename) {
-    unsigned int i = 0;
-    unsigned int name_chars = 0;
-    unsigned int ext_chars = 0;
-    unsigned char in_ext = 0;
-    char c;
-
-    while (name_chars < 8) {
-        c = filename[i];
-        if (c == '\0' || c == '.') {
-            break;
-        }
-        console_putc(c);
-        i++;
-        name_chars++;
-    }
-
-    while (name_chars < 8) {
-        console_putc(' ');
-        name_chars++;
-    }
-
-    if (filename[i] == '.') {
-        i++;
-        in_ext = 1;
-    }
-
-    while (ext_chars < 3) {
-        c = in_ext ? filename[i] : '\0';
-        if (c == '\0') {
-            console_putc(' ');
-        } else {
-            console_putc(c);
-            i++;
-        }
-        ext_chars++;
-    }
-}
-
-static void shell_print_file_attrs(unsigned char attributes) {
-    console_putc((attributes & FAT_ATTR_READ_ONLY) ? 'R' : '-');
-    console_putc((attributes & FAT_ATTR_HIDDEN) ? 'H' : '-');
-    console_putc((attributes & FAT_ATTR_SYSTEM) ? 'S' : '-');
-    console_putc((attributes & FAT_ATTR_DIRECTORY) ? 'D' : '-');
-    console_putc((attributes & FAT_ATTR_ARCHIVE) ? 'A' : '-');
-}
-
-static void command_dir(int argc, char* argv[]) {
-    fat_status_t status;
-    unsigned int printed = 0;
-    unsigned char found;
-    os_file_info_t info;
-    char dirname[OS_PATH_MAX];
-    char pattern[FAT_MAX_FILENAME];
-    const char* arg = "";
-
-    if (argc > 2) {
-        console_puts("Usage: dir [A:][DIR|PATTERN]\n");
-        shell_last_status = 1;
-        return;
-    }
-    if (argc == 2) {
-        arg = argv[1];
-    }
-    if (!shell_split_dir_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
-        console_puts("DIR: bad path\n");
-        shell_last_status = 1;
-        return;
-    }
-
-    transient_invalidate_cache();
-    status = os->dir_open(dirname);
-    if (status == FAT_ERR_NOTFOUND && argc == 2) {
-        const char* path = shell_strip_current_drive(arg);
-        if (!sys_has_wildcard(path) && !shell_path_has_separator(path)) {
-            if (sys_strlen(path) < sizeof(pattern)) {
-                sys_strcopy(pattern, path, sizeof(pattern));
-                dirname[0] = '\0';
-                status = os->dir_open(dirname);
-            }
-        }
-    }
-    if (status != FAT_OK) {
-        shell_print_fat_error("DIR", dirname, status);
-        shell_last_status = 1;
-        return;
-    }
-
-    console_puts("A: ");
-    while (1) {
-        status = os->dir_read(&info, &found);
-        if (status != FAT_OK) {
-            console_putc('\n');
-            os->dir_close();
-            shell_print_fat_error("DIR", dirname, status);
-            shell_last_status = 1;
-            return;
-        }
-        if (!found) {
-            break;
-        }
-        if (!sys_wildcard_match(pattern, info.filename)) {
-            continue;
-        }
-
-        shell_print_dir_name(info.filename);
-        console_putc(' ');
-        shell_print_file_attrs(info.attributes);
-        printed++;
-        if ((printed % SHELL_DIR_COLUMNS) == 0) {
-            console_puts("\nA: ");
-        } else {
-            console_puts(" : ");
-        }
-    }
-
-    if (printed == 0 || (printed % SHELL_DIR_COLUMNS) != 0) {
-        console_putc('\n');
-    }
-    os->dir_close();
-}
-
 static void command_run(int argc, char* argv[]) {
     unsigned int address;
 
     if (argc > 2) {
-        console_puts("Usage: run [addr]\n");
+        console_puts("run [addr]\n");
         shell_last_status = 1;
         return;
     }
 
     if (argc == 2) {
         if (!sys_parse_address_arg(argv[1], &address)) {
-            console_puts("ERR: bad address\n");
+            console_puts("RUN: addr\n");
             shell_last_status = 1;
             return;
         }
     } else {
         if (!has_loaded_entry) {
-            console_puts("ERR: no loaded program\n");
+            console_puts("RUN: empty\n");
             shell_last_status = 1;
             return;
         }
@@ -651,7 +420,7 @@ void commands_execute(const char* cmd) {
         return;
     }
 
-    console_puts("Unknown command: ");
+    console_puts("Unknown: ");
     console_puts(argv[0]);
     console_putc('\n');
     shell_last_status = 1;

@@ -1,4 +1,4 @@
-org 0x9000
+org 0x8800
 
 section code_crt_init
 section code_crt_init_exit

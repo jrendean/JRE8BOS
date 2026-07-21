@@ -5,7 +5,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x000C
+#define OS_ABI_VERSION 0x000E
 
 #define OS_PATH_MAX 32
 
@@ -57,7 +57,6 @@ typedef struct {
     fat_status_t (*fat_find_file)(const char* filename, fat_dirent_t* entry);
     fat_status_t (*fat_find_file_in_dir)(const char* dirname, const char* filename, fat_dirent_t* entry);
     fat_status_t (*fat_read_file_bytes)(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
-    fat_status_t (*fat_list_files)(fat_dirent_t* entries, unsigned int max_entries, unsigned int* count);
     fat_status_t (*fat_get_volume_label)(char* label, unsigned int max_len);
     fat_status_t (*file_open_read)(const char* filename);
     fat_status_t (*file_read)(unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
@@ -99,6 +98,9 @@ typedef struct {
     fat_status_t (*file_create_zero)(const char* filename);
     fat_status_t (*file_delete_zero)(const char* filename);
     fat_status_t (*file_rename)(const char* old_path, const char* new_filename);
+    fat_status_t (*file_write_new)(const char* filename, const unsigned char* data, unsigned int length);
+    fat_status_t (*dir_create)(const char* dirname);
+    fat_status_t (*dir_remove)(const char* dirname);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)
@@ -109,6 +111,9 @@ fat_status_t os_find_path(const char* path, fat_dirent_t* entry);
 fat_status_t os_create_file_zero(const char* path);
 fat_status_t os_delete_file_zero(const char* path);
 fat_status_t os_rename_file(const char* old_path, const char* new_filename);
+fat_status_t os_write_file_new(const char* path, const unsigned char* data, unsigned int length);
+fat_status_t os_mkdir(const char* path);
+fat_status_t os_rmdir(const char* path);
 fat_status_t os_chdir(const char* path);
 void os_getcwd(char* buffer, unsigned int max_len);
 

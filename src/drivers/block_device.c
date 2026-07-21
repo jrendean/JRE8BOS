@@ -4,8 +4,16 @@
 #include "platform.h"
 #include "driver_vera_sd.h"
 
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
+
 static block_device_backend_t block_device_backend;
 static vera_sd_driver_t block_device_vera_driver;
+
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
+#endif
 
 static void block_device_vera_write_reg(void* context, unsigned char reg, unsigned char value) {
     (void)context;

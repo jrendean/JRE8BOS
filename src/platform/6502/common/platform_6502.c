@@ -53,8 +53,16 @@
 #define ACIA_STATUS_TX_EMPTY         0x10
 #define ACIA_STATUS_RX_FULL          0x08
 
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
+
 static unsigned char via2_porta_shadow;
 static unsigned char via1_portb_shadow;
+
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
+#endif
 
 static unsigned char acia6551_read_hw(void* context, unsigned char reg) {
     unsigned int base_address = *((unsigned int*)context);
@@ -68,8 +76,16 @@ static void acia6551_write_hw(void* context, unsigned char reg, unsigned char va
     MMIO8(base_address + reg) = value;
 }
 
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
+
 static unsigned int acia6551_base_address;
 static acia6551_driver_t terminal_driver;
+
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
+#endif
 
 #if !defined(JRE8BOS_ROM)
 static void via2_porta_commit(void) {
@@ -149,7 +165,15 @@ static void hd44780_delay_long_hw(void* context) {
     }
 }
 
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
+
 static hd44780_driver_t lcd_driver;
+
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
+#endif
 #endif
 
 static void vera_write_register_hw(void* context, unsigned char reg, unsigned char value) {
@@ -164,8 +188,16 @@ static unsigned char vera_read_register_hw(void* context, unsigned char reg) {
     return MMIO8(base_address + reg);
 }
 
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
+
 static unsigned int vera_base_address;
 static vera_text_driver_t vera_driver;
+
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
+#endif
 
 #if !defined(JRE8BOS_ROM)
 static void led_bank_apply_hw(unsigned char state) {
@@ -181,7 +213,15 @@ static unsigned char led_bank_read_hw(void) {
 
 static const unsigned char led_masks[] = { PIN_LED };
 
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
+
 static led_bank_driver_t led_driver;
+
+#if defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
+#endif
 #endif
 
 static void platform_configure_drivers(void) {

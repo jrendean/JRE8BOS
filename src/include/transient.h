@@ -9,9 +9,18 @@
 #elif defined(_6502)
 #define TRANSIENT_CMDLINE_ADDR 0x8080
 #define TRANSIENT_CACHE_ADDR 0x80E0
+#define TRANSIENT_LOAD_ADDR 0x2000
+#define TRANSIENT_MAX_SIZE 0x5000
 #else
 #define TRANSIENT_CMDLINE_ADDR 0xA000
 #define TRANSIENT_CACHE_ADDR 0xA060
+#define TRANSIENT_LOAD_ADDR 0x8000
+#define TRANSIENT_MAX_SIZE 0x1000
+#endif
+
+#if defined(_Z80)
+#define TRANSIENT_LOAD_ADDR 0x2000
+#define TRANSIENT_MAX_SIZE 0x1800
 #endif
 
 #define transient_command_line ((char*)TRANSIENT_CMDLINE_ADDR)

@@ -4,14 +4,14 @@
 #include "platform.h"
 #include "driver_vera_sd.h"
 
-#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#if defined(_6502) && (defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0))
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
 static block_device_backend_t block_device_backend;
 static vera_sd_driver_t block_device_vera_driver;
 
-#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#if defined(_6502) && (defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0))
 #pragma bss-name(pop)
 #endif
 
@@ -44,15 +44,40 @@ static block_device_status_t block_device_status_from_sd(sd_spi_status_t status)
 
 unsigned char block_device_set_backend(block_device_backend_t backend) {
     if (backend == BLOCK_DEVICE_BACKEND_VERA_SD) {
+#if defined(JRE8BOS_STAGE0)
+        block_device_vera_driver.context = 0;
+        block_device_vera_driver.write_reg = block_device_vera_write_reg;
+        block_device_vera_driver.read_reg = block_device_vera_read_reg;
+        block_device_vera_driver.initialized = 0;
+        block_device_vera_driver.high_capacity = 0;
+        block_device_vera_driver.last_status = SD_SPI_OK;
+        block_device_vera_driver.last_cmd = 0xFF;
+        block_device_vera_driver.last_r1 = 0xFF;
+        block_device_vera_driver.last_token = 0xFF;
+        block_device_vera_driver.ctrl_shadow = 0;
+#else
         vera_sd_driver_init(&block_device_vera_driver,
                     0,
                     block_device_vera_write_reg,
                     block_device_vera_read_reg);
+#endif
         block_device_backend = backend;
         return 1;
     }
 
     (void)backend;
+    return 0;
+}
+
+void block_device_assume_ready(unsigned char high_capacity) {
+    block_device_vera_driver.initialized = 1;
+    block_device_vera_driver.high_capacity = (unsigned char)(high_capacity != 0);
+}
+
+unsigned char block_device_is_high_capacity(void) {
+    if (block_device_backend == BLOCK_DEVICE_BACKEND_VERA_SD) {
+        return block_device_vera_driver.high_capacity;
+    }
     return 0;
 }
 

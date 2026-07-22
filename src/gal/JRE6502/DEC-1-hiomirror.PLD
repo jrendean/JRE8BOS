@@ -1,0 +1,100 @@
+Name            Memory Map Decoder High Mirror Candidate;
+Partno          DEC-1-HIMIRROR;
+Revision        01;
+Date            07/21/26;
+Designer        JRE8BOS;
+Company         ;
+Location        USA;
+Assembly        None;
+Device          p22v10;
+
+/*********************************************************************************/
+/*                                                                               */
+/*  Candidate JRE8BOS 6502 mirrored high-I/O decoder. This is a pin-pressure    */
+/*  experiment, not the active hardware map. It ignores A11-A8 for I/O decode   */
+/*  and mirrors I/O slots through $F000-$FFFF while leaving the vector slot as  */
+/*  ROM/RAM. Do not flash without matching software/linker changes.             */
+/*                                                                               */
+/*********************************************************************************/
+
+/* Pin Map
+       --------
+PHI2  |1     24| Vcc
+RW    |2     23| /OE
+A15   |3     22| /WE
+A14   |4     21| /RAM
+A13   |5     20| /ROM
+A12   |6     19| ROM_DISABLED
+free  |7     18| /CS2
+free  |8     17| /CS3
+free  |9     16| /CS4
+free  |10    15| /RESET
+A7    |11    14| A5
+Gnd   |12    13| A6
+       --------
+*/
+
+Pin 1  = PHI2;
+Pin 2  = RW;
+Pin 3  = A15;
+Pin 4  = A14;
+Pin 5  = A13;
+Pin 6  = A12;
+Pin 11 = A7;
+Pin 13 = A6;
+Pin 14 = A5;
+Pin 15 = RESET_N;
+
+Pin 23 = OE;           /* to RAM and ROM chips */
+Pin 22 = WE;           /* to RAM and ROM chips */
+Pin 21 = RAM;          /* to RAM /CS pin */
+Pin 20 = ROM;          /* to ROM /CS pin */
+Pin 19 = ROM_DISABLED; /* high after mirrored control write, cleared by RESET_N */
+Pin 18 = CS2;          /* VIA2 at $Fx20-$Fx3F */
+Pin 17 = CS3;          /* ACIA at $Fx40-$Fx5F */
+Pin 16 = CS4;          /* VERA at $Fx60-$Fx7F */
+
+/*
+ * Candidate mirrored high-I/O map:
+ *
+ * Reset / boot:
+ *   $0000-$7FFF  RAM
+ *   $8000-$EFFF  ROM
+ *   $F000-$FFFF  mostly ROM with mirrored I/O holes in slots 0-3
+ *
+ * After ROM_DISABLED:
+ *   $0000-$EFFF  RAM
+ *   $F000-$FFFF  mostly RAM with mirrored I/O holes in slots 0-3
+ *
+ * Mirrored I/O/control inside every page from $F000 through $FFFF:
+ *   $Fx00-$Fx1F  control; write disables/reclaims ROM
+ *   $Fx20-$Fx3F  VIA2
+ *   $Fx40-$Fx5F  ACIA
+ *   $Fx60-$Fx7F  VERA
+ *   $Fx80-$FxFF  ROM/RAM, not I/O; this keeps $FFFx vectors valid
+ *
+ * A11-A8 are intentionally not decoded for I/O. Pins 7-10 are free inputs in
+ * this candidate, but this does not create additional output macrocells.
+ */
+
+TOP4K = A15 & A14 & A13 & A12;
+IO_SLOT = TOP4K & !A7;
+
+ROM_SWAP_SEL = PHI2 & !RW & !ROM_DISABLED & TOP4K & !A7 & !A6 & !A5;
+ROM_DISABLED = RESET_N & (ROM_DISABLED # ROM_SWAP_SEL);
+
+VIA2_SEL = TOP4K & !A7 & !A6 &  A5; /* $Fx20-$Fx3F */
+ACIA_SEL = TOP4K & !A7 &  A6 & !A5; /* $Fx40-$Fx5F */
+VERA_SEL = TOP4K & !A7 &  A6 &  A5; /* $Fx60-$Fx7F */
+
+!RAM = !A15
+     # ROM_DISABLED & A15 & !IO_SLOT;
+
+!ROM = A15 & !ROM_DISABLED & !IO_SLOT;
+
+!WE = PHI2 & !RW;
+!OE = PHI2 &  RW;
+
+!CS2 = VIA2_SEL;
+!CS3 = ACIA_SEL;
+!CS4 = VERA_SEL;

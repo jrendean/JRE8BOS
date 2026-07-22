@@ -1,7 +1,6 @@
 #include "os.h"
 #include "commands.h"
 #include "console.h"
-#include "block_device.h"
 #include "fat_read.h"
 #include "platform.h"
 #include "sys_util.h"
@@ -12,7 +11,6 @@ unsigned char os_transient_return_code;
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
-static unsigned char os_lcd_initialized;
 static fat_dirent_t os_open_file;
 static unsigned int os_open_file_offset;
 static unsigned char os_open_file_valid;
@@ -137,49 +135,6 @@ static void os_exec_command(const char* command_line) {
 
 static char os_console_getc(void) {
     return platform_console_getc();
-}
-
-static void os_dump_registers(void) {
-    dump_registers();
-}
-
-static void os_lcd_ensure_initialized(void) {
-    if (!os_lcd_initialized) {
-        lcd_init();
-        os_lcd_initialized = 1;
-    }
-}
-
-static void os_lcd_clear(void) {
-    os_lcd_ensure_initialized();
-    lcd_clear();
-}
-
-static void os_lcd_putc(char c) {
-    os_lcd_ensure_initialized();
-    lcd_putc(c);
-}
-
-static void os_lcd_puts(const char* s) {
-    os_lcd_ensure_initialized();
-    lcd_printstring(s);
-}
-
-static void os_lcd_goto(unsigned char x, unsigned char y) {
-    os_lcd_ensure_initialized();
-    lcd_goto(x, y);
-}
-
-static block_device_status_t os_block_read(unsigned int lba, unsigned char* buffer) {
-    return block_device_read(lba, buffer);
-}
-
-static unsigned char os_block_is_ready(void) {
-    return block_device_is_ready();
-}
-
-static block_device_backend_t os_block_get_backend(void) {
-    return block_device_get_backend();
 }
 
 static fat_status_t os_fat_get_volume_label(char* label, unsigned int max_len) {
@@ -425,7 +380,6 @@ static void os_install_call_gate(void) {
 void os_init(void) {
     transient_cache_t* cache = transient_cache;
 
-    os_lcd_initialized = 0;
     os->abi_version = OS_ABI_VERSION;
     os->command_line = transient_command_line;
     os->exec = os_exec_command;
@@ -437,12 +391,6 @@ void os_init(void) {
     os->console_put_hex16 = console_put_hex16;
     os->console_put_dec16 = console_put_dec16;
     os->console_put_dec32 = console_put_dec32;
-    os->dump_registers = os_dump_registers;
-    os->block_set_backend = block_device_set_backend;
-    os->block_init = block_device_init;
-    os->block_read = os_block_read;
-    os->block_is_ready = os_block_is_ready;
-    os->block_get_backend = os_block_get_backend;
     os->fat_find_file = fat_find_file;
     os->fat_find_file_in_dir = fat_find_file_in_dir;
     os->fat_read_file_bytes = fat_read_file_bytes;
@@ -468,16 +416,9 @@ void os_init(void) {
     os->parse_number_arg = sys_parse_number_arg;
     os->parse_number_u8_arg = sys_parse_number_u8_arg;
     os->get_args = os_get_args;
-    os->dump_memory_bytes = sys_dump_memory_bytes;
-    os->lcd_clear = os_lcd_clear;
-    os->lcd_putc = os_lcd_putc;
-    os->lcd_puts = os_lcd_puts;
-    os->lcd_goto = os_lcd_goto;
     os->vera_clear = vera_clear;
     os->vera_putc = vera_putc;
     os->vera_goto = vera_goto;
-    os->led_count = platform_led_count;
-    os->led_set = platform_led_set;
     os->chdir = os_chdir;
     os->getcwd = os_getcwd;
     os->has_wildcard = sys_has_wildcard;

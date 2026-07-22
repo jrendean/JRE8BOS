@@ -1,0 +1,111 @@
+param(
+    [ValidateSet("6502", "z80", "all")]
+    [string]$Platform = "all",
+    [string]$OutDir = "output",
+    [string]$SysLoad6502 = "0x0910",
+    [string]$ResidentLoad6502 = "0x8100",
+    [string]$SysOrgZ80 = "34816",
+    [string]$AppComs = ""
+)
+
+$ErrorActionPreference = "Stop"
+
+function Convert-Number($value) {
+    if ($value -match '^0x') {
+        return [Convert]::ToInt32($value.Substring(2), 16)
+    }
+    if ($value -match '^\$') {
+        return [Convert]::ToInt32($value.Substring(1), 16)
+    }
+    return [Convert]::ToInt32($value, 10)
+}
+
+function File-Length($path) {
+    if (Test-Path -LiteralPath $path) {
+        return (Get-Item -LiteralPath $path).Length
+    }
+    return $null
+}
+
+function Report-File($label, $path) {
+    $length = File-Length $path
+    if ($null -eq $length) {
+        Write-Host ("  {0,-12} missing" -f $label)
+        return
+    }
+    Write-Host ("  {0,-12} {1,6} bytes" -f $label, $length)
+}
+
+function Report-ComFiles($dir) {
+    if (-not (Test-Path -LiteralPath $dir)) {
+        return
+    }
+    $expected = @($AppComs -split '\s+' | Where-Object { $_ })
+    if ($expected.Count -gt 0) {
+        foreach ($name in $expected) {
+            $path = Join-Path $dir $name
+            Report-File $name $path
+        }
+    } else {
+        $files = Get-ChildItem -LiteralPath $dir -Filter "*.COM" -File | Sort-Object Name
+        foreach ($file in $files) {
+            Write-Host ("  {0,-12} {1,6} bytes" -f $file.Name, $file.Length)
+        }
+    }
+}
+
+function Report-6502 {
+    $dir = Join-Path $OutDir "6502"
+    $sysLoad = Convert-Number $SysLoad6502
+    $residentLoad = Convert-Number $ResidentLoad6502
+    $sysLength = File-Length (Join-Path $dir "stage0.bin")
+    $residentLength = File-Length (Join-Path $dir "system.bin")
+    Write-Host "6502 size report"
+    Report-File "ROM" (Join-Path $dir "jre8bos.bin")
+    Report-File "STAGE0.BIN" (Join-Path $dir "stage0.bin")
+    if ($null -ne $sysLength) {
+        $sysEnd = $sysLoad + $sysLength - 1
+        $lowLimit = 0x7000
+        $remaining = $lowLimit - $sysLoad - $sysLength
+        Write-Host ("  stage range  `${0:X4}-`${1:X4}" -f $sysLoad, $sysEnd)
+        Write-Host ("  before list  {0,6} bytes" -f $remaining)
+    }
+    Report-File "SYSTEM.BIN" (Join-Path $dir "system.bin")
+    if ($null -ne $residentLength) {
+        $residentEnd = $residentLoad + $residentLength - 1
+        $residentLimit = 0xFE00
+        $remaining = $residentLimit - $residentLoad - $residentLength
+        Write-Host ("  system range `${0:X4}-`${1:X4}" -f $residentLoad, $residentEnd)
+        Write-Host ("  before BSS   {0,6} bytes" -f $remaining)
+    }
+    Report-ComFiles $dir
+}
+
+function Report-Z80 {
+    $dir = Join-Path $OutDir "z80"
+    $sysOrg = Convert-Number $SysOrgZ80
+    $sysLength = File-Length (Join-Path $dir "sys.bin")
+    Write-Host "Z80 size report"
+    Report-File "ROM" (Join-Path $dir "jre8bos.rom")
+    Report-File "SYS.BIN" (Join-Path $dir "sys.bin")
+    if ($null -ne $sysLength) {
+        $sysEnd = $sysOrg + $sysLength - 1
+        $bssStart = 0xF800
+        $remaining = $bssStart - $sysOrg - $sysLength
+        Write-Host ("  SYS range    `${0:X4}-`${1:X4}" -f $sysOrg, $sysEnd)
+        Write-Host ("  before BSS   {0,6} bytes" -f $remaining)
+    }
+    Report-ComFiles $dir
+}
+
+if ($Platform -eq "6502" -or $Platform -eq "all") {
+    Report-6502
+}
+
+if ($Platform -eq "all") {
+    Write-Host ""
+}
+
+if ($Platform -eq "z80" -or $Platform -eq "all") {
+    Report-Z80
+}

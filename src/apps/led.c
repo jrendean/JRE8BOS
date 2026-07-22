@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "platform.h"
 
 static int parse_led_arg(const char* s, unsigned char* led) {
     if (s[0] < '1' || s[0] > '9' || s[1] != '\0') {
@@ -31,11 +32,12 @@ void transient_main(void) {
         return;
     }
 
-    count = app_led_count();
+    platform_led_init();
+    count = platform_led_count();
 
     if (app_strcmp(argv[1], "all") == 0) {
         for (led = 1; led <= count; led++) {
-            app_led_set(led, on);
+            platform_led_set(led, on);
         }
         return;
     }
@@ -45,5 +47,5 @@ void transient_main(void) {
         return;
     }
 
-    app_led_set(led, on);
+    platform_led_set(led, on);
 }

@@ -10,16 +10,7 @@
 #define INPUT_BUFFER 96
 #define MAX_COMMAND_ARGS 20
 
-#if defined(_Z80)
-#define TRANSIENT_LOAD_ADDR 0x2000
-#define TRANSIENT_MAX_BYTES 0x1800
-#elif defined(_6502)
-#define TRANSIENT_LOAD_ADDR 0x8100
-#define TRANSIENT_MAX_BYTES 0x6F00
-#else
-#define TRANSIENT_LOAD_ADDR 0xA000
-#define TRANSIENT_MAX_BYTES 0x1000
-#endif
+#define TRANSIENT_MAX_BYTES TRANSIENT_MAX_SIZE
 
 #if defined(JRE_TRACE)
 #define trace_puts console_puts

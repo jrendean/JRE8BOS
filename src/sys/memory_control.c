@@ -31,7 +31,7 @@ static unsigned char memory_probe_low_ram(void) {
 #define memory_probe_low_ram() 1
 #endif
 
-#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#if defined(_6502) && (defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0))
 #ifndef MEMORY_HIGH_BSS_ADDR
 #define MEMORY_HIGH_BSS_ADDR 0xF000
 #endif

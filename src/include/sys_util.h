@@ -1,8 +1,12 @@
 #ifndef SYS_UTIL_H
 #define SYS_UTIL_H
 
-void sys_dump_memory_bytes(const unsigned char* data, unsigned int address, unsigned int length);
-
+/*
+ * Resident utility routines intentionally exported through the OS vector table.
+ * Do not blindly replace these with libc calls: on current toolchains memcpy and
+ * memset are linked separately, while strcmp/strlen/strchr/strncpy are not free
+ * and were larger on 6502 when aliased through the vector table.
+ */
 int sys_strcmp(const char* a, const char* b);
 char* sys_strchr(char* s, char c);
 unsigned int sys_strlen(const char* s);

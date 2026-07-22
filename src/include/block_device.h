@@ -20,5 +20,7 @@ block_device_status_t block_device_write(unsigned int lba, const unsigned char* 
 unsigned char block_device_is_ready(void);
 unsigned char block_device_set_backend(block_device_backend_t backend);
 block_device_backend_t block_device_get_backend(void);
+unsigned char block_device_is_high_capacity(void);
+void block_device_assume_ready(unsigned char high_capacity);
 
 #endif

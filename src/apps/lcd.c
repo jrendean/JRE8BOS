@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "platform.h"
 
 void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
@@ -22,7 +23,8 @@ void transient_main(void) {
             app_puts("Usage: lcd clear\n");
             return;
         }
-        app_lcd_clear();
+        lcd_init();
+        lcd_clear();
         return;
     }
 
@@ -32,11 +34,12 @@ void transient_main(void) {
             return;
         }
 
+        lcd_init();
         for (i = 2; i < argc; i++) {
             if (i > 2) {
-                app_lcd_putc(' ');
+                lcd_putc(' ');
             }
-            app_lcd_puts(argv[i]);
+            lcd_printstring(argv[i]);
         }
         return;
     }
@@ -59,7 +62,8 @@ void transient_main(void) {
             return;
         }
 
-        app_lcd_goto(x, y);
+        lcd_init();
+        lcd_goto(x, y);
         return;
     }
 

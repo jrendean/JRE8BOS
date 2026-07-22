@@ -1,6 +1,7 @@
 .import _system_main
 .import __BSS_RUN__, __BSS_SIZE__
 .import __RAM_START__, __RAM_SIZE__
+.import __STACK_TOP__
 .importzp c_sp, ptr1, ptr2
 
 .segment "STARTUP"
@@ -8,9 +9,9 @@
 _system_start:
         cld
 
-        lda     #<(__RAM_START__ + __RAM_SIZE__)
+        lda     #<__STACK_TOP__
         sta     c_sp
-        lda     #>(__RAM_START__ + __RAM_SIZE__)
+        lda     #>__STACK_TOP__
         sta     c_sp+1
 
         lda     #<__BSS_RUN__

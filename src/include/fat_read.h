@@ -67,6 +67,9 @@ fat_status_t fat_find_path(const char* path, fat_dirent_t* entry);
 fat_status_t fat_find_file_in_dir(const char* dirname, const char* filename, fat_dirent_t* entry);
 fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int* bytes_read);
 fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
+#if defined(JRE8BOS_ROM)
+fat_status_t fat_build_sector_list(fat_dirent_t* entry, unsigned int* sectors, unsigned int max_sectors, unsigned int* sector_count);
+#endif
 fat_status_t fat_get_volume_label(char* label, unsigned int max_len);
 fat_status_t fat_create_file_zero(const char* filename);
 fat_status_t fat_create_file_zero_path(const char* path);

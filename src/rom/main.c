@@ -25,6 +25,7 @@ int main(void) {
         console_puts("VERA none\n");
     }
 
+    (void)console_set_output(CONSOLE_OUTPUT_SERIAL);
     (void)commands_boot_system();
     console_run();
     return 0;

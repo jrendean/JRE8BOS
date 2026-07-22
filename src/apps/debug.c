@@ -250,7 +250,7 @@ void transient_main(void) {
             app_puts("Usage: debug reg\n");
             return;
         }
-        os->dump_registers();
+        app_platform_dump_registers();
         return;
     }
     if (app_strcmp(argv[1], "loadhex") == 0) {

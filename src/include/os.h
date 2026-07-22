@@ -1,11 +1,10 @@
 #ifndef OS_H
 #define OS_H
 
-#include "block_device.h"
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x000E
+#define OS_ABI_VERSION 0x000F
 
 #define OS_PATH_MAX 32
 
@@ -46,13 +45,6 @@ typedef struct {
     void (*console_put_hex16)(unsigned int value);
     void (*console_put_dec16)(unsigned int value);
     void (*console_put_dec32)(unsigned long value);
-    void (*dump_registers)(void);
-
-    unsigned char (*block_set_backend)(block_device_backend_t backend);
-    block_device_status_t (*block_init)(void);
-    block_device_status_t (*block_read)(unsigned int lba, unsigned char* buffer);
-    unsigned char (*block_is_ready)(void);
-    block_device_backend_t (*block_get_backend)(void);
 
     fat_status_t (*fat_find_file)(const char* filename, fat_dirent_t* entry);
     fat_status_t (*fat_find_file_in_dir)(const char* dirname, const char* filename, fat_dirent_t* entry);
@@ -80,17 +72,10 @@ typedef struct {
     int (*parse_number_arg)(const char* s, unsigned int* value);
     int (*parse_number_u8_arg)(const char* s, unsigned char* value);
     int (*get_args)(char* buffer, char* argv[], int max_args);
-    void (*dump_memory_bytes)(const unsigned char* data, unsigned int address, unsigned int length);
 
-    void (*lcd_clear)(void);
-    void (*lcd_putc)(char c);
-    void (*lcd_puts)(const char* s);
-    void (*lcd_goto)(unsigned char x, unsigned char y);
     void (*vera_clear)(void);
     void (*vera_putc)(char c);
     void (*vera_goto)(unsigned char x, unsigned char y);
-    unsigned char (*led_count)(void);
-    void (*led_set)(unsigned char led, unsigned char on);
     fat_status_t (*chdir)(const char* path);
     void (*getcwd)(char* buffer, unsigned int max_len);
     unsigned char (*has_wildcard)(const char* s);

@@ -1,0 +1,219 @@
+# JRE8BOS Memory Layout
+
+This document describes the current runtime memory layout by platform. It is the
+place to check before moving linker origins, stacks, transient app space, OS
+vectors, or hardware decode.
+
+## 6502
+
+Current 6502 boot artifacts:
+
+- ROM image: `output/6502/jre8bos.bin`
+- Stage-zero loader: `output/6502/stage0.bin`, copied to SD as `STAGE0.BIN`
+- Resident system: `output/6502/system.bin`, copied to SD as `SYSTEM.BIN`
+- Apps: `output/6502/*.COM`, copied to SD as `.COM` files
+
+### 6502 Reset And ROM Boot
+
+Hardware decode before ROM reclaim:
+
+- `$0000-$7FFF`: RAM
+- `$8000-$FDFF`: ROM, except the `$8000-$80FF` write window used to latch ROM
+  disabled
+- `$FE00-$FEFF`: I/O page, no RAM or ROM selected
+- `$FF00-$FFFF`: ROM, including CPU vectors
+
+ROM linker/runtime layout:
+
+- `$0000-$00FF`: zero page
+- `$0100-$01FF`: 6502 hardware stack
+- `$0200-$090F`: ROM C runtime RAM/BSS/data workspace
+- `$0910`: ROM load address for `STAGE0.BIN`
+- `$7000-$700C`: ROM-prepared stage-zero handoff parameters
+- `$7010-$70CF`: ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors
+- `$8000-$FFFF`: ROM image
+- `$FF80`: boot-services vector table
+- `$FFFA-$FFFF`: CPU vectors
+- `$FE20-$FE3F`: VIA2
+- `$FE40-$FE5F`: ACIA
+- `$FE60-$FE7F`: VERA
+
+ROM behavior:
+
+- initializes serial console and VERA text assets
+- initializes FAT media from VERA SD
+- finds `SYSTEM.BIN` and builds a raw sector list from its FAT chain
+- loads `STAGE0.BIN` to `$0910`
+- jumps to `$0910`
+- remains in the ROM monitor if system load fails
+
+### 6502 Stage Zero
+
+Stage zero is intentionally small and does not contain FAT parsing. ROM gives it a
+prepared sector list for `SYSTEM.BIN`; stage zero only reclaims ROM and reads raw
+sectors through the VERA SD block path.
+
+- `$0000-$0019`: cc65 zero-page runtime variables
+- `$0100-$01FF`: 6502 hardware stack
+- `$0910-$1C5B`: current stage-zero code/data image
+- `$6F00`: stage-zero C stack top
+- `$7000-$700C`: handoff parameters from ROM
+- `$7010-$70CF`: `SYSTEM.BIN` sector list
+- `$8000-$80FF`: ROM-disable control window before reclaim; RAM after reclaim
+- `$8100`: resident `SYSTEM.BIN` load and entry address
+- `$FE00-$FEFF`: I/O page
+- `$FF00-$FFFF`: RAM after ROM reclaim, except CPU vectors must remain sensible
+  for the current interrupt/reset model
+
+Stage-zero behavior:
+
+- writes the ROM-disable control address and reclaims `$8000-$FFFF` as RAM
+- initializes serial-only diagnostics and initializes VERA SD block access from
+  RAM before raw sector reads
+- reads the ROM-prepared sector list into `$8100`
+- jumps to `$8100`
+
+Current measured stage-zero size:
+
+- `STAGE0.BIN`: 4940 bytes
+- loaded range: `$0910-$1C5B`
+- free space before sector list at `$7000`: 21412 bytes
+
+### 6502 Resident System
+
+Resident system linker/runtime layout:
+
+- `$0000-$0019`: cc65 zero-page runtime variables
+- `$0100-$01FF`: 6502 hardware stack
+- `$2000-$6FFF`: transient `.COM` app load region
+- `$7000-$74FF`: resident high BSS/workspace, kept outside the transient app
+  region
+- `$7500-$7EFF`: reserved gap for stack growth and future low resident metadata
+- `$7F00`: resident system C stack top
+- `$8000-$8077`: OS vector table
+- `$8078-$807A`: OS machine call gate
+- `$8080-$80DF`: transient command-line buffer
+- `$80E0-$80EF`: transient app cache metadata
+- `$8100-$FDFF`: resident system code, rodata, data, and small BSS region
+- `$FE00-$FEFF`: I/O page
+- `$FF00-$FFFF`: RAM after ROM reclaim
+
+Current measured resident size:
+
+- `SYSTEM.BIN`: 28339 bytes
+- loaded range: `$8100-$EFB2`
+- free space before I/O page: 3661 bytes
+
+The resident system still calls the ROM-reclaim service during startup, but stage
+zero has already reclaimed ROM before loading it. This keeps startup idempotent
+for now.
+
+### 6502 Transient Apps
+
+6502 apps are fixed-address `.COM` images:
+
+- load address: `$2000`
+- max size enforced by shell: `$5000` bytes
+- current app linker config: `src/platform/6502/app/transient.cfg`
+- apps call the OS table at `$8000` and the BDOS-style call gate at `$8078`
+
+This low app region is intentionally below the resident system so apps no longer
+overwrite the high resident OS.
+
+## Z80
+
+Current Z80 boot artifacts:
+
+- ROM image: `output/z80/jre8bos.rom`
+- Resident system: `output/z80/sys.bin`, copied to SD as `SYS.BIN`
+- Apps: `output/z80/*.COM`, copied to SD as `.COM` files
+
+Z80 has not yet been converted to the stage-zero/sector-list boot contract. That
+is the next alignment step after the 6502 path is validated on hardware. The
+target is to use the same SD artifact names and handoff concept as 6502:
+`STAGE0.BIN` as the tiny loader and `SYSTEM.BIN` as the resident image.
+
+### Z80 Reset And ROM Boot
+
+Hardware decode before ROM reclaim:
+
+- `$0000-$7FFF`: ROM
+- `$8000-$FFFF`: RAM
+
+ROM linker/runtime layout:
+
+- `$0000`: ROM code origin
+- `$7E00`: boot-services vector table
+- `$8000`: ROM BSS origin
+- `$FEFF`: ROM stack top, keeping `$FF00-$FFFF` reserved for runtime state
+
+ROM behavior:
+
+- initializes serial console and VERA text assets
+- initializes FAT media from VERA SD
+- loads `SYS.BIN` to `$8800`
+- jumps to `$8800`
+- remains in the ROM monitor if system load fails
+
+Target staged behavior:
+
+- initializes FAT media from VERA SD
+- finds `SYSTEM.BIN` and builds a raw sector list from its FAT chain
+- loads `STAGE0.BIN` to a safe low-RAM address
+- jumps to stage zero
+- stage zero reclaims ROM, reads `SYSTEM.BIN` through the sector list, and jumps
+  to the resident entry address
+
+### Z80 Resident System
+
+Resident system linker/runtime layout:
+
+- `$2000-$37FF`: transient `.COM` app load region
+- `$8800-$F7FF`: resident system code, rodata, and data
+- `$87FF`: resident system stack top
+- `$F800-$FCFF`: resident system BSS
+- `$FD00-$FD7F`: OS vector table
+- `$FD80-$FD82`: OS machine call gate
+- `$FE00-$FE5F`: transient command-line buffer
+- `$FE80-$FE8F`: transient app cache metadata
+- `$FF00-$FFFF`: currently reserved runtime/high state area
+
+Current measured resident size:
+
+- `SYS.BIN`: 24453 bytes
+- loaded range: `$8800-$E784`
+- free space before BSS: 4219 bytes
+
+Z80 system startup disables ROM with an I/O write, then uses RAM for the full
+64 KiB CPU-visible address space.
+
+### Z80 Transient Apps
+
+Z80 apps are fixed-address `.COM` images:
+
+- load address: `$2000`
+- max size enforced by shell: `$1800` bytes
+- current app memory file: `src/platform/z80/app/transient_memory.asm`
+- app BSS origin: `$7800`
+- apps call the OS table at `$FD00` and the BDOS-style call gate at `$FD80`
+
+## Notes For Future Movement
+
+- The 6502 resident high system area is intentionally tight right now but no
+  longer competes with ROM or transient apps.
+- The current 6502 resident file window is `$8100-$FDFF`, ending before the I/O
+  page. Resident high BSS/workspace has moved to `$7000-$74FF`, above transient
+  apps and below the system stack.
+- The 6502 stage-zero image is intentionally separate from `SYSTEM.BIN`, so
+  resident growth is constrained by the real `$8100-$F8FF` system window rather
+  than a temporary low-RAM load window.
+- `src/drivers/fat_read.c` is now a historical name. It contains read and write
+  FAT operations; it should eventually be split or renamed.
+- LCD, LED, raw block diagnostics, and dump-formatting helpers are linked into
+  the small set of apps that use them rather than into the resident system.
+- Z80 staging should use the same resident naming direction: `SYSTEM.BIN` for the
+  resident image, with a tiny stage that avoids carrying full FAT code.
+- Once Z80 staging exists, remove 6502-only stage wrappers and express staging in
+  terms of build roles and platform-neutral handoff data wherever possible.
+- Future banked RAM work should update this document before changing linker maps
+  or GAL decode.

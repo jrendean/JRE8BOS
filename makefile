@@ -1,7 +1,7 @@
 CL65 = cl65
 Z88DK = zcc
 CL65_OPT_FLAGS ?= -Os
-Z88DK_OPT_FLAGS ?= -SO3
+Z88DK_OPT_FLAGS ?= -SO3 --opt-code-size
 
 OUTDIR = output
 OUT6502 = $(OUTDIR)/6502
@@ -11,9 +11,14 @@ SD6502 = $(SDDIR)/6502
 SDZ80 = $(SDDIR)/z80
 BOOT_SERVICES_ADDR_Z80 ?= 0x7E00
 SYS_LOAD_ADDR_6502 ?= 0x0910
+RESIDENT_LOAD_ADDR_6502 ?= 0x8100
 SYS_LOAD_ADDR_Z80 ?= 0x8800
 SYS_LOAD_ORG_Z80 ?= 34816
 MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0x8003
+MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x7000
+MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x0500
+MEMORY_HIGH_BSS_ADDR_STAGE0_6502 ?= 0xF900
+MEMORY_HIGH_BSS_SIZE_STAGE0_6502 ?= 0x0500
 TRANSIENT_LOAD_ORG_Z80 ?= 8192
 
 TRACE_DEFS_6502 ?= -D JRE_TRACE
@@ -48,12 +53,12 @@ APP_COM_rmdir = RMDIR.COM
 
 APP_SRCS_help = src/apps/help.c
 APP_SRCS_hello = src/apps/hello.c
-APP_SRCS_led =  src/apps/led.c
-APP_SRCS_lcd =  src/apps/lcd.c
+APP_SRCS_led =  src/apps/led.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
+APP_SRCS_lcd =  src/apps/lcd.c src/apps/app_platform_lcd.c src/drivers/driver_hd44780.c
 APP_SRCS_vera = src/apps/vera.c
-APP_SRCS_debug = src/apps/debug.c
-APP_SRCS_sd = src/apps/sd.c
-APP_SRCS_bank = src/apps/bank.c
+APP_SRCS_debug = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c
+APP_SRCS_sd = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
+APP_SRCS_bank = src/apps/bank.c src/apps/app_dump.c
 APP_SRCS_cat = src/apps/cat.c src/apps/app_status.c
 APP_SRCS_type = src/apps/type.c src/apps/app_status.c
 APP_SRCS_load = src/apps/load.c src/apps/app_status.c
@@ -61,7 +66,7 @@ APP_SRCS_label = src/apps/label.c src/apps/app_status.c
 APP_SRCS_pwd = src/apps/pwd.c
 APP_SRCS_dir = src/apps/dir.c src/apps/app_status.c
 APP_SRCS_ls = src/apps/ls.c src/apps/app_status.c
-APP_SRCS_hexdump = src/apps/hexdump.c src/apps/app_status.c
+APP_SRCS_hexdump = src/apps/hexdump.c src/apps/app_status.c src/apps/app_dump.c
 APP_SRCS_touch = src/apps/touch.c src/apps/app_status.c
 APP_SRCS_del = src/apps/del.c src/apps/app_status.c
 APP_SRCS_ren = src/apps/ren.c src/apps/app_status.c
@@ -74,20 +79,32 @@ APP_COMS = $(foreach app,$(APP_NAMES),$(APP_COM_$(app)))
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := powershell -NoProfile -Command New-Item -ItemType Directory -Force -Path
     MKDIR_QUIET := > NUL
-    COPY_SD_6502 := powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue -Path '$(SD6502)\*.COM','$(SD6502)\SYS.BIN'; Copy-Item -Force '$(OUT6502)\sys.bin' '$(SD6502)\SYS.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';)"
+    COPY_SD_6502 := powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue -Path '$(SD6502)\*.COM','$(SD6502)\SYS.BIN','$(SD6502)\STAGE0.BIN','$(SD6502)\SYSTEM.BIN'; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';)"
     COPY_SD_Z80 := powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue -Path '$(SDZ80)\*.COM','$(SDZ80)\SYS.BIN'; Copy-Item -Force '$(OUTZ80)\sys.bin' '$(SDZ80)\SYS.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';)"
 else
     MKDIR := mkdir -p
     MKDIR_QUIET := >/dev/null
-    COPY_SD_6502 := rm -f $(SD6502)/*.COM $(SD6502)/SYS.BIN && cp $(OUT6502)/sys.bin $(SD6502)/SYS.BIN && cp $(foreach com,$(APP_COMS),$(OUT6502)/$(com)) $(SD6502)/
+    COPY_SD_6502 := rm -f $(SD6502)/*.COM $(SD6502)/SYS.BIN $(SD6502)/STAGE0.BIN $(SD6502)/SYSTEM.BIN && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_COMS),$(OUT6502)/$(com)) $(SD6502)/
     COPY_SD_Z80 := rm -f $(SDZ80)/*.COM $(SDZ80)/SYS.BIN && cp $(OUTZ80)/sys.bin $(SDZ80)/SYS.BIN && cp $(foreach com,$(APP_COMS),$(OUTZ80)/$(com)) $(SDZ80)/
 endif
 
-all: directories rom_6502 rom_z80 #z80_load
+all: 6502 z80
 
 system: directories apps_6502 apps_z80
 
-.PHONY: all system directories rom_6502 rom_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
+6502: rom_6502 stage0_6502 apps_6502
+
+z80: rom_z80 apps_z80
+
+size: size_6502 size_z80
+
+size_6502:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
+
+size_z80:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+
+.PHONY: all system 6502 z80 size size_6502 size_z80 directories rom_6502 rom_z80 stage0_6502 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
 directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${SDDIR} ${SD6502} ${SDZ80}
 
@@ -116,6 +133,8 @@ rom_6502: directories
 		$(TRACE_DEFS_6502) \
 		-D JRE8BOS_ROM \
 		-D BOOT_SYSTEM_LOAD_ADDR=$(SYS_LOAD_ADDR_6502) \
+		-D BOOT_TEMP_LOAD_ADDR=$(SYS_LOAD_ADDR_6502) \
+		-D BOOT_RESIDENT_LOAD_ADDR=$(RESIDENT_LOAD_ADDR_6502) \
 		-I src/include \
 		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
 		src/drivers/driver_6551.c \
@@ -137,12 +156,14 @@ system_6502: directories
 		$(TRACE_DEFS_SYS_6502) \
 		-D JRE8BOS_SYSTEM \
 		-D MEMORY_FULL_RAM_CONTROL_ADDR=$(MEMORY_FULL_RAM_CONTROL_ADDR_6502) \
+		-D MEMORY_HIGH_BSS_ADDR=$(MEMORY_HIGH_BSS_ADDR_SYS_6502) \
+		-D MEMORY_HIGH_BSS_SIZE=$(MEMORY_HIGH_BSS_SIZE_SYS_6502) \
 		-I src/include \
 		src/platform/6502/sys/system_image_start.s \
 		src/platform/6502/sys/os_call_entry.s \
 		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/memory_control.c \
-		src/sys/sys_string.c src/sys/sys_parse.c src/sys/sys_dump.c src/sys/commands.c \
-		src/drivers/driver_6551.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
+		src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
+		src/drivers/driver_6551.c \
 		src/drivers/driver_vera_text.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
 		src/platform/6502/common/platform_6502.c \
@@ -150,10 +171,32 @@ system_6502: directories
 		-C src/platform/6502/sys/system_image.cfg \
 		-l $(OUT6502)/sys.lst \
 		-m $(OUT6502)/sys.map \
-		-o $(OUT6502)/sys.bin
+		-o $(OUT6502)/system.bin
+	powershell -NoProfile -Command "$$max=0xFE00-$(RESIDENT_LOAD_ADDR_6502); $$len=(Get-Item '$(OUT6502)/system.bin').Length; if ($$len -gt $$max) { Write-Error ('6502 SYSTEM.BIN too large for resident window: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
-apps_6502: $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
+stage0_6502: directories
+	$(CL65) --cpu 65C02 -t none \
+		$(CL65_OPT_FLAGS) \
+		-D _6502 \
+		$(TRACE_DEFS_SYS_6502) \
+		-D JRE8BOS_STAGE0 \
+		-D MEMORY_FULL_RAM_CONTROL_ADDR=$(MEMORY_FULL_RAM_CONTROL_ADDR_6502) \
+		-D MEMORY_HIGH_BSS_ADDR=$(MEMORY_HIGH_BSS_ADDR_STAGE0_6502) \
+		-D MEMORY_HIGH_BSS_SIZE=$(MEMORY_HIGH_BSS_SIZE_STAGE0_6502) \
+		-I src/include \
+		src/platform/6502/stage0/stage0_start.s \
+		src/stage0/stage0_main.c src/sys/memory_control.c \
+		src/drivers/driver_6551.c \
+		src/drivers/driver_vera_sd.c src/drivers/block_device.c \
+		src/platform/6502/common/platform_6502.c \
+		-C src/platform/6502/stage0/stage0.cfg \
+		-l $(OUT6502)/stage0.lst \
+		-m $(OUT6502)/stage0.map \
+		-o $(OUT6502)/stage0.bin
+
+apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 define APP_6502_RULE
 app_6502_$(1): system_6502
@@ -205,8 +248,8 @@ system_z80: directories
 		src/platform/z80/sys/system_image_memory.asm \
 		src/platform/z80/sys/system_image_start.asm \
 		src/platform/z80/sys/os_call_entry.asm \
-		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/sys_dump.c src/sys/commands.c \
-		src/drivers/driver_16550.c src/drivers/driver_hd44780.c src/drivers/driver_led_bank.c \
+		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
+		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c \
 		src/drivers/block_device.c src/drivers/fat_read.c \
 		src/platform/z80/common/platform_z80.c \
@@ -217,6 +260,7 @@ system_z80: directories
 
 apps_z80: $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 define APP_Z80_RULE
 app_z80_$(1): system_z80
@@ -229,7 +273,7 @@ app_z80_$(1): system_z80
 		-Isrc/apps \
 		src/platform/z80/app/transient_memory.asm \
 		src/platform/z80/app/transient_start.asm \
-		src/platform/z80/app/app_syscall.asm $$(APP_SRCS_$(1)) \
+		src/platform/z80/app/app_syscall.asm src/platform/z80/common/io_z80.asm $$(APP_SRCS_$(1)) \
 		-bn $(OUTZ80)/$$(APP_COM_$(1)) \
 		-create-app -m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 endef

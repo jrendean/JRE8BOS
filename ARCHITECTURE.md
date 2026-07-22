@@ -154,10 +154,12 @@ The current boot flow is:
 6. ROM attempts to locate and load the system image from FAT storage.
 7. If the system image loads successfully, ROM jumps to the system entry point.
 8. If boot fails, ROM remains in the diagnostic monitor.
-9. `SYS.BIN` starts, reclaims the boot ROM address space as RAM on current 6502 and
-   Z80 hardware, initializes the OS vector table and syscall gate, and enters the
-   shell.
-10. The shell runs built-in commands or loads transient `.COM` apps.
+9. On 6502, ROM passes a prepared `SYSTEM.BIN` sector list to `STAGE0.BIN`;
+   stage zero reclaims ROM, reads the resident system into high RAM, and starts
+   it. On Z80, ROM still starts the resident `SYS.BIN` directly.
+10. The resident system initializes the OS vector table and syscall gate, and
+   enters the shell.
+11. The shell runs built-in commands or loads transient `.COM` apps.
 
 Today the ROM is expected to boot the system from SD card. The system image can then
 provide richer file, shell, and app services without requiring the ROM to be rebuilt.
@@ -282,9 +284,9 @@ make clean
 Current output layout:
 
 ```text
-output/6502/          6502 ROM, SYS.BIN, and apps
+output/6502/          6502 ROM, STAGE0.BIN, SYSTEM.BIN, and apps
 output/z80/           Z80 ROM, SYS.BIN, and apps
-output/sd/6502/       staged 6502 SYS.BIN and apps
+output/sd/6502/       staged 6502 STAGE0.BIN, SYSTEM.BIN, and apps
 output/sd/z80/        staged Z80 SYS.BIN and apps
 ```
 
@@ -311,8 +313,10 @@ The current boot expectation is:
 
 - ROM initializes the storage path;
 - ROM reads FAT media;
-- ROM loads `SYS.BIN` from the SD card;
-- `SYS.BIN` later provides richer media commands and app loading.
+- ROM loads the platform boot image from the SD card;
+- on 6502, ROM gives stage zero a raw sector list so stage zero can load
+  `SYSTEM.BIN` after reclaiming ROM without carrying FAT code;
+- the resident system later provides richer media commands and app loading.
 
 The default tested boot path uses SD card media. VERA SD support is part of the
 current storage story. The older GPIO SD/SPI backend has been removed from current

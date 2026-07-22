@@ -1,9 +1,11 @@
 #include "driver_6551.h"
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
 #endif
+#if !defined(JRE8BOS_STAGE0)
 #include "driver_vera_text.h"
+#endif
 #include "console.h"
 #include "platform.h"
 
@@ -25,7 +27,7 @@
 #define VERA_SPI_CS   0x01
 
 #define PIN_LED 0x01
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 #define LCD_RS  0x02
 #define LCD_RW  0x04
 #define LCD_E1  0x08
@@ -35,7 +37,7 @@
 #define LCD_D7  0x80
 #endif
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 #define LCD_DATA_MASK (LCD_D4 | LCD_D5 | LCD_D6 | LCD_D7)
 #define LCD_CTRL_MASK (LCD_RS | LCD_RW | LCD_E1)
 #define LCD_OUTPUT_MASK (PIN_LED | LCD_CTRL_MASK | LCD_DATA_MASK)
@@ -53,14 +55,14 @@
 #define ACIA_STATUS_TX_EMPTY         0x10
 #define ACIA_STATUS_RX_FULL          0x08
 
-#if defined(JRE8BOS_SYSTEM)
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
 static unsigned char via2_porta_shadow;
 static unsigned char via1_portb_shadow;
 
-#if defined(JRE8BOS_SYSTEM)
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(pop)
 #endif
 
@@ -76,18 +78,18 @@ static void acia6551_write_hw(void* context, unsigned char reg, unsigned char va
     MMIO8(base_address + reg) = value;
 }
 
-#if defined(JRE8BOS_SYSTEM)
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
 static unsigned int acia6551_base_address;
 static acia6551_driver_t terminal_driver;
 
-#if defined(JRE8BOS_SYSTEM)
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(pop)
 #endif
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 static void via2_porta_commit(void) {
     MMIO8(VIA2_PORTA) = via2_porta_shadow;
 }
@@ -102,7 +104,7 @@ static unsigned char vera_spi_transfer(unsigned char tx_byte) {
     return MMIO8(VERA_BASE + VERA_SPI_DATA);
 }
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 static void hd44780_bus_init_hw(void* context) {
     (void)context;
     MMIO8(VIA2_DDRA) |= LCD_OUTPUT_MASK;
@@ -165,7 +167,7 @@ static void hd44780_delay_long_hw(void* context) {
     }
 }
 
-#if defined(JRE8BOS_SYSTEM)
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
@@ -188,18 +190,20 @@ static unsigned char vera_read_register_hw(void* context, unsigned char reg) {
     return MMIO8(base_address + reg);
 }
 
-#if defined(JRE8BOS_SYSTEM)
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
 static unsigned int vera_base_address;
+#if !defined(JRE8BOS_STAGE0)
 static vera_text_driver_t vera_driver;
+#endif
 
-#if defined(JRE8BOS_SYSTEM)
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(pop)
 #endif
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 static void led_bank_apply_hw(unsigned char state) {
     MMIO8(VIA2_DDRA) |= PIN_LED;
     via2_porta_shadow &= (unsigned char)~PIN_LED;
@@ -213,13 +217,13 @@ static unsigned char led_bank_read_hw(void) {
 
 static const unsigned char led_masks[] = { PIN_LED };
 
-#if defined(JRE8BOS_SYSTEM)
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
 static led_bank_driver_t led_driver;
 
-#if defined(JRE8BOS_SYSTEM)
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(pop)
 #endif
 #endif
@@ -242,7 +246,7 @@ static void platform_configure_drivers(void) {
                                               ACIA_CLOCK_INT |
                                               ACIA_BAUD_19200);
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
     lcd_driver.context = 0;
     lcd_driver.init_bus = hd44780_bus_init_hw;
     lcd_driver.write_nibble = hd44780_write_nibble_hw;
@@ -251,6 +255,7 @@ static void platform_configure_drivers(void) {
 #endif
 
     vera_base_address = VERA_BASE;
+#if !defined(JRE8BOS_STAGE0)
     vera_driver.context = &vera_base_address;
     vera_driver.write_register = vera_write_register_hw;
     vera_driver.read_register = vera_read_register_hw;
@@ -260,8 +265,9 @@ static void platform_configure_drivers(void) {
     vera_driver.map_base = 0x0000;
     vera_driver.l0_config = 0x60;
     vera_driver.l0_tilebase = 0x78;
+#endif
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
     led_driver.count = 1;
     led_driver.masks = led_masks;
     led_driver.initial_state = 0;
@@ -284,7 +290,7 @@ void platform_console_putc(char c) {
     acia6551_putc(&terminal_driver, c);
 }
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 void lcd_init(void) {
     platform_configure_drivers();
     hd44780_init(&lcd_driver);
@@ -307,6 +313,7 @@ void lcd_printstring(const char* s) {
 }
 #endif
 
+#if !defined(JRE8BOS_STAGE0)
 void vera_init(void) {
     platform_configure_drivers();
     vera_text_init(&vera_driver);
@@ -336,6 +343,14 @@ void vera_goto(unsigned char x, unsigned char y) {
 void vera_printstring(const char* s) {
     vera_text_puts(&vera_driver, s);
 }
+#else
+void vera_init(void) {
+}
+
+void vera_putc(char c) {
+    (void)c;
+}
+#endif
 
 void platform_vera_write_reg(unsigned char reg, unsigned char value) {
     vera_write_register_hw(&vera_base_address, reg, value);
@@ -345,7 +360,7 @@ unsigned char platform_vera_read_reg(unsigned char reg) {
     return vera_read_register_hw(&vera_base_address, reg);
 }
 
-#if !defined(JRE8BOS_ROM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 void platform_led_init(void) {
     platform_configure_drivers();
     led_bank_init(&led_driver);
@@ -365,6 +380,7 @@ void platform_spi_init(void) {
     (void)vera_spi_transfer(0xFF);
 }
 
+#if !defined(JRE8BOS_STAGE0)
 void dump_registers(void) {
     console_puts("\r\n6502 platform\r\n");
     console_dump_byte("V1B", MMIO8(VIA1_PORTB));
@@ -377,3 +393,7 @@ void dump_registers(void) {
     console_dump_byte("SPI", MMIO8(VERA_BASE + VERA_SPI_CTRL));
     console_puts("\r\n");
 }
+#else
+void dump_registers(void) {
+}
+#endif

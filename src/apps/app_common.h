@@ -34,7 +34,6 @@
 #define app_parse_number_arg os->parse_number_arg
 #define app_parse_number_u8_arg os->parse_number_u8_arg
 #define app_get_args os->get_args
-#define app_dump_memory_bytes os->dump_memory_bytes
 #define app_file_open_read os->file_open_read
 #define app_file_read os->file_read
 #define app_file_close os->file_close
@@ -48,16 +47,13 @@
 #define app_dir_open os->dir_open
 #define app_dir_read os->dir_read
 #define app_dir_close os->dir_close
-#define app_lcd_clear os->lcd_clear
-#define app_lcd_putc os->lcd_putc
-#define app_lcd_puts os->lcd_puts
-#define app_lcd_goto os->lcd_goto
 #define app_vera_clear os->vera_clear
 #define app_vera_putc os->vera_putc
 #define app_vera_goto os->vera_goto
-#define app_led_count os->led_count
-#define app_led_set os->led_set
 #define app_chdir os->chdir
 #define app_getcwd os->getcwd
+
+void app_dump_memory_bytes(const unsigned char* data, unsigned int address, unsigned int length);
+void app_platform_dump_registers(void);
 
 #endif

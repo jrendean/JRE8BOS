@@ -2,7 +2,7 @@
 #include "block_device.h"
 #include <string.h>
 
-#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#if defined(_6502) && (defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0))
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
@@ -27,7 +27,7 @@ static unsigned char fat_dir_cursor_valid;
 static fat_diag_t fat_diag;
 #endif
 
-#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#if defined(_6502) && (defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0))
 #pragma bss-name(pop)
 #endif
 
@@ -1865,3 +1865,58 @@ fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned ch
 
     return fat_read_file_bytes(entry, offset, buffer, (unsigned int)bytes_left, bytes_read);
 }
+
+#if defined(JRE8BOS_ROM)
+fat_status_t fat_build_sector_list(fat_dirent_t* entry, unsigned int* sectors, unsigned int max_sectors, unsigned int* sector_count) {
+    unsigned int cluster;
+    unsigned int cluster_sector;
+    unsigned int sector_idx;
+    unsigned int count = 0;
+    unsigned long bytes_left;
+    fat_status_t status;
+
+    if (sector_count != 0) {
+        *sector_count = 0;
+    }
+
+    if (!fat_params.valid || entry == 0 || !entry->is_valid || sectors == 0 || sector_count == 0) {
+        return FAT_ERR_FORMAT;
+    }
+
+    bytes_left = entry->file_size;
+    if (bytes_left == 0) {
+        return FAT_OK;
+    }
+
+    cluster = entry->start_cluster;
+    while (bytes_left > 0 && !fat_cluster_is_eof(cluster)) {
+        cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
+        for (sector_idx = 0; sector_idx < fat_params.sectors_per_cluster && bytes_left > 0; sector_idx++) {
+            if (count >= max_sectors) {
+                return FAT_ERR_DENIED;
+            }
+
+            sectors[count++] = cluster_sector + sector_idx;
+            if (bytes_left > 512UL) {
+                bytes_left -= 512UL;
+            } else {
+                bytes_left = 0;
+            }
+        }
+
+        if (bytes_left > 0) {
+            status = fat_next_cluster(cluster, &cluster);
+            if (status != FAT_OK) {
+                return status;
+            }
+        }
+    }
+
+    if (bytes_left != 0) {
+        return FAT_ERR_FORMAT;
+    }
+
+    *sector_count = count;
+    return FAT_OK;
+}
+#endif

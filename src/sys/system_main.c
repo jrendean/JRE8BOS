@@ -40,10 +40,12 @@ static void system_media_init(void) {
 
 void system_main(void) {
     char buffer[SYS_INPUT_BUFFER];
+    unsigned char reclaim_status;
 
+    reclaim_status = memory_reclaim_boot_rom();
     console_init();
     (void)console_autodetect_output();
-    if (memory_reclaim_boot_rom() != MEMORY_RECLAIM_BOOT_ROM_DONE) {
+    if (reclaim_status != MEMORY_RECLAIM_BOOT_ROM_DONE) {
         console_puts("ROM!\n");
     }
     os_init();

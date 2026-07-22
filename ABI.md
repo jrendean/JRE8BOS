@@ -8,7 +8,8 @@ This document describes the ABI and memory layout that exists today. It is descr
   - 6502: `output/6502/jre8bos.bin`
   - Z80: `output/z80/jre8bos.rom` padded to 32 KiB, with payload also emitted as `output/z80/jre8bos.bin`
 - Loaded system image:
-  - 6502: `output/6502/sys.bin`
+  - 6502 stage zero: `output/6502/stage0.bin`, copied to SD as `STAGE0.BIN`
+  - 6502 resident system: `output/6502/system.bin`, copied to SD as `SYSTEM.BIN`
   - Z80: `output/z80/sys.bin`
 - Transient apps:
   - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `LS.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`
@@ -18,25 +19,33 @@ This document describes the ABI and memory layout that exists today. It is descr
 The build uses one role define per binary kind:
 
 - `JRE8BOS_ROM`: ROM monitor and boot loader.
-- `JRE8BOS_SYSTEM`: RAM-resident `SYS.BIN`.
+- `JRE8BOS_STAGE0`: tiny RAM loader that runs after ROM finds the resident image.
+  It does not parse FAT; ROM passes it a raw sector list for `SYSTEM.BIN`.
+- `JRE8BOS_SYSTEM`: RAM-resident system image.
 - `JRE8BOS_APP`: transient `.COM` apps.
 
-Role-specific trimming is derived from those symbols. ROM builds omit LCD, LED, and PS/2 support. System builds omit GPIO SD/SPI, PS/2 keyboard support, and VERA asset upload because they run from reclaimed RAM, use VERA SD/UART console input, and inherit VERA font setup from ROM.
+Role-specific trimming is derived from those symbols. ROM builds omit LCD, LED, and PS/2 support. System builds omit GPIO SD/SPI, PS/2 keyboard support, and VERA asset upload because they run from reclaimed RAM, use VERA SD/UART console input, and inherit VERA font setup from ROM. LCD, LED, raw block diagnostics, and dump-formatting helpers are app-local now instead of resident OS services.
 
 ## Boot Model
 
-ROM initializes hardware, attempts to initialize FAT media, searches for `SYS.BIN` first and then `SYSTEM.BIN`, loads the system image to the platform system load address, then jumps to it.
+ROM initializes hardware, attempts to initialize FAT media, searches for the
+platform boot file, and loads it to the platform boot load address. On 6502, ROM
+finds `SYSTEM.BIN`, builds a raw sector list from its FAT chain, loads
+`STAGE0.BIN` to `0x0910`, and jumps to it. Stage zero disables/reclaims ROM,
+reads the listed sectors into `0x8100`, and jumps to the resident system. Z80
+still loads resident `SYS.BIN` directly; converting Z80 to the same tiny-stage
+contract is the next alignment step.
 
 Current system load addresses:
 
-- 6502: `0x0910`
+- 6502 stage-zero load: `0x0910`
+- 6502 resident system: `0x8100`
 - Z80: `0x8800`
 
-The 6502 `0x0910` load address is under active review. Current hardware reports
-the expected loaded byte count for the larger `SYS.BIN`, then freezes after ROM
-handoff. The working hypothesis is that the image, ROM loader C stack, and early
-system C stack still need a more explicit memory contract before more resident FAT
-features are added.
+The 6502 staged model is the current fix for the old one-stage pressure where the
+larger resident image ended at `$7FF1`, leaving only 14 bytes below `$8000`.
+Current 6502 ROM loads `STAGE0.BIN` at `$0910`; `SYSTEM.BIN` is loaded by stage
+zero directly into reclaimed RAM at `$8100`.
 
 If boot fails, ROM remains in a minimal diagnostic monitor. ROM commands currently include:
 
@@ -47,9 +56,10 @@ If boot fails, ROM remains in a minimal diagnostic monitor. ROM commands current
 - `run [addr]`
 - `vtest`
 
-Current `SYS.BIN` images reclaim the boot ROM address range as RAM during startup on
-both supported platforms. The extra 512 KiB SRAM installed on current hardware is not
-yet exposed through a banked-memory ABI.
+Current system images reclaim the boot ROM address range as RAM during startup on
+both supported platforms. On 6502 this now happens in stage zero before the
+resident system is entered. The extra 512 KiB SRAM installed on current
+hardware is not yet exposed through a banked-memory ABI.
 
 ## Boot Services ABI
 
@@ -75,7 +85,7 @@ The vector order is part of the ABI:
 9. `run_program`
 10. `dump_registers`
 
-The boot-services table is intentionally limited to low-level bootstrap hooks that are useful while ROM is still mapped. LCD, LED, FAT, SPI/block-device, and richer VERA text services are provided by `SYS.BIN` through the OS ABI instead.
+The boot-services table is intentionally limited to low-level bootstrap hooks that are useful while ROM is still mapped. LCD, LED, FAT, SPI/block-device, and richer VERA text services are outside the boot-services table.
 
 In ROM builds, the `boot_*` macros resolve directly to platform functions. Current `SYS.BIN` images are RAM-resident and do not call back through the ROM boot-services table after handoff.
 
@@ -83,7 +93,7 @@ In ROM builds, the `boot_*` macros resolve directly to platform functions. Curre
 
 The OS ABI is the `SYS.BIN`-provided service table used by transient apps.
 
-- ABI version: `0x000E`
+- ABI version: `0x000F`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -103,57 +113,48 @@ The OS vector order is part of the ABI:
 9. `console_put_hex16`
 10. `console_put_dec16`
 11. `console_put_dec32`
-12. `dump_registers`
-13. `block_set_backend`
-14. `block_init`
-15. `block_read`
-16. `block_is_ready`
-17. `block_get_backend`
-18. `fat_find_file`
-19. `fat_find_file_in_dir`
-20. `fat_read_file_bytes`
-21. `fat_get_volume_label`
-22. `file_open_read`
-23. `file_read`
-24. `file_close`
-25. `file_stat`
-26. `dir_open`
-27. `dir_read`
-28. `dir_close`
-29. `strcmp`
-30. `strchr`
-31. `strlen`
-32. `strncpy`
-33. `strcopy`
-34. `tokenize`
-35. `parse_hex_byte`
-36. `parse_hex_word`
-37. `parse_address_arg`
-38. `parse_hex_byte_arg`
-39. `parse_dec_u8_arg`
-40. `parse_number_arg`
-41. `parse_number_u8_arg`
-42. `get_args`
-43. `dump_memory_bytes`
-44. `lcd_clear`
-45. `lcd_putc`
-46. `lcd_puts`
-47. `lcd_goto`
-48. `vera_clear`
-49. `vera_putc`
-50. `vera_goto`
-51. `led_count`
-52. `led_set`
-53. `chdir`
-54. `getcwd`
-55. `has_wildcard`
-56. `wildcard_match`
-57. `file_create_zero`
-58. `file_delete_zero`
-59. `file_rename`
-60. `file_write_new`
-61. `dir_create`
-62. `dir_remove`
+12. `fat_find_file`
+13. `fat_find_file_in_dir`
+14. `fat_read_file_bytes`
+15. `fat_get_volume_label`
+16. `file_open_read`
+17. `file_read`
+18. `file_close`
+19. `file_stat`
+20. `dir_open`
+21. `dir_read`
+22. `dir_close`
+23. `strcmp`
+24. `strchr`
+25. `strlen`
+26. `strncpy`
+27. `strcopy`
+28. `tokenize`
+29. `parse_hex_byte`
+30. `parse_hex_word`
+31. `parse_address_arg`
+32. `parse_hex_byte_arg`
+33. `parse_dec_u8_arg`
+34. `parse_number_arg`
+35. `parse_number_u8_arg`
+36. `get_args`
+37. `vera_clear`
+38. `vera_putc`
+39. `vera_goto`
+40. `chdir`
+41. `getcwd`
+42. `has_wildcard`
+43. `wildcard_match`
+44. `file_create_zero`
+45. `file_delete_zero`
+46. `file_rename`
+47. `file_write_new`
+48. `dir_create`
+49. `dir_remove`
+
+LCD, LED, raw block operations, register dumps, and memory dump formatting are not
+part of OS ABI `0x000F`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
+`HEXDUMP.COM`, and `BANK.COM` link the narrow helpers they need locally.
 
 `SYS.BIN` installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -196,7 +197,8 @@ Z80 app syscall stubs are in `platform/z80/app/app_syscall.asm`.
 The OS vector table is richer than the BDOS call gate. Current apps go through `app_common.h`, which keeps app source independent of the ROM boot services table:
 
 - `app_putc`, `app_puts`, `app_get_version`, command-line, and exit helpers use the BDOS call-gate stubs.
-- Shared utilities, FAT/block helpers, console hex output, dump helpers, LCD, VERA, and LED calls use the RAM OS vector table.
+- Shared utilities, FAT/file/path helpers, console output, numeric parsing, wildcard matching, current-directory state, and core VERA text calls use the RAM OS vector table.
+- LCD, LED, raw block diagnostics, register dumps, and hex dump formatting are app-local. This keeps narrow troubleshooting hardware support out of the resident system image.
 - Simple sequential file reads use the `file_open_read`, `file_read`, and
   `file_close` OS vectors. `file_open_read` accepts the same single-drive `A:`
   prefix as the shell and supports root files plus one-level paths such as
@@ -244,12 +246,12 @@ Transient apps are `.COM`-style programs loaded and invoked by the system shell.
 
 Current transient load addresses:
 
-- 6502: `0x8100`
+- 6502: `0x2000`
 - Z80: `0x2000`
 
 Current transient maximum sizes enforced by the shell:
 
-- 6502: `0x6F00` bytes
+- 6502: `0x5000` bytes
 - Z80: `0x1800` bytes
 
 Current command-line and cache addresses:
@@ -297,32 +299,47 @@ Linker config: `platform/6502/rom/rom.cfg`
 
 The ROM initializes VERA text assets before booting the loaded system image. This lets `SYS.BIN` omit the font/palette asset payload while still using VERA output after ROM is disabled.
 
-### Loaded System Image
+### Stage-Zero Image
+
+Linker config: `platform/6502/stage0/stage0.cfg`
+
+- ROM builds handoff parameters at `0x7000` and a `SYSTEM.BIN` sector list at
+  `0x7010`.
+- Stage zero starts at `0x0910`, disables/reclaims ROM, reuses the
+  ROM-initialized VERA SD card state, reads the prepared sector list into
+  `0x8100`, and jumps there.
+- Stage zero is serial-only for diagnostics and intentionally does not link FAT
+  parsing or VERA text rendering.
+- Output artifact: `output/6502/stage0.bin`, copied to SD as `STAGE0.BIN`.
+
+### Loaded Resident System Image
 
 Linker config: `platform/6502/sys/system_image.cfg`
 
 - Zero page: `0x0000` size `0x001A`
-- System RAM image: starts at `0x0910`, size `0x76F0`
+- System RAM image: starts at `0x8100`, size `0x7800`
 - OS vector table: `0x8000`
 - OS call gate: `0x8078`
 - Transient command line: `0x8080`
 - Transient cache: `0x80E0`
-- High system BSS: `0xF000`-`0xFDFF`
-- The 6502 system image disables boot ROM before installing the OS table and initializing media.
+- High system BSS/workspace: `0x7000`-`0x74FF`
+- System RAM image: may grow up to `0xFDFF`, just below the I/O page.
+- System C stack top: `0x7F00`
+- Output artifact: `output/6502/system.bin`, copied to SD as `SYSTEM.BIN`
+- The 6502 resident system still calls the ROM-reclaim path during startup, but
+  stage zero has already reclaimed ROM before entering it.
 - The default 6502 ROM-disable control write is `0x04` to `0x8003`. The 6502 GAL treats `$8000-$80FF` as a ROM-disable trigger only while ROM is still enabled; after that write, `$8000+` becomes RAM so the OS vector table at `$8000` is usable.
 - The current 6502 GAL source repurposes the old `A4` input on GAL pin 15 as `RESET_N`, and pin 19 as the `ROM_DISABLED` latch state. Pin 20 remains the `/ROM` chip-select, and pins 16-18 remain the 32-byte chip-selects for VERA, ACIA, and VIA2.
-- The standalone 6502 system currently uses VERA SD as its block backend and omits GPIO SD/SPI code to fit below `0x8000`.
-- The current 6502 loaded-system range is too close to the top of low RAM to be
-  considered settled. The next memory-management pass should explicitly reserve
-  loader stack, early system stack, resident image, OS vectors, transient metadata,
-  and high-BSS regions.
+- The standalone 6502 system currently uses VERA SD internally for FAT access and omits GPIO SD/SPI code. Raw block access is carried by `SD.COM` as a diagnostic app, not exposed through the OS ABI.
+- The stage-zero model separates the low boot loader, resident image, OS vectors,
+  transient metadata, low app memory, low system stack, and high-BSS regions.
 
 ### Transient App Image
 
 Linker config: `platform/6502/app/transient.cfg`
 
 - Zero page: `0x0000` size `0x001A`
-- App RAM image: starts at `0x8100`, size `0x6F00`
+- App RAM image: starts at `0x2000`, size `0x5000`
 
 ## Z80 Memory Maps
 
@@ -454,6 +471,6 @@ Duplicate create/rename targets report `exists` instead of the lower-level
 - The BDOS call gate exposes only a small subset of OS services; richer app services are intentionally routed through `app_common.h` to the RAM OS vector table.
 - No banked memory ABI exists yet.
 - The additional SRAM beyond the CPU-visible 64 KiB is not yet managed by the OS.
-- The 6502 `SYS.BIN` load/entry/stack model is not yet robust for continued
-  resident growth.
+- Z80 still uses the older direct `SYS.BIN` load model. 6502 now uses a tiny
+  `STAGE0.BIN` plus resident `SYSTEM.BIN`.
 - Console routing is not abstracted; current console input/output is effectively platform UART-backed, with VERA available through boot services/app calls rather than as a selectable console backend.

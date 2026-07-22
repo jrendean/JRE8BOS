@@ -39,7 +39,7 @@ void transient_main(void) {
     unsigned int lba = 0;
     unsigned char i;
     unsigned char arg_index = 1;
-    block_device_backend_t backend = os->block_get_backend();
+    block_device_backend_t backend = BLOCK_DEVICE_BACKEND_VERA_SD;
     block_device_status_t status;
 
     if (argc > 3) {
@@ -66,12 +66,12 @@ void transient_main(void) {
         return;
     }
 
-    if (!os->block_set_backend(backend)) {
+    if (!block_device_set_backend(backend)) {
         app_puts("ERR: SD device not supported\n");
         return;
     }
 
-    status = os->block_init();
+    status = block_device_init();
     if (status != BD_OK) {
         app_puts("SD ");
         app_puts(block_backend_name(backend));
@@ -81,7 +81,7 @@ void transient_main(void) {
         return;
     }
 
-    status = os->block_read(lba, sd_sector_buffer);
+    status = block_device_read(lba, sd_sector_buffer);
     if (status != BD_OK) {
         app_puts("SD ");
         app_puts(block_backend_name(backend));

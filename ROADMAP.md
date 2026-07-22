@@ -12,13 +12,20 @@ Status as of the current filesystem/memory checkpoint:
 
 - Z80 has validated the recent FAT write-management additions, including
   `MKDIR.COM` and `RMDIR.COM`.
-- 6502 now loads a much larger `SYS.BIN`, but freezes immediately after the ROM
-  reports the loaded byte count. This points at a resident image/load-stack/memory
-  layout problem rather than a FAT command behavior problem.
-- Further filesystem feature work is paused until the 6502 `SYS.BIN` size and
-  loading model are made robust.
-- The active pivot is memory and process management, starting with a safer model
-  for loading, entering, stacking, and relocating or staging `SYS.BIN`.
+- 6502 now uses a tiny SD-loaded `STAGE0.BIN`. ROM finds `SYSTEM.BIN`, builds a
+  raw sector list from its FAT chain, loads `STAGE0.BIN` at `$0910`, and jumps to
+  it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into `$8100`, and jumps
+  to it.
+- Current size report: 6502 `STAGE0.BIN` is 4940 bytes and ends at `$1C5B`,
+  leaving 21412 bytes before the sector list at `$7000`. Resident `SYSTEM.BIN`
+  is 28339 bytes and runs at `$8100-$EFB2`, leaving 3661 bytes before the I/O page
+  at `$FE00`. Z80 `SYS.BIN` loads at `$8800`, ends at `$E784`, and leaves 4219 bytes
+  before its current BSS at `$F800`.
+- Further filesystem feature work is paused until the new 6502 staged boot is
+  validated on hardware.
+- After 6502 hardware validation, the next implementation milestone is aligning
+  Z80 with the same `STAGE0.BIN` plus `SYSTEM.BIN` boot contract, then removing
+  platform wrappers that only exist because staging is currently 6502-specific.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -33,21 +40,249 @@ Paused filesystem work to resume after memory/layout stabilization:
 
 Immediate memory/layout questions:
 
-- Where should the 6502 ROM loader keep its C stack while reading `SYS.BIN`?
-- Should 6502 `SYS.BIN` reclaim ROM in a tiny assembly prelude before entering C
-  so the system C stack can live safely in high RAM?
-- Should `SYS.BIN` become a staged image with a small low-memory loader plus a
-  high-memory resident body after ROM is disabled?
+- Can the 6502 resident image avoid crossing `$FE00` while FAT and process
+  services continue to grow?
+- Can stage zero get smaller without depending on inherited VERA SD card state?
+  The attempted inherited-state optimization reduced it to about 3100 bytes, but
+  failed on hardware with `S0 read $02`.
+- Can the large resident FAT implementation be split internally or trimmed so
+  read-only/path services and write/create services do not pull in unnecessary
+  helpers on every build?
+- Z80 should adopt the same resident naming and handoff idea after the 6502 path
+  is validated: ROM builds a sector list, stage zero loads `SYSTEM.BIN`, and
+  stage zero avoids carrying full FAT code. Once both platforms stage the same
+  way, remove `#if 6502`/`#if JRE8BOS_STAGE0` special-case wrappers that can be
+  replaced with role-based or platform-neutral boot contracts.
 - Should the fixed 6502 OS vector/command-line/cache page remain at `$8000`, or
   should those addresses be moved/abstracted as part of the memory ABI?
 - Should memory size reports and map checks become mandatory build output before
   more resident FAT features are added?
 
+## SYS.BIN Growth Options
+
+This section captures the current design options for making an ever-growing
+`SYS.BIN` work on all supported systems. The immediate pressure is visible on
+6502, but the goal is a common model that also makes Z80 and future ports easier
+to reason about.
+
+### 1. Two-Stage System Load: Chosen Core Solution
+
+Use ROM to hand off through a tiny RAM-resident stage on every supported
+platform. The stage may be loaded as a small external file or embedded in ROM and
+copied to RAM if a platform needs that. It does only the minimum:
+
+- establish a known-good stack
+- reclaim/disable ROM
+- install or preserve a minimal handoff state
+- load, copy, or relocate the larger resident system into reclaimed RAM
+- jump into the real system entry point
+
+This is the chosen long-term fix and should be implemented the same way for both
+6502 and Z80. The large system no longer has to fit entirely below `$8000` on
+6502 while ROM is still mapped, and the ROM loader's C stack no longer competes
+with the final system image. On 6502, the resident system can use `$8000-$FFFF`
+only after ROM is disabled, so a small low-memory stage is a natural bridge. On
+Z80, the same staged pattern keeps the platform model aligned even though the
+current Z80 map has more room.
+
+Tradeoff: this adds a more complex boot contract and either a second system
+artifact or a ROM-embedded image section. It should be implemented with
+build-time map checks from the start. The current 6502 implementation uses an
+SD-loaded `STAGE0.BIN` plus a ROM-prepared sector list.
+
+### 2. Resident Core Plus Transient Commands: Not A Primary Size Strategy
+
+Keep `SYS.BIN` focused on the true resident OS:
+
+- console
+- internal block device support needed for resident FAT access
+- FAT/file/path primitives shared by apps
+- app loader and command dispatch
+- OS/BDOS vectors
+- memory manager
+
+This remains a useful boundary for large optional tools, but it is not the main
+strategy for solving `SYS.BIN` growth. CP/M and DOS both kept certain command
+behavior resident, and JRE8BOS may eventually move some small/common commands
+back into the resident system for ergonomics and compatibility of expectations.
+The system should not depend on pushing every user-visible command out to `.COM`
+files just to make the resident image fit.
+
+Tradeoff: many FAT services still need to stay resident so apps can share them.
+Moving command UI out is neither enough by itself nor always desirable.
+
+Current trimming checkpoint: LCD and LED drivers have moved into `LCD.COM` and
+`LED.COM`; raw block diagnostics have moved into `SD.COM`; register dump and
+memory dump formatting are local to `DEBUG.COM`, `HEXDUMP.COM`, and `BANK.COM`.
+The resident system still carries VERA SD and core VERA text support because FAT
+access and console output depend on them. This reduced 6502 `SYSTEM.BIN` from
+30472 to 28339 bytes and Z80 `SYS.BIN` from 26414 to 24453 bytes.
+
+### 3. Loadable OS Modules Or Overlays: Revisit Carefully
+
+Do not pursue a split such as separate `FATWR.BIN`, `PATHS.BIN`, or `META.BIN`
+modules for the current core filesystem path right now. That model adds too much
+ownership and call-path complexity, and it splits closely related filesystem logic
+in a way that is not a good fit while the boot contract and flat memory map are
+still settling.
+
+However, the app-local driver trim is a useful data point: moving narrow hardware
+and diagnostic code to the commands that use it saved resident space without
+weakening the shared API. A future overlay/module design may be worth revisiting
+if it is broad and explicit, not an ad hoc split of FAT internals.
+
+Possible future overlay candidates:
+
+- optional console backends or terminal features
+- non-critical disk metadata/reporting helpers
+- compatibility shims
+- large copy/move tools that need temporary buffers or banked workspace
+- rarely used filesystem maintenance tools
+
+Rules before revisiting:
+
+- the resident kernel must still boot, load apps, and access files without loading
+  an overlay
+- core FAT read/write/path correctness should not depend on a chain of optional
+  modules
+- overlays need a stable load address, ownership model, error convention, and
+  version check
+- banked RAM should exist first if overlays are expected to relieve meaningful
+  pressure instead of merely moving bytes around inside the same 64 KiB map
+
+### 4. Banked RAM: Later Growth Path
+
+Use the extra 512 KiB SRAM for banked buffers, overlays, caches, or larger
+programs. Banked RAM can eventually hold:
+
+- filesystem buffers or caches
+- optional OS modules
+- copy/move staging buffers
+- larger applications
+- memory test/diagnostic regions
+
+Banked RAM will eventually happen after memory banking is finished, but it should
+not be the first fix for staged boot or resident fit. First, make the flat 64 KiB
+post-ROM-reclaim memory model reliable and align the 6502 and Z80 boot contracts.
+Then add banked RAM behind a portable OS memory-control API.
+
+Near-term banked-RAM design notes:
+
+- keep the first visible bank window common in concept, even if the GAL/hardware
+  decode differs by CPU
+- hide bank select behind OS calls so apps do not know which latch or I/O address
+  a board uses
+- use `BANK.COM` as the first hardware validation app before making the system
+  depend on banks
+- prefer banked RAM first for data buffers and diagnostics; executable overlays
+  can come later after load/entry ownership is clearer
+- document fixed RAM versus banked RAM in the memory map before exposing APIs
+
+Tradeoff: current hardware still needs a clean bank-select path, and banked memory
+is not directly executable unless the selected window is mapped into the CPU's
+visible address space.
+
+### 5. Compiler And Code-Size Optimization: Early Prerequisite
+
+The recent FAT write work plausibly added several kilobytes, especially on 6502 C.
+It introduced cluster allocation, FAT updates, directory entry mutation, directory
+cluster initialization, delete/free-chain behavior, rename, sector writes, status
+handling, and more 16/32-bit arithmetic. cc65 can pull in helper routines quickly
+for those patterns.
+
+Possible size work:
+
+- make trace builds opt-in for release images
+- add `make size` or `make report`, and make the size checks run as part of the
+  normal build rather than as a separate optional make stage
+- compare compiler optimization flags per platform before starting the staged
+  loader work, especially cc65 and z88dk size-oriented flags
+- add compilation gates so ROM, stage-1, resident system, app, and SD artifacts
+  are always checked/refreshed together
+- audit 32-bit arithmetic in FAT paths
+- replace generic C helpers with smaller specialized routines where it matters
+- remove duplicate status/string tables from resident code where possible
+- split `src/drivers/fat_read.c` by responsibility, at least internally, so the
+  codebase can see read/path/write/directory/status cost separately
+- keep narrow hardware support in apps unless most of the resident system or app
+  ecosystem needs it
+
+Compiler flags, size reports, and build gates should be addressed before or at
+the very beginning of option 1. Deeper code refactors can come later.
+Architecture changes are still expected to buy much more room than flags alone.
+Current flag notes: cc65 `-O` and `-Os` produce the same 6502 resident-system
+size for the current source. cc65 `-Cl` is not a good default here; it overflowed the
+6502 system RAM area by 219 bytes. z88dk `--opt-code-size` is now enabled with
+`-SO3` and reduced Z80 `SYS.BIN` by about 1.2 KiB.
+
+Current size checkpoint after moving narrow services to apps:
+
+- 6502 `SYSTEM.BIN`: 28339 bytes, `$8100-$EFB2`, 3661 bytes free before `$FE00`
+- Z80 `SYS.BIN`: 24453 bytes, `$8800-$E784`, 4219 bytes free before `$F800`
+- `STAGE0.BIN`: 4940 bytes, still intentionally small enough to load below
+  `$7000`
+
+### 6. Memory Map Changes: First Implementation Step
+
+Revisit the flat 64 KiB map after ROM reclaim. A likely 6502 target shape is:
+
+- low RAM: zero page, CPU stack, small kernel workspace, and possibly stage-1
+  loader state
+- mid RAM: transient app area or movable free RAM
+- high RAM after ROM disable: resident system body, OS vectors, system buffers,
+  and high BSS
+
+The current fixed 6502 OS vector/command-line/cache addresses at `$8000+` are
+convenient after ROM reclaim, but awkward while ROM is still mapped. A staged
+loader could preserve those addresses while still allowing the real resident body
+to live above `$8000`.
+
+The 6502 memory-mapped I/O should be evaluated first. Moving MMIO down into low
+RAM, possibly just above zero page and the CPU stack, could reduce GAL complexity
+and free pins needed for memory banking. If successful, almost all of
+`$8000-$FFFF` can become reclaimed RAM, with only CPU vectors at the top needing
+explicit handling. That shape also pairs well with a two-stage loader and later
+banked RAM.
+
+The candidate low-I/O map is documented in
+`docs/wiring/6502_LOW_IO_MEMORY_PLAN.md`, with an inactive GAL candidate at
+`src/gal/JRE6502/DEC-1-lowio.PLD`. Do not flash that candidate until the staged
+loader and 6502 linker maps are updated, because the current ROM loader still
+uses RAM starting at `$0200`.
+
+Tradeoff: changing addresses touches hardware decode, platform headers, the ABI,
+and apps, so this should be done deliberately and with an ABI bump. The benefit is
+large: a cleaner high-memory resident region and fewer GAL constraints for future
+banking.
+
+### Recommended Direction
+
+Recommended order after 6502 hardware testing:
+
+1. Align Z80 to the same staged boot model: ROM prepares a resident sector list,
+   loads `STAGE0.BIN`, and stage zero loads `SYSTEM.BIN`.
+2. Rename/normalize Z80 artifacts toward `STAGE0.BIN` and `SYSTEM.BIN` so both
+   SD folders have the same shape.
+3. Remove `#if 6502` special cases that become unnecessary once both platforms
+   have stage zero, sector-list handoff, ROM reclaim, and resident-system entry.
+4. Do the early parts of option 5 continuously: keep always-run size/map reports,
+   build gates, and compiler size flags active for both platforms.
+5. Revisit option 3 only as a deliberate overlay/module design, not as a quick
+   filesystem split.
+6. Add banked RAM APIs and diagnostics after the flat post-ROM-reclaim model is
+   reliable on both platforms.
+7. Resume paused FAT files/paths, errors/status, and disk metadata work once the
+   staged boot contract is common.
+
+The guiding rule: first make the boot contract common, then remove platform-only
+staging branches, keep binary sizes visible and gated, and only then depend on
+banked memory or overlays as growth tools.
+
 ## Memory Banking And ROM Removal
 
 Current state:
-- 6502 and Z80 systems both reclaim the boot ROM address space during `SYS.BIN`
-  startup.
+- 6502 stage zero and the Z80 resident system both reclaim the boot ROM address
+  space during startup.
 - The 6502 memory map is currently under pressure: the loaded system image is
   close enough to `$8000` that both the ROM loader's C stack and the system's own
   early C stack need an explicit, verified home.
@@ -61,16 +296,18 @@ Current state:
   bank-select backend is enabled.
 
 Todo:
-- Stabilize the 6502 `SYS.BIN` load/entry/stack model before adding more resident
-  filesystem features.
+- Validate the 6502 `STAGE0.BIN` plus sector-list `SYSTEM.BIN` load/entry
+  model before adding more resident filesystem features.
 - Add build-time checks for 6502 ROM loader BSS end, loader stack boundary,
   `SYS.BIN` load range, system early stack range, OS vector page, and high-BSS
   use.
 - Decide whether the 6502 system startup should disable ROM in assembly before
   calling C, allowing the system C stack and resident high memory state to move
   above `$8000`.
-- Consider splitting `SYS.BIN` into a tiny first-stage image and a second-stage
-  resident image once ROM has been reclaimed.
+- Keep stage zero tiny by passing it prepared boot metadata from ROM instead of
+  linking FAT parsing into it.
+- 6502 resident high BSS/workspace has moved to `$7000-$74FF`, expanding the
+  resident file window to `$8100-$FDFF`.
 - Add RAM bank switching support for the extra SRAM address lines.
 - Define a bank-select hardware path that does not depend on stealing scarce pins
   from the current Z80 or 6502 GALs.
@@ -79,19 +316,19 @@ Todo:
 - Add memory management so programs can load to arbitrary addresses and support larger/arbitrary sizes.
 
 Recommended next milestone:
-1. Fix and document the 6502 `SYS.BIN` load/entry/stack model so large system
-   images boot reliably.
-2. Add a size/map report target that prints ROM BSS end, loader/system stack
-   limits, `SYS.BIN` start/end, high-BSS usage, and transient space for both
-   platforms.
-3. Define the memory-control ABI and data model without changing app loading yet.
-4. Add platform hooks for querying total RAM, fixed RAM, banked window size, and
+1. Validate and document the 6502 stage-zero/sector-list load/entry model so
+   large system images boot reliably.
+2. Convert Z80 to the same stage-zero/sector-list `SYSTEM.BIN` model.
+3. Remove staging code paths that only exist because 6502 and Z80 currently boot
+   differently.
+4. Define the memory-control ABI and data model without changing app loading yet.
+5. Add platform hooks for querying total RAM, fixed RAM, banked window size, and
    current bank state.
-5. Pick one common first banked window shape for both platforms, then expose
+6. Pick one common first banked window shape for both platforms, then expose
    platform-specific details behind OS calls.
-6. Enable the diagnostic command/app backend so it can select banks, fill/test
+7. Enable the diagnostic command/app backend so it can select banks, fill/test
    banked RAM, and copy data between fixed RAM and a banked window.
-7. Only after the bank hardware and diagnostics are stable, teach the transient
+8. Only after the bank hardware and diagnostics are stable, teach the transient
    loader about larger or bank-assisted programs.
 
 Implementation thoughts:
@@ -312,7 +549,8 @@ Paused until the 6502 memory/layout problem is resolved:
 Active next milestone:
 
 4. Memory and process management:
-   - First stabilize 6502 `SYS.BIN` loading and early stack placement.
+   - First validate 6502 `STAGE0.BIN` plus sector-list `SYSTEM.BIN` loading and
+     early stack placement.
    - Decide whether ROM reclaim should happen in assembly before entering C on
      6502.
    - Add map/size guardrails so future resident growth fails at build time with
@@ -383,6 +621,8 @@ Todo:
 - Add a size report target that prints ROM payload, padded ROM size, `SYS.BIN`, and all `.COM` sizes.
 - Keep ROM diagnostics minimal as new system features grow.
 - Continue moving repeated app logic behind OS vectors when it clearly saves space.
+- Keep narrow diagnostics and hardware controls app-local when they are not used
+  by most of the resident system or app ecosystem.
 
 Implementation thoughts:
 - A `make size` or `make report` target would make it easier to see when a refactor helps or hurts.

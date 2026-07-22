@@ -2,6 +2,7 @@
 #include "boot_services.h"
 
 static unsigned char console_output = CONSOLE_OUTPUT_SERIAL;
+
 void console_init(void) {
     boot_console_init();
     console_output = CONSOLE_OUTPUT_SERIAL;

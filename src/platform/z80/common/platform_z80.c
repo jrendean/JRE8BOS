@@ -1,12 +1,14 @@
 #include "driver_16550.h"
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_SYSTEM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
 #if defined(JRE8BOS_ENABLE_PS2)
 #include "driver_ps2_keyboard.h"
 #endif
 #endif
+#if !defined(JRE8BOS_STAGE0)
 #include "driver_vera_text.h"
+#endif
 #include "console.h"
 #include "platform.h"
 
@@ -119,7 +121,7 @@ static unsigned char vera_spi_transfer(unsigned char tx_byte) {
     return z80_io_read_asm((unsigned char)(VERA_BASE_PORT + VERA_SPI_DATA));
 }
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_SYSTEM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 static void hd44780_bus_settle_hw(void) {
     (void)z80_io_read_asm(LCD_PORT_A);
     (void)z80_io_read_asm(LCD_PORT_A);
@@ -186,7 +188,7 @@ static void hd44780_delay_long_hw(void* context) {
 
 static unsigned char uart16550_base_port;
 static uart16550_driver_t terminal_driver;
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_SYSTEM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 static hd44780_driver_t lcd_driver;
 #endif
 #if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
@@ -206,9 +208,11 @@ static unsigned char vera_read_register_hw(void* context, unsigned char reg) {
 }
 
 static unsigned char vera_base_port;
+#if !defined(JRE8BOS_STAGE0)
 static vera_text_driver_t vera_driver;
+#endif
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_SYSTEM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 static void led_bank_apply_hw(unsigned char state) {
     unsigned char mcr = uart16550_read_register(&terminal_driver, UART16550_REG_MCR);
     unsigned char preserved = (unsigned char)(mcr & (unsigned char)~(UART16550_MCR_LED1 | UART16550_MCR_LED2));
@@ -248,7 +252,7 @@ static void platform_configure_drivers(void) {
     terminal_driver.line_control = 0x03;
     terminal_driver.modem_control = UART16550_MCR_RTS;
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_SYSTEM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
     lcd_driver.context = 0;
     lcd_driver.init_bus = hd44780_bus_init_hw;
     lcd_driver.write_nibble = hd44780_write_nibble_hw;
@@ -257,6 +261,7 @@ static void platform_configure_drivers(void) {
 #endif
 
     vera_base_port = VERA_BASE_PORT;
+#if !defined(JRE8BOS_STAGE0)
     vera_driver.context = &vera_base_port;
     vera_driver.write_register = vera_write_register_hw;
     vera_driver.read_register = vera_read_register_hw;
@@ -266,8 +271,9 @@ static void platform_configure_drivers(void) {
     vera_driver.map_base = 0x0000;
     vera_driver.l0_config = 0x60;
     vera_driver.l0_tilebase = 0x78;
+#endif
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_SYSTEM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
     led_driver.count = 2;
     led_driver.masks = led_masks;
     led_driver.initial_state = 0;
@@ -289,7 +295,7 @@ void platform_console_putc(char c) {
     uart16550_putc(&terminal_driver, c);
 }
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_SYSTEM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 void lcd_init(void) {
     hd44780_init(&lcd_driver);
 }
@@ -311,6 +317,7 @@ void lcd_printstring(const char* s) {
 }
 #endif
 
+#if !defined(JRE8BOS_STAGE0)
 void vera_init(void) {
     vera_text_init(&vera_driver);
 }
@@ -339,6 +346,7 @@ void vera_goto(unsigned char x, unsigned char y) {
 void vera_printstring(const char* s) {
     vera_text_puts(&vera_driver, s);
 }
+#endif
 
 void platform_vera_write_reg(unsigned char reg, unsigned char value) {
     vera_write_register_hw(&vera_base_port, reg, value);
@@ -348,7 +356,7 @@ unsigned char platform_vera_read_reg(unsigned char reg) {
     return vera_read_register_hw(&vera_base_port, reg);
 }
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_SYSTEM)
+#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 void platform_led_init(void) {
     led_bank_init(&led_driver);
 }
@@ -401,6 +409,7 @@ void system_run_program(unsigned int address) {
     program();
 }
 
+#if !defined(JRE8BOS_STAGE0)
 void dump_registers(void) {
     console_puts("\r\nZ80 platform\r\n");
     console_dump_byte("UART", UART16550_BASE_PORT);
@@ -413,3 +422,4 @@ void dump_registers(void) {
     console_dump_byte("SPI", z80_io_read_asm((unsigned char)(VERA_BASE_PORT + VERA_SPI_CTRL)));
     console_puts("\r\n");
 }
+#endif

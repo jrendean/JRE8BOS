@@ -22,7 +22,7 @@ The ROM should only contain:
 - SD/FAT loading code needed to find and load the system image;
 - minimal diagnostic commands useful when the system fails to boot.
 
-The loaded system image, `SYS.BIN`, should contain:
+The resident system image, `SYSTEM.BIN`, should contain:
 
 - the command shell;
 - OS vectors and syscall/BDOS-style services;
@@ -31,9 +31,9 @@ The loaded system image, `SYS.BIN`, should contain:
 - FAT/block device operations used by commands and apps;
 - transient `.COM` app loading and dispatch.
 
-Transient apps should stay small. They should call into `SYS.BIN` through the OS ABI
-instead of statically carrying duplicate console, parser, filesystem, dump, or device
-support code.
+Transient apps should stay small. They should call into the resident system
+through the OS ABI instead of statically carrying duplicate console, parser,
+filesystem, dump, or device support code.
 
 The design is intentionally influenced by CP/M and DOS:
 
@@ -74,8 +74,8 @@ checking storage, dumping a little memory, and manually retrying the system boot
 
 ### System Image
 
-`SYS.BIN` is the loaded operating system image. It is the main environment users and
-apps interact with after boot.
+`SYSTEM.BIN` is the loaded operating system image. It is the main environment
+users and apps interact with after boot.
 
 Current system responsibilities:
 
@@ -140,7 +140,7 @@ Current driver areas include:
 
 The intended rule is that ROM should only link the drivers it needs to boot and
 diagnose failures. Richer commands and reusable user-facing behavior should move into
-`SYS.BIN` or apps.
+`SYSTEM.BIN` or apps.
 
 ## Boot Flow
 
@@ -154,9 +154,8 @@ The current boot flow is:
 6. ROM attempts to locate and load the system image from FAT storage.
 7. If the system image loads successfully, ROM jumps to the system entry point.
 8. If boot fails, ROM remains in the diagnostic monitor.
-9. On 6502, ROM passes a prepared `SYSTEM.BIN` sector list to `STAGE0.BIN`;
-   stage zero reclaims ROM, reads the resident system into high RAM, and starts
-   it. On Z80, ROM still starts the resident `SYS.BIN` directly.
+9. ROM passes a prepared `SYSTEM.BIN` sector list to `STAGE0.BIN`; stage zero
+   reclaims ROM, reads the resident system into RAM, and starts it.
 10. The resident system initializes the OS vector table and syscall gate, and
    enters the shell.
 11. The shell runs built-in commands or loads transient `.COM` apps.
@@ -210,7 +209,7 @@ own them:
 
 - `common` for code shared by all binary types on the same CPU/platform;
 - `rom` for code/configuration only needed by ROM builds;
-- `sys` for code/configuration only needed by `SYS.BIN`;
+- `sys` for code/configuration only needed by `SYSTEM.BIN`;
 - `app` for transient app runtime and linker configuration.
 
 ## ABI Boundaries
@@ -220,13 +219,13 @@ There are two important ABI boundaries:
 1. ROM boot services to loaded system.
 2. Loaded system to transient apps.
 
-The boot-services ABI is the stable surface provided by ROM. Current `SYS.BIN`
-images are self-contained after handoff, so this table is kept small and focused on
-bootstrap entry points rather than user-facing system services.
+The boot-services ABI is the stable surface provided by ROM. Current resident
+system images are self-contained after handoff, so this table is kept small and
+focused on bootstrap entry points rather than user-facing system services.
 
-The OS ABI is the stable surface provided by `SYS.BIN`. It lets apps call console,
-filesystem, process, and utility services without linking those services into every
-app.
+The OS ABI is the stable surface provided by `SYSTEM.BIN`. It lets apps call
+console, filesystem, process, and utility services without linking those services
+into every app.
 
 The current ABI uses vector tables and platform-specific call gates. The exact
 addresses, slot order, call numbers, calling conventions, and memory maps are
@@ -245,7 +244,8 @@ When adding ABI features:
 The current system uses fixed memory regions per CPU:
 
 - ROM lives at the platform ROM address range.
-- `SYS.BIN` is loaded to a platform-defined system load address.
+- `SYSTEM.BIN` is loaded to a platform-defined resident-system address by
+  `STAGE0.BIN`.
 - Transient apps are loaded to a platform-defined app load address.
 - Command-line and app-cache buffers live near the OS vector/call-gate region.
 
@@ -285,9 +285,9 @@ Current output layout:
 
 ```text
 output/6502/          6502 ROM, STAGE0.BIN, SYSTEM.BIN, and apps
-output/z80/           Z80 ROM, SYS.BIN, and apps
+output/z80/           Z80 ROM, STAGE0.BIN, SYSTEM.BIN, and apps
 output/sd/6502/       staged 6502 STAGE0.BIN, SYSTEM.BIN, and apps
-output/sd/z80/        staged Z80 SYS.BIN and apps
+output/sd/z80/        staged Z80 STAGE0.BIN, SYSTEM.BIN, and apps
 ```
 
 The ROM and system builds intentionally use different source lists. This prevents the
@@ -313,9 +313,9 @@ The current boot expectation is:
 
 - ROM initializes the storage path;
 - ROM reads FAT media;
-- ROM loads the platform boot image from the SD card;
-- on 6502, ROM gives stage zero a raw sector list so stage zero can load
-  `SYSTEM.BIN` after reclaiming ROM without carrying FAT code;
+- ROM loads the platform stage-zero image from the SD card;
+- ROM gives stage zero a raw sector list so stage zero can load `SYSTEM.BIN`
+  after reclaiming ROM without carrying FAT code;
 - the resident system later provides richer media commands and app loading.
 
 The default tested boot path uses SD card media. VERA SD support is part of the
@@ -325,7 +325,7 @@ ROM and system builds.
 The storage direction is:
 
 - keep only boot-critical file loading in ROM;
-- move browsing, diagnostics, app loading, and richer file operations into `SYS.BIN`;
+- move browsing, diagnostics, app loading, and richer file operations into `SYSTEM.BIN`;
 - expose stable filesystem calls through the OS ABI when apps need them.
 
 ## Console and Device I/O Model
@@ -354,7 +354,7 @@ There are two command environments:
 - System shell commands.
 
 ROM commands live in `src/rom/commands.c`. They should remain minimal and should only
-support recovery and diagnosis when `SYS.BIN` cannot boot.
+support recovery and diagnosis when `STAGE0.BIN` or `SYSTEM.BIN` cannot boot.
 
 System shell commands live in `src/sys/commands.c`. They may use system services,
 shared helpers, FAT operations, and app launching behavior.
@@ -433,7 +433,7 @@ system matures.
 Use these rules when changing the architecture:
 
 - Keep ROM minimal.
-- Put user-facing shell behavior in `SYS.BIN`, not ROM.
+- Put user-facing shell behavior in `SYSTEM.BIN`, not ROM.
 - Put optional commands in apps when they do not need to be resident.
 - Put shared app services behind OS calls instead of copying helpers into apps.
 - Keep user-visible parsing and error formatting in shared helpers so built-ins and

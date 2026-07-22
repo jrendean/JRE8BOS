@@ -2,9 +2,15 @@
 #define BOOT_HANDOFF_H
 
 #define BOOT_HANDOFF_MAGIC 0x4A52
+#ifndef BOOT_HANDOFF_PARAM_ADDR
 #define BOOT_HANDOFF_PARAM_ADDR 0x7000
+#endif
+#ifndef BOOT_HANDOFF_SECTOR_LIST_ADDR
 #define BOOT_HANDOFF_SECTOR_LIST_ADDR 0x7010
+#endif
+#ifndef BOOT_HANDOFF_MAX_SECTORS
 #define BOOT_HANDOFF_MAX_SECTORS 96
+#endif
 
 typedef struct {
     unsigned int magic;

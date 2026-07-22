@@ -3,7 +3,7 @@
 This is a working todo list for larger system direction. The current shape is:
 
 - ROM boots from SD, exposes minimal diagnostics, and provides boot-services vectors.
-- `SYS.BIN` owns the shell, OS vectors, shared utilities, FAT access, and transient app dispatch.
+- `SYSTEM.BIN` owns the shell, OS vectors, shared utilities, FAT access, and transient app dispatch.
 - `.COM` apps use the OS vector surface instead of linking repeated helper code.
 
 ## Current Focus
@@ -12,20 +12,20 @@ Status as of the current filesystem/memory checkpoint:
 
 - Z80 has validated the recent FAT write-management additions, including
   `MKDIR.COM` and `RMDIR.COM`.
-- 6502 now uses a tiny SD-loaded `STAGE0.BIN`. ROM finds `SYSTEM.BIN`, builds a
-  raw sector list from its FAT chain, loads `STAGE0.BIN` at `$0910`, and jumps to
-  it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into `$8100`, and jumps
-  to it.
-- Current size report: 6502 `STAGE0.BIN` is 4940 bytes and ends at `$1C5B`,
-  leaving 21412 bytes before the sector list at `$7000`. Resident `SYSTEM.BIN`
-  is 28339 bytes and runs at `$8100-$EFB2`, leaving 3661 bytes before the I/O page
-  at `$FE00`. Z80 `SYS.BIN` loads at `$8800`, ends at `$E784`, and leaves 4219 bytes
-  before its current BSS at `$F800`.
-- Further filesystem feature work is paused until the new 6502 staged boot is
-  validated on hardware.
-- After 6502 hardware validation, the next implementation milestone is aligning
-  Z80 with the same `STAGE0.BIN` plus `SYSTEM.BIN` boot contract, then removing
-  platform wrappers that only exist because staging is currently 6502-specific.
+- Both 6502 and Z80 now use an SD-loaded `STAGE0.BIN`. ROM finds `SYSTEM.BIN`,
+  builds a raw sector list from its FAT chain, loads `STAGE0.BIN`, and jumps to
+  it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into the resident load
+  address, and jumps to it.
+- Current size report: 6502 `STAGE0.BIN` is 5104 bytes and ends at `$1CFF`,
+  leaving 21245 bytes before the sector list at `$7000`. 6502 resident
+  `SYSTEM.BIN` is 28313 bytes and runs at `$8100-$EF98`, leaving 3687 bytes
+  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4830 bytes and runs at
+  `$E900-$FBDD`, with BSS/stack above it before the high-stage limit at `$FE00`. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$E374`, leaves 5259 bytes
+  before BSS at `$F800`, and leaves 1403 bytes before stage-zero overlap during
+  boot.
+- Further filesystem feature work is paused until the common staged boot is
+  validated on both hardware systems.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -48,22 +48,19 @@ Immediate memory/layout questions:
 - Can the large resident FAT implementation be split internally or trimmed so
   read-only/path services and write/create services do not pull in unnecessary
   helpers on every build?
-- Z80 should adopt the same resident naming and handoff idea after the 6502 path
-  is validated: ROM builds a sector list, stage zero loads `SYSTEM.BIN`, and
-  stage zero avoids carrying full FAT code. Once both platforms stage the same
-  way, remove `#if 6502`/`#if JRE8BOS_STAGE0` special-case wrappers that can be
-  replaced with role-based or platform-neutral boot contracts.
+- Keep removing platform-specific staging code that can be replaced with
+  role-based or platform-neutral boot contracts.
 - Should the fixed 6502 OS vector/command-line/cache page remain at `$8000`, or
   should those addresses be moved/abstracted as part of the memory ABI?
 - Should memory size reports and map checks become mandatory build output before
   more resident FAT features are added?
 
-## SYS.BIN Growth Options
+## Resident System Growth Options
 
 This section captures the current design options for making an ever-growing
-`SYS.BIN` work on all supported systems. The immediate pressure is visible on
-6502, but the goal is a common model that also makes Z80 and future ports easier
-to reason about.
+resident system work on all supported systems. The immediate pressure is visible
+on 6502, but the goal is a common model that also makes Z80 and future ports
+easier to reason about.
 
 ### 1. Two-Stage System Load: Chosen Core Solution
 
@@ -92,7 +89,7 @@ SD-loaded `STAGE0.BIN` plus a ROM-prepared sector list.
 
 ### 2. Resident Core Plus Transient Commands: Not A Primary Size Strategy
 
-Keep `SYS.BIN` focused on the true resident OS:
+Keep `SYSTEM.BIN` focused on the true resident OS:
 
 - console
 - internal block device support needed for resident FAT access
@@ -102,7 +99,7 @@ Keep `SYS.BIN` focused on the true resident OS:
 - memory manager
 
 This remains a useful boundary for large optional tools, but it is not the main
-strategy for solving `SYS.BIN` growth. CP/M and DOS both kept certain command
+strategy for solving resident-system growth. CP/M and DOS both kept certain command
 behavior resident, and JRE8BOS may eventually move some small/common commands
 back into the resident system for ergonomics and compatibility of expectations.
 The system should not depend on pushing every user-visible command out to `.COM`
@@ -116,7 +113,7 @@ Current trimming checkpoint: LCD and LED drivers have moved into `LCD.COM` and
 memory dump formatting are local to `DEBUG.COM`, `HEXDUMP.COM`, and `BANK.COM`.
 The resident system still carries VERA SD and core VERA text support because FAT
 access and console output depend on them. This reduced 6502 `SYSTEM.BIN` from
-30472 to 28339 bytes and Z80 `SYS.BIN` from 26414 to 24453 bytes.
+30472 to 28313 bytes and Z80 resident system from 26414 to 24437 bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -213,14 +210,16 @@ Architecture changes are still expected to buy much more room than flags alone.
 Current flag notes: cc65 `-O` and `-Os` produce the same 6502 resident-system
 size for the current source. cc65 `-Cl` is not a good default here; it overflowed the
 6502 system RAM area by 219 bytes. z88dk `--opt-code-size` is now enabled with
-`-SO3` and reduced Z80 `SYS.BIN` by about 1.2 KiB.
+`-SO3` and reduced the Z80 resident system by about 1.2 KiB.
 
-Current size checkpoint after moving narrow services to apps:
+Current size checkpoint after moving narrow services to apps and aligning Z80
+stage zero:
 
-- 6502 `SYSTEM.BIN`: 28339 bytes, `$8100-$EFB2`, 3661 bytes free before `$FE00`
-- Z80 `SYS.BIN`: 24453 bytes, `$8800-$E784`, 4219 bytes free before `$F800`
-- `STAGE0.BIN`: 4940 bytes, still intentionally small enough to load below
-  `$7000`
+- 6502 `SYSTEM.BIN`: 28313 bytes, `$8100-$EF98`, 3687 bytes free before `$FE00`
+- 6502 `STAGE0.BIN`: 5104 bytes, `$0910-$1CFF`
+- Z80 `SYSTEM.BIN`: 24437 bytes, `$8400-$E374`, 1419 bytes free before stage
+  overlap and 5243 bytes free before `$F800`
+- Z80 `STAGE0.BIN`: 4830 bytes, `$E900-$FBDD`
 
 ### 6. Memory Map Changes: First Implementation Step
 
@@ -257,21 +256,19 @@ banking.
 
 ### Recommended Direction
 
-Recommended order after 6502 hardware testing:
+Recommended order after staged-boot hardware testing:
 
-1. Align Z80 to the same staged boot model: ROM prepares a resident sector list,
-   loads `STAGE0.BIN`, and stage zero loads `SYSTEM.BIN`.
-2. Rename/normalize Z80 artifacts toward `STAGE0.BIN` and `SYSTEM.BIN` so both
-   SD folders have the same shape.
-3. Remove `#if 6502` special cases that become unnecessary once both platforms
-   have stage zero, sector-list handoff, ROM reclaim, and resident-system entry.
-4. Do the early parts of option 5 continuously: keep always-run size/map reports,
+1. Validate 6502 and Z80 staged boot on hardware.
+2. Remove remaining staging special cases that can become role-based now that both
+   platforms have stage zero, sector-list handoff, ROM reclaim, and
+   resident-system entry.
+3. Do the early parts of option 5 continuously: keep always-run size/map reports,
    build gates, and compiler size flags active for both platforms.
-5. Revisit option 3 only as a deliberate overlay/module design, not as a quick
+4. Revisit option 3 only as a deliberate overlay/module design, not as a quick
    filesystem split.
-6. Add banked RAM APIs and diagnostics after the flat post-ROM-reclaim model is
+5. Add banked RAM APIs and diagnostics after the flat post-ROM-reclaim model is
    reliable on both platforms.
-7. Resume paused FAT files/paths, errors/status, and disk metadata work once the
+6. Resume paused FAT files/paths, errors/status, and disk metadata work once the
    staged boot contract is common.
 
 The guiding rule: first make the boot contract common, then remove platform-only
@@ -281,8 +278,7 @@ banked memory or overlays as growth tools.
 ## Memory Banking And ROM Removal
 
 Current state:
-- 6502 stage zero and the Z80 resident system both reclaim the boot ROM address
-  space during startup.
+- 6502 and Z80 stage zero both reclaim the boot ROM address space during startup.
 - The 6502 memory map is currently under pressure: the loaded system image is
   close enough to `$8000` that both the ROM loader's C stack and the system's own
   early C stack need an explicit, verified home.
@@ -299,7 +295,7 @@ Todo:
 - Validate the 6502 `STAGE0.BIN` plus sector-list `SYSTEM.BIN` load/entry
   model before adding more resident filesystem features.
 - Add build-time checks for 6502 ROM loader BSS end, loader stack boundary,
-  `SYS.BIN` load range, system early stack range, OS vector page, and high-BSS
+  resident-system load range, system early stack range, OS vector page, and high-BSS
   use.
 - Decide whether the 6502 system startup should disable ROM in assembly before
   calling C, allowing the system C stack and resident high memory state to move
@@ -318,9 +314,9 @@ Todo:
 Recommended next milestone:
 1. Validate and document the 6502 stage-zero/sector-list load/entry model so
    large system images boot reliably.
-2. Convert Z80 to the same stage-zero/sector-list `SYSTEM.BIN` model.
-3. Remove staging code paths that only exist because 6502 and Z80 currently boot
-   differently.
+2. Validate Z80's stage-zero/sector-list `SYSTEM.BIN` model on hardware.
+3. Remove any remaining staging code paths that only existed because 6502 and Z80
+   booted differently.
 4. Define the memory-control ABI and data model without changing app loading yet.
 5. Add platform hooks for querying total RAM, fixed RAM, banked window size, and
    current bank state.
@@ -333,13 +329,17 @@ Recommended next milestone:
 
 Implementation thoughts:
 - Define a platform memory-control API in the OS table first. Keep it small: query memory layout, select RAM bank, map/unmap ROM, and copy between banks.
-- Make ROM responsible only for loading `SYS.BIN`, installing boot-service entry points somewhere stable, and handing off. If ROM can be unmapped, entry stubs must live in RAM or in a small non-switched page.
+- Make ROM responsible only for loading `STAGE0.BIN`, preparing the `SYSTEM.BIN`
+  sector list, installing boot-service entry points somewhere stable, and handing
+  off. If ROM can be unmapped, entry stubs must live in RAM or in a small
+  non-switched page.
 - Reserve a fixed low or high RAM page for:
   - boot-services/OS call gates
   - current bank state
   - interrupt/vector trampolines
   - transient command line/cache metadata
-- Teach `SYS.BIN` to maintain a memory map with regions such as resident system, transient program, file buffers, banked buffers, and free RAM.
+- Teach the resident system to maintain a memory map with regions such as
+  resident system, transient program, file buffers, banked buffers, and free RAM.
 - Replace the single fixed transient load address model with a loader contract:
   - load address
   - entry address
@@ -371,13 +371,13 @@ Implementation thoughts:
   - console router: active input, active output, mirror output, fallback device
 - Extend OS vectors with console device selection and capability queries.
 - Keep ROM default conservative: UART first, optionally VERA output if initialized. ROM diagnostics should still work when keyboard/VERA are absent.
-- Let `SYS.BIN` own richer console policy, such as:
+- Let `SYSTEM.BIN` own richer console policy, such as:
   - `console in uart|ps2`
   - `console out serial|vera|both`
   - `console status`
 - Current first step: system console output defaults to serial and can be switched
   to VERA or mirrored to both from the shell.
-- ROM and `SYS.BIN` should use the same console autodetect path so booting from SD can show the same device report on serial and VERA.
+- ROM and `SYSTEM.BIN` should use the same console autodetect path so booting from SD can show the same device report on serial and VERA.
 - LCD detection likely needs either a safe HD44780 busy/status read with timeout or a platform capability override for write-only wiring.
 - PS/2 should probably enter as a driver with scan-code decode isolated from the console router. That lets us later support raw key events as well as translated characters.
 - VERA text output should be treated as a console backend, not only an app feature. The current VERA driver already has enough primitives for putc, clear, color, border, and cursor movement.
@@ -618,7 +618,7 @@ Questions to settle:
 
 Todo:
 - Make trace builds opt-in for release size.
-- Add a size report target that prints ROM payload, padded ROM size, `SYS.BIN`, and all `.COM` sizes.
+- Add a size report target that prints ROM payload, padded ROM size, `STAGE0.BIN`, `SYSTEM.BIN`, and all `.COM` sizes.
 - Keep ROM diagnostics minimal as new system features grow.
 - Continue moving repeated app logic behind OS vectors when it clearly saves space.
 - Keep narrow diagnostics and hardware controls app-local when they are not used

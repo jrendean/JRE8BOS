@@ -3,11 +3,12 @@ EXTERN _system_main
 EXTERN __BSS_head
 EXTERN __BSS_UNINITIALIZED_head
 
-STACK_TOP:       EQU 0x87FF
+STACK_TOP:       EQU 0x83FF
 
 SECTION code_crt_init
 
 _system_start:
+        di
         ld      sp, STACK_TOP
         ld      hl, __BSS_head
         ld      de, __BSS_head + 1
@@ -16,6 +17,10 @@ _system_start:
         or      c
         jr      z, _clear_bss_done
         ld      (hl), 0
+        dec     bc
+        ld      a, b
+        or      c
+        jr      z, _clear_bss_done
         ldir
 _clear_bss_done:
         call    _system_main

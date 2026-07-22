@@ -12,8 +12,11 @@ SDZ80 = $(SDDIR)/z80
 BOOT_SERVICES_ADDR_Z80 ?= 0x7E00
 SYS_LOAD_ADDR_6502 ?= 0x0910
 RESIDENT_LOAD_ADDR_6502 ?= 0x8100
-SYS_LOAD_ADDR_Z80 ?= 0x8800
-SYS_LOAD_ORG_Z80 ?= 34816
+SYS_LOAD_ADDR_Z80 ?= 0xE600
+RESIDENT_LOAD_ADDR_Z80 ?= 0x8400
+SYS_LOAD_ORG_Z80 ?= 33792
+BOOT_HANDOFF_PARAM_ADDR_Z80 ?= 0x8800
+BOOT_HANDOFF_SECTOR_LIST_ADDR_Z80 ?= 0x8810
 MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0x8003
 MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x7000
 MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x0500
@@ -79,22 +82,26 @@ APP_COMS = $(foreach app,$(APP_NAMES),$(APP_COM_$(app)))
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := powershell -NoProfile -Command New-Item -ItemType Directory -Force -Path
     MKDIR_QUIET := > NUL
-    COPY_SD_6502 := powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue -Path '$(SD6502)\*.COM','$(SD6502)\SYS.BIN','$(SD6502)\STAGE0.BIN','$(SD6502)\SYSTEM.BIN'; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';)"
-    COPY_SD_Z80 := powershell -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue -Path '$(SDZ80)\*.COM','$(SDZ80)\SYS.BIN'; Copy-Item -Force '$(OUTZ80)\sys.bin' '$(SDZ80)\SYS.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';)"
+    CLEAN_OUT_6502 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null"
+    CLEAN_OUT_Z80 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null"
+    COPY_SD_6502 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';)"
+    COPY_SD_Z80 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';)"
 else
     MKDIR := mkdir -p
     MKDIR_QUIET := >/dev/null
-    COPY_SD_6502 := rm -f $(SD6502)/*.COM $(SD6502)/SYS.BIN $(SD6502)/STAGE0.BIN $(SD6502)/SYSTEM.BIN && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_COMS),$(OUT6502)/$(com)) $(SD6502)/
-    COPY_SD_Z80 := rm -f $(SDZ80)/*.COM $(SDZ80)/SYS.BIN && cp $(OUTZ80)/sys.bin $(SDZ80)/SYS.BIN && cp $(foreach com,$(APP_COMS),$(OUTZ80)/$(com)) $(SDZ80)/
+    CLEAN_OUT_6502 := rm -rf $(OUT6502) && mkdir -p $(OUT6502)
+    CLEAN_OUT_Z80 := rm -rf $(OUTZ80) && mkdir -p $(OUTZ80)
+    COPY_SD_6502 := rm -rf $(SD6502) && mkdir -p $(SD6502) && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_COMS),$(OUT6502)/$(com)) $(SD6502)/
+    COPY_SD_Z80 := rm -rf $(SDZ80) && mkdir -p $(SDZ80) && cp $(OUTZ80)/stage0.bin $(SDZ80)/STAGE0.BIN && cp $(OUTZ80)/system.bin $(SDZ80)/SYSTEM.BIN && cp $(foreach com,$(APP_COMS),$(OUTZ80)/$(com)) $(SDZ80)/
 endif
 
 all: 6502 z80
 
 system: directories apps_6502 apps_z80
 
-6502: rom_6502 stage0_6502 apps_6502
+6502: clean_6502 rom_6502 stage0_6502 apps_6502
 
-z80: rom_z80 apps_z80
+z80: clean_z80 rom_z80 stage0_z80 apps_z80
 
 size: size_6502 size_z80
 
@@ -102,9 +109,9 @@ size_6502:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 size_z80:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
-.PHONY: all system 6502 z80 size size_6502 size_z80 directories rom_6502 rom_z80 stage0_6502 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
+.PHONY: all system 6502 z80 size size_6502 size_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
 directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${SDDIR} ${SD6502} ${SDZ80}
 
@@ -126,14 +133,19 @@ ${SD6502}: ${SDDIR}
 ${SDZ80}: ${SDDIR}
 	${MKDIR} ${SDZ80} ${MKDIR_QUIET}
 
+clean_6502: ${OUTDIR}
+	$(CLEAN_OUT_6502)
+
+clean_z80: ${OUTDIR}
+	$(CLEAN_OUT_Z80)
+
 rom_6502: directories
 	$(CL65) --cpu 65C02 -t none \
 		$(CL65_OPT_FLAGS) \
 		-D _6502 \
 		$(TRACE_DEFS_6502) \
 		-D JRE8BOS_ROM \
-		-D BOOT_SYSTEM_LOAD_ADDR=$(SYS_LOAD_ADDR_6502) \
-		-D BOOT_TEMP_LOAD_ADDR=$(SYS_LOAD_ADDR_6502) \
+		-D BOOT_STAGE_LOAD_ADDR=$(SYS_LOAD_ADDR_6502) \
 		-D BOOT_RESIDENT_LOAD_ADDR=$(RESIDENT_LOAD_ADDR_6502) \
 		-I src/include \
 		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
@@ -223,7 +235,10 @@ rom_z80: directories
 		-D_Z80 \
 		$(TRACE_DEFS_Z80) \
 		-DJRE8BOS_ROM \
-		-DBOOT_SYSTEM_LOAD_ADDR=$(SYS_LOAD_ADDR_Z80) \
+		-DBOOT_STAGE_LOAD_ADDR=$(SYS_LOAD_ADDR_Z80) \
+		-DBOOT_RESIDENT_LOAD_ADDR=$(RESIDENT_LOAD_ADDR_Z80) \
+		-DBOOT_HANDOFF_PARAM_ADDR=$(BOOT_HANDOFF_PARAM_ADDR_Z80) \
+		-DBOOT_HANDOFF_SECTOR_LIST_ADDR=$(BOOT_HANDOFF_SECTOR_LIST_ADDR_Z80) \
 		-Isrc/include \
 		src/platform/z80/rom/memory_z80.asm \
 		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
@@ -254,13 +269,33 @@ system_z80: directories
 		src/drivers/block_device.c src/drivers/fat_read.c \
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/common/io_z80.asm \
-		-bn $(OUTZ80)/sys.bin \
+		-bn $(OUTZ80)/system.bin \
 		-create-app -m -zorg=$(SYS_LOAD_ORG_Z80)
-	powershell -NoProfile -Command "$$max=0xF800-$(SYS_LOAD_ORG_Z80); $$len=(Get-Item '$(OUTZ80)/sys.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 SYS.BIN too large: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
+	powershell -NoProfile -Command "$$max=$(SYS_LOAD_ADDR_Z80)-$(RESIDENT_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/system.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 SYSTEM.BIN too large before stage0 overlap: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
-apps_z80: $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
+stage0_z80: directories
+	$(Z88DK) +z80 --no-crt \
+		$(Z88DK_OPT_FLAGS) \
+		-D_Z80 \
+		$(TRACE_DEFS_SYS_Z80) \
+		-DJRE8BOS_STAGE0 \
+		-DBOOT_HANDOFF_PARAM_ADDR=$(BOOT_HANDOFF_PARAM_ADDR_Z80) \
+		-DBOOT_HANDOFF_SECTOR_LIST_ADDR=$(BOOT_HANDOFF_SECTOR_LIST_ADDR_Z80) \
+		-Isrc/include \
+		src/platform/z80/stage0/stage0_memory.asm \
+		src/platform/z80/stage0/stage0_start.asm \
+		src/stage0/stage0_main.c src/sys/memory_control.c \
+		src/drivers/driver_16550.c \
+		src/drivers/driver_vera_sd.c src/drivers/block_device.c \
+		src/platform/z80/common/platform_z80.c \
+		src/platform/z80/common/io_z80.asm \
+		-bn $(OUTZ80)/stage0.bin \
+		-create-app -m -zorg=$(SYS_LOAD_ADDR_Z80)
+	powershell -NoProfile -Command "$$max=0xFC00-$(SYS_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/stage0.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 STAGE0.BIN too large before stage0 BSS: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
+
+apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 define APP_Z80_RULE
 app_z80_$(1): system_z80

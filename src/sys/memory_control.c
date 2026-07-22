@@ -10,7 +10,7 @@
 
 #define MEMORY_FULL_RAM_CONTROL_VALUE 0x04
 
-#if defined(_Z80) && defined(JRE8BOS_SYSTEM)
+#if defined(_Z80) && (defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0))
 #ifndef MEMORY_RECLAIM_PROBE_ADDR
 #define MEMORY_RECLAIM_PROBE_ADDR 0x2000
 #endif

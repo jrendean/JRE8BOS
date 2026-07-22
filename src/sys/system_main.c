@@ -2,7 +2,6 @@
 #include "commands.h"
 #include "console.h"
 #include "fat_read.h"
-#include "memory_control.h"
 #include "os.h"
 
 #define SYS_INPUT_BUFFER 96
@@ -40,14 +39,9 @@ static void system_media_init(void) {
 
 void system_main(void) {
     char buffer[SYS_INPUT_BUFFER];
-    unsigned char reclaim_status;
 
-    reclaim_status = memory_reclaim_boot_rom();
     console_init();
     (void)console_autodetect_output();
-    if (reclaim_status != MEMORY_RECLAIM_BOOT_ROM_DONE) {
-        console_puts("ROM!\n");
-    }
     os_init();
     system_media_init();
     console_puts("JRE8BOS\n");

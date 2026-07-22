@@ -4,7 +4,8 @@ param(
     [string]$OutDir = "output",
     [string]$SysLoad6502 = "0x0910",
     [string]$ResidentLoad6502 = "0x8100",
-    [string]$SysOrgZ80 = "34816",
+    [string]$SysLoadZ80 = "0xE600",
+    [string]$SysOrgZ80 = "33792",
     [string]$AppComs = ""
 )
 
@@ -83,17 +84,29 @@ function Report-6502 {
 
 function Report-Z80 {
     $dir = Join-Path $OutDir "z80"
+    $sysLoad = Convert-Number $SysLoadZ80
     $sysOrg = Convert-Number $SysOrgZ80
-    $sysLength = File-Length (Join-Path $dir "sys.bin")
+    $stageLength = File-Length (Join-Path $dir "stage0.bin")
+    $sysLength = File-Length (Join-Path $dir "system.bin")
     Write-Host "Z80 size report"
     Report-File "ROM" (Join-Path $dir "jre8bos.rom")
-    Report-File "SYS.BIN" (Join-Path $dir "sys.bin")
+    Report-File "STAGE0.BIN" (Join-Path $dir "stage0.bin")
+    if ($null -ne $stageLength) {
+        $stageEnd = $sysLoad + $stageLength - 1
+        $stageLimit = 0xFC00
+        $remaining = $stageLimit - $sysLoad - $stageLength
+        Write-Host ("  stage range  `${0:X4}-`${1:X4}" -f $sysLoad, $stageEnd)
+        Write-Host ("  stage free   {0,6} bytes" -f $remaining)
+    }
+    Report-File "SYSTEM.BIN" (Join-Path $dir "system.bin")
     if ($null -ne $sysLength) {
         $sysEnd = $sysOrg + $sysLength - 1
         $bssStart = 0xF800
         $remaining = $bssStart - $sysOrg - $sysLength
-        Write-Host ("  SYS range    `${0:X4}-`${1:X4}" -f $sysOrg, $sysEnd)
+        $beforeStage = $sysLoad - $sysOrg - $sysLength
+        Write-Host ("  system range `${0:X4}-`${1:X4}" -f $sysOrg, $sysEnd)
         Write-Host ("  before BSS   {0,6} bytes" -f $remaining)
+        Write-Host ("  before stage {0,6} bytes" -f $beforeStage)
     }
     Report-ComFiles $dir
 }

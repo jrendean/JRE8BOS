@@ -10,35 +10,20 @@
 #define MAX_COMMAND_ARGS 8
 #define MEDIA_PREPARE_ATTEMPTS 3
 
-#if defined(_Z80)
-#ifndef BOOT_SYSTEM_LOAD_ADDR
-#define BOOT_SYSTEM_LOAD_ADDR 0x8800
+#ifndef BOOT_STAGE_LOAD_ADDR
+#define BOOT_STAGE_LOAD_ADDR 0x0910
 #endif
-#define MEDIA_DEFAULT_LOAD_ADDR BOOT_SYSTEM_LOAD_ADDR
-#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
-#elif defined(_6502)
-#ifndef BOOT_SYSTEM_LOAD_ADDR
-#define BOOT_SYSTEM_LOAD_ADDR 0x0910
-#endif
-#define MEDIA_DEFAULT_LOAD_ADDR BOOT_SYSTEM_LOAD_ADDR
-#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
-#else
-#define MEDIA_DEFAULT_LOAD_ADDR 0x8000
-#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
-#endif
-
-#if defined(_6502)
 #ifndef BOOT_RESIDENT_LOAD_ADDR
 #define BOOT_RESIDENT_LOAD_ADDR 0x8100
 #endif
-#ifndef BOOT_STAGE_LOAD_ADDR
-#define BOOT_STAGE_LOAD_ADDR MEDIA_DEFAULT_LOAD_ADDR
+#ifndef BOOT_STAGE_FILENAME
+#define BOOT_STAGE_FILENAME "STAGE0.BIN"
 #endif
-#else
-#ifndef BOOT_RESIDENT_LOAD_ADDR
-#define BOOT_RESIDENT_LOAD_ADDR MEDIA_DEFAULT_LOAD_ADDR
+#ifndef BOOT_RESIDENT_FILENAME
+#define BOOT_RESIDENT_FILENAME "SYSTEM.BIN"
 #endif
-#endif
+#define MEDIA_DEFAULT_LOAD_ADDR BOOT_STAGE_LOAD_ADDR
+#define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
 
 #if defined(JRE_TRACE)
 #define trace_puts console_puts
@@ -68,13 +53,7 @@ static void command_vtest(int argc, char* argv[]);
 
 static const command_entry_t command_table[] = {
     { "help", command_help, "help - list ROM commands" },
-#if defined(_6502)
     { "boot", command_boot, "boot - load and run STAGE0.BIN" },
-#elif defined(_Z80)
-    { "boot", command_boot, "boot - load and run SYS.BIN" },
-#else
-    { "boot", command_boot, "boot - load and run system image" },
-#endif
     { "media", command_media, "media <init|sector> ..." },
     { "run", command_run, "run [addr]" },
     { "vtest", command_vtest, "vtest - VERA register readback" },
@@ -208,30 +187,20 @@ static fat_status_t media_prepare_fat(block_device_backend_t backend) {
 static fat_status_t boot_find_file(const char** filename) {
     fat_status_t status;
 
-#if defined(_6502)
-    status = fat_find_file("STAGE0.BIN", &media_file_entry);
+    status = fat_find_file(BOOT_STAGE_FILENAME, &media_file_entry);
     if (status == FAT_OK) {
-        *filename = "STAGE0.BIN";
+        *filename = BOOT_STAGE_FILENAME;
     }
-#elif defined(_Z80)
-    status = fat_find_file("SYS.BIN", &media_file_entry);
-    if (status == FAT_OK) {
-        *filename = "SYS.BIN";
-    }
-#else
-    status = FAT_ERR_NOTFOUND;
-#endif
     return status;
 }
 
-#if defined(_6502)
 static fat_status_t boot_prepare_handoff(void) {
     fat_status_t status;
     unsigned int sector_count;
     unsigned int* sector_list = (unsigned int*)BOOT_HANDOFF_SECTOR_LIST_ADDR;
     boot_handoff_t* handoff = BOOT_HANDOFF_PARAMS;
 
-    status = fat_find_file("SYSTEM.BIN", &media_system_entry);
+    status = fat_find_file(BOOT_RESIDENT_FILENAME, &media_system_entry);
     if (status != FAT_OK) {
         return status;
     }
@@ -254,7 +223,6 @@ static fat_status_t boot_prepare_handoff(void) {
     handoff->high_capacity = block_device_is_high_capacity();
     return FAT_OK;
 }
-#endif
 
 unsigned char commands_boot_system(void) {
     fat_status_t status;
@@ -274,7 +242,6 @@ unsigned char commands_boot_system(void) {
     media_backend = MEDIA_DEFAULT_BACKEND;
     media_ready = 1;
 
-#if defined(_6502)
     status = boot_prepare_handoff();
     if (status != FAT_OK) {
         console_puts("Boot system: ");
@@ -282,7 +249,6 @@ unsigned char commands_boot_system(void) {
         console_putc('\n');
         return 0;
     }
-#endif
 
     status = boot_find_file(&filename);
     if (status != FAT_OK) {
@@ -316,18 +282,12 @@ unsigned char commands_boot_system(void) {
     loaded_byte_count = bytes_read;
     trace_puts("Loaded ");
     trace_put_dec16(bytes_read);
-#if defined(_6502)
-    trace_puts(" bytes, running $");
+    trace_puts(" bytes, running ");
+    trace_putc((char)0x24);
     trace_put_hex16(BOOT_STAGE_LOAD_ADDR);
     trace_puts(" -> $");
     trace_put_hex16(BOOT_RESIDENT_LOAD_ADDR);
     trace_putc('\n');
-#else
-    trace_puts(" bytes, running ");
-    trace_putc('$');
-    trace_put_hex16(MEDIA_DEFAULT_LOAD_ADDR);
-    trace_putc('\n');
-#endif
 
     boot_run_program(MEDIA_DEFAULT_LOAD_ADDR);
     return 1;

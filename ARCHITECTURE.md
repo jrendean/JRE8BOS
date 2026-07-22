@@ -27,7 +27,7 @@ The resident system image, `SYSTEM.BIN`, should contain:
 - the command shell;
 - OS vectors and syscall/BDOS-style services;
 - console behavior;
-- reusable parsing, string, dump, and file-loading helpers;
+- reusable parsing, string, path, and file-loading helpers;
 - FAT/block device operations used by commands and apps;
 - transient `.COM` app loading and dispatch.
 
@@ -107,6 +107,7 @@ under `platform/<cpu>/app`.
 
 Current example apps include:
 
+- `HELP.COM`
 - `HELLO.COM`
 - `LED.COM`
 - `LCD.COM`
@@ -115,9 +116,19 @@ Current example apps include:
 - `VERA.COM`
 - `BANK.COM`
 - `CAT.COM`
+- `TYPE.COM`
+- `LOAD.COM`
 - `LABEL.COM`
+- `PWD.COM`
+- `DIR.COM`
 - `LS.COM`
 - `HEXDUMP.COM`
+- `TOUCH.COM`
+- `DEL.COM`
+- `REN.COM`
+- `ECHO.COM`
+- `MKDIR.COM`
+- `RMDIR.COM`
 
 The current app model is simple and fixed-address. Future memory management work is
 tracked in [ROADMAP.md](ROADMAP.md), including arbitrary load locations, arbitrary
@@ -151,8 +162,9 @@ The current boot flow is:
 3. ROM platform initialization brings up basic I/O.
 4. ROM initializes the console path and available diagnostic devices.
 5. ROM exposes the boot-services vector table at the platform-defined address.
-6. ROM attempts to locate and load the system image from FAT storage.
-7. If the system image loads successfully, ROM jumps to the system entry point.
+6. ROM locates `SYSTEM.BIN`, builds its raw sector list, then loads `STAGE0.BIN`
+   from FAT storage.
+7. If `STAGE0.BIN` loads successfully, ROM jumps to the stage-zero entry point.
 8. If boot fails, ROM remains in the diagnostic monitor.
 9. ROM passes a prepared `SYSTEM.BIN` sector list to `STAGE0.BIN`; stage zero
    reclaims ROM, reads the resident system into RAM, and starts it.
@@ -273,13 +285,18 @@ The makefile builds ROMs, system images, apps, and SD-card staging directories.
 Common build targets:
 
 ```text
+make 6502
+make z80
 make rom_6502
 make rom_z80
 make system
 make clean
 ```
 
-`make system` builds both CPU system images and apps, then stages SD output.
+`make 6502` or `make z80` cleans that platform's output directory, builds ROM,
+stage zero, resident system, apps, then refreshes the matching SD staging folder.
+`make system` builds both CPU system images and apps, then stages SD output without
+building ROM images.
 
 Current output layout:
 
@@ -295,7 +312,8 @@ ROM from accidentally inheriting full shell/app behavior and helps keep ROM size
 controlled.
 
 Trace flags are currently configurable from the make command line. For size-sensitive
-builds, tracing can be disabled by overriding the trace definitions.
+builds, system/stage tracing is disabled by default. ROM and app tracing can be
+disabled by overriding the trace definitions.
 
 Example:
 

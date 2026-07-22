@@ -55,7 +55,7 @@ sectors through the VERA SD block path.
 
 - `$0000-$0019`: cc65 zero-page runtime variables
 - `$0100-$01FF`: 6502 hardware stack
-- `$0910-$1CFF`: current stage-zero code/data image
+- `$0910-$1D31`: current stage-zero code/data image
 - `$6F00`: stage-zero C stack top
 - `$7000-$700C`: handoff parameters from ROM
 - `$7010-$70CF`: `SYSTEM.BIN` sector list
@@ -75,9 +75,9 @@ Stage-zero behavior:
 
 Current measured stage-zero size:
 
-- `STAGE0.BIN`: 5104 bytes
-- loaded range: `$0910-$1CFF`
-- free space before sector list at `$7000`: 21245 bytes
+- `STAGE0.BIN`: 5154 bytes
+- loaded range: `$0910-$1D31`
+- free space before sector list at `$7000`: 21198 bytes
 
 ### 6502 Resident System
 
@@ -100,9 +100,9 @@ Resident system linker/runtime layout:
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 28313 bytes
-- loaded range: `$8100-$EF98`
-- free space before I/O page: 3661 bytes
+- `SYSTEM.BIN`: 27809 bytes
+- loaded range: `$8100-$EDA0`
+- free space before I/O page: 4191 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -151,24 +151,24 @@ ROM behavior:
 - initializes serial console and VERA text assets
 - initializes FAT media from VERA SD
 - finds `SYSTEM.BIN` and builds a raw sector list from its FAT chain
-- loads `STAGE0.BIN` to `$E900`
-- jumps to `$E900`
+- loads `STAGE0.BIN` to `$E600`
+- jumps to `$E600`
 - remains in the ROM monitor if system load fails
 
 ### Z80 Stage Zero
 
 Stage zero is loaded high because Z80 ROM occupies `$0000-$7FFF` before reclaim.
 It copies the ROM handoff sector list locally before reading the resident image,
-so the handoff data can live at the same address that will become the resident
-load target.
+so the handoff data does not overlap the resident load target.
 
 - `$FC00-$FCFF`: stage-zero BSS lane
-- `$FDFF`: stage-zero stack top
-- `$8400-$840C`: ROM-prepared stage-zero handoff parameters
-- `$8410-$84CF`: ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors
+- `$83FF`: stage-zero stack top
+- `$8800-$880C`: ROM-prepared stage-zero handoff parameters
+- `$8810-$88CF`: ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors
 - `$8400`: resident `SYSTEM.BIN` load and entry address
-- `$E900-$FBDD`: current stage-zero code/data image
-- `$FE00`: current high-stage safety limit used by the build
+- `$E600-$F87A`: current stage-zero code/data image
+- `$FC00`: current high-stage safety limit used by the build, because stage-zero
+  BSS begins there
 
 Stage-zero behavior:
 
@@ -180,9 +180,9 @@ Stage-zero behavior:
 
 Current measured stage-zero size:
 
-- `STAGE0.BIN`: 4830 bytes
-- loaded range: `$E900-$FBDD`
-- free space before high-stage limit at `$FE00`: 552 bytes
+- `STAGE0.BIN`: 4731 bytes
+- loaded range: `$E600-$F87A`
+- free space before high-stage limit at `$FC00`: 901 bytes
 
 ### Z80 Resident System
 
@@ -201,10 +201,10 @@ Resident system linker/runtime layout:
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 24437 bytes
-- loaded range: `$8400-$E374`
-- free space before BSS: 5243 bytes
-- free space before stage-zero overlap during boot: 1403 bytes
+- `SYSTEM.BIN`: 23891 bytes
+- loaded range: `$8400-$E152`
+- free space before BSS: 5805 bytes
+- free space before stage-zero overlap during boot: 1197 bytes
 
 Z80 stage zero disables ROM with an I/O write, then uses RAM for the full 64 KiB
 CPU-visible address space.
@@ -233,6 +233,8 @@ Z80 apps are fixed-address `.COM` images:
   FAT operations; it should eventually be split or renamed.
 - LCD, LED, raw block diagnostics, and dump-formatting helpers are linked into
   the small set of apps that use them rather than into the resident system.
+- Resident builds also omit platform register dumps, unused VERA color/border/text
+  wrapper functions, and the old `fat_read_file` compatibility wrapper.
 - Both platforms now use the same resident naming direction: `SYSTEM.BIN` for the
   resident image, with a tiny stage that avoids carrying full FAT code.
 - Stage-zero handoff code should stay platform-neutral; platform differences

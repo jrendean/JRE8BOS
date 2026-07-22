@@ -12,20 +12,21 @@ Status as of the current filesystem/memory checkpoint:
 
 - Z80 has validated the recent FAT write-management additions, including
   `MKDIR.COM` and `RMDIR.COM`.
+- 6502 and Z80 have both validated the common staged loader on hardware.
 - Both 6502 and Z80 now use an SD-loaded `STAGE0.BIN`. ROM finds `SYSTEM.BIN`,
   builds a raw sector list from its FAT chain, loads `STAGE0.BIN`, and jumps to
   it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into the resident load
   address, and jumps to it.
-- Current size report: 6502 `STAGE0.BIN` is 5104 bytes and ends at `$1CFF`,
-  leaving 21245 bytes before the sector list at `$7000`. 6502 resident
-  `SYSTEM.BIN` is 28313 bytes and runs at `$8100-$EF98`, leaving 3687 bytes
-  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4830 bytes and runs at
-  `$E900-$FBDD`, with BSS/stack above it before the high-stage limit at `$FE00`. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$E374`, leaves 5259 bytes
-  before BSS at `$F800`, and leaves 1403 bytes before stage-zero overlap during
+- Current size report: 6502 `STAGE0.BIN` is 5154 bytes and ends at `$1D31`,
+  leaving 21198 bytes before the sector list at `$7000`. 6502 resident
+  `SYSTEM.BIN` is 27809 bytes and runs at `$8100-$EDA0`, leaving 4191 bytes
+  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4731 bytes and runs at
+  `$E600-$F87A`, with BSS at `$FC00` before the high-stage limit. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$E152`, leaves 5805 bytes
+  before BSS at `$F800`, and leaves 1197 bytes before stage-zero overlap during
   boot.
-- Further filesystem feature work is paused until the common staged boot is
-  validated on both hardware systems.
+- Further filesystem feature work is paused while a focused resident-size pass is
+  done against `SYSTEM.BIN`.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -111,9 +112,11 @@ Moving command UI out is neither enough by itself nor always desirable.
 Current trimming checkpoint: LCD and LED drivers have moved into `LCD.COM` and
 `LED.COM`; raw block diagnostics have moved into `SD.COM`; register dump and
 memory dump formatting are local to `DEBUG.COM`, `HEXDUMP.COM`, and `BANK.COM`.
-The resident system still carries VERA SD and core VERA text support because FAT
-access and console output depend on them. This reduced 6502 `SYSTEM.BIN` from
-30472 to 28313 bytes and Z80 resident system from 26414 to 24437 bytes.
+Resident builds also gate out platform register dumps, unused VERA color/border
+wrappers, and the old `fat_read_file` compatibility wrapper. The resident system
+still carries VERA SD and core VERA text support because FAT access and console
+output depend on them. This reduced 6502 `SYSTEM.BIN` from 30472 to 27809 bytes
+and Z80 resident system from 26414 to 23891 bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -212,14 +215,14 @@ size for the current source. cc65 `-Cl` is not a good default here; it overflowe
 6502 system RAM area by 219 bytes. z88dk `--opt-code-size` is now enabled with
 `-SO3` and reduced the Z80 resident system by about 1.2 KiB.
 
-Current size checkpoint after moving narrow services to apps and aligning Z80
-stage zero:
+Current size checkpoint after moving narrow services to apps, aligning Z80 stage
+zero, and removing stage diagnostics:
 
-- 6502 `SYSTEM.BIN`: 28313 bytes, `$8100-$EF98`, 3687 bytes free before `$FE00`
-- 6502 `STAGE0.BIN`: 5104 bytes, `$0910-$1CFF`
-- Z80 `SYSTEM.BIN`: 24437 bytes, `$8400-$E374`, 1419 bytes free before stage
-  overlap and 5243 bytes free before `$F800`
-- Z80 `STAGE0.BIN`: 4830 bytes, `$E900-$FBDD`
+- 6502 `SYSTEM.BIN`: 27809 bytes, `$8100-$EDA0`, 4191 bytes free before `$FE00`
+- 6502 `STAGE0.BIN`: 5154 bytes, `$0910-$1D31`
+- Z80 `SYSTEM.BIN`: 23891 bytes, `$8400-$E152`, 1197 bytes free before stage
+  overlap and 5805 bytes free before `$F800`
+- Z80 `STAGE0.BIN`: 4731 bytes, `$E600-$F87A`
 
 ### 6. Memory Map Changes: First Implementation Step
 
@@ -258,7 +261,7 @@ banking.
 
 Recommended order after staged-boot hardware testing:
 
-1. Validate 6502 and Z80 staged boot on hardware.
+1. Completed: validate 6502 and Z80 staged boot on hardware.
 2. Remove remaining staging special cases that can become role-based now that both
    platforms have stage zero, sector-list handoff, ROM reclaim, and
    resident-system entry.
@@ -292,8 +295,8 @@ Current state:
   bank-select backend is enabled.
 
 Todo:
-- Validate the 6502 `STAGE0.BIN` plus sector-list `SYSTEM.BIN` load/entry
-  model before adding more resident filesystem features.
+- Keep the validated 6502 and Z80 `STAGE0.BIN` plus sector-list `SYSTEM.BIN`
+  load/entry model stable while trimming resident size.
 - Add build-time checks for 6502 ROM loader BSS end, loader stack boundary,
   resident-system load range, system early stack range, OS vector page, and high-BSS
   use.
@@ -312,9 +315,9 @@ Todo:
 - Add memory management so programs can load to arbitrary addresses and support larger/arbitrary sizes.
 
 Recommended next milestone:
-1. Validate and document the 6502 stage-zero/sector-list load/entry model so
-   large system images boot reliably.
-2. Validate Z80's stage-zero/sector-list `SYSTEM.BIN` model on hardware.
+1. Completed: validate and document the 6502 stage-zero/sector-list load/entry
+   model so large system images boot reliably.
+2. Completed: validate Z80's stage-zero/sector-list `SYSTEM.BIN` model on hardware.
 3. Remove any remaining staging code paths that only existed because 6502 and Z80
    booted differently.
 4. Define the memory-control ABI and data model without changing app loading yet.
@@ -520,7 +523,7 @@ Implementation thoughts:
   model as optional loaders, translators, or shims.
 
 Possible next milestones:
-Paused until the 6502 memory/layout problem is resolved:
+Paused until the current resident-size pass is complete:
 
 1. Files and paths:
    - Extend the current directory support beyond the first one-level model.
@@ -549,10 +552,7 @@ Paused until the 6502 memory/layout problem is resolved:
 Active next milestone:
 
 4. Memory and process management:
-   - First validate 6502 `STAGE0.BIN` plus sector-list `SYSTEM.BIN` loading and
-     early stack placement.
-   - Decide whether ROM reclaim should happen in assembly before entering C on
-     6502.
+   - Keep the validated stage-zero contract common across 6502 and Z80.
    - Add map/size guardrails so future resident growth fails at build time with
      actionable memory-range errors instead of freezing on hardware.
    - Add a tiny executable header for non-`.COM` programs.

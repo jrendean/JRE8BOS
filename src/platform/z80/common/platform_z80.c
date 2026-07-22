@@ -330,6 +330,7 @@ void vera_clear(void) {
     vera_text_clear(&vera_driver);
 }
 
+#if !defined(JRE8BOS_SYSTEM)
 void vera_setcolor(unsigned char color) {
     vera_text_set_color(&vera_driver, color);
 }
@@ -338,14 +339,17 @@ void vera_setborder(unsigned char color) {
     vera_driver.write_register(vera_driver.context, 0x05, 0x00);
     vera_driver.write_register(vera_driver.context, 0x0C, color);
 }
+#endif
 
 void vera_goto(unsigned char x, unsigned char y) {
     vera_text_set_cursor(&vera_driver, x, y);
 }
 
+#if !defined(JRE8BOS_SYSTEM)
 void vera_printstring(const char* s) {
     vera_text_puts(&vera_driver, s);
 }
+#endif
 #endif
 
 void platform_vera_write_reg(unsigned char reg, unsigned char value) {
@@ -409,7 +413,7 @@ void system_run_program(unsigned int address) {
     program();
 }
 
-#if !defined(JRE8BOS_STAGE0)
+#if defined(JRE8BOS_ROM)
 void dump_registers(void) {
     console_puts("\r\nZ80 platform\r\n");
     console_dump_byte("UART", UART16550_BASE_PORT);

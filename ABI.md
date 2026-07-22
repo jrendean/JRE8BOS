@@ -39,7 +39,7 @@ Current system load addresses:
 
 - 6502 stage-zero load: `0x0910`
 - 6502 resident system: `0x8100`
-- Z80 stage-zero load: `0xE900`
+- Z80 stage-zero load: `0xE600`
 - Z80 resident system: `0x8400`
 
 The 6502 staged model is the current fix for the old one-stage pressure where the
@@ -48,7 +48,7 @@ Current 6502 ROM loads `STAGE0.BIN` at `$0910`; `SYSTEM.BIN` is loaded by stage
 zero directly into reclaimed RAM at `$8100`.
 
 Z80 uses the same artifact and handoff model. Its stage zero loads high at
-`$E900`, while `SYSTEM.BIN` loads at `$8400`; the build checks that the resident
+`$E600`, while `SYSTEM.BIN` loads at `$8400`; the build checks that the resident
 image cannot overwrite stage zero before handoff.
 
 If boot fails, ROM remains in a minimal diagnostic monitor. ROM commands currently include:
@@ -313,8 +313,8 @@ Linker config: `platform/6502/stage0/stage0.cfg`
 - ROM builds handoff parameters at `0x7000` and a `SYSTEM.BIN` sector list at
   `0x7010`.
 - Stage zero starts at `0x0910`, disables/reclaims ROM, reuses the
-  ROM-initialized VERA SD card state, reads the prepared sector list into
-  `0x8100`, and jumps there.
+  ROM-prepared `SYSTEM.BIN` sector list, initializes VERA SD block access from
+  RAM, reads the prepared sector list into `0x8100`, and jumps there.
 - Stage zero is serial-only for diagnostics and intentionally does not link FAT
   parsing or VERA text rendering.
 - Output artifact: `output/6502/stage0.bin`, copied to SD as `STAGE0.BIN`.
@@ -363,12 +363,12 @@ Memory definition: `platform/z80/rom/memory_z80.asm`
 
 Memory definition: `platform/z80/stage0/stage0_memory.asm`
 
-- Stage-zero code origin: `0xE900`
-- Stage-zero BSS origin: `0x8300`
+- Stage-zero code origin: `0xE600`
 - Stage-zero stack top: `0x83FF`
-- ROM builds handoff parameters at `0x8400` and a `SYSTEM.BIN` sector list at
-  `0x8410`.
-- Stage zero starts at `0xE900`, disables/reclaims ROM, initializes VERA SD block
+- Stage-zero BSS origin: `0xFC00`
+- ROM builds handoff parameters at `0x8800` and a `SYSTEM.BIN` sector list at
+  `0x8810`.
+- Stage zero starts at `0xE600`, disables/reclaims ROM, initializes VERA SD block
   access from RAM, reads the prepared sector list into `0x8400`, and jumps there.
 - Output artifact: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`.
 

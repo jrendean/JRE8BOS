@@ -1,8 +1,8 @@
 # 6502 Low-I/O Memory Plan
 
-This is one possible 6502 memory-map direction for making `SYS.BIN` growth,
+This is one possible 6502 memory-map direction for making `SYSTEM.BIN` growth,
 ROM reclaim, and later RAM banking cleaner. It is not the active hardware map
-until the staged loader and linker maps are updated with it.
+until the linker maps, platform constants, and GAL equations are updated with it.
 
 Important correction: this exact `$0200-$02FF` decode cleans up the memory map,
 but it does not free GAL pins. An exact page decode still needs enough address
@@ -112,17 +112,18 @@ I/O chip-selects without spending one GAL macrocell per device.
 
 ## Required Software Changes
 
-This map must land together with the staged-loader work. It is not safe to flash
-the low-I/O GAL alone because the current 6502 ROM image still uses RAM starting
-at `$0200`.
+This map must land as a coordinated hardware/software change. It is not safe to
+flash the low-I/O GAL alone because the current 6502 ROM image still uses RAM
+starting at `$0200`.
 
 Required paired changes:
 
 - Move ROM loader RAM/BSS above the low-I/O page, likely starting at `$0300`.
-- Replace the single large `SYS.BIN` handoff with a small first-stage loader that
-  fits safely in low RAM.
-- Have that first stage disable ROM through the low control window.
-- Load or relocate the real resident system into reclaimed high RAM.
+- Keep the current `STAGE0.BIN` plus `SYSTEM.BIN` staged boot contract, but move
+  the stage-zero and resident linker maps if the low-I/O page consumes any
+  current RAM workspace.
+- Have stage zero disable ROM through the low control window.
+- Load the resident system into reclaimed high RAM.
 - Move 6502 platform constants from `$FE20/$FE40/$FE60` to
   `$0220/$0240/$0260`.
 - Move `MEMORY_FULL_RAM_CONTROL_ADDR_6502` from `$8003` to a low control address

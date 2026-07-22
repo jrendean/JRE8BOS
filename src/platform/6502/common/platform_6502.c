@@ -327,6 +327,7 @@ void vera_clear(void) {
     vera_text_clear(&vera_driver);
 }
 
+#if !defined(JRE8BOS_SYSTEM)
 void vera_setcolor(unsigned char color) {
     vera_text_set_color(&vera_driver, color);
 }
@@ -335,14 +336,17 @@ void vera_setborder(unsigned char color) {
     vera_driver.write_register(vera_driver.context, 0x05, 0x00);
     vera_driver.write_register(vera_driver.context, 0x0C, color);
 }
+#endif
 
 void vera_goto(unsigned char x, unsigned char y) {
     vera_text_set_cursor(&vera_driver, x, y);
 }
 
+#if !defined(JRE8BOS_SYSTEM)
 void vera_printstring(const char* s) {
     vera_text_puts(&vera_driver, s);
 }
+#endif
 #else
 void vera_init(void) {
 }
@@ -380,7 +384,7 @@ void platform_spi_init(void) {
     (void)vera_spi_transfer(0xFF);
 }
 
-#if !defined(JRE8BOS_STAGE0)
+#if defined(JRE8BOS_ROM)
 void dump_registers(void) {
     console_puts("\r\n6502 platform\r\n");
     console_dump_byte("V1B", MMIO8(VIA1_PORTB));
@@ -393,7 +397,7 @@ void dump_registers(void) {
     console_dump_byte("SPI", MMIO8(VERA_BASE + VERA_SPI_CTRL));
     console_puts("\r\n");
 }
-#else
+#elif defined(JRE8BOS_STAGE0)
 void dump_registers(void) {
 }
 #endif

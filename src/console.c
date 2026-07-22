@@ -100,6 +100,7 @@ void console_put_dec16(unsigned int value) {
     console_put_dec32((unsigned long)value);
 }
 
+#if !defined(JRE8BOS_SYSTEM)
 void console_dump_byte(const char* name, unsigned char value) {
     console_puts(name);
     console_putc('=');
@@ -113,6 +114,7 @@ void console_dump_pair(const char* name, unsigned int value) {
     console_put_hex16(value);
     console_putc(' ');
 }
+#endif
 
 void console_getline(char* buffer, int maxlen) {
     int i = 0;

@@ -10,13 +10,13 @@ This note captures the former SD-over-GPIO-SPI pin map and wiring guidance for:
 - Z80 system (8255 PPI)
 
 Current software uses VERA SD on both 6502 and Z80. The GPIO SD/SPI backend has
-been removed from current ROM and `SYS.BIN` builds to keep the images smaller and
-to align the two platforms.
+been removed from current ROM and `SYSTEM.BIN` builds to keep the images smaller
+and to align the two platforms.
 
 Software path assumptions:
-- SD-first approach
-- FAT read-only in ROM loader
-- Manual command flow (`dir`, `load`, `run`, `info`)
+- Historical SD-first GPIO SPI approach
+- Current active boot path uses VERA SD
+- ROM loads `STAGE0.BIN`; stage zero loads `SYSTEM.BIN`
 
 ## Platform Constraints (Existing Usage)
 - 6502: VIA2 Port A is already in active use for LCD + LED and should remain unchanged.

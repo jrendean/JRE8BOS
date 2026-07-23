@@ -4,7 +4,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x000F
+#define OS_ABI_VERSION 0x0010
 
 #define OS_PATH_MAX 32
 
@@ -31,6 +31,29 @@ typedef struct {
     unsigned char attributes;
     unsigned char is_dir;
 } os_file_info_t;
+
+#define OS_MEM_REGION_SYSTEM     1
+#define OS_MEM_REGION_WORKSPACE  2
+#define OS_MEM_REGION_TRANSIENT  3
+#define OS_MEM_REGION_OS         4
+#define OS_MEM_REGION_IO         5
+#define OS_MEM_REGION_RESERVED   6
+#define OS_MEM_REGION_BANKED     7
+
+typedef struct {
+    const char* cpu;
+    unsigned int visible_ram_kb;
+    unsigned char rom_reclaimed;
+    unsigned char banked_supported;
+    unsigned char region_count;
+} os_memory_info_t;
+
+typedef struct {
+    const char* name;
+    unsigned int start;
+    unsigned int end;
+    unsigned char type;
+} os_memory_region_t;
 
 typedef struct {
     unsigned int abi_version;
@@ -86,6 +109,8 @@ typedef struct {
     fat_status_t (*file_write_new)(const char* filename, const unsigned char* data, unsigned int length);
     fat_status_t (*dir_create)(const char* dirname);
     fat_status_t (*dir_remove)(const char* dirname);
+    void (*mem_get_info)(os_memory_info_t* info);
+    unsigned char (*mem_get_region)(unsigned char index, os_memory_region_t* region);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)
@@ -101,5 +126,7 @@ fat_status_t os_mkdir(const char* path);
 fat_status_t os_rmdir(const char* path);
 fat_status_t os_chdir(const char* path);
 void os_getcwd(char* buffer, unsigned int max_len);
+void os_mem_get_info(os_memory_info_t* info);
+unsigned char os_mem_get_region(unsigned char index, os_memory_region_t* region);
 
 #endif

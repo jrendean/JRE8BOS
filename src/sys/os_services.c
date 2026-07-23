@@ -22,6 +22,38 @@ static char os_path_buffer[OS_PATH_MAX];
 #pragma bss-name(pop)
 #endif
 
+#if defined(_6502)
+static const os_memory_region_t os_memory_regions[] = {
+    { "zp/runtime", 0x0000, 0x0019, OS_MEM_REGION_RESERVED },
+    { "cpu stack", 0x0100, 0x01FF, OS_MEM_REGION_RESERVED },
+    { "reserved", 0x2000, 0x27FF, OS_MEM_REGION_RESERVED },
+    { "workspace", 0x2800, 0x37FF, OS_MEM_REGION_WORKSPACE },
+    { "transient", 0x4000, 0x7EFF, OS_MEM_REGION_TRANSIENT },
+    { "guard", 0x7F00, 0x7FFF, OS_MEM_REGION_RESERVED },
+    { "os vectors", 0x8000, 0x80FF, OS_MEM_REGION_OS },
+    { "system", 0x8100, 0xFDFF, OS_MEM_REGION_SYSTEM },
+    { "i/o", 0xFE00, 0xFEFF, OS_MEM_REGION_IO },
+    { "high ram", 0xFF00, 0xFFFF, OS_MEM_REGION_RESERVED }
+};
+#elif defined(_Z80)
+static const os_memory_region_t os_memory_regions[] = {
+    { "reserved", 0x2000, 0x27FF, OS_MEM_REGION_RESERVED },
+    { "workspace", 0x2800, 0x3FFF, OS_MEM_REGION_WORKSPACE },
+    { "transient", 0x4000, 0x7FFF, OS_MEM_REGION_TRANSIENT },
+    { "system", 0x8400, 0xE6FF, OS_MEM_REGION_SYSTEM },
+    { "high state", 0xF800, 0xFCFF, OS_MEM_REGION_RESERVED },
+    { "os vectors", 0xFD00, 0xFDFF, OS_MEM_REGION_OS },
+    { "cmd/cache", 0xFE00, 0xFE8F, OS_MEM_REGION_OS },
+    { "reserved", 0xFF00, 0xFFFF, OS_MEM_REGION_RESERVED }
+};
+#else
+static const os_memory_region_t os_memory_regions[] = {
+    { "transient", TRANSIENT_LOAD_ADDR, TRANSIENT_LOAD_ADDR + TRANSIENT_MAX_SIZE - 1, OS_MEM_REGION_TRANSIENT }
+};
+#endif
+
+#define OS_MEMORY_REGION_COUNT ((unsigned char)(sizeof(os_memory_regions) / sizeof(os_memory_regions[0])))
+
 static const char* os_strip_current_drive(const char* path) {
     if (path[0] != '\0' && path[1] == ':' && sys_ascii_upper_char(path[0]) == 'A') {
         return path + 2;
@@ -362,6 +394,33 @@ static int os_get_args(char* buffer, char* argv[], int max_args) {
     return sys_tokenize(buffer, argv, max_args);
 }
 
+void os_mem_get_info(os_memory_info_t* info) {
+    if (info == 0) {
+        return;
+    }
+
+#if defined(_6502)
+    info->cpu = "6502";
+#elif defined(_Z80)
+    info->cpu = "Z80";
+#else
+    info->cpu = "unknown";
+#endif
+    info->visible_ram_kb = 64;
+    info->rom_reclaimed = 1;
+    info->banked_supported = 0;
+    info->region_count = OS_MEMORY_REGION_COUNT;
+}
+
+unsigned char os_mem_get_region(unsigned char index, os_memory_region_t* region) {
+    if (region == 0 || index >= OS_MEMORY_REGION_COUNT) {
+        return 0;
+    }
+
+    *region = os_memory_regions[index];
+    return 1;
+}
+
 static void os_install_call_gate(void) {
     unsigned char* gate = (unsigned char*)OS_CALL_ADDR;
     unsigned int target = (unsigned int)os_machine_call_entry;
@@ -429,6 +488,8 @@ void os_init(void) {
     os->file_write_new = os_write_file_new;
     os->dir_create = os_mkdir;
     os->dir_remove = os_rmdir;
+    os->mem_get_info = os_mem_get_info;
+    os->mem_get_region = os_mem_get_region;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

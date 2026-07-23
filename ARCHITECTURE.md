@@ -127,6 +127,7 @@ Current example apps include:
 - `ECHO.COM`
 - `MKDIR.COM`
 - `RMDIR.COM`
+- `MEM.COM`
 
 The system shell keeps compatibility aliases without duplicate transient
 binaries: `DIR` dispatches to `LS.COM`, and `TYPE` dispatches to `CAT.COM`.
@@ -290,6 +291,7 @@ make 6502
 make z80
 make rom_6502
 make rom_z80
+make validate
 make system
 make clean
 ```

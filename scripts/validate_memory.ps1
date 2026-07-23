@@ -1,0 +1,187 @@
+param(
+    [ValidateSet("6502", "z80", "all")]
+    [string]$Platform = "all",
+    [string]$OutDir = "output",
+    [string]$StageLoad6502 = "0x1000",
+    [string]$ResidentLoad6502 = "0x8100",
+    [string]$StageLoadZ80 = "0xE700",
+    [string]$SystemOrgZ80 = "33792",
+    [string]$AppComs = ""
+)
+
+$ErrorActionPreference = "Stop"
+
+function Convert-Number($value) {
+    if ($value -match '^0x') {
+        return [Convert]::ToInt32($value.Substring(2), 16)
+    }
+    if ($value -match '^\$') {
+        return [Convert]::ToInt32($value.Substring(1), 16)
+    }
+    return [Convert]::ToInt32($value, 10)
+}
+
+function Assert-Ok($condition, $message) {
+    if (-not $condition) {
+        Write-Error $message
+        exit 1
+    }
+}
+
+function File-Length($path) {
+    Assert-Ok (Test-Path -LiteralPath $path) "Missing required artifact: $path"
+    return (Get-Item -LiteralPath $path).Length
+}
+
+function Read-Segments($mapPath) {
+    Assert-Ok (Test-Path -LiteralPath $mapPath) "Missing map file: $mapPath"
+    $segments = @{}
+    foreach ($line in Get-Content -LiteralPath $mapPath) {
+        if ($line -match '^\s*([A-Z0-9_]+)\s+([0-9A-Fa-f]{6})\s+([0-9A-Fa-f]{6})\s+([0-9A-Fa-f]{6})\s+') {
+            $segments[$matches[1]] = @{
+                Start = [Convert]::ToInt32($matches[2], 16)
+                End = [Convert]::ToInt32($matches[3], 16)
+                Size = [Convert]::ToInt32($matches[4], 16)
+            }
+        }
+    }
+    return $segments
+}
+
+function Read-Symbols($mapPath) {
+    Assert-Ok (Test-Path -LiteralPath $mapPath) "Missing map file: $mapPath"
+    $symbols = @{}
+    foreach ($line in Get-Content -LiteralPath $mapPath) {
+        if ($line -match '^\s*([A-Za-z0-9_]+)\s*=\s*\$([0-9A-Fa-f]{4})\s*;') {
+            $symbols[$matches[1]] = [Convert]::ToInt32($matches[2], 16)
+        }
+    }
+    return $symbols
+}
+
+function Require-Segment($segments, $name, $mapPath) {
+    Assert-Ok $segments.ContainsKey($name) "Missing segment $name in $mapPath"
+    return $segments[$name]
+}
+
+function Require-Symbol($symbols, $name, $mapPath) {
+    Assert-Ok $symbols.ContainsKey($name) "Missing symbol $name in $mapPath"
+    return $symbols[$name]
+}
+
+function Assert-Range-Before($name, $start, $length, $limit) {
+    $end = $start + $length - 1
+    Assert-Ok ($length -ge 0) "$name has invalid length $length"
+    Assert-Ok ($start + $length -le $limit) ("{0} range `${1:X4}-`${2:X4} crosses limit `${3:X4}" -f $name, $start, $end, $limit)
+}
+
+function Validate-App-Sizes($dir, $maxBytes) {
+    $expected = @($AppComs -split '\s+' | Where-Object { $_ })
+    foreach ($name in $expected) {
+        $path = Join-Path $dir $name
+        $length = File-Length $path
+        Assert-Ok ($length -le $maxBytes) ("{0} is {1} bytes, max {2}" -f $path, $length, $maxBytes)
+    }
+}
+
+function Validate-6502-App-Maps($dir) {
+    $expected = @($AppComs -split '\s+' | Where-Object { $_ })
+    foreach ($name in $expected) {
+        $base = [IO.Path]::GetFileNameWithoutExtension($name)
+        $mapPath = Join-Path $dir ($base + ".map")
+        $segments = Read-Segments $mapPath
+        $startup = Require-Segment $segments "STARTUP" $mapPath
+        Assert-Ok ($startup.Start -eq 0x4000) ("6502 {0} STARTUP starts at `${1:X4}, expected `$4000" -f $name, $startup.Start)
+        if ($segments.ContainsKey("BSS")) {
+            Assert-Ok ($segments["BSS"].End -lt 0x7F00) ("6502 {0} BSS ends at `${1:X4}, crossing app guard page" -f $name, $segments["BSS"].End)
+        }
+    }
+}
+
+function Validate-Z80-App-Maps($dir) {
+    $expected = @($AppComs -split '\s+' | Where-Object { $_ })
+    foreach ($name in $expected) {
+        $base = [IO.Path]::GetFileNameWithoutExtension($name)
+        $mapPath = Join-Path $dir ($base + ".map")
+        $symbols = Read-Symbols $mapPath
+        $head = Require-Symbol $symbols "__head" $mapPath
+        $tail = Require-Symbol $symbols "__tail" $mapPath
+        $bss = Require-Symbol $symbols "__BSS_head" $mapPath
+        Assert-Ok ($head -eq 0x4000) ("Z80 {0} image starts at `${1:X4}, expected `$4000" -f $name, $head)
+        Assert-Ok ($bss -eq 0x7800) ("Z80 {0} BSS starts at `${1:X4}, expected `$7800" -f $name, $bss)
+        Assert-Ok ($tail -le 0x8000) ("Z80 {0} image tail `${1:X4} crosses transient window top `$8000" -f $name, $tail)
+    }
+}
+
+function Validate-6502 {
+    $stageLoad = Convert-Number $StageLoad6502
+    $residentLoad = Convert-Number $ResidentLoad6502
+    $dir = Join-Path $OutDir "6502"
+    $romDir = Join-Path (Join-Path $OutDir "rom") "6502"
+
+    $romMap = Join-Path $romDir "rom.map"
+    $romSegments = Read-Segments $romMap
+    $data = Require-Segment $romSegments "DATA" $romMap
+    $bss = Require-Segment $romSegments "BSS" $romMap
+    $romRamEnd = [Math]::Max($data.End, $bss.End)
+    $stackMargin = $stageLoad - $romRamEnd - 1
+    Assert-Ok ($stackMargin -ge 0x0400) ("6502 ROM stack margin is only {0} bytes between `${1:X4} and stage load/stack `${2:X4}; minimum is 1024" -f $stackMargin, $romRamEnd, $stageLoad)
+
+    $stagePath = Join-Path $dir "stage0.bin"
+    $stageLength = File-Length $stagePath
+    Assert-Range-Before "6502 STAGE0.BIN" $stageLoad $stageLength 0x7000
+    Assert-Ok ($stageLoad -ge 0x1000) ("6502 STAGE0 load `${0:X4} leaves too little ROM stack margin policy space" -f $stageLoad)
+    Assert-Ok (0x7000 -ge ($stageLoad + $stageLength)) "6502 handoff parameter page overlaps STAGE0.BIN"
+    Assert-Ok (0x7010 -ge ($stageLoad + $stageLength)) "6502 handoff sector list overlaps STAGE0.BIN"
+
+    $stageMap = Join-Path $dir "stage0.map"
+    $stageSegments = Read-Segments $stageMap
+    $startup = Require-Segment $stageSegments "STARTUP" $stageMap
+    Assert-Ok ($startup.Start -eq $stageLoad) ("6502 STAGE0 STARTUP starts at `${0:X4}, expected `${1:X4}" -f $startup.Start, $stageLoad)
+    $stageBss = Require-Segment $stageSegments "BSS" $stageMap
+    Assert-Ok ($stageBss.End -lt 0x7000) ("6502 STAGE0 BSS ends at `${0:X4}, crossing sector-list workspace" -f $stageBss.End)
+
+    $systemLength = File-Length (Join-Path $dir "system.bin")
+    Assert-Range-Before "6502 SYSTEM.BIN" $residentLoad $systemLength 0xFE00
+    $sysMap = Join-Path $dir "sys.map"
+    $sysSegments = Read-Segments $sysMap
+    $sysStartup = Require-Segment $sysSegments "STARTUP" $sysMap
+    Assert-Ok ($sysStartup.Start -eq $residentLoad) ("6502 SYSTEM STARTUP starts at `${0:X4}, expected `${1:X4}" -f $sysStartup.Start, $residentLoad)
+    $highBss = Require-Segment $sysSegments "HIGHBSS" $sysMap
+    Assert-Ok ($highBss.Start -ge 0x2800 -and $highBss.End -le 0x37FF) ("6502 HIGHBSS `${0:X4}-`${1:X4} outside `$2800-`$37FF" -f $highBss.Start, $highBss.End)
+    Assert-Ok (0x8000 -ge 0x7F00 -and 0x80FF -lt $residentLoad) "6502 OS vector/cache page overlaps transient or system image"
+    Assert-Ok (0x8078 -ge 0x8000 -and 0x807A -le 0x80FF) "6502 OS call gate is outside OS page"
+    Assert-Ok (0x8080 -ge 0x8000 -and 0x80EF -le 0x80FF) "6502 transient command/cache metadata is outside OS page"
+
+    Validate-App-Sizes $dir 0x3F00
+    Validate-6502-App-Maps $dir
+    Write-Host ("6502 memory validation ok: ROM stack margin {0} bytes" -f $stackMargin)
+}
+
+function Validate-Z80 {
+    $stageLoad = Convert-Number $StageLoadZ80
+    $systemOrg = Convert-Number $SystemOrgZ80
+    $dir = Join-Path $OutDir "z80"
+
+    $systemLength = File-Length (Join-Path $dir "system.bin")
+    Assert-Range-Before "Z80 SYSTEM.BIN" $systemOrg $systemLength $stageLoad
+    Assert-Ok (0xFD00 -ge 0xF800 -and 0xFE8F -lt 0xFF00) "Z80 OS vector/call/command/cache pages outside high-state area"
+    Assert-Ok (0xFD80 -ge 0xFD00 -and 0xFD82 -le 0xFDFF) "Z80 OS call gate is outside OS vector page"
+    Assert-Ok (0xFE00 -ge 0xFE00 -and 0xFE8F -le 0xFEFF) "Z80 transient command/cache metadata is outside expected page"
+
+    $stageLength = File-Length (Join-Path $dir "stage0.bin")
+    Assert-Range-Before "Z80 STAGE0.BIN" $stageLoad $stageLength 0xFC00
+    Assert-Ok (0x88CF -lt $stageLoad) "Z80 handoff sector list overlaps STAGE0.BIN"
+
+    Validate-App-Sizes $dir 0x3800
+    Validate-Z80-App-Maps $dir
+    Write-Host "Z80 memory validation ok"
+}
+
+if ($Platform -eq "6502" -or $Platform -eq "all") {
+    Validate-6502
+}
+
+if ($Platform -eq "z80" -or $Platform -eq "all") {
+    Validate-Z80
+}

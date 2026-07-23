@@ -2,9 +2,9 @@ param(
     [ValidateSet("6502", "z80", "all")]
     [string]$Platform = "all",
     [string]$OutDir = "output",
-    [string]$SysLoad6502 = "0x0910",
+    [string]$SysLoad6502 = "0x1000",
     [string]$ResidentLoad6502 = "0x8100",
-    [string]$SysLoadZ80 = "0xE600",
+    [string]$SysLoadZ80 = "0xE700",
     [string]$SysOrgZ80 = "33792",
     [string]$AppComs = ""
 )
@@ -78,7 +78,7 @@ function Report-6502 {
         $residentLimit = 0xFE00
         $remaining = $residentLimit - $residentLoad - $residentLength
         Write-Host ("  system range `${0:X4}-`${1:X4}" -f $residentLoad, $residentEnd)
-        Write-Host ("  before BSS   {0,6} bytes" -f $remaining)
+        Write-Host ("  before I/O   {0,6} bytes" -f $remaining)
     }
     Report-ComFiles $dir
 }
@@ -104,11 +104,11 @@ function Report-Z80 {
     Report-File "SYSTEM.BIN" (Join-Path $dir "system.bin")
     if ($null -ne $sysLength) {
         $sysEnd = $sysOrg + $sysLength - 1
-        $bssStart = 0xF800
-        $remaining = $bssStart - $sysOrg - $sysLength
+        $highStateStart = 0xF800
+        $remaining = $highStateStart - $sysOrg - $sysLength
         $beforeStage = $sysLoad - $sysOrg - $sysLength
         Write-Host ("  system range `${0:X4}-`${1:X4}" -f $sysOrg, $sysEnd)
-        Write-Host ("  before BSS   {0,6} bytes" -f $remaining)
+        Write-Host ("  before high  {0,6} bytes" -f $remaining)
         Write-Host ("  before stage {0,6} bytes" -f $beforeStage)
     }
     Report-ComFiles $dir

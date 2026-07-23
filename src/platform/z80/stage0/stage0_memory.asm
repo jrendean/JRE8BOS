@@ -1,4 +1,4 @@
-org 0xE600
+org 0xE700
 
 section code_crt_init
 section code_crt_init_exit

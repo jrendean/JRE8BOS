@@ -1,4 +1,4 @@
-org 0x2000
+org 0x4000
 
 section code_crt_init
 section code_crt_init_exit

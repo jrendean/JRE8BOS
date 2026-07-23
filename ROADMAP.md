@@ -17,16 +17,31 @@ Status as of the current filesystem/memory checkpoint:
   builds a raw sector list from its FAT chain, loads `STAGE0.BIN`, and jumps to
   it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into the resident load
   address, and jumps to it.
-- Current size report: 6502 `STAGE0.BIN` is 5154 bytes and ends at `$1D31`,
-  leaving 21198 bytes before the sector list at `$7000`. 6502 resident
-  `SYSTEM.BIN` is 27809 bytes and runs at `$8100-$EDA0`, leaving 4191 bytes
-  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4731 bytes and runs at
-  `$E600-$F87A`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$E152`, leaves 5805 bytes
-  before BSS at `$F800`, and leaves 1197 bytes before stage-zero overlap during
+- Current size report: 6502 `STAGE0.BIN` is 5489 bytes and runs at
+  `$1000-$2570`, leaving 19087 bytes before the sector list at `$7000`. 6502 resident
+  `SYSTEM.BIN` is 28207 bytes and runs at `$8100-$EF2E`, leaving 3793 bytes
+  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4955 bytes and runs at
+  `$E700-$FA5A`, with BSS at `$FC00` before the high-stage limit. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$E283`, leaves 5500 bytes
+  before BSS at `$F800`, and leaves 1148 bytes before stage-zero overlap during
   boot.
-- Further filesystem feature work is paused while a focused resident-size pass is
-  done against `SYSTEM.BIN`.
+- Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
+  performs static memory-map checks before hardware flashing.
+- The first read-only memory/process-management probe is in place: the OS exposes
+  memory info/region vectors and `MEM.COM` reports them.
+- Next work should return to the ordered FAT items, starting with disk/system
+  metadata such as free/total space and cluster size.
+
+Current flat-memory refactor direction:
+
+- Treat the visible 64 KiB address space as four conceptual 16 KiB regions where
+  practical, but do not require every platform to assign the same role to the
+  same address range.
+- Keep resident code/data high, resident BSS/workspace separate from the resident
+  file image, and transient apps in a mostly 16 KiB window.
+- Keep future banked-memory windows platform-specific behind a common OS API.
+  Current `$4000` app placement and `BANK.COM` constants are convenient test
+  defaults, not final hardware banking decisions.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -115,8 +130,8 @@ memory dump formatting are local to `DEBUG.COM`, `HEXDUMP.COM`, and `BANK.COM`.
 Resident builds also gate out platform register dumps, unused VERA color/border
 wrappers, and the old `fat_read_file` compatibility wrapper. The resident system
 still carries VERA SD and core VERA text support because FAT access and console
-output depend on them. This reduced 6502 `SYSTEM.BIN` from 30472 to 27809 bytes
-and Z80 resident system from 26414 to 23891 bytes.
+output depend on them. After adding the read-only memory reporting API, current
+6502 `SYSTEM.BIN` is 28207 bytes and current Z80 `SYSTEM.BIN` is 24196 bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -172,8 +187,8 @@ Near-term banked-RAM design notes:
   decode differs by CPU
 - hide bank select behind OS calls so apps do not know which latch or I/O address
   a board uses
-- use `BANK.COM` as the first hardware validation app before making the system
-  depend on banks
+- use `BANK.COM` as a hardware validation app before making the system depend on
+  banks; its current `$4000`/16 KiB constants are provisional defaults
 - prefer banked RAM first for data buffers and diagnostics; executable overlays
   can come later after load/entry ownership is clearer
 - document fixed RAM versus banked RAM in the memory map before exposing APIs
@@ -216,13 +231,14 @@ size for the current source. cc65 `-Cl` is not a good default here; it overflowe
 `-SO3` and reduced the Z80 resident system by about 1.2 KiB.
 
 Current size checkpoint after moving narrow services to apps, aligning Z80 stage
-zero, and removing stage diagnostics:
+zero, removing stage diagnostics, replacing resident decimal division, and moving
+Z80 stage zero up to `$E700`:
 
-- 6502 `SYSTEM.BIN`: 27809 bytes, `$8100-$EDA0`, 4191 bytes free before `$FE00`
-- 6502 `STAGE0.BIN`: 5154 bytes, `$0910-$1D31`
-- Z80 `SYSTEM.BIN`: 23891 bytes, `$8400-$E152`, 1197 bytes free before stage
-  overlap and 5805 bytes free before `$F800`
-- Z80 `STAGE0.BIN`: 4731 bytes, `$E600-$F87A`
+- 6502 `SYSTEM.BIN`: 28207 bytes, `$8100-$EF2E`, 3793 bytes free before `$FE00`
+- 6502 `STAGE0.BIN`: 5489 bytes, `$1000-$2570`
+- Z80 `SYSTEM.BIN`: 24196 bytes, `$8400-$E283`, 1148 bytes free before stage
+  overlap and 5500 bytes free before `$F800`
+- Z80 `STAGE0.BIN`: 4955 bytes, `$E700-$FA5A`
 
 ### 6. Memory Map Changes: First Implementation Step
 
@@ -289,10 +305,11 @@ Current state:
   address space is used by the OS today.
 - VERA SD is the current block backend; GPIO SD/SPI is no longer part of ROM or
   system builds.
-- `BANK.COM` is a transient diagnostic scaffold for the planned 16 KiB bank window.
-  It documents the command surface using explicit bank arguments, matching the
-  stateless `.COM` model, and refuses destructive operations until the hardware
-  bank-select backend is enabled.
+- `BANK.COM` is a transient diagnostic scaffold for future bank testing. Its
+  current 16 KiB window constants are provisional and do not define the final
+  platform memory-management map. It documents the command surface using explicit
+  bank arguments, matching the stateless `.COM` model, and refuses destructive
+  operations until the hardware bank-select backend is enabled.
 
 Todo:
 - Keep the validated 6502 and Z80 `STAGE0.BIN` plus sector-list `SYSTEM.BIN`
@@ -300,13 +317,16 @@ Todo:
 - Add build-time checks for 6502 ROM loader BSS end, loader stack boundary,
   resident-system load range, system early stack range, OS vector page, and high-BSS
   use.
+- Current build validation checks the ROM RAM/BSS/data end against the
+  stage-zero load/ROM stack address and requires at least 1024 bytes of margin.
 - Decide whether the 6502 system startup should disable ROM in assembly before
   calling C, allowing the system C stack and resident high memory state to move
   above `$8000`.
 - Keep stage zero tiny by passing it prepared boot metadata from ROM instead of
   linking FAT parsing into it.
-- 6502 resident high BSS/workspace has moved to `$7000-$74FF`, expanding the
-  resident file window to `$8100-$FDFF`.
+- 6502 resident BSS/workspace has moved to `$2800-$37FF`, keeping it separate
+  from the transient app region while the resident file window remains
+  `$8100-$FDFF`.
 - Add RAM bank switching support for the extra SRAM address lines.
 - Define a bank-select hardware path that does not depend on stealing scarce pins
   from the current Z80 or 6502 GALs.
@@ -354,8 +374,9 @@ Implementation thoughts:
 Questions to settle:
 - Which I/O address should hold the bank/control register on each platform, and can
   the same logical register layout be used for both?
-- The first shared target is a 16 KiB banked RAM window, with platform-specific
-  decode hidden behind the same command/API surface.
+- The first shared target is a 16 KiB-ish banked RAM concept, with
+  platform-specific decode hidden behind the same command/API surface. The actual
+  address window may differ between platforms.
 - Do 6502 and Z80 expose compatible bank units, or should the OS present a portable abstraction over platform-specific sizes?
 - Should apps be CP/M-style fixed `.COM` images first, with a later extended executable format for arbitrary placement?
 
@@ -524,7 +545,6 @@ Implementation thoughts:
   model as optional loaders, translators, or shims.
 
 Possible next milestones:
-Paused until the current resident-size pass is complete:
 
 1. Files and paths:
    - Extend the current directory support beyond the first one-level model.
@@ -545,6 +565,7 @@ Paused until the current resident-size pass is complete:
    - Decide which errors should be user text and which should stay compact status
      identifiers.
 3. Disk and system metadata:
+   - Next active FAT direction after the current memory probe.
    - Report free space, total space, cluster size, filesystem type, and current
      volume label.
    - Add media-change or media-reinit policy so stale FAT state is handled
@@ -556,6 +577,9 @@ Active next milestone:
    - Keep the validated stage-zero contract common across 6502 and Z80.
    - Add map/size guardrails so future resident growth fails at build time with
      actionable memory-range errors instead of freezing on hardware.
+   - Completed first pass: `make validate` checks current static memory-map
+     hazards, and `MEM.COM` reports the OS memory map through read-only OS
+     vectors.
    - Add a tiny executable header for non-`.COM` programs.
    - Add memory layout query APIs and, later, allocation APIs.
    - Add banked-memory APIs now that both current platforms have ROM reclaim and

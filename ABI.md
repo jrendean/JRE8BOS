@@ -13,7 +13,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `LS.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`
+  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `LS.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `MEM.COM`
 
 ## Build Roles
 
@@ -37,18 +37,18 @@ the platform resident-system address, and jumps to the resident system.
 
 Current system load addresses:
 
-- 6502 stage-zero load: `0x0910`
+- 6502 stage-zero load: `0x1000`
 - 6502 resident system: `0x8100`
-- Z80 stage-zero load: `0xE600`
+- Z80 stage-zero load: `0xE700`
 - Z80 resident system: `0x8400`
 
 The 6502 staged model is the current fix for the old one-stage pressure where the
 larger resident image ended at `$7FF1`, leaving only 14 bytes below `$8000`.
-Current 6502 ROM loads `STAGE0.BIN` at `$0910`; `SYSTEM.BIN` is loaded by stage
+Current 6502 ROM loads `STAGE0.BIN` at `$1000`; `SYSTEM.BIN` is loaded by stage
 zero directly into reclaimed RAM at `$8100`.
 
 Z80 uses the same artifact and handoff model. Its stage zero loads high at
-`$E600`, while `SYSTEM.BIN` loads at `$8400`; the build checks that the resident
+`$E700`, while `SYSTEM.BIN` loads at `$8400`; the build checks that the resident
 image cannot overwrite stage zero before handoff.
 
 If boot fails, ROM remains in a minimal diagnostic monitor. ROM commands currently include:
@@ -100,7 +100,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x000F`
+- ABI version: `0x0010`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -158,9 +158,11 @@ The OS vector order is part of the ABI:
 47. `file_write_new`
 48. `dir_create`
 49. `dir_remove`
+50. `mem_get_info`
+51. `mem_get_region`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
-part of OS ABI `0x000F`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
+part of OS ABI `0x0010`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
 `HEXDUMP.COM`, and `BANK.COM` link the narrow helpers they need locally.
 
 The resident system installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
@@ -246,6 +248,9 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   only. From a subdirectory, use a leading slash such as `MKDIR /NEWDIR` for a
   root-relative directory. Current-directory and nested path traversal for
   `MKDIR SUB`, `MKDIR DIR1/SUB`, and `RMDIR DIR1/SUB` is not implemented yet.
+- Memory-map reporting is exposed through `mem_get_info` and `mem_get_region`.
+  This is read-only fixed-memory reporting today and is the placeholder for later
+  banked-memory reporting and allocation services.
 
 ## Transient App Contract
 
@@ -253,13 +258,13 @@ Transient apps are `.COM`-style programs loaded and invoked by the system shell.
 
 Current transient load addresses:
 
-- 6502: `0x2000`
-- Z80: `0x2000`
+- 6502: `0x4000`
+- Z80: `0x4000`
 
 Current transient maximum sizes enforced by the shell:
 
-- 6502: `0x5000` bytes
-- Z80: `0x1800` bytes
+- 6502: `0x3F00` bytes
+- Z80: `0x3800` bytes
 
 Current command-line and cache addresses:
 
@@ -312,7 +317,7 @@ Linker config: `platform/6502/stage0/stage0.cfg`
 
 - ROM builds handoff parameters at `0x7000` and a `SYSTEM.BIN` sector list at
   `0x7010`.
-- Stage zero starts at `0x0910`, disables/reclaims ROM, reuses the
+- Stage zero starts at `0x1000`, disables/reclaims ROM, reuses the
   ROM-prepared `SYSTEM.BIN` sector list, initializes VERA SD block access from
   RAM, reads the prepared sector list into `0x8100`, and jumps there.
 - Stage zero is serial-only for diagnostics and intentionally does not link FAT
@@ -329,7 +334,7 @@ Linker config: `platform/6502/sys/system_image.cfg`
 - OS call gate: `0x8078`
 - Transient command line: `0x8080`
 - Transient cache: `0x80E0`
-- High system BSS/workspace: `0x7000`-`0x74FF`
+- High system BSS/workspace: `0x2800`-`0x37FF`
 - System RAM image: may grow up to `0xFDFF`, just below the I/O page.
 - System C stack top: `0x7F00`
 - Output artifact: `output/6502/system.bin`, copied to SD as `SYSTEM.BIN`
@@ -346,7 +351,7 @@ Linker config: `platform/6502/sys/system_image.cfg`
 Linker config: `platform/6502/app/transient.cfg`
 
 - Zero page: `0x0000` size `0x001A`
-- App RAM image: starts at `0x2000`, size `0x5000`
+- App RAM image: starts at `0x4000`, size `0x3F00`
 
 ## Z80 Memory Maps
 
@@ -363,12 +368,12 @@ Memory definition: `platform/z80/rom/memory_z80.asm`
 
 Memory definition: `platform/z80/stage0/stage0_memory.asm`
 
-- Stage-zero code origin: `0xE600`
+- Stage-zero code origin: `0xE700`
 - Stage-zero stack top: `0x83FF`
 - Stage-zero BSS origin: `0xFC00`
 - ROM builds handoff parameters at `0x8800` and a `SYSTEM.BIN` sector list at
   `0x8810`.
-- Stage zero starts at `0xE600`, disables/reclaims ROM, initializes VERA SD block
+- Stage zero starts at `0xE700`, disables/reclaims ROM, initializes VERA SD block
   access from RAM, reads the prepared sector list into `0x8400`, and jumps there.
 - Output artifact: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`.
 
@@ -377,7 +382,7 @@ Memory definition: `platform/z80/stage0/stage0_memory.asm`
 Memory definition: `platform/z80/sys/system_image_memory.asm`
 
 - System code origin: `0x8400`
-- System BSS origin: `0xF800`
+- System BSS origin: `0x2800`
 - System stack top: `0x83FF`
 - OS vector table: `0xFD00`
 - OS call gate: `0xFD80`
@@ -394,7 +399,7 @@ Memory definition: `platform/z80/sys/system_image_memory.asm`
 
 Memory definition: `platform/z80/app/transient_memory.asm`
 
-- App code origin: `0x2000`
+- App code origin: `0x4000`
 - App BSS origin: `0x7800`
 
 ## Current Shell Commands
@@ -428,6 +433,7 @@ External `.COM` commands currently built by the makefile:
 - `ECHO.COM`
 - `MKDIR.COM`
 - `RMDIR.COM`
+- `MEM.COM`
 
 The current file-oriented apps are:
 
@@ -456,11 +462,13 @@ The current file-oriented apps are:
   `ECHO HELLO > NOTE.TXT` or `ECHO HELLO >NOTE.TXT`.
 - `MKDIR.COM <dir>` creates an empty 8.3 directory in the root directory.
 - `RMDIR.COM <dir>` removes an empty 8.3 directory from the root directory.
+- `MEM.COM [map]` reports visible RAM, ROM-reclaim state, banked-memory status,
+  and the current fixed memory regions exposed by the OS memory API.
 
-`BANK.COM` is currently a safe banked-RAM diagnostic scaffold. It reports the planned
-16 KiB bank window at `0x4000` with 32 logical banks for the installed 512 KiB SRAM,
-but its destructive operations refuse to run until a platform bank-select backend is
-enabled.
+`BANK.COM` is currently a safe banked-RAM diagnostic scaffold. Its built-in
+`0x4000`/16 KiB window values are provisional test defaults, not the final memory
+management design. Destructive operations refuse to run until a platform
+bank-select backend is enabled.
 
 `TOUCH.COM` is currently a write-path probe. It creates a zero-byte 8.3 file
 in the current directory, root directory, or a one-level 8.3 subdirectory path,

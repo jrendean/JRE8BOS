@@ -78,22 +78,33 @@ void console_put_hex16(unsigned int value) {
 }
 
 void console_put_dec32(unsigned long value) {
-    char digits[10];
-    unsigned char count = 0;
+    static const unsigned long divisors[] = {
+        1000000000UL,
+        100000000UL,
+        10000000UL,
+        1000000UL,
+        100000UL,
+        10000UL,
+        1000UL,
+        100UL,
+        10UL
+    };
+    unsigned char i;
+    unsigned char started = 0;
 
-    if (value == 0) {
-        console_putc('0');
-        return;
+    for (i = 0; i < sizeof(divisors) / sizeof(divisors[0]); i++) {
+        unsigned char digit = 0;
+        while (value >= divisors[i]) {
+            value -= divisors[i];
+            digit++;
+        }
+        if (digit != 0 || started) {
+            console_putc((char)('0' + digit));
+            started = 1;
+        }
     }
 
-    while (value > 0 && count < sizeof(digits)) {
-        digits[count++] = (char)('0' + (value % 10UL));
-        value /= 10UL;
-    }
-
-    while (count > 0) {
-        console_putc(digits[--count]);
-    }
+    console_putc((char)('0' + (unsigned char)value));
 }
 
 void console_put_dec16(unsigned int value) {

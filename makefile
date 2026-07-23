@@ -13,26 +13,26 @@ SDDIR = $(OUTDIR)/sd
 SD6502 = $(SDDIR)/6502
 SDZ80 = $(SDDIR)/z80
 BOOT_SERVICES_ADDR_Z80 ?= 0x7E00
-SYS_LOAD_ADDR_6502 ?= 0x0910
+SYS_LOAD_ADDR_6502 ?= 0x1000
 RESIDENT_LOAD_ADDR_6502 ?= 0x8100
-SYS_LOAD_ADDR_Z80 ?= 0xE600
+SYS_LOAD_ADDR_Z80 ?= 0xE700
 RESIDENT_LOAD_ADDR_Z80 ?= 0x8400
 SYS_LOAD_ORG_Z80 ?= 33792
 BOOT_HANDOFF_PARAM_ADDR_Z80 ?= 0x8800
 BOOT_HANDOFF_SECTOR_LIST_ADDR_Z80 ?= 0x8810
 MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0x8003
-MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x7000
-MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x0500
+MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x2800
+MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x1000
 MEMORY_HIGH_BSS_ADDR_STAGE0_6502 ?= 0xF900
 MEMORY_HIGH_BSS_SIZE_STAGE0_6502 ?= 0x0500
-TRANSIENT_LOAD_ORG_Z80 ?= 8192
+TRANSIENT_LOAD_ORG_Z80 ?= 16384
 
 TRACE_DEFS_6502 ?= -D JRE_TRACE
 TRACE_DEFS_Z80 ?= -DJRE_TRACE
 TRACE_DEFS_SYS_6502 ?=
 TRACE_DEFS_SYS_Z80 ?=
 
-APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD LS HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR
+APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD LS HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR MEM
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 
 APP_SRCS_HELP = src/apps/help.c
@@ -55,6 +55,7 @@ APP_SRCS_REN = src/apps/ren.c src/apps/app_status.c
 APP_SRCS_ECHO = src/apps/echo.c src/apps/app_status.c
 APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c
 APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c
+APP_SRCS_MEM = src/apps/mem.c
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := powershell -NoProfile -Command New-Item -ItemType Directory -Force -Path
@@ -76,11 +77,13 @@ all: 6502 z80
 
 system: directories apps_6502 apps_z80
 
-6502: clean_6502 rom_6502 stage0_6502 apps_6502
+6502: clean_6502 rom_6502 stage0_6502 apps_6502 validate_6502
 
-z80: clean_z80 rom_z80 stage0_z80 apps_z80
+z80: clean_z80 rom_z80 stage0_z80 apps_z80 validate_z80
 
 size: size_6502 size_z80
+
+validate: validate_6502 validate_z80
 
 size_6502:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
@@ -88,7 +91,13 @@ size_6502:
 size_z80:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
-.PHONY: all system 6502 z80 size size_6502 size_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
+validate_6502:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate_memory.ps1 -Platform 6502 -OutDir $(OUTDIR) -StageLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
+
+validate_z80:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate_memory.ps1 -Platform z80 -OutDir $(OUTDIR) -StageLoadZ80 $(SYS_LOAD_ADDR_Z80) -SystemOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+
+.PHONY: all system 6502 z80 size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
 directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${ROMDIR} ${ROM6502} ${ROMZ80} ${SDDIR} ${SD6502} ${SDZ80}
 

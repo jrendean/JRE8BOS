@@ -57,12 +57,13 @@ function Report-ComFiles($dir) {
 
 function Report-6502 {
     $dir = Join-Path $OutDir "6502"
+    $romDir = Join-Path (Join-Path $OutDir "rom") "6502"
     $sysLoad = Convert-Number $SysLoad6502
     $residentLoad = Convert-Number $ResidentLoad6502
     $sysLength = File-Length (Join-Path $dir "stage0.bin")
     $residentLength = File-Length (Join-Path $dir "system.bin")
     Write-Host "6502 size report"
-    Report-File "ROM" (Join-Path $dir "jre8bos.bin")
+    Report-File "ROM burn" (Join-Path $romDir "rom_burn.bin")
     Report-File "STAGE0.BIN" (Join-Path $dir "stage0.bin")
     if ($null -ne $sysLength) {
         $sysEnd = $sysLoad + $sysLength - 1
@@ -84,12 +85,14 @@ function Report-6502 {
 
 function Report-Z80 {
     $dir = Join-Path $OutDir "z80"
+    $romDir = Join-Path (Join-Path $OutDir "rom") "z80"
     $sysLoad = Convert-Number $SysLoadZ80
     $sysOrg = Convert-Number $SysOrgZ80
     $stageLength = File-Length (Join-Path $dir "stage0.bin")
     $sysLength = File-Length (Join-Path $dir "system.bin")
     Write-Host "Z80 size report"
-    Report-File "ROM" (Join-Path $dir "jre8bos.rom")
+    Report-File "ROM burn" (Join-Path $romDir "rom_burn.bin")
+    Report-File "ROM payload" (Join-Path $romDir "rom.bin")
     Report-File "STAGE0.BIN" (Join-Path $dir "stage0.bin")
     if ($null -ne $stageLength) {
         $stageEnd = $sysLoad + $stageLength - 1

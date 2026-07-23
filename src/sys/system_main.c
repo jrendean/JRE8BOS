@@ -46,7 +46,7 @@ void system_main(void) {
     system_media_init();
     console_puts("JRE8BOS\n");
     while (1) {
-        console_puts("$ ");
+        console_puts("A>");
         console_getline(buffer, SYS_INPUT_BUFFER);
         commands_execute(buffer);
     }

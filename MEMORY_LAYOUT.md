@@ -8,7 +8,7 @@ vectors, or hardware decode.
 
 Current 6502 boot artifacts:
 
-- ROM image: `output/6502/jre8bos.bin`
+- ROM image: `output/rom/6502/rom_burn.bin`
 - Stage-zero loader: `output/6502/stage0.bin`, copied to SD as `STAGE0.BIN`
 - Resident system: `output/6502/system.bin`, copied to SD as `SYSTEM.BIN`
 - Apps: `output/6502/*.COM`, copied to SD as `.COM` files
@@ -124,7 +124,7 @@ overwrite the high resident OS.
 
 Current Z80 boot artifacts:
 
-- ROM image: `output/z80/jre8bos.rom`
+- ROM image: `output/rom/z80/rom_burn.bin`
 - Stage-zero loader: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
 - Resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Apps: `output/z80/*.COM`, copied to SD as `.COM` files

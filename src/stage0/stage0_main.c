@@ -9,6 +9,8 @@ static boot_handoff_t stage0_handoff;
 static unsigned int stage0_sectors[BOOT_HANDOFF_MAX_SECTORS];
 
 #if defined(_6502) && defined(JRE8BOS_STAGE0)
+static unsigned char stage0_console_ready;
+
 static void stage0_raw_putc_6502(char c) {
     volatile unsigned char* acia_data = (volatile unsigned char*)0xFE40;
     volatile unsigned char* acia_status = (volatile unsigned char*)0xFE41;
@@ -25,9 +27,17 @@ static void stage0_raw_putc_6502(char c) {
 static void stage0_putc(char c) {
 #if defined(_6502) && defined(JRE8BOS_STAGE0)
     if (c == '\n') {
-        stage0_raw_putc_6502('\r');
+        if (stage0_console_ready) {
+            platform_console_putc('\r');
+        } else {
+            stage0_raw_putc_6502('\r');
+        }
     }
-    stage0_raw_putc_6502(c);
+    if (stage0_console_ready) {
+        platform_console_putc(c);
+    } else {
+        stage0_raw_putc_6502(c);
+    }
 #else
     if (c == '\n') {
         platform_console_putc('\r');
@@ -50,6 +60,31 @@ static void stage0_hex_nibble(unsigned char value) {
 static void stage0_hex8(unsigned char value) {
     stage0_hex_nibble((unsigned char)(value >> 4));
     stage0_hex_nibble(value);
+}
+
+static void stage0_hex16(unsigned int value) {
+    stage0_hex8((unsigned char)(value >> 8));
+    stage0_hex8((unsigned char)value);
+}
+
+static void stage0_dec16(unsigned int value) {
+    static const unsigned int divisors[] = { 10000, 1000, 100, 10 };
+    unsigned char i;
+    unsigned char started = 0;
+
+    for (i = 0; i < sizeof(divisors) / sizeof(divisors[0]); i++) {
+        unsigned char digit = 0;
+        while (value >= divisors[i]) {
+            value -= divisors[i];
+            digit++;
+        }
+        if (digit != 0 || started) {
+            stage0_putc((char)('0' + digit));
+            started = 1;
+        }
+    }
+
+    stage0_putc((char)('0' + (unsigned char)value));
 }
 
 static void stage0_fail(const char* message, unsigned char code) {
@@ -106,6 +141,9 @@ void stage0_main(void) {
     }
 
     platform_console_init();
+#if defined(_6502)
+    stage0_console_ready = 1;
+#endif
 
 #if !defined(_6502)
     if (!stage0_capture_handoff(handoff)) {
@@ -124,6 +162,10 @@ void stage0_main(void) {
         return;
     }
 
+    stage0_puts("Loading SYSTEM.BIN to $");
+    stage0_hex16(stage0_handoff.load_addr);
+    stage0_puts("... ");
+
     dest = (unsigned char*)stage0_handoff.load_addr;
     for (sector_idx = 0; sector_idx < stage0_handoff.sector_count; sector_idx++) {
         bd_status = block_device_read(stage0_sectors[sector_idx], dest);
@@ -133,6 +175,10 @@ void stage0_main(void) {
         }
         dest += 512;
     }
+
+    stage0_puts("Loaded ");
+    stage0_dec16(stage0_handoff.image_size);
+    stage0_puts(" bytes\n");
 
     entry_point = (stage0_entry_t)stage0_handoff.entry_addr;
     entry_point();

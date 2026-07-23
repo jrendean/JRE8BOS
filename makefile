@@ -6,6 +6,9 @@ Z88DK_OPT_FLAGS ?= -SO3 --opt-code-size
 OUTDIR = output
 OUT6502 = $(OUTDIR)/6502
 OUTZ80 = $(OUTDIR)/z80
+ROMDIR = $(OUTDIR)/rom
+ROM6502 = $(ROMDIR)/6502
+ROMZ80 = $(ROMDIR)/z80
 SDDIR = $(OUTDIR)/sd
 SD6502 = $(SDDIR)/6502
 SDZ80 = $(SDDIR)/z80
@@ -29,68 +32,42 @@ TRACE_DEFS_Z80 ?= -DJRE_TRACE
 TRACE_DEFS_SYS_6502 ?=
 TRACE_DEFS_SYS_Z80 ?=
 
-APP_NAMES = help hello led lcd vera debug sd bank cat type load label pwd dir ls hexdump touch del ren echo mkdir rmdir
+APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD LS HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR
+APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 
-APP_COM_help = HELP.COM
-APP_COM_hello = HELLO.COM
-APP_COM_led = LED.COM
-APP_COM_lcd = LCD.COM
-APP_COM_vera = VERA.COM
-APP_COM_debug = DEBUG.COM
-APP_COM_sd = SD.COM
-APP_COM_bank = BANK.COM
-APP_COM_cat = CAT.COM
-APP_COM_type = TYPE.COM
-APP_COM_load = LOAD.COM
-APP_COM_label = LABEL.COM
-APP_COM_pwd = PWD.COM
-APP_COM_dir = DIR.COM
-APP_COM_ls = LS.COM
-APP_COM_hexdump = HEXDUMP.COM
-APP_COM_touch = TOUCH.COM
-APP_COM_del = DEL.COM
-APP_COM_ren = REN.COM
-APP_COM_echo = ECHO.COM
-APP_COM_mkdir = MKDIR.COM
-APP_COM_rmdir = RMDIR.COM
-
-APP_SRCS_help = src/apps/help.c
-APP_SRCS_hello = src/apps/hello.c
-APP_SRCS_led =  src/apps/led.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
-APP_SRCS_lcd =  src/apps/lcd.c src/apps/app_platform_lcd.c src/drivers/driver_hd44780.c
-APP_SRCS_vera = src/apps/vera.c
-APP_SRCS_debug = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c
-APP_SRCS_sd = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
-APP_SRCS_bank = src/apps/bank.c src/apps/app_dump.c
-APP_SRCS_cat = src/apps/cat.c src/apps/app_status.c
-APP_SRCS_type = src/apps/type.c src/apps/app_status.c
-APP_SRCS_load = src/apps/load.c src/apps/app_status.c
-APP_SRCS_label = src/apps/label.c src/apps/app_status.c
-APP_SRCS_pwd = src/apps/pwd.c
-APP_SRCS_dir = src/apps/dir.c src/apps/app_status.c
-APP_SRCS_ls = src/apps/ls.c src/apps/app_status.c
-APP_SRCS_hexdump = src/apps/hexdump.c src/apps/app_status.c src/apps/app_dump.c
-APP_SRCS_touch = src/apps/touch.c src/apps/app_status.c
-APP_SRCS_del = src/apps/del.c src/apps/app_status.c
-APP_SRCS_ren = src/apps/ren.c src/apps/app_status.c
-APP_SRCS_echo = src/apps/echo.c src/apps/app_status.c
-APP_SRCS_mkdir = src/apps/mkdir.c src/apps/app_status.c
-APP_SRCS_rmdir = src/apps/rmdir.c src/apps/app_status.c
-
-APP_COMS = $(foreach app,$(APP_NAMES),$(APP_COM_$(app)))
+APP_SRCS_HELP = src/apps/help.c
+APP_SRCS_HELLO = src/apps/hello.c
+APP_SRCS_LED = src/apps/led.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
+APP_SRCS_LCD = src/apps/lcd.c src/apps/app_platform_lcd.c src/drivers/driver_hd44780.c
+APP_SRCS_VERA = src/apps/vera.c
+APP_SRCS_DEBUG = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c
+APP_SRCS_SD = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
+APP_SRCS_BANK = src/apps/bank.c src/apps/app_dump.c
+APP_SRCS_CAT = src/apps/cat.c src/apps/app_status.c
+APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
+APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c
+APP_SRCS_PWD = src/apps/pwd.c
+APP_SRCS_LS = src/apps/ls.c src/apps/app_status.c
+APP_SRCS_HEXDUMP = src/apps/hexdump.c src/apps/app_status.c src/apps/app_dump.c
+APP_SRCS_TOUCH = src/apps/touch.c src/apps/app_status.c
+APP_SRCS_DEL = src/apps/del.c src/apps/app_status.c
+APP_SRCS_REN = src/apps/ren.c src/apps/app_status.c
+APP_SRCS_ECHO = src/apps/echo.c src/apps/app_status.c
+APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c
+APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := powershell -NoProfile -Command New-Item -ItemType Directory -Force -Path
     MKDIR_QUIET := > NUL
-    CLEAN_OUT_6502 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null"
-    CLEAN_OUT_Z80 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null"
+    CLEAN_OUT_6502 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)','$(ROM6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROM6502)' | Out-Null"
+    CLEAN_OUT_Z80 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)','$(ROMZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROMZ80)' | Out-Null"
     COPY_SD_6502 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';)"
     COPY_SD_Z80 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';)"
 else
     MKDIR := mkdir -p
     MKDIR_QUIET := >/dev/null
-    CLEAN_OUT_6502 := rm -rf $(OUT6502) && mkdir -p $(OUT6502)
-    CLEAN_OUT_Z80 := rm -rf $(OUTZ80) && mkdir -p $(OUTZ80)
+    CLEAN_OUT_6502 := rm -rf $(OUT6502) $(ROM6502) && mkdir -p $(OUT6502) $(ROM6502)
+    CLEAN_OUT_Z80 := rm -rf $(OUTZ80) $(ROMZ80) && mkdir -p $(OUTZ80) $(ROMZ80)
     COPY_SD_6502 := rm -rf $(SD6502) && mkdir -p $(SD6502) && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_COMS),$(OUT6502)/$(com)) $(SD6502)/
     COPY_SD_Z80 := rm -rf $(SDZ80) && mkdir -p $(SDZ80) && cp $(OUTZ80)/stage0.bin $(SDZ80)/STAGE0.BIN && cp $(OUTZ80)/system.bin $(SDZ80)/SYSTEM.BIN && cp $(foreach com,$(APP_COMS),$(OUTZ80)/$(com)) $(SDZ80)/
 endif
@@ -113,7 +90,7 @@ size_z80:
 
 .PHONY: all system 6502 z80 size size_6502 size_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
-directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${SDDIR} ${SD6502} ${SDZ80}
+directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${ROMDIR} ${ROM6502} ${ROMZ80} ${SDDIR} ${SD6502} ${SDZ80}
 
 ${OUTDIR}:
 	${MKDIR} ${OUTDIR} ${MKDIR_QUIET}
@@ -123,6 +100,15 @@ ${OUT6502}: ${OUTDIR}
 
 ${OUTZ80}: ${OUTDIR}
 	${MKDIR} ${OUTZ80} ${MKDIR_QUIET}
+
+${ROMDIR}: ${OUTDIR}
+	${MKDIR} ${ROMDIR} ${MKDIR_QUIET}
+
+${ROM6502}: ${ROMDIR}
+	${MKDIR} ${ROM6502} ${MKDIR_QUIET}
+
+${ROMZ80}: ${ROMDIR}
+	${MKDIR} ${ROMZ80} ${MKDIR_QUIET}
 
 ${SDDIR}: ${OUTDIR}
 	${MKDIR} ${SDDIR} ${MKDIR_QUIET}
@@ -157,9 +143,9 @@ rom_6502: directories
 		src/platform/6502/rom/runtime/interupt.s src/platform/6502/rom/runtime/vectors.s src/platform/6502/rom/runtime/wait.s src/platform/6502/rom/runtime/sbc.lib \
 		src/platform/6502/common/run_program.s \
 		-C src/platform/6502/rom/rom.cfg \
-		-l $(OUT6502)/jre8bos.lst \
-		-m $(OUT6502)/jre8bos.map \
-		-o $(OUT6502)/jre8bos.bin
+		-l $(ROM6502)/rom.lst \
+		-m $(ROM6502)/rom.map \
+		-o $(ROM6502)/rom_burn.bin
 
 system_6502: directories
 	$(CL65) --cpu 65C02 -t none \
@@ -224,7 +210,7 @@ app_6502_$(1): system_6502
 		-C src/platform/6502/app/transient.cfg \
 		-l $(OUT6502)/$(1).lst \
 		-m $(OUT6502)/$(1).map \
-		-o $(OUT6502)/$$(APP_COM_$(1))
+		-o $(OUT6502)/$(1).COM
 endef
 
 $(foreach app,$(APP_NAMES),$(eval $(call APP_6502_RULE,$(app))))
@@ -249,9 +235,9 @@ rom_z80: directories
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/rom/system_z80.asm \
 		src/platform/z80/common/io_z80.asm \
-		-bn $(OUTZ80)/jre8bos.bin \
+		-bn $(ROMZ80)/rom.bin \
 		-create-app -m -Cz--romsize=32768 
-	powershell -NoProfile -Command "$$rom=[IO.File]::ReadAllBytes('$(OUTZ80)/jre8bos.rom'); $$vec=[IO.File]::ReadAllBytes('$(OUTZ80)/jre8bos_code_bootsvcvec.bin'); [Array]::Copy($$vec,0,$$rom,$(BOOT_SERVICES_ADDR_Z80),$$vec.Length); [IO.File]::WriteAllBytes('$(OUTZ80)/jre8bos.rom',$$rom)"
+	powershell -NoProfile -Command "$$rom=[IO.File]::ReadAllBytes('$(ROMZ80)/rom.rom'); $$vec=[IO.File]::ReadAllBytes('$(ROMZ80)/rom_code_bootsvcvec.bin'); [Array]::Copy($$vec,0,$$rom,$(BOOT_SERVICES_ADDR_Z80),$$vec.Length); [IO.File]::WriteAllBytes('$(ROMZ80)/rom_burn.bin',$$rom)"
 
 system_z80: directories
 	$(Z88DK) +z80 --no-crt \
@@ -309,7 +295,7 @@ app_z80_$(1): system_z80
 		src/platform/z80/app/transient_memory.asm \
 		src/platform/z80/app/transient_start.asm \
 		src/platform/z80/app/app_syscall.asm src/platform/z80/common/io_z80.asm $$(APP_SRCS_$(1)) \
-		-bn $(OUTZ80)/$$(APP_COM_$(1)) \
+		-bn $(OUTZ80)/$(1).COM \
 		-create-app -m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 endef
 
@@ -321,7 +307,7 @@ z80_load: directories
 	z88dk-appmake +glue -b $(OUTZ80)\testload --ihex
 
 install:
-	minipro -p AT28C256 -w ./$(OUTZ80)/jre8bos.rom
+	minipro -p AT28C256 -w ./$(ROMZ80)/rom_burn.bin
 
 clean:
 	rm -rf $(OUTDIR)/*

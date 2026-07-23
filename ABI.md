@@ -5,15 +5,15 @@ This document describes the ABI and memory layout that exists today. It is descr
 ## Build Artifacts
 
 - ROM image:
-  - 6502: `output/6502/jre8bos.bin`
-  - Z80: `output/z80/jre8bos.rom` padded to 32 KiB, with payload also emitted as `output/z80/jre8bos.bin`
+  - 6502: `output/rom/6502/rom_burn.bin`
+  - Z80: `output/rom/z80/rom_burn.bin` padded to 32 KiB, with payload also emitted as `output/rom/z80/rom.bin`
 - Loaded system image:
   - 6502 stage zero: `output/6502/stage0.bin`, copied to SD as `STAGE0.BIN`
   - 6502 resident system: `output/6502/system.bin`, copied to SD as `SYSTEM.BIN`
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `LS.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`
+  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `LS.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`
 
 ## Build Roles
 
@@ -417,11 +417,9 @@ External `.COM` commands currently built by the makefile:
 - `SD.COM`
 - `BANK.COM`
 - `CAT.COM`
-- `TYPE.COM`
 - `LOAD.COM`
 - `LABEL.COM`
 - `PWD.COM`
-- `DIR.COM`
 - `LS.COM`
 - `HEXDUMP.COM`
 - `TOUCH.COM`
@@ -434,17 +432,16 @@ External `.COM` commands currently built by the makefile:
 The current file-oriented apps are:
 
 - `CAT.COM <file>` prints a file through the OS sequential-read API.
-- `TYPE.COM <file>` prints a file through the OS sequential-read API.
 - `LOAD.COM <file> <addr>` loads a file to an explicit address. Since this is an
   external app, use `RUN <addr>` with an explicit address after loading.
 - `LABEL.COM` prints the current `A:` volume label.
 - `PWD.COM` prints the current directory.
-- `DIR.COM [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory in a
-  compact DOS-style column format with `RHSDA` attributes.
-- `LS.COM [A:][DIR|PATTERN]` lists root or one 8.3 subdirectory, one entry per
+- `LS.COM [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory, one entry per
   line, with a directory/file marker, `RHSDA` attributes, and a decimal byte
-  size. `DIR.COM` and `LS.COM` support `*` and `?` wildcards, including forms such
+  size. `LS.COM` supports `*` and `?` wildcards, including forms such
   as `*.COM` and `DIR1/*.TXT`.
+- The shell aliases `DIR` to `LS.COM` and `TYPE` to `CAT.COM`, so those command
+  names remain available without duplicate transient binaries.
 - `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
   columns.
 - `TOUCH.COM <file>` creates a zero-byte 8.3 file through the OS create-zero API.

@@ -464,8 +464,9 @@ Current state:
   `HEXDUMP.COM`.
 - File reads now support root files, one-level paths such as `DIR1/1.TXT`, and a
   one-level current-directory model shared by built-ins and apps.
-- `DIR` and `LS.COM` support shared, case-insensitive `*` and `?` wildcard
-  matching against displayed 8.3 names.
+- `LS.COM` supports shared, case-insensitive `*` and `?` wildcard matching
+  against displayed 8.3 names. The shell aliases `DIR` to `LS.COM` and `TYPE`
+  to `CAT.COM`, avoiding duplicate transient binaries for equivalent behavior.
 - File metadata now carries FAT attributes through the OS API, and directory
   listings show `RHSDA` flags.
 - The block layer and FAT layer have initial single-sector write support, proven

@@ -280,14 +280,6 @@ unsigned char commands_boot_system(void) {
     }
 
     loaded_byte_count = bytes_read;
-    trace_puts("Loaded ");
-    trace_put_dec16(bytes_read);
-    trace_puts(" bytes, running ");
-    trace_putc((char)0x24);
-    trace_put_hex16(BOOT_STAGE_LOAD_ADDR);
-    trace_puts(" -> $");
-    trace_put_hex16(BOOT_RESIDENT_LOAD_ADDR);
-    trace_putc('\n');
 
     boot_run_program(MEDIA_DEFAULT_LOAD_ADDR);
     return 1;

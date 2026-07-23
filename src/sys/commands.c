@@ -29,6 +29,11 @@ typedef struct {
     command_handler_t handler;
 } command_entry_t;
 
+typedef struct {
+    const char* alias;
+    const char* command;
+} command_alias_t;
+
 static void command_cd(int argc, char* argv[]);
 static void command_run(int argc, char* argv[]);
 static void command_console(int argc, char* argv[]);
@@ -46,6 +51,13 @@ static const command_entry_t command_table[] = {
 };
 
 #define COMMAND_COUNT (sizeof(command_table) / sizeof(command_table[0]))
+
+static const command_alias_t command_alias_table[] = {
+    { "dir", "ls" },
+    { "type", "cat" },
+};
+
+#define COMMAND_ALIAS_COUNT (sizeof(command_alias_table) / sizeof(command_alias_table[0]))
 
 static unsigned int loaded_entry_address;
 static unsigned char has_loaded_entry;
@@ -112,6 +124,18 @@ static unsigned char ascii_name_equals(const char* a, const char* b) {
 
 static unsigned char shell_name_equals(const char* a, const char* b) {
     return ascii_name_equals(a, b);
+}
+
+static const char* shell_find_alias(const char* command) {
+    unsigned int i;
+
+    for (i = 0; i < COMMAND_ALIAS_COUNT; i++) {
+        if (shell_name_equals(command, command_alias_table[i].alias)) {
+            return command_alias_table[i].command;
+        }
+    }
+
+    return 0;
 }
 
 static const char* shell_strip_current_drive(const char* path) {
@@ -409,6 +433,13 @@ void commands_execute(const char* cmd) {
 
     if (try_transient_command(cmd, argv[0])) {
         return;
+    }
+
+    {
+        const char* alias_command = shell_find_alias(argv[0]);
+        if (alias_command != 0 && try_transient_command(cmd, alias_command)) {
+            return;
+        }
     }
 
     console_puts("Unknown: ");

@@ -25,7 +25,7 @@
 #define MEDIA_DEFAULT_LOAD_ADDR BOOT_STAGE_LOAD_ADDR
 #define MEDIA_DEFAULT_BACKEND BLOCK_DEVICE_BACKEND_VERA_SD
 
-#if defined(JRE_TRACE)
+#if defined(DEBUGOUTPUT)
 #define trace_puts console_puts
 #define trace_putc console_putc
 #define trace_put_hex16 console_put_hex16

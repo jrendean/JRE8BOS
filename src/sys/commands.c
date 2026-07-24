@@ -12,7 +12,7 @@
 
 #define TRANSIENT_MAX_BYTES TRANSIENT_MAX_SIZE
 
-#if defined(JRE_TRACE)
+#if defined(DEBUGOUTPUT)
 #define trace_puts console_puts
 #define trace_putc console_putc
 #define trace_put_hex16 console_put_hex16

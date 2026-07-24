@@ -24,7 +24,7 @@ static unsigned int fat_dir_cursor_cluster;
 static unsigned int fat_dir_cursor_sector_in_cluster;
 static unsigned char fat_dir_cursor_is_root;
 static unsigned char fat_dir_cursor_valid;
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
 static fat_diag_t fat_diag;
 #endif
 
@@ -36,7 +36,7 @@ static fat_diag_t fat_diag;
 
 static fat_status_t fat_count_free_clusters(unsigned int* free_clusters);
 
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
 void fat_get_diag(fat_diag_t* diag) {
     if (diag == 0) {
         return;
@@ -238,7 +238,7 @@ fat_status_t fat_init(void) {
     unsigned char found_partition = 0;
     unsigned int cluster_count;
     unsigned int addressable_clusters;
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
     memset(&fat_diag, 0, sizeof(fat_diag_t));
     fat_diag.last_status = FAT_ERR_FORMAT;
 #endif
@@ -248,20 +248,20 @@ fat_status_t fat_init(void) {
 
     fat_work_status = block_device_read(0, boot_sector);
     if (fat_work_status != BD_OK) {
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
         fat_diag.last_status = fat_status_from_block_status(fat_work_status);
 #endif
         return fat_status_from_block_status(fat_work_status);
     }
 
     if (boot_sector[510] != 0x55 || boot_sector[511] != 0xAA) {
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
         fat_diag.last_status = FAT_ERR_FORMAT;
 #endif
         return FAT_ERR_FORMAT;
     }
 
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
     fat_diag.source = 1;
 #endif
 
@@ -277,14 +277,14 @@ fat_status_t fat_init(void) {
                 continue;
             }
 
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
             fat_diag.partition_type = partition_type;
             fat_diag.partition_lba = (unsigned int)partition_lba;
 #endif
 
             fat_work_status = block_device_read((unsigned int)partition_lba, boot_sector);
             if (fat_work_status != BD_OK) {
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
                 fat_diag.last_status = fat_status_from_block_status(fat_work_status);
 #endif
                 return fat_status_from_block_status(fat_work_status);
@@ -299,7 +299,7 @@ fat_status_t fat_init(void) {
             }
 
             fat_volume_lba = (unsigned int)partition_lba;
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
             fat_diag.source = 2;
 #endif
             found_partition = 1;
@@ -307,7 +307,7 @@ fat_status_t fat_init(void) {
         }
 
         if (!found_partition) {
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
             fat_diag.last_status = FAT_ERR_FORMAT;
 #endif
             return FAT_ERR_FORMAT;
@@ -322,7 +322,7 @@ fat_status_t fat_init(void) {
     fat_params.sectors_per_fat = read_u16_le(&boot_sector[22]);
 
     if (!fat_bpb_is_supported(boot_sector)) {
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
         fat_diag.last_status = FAT_ERR_FORMAT;
 #endif
         return FAT_ERR_FORMAT;
@@ -335,7 +335,7 @@ fat_status_t fat_init(void) {
                              ((fat_params.root_entries * 32 + 511) / 512);
 
     if (fat_params.data_sector >= 0xFFFFU) {
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
         fat_diag.last_status = FAT_ERR_FORMAT;
 #endif
         return FAT_ERR_FORMAT;
@@ -351,13 +351,13 @@ fat_status_t fat_init(void) {
     }
     fat_params.cluster_count = cluster_count;
     if (fat_params.cluster_count == 0) {
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
         fat_diag.last_status = FAT_ERR_FORMAT;
 #endif
         return FAT_ERR_FORMAT;
     }
 
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
     fat_diag.valid = 1;
     fat_diag.partition_lba = fat_volume_lba;
     fat_diag.sectors_per_cluster = fat_params.sectors_per_cluster;

@@ -61,7 +61,7 @@ typedef enum {
     FAT_ERR_NOTEMPTY
 } fat_status_t;
 
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
 typedef struct {
     unsigned char valid;
     unsigned char source;
@@ -101,7 +101,7 @@ fat_status_t fat_rmdir_path(const char* path);
 fat_status_t fat_dir_open(const char* dirname);
 fat_status_t fat_dir_open_root(void);
 fat_status_t fat_dir_read_next(fat_dirent_t* entry, unsigned char* found);
-#if defined(_FATDIAG)
+#if defined(DEBUGOUTPUT)
 void fat_get_diag(fat_diag_t* diag);
 #endif
 

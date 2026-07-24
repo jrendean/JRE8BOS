@@ -37,6 +37,7 @@ static unsigned char fat_cluster_is_eof(unsigned int cluster);
 static fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster);
 static fat_status_t fat_set_cluster_value(unsigned int cluster, unsigned int value);
 static fat_status_t fat_find_free_cluster(unsigned int* cluster);
+static fat_status_t fat_count_free_clusters(unsigned int* free_clusters);
 static fat_status_t fat_free_cluster_chain(unsigned int cluster);
 static char fat_upper_char(char c);
 static fat_status_t fat_create_file_zero_in_dir(const char* dirname, const char* filename);
@@ -656,6 +657,37 @@ fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
     }
 
     return FAT_ERR_NOTFOUND;
+}
+
+fat_status_t fat_get_media_info(fat_media_info_t* info) {
+    fat_status_t status;
+    unsigned int free_clusters;
+
+    if (!fat_params.valid || info == 0) {
+        return FAT_ERR_FORMAT;
+    }
+
+    status = fat_count_free_clusters(&free_clusters);
+    if (status != FAT_OK) {
+        return status;
+    }
+
+    info->valid = fat_params.valid;
+    info->fat_bits = 16;
+    info->sectors_per_cluster = fat_params.sectors_per_cluster;
+    info->num_fats = fat_params.num_fats;
+    info->high_capacity = block_device_is_high_capacity();
+    info->bytes_per_sector = fat_params.bytes_per_sector;
+    info->reserved_sectors = fat_params.reserved_sectors;
+    info->root_entries = fat_params.root_entries;
+    info->sectors_per_fat = fat_params.sectors_per_fat;
+    info->cluster_count = fat_params.cluster_count;
+    info->free_clusters = free_clusters;
+    info->volume_lba = fat_volume_lba;
+    info->root_sector = fat_params.root_sector;
+    info->data_sector = fat_params.data_sector;
+
+    return FAT_OK;
 }
 
 fat_status_t fat_create_file_zero(const char* filename) {
@@ -1743,6 +1775,36 @@ static fat_status_t fat_find_free_cluster(unsigned int* cluster) {
     }
 
     return FAT_ERR_FORMAT;
+}
+
+static fat_status_t fat_count_free_clusters(unsigned int* free_clusters) {
+    unsigned int candidate;
+    unsigned int fat_sector = 0xFFFF;
+    unsigned int fat_offset;
+    unsigned int count = 0;
+
+    if (free_clusters == 0 || fat_params.cluster_count == 0) {
+        return FAT_ERR_FORMAT;
+    }
+
+    for (candidate = 2; candidate < fat_params.cluster_count + 2; candidate++) {
+        unsigned int next_sector = fat_volume_lba + fat_params.reserved_sectors + (candidate / 256);
+        if (next_sector != fat_sector) {
+            fat_sector = next_sector;
+            fat_work_status = block_device_read(fat_sector, fat_buffer);
+            if (fat_work_status != BD_OK) {
+                return fat_status_from_block_status(fat_work_status);
+            }
+        }
+
+        fat_offset = (candidate % 256) * 2;
+        if (read_u16_le(&fat_buffer[fat_offset]) == 0) {
+            count++;
+        }
+    }
+
+    *free_clusters = count;
+    return FAT_OK;
 }
 
 static fat_status_t fat_free_cluster_chain(unsigned int cluster) {

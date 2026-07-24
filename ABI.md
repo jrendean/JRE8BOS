@@ -13,7 +13,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `LS.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `MEM.COM`
+  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `MEM.COM`
 
 ## Build Roles
 
@@ -100,7 +100,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x0010`
+- ABI version: `0x0011`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -160,9 +160,10 @@ The OS vector order is part of the ABI:
 49. `dir_remove`
 50. `mem_get_info`
 51. `mem_get_region`
+52. `fat_get_media_info`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
-part of OS ABI `0x0010`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
+part of OS ABI `0x0011`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
 `HEXDUMP.COM`, and `BANK.COM` link the narrow helpers they need locally.
 
 The resident system installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
@@ -251,6 +252,10 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
 - Memory-map reporting is exposed through `mem_get_info` and `mem_get_region`.
   This is read-only fixed-memory reporting today and is the placeholder for later
   banked-memory reporting and allocation services.
+- Disk/media reporting is exposed through `fat_get_media_info`. It reports the
+  current FAT media geometry and free-cluster count for the single `A:` drive.
+  `DIR.COM /v` uses this to show FAT type, SD card addressing mode, cluster
+  size, total bytes, free bytes, and used bytes after listings.
 
 ## Transient App Contract
 
@@ -425,7 +430,7 @@ External `.COM` commands currently built by the makefile:
 - `LOAD.COM`
 - `LABEL.COM`
 - `PWD.COM`
-- `LS.COM`
+- `DIR.COM`
 - `HEXDUMP.COM`
 - `TOUCH.COM`
 - `DEL.COM`
@@ -442,11 +447,14 @@ The current file-oriented apps are:
   external app, use `RUN <addr>` with an explicit address after loading.
 - `LABEL.COM` prints the current `A:` volume label.
 - `PWD.COM` prints the current directory.
-- `LS.COM [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory, one entry per
+- `DIR.COM [/v] [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory, one entry per
   line, with a directory/file marker, `RHSDA` attributes, and a decimal byte
-  size. `LS.COM` supports `*` and `?` wildcards, including forms such
-  as `*.COM` and `DIR1/*.TXT`.
-- The shell aliases `DIR` to `LS.COM` and `TYPE` to `CAT.COM`, so those command
+  size. `DIR.COM` supports `*` and `?` wildcards, including forms such
+  as `*.COM` and `DIR1/*.TXT`. With `/v`, it also prints the current `A:`
+  label if present, FAT type, SD addressing mode, cluster size, total bytes,
+  free bytes, and used bytes. The free-space scan can be slow, so plain `DIR`
+  omits that metadata footer.
+- The shell aliases `LS` to `DIR.COM` and `TYPE` to `CAT.COM`, so those command
   names remain available without duplicate transient binaries.
 - `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
   columns.

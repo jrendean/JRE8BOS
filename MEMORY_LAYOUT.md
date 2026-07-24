@@ -105,9 +105,9 @@ Resident system linker/runtime layout:
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 28207 bytes
-- loaded range: `$8100-$EF2E`
-- free space before I/O page: 3793 bytes
+- `SYSTEM.BIN`: 28732 bytes
+- loaded range: `$8100-$F13B`
+- free space before I/O page: 3268 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -211,10 +211,10 @@ Resident system linker/runtime layout:
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 24196 bytes
-- loaded range: `$8400-$E283`
-- free space before high runtime/state reserve: 5500 bytes
-- free space before stage-zero overlap during boot: 1148 bytes
+- `SYSTEM.BIN`: 24597 bytes
+- loaded range: `$8400-$E414`
+- free space before high runtime/state reserve: 5099 bytes
+- free space before stage-zero overlap during boot: 747 bytes
 
 Z80 stage zero disables ROM with an I/O write, then uses RAM for the full 64 KiB
 CPU-visible address space.

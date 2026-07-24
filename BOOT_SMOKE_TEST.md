@@ -35,6 +35,7 @@ mem
 mem map
 dir
 ls
+dir /v
 type hello.txt
 cat hello.txt
 touch smoke.tmp
@@ -47,7 +48,9 @@ Expected result:
 
 - `mem` reports the correct CPU and `ROM reclaimed`.
 - `mem map` shows the current transient, workspace, OS, system, and I/O ranges.
-- `dir` and `ls` both list the SD root.
+- `dir` runs `DIR.COM`; `ls` aliases to the same command. Both list the SD root
+  without the slower disk metadata footer.
+- `dir /v` lists the SD root and prints the disk metadata footer.
 - `type` and `cat` can read the same test file.
 - `touch` creates `SMOKE.TMP`.
 - `del` removes `SMOKE.TMP`.

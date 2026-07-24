@@ -4,7 +4,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0010
+#define OS_ABI_VERSION 0x0011
 
 #define OS_PATH_MAX 32
 
@@ -111,6 +111,7 @@ typedef struct {
     fat_status_t (*dir_remove)(const char* dirname);
     void (*mem_get_info)(os_memory_info_t* info);
     unsigned char (*mem_get_region)(unsigned char index, os_memory_region_t* region);
+    fat_status_t (*fat_get_media_info)(fat_media_info_t* info);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)

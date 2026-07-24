@@ -33,6 +33,23 @@ typedef struct {
     unsigned int data_sector;
 } fat_params_t;
 
+typedef struct {
+    unsigned char valid;
+    unsigned char fat_bits;
+    unsigned char sectors_per_cluster;
+    unsigned char num_fats;
+    unsigned char high_capacity;
+    unsigned int bytes_per_sector;
+    unsigned int reserved_sectors;
+    unsigned int root_entries;
+    unsigned int sectors_per_fat;
+    unsigned int cluster_count;
+    unsigned int free_clusters;
+    unsigned int volume_lba;
+    unsigned int root_sector;
+    unsigned int data_sector;
+} fat_media_info_t;
+
 typedef enum {
     FAT_OK = 0,
     FAT_ERR_MEDIA,
@@ -73,6 +90,7 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
 fat_status_t fat_build_sector_list(fat_dirent_t* entry, unsigned int* sectors, unsigned int max_sectors, unsigned int* sector_count);
 #endif
 fat_status_t fat_get_volume_label(char* label, unsigned int max_len);
+fat_status_t fat_get_media_info(fat_media_info_t* info);
 fat_status_t fat_create_file_zero(const char* filename);
 fat_status_t fat_create_file_zero_path(const char* path);
 fat_status_t fat_write_file_new_path(const char* path, const unsigned char* data, unsigned int length);

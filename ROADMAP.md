@@ -19,18 +19,19 @@ Status as of the current filesystem/memory checkpoint:
   address, and jumps to it.
 - Current size report: 6502 `STAGE0.BIN` is 5489 bytes and runs at
   `$1000-$2570`, leaving 19087 bytes before the sector list at `$7000`. 6502 resident
-  `SYSTEM.BIN` is 28207 bytes and runs at `$8100-$EF2E`, leaving 3793 bytes
+  `SYSTEM.BIN` is 28732 bytes and runs at `$8100-$F13B`, leaving 3268 bytes
   before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4955 bytes and runs at
   `$E700-$FA5A`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$E283`, leaves 5500 bytes
-  before BSS at `$F800`, and leaves 1148 bytes before stage-zero overlap during
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$E414`, leaves 5099 bytes
+  before BSS at `$F800`, and leaves 747 bytes before stage-zero overlap during
   boot.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
 - The first read-only memory/process-management probe is in place: the OS exposes
   memory info/region vectors and `MEM.COM` reports them.
-- Next work should return to the ordered FAT items, starting with disk/system
-  metadata such as free/total space and cluster size.
+- Disk/system metadata has a first implementation: the OS exposes FAT media info,
+  and `DIR.COM /v` reports label, FAT type, SD addressing mode, cluster size,
+  total bytes, free bytes, and used bytes. `LS` aliases to `DIR.COM`.
 
 Current flat-memory refactor direction:
 
@@ -50,9 +51,10 @@ Paused filesystem work to resume after memory/layout stabilization:
   multi-cluster file creation.
 - Errors and status: fuller last-error reporting, shared built-in/app error
   formatting, and clearer human-facing error text.
-- Disk and system metadata: free/total space, cluster size, filesystem type,
-  media-change/reinit policy, volume label writing, and future FAT timestamp
-  support.
+- Disk and system metadata: first free/total space, cluster size, filesystem
+  type, SD addressing mode, and label reporting is implemented through
+  `DIR.COM`; media-change/reinit policy, volume label writing, and future FAT
+  timestamp support remain.
 
 Immediate memory/layout questions:
 
@@ -130,8 +132,9 @@ memory dump formatting are local to `DEBUG.COM`, `HEXDUMP.COM`, and `BANK.COM`.
 Resident builds also gate out platform register dumps, unused VERA color/border
 wrappers, and the old `fat_read_file` compatibility wrapper. The resident system
 still carries VERA SD and core VERA text support because FAT access and console
-output depend on them. After adding the read-only memory reporting API, current
-6502 `SYSTEM.BIN` is 28207 bytes and current Z80 `SYSTEM.BIN` is 24196 bytes.
+output depend on them. After adding read-only memory reporting and FAT media
+metadata, current 6502 `SYSTEM.BIN` is 28732 bytes and current Z80
+`SYSTEM.BIN` is 24597 bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -234,10 +237,10 @@ Current size checkpoint after moving narrow services to apps, aligning Z80 stage
 zero, removing stage diagnostics, replacing resident decimal division, and moving
 Z80 stage zero up to `$E700`:
 
-- 6502 `SYSTEM.BIN`: 28207 bytes, `$8100-$EF2E`, 3793 bytes free before `$FE00`
+- 6502 `SYSTEM.BIN`: 28732 bytes, `$8100-$F13B`, 3268 bytes free before `$FE00`
 - 6502 `STAGE0.BIN`: 5489 bytes, `$1000-$2570`
-- Z80 `SYSTEM.BIN`: 24196 bytes, `$8400-$E283`, 1148 bytes free before stage
-  overlap and 5500 bytes free before `$F800`
+- Z80 `SYSTEM.BIN`: 24597 bytes, `$8400-$E414`, 747 bytes free before stage
+  overlap and 5099 bytes free before `$F800`
 - Z80 `STAGE0.BIN`: 4955 bytes, `$E700-$FA5A`
 
 ### 6. Memory Map Changes: First Implementation Step
@@ -481,13 +484,15 @@ Current state:
 - Apps have a minimal single-open-file sequential read API through the OS vector
   table, proven by `CAT.COM`.
 - Apps can query file metadata and enumerate the root directory or one-level 8.3
-  FAT subdirectories through OS vectors, proven by `LS.COM`, `LABEL.COM`, and
+  FAT subdirectories through OS vectors, proven by `DIR.COM`, `LABEL.COM`, and
   `HEXDUMP.COM`.
 - File reads now support root files, one-level paths such as `DIR1/1.TXT`, and a
   one-level current-directory model shared by built-ins and apps.
-- `LS.COM` supports shared, case-insensitive `*` and `?` wildcard matching
-  against displayed 8.3 names. The shell aliases `DIR` to `LS.COM` and `TYPE`
+- `DIR.COM` supports shared, case-insensitive `*` and `?` wildcard matching
+  against displayed 8.3 names. The shell aliases `LS` to `DIR.COM` and `TYPE`
   to `CAT.COM`, avoiding duplicate transient binaries for equivalent behavior.
+- `DIR.COM /v` also reports FAT media metadata after listings: volume label, FAT
+  type, SD addressing mode, cluster size, total bytes, free bytes, and used bytes.
 - File metadata now carries FAT attributes through the OS API, and directory
   listings show `RHSDA` flags.
 - The block layer and FAT layer have initial single-sector write support, proven
@@ -565,9 +570,9 @@ Possible next milestones:
    - Decide which errors should be user text and which should stay compact status
      identifiers.
 3. Disk and system metadata:
-   - Next active FAT direction after the current memory probe.
-   - Report free space, total space, cluster size, filesystem type, and current
-     volume label.
+   - Completed first reporting pass: free space, total space, cluster size,
+     filesystem type, SD addressing mode, and current volume label are exposed
+     through `fat_get_media_info` and displayed by `DIR.COM /v`.
    - Add media-change or media-reinit policy so stale FAT state is handled
      predictably.
    - Add date/time support if FAT timestamps become meaningful.

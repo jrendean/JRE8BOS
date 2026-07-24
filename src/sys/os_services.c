@@ -173,6 +173,10 @@ static fat_status_t os_fat_get_volume_label(char* label, unsigned int max_len) {
     return fat_get_volume_label(label, max_len);
 }
 
+static fat_status_t os_fat_get_media_info(fat_media_info_t* info) {
+    return fat_get_media_info(info);
+}
+
 static fat_status_t os_file_open_read(const char* filename) {
     fat_status_t status;
 
@@ -490,6 +494,7 @@ void os_init(void) {
     os->dir_remove = os_rmdir;
     os->mem_get_info = os_mem_get_info;
     os->mem_get_region = os_mem_get_region;
+    os->fat_get_media_info = os_fat_get_media_info;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

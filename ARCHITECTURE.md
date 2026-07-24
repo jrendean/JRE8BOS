@@ -119,7 +119,7 @@ Current example apps include:
 - `LOAD.COM`
 - `LABEL.COM`
 - `PWD.COM`
-- `LS.COM`
+- `DIR.COM`
 - `HEXDUMP.COM`
 - `TOUCH.COM`
 - `DEL.COM`
@@ -130,7 +130,7 @@ Current example apps include:
 - `MEM.COM`
 
 The system shell keeps compatibility aliases without duplicate transient
-binaries: `DIR` dispatches to `LS.COM`, and `TYPE` dispatches to `CAT.COM`.
+binaries: `LS` dispatches to `DIR.COM`, and `TYPE` dispatches to `CAT.COM`.
 
 The current app model is simple and fixed-address. Future memory management work is
 tracked in [ROADMAP.md](ROADMAP.md), including arbitrary load locations, arbitrary

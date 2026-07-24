@@ -53,7 +53,7 @@ static const command_entry_t command_table[] = {
 #define COMMAND_COUNT (sizeof(command_table) / sizeof(command_table[0]))
 
 static const command_alias_t command_alias_table[] = {
-    { "dir", "ls" },
+    { "ls", "dir" },
     { "type", "cat" },
 };
 

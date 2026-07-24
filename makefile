@@ -32,7 +32,7 @@ TRACE_DEFS_Z80 ?= -DJRE_TRACE
 TRACE_DEFS_SYS_6502 ?=
 TRACE_DEFS_SYS_Z80 ?=
 
-APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD LS HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR MEM
+APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR MEM
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 
 APP_SRCS_HELP = src/apps/help.c
@@ -47,7 +47,7 @@ APP_SRCS_CAT = src/apps/cat.c src/apps/app_status.c
 APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
 APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c
 APP_SRCS_PWD = src/apps/pwd.c
-APP_SRCS_LS = src/apps/ls.c src/apps/app_status.c
+APP_SRCS_DIR = src/apps/dir.c src/apps/app_status.c
 APP_SRCS_HEXDUMP = src/apps/hexdump.c src/apps/app_status.c src/apps/app_dump.c
 APP_SRCS_TOUCH = src/apps/touch.c src/apps/app_status.c
 APP_SRCS_DEL = src/apps/del.c src/apps/app_status.c

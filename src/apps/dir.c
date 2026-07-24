@@ -1,45 +1,8 @@
 #include "app_common.h"
 #include "app_status.h"
 
-#define DIR_COLUMNS 3
-
-static void dir_print_name(const char* filename) {
-    unsigned int i = 0;
-    unsigned int name_chars = 0;
-    unsigned int ext_chars = 0;
-    unsigned char in_ext = 0;
-    char c;
-
-    while (name_chars < 8) {
-        c = filename[i];
-        if (c == '\0' || c == '.') {
-            break;
-        }
-        app_putc(c);
-        i++;
-        name_chars++;
-    }
-
-    while (name_chars < 8) {
-        app_putc(' ');
-        name_chars++;
-    }
-
-    if (filename[i] == '.') {
-        i++;
-        in_ext = 1;
-    }
-
-    while (ext_chars < 3) {
-        c = in_ext ? filename[i] : '\0';
-        if (c == '\0') {
-            app_putc(' ');
-        } else {
-            app_putc(c);
-            i++;
-        }
-        ext_chars++;
-    }
+static void dir_print_size(unsigned long size) {
+    app_put_dec32(size);
 }
 
 static void dir_print_attrs(unsigned char attributes) {
@@ -48,6 +11,64 @@ static void dir_print_attrs(unsigned char attributes) {
     app_putc((attributes & FAT_ATTR_SYSTEM) ? 'S' : '-');
     app_putc((attributes & FAT_ATTR_DIRECTORY) ? 'D' : '-');
     app_putc((attributes & FAT_ATTR_ARCHIVE) ? 'A' : '-');
+}
+
+static void dir_print_entry(const os_file_info_t* info) {
+    if (info->is_dir) {
+        app_puts("<DIR> ");
+    } else {
+        app_puts("FILE  ");
+    }
+    dir_print_attrs(info->attributes);
+    app_putc(' ');
+    dir_print_size(info->file_size);
+    app_putc(' ');
+    app_puts(info->filename);
+    app_putc('\n');
+}
+
+static void dir_print_media_info(void) {
+    fat_media_info_t media;
+    fat_status_t status;
+    unsigned long cluster_bytes;
+    unsigned long total_bytes;
+    unsigned long free_bytes;
+    unsigned long used_bytes;
+    char label[12];
+
+    status = app_fat_get_media_info(&media);
+    if (status != FAT_OK) {
+        app_print_fat_error("DIR", "media", status);
+        return;
+    }
+
+    cluster_bytes = (unsigned long)media.bytes_per_sector *
+                    (unsigned long)media.sectors_per_cluster;
+    total_bytes = cluster_bytes * (unsigned long)media.cluster_count;
+    free_bytes = cluster_bytes * (unsigned long)media.free_clusters;
+    used_bytes = total_bytes >= free_bytes ? total_bytes - free_bytes : 0;
+
+    app_puts("A:");
+    if (app_fat_get_volume_label(label, sizeof(label)) == FAT_OK && label[0] != '\0') {
+        app_putc(' ');
+        app_puts(label);
+    }
+    app_puts(" FAT");
+    app_put_dec16(media.fat_bits);
+    app_puts(media.high_capacity ? " SDHC\n" : " SDSC\n");
+
+    app_puts("Cluster ");
+    app_put_dec32(cluster_bytes);
+    app_puts(" bytes\n");
+    app_puts("Total ");
+    app_put_dec32(total_bytes);
+    app_puts(" bytes\n");
+    app_puts("Free ");
+    app_put_dec32(free_bytes);
+    app_puts(" bytes\n");
+    app_puts("Used ");
+    app_put_dec32(used_bytes);
+    app_puts(" bytes\n");
 }
 
 static unsigned char dir_is_current_drive(const char* path) {
@@ -64,22 +85,11 @@ static const char* dir_strip_current_drive(const char* path) {
     return path;
 }
 
-static unsigned char dir_path_has_separator(const char* path) {
-    while (*path != '\0') {
-        if (*path == '/' || *path == '\\') {
-            return 1;
-        }
-        path++;
-    }
-
-    return 0;
-}
-
-static unsigned char dir_split_pattern(const char* arg,
-                                       char* dirname,
-                                       unsigned int dirname_max,
-                                       char* pattern,
-                                       unsigned int pattern_max) {
+static unsigned char dir_split_dir_pattern(const char* arg,
+                                          char* dirname,
+                                          unsigned int dirname_max,
+                                          char* pattern,
+                                          unsigned int pattern_max) {
     const char* path;
     const char* scan;
     const char* last_sep = 0;
@@ -122,7 +132,13 @@ static unsigned char dir_split_pattern(const char* arg,
         return 1;
     }
 
-    while (path < last_sep) {
+    if (last_sep == path) {
+        if (dirname_max < 2) {
+            return 0;
+        }
+        dirname[0] = *last_sep;
+        dirname[1] = '\0';
+    } else while (path < last_sep) {
         if (len >= dirname_max - 1) {
             dirname[0] = '\0';
             return 0;
@@ -138,27 +154,48 @@ static unsigned char dir_split_pattern(const char* arg,
     return (unsigned char)(pattern[0] != '\0');
 }
 
+static unsigned char dir_is_verbose_arg(const char* arg) {
+    if (arg[0] != '/') {
+        return 0;
+    }
+    if (arg[1] != 'v' && arg[1] != 'V') {
+        return 0;
+    }
+
+    return (unsigned char)(arg[2] == '\0');
+}
+
 void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
     int argc = app_get_args(buffer, argv, APP_MAX_ARGS);
-    fat_status_t status;
-    unsigned int printed = 0;
-    unsigned char found;
     os_file_info_t info;
+    fat_status_t status;
+    unsigned char found;
+    unsigned int printed = 0;
     char dirname[OS_PATH_MAX];
     char pattern[FAT_MAX_FILENAME];
     const char* arg = "";
+    unsigned char verbose = 0;
+    unsigned char arg_idx;
 
-    if (argc > 2) {
-        app_puts("Usage: dir [A:][DIR|PATTERN]\n");
+    if (argc > 3) {
+        app_puts("Usage: dir [/v] [A:][DIR|PATTERN]\n");
         app_exit(1);
         return;
     }
-    if (argc == 2) {
-        arg = argv[1];
+    for (arg_idx = 1; arg_idx < argc; arg_idx++) {
+        if (dir_is_verbose_arg(argv[arg_idx])) {
+            verbose = 1;
+        } else if (arg[0] == '\0') {
+            arg = argv[arg_idx];
+        } else {
+            app_puts("Usage: dir [/v] [A:][DIR|PATTERN]\n");
+            app_exit(1);
+            return;
+        }
     }
-    if (!dir_split_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
+    if (!dir_split_dir_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
         app_puts("DIR: bad path\n");
         app_exit(1);
         return;
@@ -167,8 +204,9 @@ void transient_main(void) {
     status = app_dir_open(dirname);
     if (status == FAT_ERR_NOTFOUND && argc == 2) {
         const char* path = dir_strip_current_drive(arg);
-        if (!app_has_wildcard(path) && !dir_path_has_separator(path)) {
-            if (app_strlen(path) < sizeof(pattern)) {
+        if (!app_has_wildcard(path)) {
+            if (path[0] != '\0' && app_strchr((char*)path, '/') == 0 && app_strchr((char*)path, '\\') == 0 &&
+                app_strlen(path) < sizeof(pattern)) {
                 app_strcopy(pattern, path, sizeof(pattern));
                 dirname[0] = '\0';
                 status = app_dir_open(dirname);
@@ -181,11 +219,14 @@ void transient_main(void) {
         return;
     }
 
-    app_puts("A: ");
+    app_puts("A:");
+    if (dirname[0] != '\0') {
+        app_puts(dirname);
+    }
+    app_putc('\n');
     while (1) {
         status = app_dir_read(&info, &found);
         if (status != FAT_OK) {
-            app_putc('\n');
             app_dir_close();
             app_print_fat_error("DIR", dirname, status);
             app_exit(1);
@@ -198,20 +239,15 @@ void transient_main(void) {
             continue;
         }
 
-        dir_print_name(info.filename);
-        app_putc(' ');
-        dir_print_attrs(info.attributes);
+        dir_print_entry(&info);
         printed++;
-        if ((printed % DIR_COLUMNS) == 0) {
-            app_puts("\nA: ");
-        } else {
-            app_puts(" : ");
-        }
     }
 
-    if (printed == 0 || (printed % DIR_COLUMNS) != 0) {
-        app_putc('\n');
-    }
     app_dir_close();
+    app_put_dec16(printed);
+    app_puts(" entries\n");
+    if (verbose) {
+        dir_print_media_info();
+    }
     app_exit_success();
 }

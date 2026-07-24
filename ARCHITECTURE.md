@@ -28,7 +28,7 @@ The resident system image, `SYSTEM.BIN`, should contain:
 - OS vectors and syscall/BDOS-style services;
 - console behavior;
 - reusable parsing, string, path, and file-loading helpers;
-- FAT/block device operations used by commands and apps;
+- FAT/block device read, path, and metadata operations used by commands and apps;
 - transient `.COM` app loading and dispatch.
 
 Transient apps should stay small. They should call into the resident system
@@ -131,6 +131,8 @@ Current example apps include:
 
 The system shell keeps compatibility aliases without duplicate transient
 binaries: `LS` dispatches to `DIR.COM`, and `TYPE` dispatches to `CAT.COM`.
+Aliases take precedence over same-name transient files so stale compatibility
+commands on SD media do not change shell behavior.
 
 The current app model is simple and fixed-address. Future memory management work is
 tracked in [ROADMAP.md](ROADMAP.md), including arbitrary load locations, arbitrary
@@ -314,16 +316,16 @@ The ROM and system builds intentionally use different source lists. This prevent
 ROM from accidentally inheriting full shell/app behavior and helps keep ROM size
 controlled.
 
-Trace flags are currently configurable from the make command line. For size-sensitive
-builds, system/stage tracing is disabled by default. ROM and app tracing can be
-disabled by overriding the trace definitions.
+Debug output is controlled by one make variable and is disabled by default. For
+size-sensitive release builds, leave `DEBUGOUTPUT` at `0`. To enable boot/shell
+trace output and FAT diagnostics, set `DEBUGOUTPUT=1`.
 
 Example:
 
 ```text
-make system TRACE_DEFS_6502= TRACE_DEFS_Z80=
-make rom_6502 TRACE_DEFS_6502=
-make rom_z80 TRACE_DEFS_Z80=
+make system DEBUGOUTPUT=1
+make 6502 DEBUGOUTPUT=1
+make z80 DEBUGOUTPUT=1
 ```
 
 ## Storage and Filesystem Model
@@ -444,7 +446,7 @@ Known limitations:
 - VERA text color/background control is still app/command-level work;
 - ABI documentation exists, but compatibility policy is still informal;
 - CP/M/DOS alignment is convention-level rather than binary compatibility;
-- trace-enabled builds are larger unless trace definitions are disabled.
+- debug-output builds are larger when `DEBUGOUTPUT=1`.
 
 These are not design failures; they are the next boundaries to make explicit as the
 system matures.

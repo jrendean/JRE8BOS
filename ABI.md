@@ -100,7 +100,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x0011`
+- ABI version: `0x0014`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -111,60 +111,50 @@ The OS vector order is part of the ABI:
 
 1. `abi_version`
 2. `command_line`
-3. `exec`
-4. `console_getc`
-5. `console_putc`
-6. `console_puts`
-7. `console_getline`
-8. `console_put_hex8`
-9. `console_put_hex16`
-10. `console_put_dec16`
-11. `console_put_dec32`
-12. `fat_find_file`
-13. `fat_find_file_in_dir`
-14. `fat_read_file_bytes`
-15. `fat_get_volume_label`
-16. `file_open_read`
-17. `file_read`
-18. `file_close`
-19. `file_stat`
-20. `dir_open`
-21. `dir_read`
-22. `dir_close`
-23. `strcmp`
-24. `strchr`
-25. `strlen`
-26. `strncpy`
-27. `strcopy`
-28. `tokenize`
-29. `parse_hex_byte`
-30. `parse_hex_word`
-31. `parse_address_arg`
-32. `parse_hex_byte_arg`
-33. `parse_dec_u8_arg`
-34. `parse_number_arg`
-35. `parse_number_u8_arg`
-36. `get_args`
-37. `vera_clear`
-38. `vera_putc`
-39. `vera_goto`
-40. `chdir`
-41. `getcwd`
-42. `has_wildcard`
-43. `wildcard_match`
-44. `file_create_zero`
-45. `file_delete_zero`
-46. `file_rename`
-47. `file_write_new`
-48. `dir_create`
-49. `dir_remove`
-50. `mem_get_info`
-51. `mem_get_region`
-52. `fat_get_media_info`
+3. `console_putc`
+4. `console_puts`
+5. `console_getline`
+6. `console_put_hex8`
+7. `console_put_hex16`
+8. `console_put_dec16`
+9. `console_put_dec32`
+10. `fat_get_volume_label`
+11. `file_open_read`
+12. `file_read`
+13. `file_close`
+14. `dir_open`
+15. `dir_read`
+16. `dir_close`
+17. `strcmp`
+18. `strchr`
+19. `strlen`
+20. `strcopy`
+21. `parse_hex_byte`
+22. `parse_hex_word`
+23. `parse_address_arg`
+24. `parse_hex_byte_arg`
+25. `parse_dec_u8_arg`
+26. `parse_number_arg`
+27. `parse_number_u8_arg`
+28. `get_args`
+29. `vera_clear`
+30. `vera_putc`
+31. `vera_goto`
+32. `getcwd`
+33. `has_wildcard`
+34. `wildcard_match`
+35. `mem_get_info`
+36. `mem_get_region`
+37. `fat_get_media_info`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
-part of OS ABI `0x0011`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
+part of OS ABI `0x0014`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
 `HEXDUMP.COM`, and `BANK.COM` link the narrow helpers they need locally.
+Low-level FAT lookup/read vectors and FAT write vectors are also not exposed to
+apps. Apps use the higher-level file, directory, metadata, and current-directory
+OS vectors for shared resident services. Unused app-facing vectors for shell
+execution, raw console input, file stat, bounded string copy, tokenization, and
+directory changes were removed in ABI `0x0014` to keep `SYSTEM.BIN` smaller.
 
 The resident system installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -207,19 +197,19 @@ Z80 app syscall stubs are in `platform/z80/app/app_syscall.asm`.
 The OS vector table is richer than the BDOS call gate. Current apps go through `app_common.h`, which keeps app source independent of the ROM boot services table:
 
 - `app_putc`, `app_puts`, `app_get_version`, command-line, and exit helpers use the BDOS call-gate stubs.
-- Shared utilities, FAT/file/path helpers, console output, numeric parsing, wildcard matching, current-directory state, and core VERA text calls use the RAM OS vector table.
+- Shared utilities, file/path helpers, console output, numeric parsing, wildcard matching, current-directory state, and core VERA text calls use the RAM OS vector table.
 - LCD, LED, raw block diagnostics, register dumps, and hex dump formatting are app-local. This keeps narrow troubleshooting hardware support out of the resident system image.
 - Simple sequential file reads use the `file_open_read`, `file_read`, and
   `file_close` OS vectors. `file_open_read` accepts the same single-drive `A:`
   prefix as the shell and supports root files plus one-level paths such as
   `DIR1/1.TXT`. This is currently a single-open-file API, not a DOS-like handle
   table.
-- File metadata and directory enumeration use `file_stat`, `dir_open`,
-  `dir_read`, and `dir_close`. Directory enumeration supports the root directory
+- File metadata and directory enumeration use `dir_open`, `dir_read`, and
+  `dir_close`. Directory enumeration supports the root directory
   and one-level 8.3 FAT subdirectories on the current single `A:` drive.
-- The current directory is owned by the resident system and exposed to apps through `chdir`
-  and `getcwd`. Relative app file opens use the current directory; explicit root
-  paths can use a leading `/` or `\`.
+- The current directory is owned by the resident system and exposed to apps
+  through `getcwd`. The resident shell owns `cd`. Relative app file opens use the
+  current directory; explicit root paths can use a leading `/` or `\`.
 - User numeric arguments use a shared parser: bare numbers are decimal, and a
   leading `$` marks hexadecimal. For example, `10` is decimal ten and `$10` is
   hexadecimal sixteen. Intel HEX record parsing remains raw fixed-width
@@ -229,25 +219,26 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   `HELLO.TXT` or `DIR.2`.
 - File metadata includes the raw FAT attribute byte. Directory listings display
   the common `RHSDA` flags: read-only, hidden, system, directory, and archive.
-- Zero-byte file creation is exposed through `file_create_zero`. It accepts the
-  same single-drive `A:` prefix and one-level path model as file reads. This is
-  currently an 8.3 create-only primitive, not a general write handle API.
-- File deletion is exposed through `file_delete_zero`. The vector name is
-  historical; it now deletes normal files with or without allocated clusters,
-  frees the FAT cluster chain, and still refuses directories plus
-  read-only/hidden/system files.
-- File rename is exposed through `file_rename`. It renames an existing entry
-  inside the same root/current/one-level directory and refuses duplicate target
-  names plus read-only/hidden/system/volume entries.
-- New-file data creation is exposed through `file_write_new`. It accepts the same
-  single-drive `A:` prefix and one-level path model, allocates one FAT cluster,
-  writes the supplied bytes, creates the directory entry, and refuses duplicate
-  names. This is currently a create-only primitive, not overwrite, append, or a
-  general handle API.
-- Directory creation/removal is exposed through `dir_create` and `dir_remove`.
-  These currently create and remove empty 8.3 directories in the root directory
-  only. From a subdirectory, use a leading slash such as `MKDIR /NEWDIR` for a
-  root-relative directory. Current-directory and nested path traversal for
+- Write-capable commands link the FAT write path locally instead of calling
+  resident OS write vectors. `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
+  `MKDIR.COM`, and `RMDIR.COM` each carry the narrow write/delete/rename/directory
+  module they need plus shared write helpers. This keeps create/delete/rename
+  policy out of `SYSTEM.BIN` until a true resident write API is worth the space.
+- `TOUCH.COM` creates zero-byte 8.3 files in the current directory, root
+  directory, or a one-level 8.3 subdirectory path through app-local FAT write
+  code, and refuses duplicate names.
+- `DEL.COM` deletes normal files with or without allocated clusters, frees the
+  FAT cluster chain, and refuses directories plus read-only/hidden/system files.
+- `REN.COM` renames an existing entry inside the same root/current/one-level
+  directory and refuses duplicate target names plus read-only/hidden/system/volume
+  entries.
+- `ECHO.COM <text> > <file>` allocates one FAT cluster, writes the supplied text
+  plus newline, creates the directory entry, and refuses duplicate names. This is
+  currently create-only, not overwrite, append, multi-cluster write, or a general
+  handle API.
+- `MKDIR.COM` and `RMDIR.COM` create and remove empty 8.3 directories in the root
+  directory. From a subdirectory, use a leading slash such as `MKDIR /NEWDIR` for
+  a root-relative directory. Current-directory and nested path traversal for
   `MKDIR SUB`, `MKDIR DIR1/SUB`, and `RMDIR DIR1/SUB` is not implemented yet.
 - Memory-map reporting is exposed through `mem_get_info` and `mem_get_region`.
   This is read-only fixed-memory reporting today and is the placeholder for later
@@ -413,7 +404,6 @@ The resident system currently provides these built-in commands:
 
 - `console out s|v|b`
 - `cd [dir]`
-- `run [addr]`
 - `status`
 
 External `.COM` commands currently built by the makefile:
@@ -444,7 +434,7 @@ The current file-oriented apps are:
 
 - `CAT.COM <file>` prints a file through the OS sequential-read API.
 - `LOAD.COM <file> <addr>` loads a file to an explicit address. Since this is an
-  external app, use `RUN <addr>` with an explicit address after loading.
+  external app, use `DEBUG RUN <addr>` with an explicit address after loading.
 - `LABEL.COM` prints the current `A:` volume label.
 - `PWD.COM` prints the current directory.
 - `DIR.COM [/v] [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory, one entry per
@@ -454,10 +444,13 @@ The current file-oriented apps are:
   label if present, FAT type, SD addressing mode, cluster size, total bytes,
   free bytes, and used bytes. The free-space scan can be slow, so plain `DIR`
   omits that metadata footer.
-- The shell aliases `LS` to `DIR.COM` and `TYPE` to `CAT.COM`, so those command
-  names remain available without duplicate transient binaries.
+- The shell aliases `LS` to `DIR.COM` and `TYPE` to `CAT.COM` before attempting
+  same-name transient lookup, so stale `LS.COM` or `TYPE.COM` files on media do
+  not override the compatibility aliases.
 - `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
   columns.
+- `DEBUG.COM run <addr>` runs code at an explicit address as a diagnostic
+  operation. This is app-local and not a resident shell built-in or OS ABI vector.
 - `TOUCH.COM <file>` creates a zero-byte 8.3 file through the OS create-zero API.
 - `DEL.COM <file>` deletes a normal 8.3 file through the OS delete API and frees
   its FAT cluster chain.

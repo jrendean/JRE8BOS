@@ -35,7 +35,6 @@ typedef struct {
 } command_alias_t;
 
 static void command_cd(int argc, char* argv[]);
-static void command_run(int argc, char* argv[]);
 static void command_console(int argc, char* argv[]);
 static void command_status(int argc, char* argv[]);
 
@@ -46,7 +45,6 @@ static void command_console_usage(void) {
 static const command_entry_t command_table[] = {
     { "console", command_console },
     { "cd", command_cd },
-    { "run", command_run },
     { "status", command_status },
 };
 
@@ -58,9 +56,6 @@ static const command_alias_t command_alias_table[] = {
 };
 
 #define COMMAND_ALIAS_COUNT (sizeof(command_alias_table) / sizeof(command_alias_table[0]))
-
-static unsigned int loaded_entry_address;
-static unsigned char has_loaded_entry;
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(push, "HIGHBSS")
@@ -180,8 +175,6 @@ static void transient_run_cached(const char* command_line) {
     transient_cache_t* cache = transient_cache;
 
     transient_set_command_line(command_line);
-    loaded_entry_address = TRANSIENT_LOAD_ADDR;
-    has_loaded_entry = 1;
     os_transient_return_code = 0;
     trace_puts("Running cached $");
     trace_put_hex16(TRANSIENT_LOAD_ADDR);
@@ -274,8 +267,6 @@ static unsigned char try_transient_command(const char* command_line, const char*
         return 1;
     }
 
-    loaded_entry_address = TRANSIENT_LOAD_ADDR;
-    has_loaded_entry = 1;
     transient_set_command_line(command_line);
     transient_update_cache(filename, bytes_read);
     os_transient_return_code = 0;
@@ -373,36 +364,6 @@ static void command_cd(int argc, char* argv[]) {
     shell_print_cwd();
 }
 
-static void command_run(int argc, char* argv[]) {
-    unsigned int address;
-
-    if (argc > 2) {
-        console_puts("run [addr]\n");
-        shell_last_status = 1;
-        return;
-    }
-
-    if (argc == 2) {
-        if (!sys_parse_address_arg(argv[1], &address)) {
-            console_puts("RUN: addr\n");
-            shell_last_status = 1;
-            return;
-        }
-    } else {
-        if (!has_loaded_entry) {
-            console_puts("RUN: empty\n");
-            shell_last_status = 1;
-            return;
-        }
-        address = loaded_entry_address;
-    }
-
-    trace_puts("Running $");
-    trace_put_hex16(address);
-    trace_putc('\n');
-    system_run_program(address);
-}
-
 void commands_execute(const char* cmd) {
     char buffer[INPUT_BUFFER];
     char* argv[MAX_COMMAND_ARGS];
@@ -431,15 +392,15 @@ void commands_execute(const char* cmd) {
         }
     }
 
-    if (try_transient_command(cmd, argv[0])) {
-        return;
-    }
-
     {
         const char* alias_command = shell_find_alias(argv[0]);
         if (alias_command != 0 && try_transient_command(cmd, alias_command)) {
             return;
         }
+    }
+
+    if (try_transient_command(cmd, argv[0])) {
+        return;
     }
 
     console_puts("Unknown: ");

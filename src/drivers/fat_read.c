@@ -857,24 +857,6 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
     return FAT_OK;
 }
 
-#if defined(JRE8BOS_ENABLE_LEGACY_FAT_READ_FILE)
-fat_status_t fat_read_file(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int* bytes_read) {
-    unsigned long bytes_left;
-
-    if (!entry->is_valid || offset >= entry->file_size) {
-        *bytes_read = 0;
-        return FAT_OK;
-    }
-
-    bytes_left = entry->file_size - offset;
-    if (bytes_left > 0xFFFFUL) {
-        bytes_left = 0xFFFFUL;
-    }
-
-    return fat_read_file_bytes(entry, offset, buffer, (unsigned int)bytes_left, bytes_read);
-}
-#endif
-
 #if defined(JRE8BOS_ROM)
 fat_status_t fat_build_sector_list(fat_dirent_t* entry, unsigned int* sectors, unsigned int max_sectors, unsigned int* sector_count) {
     unsigned int cluster;

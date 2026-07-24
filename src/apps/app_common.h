@@ -37,7 +37,6 @@
 #define app_file_open_read os->file_open_read
 #define app_file_read os->file_read
 #define app_file_close os->file_close
-#define app_file_stat os->file_stat
 #define app_dir_open os->dir_open
 #define app_dir_read os->dir_read
 #define app_dir_close os->dir_close
@@ -48,10 +47,10 @@
 #define app_vera_clear os->vera_clear
 #define app_vera_putc os->vera_putc
 #define app_vera_goto os->vera_goto
-#define app_chdir os->chdir
 #define app_getcwd os->getcwd
 
 void app_dump_memory_bytes(const unsigned char* data, unsigned int address, unsigned int length);
+void app_run_program(unsigned int address);
 void app_platform_dump_registers(void);
 
 #endif

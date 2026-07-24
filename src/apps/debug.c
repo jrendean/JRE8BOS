@@ -88,6 +88,7 @@ static void debug_help(void) {
     app_puts("debug write <addr> <byte...>\n");
     app_puts("debug reg\n");
     app_puts("debug loadhex\n");
+    app_puts("debug run <addr>\n");
 }
 
 static void debug_dump(int argc, char* argv[]) {
@@ -223,6 +224,22 @@ static void debug_loadhex(void) {
     app_putc('\n');
 }
 
+static void debug_run(int argc, char* argv[]) {
+    unsigned int address;
+
+    if (argc != 3) {
+        app_puts("Usage: debug run <addr>\n");
+        return;
+    }
+
+    if (!app_parse_address_arg(argv[2], &address)) {
+        app_puts("ERR: bad address\n");
+        return;
+    }
+
+    app_run_program(address);
+}
+
 void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
@@ -259,6 +276,10 @@ void transient_main(void) {
             return;
         }
         debug_loadhex();
+        return;
+    }
+    if (app_strcmp(argv[1], "run") == 0) {
+        debug_run(argc, argv);
         return;
     }
 

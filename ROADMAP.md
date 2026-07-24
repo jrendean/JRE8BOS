@@ -17,13 +17,13 @@ Status as of the current filesystem/memory checkpoint:
   builds a raw sector list from its FAT chain, loads `STAGE0.BIN`, and jumps to
   it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into the resident load
   address, and jumps to it.
-- Current size report: 6502 `STAGE0.BIN` is 5489 bytes and runs at
-  `$1000-$2570`, leaving 19087 bytes before the sector list at `$7000`. 6502 resident
-  `SYSTEM.BIN` is 28732 bytes and runs at `$8100-$F13B`, leaving 3268 bytes
-  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4955 bytes and runs at
-  `$E700-$FA5A`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$E414`, leaves 5099 bytes
-  before BSS at `$F800`, and leaves 747 bytes before stage-zero overlap during
+- Current size report: 6502 `STAGE0.BIN` is 5047 bytes and runs at
+  `$1000-$23B6`, leaving 19529 bytes before the sector list at `$7000`. 6502 resident
+  `SYSTEM.BIN` is 20439 bytes and runs at `$8100-$D0D6`, leaving 11561 bytes
+  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4514 bytes and runs at
+  `$E700-$F8A1`, with BSS at `$FC00` before the high-stage limit. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$C805`, leaves 12282 bytes
+  before BSS at `$F800`, and leaves 7930 bytes before stage-zero overlap during
   boot.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
@@ -132,9 +132,10 @@ memory dump formatting are local to `DEBUG.COM`, `HEXDUMP.COM`, and `BANK.COM`.
 Resident builds also gate out platform register dumps, unused VERA color/border
 wrappers, and the old `fat_read_file` compatibility wrapper. The resident system
 still carries VERA SD and core VERA text support because FAT access and console
-output depend on them. After adding read-only memory reporting and FAT media
-metadata, current 6502 `SYSTEM.BIN` is 28732 bytes and current Z80
-`SYSTEM.BIN` is 24597 bytes.
+output depend on them. After moving write-capable FAT operations into transient
+apps, trimming unused direct FAT app vectors, and making debug output opt-in,
+current 6502 `SYSTEM.BIN` is 20439 bytes and current Z80 `SYSTEM.BIN` is 17414
+bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -210,7 +211,7 @@ for those patterns.
 
 Possible size work:
 
-- make trace builds opt-in for release images
+- make debug/trace builds opt-in for release images through `DEBUGOUTPUT=1`
 - add `make size` or `make report`, and make the size checks run as part of the
   normal build rather than as a separate optional make stage
 - compare compiler optimization flags per platform before starting the staged
@@ -220,8 +221,8 @@ Possible size work:
 - audit 32-bit arithmetic in FAT paths
 - replace generic C helpers with smaller specialized routines where it matters
 - remove duplicate status/string tables from resident code where possible
-- split `src/drivers/fat_read.c` by responsibility, at least internally, so the
-  codebase can see read/path/write/directory/status cost separately
+- keep FAT write operations split by responsibility so resident builds only link
+  read/path/metadata code and write-capable apps link their local write module
 - keep narrow hardware support in apps unless most of the resident system or app
   ecosystem needs it
 
@@ -234,14 +235,16 @@ size for the current source. cc65 `-Cl` is not a good default here; it overflowe
 `-SO3` and reduced the Z80 resident system by about 1.2 KiB.
 
 Current size checkpoint after moving narrow services to apps, aligning Z80 stage
-zero, removing stage diagnostics, replacing resident decimal division, and moving
-Z80 stage zero up to `$E700`:
+zero, removing stage diagnostics, replacing resident decimal division, moving
+Z80 stage zero up to `$E700`, removing resident write vectors, removing unused
+direct FAT app vectors, pruning unused app-facing OS ABI entries, and making
+debug output opt-in:
 
-- 6502 `SYSTEM.BIN`: 28732 bytes, `$8100-$F13B`, 3268 bytes free before `$FE00`
-- 6502 `STAGE0.BIN`: 5489 bytes, `$1000-$2570`
-- Z80 `SYSTEM.BIN`: 24597 bytes, `$8400-$E414`, 747 bytes free before stage
-  overlap and 5099 bytes free before `$F800`
-- Z80 `STAGE0.BIN`: 4955 bytes, `$E700-$FA5A`
+- 6502 `SYSTEM.BIN`: 20439 bytes, `$8100-$D0D6`, 11561 bytes free before `$FE00`
+- 6502 `STAGE0.BIN`: 5047 bytes, `$1000-$23B6`
+- Z80 `SYSTEM.BIN`: 17414 bytes, `$8400-$C805`, 7930 bytes free before stage
+  overlap and 12282 bytes free before `$F800`
+- Z80 `STAGE0.BIN`: 4514 bytes, `$E700-$F8A1`
 
 ### 6. Memory Map Changes: First Implementation Step
 
@@ -490,27 +493,27 @@ Current state:
   one-level current-directory model shared by built-ins and apps.
 - `DIR.COM` supports shared, case-insensitive `*` and `?` wildcard matching
   against displayed 8.3 names. The shell aliases `LS` to `DIR.COM` and `TYPE`
-  to `CAT.COM`, avoiding duplicate transient binaries for equivalent behavior.
+  to `CAT.COM` before same-name transient lookup, avoiding duplicate transient
+  binaries for equivalent behavior and ignoring stale `LS.COM`/`TYPE.COM` files.
 - `DIR.COM /v` also reports FAT media metadata after listings: volume label, FAT
   type, SD addressing mode, cluster size, total bytes, free bytes, and used bytes.
 - File metadata now carries FAT attributes through the OS API, and directory
   listings show `RHSDA` flags.
 - The block layer and FAT layer have initial single-sector write support, proven
-  through conservative `TOUCH.COM` and `file_create_zero` support
-  that create zero-byte 8.3 files in root, the current directory, or one-level
-  subdirectories.
-- File deletion exists through `DEL.COM` and the historical `file_delete_zero`
-  OS vector name; it removes normal files and frees their FAT cluster chains
-  while refusing directories and read-only/hidden/system files.
-- In-place rename exists through `REN.COM` and `file_rename` for root/current or
-  one-level directory entries.
-- First create-with-data support exists through `ECHO.COM` and the
-  `file_write_new` OS vector. It creates new one-cluster 8.3 text files and
-  refuses overwrite.
-- Root-directory creation and removal exists through `MKDIR.COM`, `RMDIR.COM`,
-  and the `dir_create`/`dir_remove` OS vectors. These commands currently require
-  empty 8.3 directories and do not create or remove current-directory or nested
-  paths such as `SUB` from inside `DIR1` or `DIR1/SUB` yet.
+  through conservative `TOUCH.COM` support that creates zero-byte 8.3 files in
+  root, the current directory, or one-level subdirectories. Write-capable apps
+  link the narrow FAT write module they need locally instead of using resident OS
+  write vectors.
+- File deletion exists through `DEL.COM`; it removes normal files and frees their
+  FAT cluster chains while refusing directories and read-only/hidden/system files.
+- In-place rename exists through `REN.COM` for root/current or one-level directory
+  entries.
+- First create-with-data support exists through `ECHO.COM`. It creates new
+  one-cluster 8.3 text files and refuses overwrite.
+- Root-directory creation and removal exists through `MKDIR.COM` and
+  `RMDIR.COM`. These commands currently require empty 8.3 directories and do not
+  create or remove current-directory or nested paths such as `SUB` from inside
+  `DIR1` or `DIR1/SUB` yet.
 - Duplicate create/rename targets now use a distinct `exists` status instead of
   the generic `format` status.
 - Removing a non-empty directory reports `notempty`.
@@ -542,7 +545,7 @@ Implementation thoughts:
   wrappers can be added later for source-level convenience if they help small apps,
   but binary FCB compatibility is not a goal.
 - Normalize command behavior:
-  - `DIR`, `TYPE`, `LOAD`, `RUN`, external `.COM` commands
+  - `DIR`, `TYPE`, `LOAD`, `DEBUG RUN`, external `.COM` commands
   - error text and return codes
   - drive prefix model, even if only `A:` exists initially
 - Preserve simple `.COM` apps for small systems, then add an extended executable format for arbitrary load addresses once memory management exists.
@@ -647,12 +650,30 @@ Questions to settle:
 ## General Cleanup Items
 
 Todo:
-- Make trace builds opt-in for release size.
-- Add a size report target that prints ROM payload, padded ROM size, `STAGE0.BIN`, `SYSTEM.BIN`, and all `.COM` sizes.
+- Debug output is now controlled by one make variable, `DEBUGOUTPUT`, and is off
+  by default. `DEBUGOUTPUT=1` enables boot/shell trace output and FAT diagnostics.
+- The normal platform builds print ROM payload, padded ROM size, `STAGE0.BIN`,
+  `SYSTEM.BIN`, and all `.COM` sizes.
+- Top-level `6502` and `z80` builds now clean first, then enter a build target
+  that is safe to run with make parallelism, for example `make -j4 z80`.
+- Z80 `-create-app` is only needed for ROM padding/appmake output. Stage zero,
+  resident system, and transient apps build byte-identical binaries without it,
+  so those rules omit it to avoid extra build work and side artifacts.
 - Keep ROM diagnostics minimal as new system features grow.
 - Continue moving repeated app logic behind OS vectors when it clearly saves space.
 - Keep narrow diagnostics and hardware controls app-local when they are not used
   by most of the resident system or app ecosystem.
+- Remove stale duplicate app source files after aliases replace them. The old
+  unbuilt `TYPE` source was removed; `TYPE` now stays a shell alias to `CAT.COM`.
+- Audit app-facing OS vectors before adding new ones. ABI `0x0014` removed unused
+  app vectors for shell execution, raw console input, file stat, bounded string
+  copy, tokenization, and directory changes.
+- Current resident-size hotspots are FAT read/path/metadata, VERA SD/text,
+  OS-service glue, shell command dispatch, parse helpers, and string helpers.
+  Larger future savings will likely come from simplifying FAT metadata paths,
+  reducing 32-bit arithmetic in FAT/media reporting where safe, or eventually
+  using banked RAM/overlays. Most dead unlinked source files do not change RAM
+  size, but should still be removed when they obscure the current design.
 
 Implementation thoughts:
 - A `make size` or `make report` target would make it easier to see when a refactor helps or hurts.

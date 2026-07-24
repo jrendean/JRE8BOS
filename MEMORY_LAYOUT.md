@@ -59,7 +59,7 @@ sectors through the VERA SD block path.
 
 - `$0000-$0019`: cc65 zero-page runtime variables
 - `$0100-$01FF`: 6502 hardware stack
-- `$1000-$2570`: current stage-zero code/data image
+- `$1000-$23B6`: current stage-zero code/data image
 - `$6F00`: stage-zero C stack top
 - `$7000-$700C`: handoff parameters from ROM
 - `$7010-$70CF`: `SYSTEM.BIN` sector list
@@ -79,9 +79,9 @@ Stage-zero behavior:
 
 Current measured stage-zero size:
 
-- `STAGE0.BIN`: 5489 bytes
-- loaded range: `$1000-$2570`
-- free space before sector list at `$7000`: 19087 bytes
+- `STAGE0.BIN`: 5047 bytes
+- loaded range: `$1000-$23B6`
+- free space before sector list at `$7000`: 19529 bytes
 
 ### 6502 Resident System
 
@@ -105,9 +105,9 @@ Resident system linker/runtime layout:
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 28732 bytes
-- loaded range: `$8100-$F13B`
-- free space before I/O page: 3268 bytes
+- `SYSTEM.BIN`: 20439 bytes
+- loaded range: `$8100-$D0D6`
+- free space before I/O page: 11561 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -174,7 +174,7 @@ so the handoff data does not overlap the resident load target.
 - `$8800-$880C`: ROM-prepared stage-zero handoff parameters
 - `$8810-$88CF`: ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors
 - `$8400`: resident `SYSTEM.BIN` load and entry address
-- `$E700-$FA5A`: current stage-zero code/data image
+- `$E700-$F8A1`: current stage-zero code/data image
 - `$FC00`: current high-stage safety limit used by the build, because stage-zero
   BSS begins there
 
@@ -188,9 +188,9 @@ Stage-zero behavior:
 
 Current measured stage-zero size:
 
-- `STAGE0.BIN`: 4955 bytes
-- loaded range: `$E700-$FA5A`
-- free space before high-stage limit at `$FC00`: 421 bytes
+- `STAGE0.BIN`: 4514 bytes
+- loaded range: `$E700-$F8A1`
+- free space before high-stage limit at `$FC00`: 862 bytes
 
 ### Z80 Resident System
 
@@ -211,10 +211,10 @@ Resident system linker/runtime layout:
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 24597 bytes
-- loaded range: `$8400-$E414`
-- free space before high runtime/state reserve: 5099 bytes
-- free space before stage-zero overlap during boot: 747 bytes
+- `SYSTEM.BIN`: 17414 bytes
+- loaded range: `$8400-$C805`
+- free space before high runtime/state reserve: 12282 bytes
+- free space before stage-zero overlap during boot: 7930 bytes
 
 Z80 stage zero disables ROM with an I/O write, then uses RAM for the full 64 KiB
 CPU-visible address space.
@@ -242,8 +242,9 @@ Z80 apps are fixed-address `.COM` images:
 - The build validates that the 6502 ROM has at least 1024 bytes between current
   ROM RAM/BSS/data use and the stage-zero load/stack address, because the ROM FAT
   and SD path has a non-trivial C call chain.
-- `src/drivers/fat_read.c` is now a historical name. It contains read and write
-  FAT operations; it should eventually be split or renamed.
+- FAT read/path/metadata support remains resident. FAT write/create/delete/rename
+  operations are split into operation-specific modules and linked by the transient
+  apps that need them.
 - LCD, LED, raw block diagnostics, and dump-formatting helpers are linked into
   the small set of apps that use them rather than into the resident system.
 - Resident builds also omit platform register dumps, unused VERA color/border/text

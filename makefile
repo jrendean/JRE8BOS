@@ -65,7 +65,7 @@ APP_SRCS_HELLO = src/apps/hello.c
 APP_SRCS_LED = src/apps/led.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
 APP_SRCS_LCD = src/apps/lcd.c src/apps/app_platform_lcd.c src/drivers/driver_hd44780.c
 APP_SRCS_VERA = src/apps/vera.c
-APP_SRCS_DEBUG = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c
+APP_SRCS_DEBUG = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c src/apps/app_run_program.c
 APP_SRCS_SD = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_SRCS_BANK = src/apps/bank.c src/apps/app_dump.c
 APP_SRCS_CAT = src/apps/cat.c src/apps/app_status.c
@@ -102,9 +102,17 @@ all: 6502 z80
 
 system: directories apps_6502 apps_z80
 
-6502: clean_6502 rom_6502 stage0_6502 apps_6502 validate_6502
+6502: clean_6502
+	$(MAKE) 6502_build
 
-z80: clean_z80 rom_z80 stage0_z80 apps_z80 validate_z80
+z80: clean_z80
+	$(MAKE) z80_build
+
+6502_build: rom_6502 apps_6502
+	$(MAKE) validate_6502
+
+z80_build: rom_z80 apps_z80
+	$(MAKE) validate_z80
 
 size: size_6502 size_z80
 
@@ -122,7 +130,7 @@ validate_6502:
 validate_z80:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate_memory.ps1 -Platform z80 -OutDir $(OUTDIR) -StageLoadZ80 $(SYS_LOAD_ADDR_Z80) -SystemOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
-.PHONY: all system 6502 z80 size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
+.PHONY: all system 6502 z80 6502_build z80_build size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
 directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${ROMDIR} ${ROM6502} ${ROMZ80} ${SDDIR} ${SD6502} ${SDZ80}
 
@@ -290,7 +298,7 @@ system_z80: directories
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/system.bin \
-		-create-app -m -zorg=$(SYS_LOAD_ORG_Z80)
+		-m -zorg=$(SYS_LOAD_ORG_Z80)
 	powershell -NoProfile -Command "$$max=$(SYS_LOAD_ADDR_Z80)-$(RESIDENT_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/system.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 SYSTEM.BIN too large before stage0 overlap: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
 stage0_z80: directories
@@ -310,7 +318,7 @@ stage0_z80: directories
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/stage0.bin \
-		-create-app -m -zorg=$(SYS_LOAD_ADDR_Z80)
+		-m -zorg=$(SYS_LOAD_ADDR_Z80)
 	powershell -NoProfile -Command "$$max=0xFC00-$(SYS_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/stage0.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 STAGE0.BIN too large before stage0 BSS: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
@@ -330,7 +338,7 @@ app_z80_$(1): system_z80
 		src/platform/z80/app/transient_start.asm \
 		src/platform/z80/app/app_syscall.asm src/platform/z80/common/io_z80.asm $$(APP_SRCS_$(1)) \
 		-bn $(OUTZ80)/$(1).COM \
-		-create-app -m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
+		-m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 endef
 
 $(foreach app,$(APP_NAMES),$(eval $(call APP_Z80_RULE,$(app))))

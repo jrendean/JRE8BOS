@@ -161,14 +161,6 @@ static unsigned char os_resolve_path(const char* path, char* resolved, unsigned 
     return os_copy_path(resolved, max_len, path);
 }
 
-static void os_exec_command(const char* command_line) {
-    commands_execute(command_line);
-}
-
-static char os_console_getc(void) {
-    return platform_console_getc();
-}
-
 static fat_status_t os_fat_get_volume_label(char* label, unsigned int max_len) {
     return fat_get_volume_label(label, max_len);
 }
@@ -233,23 +225,6 @@ static void os_fill_file_info(os_file_info_t* info, const fat_dirent_t* entry) {
     info->file_size = entry->file_size;
     info->attributes = entry->attributes;
     info->is_dir = entry->is_dir;
-}
-
-static fat_status_t os_file_stat(const char* filename, os_file_info_t* info) {
-    fat_dirent_t entry;
-    fat_status_t status;
-
-    if (info == 0 || !os_resolve_path(filename, os_path_buffer, sizeof(os_path_buffer), 1)) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    status = fat_find_path(os_path_buffer, &entry);
-    if (status != FAT_OK) {
-        return status;
-    }
-
-    os_fill_file_info(info, &entry);
-    return FAT_OK;
 }
 
 static fat_status_t os_dir_open(const char* dirname) {
@@ -394,8 +369,6 @@ void os_init(void) {
 
     os->abi_version = OS_ABI_VERSION;
     os->command_line = transient_command_line;
-    os->exec = os_exec_command;
-    os->console_getc = os_console_getc;
     os->console_putc = console_putc;
     os->console_puts = console_puts;
     os->console_getline = console_getline;
@@ -403,23 +376,17 @@ void os_init(void) {
     os->console_put_hex16 = console_put_hex16;
     os->console_put_dec16 = console_put_dec16;
     os->console_put_dec32 = console_put_dec32;
-    os->fat_find_file = fat_find_file;
-    os->fat_find_file_in_dir = fat_find_file_in_dir;
-    os->fat_read_file_bytes = fat_read_file_bytes;
     os->fat_get_volume_label = os_fat_get_volume_label;
     os->file_open_read = os_file_open_read;
     os->file_read = os_file_read;
     os->file_close = os_file_close;
-    os->file_stat = os_file_stat;
     os->dir_open = os_dir_open;
     os->dir_read = os_dir_read;
     os->dir_close = os_dir_close;
     os->strcmp = sys_strcmp;
     os->strchr = sys_strchr;
     os->strlen = sys_strlen;
-    os->strncpy = sys_strncpy;
     os->strcopy = sys_strcopy;
-    os->tokenize = sys_tokenize;
     os->parse_hex_byte = sys_parse_hex_byte;
     os->parse_hex_word = sys_parse_hex_word;
     os->parse_address_arg = sys_parse_address_arg;
@@ -431,7 +398,6 @@ void os_init(void) {
     os->vera_clear = vera_clear;
     os->vera_putc = vera_putc;
     os->vera_goto = vera_goto;
-    os->chdir = os_chdir;
     os->getcwd = os_getcwd;
     os->has_wildcard = sys_has_wildcard;
     os->wildcard_match = sys_wildcard_match;

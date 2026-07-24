@@ -4,7 +4,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0012
+#define OS_ABI_VERSION 0x0014
 
 #define OS_PATH_MAX 32
 
@@ -58,9 +58,7 @@ typedef struct {
 typedef struct {
     unsigned int abi_version;
     const char* command_line;
-    void (*exec)(const char* command_line);
 
-    char (*console_getc)(void);
     void (*console_putc)(char c);
     void (*console_puts)(const char* s);
     void (*console_getline)(char* buffer, int maxlen);
@@ -69,14 +67,10 @@ typedef struct {
     void (*console_put_dec16)(unsigned int value);
     void (*console_put_dec32)(unsigned long value);
 
-    fat_status_t (*fat_find_file)(const char* filename, fat_dirent_t* entry);
-    fat_status_t (*fat_find_file_in_dir)(const char* dirname, const char* filename, fat_dirent_t* entry);
-    fat_status_t (*fat_read_file_bytes)(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
     fat_status_t (*fat_get_volume_label)(char* label, unsigned int max_len);
     fat_status_t (*file_open_read)(const char* filename);
     fat_status_t (*file_read)(unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
     void (*file_close)(void);
-    fat_status_t (*file_stat)(const char* filename, os_file_info_t* info);
     fat_status_t (*dir_open)(const char* dirname);
     fat_status_t (*dir_read)(os_file_info_t* info, unsigned char* found);
     void (*dir_close)(void);
@@ -84,9 +78,7 @@ typedef struct {
     int (*strcmp)(const char* a, const char* b);
     char* (*strchr)(char* s, char c);
     unsigned int (*strlen)(const char* s);
-    char* (*strncpy)(char* dst, const char* src, unsigned int max_len);
     void (*strcopy)(char* dst, const char* src, unsigned int max_len);
-    int (*tokenize)(char* cmd, char* argv[], int max_args);
     int (*parse_hex_byte)(const char* s, unsigned char* value);
     int (*parse_hex_word)(const char* s, unsigned int* value);
     int (*parse_address_arg)(const char* s, unsigned int* value);
@@ -99,7 +91,6 @@ typedef struct {
     void (*vera_clear)(void);
     void (*vera_putc)(char c);
     void (*vera_goto)(unsigned char x, unsigned char y);
-    fat_status_t (*chdir)(const char* path);
     void (*getcwd)(char* buffer, unsigned int max_len);
     unsigned char (*has_wildcard)(const char* s);
     unsigned char (*wildcard_match)(const char* pattern, const char* text);

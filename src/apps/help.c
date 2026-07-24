@@ -13,8 +13,8 @@ void transient_main(void) {
 
     app_puts("console out s|v|b\n");
     app_puts("cd [dir]\n");
-    app_puts("run [addr]\n");
     app_puts("status\n");
+    app_puts("debug run <addr>\n");
     app_puts("external: help pwd led lcd vera debug sd bank cat load label ls hexdump touch del ren echo mkdir rmdir\n");
     app_puts("aliases: dir=ls type=cat\n");
     app_exit_success();

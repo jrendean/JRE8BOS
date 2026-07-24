@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "app_fat_write.h"
 #include "app_status.h"
 
 static unsigned char ren_is_current_drive(const char* path) {
@@ -89,7 +90,7 @@ void transient_main(void) {
         new_name = new_sep + 1;
     }
 
-    status = app_file_rename(argv[1], new_name);
+    status = app_fat_rename_file(argv[1], new_name);
     if (status != FAT_OK) {
         app_print_fat_error("REN", argv[1], status);
         app_exit(1);

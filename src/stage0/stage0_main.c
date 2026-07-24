@@ -118,6 +118,27 @@ static unsigned char stage0_capture_handoff(boot_handoff_t* handoff) {
     return 1;
 }
 
+static block_device_status_t stage0_read_sector(unsigned int lba, unsigned char* dest) {
+    block_device_status_t bd_status;
+    unsigned char attempt;
+
+    for (attempt = 0; attempt < 2; attempt++) {
+        bd_status = block_device_read(lba, dest);
+        if (bd_status == BD_OK) {
+            return BD_OK;
+        }
+
+        if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {
+            return bd_status;
+        }
+        if (block_device_init() != BD_OK) {
+            return bd_status;
+        }
+    }
+
+    return bd_status;
+}
+
 void stage0_main(void) {
     boot_handoff_t* handoff = BOOT_HANDOFF_PARAMS;
     unsigned int sector_idx;
@@ -168,7 +189,7 @@ void stage0_main(void) {
 
     dest = (unsigned char*)stage0_handoff.load_addr;
     for (sector_idx = 0; sector_idx < stage0_handoff.sector_count; sector_idx++) {
-        bd_status = block_device_read(stage0_sectors[sector_idx], dest);
+        bd_status = stage0_read_sector(stage0_sectors[sector_idx], dest);
         if (bd_status != BD_OK) {
             stage0_fail("read", (unsigned char)bd_status);
             return;

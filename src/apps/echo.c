@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "app_fat_write.h"
 #include "app_status.h"
 
 #define ECHO_BUFFER_SIZE 128
@@ -106,7 +107,7 @@ void transient_main(void) {
         return;
     }
 
-    status = app_file_write_new(output_filename, echo_data, length);
+    status = app_fat_write_file_new(output_filename, echo_data, length);
     if (status != FAT_OK) {
         app_print_fat_error("ECHO", output_filename, status);
         app_exit(1);

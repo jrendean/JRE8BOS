@@ -1,4 +1,5 @@
 #include "driver_vera_sd.h"
+#include "driver_vera_sd_internal.h"
 
 #define VERA_SPI_DATA_REG 0x1E
 #define VERA_SPI_CTRL_REG 0x1F
@@ -17,7 +18,7 @@ static unsigned char vera_sd_wait_not_busy(vera_sd_driver_t* driver, unsigned in
     return 0;
 }
 
-static void vera_sd_deselect(vera_sd_driver_t* driver);
+void vera_sd_deselect(vera_sd_driver_t* driver);
 
 static void vera_sd_write_ctrl(vera_sd_driver_t* driver) {
     /* Avoid changing control bits while a transfer is still in progress. */
@@ -46,7 +47,7 @@ static void vera_sd_set_slow(vera_sd_driver_t* driver, unsigned char slow) {
     vera_sd_write_ctrl(driver);
 }
 
-static void vera_sd_set_autotx(vera_sd_driver_t* driver, unsigned char enable) {
+void vera_sd_set_autotx(vera_sd_driver_t* driver, unsigned char enable) {
     driver->ctrl_shadow &= (unsigned char)~VERA_SPI_CTRL_AUTOTX;
     if (enable != 0) {
         driver->ctrl_shadow |= VERA_SPI_CTRL_AUTOTX;
@@ -54,7 +55,7 @@ static void vera_sd_set_autotx(vera_sd_driver_t* driver, unsigned char enable) {
     vera_sd_write_ctrl(driver);
 }
 
-static unsigned char vera_sd_transfer(vera_sd_driver_t* driver, unsigned char tx_byte) {
+unsigned char vera_sd_transfer(vera_sd_driver_t* driver, unsigned char tx_byte) {
     driver->write_reg(driver->context, VERA_SPI_DATA_REG, tx_byte);
 
     if (!vera_sd_wait_not_busy(driver, 65535U)) {
@@ -71,7 +72,7 @@ static void vera_sd_clock_bytes(vera_sd_driver_t* driver, unsigned char count) {
     }
 }
 
-static unsigned char vera_sd_wait_ready(vera_sd_driver_t* driver, unsigned int attempts) {
+unsigned char vera_sd_wait_ready(vera_sd_driver_t* driver, unsigned int attempts) {
     unsigned char value;
 
     while (attempts-- != 0) {
@@ -85,7 +86,7 @@ static unsigned char vera_sd_wait_ready(vera_sd_driver_t* driver, unsigned int a
     return 0;
 }
 
-static unsigned char vera_sd_select(vera_sd_driver_t* driver) {
+unsigned char vera_sd_select(vera_sd_driver_t* driver) {
     vera_sd_set_select(driver, 1);
     if (!vera_sd_wait_ready(driver, 4096)) {
         vera_sd_deselect(driver);
@@ -95,7 +96,7 @@ static unsigned char vera_sd_select(vera_sd_driver_t* driver) {
     return 1;
 }
 
-static void vera_sd_deselect(vera_sd_driver_t* driver) {
+void vera_sd_deselect(vera_sd_driver_t* driver) {
     vera_sd_set_select(driver, 0);
     (void)vera_sd_transfer(driver, 0xFF);
 }
@@ -118,10 +119,10 @@ static unsigned char vera_sd_wait_r1(vera_sd_driver_t* driver, unsigned int atte
     return 0xFF;
 }
 
-static unsigned char vera_sd_cmd(vera_sd_driver_t* driver,
-                                 unsigned char cmd,
-                                 unsigned long arg,
-                                 unsigned char crc) {
+unsigned char vera_sd_cmd(vera_sd_driver_t* driver,
+                          unsigned char cmd,
+                          unsigned long arg,
+                          unsigned char crc) {
     unsigned char r1;
 
     driver->last_cmd = cmd;
@@ -315,8 +316,10 @@ sd_spi_status_t vera_sd_init_card(vera_sd_driver_t* driver) {
         driver->high_capacity = 0;
     }
 
+#if !defined(JRE8BOS_STAGE0)
     /* Match X16: switch to full speed after successful init. */
     vera_sd_set_slow(driver, 0);
+#endif
     driver->initialized = 1;
     driver->last_status = SD_SPI_OK;
     return driver->last_status;
@@ -381,63 +384,6 @@ sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
     (void)vera_sd_transfer(driver, 0xFF);
     vera_sd_deselect(driver);
 
-    driver->last_status = SD_SPI_OK;
-    return driver->last_status;
-}
-
-sd_spi_status_t vera_sd_write_block(vera_sd_driver_t* driver,
-                                    unsigned int lba,
-                                    const unsigned char* buffer) {
-    unsigned long arg;
-    unsigned char r1;
-    unsigned char response;
-    unsigned int i;
-
-    if (!driver->initialized) {
-        driver->last_status = SD_SPI_ERR_R1;
-        return driver->last_status;
-    }
-    driver->last_token = 0xFF;
-
-    vera_sd_set_autotx(driver, 0);
-
-    arg = (unsigned long)lba;
-    if (!driver->high_capacity) {
-        arg <<= 9;
-    }
-
-    if (!vera_sd_select(driver)) {
-        return driver->last_status;
-    }
-
-    r1 = vera_sd_cmd(driver, 24, arg, 0x01);
-    if (r1 != 0x00) {
-        vera_sd_deselect(driver);
-        driver->last_status = (r1 == 0xFF) ? SD_SPI_ERR_TIMEOUT : SD_SPI_ERR_R1;
-        return driver->last_status;
-    }
-
-    (void)vera_sd_transfer(driver, 0xFE);
-    for (i = 0; i < 512; i++) {
-        (void)vera_sd_transfer(driver, buffer[i]);
-    }
-    (void)vera_sd_transfer(driver, 0xFF);
-    (void)vera_sd_transfer(driver, 0xFF);
-
-    response = vera_sd_transfer(driver, 0xFF);
-    driver->last_token = response;
-    if ((response & 0x1F) != 0x05) {
-        vera_sd_deselect(driver);
-        driver->last_status = SD_SPI_ERR_TOKEN;
-        return driver->last_status;
-    }
-
-    if (!vera_sd_wait_ready(driver, 65535U)) {
-        vera_sd_deselect(driver);
-        return driver->last_status;
-    }
-
-    vera_sd_deselect(driver);
     driver->last_status = SD_SPI_OK;
     return driver->last_status;
 }

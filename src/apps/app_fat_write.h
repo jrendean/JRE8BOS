@@ -1,0 +1,13 @@
+#ifndef APP_FAT_WRITE_H
+#define APP_FAT_WRITE_H
+
+#include "fat_read.h"
+
+fat_status_t app_fat_create_file_zero(const char* path);
+fat_status_t app_fat_delete_file_zero(const char* path);
+fat_status_t app_fat_rename_file(const char* old_path, const char* new_filename);
+fat_status_t app_fat_write_file_new(const char* path, const unsigned char* data, unsigned int length);
+fat_status_t app_fat_mkdir(const char* path);
+fat_status_t app_fat_rmdir(const char* path);
+
+#endif

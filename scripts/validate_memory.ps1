@@ -91,7 +91,7 @@ function Validate-6502-App-Maps($dir) {
         $mapPath = Join-Path $dir ($base + ".map")
         $segments = Read-Segments $mapPath
         $startup = Require-Segment $segments "STARTUP" $mapPath
-        Assert-Ok ($startup.Start -eq 0x4000) ("6502 {0} STARTUP starts at `${1:X4}, expected `$4000" -f $name, $startup.Start)
+        Assert-Ok ($startup.Start -eq 0x2D00) ("6502 {0} STARTUP starts at `${1:X4}, expected `$2D00" -f $name, $startup.Start)
         if ($segments.ContainsKey("BSS")) {
             Assert-Ok ($segments["BSS"].End -lt 0x7F00) ("6502 {0} BSS ends at `${1:X4}, crossing app guard page" -f $name, $segments["BSS"].End)
         }
@@ -107,7 +107,7 @@ function Validate-Z80-App-Maps($dir) {
         $head = Require-Symbol $symbols "__head" $mapPath
         $tail = Require-Symbol $symbols "__tail" $mapPath
         $bss = Require-Symbol $symbols "__BSS_head" $mapPath
-        Assert-Ok ($head -eq 0x4000) ("Z80 {0} image starts at `${1:X4}, expected `$4000" -f $name, $head)
+        Assert-Ok ($head -eq 0x2D00) ("Z80 {0} image starts at `${1:X4}, expected `$2D00" -f $name, $head)
         Assert-Ok ($bss -eq 0x7800) ("Z80 {0} BSS starts at `${1:X4}, expected `$7800" -f $name, $bss)
         Assert-Ok ($tail -le 0x8000) ("Z80 {0} image tail `${1:X4} crosses transient window top `$8000" -f $name, $tail)
     }
@@ -153,7 +153,7 @@ function Validate-6502 {
     Assert-Ok (0x8078 -ge 0x8000 -and 0x807A -le 0x80FF) "6502 OS call gate is outside OS page"
     Assert-Ok (0x8080 -ge 0x8000 -and 0x80EF -le 0x80FF) "6502 transient command/cache metadata is outside OS page"
 
-    Validate-App-Sizes $dir 0x3F00
+    Validate-App-Sizes $dir 0x5200
     Validate-6502-App-Maps $dir
     Write-Host ("6502 memory validation ok: ROM stack margin {0} bytes" -f $stackMargin)
 }
@@ -173,7 +173,7 @@ function Validate-Z80 {
     Assert-Range-Before "Z80 STAGE0.BIN" $stageLoad $stageLength 0xFC00
     Assert-Ok (0x88CF -lt $stageLoad) "Z80 handoff sector list overlaps STAGE0.BIN"
 
-    Validate-App-Sizes $dir 0x3800
+    Validate-App-Sizes $dir 0x4B00
     Validate-Z80-App-Maps $dir
     Write-Host "Z80 memory validation ok"
 }

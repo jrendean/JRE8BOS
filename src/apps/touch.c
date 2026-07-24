@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "app_fat_write.h"
 #include "app_status.h"
 
 static unsigned char touch_is_current_drive(const char* path) {
@@ -23,7 +24,7 @@ void transient_main(void) {
         return;
     }
 
-    status = app_file_create_zero(argv[1]);
+    status = app_fat_create_file_zero(argv[1]);
     if (status != FAT_OK) {
         app_print_fat_error("TOUCH", argv[1], status);
         app_exit(1);

@@ -27,8 +27,8 @@ static const os_memory_region_t os_memory_regions[] = {
     { "zp/runtime", 0x0000, 0x0019, OS_MEM_REGION_RESERVED },
     { "cpu stack", 0x0100, 0x01FF, OS_MEM_REGION_RESERVED },
     { "reserved", 0x2000, 0x27FF, OS_MEM_REGION_RESERVED },
-    { "workspace", 0x2800, 0x37FF, OS_MEM_REGION_WORKSPACE },
-    { "transient", 0x4000, 0x7EFF, OS_MEM_REGION_TRANSIENT },
+    { "workspace", 0x2800, 0x2CFF, OS_MEM_REGION_WORKSPACE },
+    { "transient", 0x2D00, 0x7EFF, OS_MEM_REGION_TRANSIENT },
     { "guard", 0x7F00, 0x7FFF, OS_MEM_REGION_RESERVED },
     { "os vectors", 0x8000, 0x80FF, OS_MEM_REGION_OS },
     { "system", 0x8100, 0xFDFF, OS_MEM_REGION_SYSTEM },
@@ -38,8 +38,8 @@ static const os_memory_region_t os_memory_regions[] = {
 #elif defined(_Z80)
 static const os_memory_region_t os_memory_regions[] = {
     { "reserved", 0x2000, 0x27FF, OS_MEM_REGION_RESERVED },
-    { "workspace", 0x2800, 0x3FFF, OS_MEM_REGION_WORKSPACE },
-    { "transient", 0x4000, 0x7FFF, OS_MEM_REGION_TRANSIENT },
+    { "workspace", 0x2800, 0x2CFF, OS_MEM_REGION_WORKSPACE },
+    { "transient", 0x2D00, 0x7FFF, OS_MEM_REGION_TRANSIENT },
     { "system", 0x8400, 0xE6FF, OS_MEM_REGION_SYSTEM },
     { "high state", 0xF800, 0xFCFF, OS_MEM_REGION_RESERVED },
     { "os vectors", 0xFD00, 0xFDFF, OS_MEM_REGION_OS },
@@ -252,57 +252,6 @@ static fat_status_t os_file_stat(const char* filename, os_file_info_t* info) {
     return FAT_OK;
 }
 
-fat_status_t os_create_file_zero(const char* path) {
-    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    return fat_create_file_zero_path(os_path_buffer);
-}
-
-fat_status_t os_delete_file_zero(const char* path) {
-    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    return fat_delete_file_zero_path(os_path_buffer);
-}
-
-fat_status_t os_rename_file(const char* old_path, const char* new_filename) {
-    if (new_filename == 0 || os_path_has_separator(os_strip_current_drive(new_filename))) {
-        return FAT_ERR_NOTFOUND;
-    }
-    if (!os_resolve_path(old_path, os_path_buffer, sizeof(os_path_buffer), 1)) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    return fat_rename_path(os_path_buffer, os_strip_current_drive(new_filename));
-}
-
-fat_status_t os_write_file_new(const char* path, const unsigned char* data, unsigned int length) {
-    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    return fat_write_file_new_path(os_path_buffer, data, length);
-}
-
-fat_status_t os_mkdir(const char* path) {
-    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    return fat_mkdir_path(os_path_buffer);
-}
-
-fat_status_t os_rmdir(const char* path) {
-    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    return fat_rmdir_path(os_path_buffer);
-}
-
 static fat_status_t os_dir_open(const char* dirname) {
     fat_status_t status;
 
@@ -486,12 +435,6 @@ void os_init(void) {
     os->getcwd = os_getcwd;
     os->has_wildcard = sys_has_wildcard;
     os->wildcard_match = sys_wildcard_match;
-    os->file_create_zero = os_create_file_zero;
-    os->file_delete_zero = os_delete_file_zero;
-    os->file_rename = os_rename_file;
-    os->file_write_new = os_write_file_new;
-    os->dir_create = os_mkdir;
-    os->dir_remove = os_rmdir;
     os->mem_get_info = os_mem_get_info;
     os->mem_get_region = os_mem_get_region;
     os->fat_get_media_info = os_fat_get_media_info;

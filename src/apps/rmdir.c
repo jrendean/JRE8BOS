@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "app_fat_write.h"
 #include "app_status.h"
 
 static unsigned char rmdir_is_current_drive(const char* path) {
@@ -23,7 +24,7 @@ void transient_main(void) {
         return;
     }
 
-    status = app_dir_remove(argv[1]);
+    status = app_fat_rmdir(argv[1]);
     if (status != FAT_OK) {
         app_print_fat_error("RMDIR", argv[1], status);
         app_exit(1);

@@ -4,7 +4,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0011
+#define OS_ABI_VERSION 0x0012
 
 #define OS_PATH_MAX 32
 
@@ -103,12 +103,6 @@ typedef struct {
     void (*getcwd)(char* buffer, unsigned int max_len);
     unsigned char (*has_wildcard)(const char* s);
     unsigned char (*wildcard_match)(const char* pattern, const char* text);
-    fat_status_t (*file_create_zero)(const char* filename);
-    fat_status_t (*file_delete_zero)(const char* filename);
-    fat_status_t (*file_rename)(const char* old_path, const char* new_filename);
-    fat_status_t (*file_write_new)(const char* filename, const unsigned char* data, unsigned int length);
-    fat_status_t (*dir_create)(const char* dirname);
-    fat_status_t (*dir_remove)(const char* dirname);
     void (*mem_get_info)(os_memory_info_t* info);
     unsigned char (*mem_get_region)(unsigned char index, os_memory_region_t* region);
     fat_status_t (*fat_get_media_info)(fat_media_info_t* info);
@@ -119,12 +113,6 @@ typedef struct {
 void os_init(void);
 void os_machine_call_entry(void);
 fat_status_t os_find_path(const char* path, fat_dirent_t* entry);
-fat_status_t os_create_file_zero(const char* path);
-fat_status_t os_delete_file_zero(const char* path);
-fat_status_t os_rename_file(const char* old_path, const char* new_filename);
-fat_status_t os_write_file_new(const char* path, const unsigned char* data, unsigned int length);
-fat_status_t os_mkdir(const char* path);
-fat_status_t os_rmdir(const char* path);
 fat_status_t os_chdir(const char* path);
 void os_getcwd(char* buffer, unsigned int max_len);
 void os_mem_get_info(os_memory_info_t* info);

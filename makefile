@@ -25,7 +25,7 @@ MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x2800
 MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x1000
 MEMORY_HIGH_BSS_ADDR_STAGE0_6502 ?= 0xF900
 MEMORY_HIGH_BSS_SIZE_STAGE0_6502 ?= 0x0500
-TRANSIENT_LOAD_ORG_Z80 ?= 16384
+TRANSIENT_LOAD_ORG_Z80 ?= 11520
 
 TRACE_DEFS_6502 ?= -D JRE_TRACE
 TRACE_DEFS_Z80 ?= -DJRE_TRACE
@@ -34,6 +34,30 @@ TRACE_DEFS_SYS_Z80 ?=
 
 APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR MEM
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
+APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_file_write.c
+APP_FAT_TOUCH_SRCS = src/apps/app_fat_touch.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_touch.c
+APP_FAT_DEL_SRCS = src/apps/app_fat_del.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_delete.c
+APP_FAT_REN_SRCS = src/apps/app_fat_ren.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_rename.c
+APP_FAT_MKDIR_SRCS = src/apps/app_fat_mkdir.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_mkdir.c
+APP_FAT_RMDIR_SRCS = src/apps/app_fat_rmdir.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_rmdir.c
 
 APP_SRCS_HELP = src/apps/help.c
 APP_SRCS_HELLO = src/apps/hello.c
@@ -49,12 +73,12 @@ APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c
 APP_SRCS_PWD = src/apps/pwd.c
 APP_SRCS_DIR = src/apps/dir.c src/apps/app_status.c
 APP_SRCS_HEXDUMP = src/apps/hexdump.c src/apps/app_status.c src/apps/app_dump.c
-APP_SRCS_TOUCH = src/apps/touch.c src/apps/app_status.c
-APP_SRCS_DEL = src/apps/del.c src/apps/app_status.c
-APP_SRCS_REN = src/apps/ren.c src/apps/app_status.c
-APP_SRCS_ECHO = src/apps/echo.c src/apps/app_status.c
-APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c
-APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c
+APP_SRCS_TOUCH = src/apps/touch.c src/apps/app_status.c $(APP_FAT_TOUCH_SRCS)
+APP_SRCS_DEL = src/apps/del.c src/apps/app_status.c $(APP_FAT_DEL_SRCS)
+APP_SRCS_REN = src/apps/ren.c src/apps/app_status.c $(APP_FAT_REN_SRCS)
+APP_SRCS_ECHO = src/apps/echo.c src/apps/app_status.c $(APP_FAT_WRITE_FILE_SRCS)
+APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c $(APP_FAT_MKDIR_SRCS)
+APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c $(APP_FAT_RMDIR_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...

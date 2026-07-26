@@ -241,8 +241,10 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   creating the file if needed. This remains app-local FAT write code, not a
   resident general handle API.
 - `COPY.COM <src> <dst>` streams a normal file to a new destination file.
-  It does not overwrite existing files, does not copy directories, and currently
-  denies source files larger than 64 KiB.
+  `COPY.COM <pattern> <dir>` copies matching normal files into an existing
+  destination directory using the original filenames. It does not overwrite
+  existing files, does not copy directories, and currently denies source files
+  larger than 64 KiB.
 - `MOVE.COM <old> <new>` renames entries in place when the source and destination
   are in the same directory. Cross-directory file moves are implemented as
   copy-to-new-destination followed by delete-source. It does not overwrite
@@ -480,9 +482,11 @@ The current file-oriented apps are:
   `ECHO HELLO > NOTE.TXT`, `ECHO HELLO >NOTE.TXT`, or `ECHO AGAIN >>NOTE.TXT`.
 - `MKDIR.COM <dir>` creates an empty 8.3 directory in the root directory.
 - `RMDIR.COM <dir>` removes an empty 8.3 directory from the root directory.
-- `COPY.COM <src> <dst>` streams a normal file to a new destination file. It does
-  not overwrite existing files, does not copy directories, and currently denies
-  source files larger than 64 KiB.
+- `COPY.COM <src> <dst>` streams a normal file to a new destination file.
+  `COPY.COM <pattern> <dir>` copies matching normal files into an existing
+  destination directory using the original filenames. It does not overwrite
+  existing files, does not copy directories, and currently denies source files
+  larger than 64 KiB.
 - `MOVE.COM <old> <new>` renames an entry in place when source and destination
   are in the same directory. If the parent directory changes, it copies the
   source file to a new destination and then deletes the original. It refuses

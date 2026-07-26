@@ -88,7 +88,7 @@ APP_SRCS_REN = src/apps/ren.c src/apps/app_status.c $(APP_FAT_REN_SRCS)
 APP_SRCS_ECHO = src/apps/echo.c src/apps/app_status.c $(APP_FAT_WRITE_FILE_SRCS)
 APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c $(APP_FAT_MKDIR_SRCS)
 APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c $(APP_FAT_RMDIR_SRCS)
-APP_SRCS_COPY = src/apps/copy.c src/apps/app_status.c $(APP_FAT_COPY_SRCS)
+APP_SRCS_COPY = src/apps/copy.c src/apps/app_status.c src/apps/app_path.c $(APP_FAT_COPY_SRCS)
 APP_SRCS_MOVE = src/apps/move.c src/apps/app_status.c $(APP_FAT_MOVE_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 

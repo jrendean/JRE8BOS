@@ -109,6 +109,14 @@ static unsigned char dir_is_verbose_arg(const char* arg) {
     return (unsigned char)(arg[2] == '\0');
 }
 
+static void dir_print_header(const char* dirname) {
+    app_puts("A:");
+    if (dirname[0] != '\0') {
+        app_puts(dirname);
+    }
+    app_putc('\n');
+}
+
 void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
@@ -122,6 +130,8 @@ void transient_main(void) {
     const char* arg = "";
     unsigned char verbose = 0;
     unsigned char arg_idx;
+    unsigned char fallback_file_pattern = 0;
+    unsigned char header_printed = 0;
 
     if (argc > 3) {
         app_puts("Usage: dir [/v] [A:][DIR|PATTERN]\n");
@@ -146,7 +156,7 @@ void transient_main(void) {
     }
 
     status = app_dir_open(dirname);
-    if (status == FAT_ERR_NOTFOUND && argc == 2) {
+    if (status == FAT_ERR_NOTFOUND && arg[0] != '\0') {
         const char* path = app_path_strip_current_drive(arg);
         if (!app_has_wildcard(path)) {
             if (path[0] != '\0' && app_strchr((char*)path, '/') == 0 && app_strchr((char*)path, '\\') == 0 &&
@@ -154,6 +164,7 @@ void transient_main(void) {
                 app_strcopy(pattern, path, sizeof(pattern));
                 dirname[0] = '\0';
                 status = app_dir_open(dirname);
+                fallback_file_pattern = 1;
             }
         }
     }
@@ -163,11 +174,10 @@ void transient_main(void) {
         return;
     }
 
-    app_puts("A:");
-    if (dirname[0] != '\0') {
-        app_puts(dirname);
+    if (!fallback_file_pattern) {
+        dir_print_header(dirname);
+        header_printed = 1;
     }
-    app_putc('\n');
     while (1) {
         status = app_dir_read(&info, &found);
         if (status != FAT_OK) {
@@ -183,11 +193,20 @@ void transient_main(void) {
             continue;
         }
 
+        if (!header_printed) {
+            dir_print_header(dirname);
+            header_printed = 1;
+        }
         dir_print_entry(&info);
         printed++;
     }
 
     app_dir_close();
+    if (fallback_file_pattern && printed == 0) {
+        app_print_fat_error("DIR", arg, FAT_ERR_NOTFOUND);
+        app_exit(1);
+        return;
+    }
     app_put_dec16(printed);
     app_puts(" entries\n");
     if (verbose) {

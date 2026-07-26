@@ -18,7 +18,6 @@
 #define app_put_hex8 os->console_put_hex8
 #define app_put_hex16 os->console_put_hex16
 #define app_put_dec16 os->console_put_dec16
-#define app_put_dec32 os->console_put_dec32
 #define app_getline os->console_getline
 #define app_strcmp os->strcmp
 #define app_strchr os->strchr

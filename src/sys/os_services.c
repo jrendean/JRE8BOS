@@ -40,7 +40,7 @@ static const os_memory_region_t os_memory_regions[] = {
     { "reserved", 0x2000, 0x27FF, OS_MEM_REGION_RESERVED },
     { "workspace", 0x2800, 0x2CFF, OS_MEM_REGION_WORKSPACE },
     { "transient", 0x2D00, 0x7FFF, OS_MEM_REGION_TRANSIENT },
-    { "system", 0x8400, 0xE6FF, OS_MEM_REGION_SYSTEM },
+    { "system", 0x8400, 0xF7FF, OS_MEM_REGION_SYSTEM },
     { "high state", 0xF800, 0xFCFF, OS_MEM_REGION_RESERVED },
     { "os vectors", 0xFD00, 0xFDFF, OS_MEM_REGION_OS },
     { "cmd/cache", 0xFE00, 0xFE8F, OS_MEM_REGION_OS },
@@ -375,7 +375,6 @@ void os_init(void) {
     os->console_put_hex8 = console_put_hex8;
     os->console_put_hex16 = console_put_hex16;
     os->console_put_dec16 = console_put_dec16;
-    os->console_put_dec32 = console_put_dec32;
     os->fat_get_volume_label = os_fat_get_volume_label;
     os->file_open_read = os_file_open_read;
     os->file_read = os_file_read;

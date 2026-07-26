@@ -106,10 +106,14 @@ function Report-Z80 {
         $sysEnd = $sysOrg + $sysLength - 1
         $highStateStart = 0xF800
         $remaining = $highStateStart - $sysOrg - $sysLength
-        $beforeStage = $sysLoad - $sysOrg - $sysLength
+        $roundedLength = (($sysLength + 511) -band (-bnot 511))
+        $sectorRemaining = $highStateStart - $sysOrg - $roundedLength
+        $tailStart = $sysLoad
+        $tailBytes = [Math]::Max(0, ($sysOrg + $roundedLength) - $tailStart)
         Write-Host ("  system range `${0:X4}-`${1:X4}" -f $sysOrg, $sysEnd)
         Write-Host ("  before high  {0,6} bytes" -f $remaining)
-        Write-Host ("  before stage {0,6} bytes" -f $beforeStage)
+        Write-Host ("  sector room  {0,6} bytes" -f $sectorRemaining)
+        Write-Host ("  stage tail   {0,6} bytes" -f $tailBytes)
     }
     Report-ComFiles $dir
 }

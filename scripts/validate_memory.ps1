@@ -164,7 +164,8 @@ function Validate-Z80 {
     $dir = Join-Path $OutDir "z80"
 
     $systemLength = File-Length (Join-Path $dir "system.bin")
-    Assert-Range-Before "Z80 SYSTEM.BIN" $systemOrg $systemLength $stageLoad
+    $systemRoundedLength = (($systemLength + 511) -band (-bnot 511))
+    Assert-Range-Before "Z80 SYSTEM.BIN sector load" $systemOrg $systemRoundedLength 0xF800
     Assert-Ok (0xFD00 -ge 0xF800 -and 0xFE8F -lt 0xFF00) "Z80 OS vector/call/command/cache pages outside high-state area"
     Assert-Ok (0xFD80 -ge 0xFD00 -and 0xFD82 -le 0xFDFF) "Z80 OS call gate is outside OS vector page"
     Assert-Ok (0xFE00 -ge 0xFE00 -and 0xFE8F -le 0xFEFF) "Z80 transient command/cache metadata is outside expected page"
@@ -172,6 +173,8 @@ function Validate-Z80 {
     $stageLength = File-Length (Join-Path $dir "stage0.bin")
     Assert-Range-Before "Z80 STAGE0.BIN" $stageLoad $stageLength 0xFC00
     Assert-Ok (0x88CF -lt $stageLoad) "Z80 handoff sector list overlaps STAGE0.BIN"
+    $tailBytes = [Math]::Max(0, ($systemOrg + $systemRoundedLength) - $stageLoad)
+    Assert-Ok ($tailBytes -le (0xF800 - $stageLoad)) ("Z80 stage0 tail copy needs {0} bytes, max {1}" -f $tailBytes, (0xF800 - $stageLoad))
 
     Validate-App-Sizes $dir 0x4B00
     Validate-Z80-App-Maps $dir

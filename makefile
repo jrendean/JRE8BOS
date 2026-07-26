@@ -299,7 +299,7 @@ system_z80: directories
 		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/system.bin \
 		-m -zorg=$(SYS_LOAD_ORG_Z80)
-	powershell -NoProfile -Command "$$max=$(SYS_LOAD_ADDR_Z80)-$(RESIDENT_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/system.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 SYSTEM.BIN too large before stage0 overlap: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
+	powershell -NoProfile -Command "$$max=0xF800-$(RESIDENT_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/system.bin').Length; $$rounded=((($$len + 511) -band (-bnot 511))); if ($$rounded -gt $$max) { Write-Error ('Z80 SYSTEM.BIN too large before high state: {0} bytes rounded to {1}, max {2}' -f $$len,$$rounded,$$max); exit 1 }"
 
 stage0_z80: directories
 	$(Z88DK) +z80 --no-crt \
@@ -307,6 +307,7 @@ stage0_z80: directories
 		-D_Z80 \
 		$(DEBUG_DEFS) \
 		-DJRE8BOS_STAGE0 \
+		-DBOOT_STAGE_LOAD_ADDR=$(SYS_LOAD_ADDR_Z80) \
 		-DBOOT_HANDOFF_PARAM_ADDR=$(BOOT_HANDOFF_PARAM_ADDR_Z80) \
 		-DBOOT_HANDOFF_SECTOR_LIST_ADDR=$(BOOT_HANDOFF_SECTOR_LIST_ADDR_Z80) \
 		-Isrc/include \

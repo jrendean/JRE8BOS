@@ -77,17 +77,12 @@ void console_put_hex16(unsigned int value) {
     console_put_hex8((unsigned char)value);
 }
 
-void console_put_dec32(unsigned long value) {
-    static const unsigned long divisors[] = {
-        1000000000UL,
-        100000000UL,
-        10000000UL,
-        1000000UL,
-        100000UL,
-        10000UL,
-        1000UL,
-        100UL,
-        10UL
+void console_put_dec16(unsigned int value) {
+    static const unsigned int divisors[] = {
+        10000U,
+        1000U,
+        100U,
+        10U
     };
     unsigned char i;
     unsigned char started = 0;
@@ -105,10 +100,6 @@ void console_put_dec32(unsigned long value) {
     }
 
     console_putc((char)('0' + (unsigned char)value));
-}
-
-void console_put_dec16(unsigned int value) {
-    console_put_dec32((unsigned long)value);
 }
 
 #if !defined(JRE8BOS_SYSTEM)

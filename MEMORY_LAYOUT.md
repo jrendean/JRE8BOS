@@ -28,19 +28,44 @@ Hardware decode before ROM reclaim:
 
 ROM linker/runtime layout:
 
-- `$0000-$00FF`: zero page
-- `$0100-$01FF`: 6502 hardware stack
-- `$0200-$08B3`: current ROM C runtime RAM/BSS/data workspace
-- `$08B4-$0FFF`: ROM C stack margin
-- `$1000`: ROM stack top and load address for `STAGE0.BIN`
-- `$7000-$700C`: ROM-prepared stage-zero handoff parameters
-- `$7010-$70CF`: ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors
-- `$8000-$FFFF`: ROM image
-- `$FF80`: boot-services vector table
-- `$FFFA-$FFFF`: CPU vectors
-- `$FE20-$FE3F`: VIA2
-- `$FE40-$FE5F`: ACIA
-- `$FE60-$FE7F`: VERA
+| Start | End | Use |
+| --- | --- | --- |
+| `$0000` | `$00FF` | zero page |
+| `$0100` | `$01FF` | 6502 hardware stack |
+| `$0200` | `$08B3` | current ROM C runtime RAM/BSS/data workspace |
+| `$08B4` | `$0FFF` | ROM C stack margin |
+| `$1000` | `$1000` | ROM stack top and load address for `STAGE0.BIN` |
+| `$7000` | `$700C` | ROM-prepared stage-zero handoff parameters |
+| `$7010` | `$70CF` | ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors |
+| `$8000` | `$FDFF` | ROM image, except `$8000-$80FF` write window for ROM-disable latch |
+| `$FE20` | `$FE3F` | VIA2 |
+| `$FE40` | `$FE5F` | ACIA |
+| `$FE60` | `$FE7F` | VERA |
+| `$FF80` | `$FF99` | boot-services vector table |
+| `$FFFA` | `$FFFF` | CPU vectors |
+
+```text
+6502 reset / ROM boot
+$FFFF +----------------------+ CPU vectors
+      | ROM image            |
+$FF80 | boot-services table  |
+      |                      |
+$FE60 | VERA                 |
+$FE40 | ACIA                 |
+$FE20 | VIA2                 |
+      |                      |
+$8000 | ROM / disable latch  |
+      +----------------------+
+$7010 | SYSTEM sector list   |
+$7000 | handoff params       |
+      | free RAM             |
+$1000 | STAGE0 load/stack    |
+      | ROM C stack margin   |
+$0200 | ROM C workspace      |
+$0100 | 6502 CPU stack       |
+$0000 | zero page            |
+      +----------------------+
+```
 
 ROM behavior:
 
@@ -57,17 +82,36 @@ Stage zero is intentionally small and does not contain FAT parsing. ROM gives it
 prepared sector list for `SYSTEM.BIN`; stage zero only reclaims ROM and reads raw
 sectors through the VERA SD block path.
 
-- `$0000-$0019`: cc65 zero-page runtime variables
-- `$0100-$01FF`: 6502 hardware stack
-- `$1000-$23B6`: current stage-zero code/data image
-- `$6F00`: stage-zero C stack top
-- `$7000-$700C`: handoff parameters from ROM
-- `$7010-$70CF`: `SYSTEM.BIN` sector list
-- `$8000-$80FF`: ROM-disable control window before reclaim; RAM after reclaim
-- `$8100`: resident `SYSTEM.BIN` load and entry address
-- `$FE00-$FEFF`: I/O page
-- `$FF00-$FFFF`: RAM after ROM reclaim, except CPU vectors must remain sensible
-  for the current interrupt/reset model
+| Start | End | Use |
+| --- | --- | --- |
+| `$0000` | `$0019` | cc65 zero-page runtime variables |
+| `$0100` | `$01FF` | 6502 hardware stack |
+| `$1000` | `$23B6` | current stage-zero code/data image |
+| `$6F00` | `$6F00` | stage-zero C stack top |
+| `$7000` | `$700C` | handoff parameters from ROM |
+| `$7010` | `$70CF` | `SYSTEM.BIN` sector list |
+| `$8000` | `$80FF` | ROM-disable control window before reclaim; RAM after reclaim |
+| `$8100` | `$8100` | resident `SYSTEM.BIN` load and entry address |
+| `$FE00` | `$FEFF` | I/O page |
+| `$FF00` | `$FFFF` | RAM after ROM reclaim, except CPU vectors must remain sensible for the current interrupt/reset model |
+
+```text
+6502 stage zero
+$FFFF +----------------------+ RAM after ROM reclaim
+$FE00 | I/O page             |
+      +----------------------+
+$8100 | SYSTEM.BIN target    |
+$8000 | ROM-disable / RAM    |
+      | free RAM             |
+$7010 | SYSTEM sector list   |
+$7000 | handoff params       |
+$6F00 | stage0 C stack top   |
+      | free RAM             |
+$1000 | STAGE0 image         |
+$0100 | 6502 CPU stack       |
+$0000 | zero page            |
+      +----------------------+
+```
 
 Stage-zero behavior:
 
@@ -87,27 +131,47 @@ Current measured stage-zero size:
 
 Resident system linker/runtime layout:
 
-- `$0000-$0019`: cc65 zero-page runtime variables
-- `$0100-$01FF`: 6502 hardware stack
-- `$2000-$27FF`: low reserved workspace and future memory-management metadata
-- `$2800-$37FF`: resident BSS/workspace, kept outside the transient app region
-- `$3800-$3FFF`: reserved gap before the transient app region
-- `$4000-$7EFF`: transient `.COM` app load region
-- `$7F00-$7FFF`: guard page below the resident OS vectors/work area
-- `$7F00`: resident system C stack top
-- `$8000-$8077`: OS vector table
-- `$8078-$807A`: OS machine call gate
-- `$8080-$80DF`: transient command-line buffer
-- `$80E0-$80EF`: transient app cache metadata
-- `$8100-$FDFF`: resident system code, rodata, data, and small BSS region
-- `$FE00-$FEFF`: I/O page
-- `$FF00-$FFFF`: RAM after ROM reclaim
+| Start | End | Use |
+| --- | --- | --- |
+| `$0000` | `$0019` | cc65 zero-page runtime variables |
+| `$0100` | `$01FF` | 6502 hardware stack |
+| `$2000` | `$27FF` | low reserved workspace and future memory-management metadata |
+| `$2800` | `$2CFF` | resident BSS/workspace currently used |
+| `$2D00` | `$7EFF` | transient `.COM` app load region |
+| `$7F00` | `$7FFF` | resident system C stack and guard page below OS vectors |
+| `$8000` | `$8077` | OS vector table |
+| `$8078` | `$807A` | OS machine call gate |
+| `$8080` | `$80DF` | transient command-line buffer |
+| `$80E0` | `$80EF` | transient app cache metadata |
+| `$8100` | `$FDFF` | resident system code, rodata, data, and small BSS region |
+| `$FE00` | `$FEFF` | I/O page |
+| `$FF00` | `$FFFF` | RAM after ROM reclaim |
+
+```text
+6502 resident system
+$FFFF +----------------------+ reclaimed high RAM
+$FE00 | I/O page             |
+$FDFF |                      |
+      | SYSTEM.BIN room      |
+$8100 | SYSTEM.BIN loaded    |
+$80E0 | transient cache      |
+$8080 | command line         |
+$8078 | OS call gate         |
+$8000 | OS vectors           |
+$7F00 | C stack / guard      |
+$2D00 | transient apps       |
+$2800 | resident BSS/work    |
+$2000 | reserved workspace   |
+$0100 | 6502 CPU stack       |
+$0000 | zero page            |
+      +----------------------+
+```
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 20439 bytes
-- loaded range: `$8100-$D0D6`
-- free space before I/O page: 11561 bytes
+- `SYSTEM.BIN`: 20173 bytes
+- loaded range: `$8100-$CFCC`
+- free space before I/O page: 11827 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -117,8 +181,8 @@ for now.
 
 6502 apps are fixed-address `.COM` images:
 
-- load address: `$4000`
-- max size enforced by shell: `$3F00` bytes
+- load address: `$2D00`
+- max size enforced by shell: `$5200` bytes
 - current app linker config: `src/platform/6502/app/transient.cfg`
 - apps call the OS table at `$8000` and the BDOS-style call gate at `$8078`
 
@@ -149,10 +213,26 @@ Hardware decode before ROM reclaim:
 
 ROM linker/runtime layout:
 
-- `$0000`: ROM code origin
-- `$7E00`: boot-services vector table
-- `$8000`: ROM BSS origin
-- `$FEFF`: ROM stack top, keeping `$FF00-$FFFF` reserved for runtime state
+| Start | End | Use |
+| --- | --- | --- |
+| `$0000` | `$7DFF` | ROM code/image |
+| `$7E00` | `$7E19` | boot-services vector table |
+| `$8000` | `$FEFF` | ROM BSS/workspace and stack area |
+| `$FEFF` | `$FEFF` | ROM stack top |
+| `$FF00` | `$FFFF` | reserved runtime/high state |
+
+```text
+Z80 reset / ROM boot
+$FFFF +----------------------+ reserved high state
+$FEFF | ROM stack top        |
+      | ROM BSS/workspace    |
+$8000 | RAM                  |
+      +----------------------+
+$7E00 | boot-services table  |
+      | ROM image            |
+$0000 | reset / ROM code     |
+      +----------------------+
+```
 
 ROM behavior:
 
@@ -167,16 +247,40 @@ ROM behavior:
 
 Stage zero is loaded high because Z80 ROM occupies `$0000-$7FFF` before reclaim.
 It copies the ROM handoff sector list locally before reading the resident image,
-so the handoff data does not overlap the resident load target.
+so the handoff data does not overlap the resident load target. If the resident
+image grows into the old stage-zero code range, stage zero reads those overlapping
+sectors into a low scratch buffer and then runs a tiny low-RAM trampoline to copy
+that buffered tail over `$E700+` and jump to `SYSTEM.BIN`.
 
-- `$FC00-$FCFF`: stage-zero BSS lane
-- `$83FF`: stage-zero stack top
-- `$8800-$880C`: ROM-prepared stage-zero handoff parameters
-- `$8810-$88CF`: ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors
-- `$8400`: resident `SYSTEM.BIN` load and entry address
-- `$E700-$F8A1`: current stage-zero code/data image
-- `$FC00`: current high-stage safety limit used by the build, because stage-zero
-  BSS begins there
+| Start | End | Use |
+| --- | --- | --- |
+| `$0000` | `$7FFF` | RAM after ROM reclaim |
+| `$1F00` | `$1F0D` | low trampoline used only when copying a resident tail over old stage zero |
+| `$2000` | `$30FF` | low scratch buffer for resident sectors that overlap old stage zero |
+| `$83FF` | `$83FF` | stage-zero stack top |
+| `$8400` | `$8400` | resident `SYSTEM.BIN` load and entry address |
+| `$8800` | `$880C` | ROM-prepared stage-zero handoff parameters |
+| `$8810` | `$88CF` | ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors |
+| `$E700` | `$FA23` | current stage-zero code/data image |
+| `$FC00` | `$FCFF` | stage-zero BSS lane |
+
+```text
+Z80 stage zero
+$FFFF +----------------------+ free/high state
+$FC00 | stage0 BSS           |
+      | free RAM             |
+$E700 | STAGE0 image         |
+      | SYSTEM.BIN max room  |
+$8810 | SYSTEM sector list   |
+$8800 | handoff params       |
+$8400 | SYSTEM.BIN target    |
+$83FF | stage0 stack top     |
+      | RAM after reclaim    |
+$2000 | tail scratch buffer  |
+$1F00 | tail copy trampoline |
+$0000 | RAM after reclaim    |
+      +----------------------+
+```
 
 Stage-zero behavior:
 
@@ -184,47 +288,76 @@ Stage-zero behavior:
 - initializes serial-only diagnostics and initializes VERA SD block access from
   RAM before raw sector reads
 - reads the ROM-prepared sector list into `$8400`
+- buffers any sectors that would overwrite active stage-zero code, then copies
+  that buffered tail over old stage-zero memory from a low-RAM trampoline
 - jumps to `$8400`
 
 Current measured stage-zero size:
 
-- `STAGE0.BIN`: 4514 bytes
-- loaded range: `$E700-$F8A1`
-- free space before high-stage limit at `$FC00`: 862 bytes
+- `STAGE0.BIN`: 4900 bytes
+- loaded range: `$E700-$FA23`
+- free space before high-stage limit at `$FC00`: 476 bytes
 
 ### Z80 Resident System
 
 Resident system linker/runtime layout:
 
-- `$2000-$27FF`: low reserved workspace and future memory-management metadata
-- `$2800-$3FFF`: resident BSS/workspace
-- `$4000-$7FFF`: transient `.COM` app load region
-- `$8400-$E6FF`: resident system code, rodata, and data before it would overlap
-  the stage-zero image during boot
-- `$83FF`: resident system stack top
-- `$F800-$FCFF`: high runtime/state reserve; resident BSS no longer lives here
-- `$FD00-$FD7F`: OS vector table
-- `$FD80-$FD82`: OS machine call gate
-- `$FE00-$FE5F`: transient command-line buffer
-- `$FE80-$FE8F`: transient app cache metadata
-- `$FF00-$FFFF`: currently reserved runtime/high state area
+| Start | End | Use |
+| --- | --- | --- |
+| `$2000` | `$27FF` | low reserved workspace and future memory-management metadata |
+| `$2800` | `$2CFF` | resident BSS/workspace currently used |
+| `$2D00` | `$77FF` | transient `.COM` app load region |
+| `$7800` | `$7FFF` | transient app BSS region |
+| `$8000` | `$83FF` | resident system stack lane |
+| `$8400` | `$F7FF` | resident system code, rodata, and data; stage-zero overlap is handled during boot |
+| `$F800` | `$FCFF` | high runtime/state reserve; resident BSS no longer lives here |
+| `$FD00` | `$FD7F` | OS vector table |
+| `$FD80` | `$FD82` | OS machine call gate |
+| `$FE00` | `$FE5F` | transient command-line buffer |
+| `$FE80` | `$FE8F` | transient app cache metadata |
+| `$FF00` | `$FFFF` | currently reserved runtime/high state area |
+
+```text
+Z80 resident system
+$FFFF +----------------------+ reserved high state
+$FE80 | transient cache      |
+$FE00 | command line         |
+$FD80 | OS call gate         |
+$FD00 | OS vectors           |
+$F800 | high state reserve   |
+      | free after boot      |
+$E700 | stage0 old location  |
+      | SYSTEM.BIN room      |
+$8400 | SYSTEM.BIN loaded    |
+$8000 | system stack lane    |
+$7800 | transient app BSS    |
+$2D00 | transient apps       |
+$2800 | resident BSS/work    |
+$2000 | reserved workspace   |
+      | RAM                  |
+$0000 | RAM                  |
+      +----------------------+
+```
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 17414 bytes
-- loaded range: `$8400-$C805`
-- free space before high runtime/state reserve: 12282 bytes
-- free space before stage-zero overlap during boot: 7930 bytes
+- `SYSTEM.BIN`: 17204 bytes
+- loaded range: `$8400-$C733`
+- free space before high runtime/state reserve: 12492 bytes
+- sector-rounded free space before high runtime/state reserve: 12288 bytes
+- current resident tail buffered over old stage-zero memory during boot: 0 bytes
 
 Z80 stage zero disables ROM with an I/O write, then uses RAM for the full 64 KiB
-CPU-visible address space.
+CPU-visible address space. The old stage-zero address range is reclaimed after
+handoff; it is either free RAM or occupied by the upper tail of `SYSTEM.BIN` if
+the resident image grows that large.
 
 ### Z80 Transient Apps
 
 Z80 apps are fixed-address `.COM` images:
 
-- load address: `$4000`
-- max size enforced by shell: `$3800` bytes
+- load address: `$2D00`
+- max size enforced by shell: `$4B00` bytes
 - current app memory file: `src/platform/z80/app/transient_memory.asm`
 - app BSS origin: `$7800`
 - apps call the OS table at `$FD00` and the BDOS-style call gate at `$FD80`
@@ -234,8 +367,8 @@ Z80 apps are fixed-address `.COM` images:
 - The 6502 resident high system area is intentionally tight right now but no
   longer competes with ROM or transient apps.
 - The current 6502 resident file window is `$8100-$FDFF`, ending before the I/O
-  page. Resident BSS/workspace now lives at `$2800-$37FF`, leaving `$4000-$7FFF`
-  as the transient app window and future bank-window candidate space.
+  page. Resident BSS/workspace now lives at `$2800-$2CFF`, leaving `$2D00-$7EFF`
+  as the transient app window.
 - The 6502 stage-zero image is intentionally separate from `SYSTEM.BIN`, so
   resident growth is constrained by the real `$8100-$F8FF` system window rather
   than a temporary low-RAM load window.
@@ -254,5 +387,5 @@ Z80 apps are fixed-address `.COM` images:
 - Stage-zero handoff code should stay platform-neutral; platform differences
   should live in linker maps, startup files, and memory-control hooks.
 - Future banked RAM work should update this document before changing linker maps
-  or GAL decode. Current `$4000` app placement is a convenient flat-memory choice,
-  not a final bank-select hardware decision.
+  or GAL decode. Current `$2D00` app placement is a convenient flat-memory
+  choice, not a final bank-select hardware decision.

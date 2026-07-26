@@ -19,12 +19,12 @@ Status as of the current filesystem/memory checkpoint:
   address, and jumps to it.
 - Current size report: 6502 `STAGE0.BIN` is 5047 bytes and runs at
   `$1000-$23B6`, leaving 19529 bytes before the sector list at `$7000`. 6502 resident
-  `SYSTEM.BIN` is 20439 bytes and runs at `$8100-$D0D6`, leaving 11561 bytes
-  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4514 bytes and runs at
-  `$E700-$F8A1`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$C805`, leaves 12282 bytes
-  before BSS at `$F800`, and leaves 7930 bytes before stage-zero overlap during
-  boot.
+  `SYSTEM.BIN` is 20173 bytes and runs at `$8100-$CFCC`, leaving 11827 bytes
+  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4900 bytes and runs at
+  `$E700-$FA23`, with BSS at `$FC00` before the high-stage limit. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$C733`, leaves 12492 bytes
+  before BSS at `$F800`, and leaves 12288 bytes of sector-rounded load room
+  before high state.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
 - The first read-only memory/process-management probe is in place: the OS exposes
@@ -41,8 +41,8 @@ Current flat-memory refactor direction:
 - Keep resident code/data high, resident BSS/workspace separate from the resident
   file image, and transient apps in a mostly 16 KiB window.
 - Keep future banked-memory windows platform-specific behind a common OS API.
-  Current `$4000` app placement and `BANK.COM` constants are convenient test
-  defaults, not final hardware banking decisions.
+  `BANK.COM` currently uses provisional `$4000`/16 KiB test constants; those are
+  not final hardware banking decisions.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -133,8 +133,9 @@ Resident builds also gate out platform register dumps, unused VERA color/border
 wrappers, and the old `fat_read_file` compatibility wrapper. The resident system
 still carries VERA SD and core VERA text support because FAT access and console
 output depend on them. After moving write-capable FAT operations into transient
-apps, trimming unused direct FAT app vectors, and making debug output opt-in,
-current 6502 `SYSTEM.BIN` is 20439 bytes and current Z80 `SYSTEM.BIN` is 17414
+apps, trimming unused direct FAT app vectors, making debug output opt-in, and
+moving resident 32-bit decimal formatting out to `DIR.COM`, current 6502
+`SYSTEM.BIN` is 20173 bytes and current Z80 `SYSTEM.BIN` is 17204
 bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
@@ -236,15 +237,17 @@ size for the current source. cc65 `-Cl` is not a good default here; it overflowe
 
 Current size checkpoint after moving narrow services to apps, aligning Z80 stage
 zero, removing stage diagnostics, replacing resident decimal division, moving
-Z80 stage zero up to `$E700`, removing resident write vectors, removing unused
-direct FAT app vectors, pruning unused app-facing OS ABI entries, and making
-debug output opt-in:
+Z80 stage zero up to `$E700`, allowing Z80 `SYSTEM.BIN` to overlap old stage-zero
+memory through a low-RAM tail-copy trampoline, removing resident write vectors,
+removing unused direct FAT app vectors, pruning unused app-facing OS ABI entries,
+making debug output opt-in, and moving resident 32-bit decimal formatting out to
+`DIR.COM`:
 
-- 6502 `SYSTEM.BIN`: 20439 bytes, `$8100-$D0D6`, 11561 bytes free before `$FE00`
+- 6502 `SYSTEM.BIN`: 20173 bytes, `$8100-$CFCC`, 11827 bytes free before `$FE00`
 - 6502 `STAGE0.BIN`: 5047 bytes, `$1000-$23B6`
-- Z80 `SYSTEM.BIN`: 17414 bytes, `$8400-$C805`, 7930 bytes free before stage
-  overlap and 12282 bytes free before `$F800`
-- Z80 `STAGE0.BIN`: 4514 bytes, `$E700-$F8A1`
+- Z80 `SYSTEM.BIN`: 17204 bytes, `$8400-$C733`, 12288 bytes of sector-rounded
+  free load room and 12492 bytes of raw free space before `$F800`
+- Z80 `STAGE0.BIN`: 4900 bytes, `$E700-$FA23`
 
 ### 6. Memory Map Changes: First Implementation Step
 
@@ -320,6 +323,9 @@ Current state:
 Todo:
 - Keep the validated 6502 and Z80 `STAGE0.BIN` plus sector-list `SYSTEM.BIN`
   load/entry model stable while trimming resident size.
+- Z80 stage zero now buffers resident sectors that overlap active stage-zero code
+  and copies that tail from a low-RAM trampoline, so resident growth is limited by
+  high runtime state at `$F800`, not by the old `$E700` stage-zero location.
 - Add build-time checks for 6502 ROM loader BSS end, loader stack boundary,
   resident-system load range, system early stack range, OS vector page, and high-BSS
   use.
@@ -668,6 +674,9 @@ Todo:
 - Audit app-facing OS vectors before adding new ones. ABI `0x0014` removed unused
   app vectors for shell execution, raw console input, file stat, bounded string
   copy, tokenization, and directory changes.
+- ABI `0x0015` removed resident 32-bit decimal formatting from the OS vector
+  table. Apps that print 32-bit values should carry that formatter locally unless
+  several resident-critical apps start sharing it.
 - Current resident-size hotspots are FAT read/path/metadata, VERA SD/text,
   OS-service glue, shell command dispatch, parse helpers, and string helpers.
   Larger future savings will likely come from simplifying FAT metadata paths,

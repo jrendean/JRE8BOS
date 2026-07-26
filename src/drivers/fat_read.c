@@ -211,7 +211,7 @@ static unsigned char fat_bpb_is_supported(const unsigned char* sector) {
     if (bytes_per_sector != 512) {
         return 0;
     }
-    if (sectors_per_cluster == 0) {
+    if (sectors_per_cluster == 0 || sectors_per_cluster > 64) {
         return 0;
     }
     if (reserved_sectors == 0 || num_fats == 0) {
@@ -781,9 +781,10 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
     unsigned int copy_count;
     unsigned int i;
     unsigned int total_read;
-    unsigned long skip_bytes;
-    unsigned long cluster_bytes;
-    unsigned long bytes_left;
+    unsigned int file_size16;
+    unsigned int skip_bytes;
+    unsigned int cluster_bytes;
+    unsigned int bytes_left;
     fat_status_t status;
 
     if (!fat_params.valid || !entry->is_valid) {
@@ -791,12 +792,28 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
     }
 
     *bytes_read = 0;
-    if (max_bytes == 0 || offset >= entry->file_size) {
+    if (max_bytes == 0) {
+        return FAT_OK;
+    }
+    if (entry->file_size <= 0xFFFFUL) {
+        file_size16 = (unsigned int)entry->file_size;
+        if (offset >= file_size16) {
+            return FAT_OK;
+        }
+        bytes_left = file_size16 - offset;
+        if (bytes_left > max_bytes) {
+            bytes_left = max_bytes;
+        }
+    } else {
+        bytes_left = max_bytes;
+    }
+
+    if (bytes_left == 0) {
         return FAT_OK;
     }
 
     cluster = entry->start_cluster;
-    cluster_bytes = (unsigned long)fat_params.sectors_per_cluster * 512UL;
+    cluster_bytes = (unsigned int)fat_params.sectors_per_cluster * 512U;
     skip_bytes = offset;
     while (skip_bytes >= cluster_bytes && !fat_cluster_is_eof(cluster)) {
         status = fat_next_cluster(cluster, &cluster);
@@ -806,10 +823,6 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
         skip_bytes -= cluster_bytes;
     }
 
-    bytes_left = entry->file_size - offset;
-    if (bytes_left > max_bytes) {
-        bytes_left = max_bytes;
-    }
     total_read = 0;
 
     while (bytes_left > 0 && !fat_cluster_is_eof(cluster)) {
@@ -820,8 +833,8 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
 
         while (sector_idx < fat_params.sectors_per_cluster && bytes_left > 0) {
             copy_count = 512U - sector_offset;
-            if ((unsigned long)copy_count > bytes_left) {
-                copy_count = (unsigned int)bytes_left;
+            if (copy_count > bytes_left) {
+                copy_count = bytes_left;
             }
 
             if (copy_count == 512 && sector_offset == 0) {

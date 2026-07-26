@@ -4,7 +4,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0014
+#define OS_ABI_VERSION 0x0015
 
 #define OS_PATH_MAX 32
 
@@ -65,7 +65,6 @@ typedef struct {
     void (*console_put_hex8)(unsigned char value);
     void (*console_put_hex16)(unsigned int value);
     void (*console_put_dec16)(unsigned int value);
-    void (*console_put_dec32)(unsigned long value);
 
     fat_status_t (*fat_get_volume_label)(char* label, unsigned int max_len);
     fat_status_t (*file_open_read)(const char* filename);

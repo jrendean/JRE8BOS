@@ -2,7 +2,33 @@
 #include "app_status.h"
 
 static void dir_print_size(unsigned long size) {
-    app_put_dec32(size);
+    static const unsigned long divisors[] = {
+        1000000000UL,
+        100000000UL,
+        10000000UL,
+        1000000UL,
+        100000UL,
+        10000UL,
+        1000UL,
+        100UL,
+        10UL
+    };
+    unsigned char i;
+    unsigned char started = 0;
+
+    for (i = 0; i < sizeof(divisors) / sizeof(divisors[0]); i++) {
+        unsigned char digit = 0;
+        while (size >= divisors[i]) {
+            size -= divisors[i];
+            digit++;
+        }
+        if (digit != 0 || started) {
+            app_putc((char)('0' + digit));
+            started = 1;
+        }
+    }
+
+    app_putc((char)('0' + (unsigned char)size));
 }
 
 static void dir_print_attrs(unsigned char attributes) {
@@ -58,16 +84,16 @@ static void dir_print_media_info(void) {
     app_puts(media.high_capacity ? " SDHC\n" : " SDSC\n");
 
     app_puts("Cluster ");
-    app_put_dec32(cluster_bytes);
+    dir_print_size(cluster_bytes);
     app_puts(" bytes\n");
     app_puts("Total ");
-    app_put_dec32(total_bytes);
+    dir_print_size(total_bytes);
     app_puts(" bytes\n");
     app_puts("Free ");
-    app_put_dec32(free_bytes);
+    dir_print_size(free_bytes);
     app_puts(" bytes\n");
     app_puts("Used ");
-    app_put_dec32(used_bytes);
+    dir_print_size(used_bytes);
     app_puts(" bytes\n");
 }
 

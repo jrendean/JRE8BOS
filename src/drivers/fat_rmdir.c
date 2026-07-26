@@ -19,10 +19,11 @@ static fat_status_t fat_dir_is_empty(unsigned int cluster) {
                 if (dir_entry_ptr[0] == 0x00) {
                     return FAT_OK;
                 }
-                if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11])) {
+                if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11]) ||
+                    !is_valid_dirent(dir_entry_ptr[11])) {
                     continue;
                 }
-                if (dir_entry_ptr[0] == '.' && (dir_entry_ptr[1] == ' ' || dir_entry_ptr[1] == '.')) {
+                if (dir_entry_ptr[0] == '.') {
                     continue;
                 }
                 return FAT_ERR_NOTEMPTY;
@@ -56,7 +57,8 @@ static fat_status_t fat_rmdir_at_lba(unsigned int lba,
             if (dir_entry_ptr[0] == 0x00) {
                 return FAT_ERR_NOTFOUND;
             }
-            if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11])) {
+            if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11]) ||
+                !is_valid_dirent(dir_entry_ptr[11])) {
                 continue;
             }
             if (!fat_raw_name_equals(dir_entry_ptr, raw_name)) {

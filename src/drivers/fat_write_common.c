@@ -87,6 +87,9 @@ fat_status_t fat_free_cluster_chain(unsigned int cluster) {
     unsigned int next_cluster;
 
     while (!fat_cluster_is_eof(cluster)) {
+        if (cluster < 2 || cluster >= fat_params.cluster_count + 2) {
+            return FAT_ERR_FORMAT;
+        }
         status = fat_next_cluster(cluster, &next_cluster);
         if (status != FAT_OK) {
             return status;
@@ -94,6 +97,10 @@ fat_status_t fat_free_cluster_chain(unsigned int cluster) {
         status = fat_set_cluster_value(cluster, 0);
         if (status != FAT_OK) {
             return status;
+        }
+        if (!fat_cluster_is_eof(next_cluster) &&
+            next_cluster >= fat_params.cluster_count + 2) {
+            return FAT_OK;
         }
         cluster = next_cluster;
     }

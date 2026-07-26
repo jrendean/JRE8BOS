@@ -86,15 +86,25 @@ function Validate-App-Sizes($dir, $maxBytes) {
 
 function Validate-6502-App-Maps($dir) {
     $expected = @($AppComs -split '\s+' | Where-Object { $_ })
+    $stackTop = 0x7F00
+    $minStackMargin = 0x0200
     foreach ($name in $expected) {
         $base = [IO.Path]::GetFileNameWithoutExtension($name)
         $mapPath = Join-Path $dir ($base + ".map")
         $segments = Read-Segments $mapPath
         $startup = Require-Segment $segments "STARTUP" $mapPath
+        $imageEnd = $startup.End
         Assert-Ok ($startup.Start -eq 0x2D00) ("6502 {0} STARTUP starts at `${1:X4}, expected `$2D00" -f $name, $startup.Start)
+        foreach ($segmentName in @("CODE", "RODATA", "DATA", "BSS")) {
+            if ($segments.ContainsKey($segmentName)) {
+                $imageEnd = [Math]::Max($imageEnd, $segments[$segmentName].End)
+            }
+        }
         if ($segments.ContainsKey("BSS")) {
             Assert-Ok ($segments["BSS"].End -lt 0x7F00) ("6502 {0} BSS ends at `${1:X4}, crossing app guard page" -f $name, $segments["BSS"].End)
         }
+        $stackMargin = $stackTop - $imageEnd - 1
+        Assert-Ok ($stackMargin -ge $minStackMargin) ("6502 {0} leaves only {1} bytes before app stack/guard `$7F00; minimum is {2}" -f $name, $stackMargin, $minStackMargin)
     }
 }
 

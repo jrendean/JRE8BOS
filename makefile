@@ -88,17 +88,17 @@ APP_SRCS_CAT = src/apps/cat.c src/apps/app_status.c
 APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
 APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c $(APP_FAT_LABEL_SRCS)
 APP_SRCS_PWD = src/apps/pwd.c
-APP_SRCS_DIR = src/apps/dir.c src/apps/app_status.c src/apps/app_path.c
+APP_SRCS_DIR = src/apps/dir.c src/apps/app_status.c
 APP_SRCS_HEXDUMP = src/apps/hexdump.c src/apps/app_status.c src/apps/app_dump.c
 APP_SRCS_TOUCH = src/apps/touch.c src/apps/app_status.c $(APP_FAT_TOUCH_SRCS)
-APP_SRCS_DEL = src/apps/del.c src/apps/app_status.c src/apps/app_path.c $(APP_FAT_DEL_SRCS)
+APP_SRCS_DEL = src/apps/del.c src/apps/app_status.c $(APP_FAT_DEL_SRCS)
 APP_SRCS_REN = src/apps/ren.c src/apps/app_status.c $(APP_FAT_REN_SRCS)
 APP_SRCS_ECHO = src/apps/echo.c src/apps/app_status.c $(APP_FAT_WRITE_FILE_SRCS)
 APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c $(APP_FAT_MKDIR_SRCS)
 APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c $(APP_FAT_RMDIR_SRCS)
-APP_SRCS_COPY = src/apps/copy.c src/apps/app_status.c src/apps/app_path.c $(APP_FAT_COPY_SRCS)
-APP_SRCS_MOVE = src/apps/move.c src/apps/app_status.c src/apps/app_path.c $(APP_FAT_MOVE_SRCS)
-APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_status.c src/apps/app_path.c $(APP_FAT_ATTR_SRCS)
+APP_SRCS_COPY = src/apps/copy.c src/apps/app_status.c $(APP_FAT_COPY_SRCS)
+APP_SRCS_MOVE = src/apps/move.c src/apps/app_status.c $(APP_FAT_MOVE_SRCS)
+APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_status.c $(APP_FAT_ATTR_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...

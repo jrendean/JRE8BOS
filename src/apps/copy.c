@@ -54,24 +54,69 @@ static unsigned char copy_delete_dest_for_overwrite(const char* path) {
     return 0;
 }
 
+static const char* copy_source_leaf(const char* path) {
+    const char* leaf;
+
+    path = app_path_strip_current_drive(path);
+    leaf = path;
+    while (*path != '\0') {
+        if (*path == '/' || *path == '\\') {
+            leaf = path + 1;
+        }
+        path++;
+    }
+    return leaf;
+}
+
+static unsigned char copy_resolve_dest_file(const char* src_path,
+                                            const char* dst_arg,
+                                            char* dst_path,
+                                            unsigned int dst_path_max) {
+    fat_status_t status;
+    const char* leaf;
+    char dst_dir[OS_PATH_MAX];
+
+    status = app_dir_open(dst_arg);
+    if (status != FAT_OK) {
+        app_strcopy(dst_path, dst_arg, dst_path_max);
+        return 1;
+    }
+    app_dir_close();
+
+    leaf = copy_source_leaf(src_path);
+    if (leaf[0] == '\0' || app_has_wildcard(leaf)) {
+        return 0;
+    }
+    if (!app_path_normalize(copy_dest_dir_arg(dst_arg), dst_dir, sizeof(dst_dir))) {
+        return 0;
+    }
+    return app_path_join(dst_path, dst_path_max, dst_dir, leaf);
+}
+
 static unsigned char copy_one_file(const char* src_path,
                                    const char* dst_path,
                                    unsigned char overwrite) {
     fat_status_t status;
+    char resolved_dst_path[OS_PATH_MAX];
 
-    status = app_fat_copy_file_new(src_path, dst_path);
+    if (!copy_resolve_dest_file(src_path, dst_path, resolved_dst_path, sizeof(resolved_dst_path))) {
+        app_print_fat_error("COPY", dst_path, FAT_ERR_FORMAT);
+        return 0;
+    }
+
+    status = app_fat_copy_file_new(src_path, resolved_dst_path);
     if (status == FAT_ERR_EXISTS && overwrite) {
-        if (copy_same_arg(src_path, dst_path)) {
-            app_print_fat_error("COPY", dst_path, FAT_ERR_EXISTS);
+        if (copy_same_arg(src_path, resolved_dst_path)) {
+            app_print_fat_error("COPY", resolved_dst_path, FAT_ERR_EXISTS);
             return 0;
         }
-        if (!copy_delete_dest_for_overwrite(dst_path)) {
+        if (!copy_delete_dest_for_overwrite(resolved_dst_path)) {
             return 0;
         }
-        status = app_fat_copy_file_new(src_path, dst_path);
+        status = app_fat_copy_file_new(src_path, resolved_dst_path);
     }
     if (status != FAT_OK) {
-        app_print_fat_error("COPY", status == FAT_ERR_NOTFOUND ? src_path : dst_path, status);
+        app_print_fat_error("COPY", status == FAT_ERR_NOTFOUND ? src_path : resolved_dst_path, status);
         return 0;
     }
 
@@ -158,9 +203,8 @@ static unsigned char copy_wildcard(const char* src_arg,
 }
 
 void transient_main(void) {
-    char buffer[APP_INPUT_BUFFER];
-    char* argv[APP_MAX_ARGS];
-    int argc = app_get_args(buffer, argv, APP_MAX_ARGS);
+    char* argv[4];
+    int argc = app_get_args(transient_command_line, argv, 4);
     const char* src_arg;
     const char* dst_arg;
     unsigned char overwrite = 0;

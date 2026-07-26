@@ -83,6 +83,10 @@ static unsigned char os_path_has_separator(const char* path) {
     return 0;
 }
 
+static unsigned char os_path_is_current_drive(const char* path) {
+    return os_uses_supported_drive(path);
+}
+
 static unsigned char os_path_append_segment(char* out,
                                             unsigned int max_len,
                                             unsigned int* len,
@@ -184,6 +188,200 @@ static unsigned char os_resolve_path(const char* path, char* resolved, unsigned 
         base = os_current_dir;
     }
     return os_path_normalize(resolved, max_len, base, path);
+}
+
+static unsigned char os_app_path_copy_segment(char* out,
+                                              unsigned int out_max,
+                                              unsigned int* len,
+                                              const char* start,
+                                              const char* end) {
+    while (start < end) {
+        if (*len >= out_max - 1) {
+            out[0] = '\0';
+            return 0;
+        }
+        out[(*len)++] = *start++;
+    }
+
+    return 1;
+}
+
+static unsigned char os_app_path_normalize(const char* path, char* out, unsigned int out_max) {
+    const char* segment_start;
+    unsigned int len = 0;
+
+    if (out_max == 0 || path == 0 || !os_path_is_current_drive(path)) {
+        return 0;
+    }
+
+    path = os_strip_current_drive(path);
+    out[0] = '\0';
+
+    while (*path == '/' || *path == '\\') {
+        path++;
+    }
+
+    while (*path != '\0') {
+        while (*path == '/' || *path == '\\') {
+            path++;
+        }
+        if (*path == '\0') {
+            break;
+        }
+
+        segment_start = path;
+        while (*path != '\0' && *path != '/' && *path != '\\') {
+            path++;
+        }
+
+        if (segment_start[0] == '.' && path == segment_start + 1) {
+            continue;
+        }
+        if (segment_start[0] == '.' && segment_start[1] == '.' &&
+            path == segment_start + 2) {
+            if (len > 0) {
+                while (len > 0 && out[len - 1] != '/') {
+                    len--;
+                }
+                if (len > 0 && out[len - 1] == '/') {
+                    len--;
+                }
+            }
+            out[len] = '\0';
+            continue;
+        }
+
+        if (len > 0) {
+            if (len >= out_max - 1) {
+                out[0] = '\0';
+                return 0;
+            }
+            out[len++] = '/';
+        }
+        if (!os_app_path_copy_segment(out, out_max, &len, segment_start, path)) {
+            return 0;
+        }
+        out[len] = '\0';
+    }
+
+    return 1;
+}
+
+static unsigned char os_path_join(char* dst,
+                                  unsigned int max_len,
+                                  const char* dir,
+                                  const char* file) {
+    unsigned int len = 0;
+
+    if (max_len == 0) {
+        return 0;
+    }
+
+    if (dir[0] == '/' || dir[0] == '\\') {
+        if (len >= max_len - 1) {
+            dst[0] = '\0';
+            return 0;
+        }
+        dst[len++] = dir[0];
+        dir++;
+    } else {
+        while (*dir != '\0') {
+            if (len >= max_len - 1) {
+                dst[0] = '\0';
+                return 0;
+            }
+            dst[len++] = *dir++;
+        }
+
+        if (len > 0) {
+            if (len >= max_len - 1) {
+                dst[0] = '\0';
+                return 0;
+            }
+            dst[len++] = '/';
+        }
+    }
+
+    while (*file != '\0') {
+        if (len >= max_len - 1) {
+            dst[0] = '\0';
+            return 0;
+        }
+        dst[len++] = *file++;
+    }
+
+    dst[len] = '\0';
+    return 1;
+}
+
+static unsigned char os_path_split_dir_pattern(const char* arg,
+                                               char* dirname,
+                                               unsigned int dirname_max,
+                                               char* pattern,
+                                               unsigned int pattern_max) {
+    char normalized[OS_PATH_MAX];
+    const char* path;
+    const char* scan;
+    const char* last_sep = 0;
+    unsigned int len = 0;
+
+    if (dirname_max == 0 || pattern_max == 0) {
+        return 0;
+    }
+
+    dirname[0] = '\0';
+    sys_strcopy(pattern, "*", pattern_max);
+    if (arg == 0 || arg[0] == '\0') {
+        return 1;
+    }
+    if (!os_app_path_normalize(arg, normalized, sizeof(normalized))) {
+        return 0;
+    }
+
+    path = normalized;
+    scan = path;
+    while (*scan != '\0') {
+        if (*scan == '/' || *scan == '\\') {
+            last_sep = scan;
+        }
+        scan++;
+    }
+
+    if (last_sep == 0) {
+        if (!sys_has_wildcard(path)) {
+            if (sys_strlen(path) >= dirname_max) {
+                return 0;
+            }
+            sys_strcopy(dirname, path, dirname_max);
+            return 1;
+        }
+        if (sys_strlen(path) >= pattern_max) {
+            return 0;
+        }
+        sys_strcopy(pattern, path, pattern_max);
+        return 1;
+    }
+
+    if (last_sep == path) {
+        if (dirname_max < 2) {
+            return 0;
+        }
+        dirname[0] = *last_sep;
+        dirname[1] = '\0';
+    } else while (path < last_sep) {
+        if (len >= dirname_max - 1) {
+            dirname[0] = '\0';
+            return 0;
+        }
+        dirname[len++] = *path++;
+        dirname[len] = '\0';
+    }
+    if (sys_strlen(last_sep + 1) >= pattern_max) {
+        return 0;
+    }
+    sys_strcopy(pattern, last_sep + 1, pattern_max);
+
+    return (unsigned char)(pattern[0] != '\0');
 }
 
 static fat_status_t os_fat_get_volume_label(char* label, unsigned int max_len) {
@@ -474,6 +672,11 @@ void os_init(void) {
     os->wildcard_match = sys_wildcard_match;
     os->path_resolve = os_resolve_path;
     os->path_has_separator = os_path_has_separator;
+    os->path_is_current_drive = os_path_is_current_drive;
+    os->path_strip_current_drive = os_strip_current_drive;
+    os->path_normalize = os_app_path_normalize;
+    os->path_split_dir_pattern = os_path_split_dir_pattern;
+    os->path_join = os_path_join;
     os->mem_get_info = os_mem_get_info;
     os->mem_get_region = os_mem_get_region;
     os->fat_get_media_info = os_fat_get_media_info;

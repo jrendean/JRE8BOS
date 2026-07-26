@@ -432,6 +432,7 @@ External `.COM` commands currently built by the makefile:
 - `ECHO.COM`
 - `MKDIR.COM`
 - `RMDIR.COM`
+- `COPY.COM`
 - `MEM.COM`
 
 The current file-oriented apps are:
@@ -467,6 +468,9 @@ The current file-oriented apps are:
   `ECHO HELLO > NOTE.TXT` or `ECHO HELLO >NOTE.TXT`.
 - `MKDIR.COM <dir>` creates an empty 8.3 directory in the root directory.
 - `RMDIR.COM <dir>` removes an empty 8.3 directory from the root directory.
+- `COPY.COM <src> <dst>` streams a normal file to a new destination file. It does
+  not overwrite existing files, does not copy directories, and currently denies
+  source files larger than 64 KiB.
 - `MEM.COM [map]` reports visible RAM, ROM-reclaim state, banked-memory status,
   and the current fixed memory regions exposed by the OS memory API.
 

@@ -91,6 +91,7 @@ fat_status_t fat_get_media_info(fat_media_info_t* info);
 fat_status_t fat_create_file_zero(const char* filename);
 fat_status_t fat_create_file_zero_path(const char* path);
 fat_status_t fat_write_file_new_path(const char* path, const unsigned char* data, unsigned int length);
+fat_status_t fat_copy_file_new_path(const char* src_path, const char* dst_path);
 fat_status_t fat_delete_file_zero_path(const char* path);
 fat_status_t fat_rename_path(const char* old_path, const char* new_filename);
 fat_status_t fat_mkdir_path(const char* path);

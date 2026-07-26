@@ -140,3 +140,25 @@ fat_status_t app_fat_write_file_new(const char* path, const unsigned char* data,
     }
     return fat_write_file_new_path(app_path_buffer, data, length);
 }
+
+fat_status_t app_fat_write_file_replace(const char* path, const unsigned char* data, unsigned int length) {
+    fat_status_t status = app_fat_write_prepare();
+    if (status != FAT_OK) {
+        return status;
+    }
+    if (!app_resolve_path(path, app_path_buffer, sizeof(app_path_buffer))) {
+        return FAT_ERR_NOTFOUND;
+    }
+    return fat_write_file_replace_path(app_path_buffer, data, length);
+}
+
+fat_status_t app_fat_append_file(const char* path, const unsigned char* data, unsigned int length) {
+    fat_status_t status = app_fat_write_prepare();
+    if (status != FAT_OK) {
+        return status;
+    }
+    if (!app_resolve_path(path, app_path_buffer, sizeof(app_path_buffer))) {
+        return FAT_ERR_NOTFOUND;
+    }
+    return fat_append_file_path(app_path_buffer, data, length);
+}

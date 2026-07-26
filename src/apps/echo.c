@@ -38,6 +38,8 @@ void transient_main(void) {
     char* argv[APP_MAX_ARGS];
     int argc = app_get_args(buffer, argv, APP_MAX_ARGS);
     int redirect = -1;
+    unsigned char append = 0;
+    unsigned char attached_output = 0;
     const char* output_filename = 0;
     int i;
     unsigned int length = 0;
@@ -52,13 +54,20 @@ void transient_main(void) {
     for (i = 1; i < argc; i++) {
         if (argv[i][0] == '>') {
             if (redirect >= 0) {
-                app_puts("Usage: echo <text> [> filename]\n");
+                app_puts("Usage: echo <text> [>|>> filename]\n");
                 app_exit(1);
                 return;
             }
             redirect = i;
-            if (argv[i][1] != '\0') {
+            if (argv[i][1] == '>') {
+                append = 1;
+                if (argv[i][2] != '\0') {
+                    output_filename = argv[i] + 2;
+                    attached_output = 1;
+                }
+            } else if (argv[i][1] != '\0') {
                 output_filename = argv[i] + 1;
+                attached_output = 1;
             }
         }
     }
@@ -71,9 +80,9 @@ void transient_main(void) {
 
     if (redirect >= 0 && (redirect == 1 ||
                           output_filename == 0 ||
-                          (argv[redirect][1] == '\0' && redirect != argc - 2) ||
-                          (argv[redirect][1] != '\0' && redirect != argc - 1))) {
-        app_puts("Usage: echo <text> [> filename]\n");
+                          (!attached_output && redirect != argc - 2) ||
+                          (attached_output && redirect != argc - 1))) {
+        app_puts("Usage: echo <text> [>|>> filename]\n");
         app_exit(1);
         return;
     }
@@ -107,7 +116,9 @@ void transient_main(void) {
         return;
     }
 
-    status = app_fat_write_file_new(output_filename, echo_data, length);
+    status = append ?
+             app_fat_append_file(output_filename, echo_data, length) :
+             app_fat_write_file_replace(output_filename, echo_data, length);
     if (status != FAT_OK) {
         app_print_fat_error("ECHO", output_filename, status);
         app_exit(1);

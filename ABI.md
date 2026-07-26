@@ -234,10 +234,10 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
 - `REN.COM` renames an existing entry inside the same root/current/one-level
   directory and refuses duplicate target names plus read-only/hidden/system/volume
   entries.
-- `ECHO.COM <text> > <file>` allocates one FAT cluster, writes the supplied text
-  plus newline, creates the directory entry, and refuses duplicate names. This is
-  currently create-only, not overwrite, append, multi-cluster write, or a general
-  handle API.
+- `ECHO.COM <text> > <file>` writes the supplied text plus newline to a new or
+  existing 8.3 file. `ECHO.COM <text> >> <file>` appends the text plus newline,
+  creating the file if needed. This remains app-local FAT write code, not a
+  resident general handle API.
 - `MKDIR.COM` and `RMDIR.COM` create and remove empty 8.3 directories in the root
   directory. From a subdirectory, use a leading slash such as `MKDIR /NEWDIR` for
   a root-relative directory. Current-directory and nested path traversal for
@@ -462,10 +462,11 @@ The current file-oriented apps are:
 - `REN.COM <old> <new>` renames a root/current/one-level 8.3 entry in place.
   The new name may be a bare filename or the same directory path plus a new
   filename, such as `REN DIR1/OLD.TXT DIR1/NEW.TXT`.
-- `ECHO.COM <text>` prints text. `ECHO.COM <text> > <file>` creates a new 8.3
-  file containing the text plus a trailing newline. The redirection marker may
-  be separate or attached to the output name, for example
-  `ECHO HELLO > NOTE.TXT` or `ECHO HELLO >NOTE.TXT`.
+- `ECHO.COM <text>` prints text. `ECHO.COM <text> > <file>` creates or replaces
+  an 8.3 file containing the text plus a trailing newline. `ECHO.COM <text> >>
+  <file>` appends the text plus a trailing newline, creating the file if needed.
+  Redirection markers may be separate or attached to the output name, for example
+  `ECHO HELLO > NOTE.TXT`, `ECHO HELLO >NOTE.TXT`, or `ECHO AGAIN >>NOTE.TXT`.
 - `MKDIR.COM <dir>` creates an empty 8.3 directory in the root directory.
 - `RMDIR.COM <dir>` removes an empty 8.3 directory from the root directory.
 - `COPY.COM <src> <dst>` streams a normal file to a new destination file. It does
@@ -491,9 +492,9 @@ read-only/hidden/system files.
 stay in the same directory as the old path; cross-directory moves are not
 implemented yet.
 
-`ECHO.COM` is the first data-writing probe. It creates a new file with one
-allocated cluster, writes the requested text, and refuses overwrite. Multi-cluster
-files, append, update, and shell-level redirection are not implemented yet.
+`ECHO.COM` is the first data-writing probe. It creates, replaces, or appends to
+normal 8.3 files with app-local FAT code. It is not a general file handle API,
+and shell-level redirection outside `ECHO.COM` is not implemented yet.
 
 Duplicate create/rename targets report `exists` instead of the lower-level
 `format` status. Attempts to remove non-empty directories report `notempty`.

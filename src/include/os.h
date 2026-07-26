@@ -30,6 +30,8 @@
 typedef struct {
     char filename[FAT_MAX_FILENAME];
     unsigned long file_size;
+    unsigned int write_time;
+    unsigned int write_date;
     unsigned char attributes;
     unsigned char is_dir;
 } os_file_info_t;

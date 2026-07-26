@@ -15,6 +15,6 @@ void transient_main(void) {
     app_puts("cd [dir]\n");
     app_puts("status\n");
     app_puts("debug run <addr>\n");
-    app_puts("aliases: ls=dir type=cat\n");
+    app_puts("aliases: ls=dir cat=type\n");
     app_exit_success();
 }

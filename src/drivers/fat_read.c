@@ -321,6 +321,8 @@ fat_status_t fat_find_in_location(unsigned char is_root,
             entry->filename[1] = '\0';
             entry->file_size = 0;
             entry->start_cluster = dir_cluster;
+            entry->write_time = 0;
+            entry->write_date = 0;
             entry->attributes = FAT_ATTR_DIRECTORY;
             entry->is_dir = 1;
             entry->is_valid = 1;
@@ -517,6 +519,8 @@ void fat_fill_dirent(const unsigned char* dir_entry_ptr, fat_dirent_t* entry) {
     fat_8_3_to_str(dir_entry_ptr, entry->filename);
     entry->file_size = read_u32_le(&dir_entry_ptr[28]);
     entry->start_cluster = read_u16_le(&dir_entry_ptr[26]);
+    entry->write_time = read_u16_le(&dir_entry_ptr[22]);
+    entry->write_date = read_u16_le(&dir_entry_ptr[24]);
     entry->attributes = dir_entry_ptr[11];
     entry->is_dir = (entry->attributes & FAT_ATTR_DIRECTORY) != 0;
     entry->is_valid = 1;

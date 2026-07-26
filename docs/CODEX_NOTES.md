@@ -104,7 +104,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Hex output should use `$` prefixes; decimal should be used where users expect
   human counts and sizes.
 - `DIR.COM` is the primary directory listing app. `LS` aliases to `DIR.COM`.
-- `CAT.COM` is the primary file-print app. `TYPE` aliases to `CAT.COM`.
+- `TYPE.COM` is the primary file-print app. `CAT` aliases to `TYPE.COM`.
 - Prefer DOS/CP/M-like command names and behavior when it does not add major
   complexity or resident size.
 

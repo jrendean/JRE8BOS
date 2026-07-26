@@ -116,7 +116,7 @@ Current example apps include:
 - `SD.COM`
 - `VERA.COM`
 - `BANK.COM`
-- `CAT.COM`
+- `TYPE.COM`
 - `LOAD.COM`
 - `LABEL.COM`
 - `PWD.COM`
@@ -131,7 +131,7 @@ Current example apps include:
 - `MEM.COM`
 
 The system shell keeps compatibility aliases without duplicate transient
-binaries: `LS` dispatches to `DIR.COM`, and `TYPE` dispatches to `CAT.COM`.
+binaries: `LS` dispatches to `DIR.COM`, and `CAT` dispatches to `TYPE.COM`.
 Aliases take precedence over same-name transient files so stale compatibility
 commands on SD media do not change shell behavior.
 

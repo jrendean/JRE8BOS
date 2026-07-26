@@ -483,6 +483,8 @@ static fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, un
 static void os_fill_file_info(os_file_info_t* info, const fat_dirent_t* entry) {
     sys_strcopy(info->filename, entry->filename, sizeof(info->filename));
     info->file_size = entry->file_size;
+    info->write_time = entry->write_time;
+    info->write_date = entry->write_date;
     info->attributes = entry->attributes;
     info->is_dir = entry->is_dir;
 }

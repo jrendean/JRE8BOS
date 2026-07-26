@@ -1,5 +1,6 @@
 CL65 = cl65
 Z88DK = zcc
+POWERSHELL = C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 CL65_OPT_FLAGS ?= -Os
 Z88DK_OPT_FLAGS ?= -SO3 --opt-code-size
 DEBUGOUTPUT ?= 0
@@ -33,7 +34,7 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM
+APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
@@ -84,7 +85,7 @@ APP_SRCS_VERA = src/apps/vera.c
 APP_SRCS_DEBUG = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c src/apps/app_run_program.c
 APP_SRCS_SD = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_SRCS_BANK = src/apps/bank.c src/apps/app_dump.c
-APP_SRCS_CAT = src/apps/cat.c src/apps/app_status.c
+APP_SRCS_TYPE = src/apps/type.c src/apps/app_status.c
 APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
 APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c $(APP_FAT_LABEL_SRCS)
 APP_SRCS_PWD = src/apps/pwd.c
@@ -102,12 +103,12 @@ APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_status.c $(APP_FAT_ATTR_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
-    MKDIR := powershell -NoProfile -Command New-Item -ItemType Directory -Force -Path
+    MKDIR := $(POWERSHELL) -NoProfile -Command New-Item -ItemType Directory -Force -Path
     MKDIR_QUIET := > NUL
-    CLEAN_OUT_6502 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)','$(ROM6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROM6502)' | Out-Null"
-    CLEAN_OUT_Z80 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)','$(ROMZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROMZ80)' | Out-Null"
-    COPY_SD_6502 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';)"
-    COPY_SD_Z80 := powershell -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';)"
+    CLEAN_OUT_6502 := $(POWERSHELL) -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)','$(ROM6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROM6502)' | Out-Null"
+    CLEAN_OUT_Z80 := $(POWERSHELL) -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)','$(ROMZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROMZ80)' | Out-Null"
+    COPY_SD_6502 := $(POWERSHELL) -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';)"
+    COPY_SD_Z80 := $(POWERSHELL) -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';)"
 else
     MKDIR := mkdir -p
     MKDIR_QUIET := >/dev/null
@@ -138,16 +139,16 @@ size: size_6502 size_z80
 validate: validate_6502 validate_z80
 
 size_6502:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 size_z80:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 validate_6502:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate_memory.ps1 -Platform 6502 -OutDir $(OUTDIR) -StageLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/validate_memory.ps1 -Platform 6502 -OutDir $(OUTDIR) -StageLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 validate_z80:
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate_memory.ps1 -Platform z80 -OutDir $(OUTDIR) -StageLoadZ80 $(SYS_LOAD_ADDR_Z80) -SystemOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/validate_memory.ps1 -Platform z80 -OutDir $(OUTDIR) -StageLoadZ80 $(SYS_LOAD_ADDR_Z80) -SystemOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 .PHONY: all system 6502 z80 6502_build z80_build size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
@@ -231,7 +232,7 @@ system_6502: directories
 		-l $(OUT6502)/sys.lst \
 		-m $(OUT6502)/sys.map \
 		-o $(OUT6502)/system.bin
-	powershell -NoProfile -Command "$$max=0xFE00-$(RESIDENT_LOAD_ADDR_6502); $$len=(Get-Item '$(OUT6502)/system.bin').Length; if ($$len -gt $$max) { Write-Error ('6502 SYSTEM.BIN too large for resident window: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
+	$(POWERSHELL) -NoProfile -Command "$$max=0xFE00-$(RESIDENT_LOAD_ADDR_6502); $$len=(Get-Item '$(OUT6502)/system.bin').Length; if ($$len -gt $$max) { Write-Error ('6502 SYSTEM.BIN too large for resident window: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
 stage0_6502: directories
 	$(CL65) --cpu 65C02 -t none \
@@ -255,7 +256,7 @@ stage0_6502: directories
 
 apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 define APP_6502_RULE
 app_6502_$(1): system_6502
@@ -298,7 +299,7 @@ rom_z80: directories
 		src/platform/z80/common/io_z80.asm \
 		-bn $(ROMZ80)/rom.bin \
 		-create-app -m -Cz--romsize=32768 
-	powershell -NoProfile -Command "$$rom=[IO.File]::ReadAllBytes('$(ROMZ80)/rom.rom'); $$vec=[IO.File]::ReadAllBytes('$(ROMZ80)/rom_code_bootsvcvec.bin'); [Array]::Copy($$vec,0,$$rom,$(BOOT_SERVICES_ADDR_Z80),$$vec.Length); [IO.File]::WriteAllBytes('$(ROMZ80)/rom_burn.bin',$$rom)"
+	$(POWERSHELL) -NoProfile -Command "$$rom=[IO.File]::ReadAllBytes('$(ROMZ80)/rom.rom'); $$vec=[IO.File]::ReadAllBytes('$(ROMZ80)/rom_code_bootsvcvec.bin'); [Array]::Copy($$vec,0,$$rom,$(BOOT_SERVICES_ADDR_Z80),$$vec.Length); [IO.File]::WriteAllBytes('$(ROMZ80)/rom_burn.bin',$$rom)"
 
 system_z80: directories
 	$(Z88DK) +z80 --no-crt \
@@ -318,7 +319,7 @@ system_z80: directories
 		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/system.bin \
 		-m -zorg=$(SYS_LOAD_ORG_Z80)
-	powershell -NoProfile -Command "$$max=0xF800-$(RESIDENT_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/system.bin').Length; $$rounded=((($$len + 511) -band (-bnot 511))); if ($$rounded -gt $$max) { Write-Error ('Z80 SYSTEM.BIN too large before high state: {0} bytes rounded to {1}, max {2}' -f $$len,$$rounded,$$max); exit 1 }"
+	$(POWERSHELL) -NoProfile -Command "$$max=0xF800-$(RESIDENT_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/system.bin').Length; $$rounded=((($$len + 511) -band (-bnot 511))); if ($$rounded -gt $$max) { Write-Error ('Z80 SYSTEM.BIN too large before high state: {0} bytes rounded to {1}, max {2}' -f $$len,$$rounded,$$max); exit 1 }"
 
 stage0_z80: directories
 	$(Z88DK) +z80 --no-crt \
@@ -339,11 +340,11 @@ stage0_z80: directories
 		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/stage0.bin \
 		-m -zorg=$(SYS_LOAD_ADDR_Z80)
-	powershell -NoProfile -Command "$$max=0xFC00-$(SYS_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/stage0.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 STAGE0.BIN too large before stage0 BSS: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
+	$(POWERSHELL) -NoProfile -Command "$$max=0xFC00-$(SYS_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/stage0.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 STAGE0.BIN too large before stage0 BSS: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
-	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 define APP_Z80_RULE
 app_z80_$(1): system_z80

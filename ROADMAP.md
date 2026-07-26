@@ -497,7 +497,7 @@ Current state:
   transient command lookup. Additional drives are not implemented yet.
 - External transient commands remain simple fixed-address `.COM` images.
 - Apps have a minimal read-only handle API through the OS vector table, proven by
-  `CAT.COM`, `LOAD.COM`, and `HEXDUMP.COM`.
+  `TYPE.COM`, `LOAD.COM`, and `HEXDUMP.COM`.
 - Apps can query file metadata and enumerate the root directory or nested 8.3
   FAT subdirectories through OS vectors, proven by `DIR.COM`, `LABEL.COM`, and
   `HEXDUMP.COM`.

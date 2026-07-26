@@ -32,23 +32,66 @@ static void dir_print_size(unsigned long size) {
     app_putc((char)('0' + (unsigned char)size));
 }
 
-static void dir_print_attrs(unsigned char attributes) {
-    app_putc((attributes & FAT_ATTR_READ_ONLY) ? 'R' : '-');
-    app_putc((attributes & FAT_ATTR_HIDDEN) ? 'H' : '-');
-    app_putc((attributes & FAT_ATTR_SYSTEM) ? 'S' : '-');
-    app_putc((attributes & FAT_ATTR_DIRECTORY) ? 'D' : '-');
-    app_putc((attributes & FAT_ATTR_ARCHIVE) ? 'A' : '-');
+static unsigned char dir_size_digits(unsigned long size) {
+    unsigned char digits = 1;
+
+    while (size >= 10UL) {
+        size /= 10UL;
+        digits++;
+    }
+    return digits;
+}
+
+static void dir_print_size_field(unsigned long size) {
+    unsigned char digits = dir_size_digits(size);
+
+    while (digits < 6) {
+        app_putc(' ');
+        digits++;
+    }
+    dir_print_size(size);
+}
+
+static void dir_print_2digits(unsigned char value) {
+    app_putc((char)('0' + (value / 10)));
+    app_putc((char)('0' + (value % 10)));
+}
+
+static void dir_print_4digits(unsigned int value) {
+    unsigned int divisor = 1000;
+
+    while (divisor != 0) {
+        app_putc((char)('0' + (value / divisor) % 10));
+        divisor /= 10;
+    }
+}
+
+static void dir_print_timestamp(unsigned int date, unsigned int time) {
+    unsigned int year = 1980 + ((date >> 9) & 0x7F);
+    unsigned char month = (unsigned char)((date >> 5) & 0x0F);
+    unsigned char day = (unsigned char)(date & 0x1F);
+    unsigned char hour = (unsigned char)((time >> 11) & 0x1F);
+    unsigned char minute = (unsigned char)((time >> 5) & 0x3F);
+
+    dir_print_4digits(year);
+    app_putc('-');
+    dir_print_2digits(month);
+    app_putc('-');
+    dir_print_2digits(day);
+    app_putc(' ');
+    dir_print_2digits(hour);
+    app_putc(':');
+    dir_print_2digits(minute);
 }
 
 static void dir_print_entry(const os_file_info_t* info) {
+    dir_print_timestamp(info->write_date, info->write_time);
+    app_putc(' ');
     if (info->is_dir) {
         app_puts("<DIR> ");
     } else {
-        app_puts("FILE  ");
+        dir_print_size_field(info->file_size);
     }
-    dir_print_attrs(info->attributes);
-    app_putc(' ');
-    dir_print_size(info->file_size);
     app_putc(' ');
     app_puts(info->filename);
     app_putc('\n');
@@ -109,6 +152,23 @@ static unsigned char dir_is_verbose_arg(const char* arg) {
     return (unsigned char)(arg[2] == '\0');
 }
 
+static unsigned char dir_is_dirs_only_arg(const char* arg) {
+    if (arg[0] != '/') {
+        return 0;
+    }
+    if (arg[1] != 'a' && arg[1] != 'A') {
+        return 0;
+    }
+    if (arg[2] == ':' && (arg[3] == 'd' || arg[3] == 'D') && arg[4] == '\0') {
+        return 1;
+    }
+    if ((arg[2] == 'd' || arg[2] == 'D') && arg[3] == '\0') {
+        return 1;
+    }
+
+    return 0;
+}
+
 static void dir_print_header(const char* dirname) {
     app_puts("A:");
     if (dirname[0] != '\0') {
@@ -129,22 +189,25 @@ void transient_main(void) {
     char pattern[FAT_MAX_FILENAME];
     const char* arg = "";
     unsigned char verbose = 0;
+    unsigned char dirs_only = 0;
     unsigned char arg_idx;
     unsigned char fallback_file_pattern = 0;
     unsigned char header_printed = 0;
 
-    if (argc > 3) {
-        app_puts("Usage: dir [/v] [A:][DIR|PATTERN]\n");
+    if (argc > 4) {
+        app_puts("Usage: dir [/v] [/ad] [A:][DIR|PATTERN]\n");
         app_exit(1);
         return;
     }
     for (arg_idx = 1; arg_idx < argc; arg_idx++) {
         if (dir_is_verbose_arg(argv[arg_idx])) {
             verbose = 1;
+        } else if (dir_is_dirs_only_arg(argv[arg_idx])) {
+            dirs_only = 1;
         } else if (arg[0] == '\0') {
             arg = argv[arg_idx];
         } else {
-            app_puts("Usage: dir [/v] [A:][DIR|PATTERN]\n");
+            app_puts("Usage: dir [/v] [/ad] [A:][DIR|PATTERN]\n");
             app_exit(1);
             return;
         }
@@ -196,6 +259,9 @@ void transient_main(void) {
             break;
         }
         if (!app_wildcard_match(pattern, info.filename)) {
+            continue;
+        }
+        if (dirs_only && !info.is_dir) {
             continue;
         }
 

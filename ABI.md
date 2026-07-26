@@ -13,7 +13,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, `MEM.COM`
+  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, `MEM.COM`
 
 ## Build Roles
 
@@ -464,7 +464,7 @@ External `.COM` commands currently built by the makefile:
 - `DEBUG.COM`
 - `SD.COM`
 - `BANK.COM`
-- `CAT.COM`
+- `TYPE.COM`
 - `LOAD.COM`
 - `LABEL.COM`
 - `PWD.COM`
@@ -483,7 +483,7 @@ External `.COM` commands currently built by the makefile:
 
 The current file-oriented apps are:
 
-- `CAT.COM <file>` prints a file through the OS sequential-read API.
+- `TYPE.COM <file>` prints a file through the OS sequential-read API.
 - `LOAD.COM <file> <addr>` loads a file to an explicit address. Since this is an
   external app, use `DEBUG RUN <addr>` with an explicit address after loading.
 - `LABEL.COM [name]` prints the current `A:` volume label, or writes a new label
@@ -497,8 +497,8 @@ The current file-oriented apps are:
   free bytes, and used bytes. The first `/v` after boot, `media refresh`, or a
   successful write can be slow because it scans the FAT; repeated `/v` calls use
   cached resident metadata. Plain `DIR` omits that metadata footer.
-- The shell aliases `LS` to `DIR.COM` and `TYPE` to `CAT.COM` before attempting
-  same-name transient lookup, so stale `LS.COM` or `TYPE.COM` files on media do
+- The shell aliases `LS` to `DIR.COM` and `CAT` to `TYPE.COM` before attempting
+  same-name transient lookup, so stale `LS.COM` or `CAT.COM` files on media do
   not override the compatibility aliases.
 - `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
   columns.

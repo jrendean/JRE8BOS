@@ -3,6 +3,7 @@
 
 unsigned char app_path_is_current_drive(const char* path);
 const char* app_path_strip_current_drive(const char* path);
+unsigned char app_path_normalize(const char* path, char* out, unsigned int out_max);
 unsigned char app_path_split_dir_pattern(const char* arg,
                                          char* dirname,
                                          unsigned int dirname_max,

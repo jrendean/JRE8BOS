@@ -51,7 +51,9 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   services. Keep write/create/delete/rename/copy/mkdir/rmdir implementation
   linked into the relevant `.COM` app.
 - Write-capable apps should use app-local block/FAT initialization and should not
-  require new resident OS vectors by default.
+  require new resident OS vectors by default. A small exception is shared path
+  resolution: ABI `0x0016` exposes the resident resolver because read and write
+  apps all need the same current-directory and `A:` drive rules.
 - New destructive behavior should be conservative first. Prefer "new destination
   only", explicit failures, and non-recursive wildcard behavior before adding
   overwrite or recursive behavior.

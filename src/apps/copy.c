@@ -13,7 +13,74 @@ static const char* copy_dest_dir_arg(const char* path) {
     return path;
 }
 
-static unsigned char copy_wildcard(const char* src_arg, const char* dst_arg) {
+static unsigned char copy_is_y_arg(const char* arg) {
+    if (arg[0] != '/') {
+        return 0;
+    }
+    if (arg[1] != 'y' && arg[1] != 'Y') {
+        return 0;
+    }
+
+    return (unsigned char)(arg[2] == '\0');
+}
+
+static char copy_upper_char(char c) {
+    if (c >= 'a' && c <= 'z') {
+        return (char)(c - ('a' - 'A'));
+    }
+
+    return c;
+}
+
+static unsigned char copy_same_arg(const char* a, const char* b) {
+    while (*a != '\0' && *b != '\0') {
+        if (copy_upper_char(*a) != copy_upper_char(*b)) {
+            return 0;
+        }
+        a++;
+        b++;
+    }
+
+    return (unsigned char)(*a == '\0' && *b == '\0');
+}
+
+static unsigned char copy_delete_dest_for_overwrite(const char* path) {
+    fat_status_t status = app_fat_delete_file_zero(path);
+    if (status == FAT_OK || status == FAT_ERR_NOTFOUND) {
+        return 1;
+    }
+
+    app_print_fat_error("COPY", path, status);
+    return 0;
+}
+
+static unsigned char copy_one_file(const char* src_path,
+                                   const char* dst_path,
+                                   unsigned char overwrite) {
+    fat_status_t status;
+
+    status = app_fat_copy_file_new(src_path, dst_path);
+    if (status == FAT_ERR_EXISTS && overwrite) {
+        if (copy_same_arg(src_path, dst_path)) {
+            app_print_fat_error("COPY", dst_path, FAT_ERR_EXISTS);
+            return 0;
+        }
+        if (!copy_delete_dest_for_overwrite(dst_path)) {
+            return 0;
+        }
+        status = app_fat_copy_file_new(src_path, dst_path);
+    }
+    if (status != FAT_OK) {
+        app_print_fat_error("COPY", status == FAT_ERR_NOTFOUND ? src_path : dst_path, status);
+        return 0;
+    }
+
+    return 1;
+}
+
+static unsigned char copy_wildcard(const char* src_arg,
+                                   const char* dst_arg,
+                                   unsigned char overwrite) {
     os_file_info_t info;
     fat_status_t status;
     unsigned char found;
@@ -23,9 +90,13 @@ static unsigned char copy_wildcard(const char* src_arg, const char* dst_arg) {
     char pattern[FAT_MAX_FILENAME];
     char src_path[OS_PATH_MAX];
     char dst_path[OS_PATH_MAX];
-    const char* dst_dir = copy_dest_dir_arg(dst_arg);
+    char dst_dir[OS_PATH_MAX];
 
     if (app_has_wildcard(dst_arg)) {
+        app_puts("COPY: bad path\n");
+        return 0;
+    }
+    if (!app_path_normalize(copy_dest_dir_arg(dst_arg), dst_dir, sizeof(dst_dir))) {
         app_puts("COPY: bad path\n");
         return 0;
     }
@@ -67,9 +138,7 @@ static unsigned char copy_wildcard(const char* src_arg, const char* dst_arg) {
             continue;
         }
 
-        status = app_fat_copy_file_new(src_path, dst_path);
-        if (status != FAT_OK) {
-            app_print_fat_error("COPY", status == FAT_ERR_NOTFOUND ? src_path : dst_path, status);
+        if (!copy_one_file(src_path, dst_path, overwrite)) {
             failed = 1;
             continue;
         }
@@ -92,21 +161,34 @@ void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
     int argc = app_get_args(buffer, argv, APP_MAX_ARGS);
-    fat_status_t status;
+    const char* src_arg;
+    const char* dst_arg;
+    unsigned char overwrite = 0;
 
-    if (argc != 3) {
-        app_puts("Usage: copy <src> <dst>\n");
+    if (argc == 3) {
+        src_arg = argv[1];
+        dst_arg = argv[2];
+    } else if (argc == 4 && copy_is_y_arg(argv[1])) {
+        overwrite = 1;
+        src_arg = argv[2];
+        dst_arg = argv[3];
+    } else if (argc == 4 && copy_is_y_arg(argv[3])) {
+        overwrite = 1;
+        src_arg = argv[1];
+        dst_arg = argv[2];
+    } else {
+        app_puts("Usage: copy [/y] <src> <dst> [/y]\n");
         app_exit(1);
         return;
     }
 
-    if (!app_path_is_current_drive(argv[1]) || !app_path_is_current_drive(argv[2])) {
+    if (!app_path_is_current_drive(src_arg) || !app_path_is_current_drive(dst_arg)) {
         app_puts("COPY: bad drive\n");
         app_exit(1);
         return;
     }
-    if (app_has_wildcard(argv[1]) || app_has_wildcard(argv[2])) {
-        if (!copy_wildcard(argv[1], argv[2])) {
+    if (app_has_wildcard(src_arg) || app_has_wildcard(dst_arg)) {
+        if (!copy_wildcard(src_arg, dst_arg, overwrite)) {
             app_exit(1);
             return;
         }
@@ -114,9 +196,7 @@ void transient_main(void) {
         return;
     }
 
-    status = app_fat_copy_file_new(argv[1], argv[2]);
-    if (status != FAT_OK) {
-        app_print_fat_error("COPY", status == FAT_ERR_NOTFOUND ? argv[1] : argv[2], status);
+    if (!copy_one_file(src_arg, dst_arg, overwrite)) {
         app_exit(1);
         return;
     }

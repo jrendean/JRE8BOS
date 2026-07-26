@@ -101,7 +101,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x0015`
+- ABI version: `0x0016`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -143,12 +143,14 @@ The OS vector order is part of the ABI:
 31. `getcwd`
 32. `has_wildcard`
 33. `wildcard_match`
-34. `mem_get_info`
-35. `mem_get_region`
-36. `fat_get_media_info`
+34. `path_resolve`
+35. `path_has_separator`
+36. `mem_get_info`
+37. `mem_get_region`
+38. `fat_get_media_info`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
-part of OS ABI `0x0015`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
+part of OS ABI `0x0016`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
 `HEXDUMP.COM`, and `BANK.COM` link the narrow helpers they need locally.
 Low-level FAT lookup/read vectors and FAT write vectors are also not exposed to
 apps. Apps use the higher-level file, directory, metadata, and current-directory
@@ -157,6 +159,9 @@ execution, raw console input, file stat, bounded string copy, tokenization, and
 directory changes were removed in ABI `0x0014` to keep `SYSTEM.BIN` smaller.
 The resident 32-bit decimal print vector was removed in ABI `0x0015`; apps that
 need to display 32-bit values keep that formatting code local.
+ABI `0x0016` exposes the resident path resolver and path-separator test so
+read and write apps share current-directory and `A:` drive handling without
+duplicating resolver code in every FAT write command.
 
 The resident system installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -212,6 +217,11 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
 - The current directory is owned by the resident system and exposed to apps
   through `getcwd`. The resident shell owns `cd`. Relative app file opens use the
   current directory; explicit root paths can use a leading `/` or `\`.
+- `path_resolve` is the shared resident helper for resolving app paths against
+  the current directory. It accepts the current single `A:` drive, leading `/` or
+  `\` for root-relative paths, `.`, `..`, and one-level current-directory
+  resolution. `path_has_separator` lets apps distinguish leaf-name arguments from
+  directory paths without carrying their own slash scanner.
 - User numeric arguments use a shared parser: bare numbers are decimal, and a
   leading `$` marks hexadecimal. For example, `10` is decimal ten and `$10` is
   hexadecimal sixteen. Intel HEX record parsing remains raw fixed-width
@@ -229,7 +239,7 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   resident write API is worth the space.
 - `TOUCH.COM` creates zero-byte 8.3 files in the current directory, root
   directory, or a one-level 8.3 subdirectory path through app-local FAT write
-  code, and refuses duplicate names.
+  code with resident path resolution, and refuses duplicate names.
 - `DEL.COM` deletes normal files with or without allocated clusters, frees the
   FAT cluster chain, supports `*` and `?` wildcard deletion for matching files,
   and refuses directories plus read-only/hidden/system files.
@@ -240,15 +250,16 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   existing 8.3 file. `ECHO.COM <text> >> <file>` appends the text plus newline,
   creating the file if needed. This remains app-local FAT write code, not a
   resident general handle API.
-- `COPY.COM <src> <dst>` streams a normal file to a new destination file.
-  `COPY.COM <pattern> <dir>` copies matching normal files into an existing
-  destination directory using the original filenames. It does not overwrite
-  existing files, does not copy directories, and currently denies source files
-  larger than 64 KiB.
-- `MOVE.COM <old> <new>` renames entries in place when the source and destination
-  are in the same directory. Cross-directory file moves are implemented as
-  copy-to-new-destination followed by delete-source. It does not overwrite
-  existing files and does not move directories.
+- `COPY.COM [/y] <src> <dst> [/y]` streams a normal file to a destination file.
+  `COPY.COM [/y] <pattern> <dir> [/y]` copies matching normal files into an
+  existing destination directory using the original filenames. By default it
+  refuses existing destinations; `/y` replaces normal destination files. It does
+  not copy directories and currently denies source files larger than 64 KiB.
+- `MOVE.COM [/y] <old> <new> [/y]` moves files by copying to a destination and
+  then deleting the source. `MOVE.COM [/y] <pattern> <dir> [/y]` moves matching
+  normal files into an existing destination directory using the original
+  filenames. By default it refuses existing destinations; `/y` replaces normal
+  destination files. It does not move directories.
 - `MKDIR.COM` and `RMDIR.COM` create and remove empty 8.3 directories in the root
   directory. From a subdirectory, use a leading slash such as `MKDIR /NEWDIR` for
   a root-relative directory. Current-directory and nested path traversal for
@@ -260,6 +271,10 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   current FAT media geometry and free-cluster count for the single `A:` drive.
   `DIR.COM /v` uses this to show FAT type, SD card addressing mode, cluster
   size, total bytes, free bytes, and used bytes after listings.
+- `LABEL.COM [name]` prints the current `A:` volume label with no argument. With
+  a name argument, it writes the FAT volume label through app-local FAT write
+  code. Labels are currently 1-11 FAT label characters with no spaces, dots, path
+  separators, or drive separators.
 
 ## Transient App Contract
 
@@ -452,7 +467,8 @@ The current file-oriented apps are:
 - `CAT.COM <file>` prints a file through the OS sequential-read API.
 - `LOAD.COM <file> <addr>` loads a file to an explicit address. Since this is an
   external app, use `DEBUG RUN <addr>` with an explicit address after loading.
-- `LABEL.COM` prints the current `A:` volume label.
+- `LABEL.COM [name]` prints the current `A:` volume label, or writes a new label
+  when a name is supplied.
 - `PWD.COM` prints the current directory.
 - `DIR.COM [/v] [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory, one entry per
   line, with a directory/file marker, `RHSDA` attributes, and a decimal byte
@@ -468,7 +484,8 @@ The current file-oriented apps are:
   columns.
 - `DEBUG.COM run <addr>` runs code at an explicit address as a diagnostic
   operation. This is app-local and not a resident shell built-in or OS ABI vector.
-- `TOUCH.COM <file>` creates a zero-byte 8.3 file through the OS create-zero API.
+- `TOUCH.COM <file>` creates a zero-byte 8.3 file through app-local FAT write
+  code and shared resident path resolution.
 - `DEL.COM <file|pattern>` deletes normal 8.3 files and frees their FAT cluster
   chains. Wildcard forms such as `DEL *.TMP` are supported for files; directories
   are skipped/refused.
@@ -482,16 +499,16 @@ The current file-oriented apps are:
   `ECHO HELLO > NOTE.TXT`, `ECHO HELLO >NOTE.TXT`, or `ECHO AGAIN >>NOTE.TXT`.
 - `MKDIR.COM <dir>` creates an empty 8.3 directory in the root directory.
 - `RMDIR.COM <dir>` removes an empty 8.3 directory from the root directory.
-- `COPY.COM <src> <dst>` streams a normal file to a new destination file.
-  `COPY.COM <pattern> <dir>` copies matching normal files into an existing
-  destination directory using the original filenames. It does not overwrite
-  existing files, does not copy directories, and currently denies source files
-  larger than 64 KiB.
-- `MOVE.COM <old> <new>` renames an entry in place when source and destination
-  are in the same directory. If the parent directory changes, it copies the
-  source file to a new destination and then deletes the original. It refuses
-  wildcards, existing destinations, directories, protected files, and non-`A:`
-  drives.
+- `COPY.COM [/y] <src> <dst> [/y]` streams a normal file to a destination file.
+  `COPY.COM [/y] <pattern> <dir> [/y]` copies matching normal files into an
+  existing destination directory using the original filenames. It refuses
+  existing destinations unless `/y` is supplied, refuses directories/protected
+  destinations, and currently denies source files larger than 64 KiB.
+- `MOVE.COM [/y] <old> <new> [/y]` moves a normal file by copying it to the new
+  destination and then deleting the original. `MOVE.COM [/y] <pattern> <dir>
+  [/y]` moves matching normal files into an existing destination directory using
+  the original filenames. It refuses existing destinations unless `/y` is
+  supplied, and refuses directories, protected files, and non-`A:` drives.
 - `MEM.COM [map]` reports visible RAM, ROM-reclaim state, banked-memory status,
   and the current fixed memory regions exposed by the OS memory API.
 
@@ -509,12 +526,12 @@ one-level 8.3 subdirectory path. It supports `*` and `?` wildcard deletion for
 files, while refusing directories and read-only/hidden/system files.
 
 `REN.COM` renames entries in place without moving data clusters. The new name must
-stay in the same directory as the old path. Use `MOVE.COM` for cross-directory
-file moves.
+stay in the same directory as the old path. `MOVE.COM` is file-oriented and uses
+copy-then-delete so it can also move files across directories.
 
 `ECHO.COM` creates, replaces, or appends to normal 8.3 files with app-local FAT
-code. It is not a general file handle API, and shell-level redirection outside
-`ECHO.COM` is not implemented yet.
+code and shared resident path resolution. It is not a general file handle API,
+and shell-level redirection outside `ECHO.COM` is not implemented yet.
 
 Duplicate create/rename targets report `exists` instead of the lower-level
 `format` status. Attempts to remove non-empty directories report `notempty`.

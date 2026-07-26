@@ -4,7 +4,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0015
+#define OS_ABI_VERSION 0x0016
 
 #define OS_PATH_MAX 32
 
@@ -93,6 +93,8 @@ typedef struct {
     void (*getcwd)(char* buffer, unsigned int max_len);
     unsigned char (*has_wildcard)(const char* s);
     unsigned char (*wildcard_match)(const char* pattern, const char* text);
+    unsigned char (*path_resolve)(const char* path, char* resolved, unsigned int max_len, unsigned char use_current_dir);
+    unsigned char (*path_has_separator)(const char* path);
     void (*mem_get_info)(os_memory_info_t* info);
     unsigned char (*mem_get_region)(unsigned char index, os_memory_region_t* region);
     fat_status_t (*fat_get_media_info)(fat_media_info_t* info);

@@ -400,6 +400,8 @@ void os_init(void) {
     os->getcwd = os_getcwd;
     os->has_wildcard = sys_has_wildcard;
     os->wildcard_match = sys_wildcard_match;
+    os->path_resolve = os_resolve_path;
+    os->path_has_separator = os_path_has_separator;
     os->mem_get_info = os_mem_get_info;
     os->mem_get_region = os_mem_get_region;
     os->fat_get_media_info = os_fat_get_media_info;

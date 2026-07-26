@@ -1,32 +1,27 @@
 #include "app_common.h"
 #include "app_fat_write.h"
+#include "app_path.h"
 #include "app_status.h"
 
-static unsigned char move_is_current_drive(const char* path) {
-    return (unsigned char)(path[1] != ':' ||
-                           path[0] == 'A' || path[0] == 'a');
-}
-
-static const char* move_last_separator(const char* path) {
-    const char* last_sep = 0;
-
-    while (*path != '\0') {
-        if (*path == '/' || *path == '\\') {
-            last_sep = path;
-        }
-        path++;
-    }
-
-    return last_sep;
-}
-
-static const char* move_strip_drive(const char* path) {
-    if (path[0] != '\0' && path[1] == ':' &&
-        (path[0] == 'A' || path[0] == 'a')) {
-        return path + 2;
+static const char* move_dest_dir_arg(const char* path) {
+    path = app_path_strip_current_drive(path);
+    if ((path[0] == '.' && path[1] == '\0') ||
+        path[0] == '\0') {
+        return "";
     }
 
     return path;
+}
+
+static unsigned char move_is_y_arg(const char* arg) {
+    if (arg[0] != '/') {
+        return 0;
+    }
+    if (arg[1] != 'y' && arg[1] != 'Y') {
+        return 0;
+    }
+
+    return (unsigned char)(arg[2] == '\0');
 }
 
 static char move_upper_char(char c) {
@@ -37,82 +32,175 @@ static char move_upper_char(char c) {
     return c;
 }
 
-static unsigned char move_same_parent(const char* old_path, const char* new_path) {
-    const char* old_sep;
-    const char* new_sep;
-
-    old_path = move_strip_drive(old_path);
-    new_path = move_strip_drive(new_path);
-    old_sep = move_last_separator(old_path);
-    new_sep = move_last_separator(new_path);
-    if (old_sep == 0 || new_sep == 0) {
-        return (unsigned char)(old_sep == new_sep);
-    }
-
-    while (old_path < old_sep && new_path < new_sep) {
-        if (move_upper_char(*old_path) != move_upper_char(*new_path)) {
+static unsigned char move_same_arg(const char* a, const char* b) {
+    while (*a != '\0' && *b != '\0') {
+        if (move_upper_char(*a) != move_upper_char(*b)) {
             return 0;
         }
-        old_path++;
-        new_path++;
+        a++;
+        b++;
     }
 
-    return (unsigned char)(old_path == old_sep && new_path == new_sep);
+    return (unsigned char)(*a == '\0' && *b == '\0');
 }
 
-static const char* move_basename(const char* path) {
-    const char* sep = move_last_separator(move_strip_drive(path));
-
-    if (sep == 0) {
-        return move_strip_drive(path);
+static unsigned char move_delete_dest_for_overwrite(const char* path) {
+    fat_status_t status = app_fat_delete_file_zero(path);
+    if (status == FAT_OK || status == FAT_ERR_NOTFOUND) {
+        return 1;
     }
 
-    return sep + 1;
+    app_print_fat_error("MOVE", path, status);
+    return 0;
+}
+
+static unsigned char move_copy_delete(const char* src_path,
+                                      const char* dst_path,
+                                      unsigned char overwrite) {
+    fat_status_t status;
+
+    status = app_fat_copy_file_new(src_path, dst_path);
+    if (status == FAT_ERR_EXISTS && overwrite) {
+        if (move_same_arg(src_path, dst_path)) {
+            app_print_fat_error("MOVE", dst_path, FAT_ERR_EXISTS);
+            return 0;
+        }
+        if (!move_delete_dest_for_overwrite(dst_path)) {
+            return 0;
+        }
+        status = app_fat_copy_file_new(src_path, dst_path);
+    }
+    if (status != FAT_OK) {
+        app_print_fat_error("MOVE", status == FAT_ERR_NOTFOUND ? src_path : dst_path, status);
+        return 0;
+    }
+
+    status = app_fat_delete_file_zero(src_path);
+    if (status != FAT_OK) {
+        app_print_fat_error("MOVE", src_path, status);
+        return 0;
+    }
+
+    return 1;
+}
+
+static unsigned char move_wildcard(const char* src_arg,
+                                   const char* dst_arg,
+                                   unsigned char overwrite) {
+    os_file_info_t info;
+    fat_status_t status;
+    unsigned char found;
+    unsigned char moved = 0;
+    unsigned char failed = 0;
+    char src_dir[OS_PATH_MAX];
+    char pattern[FAT_MAX_FILENAME];
+    char src_path[OS_PATH_MAX];
+    char dst_path[OS_PATH_MAX];
+    char dst_dir[OS_PATH_MAX];
+
+    if (app_has_wildcard(dst_arg)) {
+        app_puts("MOVE: bad path\n");
+        return 0;
+    }
+    if (!app_path_normalize(move_dest_dir_arg(dst_arg), dst_dir, sizeof(dst_dir))) {
+        app_puts("MOVE: bad path\n");
+        return 0;
+    }
+    if (!app_path_split_dir_pattern(src_arg, src_dir, sizeof(src_dir), pattern, sizeof(pattern))) {
+        app_puts("MOVE: bad path\n");
+        return 0;
+    }
+
+    status = app_dir_open(dst_dir);
+    if (status != FAT_OK) {
+        app_print_fat_error("MOVE", dst_arg, status);
+        return 0;
+    }
+    app_dir_close();
+
+    status = app_dir_open(src_dir);
+    if (status != FAT_OK) {
+        app_print_fat_error("MOVE", src_arg, status);
+        return 0;
+    }
+
+    while (1) {
+        status = app_dir_read(&info, &found);
+        if (status != FAT_OK) {
+            app_dir_close();
+            app_print_fat_error("MOVE", src_arg, status);
+            return 0;
+        }
+        if (!found) {
+            break;
+        }
+        if (info.is_dir || !app_wildcard_match(pattern, info.filename)) {
+            continue;
+        }
+        if (!app_path_join(src_path, sizeof(src_path), src_dir, info.filename) ||
+            !app_path_join(dst_path, sizeof(dst_path), dst_dir, info.filename)) {
+            app_print_fat_error("MOVE", info.filename, FAT_ERR_FORMAT);
+            failed = 1;
+            continue;
+        }
+
+        if (!move_copy_delete(src_path, dst_path, overwrite)) {
+            failed = 1;
+            continue;
+        }
+        moved = 1;
+    }
+
+    app_dir_close();
+    if (failed) {
+        return 0;
+    }
+    if (!moved) {
+        app_print_fat_error("MOVE", src_arg, FAT_ERR_NOTFOUND);
+        return 0;
+    }
+
+    return 1;
 }
 
 void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
     int argc = app_get_args(buffer, argv, APP_MAX_ARGS);
-    fat_status_t status;
+    const char* src_arg;
+    const char* dst_arg;
+    unsigned char overwrite = 0;
 
-    if (argc != 3 || app_has_wildcard(argv[1]) || app_has_wildcard(argv[2])) {
-        app_puts("Usage: move <old> <new>\n");
+    if (argc == 3) {
+        src_arg = argv[1];
+        dst_arg = argv[2];
+    } else if (argc == 4 && move_is_y_arg(argv[1])) {
+        overwrite = 1;
+        src_arg = argv[2];
+        dst_arg = argv[3];
+    } else if (argc == 4 && move_is_y_arg(argv[3])) {
+        overwrite = 1;
+        src_arg = argv[1];
+        dst_arg = argv[2];
+    } else {
+        app_puts("Usage: move [/y] <old> <new> [/y]\n");
         app_exit(1);
         return;
     }
-    if (!move_is_current_drive(argv[1]) || !move_is_current_drive(argv[2])) {
+    if (!app_path_is_current_drive(src_arg) || !app_path_is_current_drive(dst_arg)) {
         app_puts("MOVE: bad drive\n");
         app_exit(1);
         return;
     }
-    if (move_basename(argv[2])[0] == '\0') {
-        app_puts("MOVE: bad path\n");
-        app_exit(1);
-        return;
-    }
-
-    if (move_same_parent(argv[1], argv[2])) {
-        status = app_fat_rename_file(argv[1], move_basename(argv[2]));
-        if (status != FAT_OK) {
-            app_print_fat_error("MOVE", argv[1], status);
+    if (app_has_wildcard(src_arg) || app_has_wildcard(dst_arg)) {
+        if (!move_wildcard(src_arg, dst_arg, overwrite)) {
             app_exit(1);
             return;
         }
         app_exit_success();
         return;
     }
-
-    status = app_fat_copy_file_new(argv[1], argv[2]);
-    if (status != FAT_OK) {
-        app_print_fat_error("MOVE", status == FAT_ERR_NOTFOUND ? argv[1] : argv[2], status);
-        app_exit(1);
-        return;
-    }
-
-    status = app_fat_delete_file_zero(argv[1]);
-    if (status != FAT_OK) {
-        app_print_fat_error("MOVE", argv[1], status);
+    if (!move_copy_delete(src_arg, dst_arg, overwrite)) {
         app_exit(1);
         return;
     }

@@ -12,5 +12,6 @@ fat_status_t app_fat_append_file(const char* path, const unsigned char* data, un
 fat_status_t app_fat_copy_file_new(const char* src_path, const char* dst_path);
 fat_status_t app_fat_mkdir(const char* path);
 fat_status_t app_fat_rmdir(const char* path);
+fat_status_t app_fat_set_volume_label(const char* label);
 
 #endif

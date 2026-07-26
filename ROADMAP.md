@@ -19,10 +19,10 @@ Status as of the current filesystem/memory checkpoint:
   address, and jumps to it.
 - Current size report: 6502 `STAGE0.BIN` is 5047 bytes and runs at
   `$1000-$23B6`, leaving 19529 bytes before the sector list at `$7000`. 6502 resident
-  `SYSTEM.BIN` is 20173 bytes and runs at `$8100-$CFCC`, leaving 11827 bytes
+  `SYSTEM.BIN` is 20193 bytes and runs at `$8100-$CFE0`, leaving 11807 bytes
   before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4900 bytes and runs at
   `$E700-$FA23`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$C733`, leaves 12492 bytes
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$C73F`, leaves 12480 bytes
   before BSS at `$F800`, and leaves 12288 bytes of sector-rounded load room
   before high state.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
@@ -46,16 +46,16 @@ Current flat-memory refactor direction:
 
 Paused filesystem work to resume after memory/layout stabilization:
 
-- Files and paths: deeper current-directory/path traversal, path normalization,
-  nested `mkdir`/`rmdir`, broader wildcard file operations, broader
-  append/update, and multi-cluster file creation. Basic copy, wildcard copy,
-  move, and wildcard delete now exist as app-local FAT write tools.
+- Files and paths: deeper current-directory/path traversal,
+  broader append/update, and multi-cluster file creation. Single-level
+  `mkdir`/`rmdir`, basic copy, wildcard copy, move, wildcard move, wildcard
+  delete, shared resident path resolution for apps, and label writing now exist.
 - Errors and status: fuller last-error reporting, shared built-in/app error
   formatting, and clearer human-facing error text.
 - Disk and system metadata: first free/total space, cluster size, filesystem
   type, SD addressing mode, and label reporting is implemented through
-  `DIR.COM`; media-change/reinit policy, volume label writing, and future FAT
-  timestamp support remain.
+  `DIR.COM`; volume label writing is implemented through `LABEL.COM`.
+  Media-change/reinit policy and future FAT timestamp support remain.
 
 Immediate memory/layout questions:
 
@@ -136,7 +136,7 @@ still carries VERA SD and core VERA text support because FAT access and console
 output depend on them. After moving write-capable FAT operations into transient
 apps, trimming unused direct FAT app vectors, making debug output opt-in, and
 moving resident 32-bit decimal formatting out to `DIR.COM`, current 6502
-`SYSTEM.BIN` is 20173 bytes and current Z80 `SYSTEM.BIN` is 17204
+`SYSTEM.BIN` is 20193 bytes and current Z80 `SYSTEM.BIN` is 17216
 bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
@@ -244,10 +244,10 @@ removing unused direct FAT app vectors, pruning unused app-facing OS ABI entries
 making debug output opt-in, and moving resident 32-bit decimal formatting out to
 `DIR.COM`:
 
-- 6502 `SYSTEM.BIN`: 20173 bytes, `$8100-$CFCC`, 11827 bytes free before `$FE00`
+- 6502 `SYSTEM.BIN`: 20193 bytes, `$8100-$CFE0`, 11807 bytes free before `$FE00`
 - 6502 `STAGE0.BIN`: 5047 bytes, `$1000-$23B6`
-- Z80 `SYSTEM.BIN`: 17204 bytes, `$8400-$C733`, 12288 bytes of sector-rounded
-  free load room and 12492 bytes of raw free space before `$F800`
+- Z80 `SYSTEM.BIN`: 17216 bytes, `$8400-$C73F`, 12288 bytes of sector-rounded
+  free load room and 12480 bytes of raw free space before `$F800`
 - Z80 `STAGE0.BIN`: 4900 bytes, `$E700-$FA23`
 
 ### 6. Memory Map Changes: First Implementation Step
@@ -498,6 +498,9 @@ Current state:
   `HEXDUMP.COM`.
 - File reads now support root files, one-level paths such as `DIR1/1.TXT`, and a
   one-level current-directory model shared by built-ins and apps.
+- The resident OS now exposes path resolution and separator testing through ABI
+  `0x0016`, so read apps and write-capable apps share current-directory and `A:`
+  drive handling without duplicating that resolver in every command.
 - `DIR.COM` supports shared, case-insensitive `*` and `?` wildcard matching
   against displayed 8.3 names. The shell aliases `LS` to `DIR.COM` and `TYPE`
   to `CAT.COM` before same-name transient lookup, avoiding duplicate transient
@@ -518,11 +521,14 @@ Current state:
   entries.
 - File copy exists through `COPY.COM`. It copies normal files to new destination
   files and refuses overwrite. Wildcard copy exists for copying matching files
-  into an existing destination directory.
-- File move exists through `MOVE.COM`. Same-directory moves are in-place renames;
-  cross-directory file moves are copy-to-new-destination followed by delete-source.
+  into an existing destination directory. `/y` explicitly allows replacing normal
+  destination files.
+- File move exists through `MOVE.COM`. File moves are copy-to-new-destination
+  followed by delete-source, including wildcard moves into an existing directory.
+  `/y` explicitly allows replacing normal destination files.
 - Create/update-with-data support exists through `ECHO.COM`. It creates or
   replaces 8.3 text files with `>`, and appends with `>>`.
+- Volume label writing exists through `LABEL.COM <name>`.
 - Root-directory creation and removal exists through `MKDIR.COM` and
   `RMDIR.COM`. These commands currently require empty 8.3 directories and do not
   create or remove current-directory or nested paths such as `SUB` from inside
@@ -569,16 +575,15 @@ Possible next milestones:
 
 1. Files and paths:
    - Extend the current directory support beyond the first one-level model.
-   - Add path normalization for `A:`, `/`, `\`, `.`, and `..` where practical.
+   - Completed first shared pass: app-visible path resolution for `A:`, `/`,
+     `\`, `.`, and `..` is resident behind ABI `0x0016`.
    - Extend path traversal beyond the current one-level 8.3 support.
-   - Reuse wildcard matching in future file-management commands such as
-     wildcard move.
+   - Reuse wildcard matching in future file-management commands where it is
+     conservative and non-recursive.
    - Use FAT attributes for filtering and write-safety decisions in future file
      management commands.
-   - Extend data-writing beyond the current one-cluster create-only path:
-     nested mkdir/rmdir, wildcard move behavior, broader overwrite/update
-     behavior, and volume label writing.
-   - Add volume label writing through `LABEL.COM`.
+   - Extend data-writing beyond command-local text writes into broader
+     update/edit behavior.
 2. Errors and status:
    - Expand the current return-code support into a fuller last-error convention with
      named error source, numeric code, and optional text.
@@ -684,6 +689,10 @@ Todo:
 - ABI `0x0015` removed resident 32-bit decimal formatting from the OS vector
   table. Apps that print 32-bit values should carry that formatter locally unless
   several resident-critical apps start sharing it.
+- ABI `0x0016` added resident path resolution and path separator helpers. This
+  grew resident images by only a few bytes because the resolver was already used
+  internally, while shrinking the large FAT write apps by removing duplicate
+  current-directory path code.
 - Current resident-size hotspots are FAT read/path/metadata, VERA SD/text,
   OS-service glue, shell command dispatch, parse helpers, and string helpers.
   Larger future savings will likely come from simplifying FAT metadata paths,

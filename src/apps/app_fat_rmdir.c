@@ -22,5 +22,9 @@ fat_status_t app_fat_rmdir(const char* path) {
     if (!app_path_resolve(path, app_path_buffer, sizeof(app_path_buffer), 1)) {
         return FAT_ERR_NOTFOUND;
     }
-    return fat_rmdir_path(app_path_buffer);
+    status = fat_rmdir_path(app_path_buffer);
+    if (status == FAT_OK) {
+        app_fat_invalidate_media_cache();
+    }
+    return status;
 }

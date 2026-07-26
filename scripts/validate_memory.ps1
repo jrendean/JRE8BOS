@@ -148,7 +148,8 @@ function Validate-6502 {
     $sysStartup = Require-Segment $sysSegments "STARTUP" $sysMap
     Assert-Ok ($sysStartup.Start -eq $residentLoad) ("6502 SYSTEM STARTUP starts at `${0:X4}, expected `${1:X4}" -f $sysStartup.Start, $residentLoad)
     $highBss = Require-Segment $sysSegments "HIGHBSS" $sysMap
-    Assert-Ok ($highBss.Start -ge 0x2800 -and $highBss.End -le 0x37FF) ("6502 HIGHBSS `${0:X4}-`${1:X4} outside `$2800-`$37FF" -f $highBss.Start, $highBss.End)
+    Assert-Ok ($highBss.Start -ge 0x2600 -and $highBss.End -le 0x2BFF) ("6502 HIGHBSS `${0:X4}-`${1:X4} outside `$2600-`$2BFF" -f $highBss.Start, $highBss.End)
+    Assert-Ok ($highBss.End -lt 0x2D00) ("6502 HIGHBSS `${0:X4}-`${1:X4} overlaps transient load `$2D00" -f $highBss.Start, $highBss.End)
     Assert-Ok (0x8000 -ge 0x7F00 -and 0x80FF -lt $residentLoad) "6502 OS vector/cache page overlaps transient or system image"
     Assert-Ok (0x8078 -ge 0x8000 -and 0x807A -le 0x80FF) "6502 OS call gate is outside OS page"
     Assert-Ok (0x8080 -ge 0x8000 -and 0x80EF -le 0x80FF) "6502 transient command/cache metadata is outside OS page"
@@ -166,6 +167,12 @@ function Validate-Z80 {
     $systemLength = File-Length (Join-Path $dir "system.bin")
     $systemRoundedLength = (($systemLength + 511) -band (-bnot 511))
     Assert-Range-Before "Z80 SYSTEM.BIN sector load" $systemOrg $systemRoundedLength 0xF800
+    $sysMap = Join-Path $dir "system.map"
+    $sysSymbols = Read-Symbols $sysMap
+    $systemBss = Require-Symbol $sysSymbols "__BSS_head" $sysMap
+    $systemTail = Require-Symbol $sysSymbols "__tail" $sysMap
+    Assert-Ok ($systemBss -eq 0x2600) ("Z80 system BSS starts at `${0:X4}, expected `$2600" -f $systemBss)
+    Assert-Ok ($systemTail -le 0x2C00) ("Z80 system BSS/data tail `${0:X4} overlaps guard/transient area at `$2C00" -f $systemTail)
     Assert-Ok (0xFD00 -ge 0xF800 -and 0xFE8F -lt 0xFF00) "Z80 OS vector/call/command/cache pages outside high-state area"
     Assert-Ok (0xFD80 -ge 0xFD00 -and 0xFD82 -le 0xFDFF) "Z80 OS call gate is outside OS vector page"
     Assert-Ok (0xFE00 -ge 0xFE00 -and 0xFE8F -le 0xFEFF) "Z80 transient command/cache metadata is outside expected page"

@@ -4,9 +4,11 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0016
+#define OS_ABI_VERSION 0x0018
 
 #define OS_PATH_MAX 32
+#define OS_INVALID_HANDLE 0xFF
+#define OS_MAX_FILE_HANDLES 4
 
 #define OS_FN_GET_VERSION  0x00
 #define OS_FN_CONSOLE_PUTC 0x01
@@ -67,9 +69,9 @@ typedef struct {
     void (*console_put_dec16)(unsigned int value);
 
     fat_status_t (*fat_get_volume_label)(char* label, unsigned int max_len);
-    fat_status_t (*file_open_read)(const char* filename);
-    fat_status_t (*file_read)(unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
-    void (*file_close)(void);
+    fat_status_t (*file_open_read)(const char* filename, unsigned char* handle);
+    fat_status_t (*file_read)(unsigned char handle, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
+    void (*file_close)(unsigned char handle);
     fat_status_t (*dir_open)(const char* dirname);
     fat_status_t (*dir_read)(os_file_info_t* info, unsigned char* found);
     void (*dir_close)(void);
@@ -98,12 +100,14 @@ typedef struct {
     void (*mem_get_info)(os_memory_info_t* info);
     unsigned char (*mem_get_region)(unsigned char index, os_memory_region_t* region);
     fat_status_t (*fat_get_media_info)(fat_media_info_t* info);
+    void (*fat_invalidate_media_cache)(void);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)
 
 void os_init(void);
 void os_machine_call_entry(void);
+void os_transient_cleanup(void);
 fat_status_t os_find_path(const char* path, fat_dirent_t* entry);
 fat_status_t os_chdir(const char* path);
 void os_getcwd(char* buffer, unsigned int max_len);

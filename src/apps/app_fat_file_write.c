@@ -22,7 +22,11 @@ fat_status_t app_fat_write_file_new(const char* path, const unsigned char* data,
     if (!app_path_resolve(path, app_path_buffer, sizeof(app_path_buffer), 1)) {
         return FAT_ERR_NOTFOUND;
     }
-    return fat_write_file_new_path(app_path_buffer, data, length);
+    status = fat_write_file_new_path(app_path_buffer, data, length);
+    if (status == FAT_OK) {
+        app_fat_invalidate_media_cache();
+    }
+    return status;
 }
 
 fat_status_t app_fat_write_file_replace(const char* path, const unsigned char* data, unsigned int length) {
@@ -33,7 +37,11 @@ fat_status_t app_fat_write_file_replace(const char* path, const unsigned char* d
     if (!app_path_resolve(path, app_path_buffer, sizeof(app_path_buffer), 1)) {
         return FAT_ERR_NOTFOUND;
     }
-    return fat_write_file_replace_path(app_path_buffer, data, length);
+    status = fat_write_file_replace_path(app_path_buffer, data, length);
+    if (status == FAT_OK) {
+        app_fat_invalidate_media_cache();
+    }
+    return status;
 }
 
 fat_status_t app_fat_append_file(const char* path, const unsigned char* data, unsigned int length) {
@@ -44,5 +52,9 @@ fat_status_t app_fat_append_file(const char* path, const unsigned char* data, un
     if (!app_path_resolve(path, app_path_buffer, sizeof(app_path_buffer), 1)) {
         return FAT_ERR_NOTFOUND;
     }
-    return fat_append_file_path(app_path_buffer, data, length);
+    status = fat_append_file_path(app_path_buffer, data, length);
+    if (status == FAT_OK) {
+        app_fat_invalidate_media_cache();
+    }
+    return status;
 }

@@ -54,12 +54,35 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   require new resident OS vectors by default. A small exception is shared path
   resolution: ABI `0x0016` exposes the resident resolver because read and write
   apps all need the same current-directory and `A:` drive rules.
+- FAT/media metadata cache lives in the resident FAT layer, not at a hard-coded
+  public RAM address. Apps should use the OS vector to invalidate it after
+  successful writes rather than poking state directly.
+- Current VERA SD media-change handling is manual. Use the resident
+  `media refresh` command after SD-card swaps; do not add automatic card-change
+  detection unless future hardware/backend support exposes a reliable signal or
+  cheap probe.
 - New destructive behavior should be conservative first. Prefer "new destination
   only", explicit failures, and non-recursive wildcard behavior before adding
   overwrite or recursive behavior.
-- Current path support is intentionally shallow. Do not silently assume deep path
-  traversal works until the shared FAT path layer is updated.
+- Current path support handles nested 8.3 traversal through the shared FAT path
+  layer. Keep new file commands on that shared resolver instead of adding
+  one-slash parsing in app-local write modules.
+- FAT filenames are 8.3 only for now. Do not add long filename support or create
+  LFN entries unless that is explicitly prioritized.
+- FAT timestamps are deferred until the system has a real clock or other
+  authoritative time source.
+- Do not add a runnable `FORMAT.COM` for the single boot drive. It would mostly
+  erase the SD card the system is executing from. Keep any future work as
+  lower-level media/FAT primitives until there is a safe second target or a
+  dedicated utility mode.
 - Error text should be consistent through `app_print_fat_error()` where possible.
+- A future file-handle API could make write-capable apps smaller by centralizing
+  open/read/write/close state and common FAT mutation code, but it would spend
+  scarce resident `SYSTEM.BIN` space. Treat handles as a measured design change,
+  not an automatic cleanup.
+- Read-only file handles are now resident ABI `0x0018`: up to four simultaneous
+  sequential read handles. Keep write handles separate until their resident size
+  cost is measured against the large FAT write apps.
 
 ## Duplication Guidance
 

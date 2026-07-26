@@ -12,6 +12,7 @@ void transient_main(void) {
     fat_status_t status;
     unsigned int bytes_read;
     unsigned int i;
+    unsigned char handle;
     unsigned char last_char = '\0';
 
     if (argc != 2) {
@@ -20,7 +21,7 @@ void transient_main(void) {
         return;
     }
 
-    status = app_file_open_read(argv[1]);
+    status = app_file_open_read(argv[1], &handle);
     if (status != FAT_OK) {
         app_print_fat_error("CAT", argv[1], status);
         app_exit(1);
@@ -28,9 +29,9 @@ void transient_main(void) {
     }
 
     do {
-        status = app_file_read(cat_buffer, sizeof(cat_buffer), &bytes_read);
+        status = app_file_read(handle, cat_buffer, sizeof(cat_buffer), &bytes_read);
         if (status != FAT_OK) {
-            app_file_close();
+            app_file_close(handle);
             app_print_fat_error("CAT", argv[1], status);
             app_exit(1);
             return;
@@ -42,7 +43,7 @@ void transient_main(void) {
         }
     } while (bytes_read != 0);
 
-    app_file_close();
+    app_file_close(handle);
     if (last_char != '\0' && last_char != '\n') {
         app_putc('\n');
     }

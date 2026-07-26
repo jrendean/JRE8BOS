@@ -36,6 +36,7 @@ typedef struct {
 
 static void command_cd(int argc, char* argv[]);
 static void command_console(int argc, char* argv[]);
+static void command_media(int argc, char* argv[]);
 static void command_status(int argc, char* argv[]);
 
 static void command_console_usage(void) {
@@ -45,6 +46,7 @@ static void command_console_usage(void) {
 static const command_entry_t command_table[] = {
     { "console", command_console },
     { "cd", command_cd },
+    { "media", command_media },
     { "status", command_status },
 };
 
@@ -179,7 +181,9 @@ static void transient_run_cached(const char* command_line) {
     trace_puts("Running cached $");
     trace_put_hex16(TRANSIENT_LOAD_ADDR);
     trace_putc('\n');
+    os_transient_cleanup();
     system_run_program(TRANSIENT_LOAD_ADDR);
+    os_transient_cleanup();
     shell_last_status = os_transient_return_code;
 }
 
@@ -274,7 +278,9 @@ static unsigned char try_transient_command(const char* command_line, const char*
     trace_puts("Running $");
     trace_put_hex16(TRANSIENT_LOAD_ADDR);
     trace_putc('\n');
+    os_transient_cleanup();
     system_run_program(TRANSIENT_LOAD_ADDR);
+    os_transient_cleanup();
     shell_last_status = os_transient_return_code;
     return 1;
 }
@@ -322,6 +328,39 @@ static void command_status(int argc, char* argv[]) {
     console_putc('$');
     console_put_hex8(shell_last_status);
     console_putc('\n');
+}
+
+static void command_media(int argc, char* argv[]) {
+    fat_status_t status;
+    transient_cache_t* cache = transient_cache;
+
+    if (argc != 2 || !shell_name_equals(argv[1], "refresh")) {
+        console_puts("media refresh\n");
+        shell_last_status = 1;
+        return;
+    }
+
+    fat_invalidate_media_info_cache();
+    cache->valid = 0;
+    (void)os_chdir("");
+    if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {
+        shell_print_fat_error("MEDIA", "backend", FAT_ERR_MEDIA);
+        shell_last_status = 1;
+        return;
+    }
+    if (block_device_init() != BD_OK) {
+        shell_print_fat_error("MEDIA", "block", FAT_ERR_MEDIA);
+        shell_last_status = 1;
+        return;
+    }
+    status = fat_init();
+    if (status != FAT_OK) {
+        shell_print_fat_error("MEDIA", "fat", status);
+        shell_last_status = 1;
+        return;
+    }
+
+    console_puts("ok\n");
 }
 
 static void shell_print_cwd(void) {

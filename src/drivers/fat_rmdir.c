@@ -96,28 +96,31 @@ static fat_status_t fat_rmdir_at_lba(unsigned int lba,
     return FAT_ERR_NOTFOUND;
 }
 
-static fat_status_t fat_rmdir_root(const char* dirname) {
+fat_status_t fat_rmdir_path(const char* path) {
+    unsigned char parent_is_root;
+    unsigned int parent_cluster;
+    char dirname[FAT_MAX_FILENAME];
     unsigned char raw_name[11];
-    unsigned int root_sectors;
+    unsigned int entry_lba;
+    unsigned int entry_offset;
+    fat_status_t status;
 
+    if (path == 0 || path[0] == '\0') {
+        return FAT_ERR_NOTFOUND;
+    }
     if (!fat_params.valid) {
         return FAT_ERR_FORMAT;
+    }
+    status = fat_resolve_parent(path, &parent_is_root, &parent_cluster, dirname, sizeof(dirname));
+    if (status != FAT_OK) {
+        return status;
     }
     if (!fat_format_8_3_name(dirname, raw_name)) {
         return FAT_ERR_NOTFOUND;
     }
-    root_sectors = (fat_params.root_entries * 32 + 511) / 512;
-    return fat_rmdir_at_lba(fat_params.root_sector, root_sectors, raw_name);
-}
-
-fat_status_t fat_rmdir_path(const char* path) {
-    const char* sep;
-    if (path == 0 || path[0] == '\0') {
-        return FAT_ERR_NOTFOUND;
+    status = fat_find_in_location(parent_is_root, parent_cluster, dirname, 0, &entry_lba, &entry_offset);
+    if (status != FAT_OK) {
+        return status;
     }
-    sep = fat_path_separator(path);
-    if (sep == 0) {
-        return fat_rmdir_root(path);
-    }
-    return FAT_ERR_NOTFOUND;
+    return fat_rmdir_at_lba(entry_lba, 1, raw_name);
 }

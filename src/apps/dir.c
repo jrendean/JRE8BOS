@@ -149,24 +149,30 @@ void transient_main(void) {
             return;
         }
     }
-    if (!app_path_split_dir_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
-        app_puts("DIR: bad path\n");
-        app_exit(1);
-        return;
-    }
-
-    status = app_dir_open(dirname);
-    if (status == FAT_ERR_NOTFOUND && arg[0] != '\0') {
-        const char* path = app_path_strip_current_drive(arg);
-        if (!app_has_wildcard(path)) {
-            if (path[0] != '\0' && app_strchr((char*)path, '/') == 0 && app_strchr((char*)path, '\\') == 0 &&
-                app_strlen(path) < sizeof(pattern)) {
-                app_strcopy(pattern, path, sizeof(pattern));
-                dirname[0] = '\0';
-                status = app_dir_open(dirname);
-                fallback_file_pattern = 1;
-            }
+    if (arg[0] != '\0' && !app_has_wildcard(arg)) {
+        if (!app_path_normalize(arg, dirname, sizeof(dirname))) {
+            app_puts("DIR: bad path\n");
+            app_exit(1);
+            return;
         }
+        app_strcopy(pattern, "*", sizeof(pattern));
+        status = app_dir_open(dirname);
+        if (status == FAT_ERR_NOTFOUND) {
+            if (!app_path_split_dir_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
+                app_puts("DIR: bad path\n");
+                app_exit(1);
+                return;
+            }
+            status = app_dir_open(dirname);
+            fallback_file_pattern = 1;
+        }
+    } else {
+        if (!app_path_split_dir_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
+            app_puts("DIR: bad path\n");
+            app_exit(1);
+            return;
+        }
+        status = app_dir_open(dirname);
     }
     if (status != FAT_OK) {
         app_print_fat_error("DIR", dirname, status);

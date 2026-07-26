@@ -11,11 +11,15 @@ unsigned char os_transient_return_code;
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
-static fat_dirent_t os_open_file;
-static unsigned int os_open_file_offset;
-static unsigned char os_open_file_valid;
+typedef struct {
+    fat_dirent_t entry;
+    unsigned int offset;
+    unsigned char valid;
+} os_file_handle_t;
+
+static os_file_handle_t os_file_handles[OS_MAX_FILE_HANDLES];
 static unsigned char os_dir_open_valid;
-static char os_current_dir[FAT_MAX_FILENAME];
+static char os_current_dir[OS_PATH_MAX];
 static char os_path_buffer[OS_PATH_MAX];
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
@@ -26,8 +30,9 @@ static char os_path_buffer[OS_PATH_MAX];
 static const os_memory_region_t os_memory_regions[] = {
     { "zp/runtime", 0x0000, 0x0019, OS_MEM_REGION_RESERVED },
     { "cpu stack", 0x0100, 0x01FF, OS_MEM_REGION_RESERVED },
-    { "reserved", 0x2000, 0x27FF, OS_MEM_REGION_RESERVED },
-    { "workspace", 0x2800, 0x2CFF, OS_MEM_REGION_WORKSPACE },
+    { "reserved", 0x2000, 0x25FF, OS_MEM_REGION_RESERVED },
+    { "workspace", 0x2600, 0x2BFF, OS_MEM_REGION_WORKSPACE },
+    { "guard", 0x2C00, 0x2CFF, OS_MEM_REGION_RESERVED },
     { "transient", 0x2D00, 0x7EFF, OS_MEM_REGION_TRANSIENT },
     { "guard", 0x7F00, 0x7FFF, OS_MEM_REGION_RESERVED },
     { "os vectors", 0x8000, 0x80FF, OS_MEM_REGION_OS },
@@ -37,8 +42,9 @@ static const os_memory_region_t os_memory_regions[] = {
 };
 #elif defined(_Z80)
 static const os_memory_region_t os_memory_regions[] = {
-    { "reserved", 0x2000, 0x27FF, OS_MEM_REGION_RESERVED },
-    { "workspace", 0x2800, 0x2CFF, OS_MEM_REGION_WORKSPACE },
+    { "reserved", 0x2000, 0x25FF, OS_MEM_REGION_RESERVED },
+    { "workspace", 0x2600, 0x2BFF, OS_MEM_REGION_WORKSPACE },
+    { "guard", 0x2C00, 0x2CFF, OS_MEM_REGION_RESERVED },
     { "transient", 0x2D00, 0x7FFF, OS_MEM_REGION_TRANSIENT },
     { "system", 0x8400, 0xF7FF, OS_MEM_REGION_SYSTEM },
     { "high state", 0xF800, 0xFCFF, OS_MEM_REGION_RESERVED },
@@ -77,88 +83,107 @@ static unsigned char os_path_has_separator(const char* path) {
     return 0;
 }
 
-static unsigned char os_copy_path(char* dst, unsigned int max_len, const char* src) {
-    unsigned int len = 0;
-
-    if (max_len == 0) {
-        return 0;
+static unsigned char os_path_append_segment(char* out,
+                                            unsigned int max_len,
+                                            unsigned int* len,
+                                            const char* start,
+                                            const char* end) {
+    if (start == end || (start[0] == '.' && start + 1 == end)) {
+        return 1;
+    }
+    if (start[0] == '.' && start[1] == '.' && start + 2 == end) {
+        while (*len > 0 && out[*len - 1] != '/') {
+            (*len)--;
+        }
+        if (*len > 0 && out[*len - 1] == '/') {
+            (*len)--;
+        }
+        out[*len] = '\0';
+        return 1;
     }
 
-    while (src[len] != '\0') {
-        if (len >= max_len - 1) {
-            dst[0] = '\0';
+    if (*len > 0) {
+        if (*len >= max_len - 1) {
+            out[0] = '\0';
             return 0;
         }
-        dst[len] = src[len];
-        len++;
+        out[(*len)++] = '/';
     }
 
-    dst[len] = '\0';
+    while (start < end) {
+        if (*len >= max_len - 1) {
+            out[0] = '\0';
+            return 0;
+        }
+        out[(*len)++] = sys_ascii_upper_char(*start++);
+    }
+    out[*len] = '\0';
     return 1;
 }
 
-static unsigned char os_join_path(char* dst, unsigned int max_len, const char* dir, const char* file) {
+static unsigned char os_path_normalize_append(char* out,
+                                              unsigned int max_len,
+                                              unsigned int* len,
+                                              const char* path) {
+    const char* segment_start;
+
+    while (*path != '\0') {
+        while (*path == '/' || *path == '\\') {
+            path++;
+        }
+        if (*path == '\0') {
+            break;
+        }
+        segment_start = path;
+        while (*path != '\0' && *path != '/' && *path != '\\') {
+            path++;
+        }
+        if (!os_path_append_segment(out, max_len, len, segment_start, path)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static unsigned char os_path_normalize(char* out,
+                                       unsigned int max_len,
+                                       const char* base,
+                                       const char* path) {
     unsigned int len = 0;
 
     if (max_len == 0) {
         return 0;
     }
-
-    while (dir[len] != '\0') {
-        if (len >= max_len - 1) {
-            dst[0] = '\0';
-            return 0;
-        }
-        dst[len] = dir[len];
-        len++;
+    out[0] = '\0';
+    if (base != 0 && base[0] != '\0' && !os_path_normalize_append(out, max_len, &len, base)) {
+        return 0;
     }
-
-    if (len > 0) {
-        if (len >= max_len - 1) {
-            dst[0] = '\0';
-            return 0;
-        }
-        dst[len++] = '/';
+    if (path != 0 && path[0] != '\0' && !os_path_normalize_append(out, max_len, &len, path)) {
+        return 0;
     }
-
-    while (*file != '\0') {
-        if (len >= max_len - 1) {
-            dst[0] = '\0';
-            return 0;
-        }
-        dst[len++] = *file++;
-    }
-
-    dst[len] = '\0';
+    out[len] = '\0';
     return 1;
 }
 
 static unsigned char os_resolve_path(const char* path, char* resolved, unsigned int max_len, unsigned char use_current_dir) {
+    const char* base = "";
+
     if (path == 0 || !os_uses_supported_drive(path)) {
         return 0;
     }
 
     path = os_strip_current_drive(path);
     if (path[0] == '/' || path[0] == '\\') {
-        path++;
+        while (path[0] == '/' || path[0] == '\\') {
+            path++;
+        }
         use_current_dir = 0;
     }
 
-    if (path[0] == '\0' || (path[0] == '.' && path[1] == '\0')) {
-        if (use_current_dir) {
-            return os_copy_path(resolved, max_len, os_current_dir);
-        }
-        return os_copy_path(resolved, max_len, "");
+    if (use_current_dir && os_current_dir[0] != '\0') {
+        base = os_current_dir;
     }
-    if (path[0] == '.' && path[1] == '.' && path[2] == '\0') {
-        return os_copy_path(resolved, max_len, "");
-    }
-
-    if (use_current_dir && os_current_dir[0] != '\0' && !os_path_has_separator(path)) {
-        return os_join_path(resolved, max_len, os_current_dir, path);
-    }
-
-    return os_copy_path(resolved, max_len, path);
+    return os_path_normalize(resolved, max_len, base, path);
 }
 
 static fat_status_t os_fat_get_volume_label(char* label, unsigned int max_len) {
@@ -169,55 +194,92 @@ static fat_status_t os_fat_get_media_info(fat_media_info_t* info) {
     return fat_get_media_info(info);
 }
 
-static fat_status_t os_file_open_read(const char* filename) {
-    fat_status_t status;
+static void os_fat_invalidate_media_cache(void) {
+    fat_invalidate_media_info_cache();
+}
 
-    os_open_file_valid = 0;
-    os_open_file_offset = 0;
+static unsigned char os_file_handle_is_valid(unsigned char handle) {
+    return (unsigned char)(handle < OS_MAX_FILE_HANDLES && os_file_handles[handle].valid);
+}
+
+static void os_file_close(unsigned char handle) {
+    if (handle < OS_MAX_FILE_HANDLES) {
+        os_file_handles[handle].valid = 0;
+        os_file_handles[handle].offset = 0;
+    }
+}
+
+static void os_file_close_all(void) {
+    unsigned char i;
+
+    for (i = 0; i < OS_MAX_FILE_HANDLES; i++) {
+        os_file_close(i);
+    }
+}
+
+static fat_status_t os_file_open_read(const char* filename, unsigned char* handle) {
+    fat_status_t status;
+    unsigned char i;
+
+    if (handle != 0) {
+        *handle = OS_INVALID_HANDLE;
+    }
+    if (handle == 0) {
+        return FAT_ERR_FORMAT;
+    }
+
     if (!os_resolve_path(filename, os_path_buffer, sizeof(os_path_buffer), 1)) {
         return FAT_ERR_NOTFOUND;
     }
-    status = fat_find_path(os_path_buffer, &os_open_file);
+    for (i = 0; i < OS_MAX_FILE_HANDLES; i++) {
+        if (!os_file_handles[i].valid) {
+            break;
+        }
+    }
+    if (i >= OS_MAX_FILE_HANDLES) {
+        return FAT_ERR_DENIED;
+    }
+
+    status = fat_find_path(os_path_buffer, &os_file_handles[i].entry);
     if (status != FAT_OK) {
         return status;
     }
-    if (os_open_file.is_dir) {
-        os_open_file.is_valid = 0;
+    if (os_file_handles[i].entry.is_dir) {
+        os_file_handles[i].entry.is_valid = 0;
         return FAT_ERR_NOTFOUND;
     }
 
-    os_open_file_valid = 1;
+    os_file_handles[i].offset = 0;
+    os_file_handles[i].valid = 1;
+    *handle = i;
     return FAT_OK;
 }
 
-static fat_status_t os_file_read(unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
+static fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
     fat_status_t status;
+    os_file_handle_t* file;
     unsigned int max_read;
 
     if (bytes_read != 0) {
         *bytes_read = 0;
     }
-    if (!os_open_file_valid || bytes_read == 0) {
+    if (!os_file_handle_is_valid(handle) || bytes_read == 0) {
         return FAT_ERR_FORMAT;
     }
-    if (os_open_file_offset == 0xFFFFU) {
+    file = &os_file_handles[handle];
+    if (file->offset == 0xFFFFU) {
         return FAT_OK;
     }
-    max_read = (unsigned int)(0xFFFFU - os_open_file_offset);
+    max_read = (unsigned int)(0xFFFFU - file->offset);
     if (max_bytes > max_read) {
         max_bytes = max_read;
     }
 
-    status = fat_read_file_bytes(&os_open_file, os_open_file_offset, buffer, max_bytes, bytes_read);
+    status = fat_read_file_bytes(&file->entry, file->offset, buffer, max_bytes, bytes_read);
     if (status == FAT_OK) {
-        os_open_file_offset += *bytes_read;
+        file->offset += *bytes_read;
     }
     return status;
-}
-
-static void os_file_close(void) {
-    os_open_file_valid = 0;
-    os_open_file_offset = 0;
 }
 
 static void os_fill_file_info(os_file_info_t* info, const fat_dirent_t* entry) {
@@ -232,9 +294,6 @@ static fat_status_t os_dir_open(const char* dirname) {
 
     os_dir_open_valid = 0;
     if (!os_resolve_path(dirname == 0 ? "" : dirname, os_path_buffer, sizeof(os_path_buffer), 1)) {
-        return FAT_ERR_NOTFOUND;
-    }
-    if (os_path_has_separator(os_path_buffer)) {
         return FAT_ERR_NOTFOUND;
     }
 
@@ -271,6 +330,11 @@ static void os_dir_close(void) {
     os_dir_open_valid = 0;
 }
 
+void os_transient_cleanup(void) {
+    os_file_close_all();
+    os_dir_close();
+}
+
 fat_status_t os_find_path(const char* path, fat_dirent_t* entry) {
     if (entry == 0 || !os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
         return FAT_ERR_NOTFOUND;
@@ -286,15 +350,12 @@ fat_status_t os_chdir(const char* path) {
     if (path != 0 && path[0] == '.' && path[1] == '\0') {
         return FAT_OK;
     }
-    if (!os_resolve_path(path == 0 ? "" : path, os_path_buffer, sizeof(os_path_buffer), 0)) {
+    if (!os_resolve_path(path == 0 ? "" : path, os_path_buffer, sizeof(os_path_buffer), 1)) {
         return FAT_ERR_NOTFOUND;
     }
     if (os_path_buffer[0] == '\0') {
         os_current_dir[0] = '\0';
         return FAT_OK;
-    }
-    if (os_path_has_separator(os_path_buffer)) {
-        return FAT_ERR_NOTFOUND;
     }
 
     status = fat_find_path(os_path_buffer, &entry);
@@ -305,7 +366,7 @@ fat_status_t os_chdir(const char* path) {
         return FAT_ERR_NOTFOUND;
     }
 
-    sys_strcopy(os_current_dir, entry.filename, sizeof(os_current_dir));
+    sys_strcopy(os_current_dir, os_path_buffer, sizeof(os_current_dir));
     return FAT_OK;
 }
 
@@ -314,7 +375,18 @@ void os_getcwd(char* buffer, unsigned int max_len) {
         return;
     }
 
-    sys_strcopy(buffer, os_current_dir, max_len);
+    {
+        unsigned int i = 0;
+        while (os_current_dir[i] != '\0') {
+            if (i >= max_len - 1) {
+                buffer[0] = '\0';
+                return;
+            }
+            buffer[i] = (os_current_dir[i] == '/') ? '\\' : os_current_dir[i];
+            i++;
+        }
+        buffer[i] = '\0';
+    }
 }
 
 static int os_get_args(char* buffer, char* argv[], int max_args) {
@@ -405,9 +477,9 @@ void os_init(void) {
     os->mem_get_info = os_mem_get_info;
     os->mem_get_region = os_mem_get_region;
     os->fat_get_media_info = os_fat_get_media_info;
+    os->fat_invalidate_media_cache = os_fat_invalidate_media_cache;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';
-    os_file_close();
-    os_dir_close();
+    os_transient_cleanup();
 }

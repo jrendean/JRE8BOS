@@ -45,6 +45,7 @@
 #define app_mem_get_region os->mem_get_region
 #define app_fat_get_volume_label os->fat_get_volume_label
 #define app_fat_get_media_info os->fat_get_media_info
+#define app_fat_invalidate_media_cache os->fat_invalidate_media_cache
 #define app_vera_clear os->vera_clear
 #define app_vera_putc os->vera_putc
 #define app_vera_goto os->vera_goto

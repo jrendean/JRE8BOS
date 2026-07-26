@@ -28,5 +28,9 @@ fat_status_t app_fat_rename_file(const char* old_path, const char* new_filename)
     if (!app_path_resolve(old_path, app_path_buffer, sizeof(app_path_buffer), 1)) {
         return FAT_ERR_NOTFOUND;
     }
-    return fat_rename_path(app_path_buffer, app_new_name_buffer);
+    status = fat_rename_path(app_path_buffer, app_new_name_buffer);
+    if (status == FAT_OK) {
+        app_fat_invalidate_media_cache();
+    }
+    return status;
 }

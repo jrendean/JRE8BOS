@@ -12,73 +12,6 @@ void fat_write_u32_le(unsigned char* buf, unsigned long value) {
     buf[3] = (unsigned char)(value >> 24);
 }
 
-static unsigned char fat_is_valid_name_char(char c) {
-    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-        return 1;
-    }
-    switch (c) {
-        case '$': case '%': case '\'': case '-': case '_': case '@': case '~': case '`':
-        case '!': case '(': case ')': case '{': case '}': case '^': case '#': case '&':
-            return 1;
-    }
-    return 0;
-}
-
-unsigned char fat_format_8_3_name(const char* filename, unsigned char* out) {
-    unsigned int i;
-    unsigned int name_len = 0;
-    unsigned int ext_len = 0;
-    unsigned char in_ext = 0;
-    char c;
-
-    for (i = 0; i < 11; i++) {
-        out[i] = ' ';
-    }
-    if (filename == 0 || filename[0] == '\0' || filename[0] == '.') {
-        return 0;
-    }
-
-    while (*filename != '\0') {
-        c = *filename++;
-        if (c == '/' || c == '\\' || c == ':') {
-            return 0;
-        }
-        if (c == '.') {
-            if (in_ext || name_len == 0) {
-                return 0;
-            }
-            in_ext = 1;
-            continue;
-        }
-        if (!fat_is_valid_name_char(c)) {
-            return 0;
-        }
-        c = fat_upper_char(c);
-        if (!in_ext) {
-            if (name_len >= 8) {
-                return 0;
-            }
-            out[name_len++] = (unsigned char)c;
-        } else {
-            if (ext_len >= 3) {
-                return 0;
-            }
-            out[8 + ext_len++] = (unsigned char)c;
-        }
-    }
-    return (unsigned char)(name_len != 0);
-}
-
-unsigned char fat_raw_name_equals(const unsigned char* entry, const unsigned char* raw_name) {
-    unsigned int i;
-    for (i = 0; i < 11; i++) {
-        if (entry[i] != raw_name[i]) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 void fat_fill_raw_entry(unsigned char* dir_entry_ptr,
                         const unsigned char* raw_name,
                         unsigned char attributes,
@@ -165,4 +98,127 @@ fat_status_t fat_free_cluster_chain(unsigned int cluster) {
         cluster = next_cluster;
     }
     return FAT_OK;
+}
+
+static fat_status_t fat_zero_directory_cluster(unsigned int cluster) {
+    unsigned int cluster_sector;
+    unsigned int sector_idx;
+    unsigned int i;
+
+    cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
+    for (sector_idx = 0; sector_idx < fat_params.sectors_per_cluster; sector_idx++) {
+        for (i = 0; i < 512U; i++) {
+            fat_buffer[i] = 0;
+        }
+        fat_work_status = block_device_write(cluster_sector + sector_idx, fat_buffer);
+        if (fat_work_status != BD_OK) {
+            return fat_status_from_block_status(fat_work_status);
+        }
+    }
+    return FAT_OK;
+}
+
+static fat_status_t fat_add_entry_at_lba(unsigned int lba,
+                                         unsigned int sector_count,
+                                         const unsigned char* raw_name,
+                                         unsigned char attributes,
+                                         unsigned int start_cluster,
+                                         unsigned long file_size) {
+    unsigned int dir_sector;
+    unsigned int entry_idx;
+    unsigned char* dir_entry_ptr;
+
+    for (dir_sector = 0; dir_sector < sector_count; dir_sector++) {
+        fat_work_status = block_device_read(lba + dir_sector, fat_buffer);
+        if (fat_work_status != BD_OK) {
+            return fat_status_from_block_status(fat_work_status);
+        }
+        for (entry_idx = 0; entry_idx < 512U / 32U; entry_idx++) {
+            dir_entry_ptr = &fat_buffer[entry_idx * 32U];
+            if (dir_entry_ptr[0] != 0x00 && !is_deleted(dir_entry_ptr[0])) {
+                continue;
+            }
+            fat_fill_raw_entry(dir_entry_ptr, raw_name, attributes, start_cluster, file_size);
+            fat_work_status = block_device_write(lba + dir_sector, fat_buffer);
+            if (fat_work_status != BD_OK) {
+                return fat_status_from_block_status(fat_work_status);
+            }
+            return FAT_OK;
+        }
+    }
+    return FAT_ERR_FORMAT;
+}
+
+fat_status_t fat_add_entry_to_location(unsigned char is_root,
+                                       unsigned int dir_cluster,
+                                       const unsigned char* raw_name,
+                                       unsigned char attributes,
+                                       unsigned int start_cluster,
+                                       unsigned long file_size) {
+    fat_status_t status;
+    unsigned int root_sectors;
+    unsigned int cluster;
+    unsigned int prev_cluster = 0;
+    unsigned int cluster_sector;
+    unsigned int sector_idx;
+    unsigned int new_cluster;
+
+    if (!fat_params.valid || raw_name == 0) {
+        return FAT_ERR_FORMAT;
+    }
+
+    if (is_root) {
+        root_sectors = (fat_params.root_entries * 32U + 511U) / 512U;
+        return fat_add_entry_at_lba(fat_params.root_sector,
+                                    root_sectors,
+                                    raw_name,
+                                    attributes,
+                                    start_cluster,
+                                    file_size);
+    }
+
+    cluster = dir_cluster;
+    while (!fat_cluster_is_eof(cluster)) {
+        cluster_sector = fat_params.data_sector + ((cluster - 2U) * fat_params.sectors_per_cluster);
+        for (sector_idx = 0; sector_idx < fat_params.sectors_per_cluster; sector_idx++) {
+            status = fat_add_entry_at_lba(cluster_sector + sector_idx,
+                                          1,
+                                          raw_name,
+                                          attributes,
+                                          start_cluster,
+                                          file_size);
+            if (status != FAT_ERR_FORMAT) {
+                return status;
+            }
+        }
+        prev_cluster = cluster;
+        status = fat_next_cluster(cluster, &cluster);
+        if (status != FAT_OK) {
+            return status;
+        }
+    }
+
+    if (prev_cluster < 2) {
+        return FAT_ERR_FORMAT;
+    }
+    status = fat_find_free_cluster(&new_cluster);
+    if (status != FAT_OK) {
+        return status;
+    }
+    status = fat_set_cluster_value(new_cluster, 0xFFFF);
+    if (status != FAT_OK) {
+        return status;
+    }
+    status = fat_zero_directory_cluster(new_cluster);
+    if (status != FAT_OK) {
+        fat_set_cluster_value(new_cluster, 0);
+        return status;
+    }
+    status = fat_set_cluster_value(prev_cluster, new_cluster);
+    if (status != FAT_OK) {
+        fat_set_cluster_value(new_cluster, 0);
+        return status;
+    }
+    cluster_sector = fat_params.data_sector + ((new_cluster - 2U) * fat_params.sectors_per_cluster);
+    return fat_add_entry_at_lba(cluster_sector, 1, raw_name, attributes, start_cluster, file_size);
 }

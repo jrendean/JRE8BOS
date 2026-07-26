@@ -135,8 +135,9 @@ Resident system linker/runtime layout:
 | --- | --- | --- |
 | `$0000` | `$0019` | cc65 zero-page runtime variables |
 | `$0100` | `$01FF` | 6502 hardware stack |
-| `$2000` | `$27FF` | low reserved workspace and future memory-management metadata |
-| `$2800` | `$2CFF` | resident BSS/workspace currently used |
+| `$2000` | `$25FF` | low reserved workspace and future memory-management metadata |
+| `$2600` | `$2BFF` | resident BSS/workspace currently used |
+| `$2C00` | `$2CFF` | guard page between resident workspace and transient apps |
 | `$2D00` | `$7EFF` | transient `.COM` app load region |
 | `$7F00` | `$7FFF` | resident system C stack and guard page below OS vectors |
 | `$8000` | `$8077` | OS vector table |
@@ -160,7 +161,8 @@ $8078 | OS call gate         |
 $8000 | OS vectors           |
 $7F00 | C stack / guard      |
 $2D00 | transient apps       |
-$2800 | resident BSS/work    |
+$2C00 | low guard page       |
+$2600 | resident BSS/work    |
 $2000 | reserved workspace   |
 $0100 | 6502 CPU stack       |
 $0000 | zero page            |
@@ -169,9 +171,9 @@ $0000 | zero page            |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 20173 bytes
-- loaded range: `$8100-$CFCC`
-- free space before I/O page: 11827 bytes
+- `SYSTEM.BIN`: 23695 bytes
+- loaded range: `$8100-$DD8E`
+- free space before I/O page: 8305 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -304,8 +306,9 @@ Resident system linker/runtime layout:
 
 | Start | End | Use |
 | --- | --- | --- |
-| `$2000` | `$27FF` | low reserved workspace and future memory-management metadata |
-| `$2800` | `$2CFF` | resident BSS/workspace currently used |
+| `$2000` | `$25FF` | low reserved workspace and future memory-management metadata |
+| `$2600` | `$2BFF` | resident BSS/workspace currently used |
+| `$2C00` | `$2CFF` | guard page between resident workspace and transient apps |
 | `$2D00` | `$77FF` | transient `.COM` app load region |
 | `$7800` | `$7FFF` | transient app BSS region |
 | `$8000` | `$83FF` | resident system stack lane |
@@ -332,7 +335,8 @@ $8400 | SYSTEM.BIN loaded    |
 $8000 | system stack lane    |
 $7800 | transient app BSS    |
 $2D00 | transient apps       |
-$2800 | resident BSS/work    |
+$2C00 | low guard page       |
+$2600 | resident BSS/work    |
 $2000 | reserved workspace   |
       | RAM                  |
 $0000 | RAM                  |
@@ -341,10 +345,10 @@ $0000 | RAM                  |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 17204 bytes
-- loaded range: `$8400-$C733`
-- free space before high runtime/state reserve: 12492 bytes
-- sector-rounded free space before high runtime/state reserve: 12288 bytes
+- `SYSTEM.BIN`: 20523 bytes
+- loaded range: `$8400-$D42A`
+- free space before high runtime/state reserve: 9173 bytes
+- sector-rounded free space before high runtime/state reserve: 8704 bytes
 - current resident tail buffered over old stage-zero memory during boot: 0 bytes
 
 Z80 stage zero disables ROM with an I/O write, then uses RAM for the full 64 KiB
@@ -367,8 +371,8 @@ Z80 apps are fixed-address `.COM` images:
 - The 6502 resident high system area is intentionally tight right now but no
   longer competes with ROM or transient apps.
 - The current 6502 resident file window is `$8100-$FDFF`, ending before the I/O
-  page. Resident BSS/workspace now lives at `$2800-$2CFF`, leaving `$2D00-$7EFF`
-  as the transient app window.
+  page. Resident BSS/workspace now lives at `$2600-$2BFF`, with `$2C00-$2CFF`
+  as a guard before the `$2D00-$7EFF` transient app window.
 - The 6502 stage-zero image is intentionally separate from `SYSTEM.BIN`, so
   resident growth is constrained by the real `$8100-$F8FF` system window rather
   than a temporary low-RAM load window.

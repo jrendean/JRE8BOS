@@ -1,3 +1,4 @@
+#include "app_common.h"
 #include "app_fat_write.h"
 #include "block_device.h"
 
@@ -15,5 +16,9 @@ fat_status_t app_fat_set_volume_label(const char* label) {
         return status;
     }
 
-    return fat_set_volume_label(label);
+    status = fat_set_volume_label(label);
+    if (status == FAT_OK) {
+        app_fat_invalidate_media_cache();
+    }
+    return status;
 }

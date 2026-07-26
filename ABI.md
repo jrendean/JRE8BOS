@@ -13,7 +13,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `MEM.COM`
+  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, `MEM.COM`
 
 ## Build Roles
 
@@ -101,7 +101,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x0016`
+- ABI version: `0x0018`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -148,9 +148,10 @@ The OS vector order is part of the ABI:
 36. `mem_get_info`
 37. `mem_get_region`
 38. `fat_get_media_info`
+39. `fat_invalidate_media_cache`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
-part of OS ABI `0x0016`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
+part of OS ABI `0x0018`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
 `HEXDUMP.COM`, and `BANK.COM` link the narrow helpers they need locally.
 Low-level FAT lookup/read vectors and FAT write vectors are also not exposed to
 apps. Apps use the higher-level file, directory, metadata, and current-directory
@@ -162,6 +163,13 @@ need to display 32-bit values keep that formatting code local.
 ABI `0x0016` exposes the resident path resolver and path-separator test so
 read and write apps share current-directory and `A:` drive handling without
 duplicating resolver code in every FAT write command.
+ABI `0x0017` adds a resident FAT/media metadata cache invalidation hook. Write
+apps still carry their own FAT mutation code, but they notify `SYSTEM.BIN` after
+successful changes so cached `DIR.COM /v` free-space data is recomputed when
+needed.
+ABI `0x0018` changes the resident sequential-read API from one implicit open
+file to up to four explicit read-only handles. `file_open_read` writes a handle,
+`file_read` takes that handle, and `file_close` closes that handle.
 
 The resident system installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -208,20 +216,22 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
 - LCD, LED, raw block diagnostics, register dumps, and hex dump formatting are app-local. This keeps narrow troubleshooting hardware support out of the resident system image.
 - Simple sequential file reads use the `file_open_read`, `file_read`, and
   `file_close` OS vectors. `file_open_read` accepts the same single-drive `A:`
-  prefix as the shell and supports root files plus one-level paths such as
-  `DIR1/1.TXT`. This is currently a single-open-file API, not a DOS-like handle
-  table.
+  prefix as the shell and supports nested 8.3 paths. The resident system
+  currently supports up to four simultaneous read-only handles.
 - File metadata and directory enumeration use `dir_open`, `dir_read`, and
-  `dir_close`. Directory enumeration supports the root directory
-  and one-level 8.3 FAT subdirectories on the current single `A:` drive.
+  `dir_close`. Directory enumeration supports the root directory and nested 8.3
+  FAT subdirectories on the current single `A:` drive.
+- FAT filename support is intentionally 8.3 only for now. Long filename entries
+  are not created, and user commands should continue to operate on displayed 8.3
+  names until LFN support is explicitly designed.
 - The current directory is owned by the resident system and exposed to apps
   through `getcwd`. The resident shell owns `cd`. Relative app file opens use the
   current directory; explicit root paths can use a leading `/` or `\`.
 - `path_resolve` is the shared resident helper for resolving app paths against
   the current directory. It accepts the current single `A:` drive, leading `/` or
-  `\` for root-relative paths, `.`, `..`, and one-level current-directory
-  resolution. `path_has_separator` lets apps distinguish leaf-name arguments from
-  directory paths without carrying their own slash scanner.
+  `\` for root-relative paths, `.`, `..`, and nested 8.3 paths.
+  `path_has_separator` lets apps distinguish leaf-name arguments from directory
+  paths without carrying their own slash scanner.
 - User numeric arguments use a shared parser: bare numbers are decimal, and a
   leading `$` marks hexadecimal. For example, `10` is decimal ten and `$10` is
   hexadecimal sixteen. Intel HEX record parsing remains raw fixed-width
@@ -238,12 +248,12 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   This keeps create/delete/rename/copy policy out of `SYSTEM.BIN` until a true
   resident write API is worth the space.
 - `TOUCH.COM` creates zero-byte 8.3 files in the current directory, root
-  directory, or a one-level 8.3 subdirectory path through app-local FAT write
+  directory, or a nested 8.3 path through app-local FAT write
   code with resident path resolution, and refuses duplicate names.
 - `DEL.COM` deletes normal files with or without allocated clusters, frees the
   FAT cluster chain, supports `*` and `?` wildcard deletion for matching files,
   and refuses directories plus read-only/hidden/system files.
-- `REN.COM` renames an existing entry inside the same root/current/one-level
+- `REN.COM` renames an existing entry inside the same root/current/nested
   directory and refuses duplicate target names plus read-only/hidden/system/volume
   entries.
 - `ECHO.COM <text> > <file>` writes the supplied text plus newline to a new or
@@ -260,17 +270,24 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   normal files into an existing destination directory using the original
   filenames. By default it refuses existing destinations; `/y` replaces normal
   destination files. It does not move directories.
-- `MKDIR.COM` and `RMDIR.COM` create and remove empty 8.3 directories in the root
-  directory. From a subdirectory, use a leading slash such as `MKDIR /NEWDIR` for
-  a root-relative directory. Current-directory and nested path traversal for
-  `MKDIR SUB`, `MKDIR DIR1/SUB`, and `RMDIR DIR1/SUB` is not implemented yet.
+- `MKDIR.COM` and `RMDIR.COM` create and remove one directory per command under
+  an existing root/current/nested 8.3 parent. Subdirectories can grow by linking
+  another cluster when they run out of entry slots; the FAT16 root directory
+  remains fixed-size.
 - Memory-map reporting is exposed through `mem_get_info` and `mem_get_region`.
   This is read-only fixed-memory reporting today and is the placeholder for later
   banked-memory reporting and allocation services.
 - Disk/media reporting is exposed through `fat_get_media_info`. It reports the
   current FAT media geometry and free-cluster count for the single `A:` drive.
   `DIR.COM /v` uses this to show FAT type, SD card addressing mode, cluster
-  size, total bytes, free bytes, and used bytes after listings.
+  size, total bytes, free bytes, and used bytes after listings. The first
+  metadata query after boot, `media refresh`, or a successful write scans the FAT
+  to count free clusters; later metadata queries reuse the resident cache.
+- The current VERA SD backend has no reliable card-change signal, so SD-card
+  swaps are handled manually with the resident `media refresh` command.
+- Write-capable apps call `fat_invalidate_media_cache` after successful
+  filesystem mutations. This keeps the resident free-space cache conservative
+  without moving write policy into `SYSTEM.BIN`.
 - `LABEL.COM [name]` prints the current `A:` volume label with no argument. With
   a name argument, it writes the FAT volume label through app-local FAT write
   code. Labels are currently 1-11 FAT label characters with no spaces, dots, path
@@ -434,6 +451,7 @@ The resident system currently provides these built-in commands:
 
 - `console out s|v|b`
 - `cd [dir]`
+- `media refresh`
 - `status`
 
 External `.COM` commands currently built by the makefile:
@@ -460,6 +478,7 @@ External `.COM` commands currently built by the makefile:
 - `RMDIR.COM`
 - `COPY.COM`
 - `MOVE.COM`
+- `ATTRIB.COM`
 - `MEM.COM`
 
 The current file-oriented apps are:
@@ -475,8 +494,9 @@ The current file-oriented apps are:
   size. `DIR.COM` supports `*` and `?` wildcards, including forms such
   as `*.COM` and `DIR1/*.TXT`. With `/v`, it also prints the current `A:`
   label if present, FAT type, SD addressing mode, cluster size, total bytes,
-  free bytes, and used bytes. The free-space scan can be slow, so plain `DIR`
-  omits that metadata footer.
+  free bytes, and used bytes. The first `/v` after boot, `media refresh`, or a
+  successful write can be slow because it scans the FAT; repeated `/v` calls use
+  cached resident metadata. Plain `DIR` omits that metadata footer.
 - The shell aliases `LS` to `DIR.COM` and `TYPE` to `CAT.COM` before attempting
   same-name transient lookup, so stale `LS.COM` or `TYPE.COM` files on media do
   not override the compatibility aliases.
@@ -489,7 +509,7 @@ The current file-oriented apps are:
 - `DEL.COM <file|pattern>` deletes normal 8.3 files and frees their FAT cluster
   chains. Wildcard forms such as `DEL *.TMP` are supported for files; directories
   are skipped/refused.
-- `REN.COM <old> <new>` renames a root/current/one-level 8.3 entry in place.
+- `REN.COM <old> <new>` renames a root/current/nested 8.3 entry in place.
   The new name may be a bare filename or the same directory path plus a new
   filename, such as `REN DIR1/OLD.TXT DIR1/NEW.TXT`.
 - `ECHO.COM <text>` prints text. `ECHO.COM <text> > <file>` creates or replaces
@@ -497,8 +517,8 @@ The current file-oriented apps are:
   <file>` appends the text plus a trailing newline, creating the file if needed.
   Redirection markers may be separate or attached to the output name, for example
   `ECHO HELLO > NOTE.TXT`, `ECHO HELLO >NOTE.TXT`, or `ECHO AGAIN >>NOTE.TXT`.
-- `MKDIR.COM <dir>` creates an empty 8.3 directory in the root directory.
-- `RMDIR.COM <dir>` removes an empty 8.3 directory from the root directory.
+- `MKDIR.COM <dir>` creates an empty 8.3 directory under an existing parent.
+- `RMDIR.COM <dir>` removes an empty 8.3 directory under an existing parent.
 - `COPY.COM [/y] <src> <dst> [/y]` streams a normal file to a destination file.
   `COPY.COM [/y] <pattern> <dir> [/y]` copies matching normal files into an
   existing destination directory using the original filenames. It refuses
@@ -509,6 +529,8 @@ The current file-oriented apps are:
   [/y]` moves matching normal files into an existing destination directory using
   the original filenames. It refuses existing destinations unless `/y` is
   supplied, and refuses directories, protected files, and non-`A:` drives.
+- `ATTRIB.COM [+r|-r] [+h|-h] [+s|-s] [+a|-a] <file>` displays or changes FAT
+  read-only, hidden, system, and archive attributes.
 - `MEM.COM [map]` reports visible RAM, ROM-reclaim state, banked-memory status,
   and the current fixed memory regions exposed by the OS memory API.
 
@@ -518,11 +540,11 @@ management design. Destructive operations refuse to run until a platform
 bank-select backend is enabled.
 
 `TOUCH.COM` is currently a write-path probe. It creates a zero-byte 8.3 file
-in the current directory, root directory, or a one-level 8.3 subdirectory path,
+in the current directory, root directory, or a nested 8.3 path,
 and refuses duplicate names. It does not yet allocate file data clusters.
 
 `DEL.COM` deletes 8.3 files in the current directory, root directory, or a
-one-level 8.3 subdirectory path. It supports `*` and `?` wildcard deletion for
+nested 8.3 path. It supports `*` and `?` wildcard deletion for
 files, while refusing directories and read-only/hidden/system files.
 
 `REN.COM` renames entries in place without moving data clusters. The new name must
@@ -536,11 +558,23 @@ and shell-level redirection outside `ECHO.COM` is not implemented yet.
 Duplicate create/rename targets report `exists` instead of the lower-level
 `format` status. Attempts to remove non-empty directories report `notempty`.
 
+`media refresh` reinitializes the VERA SD block backend, reparses FAT, invalidates
+cached media metadata, clears the transient command cache, and resets the current
+directory to `A:\`. Use it after swapping SD cards without rebooting.
+
 ## Current Limitations
 
 - Pointers and addresses are currently treated as 16-bit values throughout the boot services/OS/app ABI.
 - Transient `.COM` apps use fixed load addresses.
 - There is no relocation format or executable header yet.
+- FAT user filenames are limited to 8.3 names. Long filename support is out of
+  scope for the current filesystem layer.
+- FAT timestamps are deferred until the system has a real clock or another
+  authoritative time source. Current write commands should not invent meaningful
+  file times.
+- VERA SD media changes are detected manually through `media refresh`; automatic
+  card-change detection is deferred unless future hardware or a backend exposes a
+  reliable signal or cheap probe.
 - The BDOS call gate exposes only a small subset of OS services; richer app services are intentionally routed through `app_common.h` to the RAM OS vector table.
 - No banked memory ABI exists yet.
 - The additional SRAM beyond the CPU-visible 64 KiB is not yet managed by the OS.

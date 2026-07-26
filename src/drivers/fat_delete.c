@@ -53,85 +53,32 @@ static fat_status_t fat_delete_file_zero_at_lba(unsigned int lba,
     return FAT_ERR_NOTFOUND;
 }
 
-static fat_status_t fat_delete_file_zero_root(const char* filename) {
-    unsigned char raw_name[11];
-    unsigned int root_sectors;
-
-    if (!fat_params.valid) {
-        return FAT_ERR_FORMAT;
-    }
-    if (!fat_format_8_3_name(filename, raw_name)) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    root_sectors = (fat_params.root_entries * 32 + 511) / 512;
-    return fat_delete_file_zero_at_lba(fat_params.root_sector, root_sectors, raw_name);
-}
-
-static fat_status_t fat_delete_file_zero_in_dir(const char* dirname, const char* filename) {
-    fat_dirent_t dir_entry;
-    fat_status_t status;
-    unsigned char raw_name[11];
-    unsigned int cluster;
-    unsigned int cluster_sector;
-    unsigned int sector_idx;
-
-    if (!fat_params.valid) {
-        return FAT_ERR_FORMAT;
-    }
-    if (!fat_format_8_3_name(filename, raw_name)) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    status = fat_find_file(dirname, &dir_entry);
-    if (status != FAT_OK) {
-        return status;
-    }
-    if (!dir_entry.is_dir || dir_entry.start_cluster < 2) {
-        return FAT_ERR_NOTFOUND;
-    }
-
-    cluster = dir_entry.start_cluster;
-    while (!fat_cluster_is_eof(cluster)) {
-        cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
-        for (sector_idx = 0; sector_idx < fat_params.sectors_per_cluster; sector_idx++) {
-            status = fat_delete_file_zero_at_lba(cluster_sector + sector_idx, 1, raw_name);
-            if (status != FAT_ERR_NOTFOUND) {
-                return status;
-            }
-        }
-
-        status = fat_next_cluster(cluster, &cluster);
-        if (status != FAT_OK) {
-            return status;
-        }
-    }
-
-    return FAT_ERR_NOTFOUND;
-}
-
 fat_status_t fat_delete_file_zero_path(const char* path) {
-    const char* sep;
-    char dirname[FAT_MAX_FILENAME];
+    unsigned char parent_is_root;
+    unsigned int parent_cluster;
     char filename[FAT_MAX_FILENAME];
+    unsigned char raw_name[11];
+    unsigned int entry_lba;
+    unsigned int entry_offset;
+    fat_status_t status;
 
     if (path == 0 || path[0] == '\0') {
         return FAT_ERR_NOTFOUND;
     }
-
-    sep = fat_path_separator(path);
-    if (sep == 0) {
-        return fat_delete_file_zero_root(path);
+    if (!fat_params.valid) {
+        return FAT_ERR_FORMAT;
     }
 
-    if (fat_path_separator(sep + 1) != 0) {
+    status = fat_resolve_parent(path, &parent_is_root, &parent_cluster, filename, sizeof(filename));
+    if (status != FAT_OK) {
+        return status;
+    }
+    if (!fat_format_8_3_name(filename, raw_name)) {
         return FAT_ERR_NOTFOUND;
     }
-
-    if (!fat_copy_path_part(dirname, sizeof(dirname), path, sep) ||
-        !fat_copy_path_part(filename, sizeof(filename), sep + 1, 0)) {
-        return FAT_ERR_NOTFOUND;
+    status = fat_find_in_location(parent_is_root, parent_cluster, filename, 0, &entry_lba, &entry_offset);
+    if (status != FAT_OK) {
+        return status;
     }
-
-    return fat_delete_file_zero_in_dir(dirname, filename);
+    return fat_delete_file_zero_at_lba(entry_lba, 1, raw_name);
 }

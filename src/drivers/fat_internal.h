@@ -23,6 +23,23 @@ unsigned char fat_copy_path_part(char* dst, unsigned int max_len, const char* st
 void fat_fill_dirent(const unsigned char* dir_entry_ptr, fat_dirent_t* entry);
 unsigned char fat_cluster_is_eof(unsigned int cluster);
 fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster);
+fat_status_t fat_find_in_location(unsigned char is_root,
+                                  unsigned int dir_cluster,
+                                  const char* filename,
+                                  fat_dirent_t* entry,
+                                  unsigned int* entry_lba,
+                                  unsigned int* entry_offset);
+fat_status_t fat_resolve_parent(const char* path,
+                                unsigned char* parent_is_root,
+                                unsigned int* parent_cluster,
+                                char* filename,
+                                unsigned int filename_len);
+fat_status_t fat_add_entry_to_location(unsigned char is_root,
+                                       unsigned int dir_cluster,
+                                       const unsigned char* raw_name,
+                                       unsigned char attributes,
+                                       unsigned int start_cluster,
+                                       unsigned long file_size);
 void fat_write_u16_le(unsigned char* buf, unsigned int value);
 void fat_write_u32_le(unsigned char* buf, unsigned long value);
 unsigned char fat_format_8_3_name(const char* filename, unsigned char* out);

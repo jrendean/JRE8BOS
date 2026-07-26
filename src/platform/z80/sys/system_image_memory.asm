@@ -59,7 +59,7 @@ section data_compiler
 section data_user
 
 SECTION BSS
-org 0x2800
+org 0x2600
 
 section bss_align_256
 align 256

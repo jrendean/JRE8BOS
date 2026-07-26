@@ -22,8 +22,8 @@ SYS_LOAD_ORG_Z80 ?= 33792
 BOOT_HANDOFF_PARAM_ADDR_Z80 ?= 0x8800
 BOOT_HANDOFF_SECTOR_LIST_ADDR_Z80 ?= 0x8810
 MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0x8003
-MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x2800
-MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x1000
+MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x2600
+MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x0600
 MEMORY_HIGH_BSS_ADDR_STAGE0_6502 ?= 0xF900
 MEMORY_HIGH_BSS_SIZE_STAGE0_6502 ?= 0x0500
 TRANSIENT_LOAD_ORG_Z80 ?= 11520
@@ -33,7 +33,7 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE MEM
+APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
@@ -71,6 +71,10 @@ APP_FAT_LABEL_SRCS = src/apps/app_fat_label.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_label.c
+APP_FAT_ATTR_SRCS = src/apps/app_fat_attr.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_attr.c
 
 APP_SRCS_HELP = src/apps/help.c
 APP_SRCS_HELLO = src/apps/hello.c
@@ -94,6 +98,7 @@ APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c $(APP_FAT_MKDIR_SRCS)
 APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c $(APP_FAT_RMDIR_SRCS)
 APP_SRCS_COPY = src/apps/copy.c src/apps/app_status.c src/apps/app_path.c $(APP_FAT_COPY_SRCS)
 APP_SRCS_MOVE = src/apps/move.c src/apps/app_status.c src/apps/app_path.c $(APP_FAT_MOVE_SRCS)
+APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_status.c src/apps/app_path.c $(APP_FAT_ATTR_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...

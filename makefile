@@ -33,7 +33,7 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MEM
+APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK CAT LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE MEM
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
@@ -43,6 +43,10 @@ APP_FAT_COPY_SRCS = src/apps/app_fat_copy.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_copy.c
+APP_FAT_MOVE_SRCS = src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_fat_ren.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_copy.c src/drivers/fat_delete.c src/drivers/fat_rename.c
 APP_FAT_TOUCH_SRCS = src/apps/app_fat_touch.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -85,6 +89,7 @@ APP_SRCS_ECHO = src/apps/echo.c src/apps/app_status.c $(APP_FAT_WRITE_FILE_SRCS)
 APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c $(APP_FAT_MKDIR_SRCS)
 APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c $(APP_FAT_RMDIR_SRCS)
 APP_SRCS_COPY = src/apps/copy.c src/apps/app_status.c $(APP_FAT_COPY_SRCS)
+APP_SRCS_MOVE = src/apps/move.c src/apps/app_status.c $(APP_FAT_MOVE_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...

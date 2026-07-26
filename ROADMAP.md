@@ -47,8 +47,9 @@ Current flat-memory refactor direction:
 Paused filesystem work to resume after memory/layout stabilization:
 
 - Files and paths: deeper current-directory/path traversal, path normalization,
-  nested `mkdir`/`rmdir`, wildcard file operations, copy/move, append/update, and
-  multi-cluster file creation.
+  nested `mkdir`/`rmdir`, wildcard file operations, broader append/update, and
+  multi-cluster file creation. Basic copy and move now exist as app-local FAT
+  write tools.
 - Errors and status: fuller last-error reporting, shared built-in/app error
   formatting, and clearer human-facing error text.
 - Disk and system metadata: first free/total space, cluster size, filesystem
@@ -156,7 +157,7 @@ Possible future overlay candidates:
 - optional console backends or terminal features
 - non-critical disk metadata/reporting helpers
 - compatibility shims
-- large copy/move tools that need temporary buffers or banked workspace
+- larger copy/move tools that need temporary buffers or banked workspace
 - rarely used filesystem maintenance tools
 
 Rules before revisiting:
@@ -514,8 +515,12 @@ Current state:
   FAT cluster chains while refusing directories and read-only/hidden/system files.
 - In-place rename exists through `REN.COM` for root/current or one-level directory
   entries.
-- First create-with-data support exists through `ECHO.COM`. It creates new
-  one-cluster 8.3 text files and refuses overwrite.
+- File copy exists through `COPY.COM`. It copies normal files to new destination
+  files and refuses overwrite.
+- File move exists through `MOVE.COM`. Same-directory moves are in-place renames;
+  cross-directory file moves are copy-to-new-destination followed by delete-source.
+- Create/update-with-data support exists through `ECHO.COM`. It creates or
+  replaces 8.3 text files with `>`, and appends with `>>`.
 - Root-directory creation and removal exists through `MKDIR.COM` and
   `RMDIR.COM`. These commands currently require empty 8.3 directories and do not
   create or remove current-directory or nested paths such as `SUB` from inside
@@ -569,8 +574,8 @@ Possible next milestones:
    - Use FAT attributes for filtering and write-safety decisions in future file
      management commands.
    - Extend data-writing beyond the current one-cluster create-only path:
-     nested mkdir/rmdir, overwrite/update, append, multi-cluster file creation,
-     copy, move, and volume label writing.
+     nested mkdir/rmdir, wildcard management operations, broader overwrite/update
+     behavior, and volume label writing.
    - Add volume label writing through `LABEL.COM`.
 2. Errors and status:
    - Expand the current return-code support into a fuller last-error convention with

@@ -15,7 +15,6 @@ void transient_main(void) {
     app_puts("cd [dir]\n");
     app_puts("status\n");
     app_puts("debug run <addr>\n");
-    app_puts("external: help pwd led lcd vera debug sd bank cat load label ls hexdump touch del ren echo mkdir rmdir copy\n");
-    app_puts("aliases: dir=ls type=cat\n");
+    app_puts("aliases: ls=dir type=cat\n");
     app_exit_success();
 }

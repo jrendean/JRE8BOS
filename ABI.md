@@ -13,7 +13,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `MEM.COM`
+  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `CAT.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `MEM.COM`
 
 ## Build Roles
 
@@ -223,9 +223,10 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   the common `RHSDA` flags: read-only, hidden, system, directory, and archive.
 - Write-capable commands link the FAT write path locally instead of calling
   resident OS write vectors. `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
-  `MKDIR.COM`, and `RMDIR.COM` each carry the narrow write/delete/rename/directory
-  module they need plus shared write helpers. This keeps create/delete/rename
-  policy out of `SYSTEM.BIN` until a true resident write API is worth the space.
+  `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, and `MOVE.COM` each carry the narrow
+  write/delete/rename/directory/copy module they need plus shared write helpers.
+  This keeps create/delete/rename/copy policy out of `SYSTEM.BIN` until a true
+  resident write API is worth the space.
 - `TOUCH.COM` creates zero-byte 8.3 files in the current directory, root
   directory, or a one-level 8.3 subdirectory path through app-local FAT write
   code, and refuses duplicate names.
@@ -238,6 +239,13 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   existing 8.3 file. `ECHO.COM <text> >> <file>` appends the text plus newline,
   creating the file if needed. This remains app-local FAT write code, not a
   resident general handle API.
+- `COPY.COM <src> <dst>` streams a normal file to a new destination file.
+  It does not overwrite existing files, does not copy directories, and currently
+  denies source files larger than 64 KiB.
+- `MOVE.COM <old> <new>` renames entries in place when the source and destination
+  are in the same directory. Cross-directory file moves are implemented as
+  copy-to-new-destination followed by delete-source. It does not overwrite
+  existing files and does not move directories.
 - `MKDIR.COM` and `RMDIR.COM` create and remove empty 8.3 directories in the root
   directory. From a subdirectory, use a leading slash such as `MKDIR /NEWDIR` for
   a root-relative directory. Current-directory and nested path traversal for
@@ -433,6 +441,7 @@ External `.COM` commands currently built by the makefile:
 - `MKDIR.COM`
 - `RMDIR.COM`
 - `COPY.COM`
+- `MOVE.COM`
 - `MEM.COM`
 
 The current file-oriented apps are:
@@ -472,6 +481,11 @@ The current file-oriented apps are:
 - `COPY.COM <src> <dst>` streams a normal file to a new destination file. It does
   not overwrite existing files, does not copy directories, and currently denies
   source files larger than 64 KiB.
+- `MOVE.COM <old> <new>` renames an entry in place when source and destination
+  are in the same directory. If the parent directory changes, it copies the
+  source file to a new destination and then deletes the original. It refuses
+  wildcards, existing destinations, directories, protected files, and non-`A:`
+  drives.
 - `MEM.COM [map]` reports visible RAM, ROM-reclaim state, banked-memory status,
   and the current fixed memory regions exposed by the OS memory API.
 
@@ -489,12 +503,12 @@ one-level 8.3 subdirectory path. It refuses directories and
 read-only/hidden/system files.
 
 `REN.COM` renames entries in place without moving data clusters. The new name must
-stay in the same directory as the old path; cross-directory moves are not
-implemented yet.
+stay in the same directory as the old path. Use `MOVE.COM` for cross-directory
+file moves.
 
-`ECHO.COM` is the first data-writing probe. It creates, replaces, or appends to
-normal 8.3 files with app-local FAT code. It is not a general file handle API,
-and shell-level redirection outside `ECHO.COM` is not implemented yet.
+`ECHO.COM` creates, replaces, or appends to normal 8.3 files with app-local FAT
+code. It is not a general file handle API, and shell-level redirection outside
+`ECHO.COM` is not implemented yet.
 
 Duplicate create/rename targets report `exists` instead of the lower-level
 `format` status. Attempts to remove non-empty directories report `notempty`.

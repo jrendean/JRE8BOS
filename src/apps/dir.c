@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "app_path.h"
 #include "app_status.h"
 
 static void dir_print_size(unsigned long size) {
@@ -97,89 +98,6 @@ static void dir_print_media_info(void) {
     app_puts(" bytes\n");
 }
 
-static unsigned char dir_is_current_drive(const char* path) {
-    return (unsigned char)(path[1] != ':' ||
-                           path[0] == 'A' || path[0] == 'a');
-}
-
-static const char* dir_strip_current_drive(const char* path) {
-    if (path[0] != '\0' && path[1] == ':' &&
-        (path[0] == 'A' || path[0] == 'a')) {
-        return path + 2;
-    }
-
-    return path;
-}
-
-static unsigned char dir_split_dir_pattern(const char* arg,
-                                          char* dirname,
-                                          unsigned int dirname_max,
-                                          char* pattern,
-                                          unsigned int pattern_max) {
-    const char* path;
-    const char* scan;
-    const char* last_sep = 0;
-    unsigned int len = 0;
-
-    if (dirname_max == 0 || pattern_max == 0) {
-        return 0;
-    }
-
-    dirname[0] = '\0';
-    app_strcopy(pattern, "*", pattern_max);
-    if (arg == 0 || arg[0] == '\0') {
-        return 1;
-    }
-    if (!dir_is_current_drive(arg)) {
-        return 0;
-    }
-
-    path = dir_strip_current_drive(arg);
-    scan = path;
-    while (*scan != '\0') {
-        if (*scan == '/' || *scan == '\\') {
-            last_sep = scan;
-        }
-        scan++;
-    }
-
-    if (last_sep == 0) {
-        if (!app_has_wildcard(path)) {
-            if (app_strlen(path) >= dirname_max) {
-                return 0;
-            }
-            app_strcopy(dirname, path, dirname_max);
-            return 1;
-        }
-        if (app_strlen(path) >= pattern_max) {
-            return 0;
-        }
-        app_strcopy(pattern, path, pattern_max);
-        return 1;
-    }
-
-    if (last_sep == path) {
-        if (dirname_max < 2) {
-            return 0;
-        }
-        dirname[0] = *last_sep;
-        dirname[1] = '\0';
-    } else while (path < last_sep) {
-        if (len >= dirname_max - 1) {
-            dirname[0] = '\0';
-            return 0;
-        }
-        dirname[len++] = *path++;
-        dirname[len] = '\0';
-    }
-    if (app_strlen(last_sep + 1) >= pattern_max) {
-        return 0;
-    }
-    app_strcopy(pattern, last_sep + 1, pattern_max);
-
-    return (unsigned char)(pattern[0] != '\0');
-}
-
 static unsigned char dir_is_verbose_arg(const char* arg) {
     if (arg[0] != '/') {
         return 0;
@@ -221,7 +139,7 @@ void transient_main(void) {
             return;
         }
     }
-    if (!dir_split_dir_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
+    if (!app_path_split_dir_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
         app_puts("DIR: bad path\n");
         app_exit(1);
         return;
@@ -229,7 +147,7 @@ void transient_main(void) {
 
     status = app_dir_open(dirname);
     if (status == FAT_ERR_NOTFOUND && argc == 2) {
-        const char* path = dir_strip_current_drive(arg);
+        const char* path = app_path_strip_current_drive(arg);
         if (!app_has_wildcard(path)) {
             if (path[0] != '\0' && app_strchr((char*)path, '/') == 0 && app_strchr((char*)path, '\\') == 0 &&
                 app_strlen(path) < sizeof(pattern)) {

@@ -53,8 +53,8 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Write-capable apps should use app-local block/FAT initialization and should not
   require new resident OS vectors by default.
 - New destructive behavior should be conservative first. Prefer "new destination
-  only" and explicit failures before adding overwrite, wildcard delete, or
-  recursive behavior.
+  only", explicit failures, and non-recursive wildcard behavior before adding
+  overwrite or recursive behavior.
 - Current path support is intentionally shallow. Do not silently assume deep path
   traversal works until the shared FAT path layer is updated.
 - Error text should be consistent through `app_print_fat_error()` where possible.

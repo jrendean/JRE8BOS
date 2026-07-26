@@ -231,7 +231,8 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   directory, or a one-level 8.3 subdirectory path through app-local FAT write
   code, and refuses duplicate names.
 - `DEL.COM` deletes normal files with or without allocated clusters, frees the
-  FAT cluster chain, and refuses directories plus read-only/hidden/system files.
+  FAT cluster chain, supports `*` and `?` wildcard deletion for matching files,
+  and refuses directories plus read-only/hidden/system files.
 - `REN.COM` renames an existing entry inside the same root/current/one-level
   directory and refuses duplicate target names plus read-only/hidden/system/volume
   entries.
@@ -466,8 +467,9 @@ The current file-oriented apps are:
 - `DEBUG.COM run <addr>` runs code at an explicit address as a diagnostic
   operation. This is app-local and not a resident shell built-in or OS ABI vector.
 - `TOUCH.COM <file>` creates a zero-byte 8.3 file through the OS create-zero API.
-- `DEL.COM <file>` deletes a normal 8.3 file through the OS delete API and frees
-  its FAT cluster chain.
+- `DEL.COM <file|pattern>` deletes normal 8.3 files and frees their FAT cluster
+  chains. Wildcard forms such as `DEL *.TMP` are supported for files; directories
+  are skipped/refused.
 - `REN.COM <old> <new>` renames a root/current/one-level 8.3 entry in place.
   The new name may be a bare filename or the same directory path plus a new
   filename, such as `REN DIR1/OLD.TXT DIR1/NEW.TXT`.
@@ -499,8 +501,8 @@ in the current directory, root directory, or a one-level 8.3 subdirectory path,
 and refuses duplicate names. It does not yet allocate file data clusters.
 
 `DEL.COM` deletes 8.3 files in the current directory, root directory, or a
-one-level 8.3 subdirectory path. It refuses directories and
-read-only/hidden/system files.
+one-level 8.3 subdirectory path. It supports `*` and `?` wildcard deletion for
+files, while refusing directories and read-only/hidden/system files.
 
 `REN.COM` renames entries in place without moving data clusters. The new name must
 stay in the same directory as the old path. Use `MOVE.COM` for cross-directory

@@ -47,9 +47,9 @@ Current flat-memory refactor direction:
 Paused filesystem work to resume after memory/layout stabilization:
 
 - Files and paths: deeper current-directory/path traversal, path normalization,
-  nested `mkdir`/`rmdir`, wildcard file operations, broader append/update, and
-  multi-cluster file creation. Basic copy and move now exist as app-local FAT
-  write tools.
+  nested `mkdir`/`rmdir`, broader wildcard file operations, broader
+  append/update, and multi-cluster file creation. Basic copy, move, and wildcard
+  delete now exist as app-local FAT write tools.
 - Errors and status: fuller last-error reporting, shared built-in/app error
   formatting, and clearer human-facing error text.
 - Disk and system metadata: first free/total space, cluster size, filesystem
@@ -513,6 +513,7 @@ Current state:
   write vectors.
 - File deletion exists through `DEL.COM`; it removes normal files and frees their
   FAT cluster chains while refusing directories and read-only/hidden/system files.
+  Wildcard deletion exists for matching files.
 - In-place rename exists through `REN.COM` for root/current or one-level directory
   entries.
 - File copy exists through `COPY.COM`. It copies normal files to new destination
@@ -570,11 +571,11 @@ Possible next milestones:
    - Add path normalization for `A:`, `/`, `\`, `.`, and `..` where practical.
    - Extend path traversal beyond the current one-level 8.3 support.
    - Reuse wildcard matching in future file-management commands such as
-     `del *.tmp` and `copy *.txt`.
+     `copy *.txt`.
    - Use FAT attributes for filtering and write-safety decisions in future file
      management commands.
    - Extend data-writing beyond the current one-cluster create-only path:
-     nested mkdir/rmdir, wildcard management operations, broader overwrite/update
+     nested mkdir/rmdir, wildcard copy/move behavior, broader overwrite/update
      behavior, and volume label writing.
    - Add volume label writing through `LABEL.COM`.
 2. Errors and status:

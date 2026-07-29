@@ -22,6 +22,9 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Prefer moving narrow features to `.COM` apps over growing the resident system.
   LCD, LED, debug/dump, raw block diagnostics, and FAT write operations should
   remain app-local unless they become broadly shared.
+- Keep richer VERA graphics/sprite/sound demos app-local in `VERA.COM` or
+  dedicated demo apps unless several apps or the console path need the same
+  helper resident.
 - Always measure compiler output. Changes that look smaller in C can grow on
   z88dk or cc65.
 - Keep 32-bit arithmetic out of resident code unless it is truly required.

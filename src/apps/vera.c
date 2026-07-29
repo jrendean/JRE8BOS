@@ -1,20 +1,664 @@
 #include "app_common.h"
+#include "platform.h"
+
+#define VERA_REG_ADDR_L 0x00
+#define VERA_REG_ADDR_M 0x01
+#define VERA_REG_ADDR_H 0x02
+#define VERA_REG_DATA0  0x03
+#define VERA_REG_CTRL   0x05
+#define VERA_REG_DC_VIDEO  0x09
+#define VERA_REG_DC_HSTART 0x09
+#define VERA_REG_DC_HSTOP  0x0A
+#define VERA_REG_DC_VSTART 0x0B
+#define VERA_REG_DC_VSTOP  0x0C
+#define VERA_REG_DC_BORDER 0x0C
+#define VERA_REG_L0_CONFIG 0x0D
+#define VERA_REG_L0_MAPBASE 0x0E
+#define VERA_REG_L0_TILEBASE 0x0F
+
+#define VERA_ADDR_INC_0 0x00
+#define VERA_ADDR_INC_1 0x10
+#define VERA_DCSEL_0 0x00
+#define VERA_DCSEL_1 0x02
+
+#define VERA_TEXT_MAP_ADDR 0x00000UL
+#define VERA_TEXT_COLUMNS 80
+#define VERA_TEXT_ROWS 30
+#define VERA_TEXT_STRIDE 256UL
+
+#define VERA_PSG_ADDR 0x1F9C0UL
+#define VERA_PALETTE_ADDR 0x1FA00UL
+#define VERA_SPRITE_ATTR_ADDR 0x1FC00UL
+#define VERA_DEMO_SPRITE_ADDR 0x1C000UL
+
+#define VERA_DC_VIDEO_SPRITES 0x40
+
+static const unsigned char demo_sprite_8x8_4bpp[32] = {
+    0x11, 0x11, 0x11, 0x11,
+    0x12, 0x22, 0x22, 0x21,
+    0x12, 0x33, 0x33, 0x21,
+    0x12, 0x34, 0x43, 0x21,
+    0x12, 0x34, 0x43, 0x21,
+    0x12, 0x33, 0x33, 0x21,
+    0x12, 0x22, 0x22, 0x21,
+    0x11, 0x11, 0x11, 0x11
+};
+
+static void vera_usage(void) {
+    app_puts("Usage: vera <cmd> ...\n");
+    app_puts("  clear | echo <text...> | goto x,y\n");
+    app_puts("  status | border color | window status|inset|full|set hs,he,vs,ve\n");
+    app_puts("  color fg[,bg]\n");
+    app_puts("  text x,y fg[,bg] <text...> | charset | bars\n");
+    app_puts("  vram poke addr value | fill addr len value | dump addr len\n");
+    app_puts("  palette set index r,g,b | bars\n");
+    app_puts("  sprite show x,y | move x,y | hide | bounce\n");
+    app_puts("  psg tone freq vol | noise vol | stop\n");
+}
+
+static unsigned char parse_u8_arg(const char* arg, unsigned char* value) {
+    return (unsigned char)app_parse_number_u8_arg(arg, value);
+}
+
+static unsigned char parse_u16_arg(const char* arg, unsigned int* value) {
+    return (unsigned char)app_parse_number_arg(arg, value);
+}
+
+static unsigned char parse_vram_addr(const char* s, unsigned long* value) {
+    unsigned long result = 0;
+    unsigned char is_hex = 0;
+    unsigned char digit;
+
+    if (s == 0 || *s == '\0') {
+        return 0;
+    }
+    if (*s == '$') {
+        is_hex = 1;
+        s++;
+        if (*s == '\0') {
+            return 0;
+        }
+    }
+    while (*s != '\0') {
+        if (is_hex) {
+            if (*s >= '0' && *s <= '9') {
+                digit = (unsigned char)(*s - '0');
+            } else if (*s >= 'A' && *s <= 'F') {
+                digit = (unsigned char)(*s - 'A' + 10);
+            } else if (*s >= 'a' && *s <= 'f') {
+                digit = (unsigned char)(*s - 'a' + 10);
+            } else {
+                return 0;
+            }
+            result = (result << 4) | digit;
+        } else {
+            if (*s < '0' || *s > '9') {
+                return 0;
+            }
+            result = (result * 10UL) + (unsigned long)(*s - '0');
+        }
+        if (result > 0x1FFFFUL) {
+            return 0;
+        }
+        s++;
+    }
+    *value = result;
+    return 1;
+}
+
+static unsigned char parse_pair_u8(char* arg, unsigned char* first, unsigned char* second, unsigned char default_second) {
+    char* comma = app_strchr(arg, ',');
+
+    if (comma != 0) {
+        *comma = '\0';
+        if (!parse_u8_arg(arg, first) || !parse_u8_arg(comma + 1, second)) {
+            return 0;
+        }
+        return 1;
+    }
+
+    if (!parse_u8_arg(arg, first)) {
+        return 0;
+    }
+    *second = default_second;
+    return 1;
+}
+
+static unsigned char parse_rgb(char* arg, unsigned char* r, unsigned char* g, unsigned char* b) {
+    char* comma1;
+    char* comma2;
+
+    comma1 = app_strchr(arg, ',');
+    if (comma1 == 0) {
+        return 0;
+    }
+    *comma1 = '\0';
+    comma2 = app_strchr(comma1 + 1, ',');
+    if (comma2 == 0) {
+        return 0;
+    }
+    *comma2 = '\0';
+    if (!parse_u8_arg(arg, r) || !parse_u8_arg(comma1 + 1, g) || !parse_u8_arg(comma2 + 1, b)) {
+        return 0;
+    }
+    return (unsigned char)(*r < 16 && *g < 16 && *b < 16);
+}
+
+static void vera_set_vram_addr(unsigned long address, unsigned char increment) {
+    platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_0);
+    platform_vera_write_reg(VERA_REG_ADDR_L, (unsigned char)address);
+    platform_vera_write_reg(VERA_REG_ADDR_M, (unsigned char)(address >> 8));
+    platform_vera_write_reg(VERA_REG_ADDR_H,
+                            (unsigned char)(increment | ((address >> 16) & 0x01)));
+}
+
+static unsigned char vera_read_dc0(unsigned char reg) {
+    unsigned char value;
+
+    platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_0);
+    value = platform_vera_read_reg(reg);
+    platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_0);
+    return value;
+}
+
+static void vera_write_dc0(unsigned char reg, unsigned char value) {
+    platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_0);
+    platform_vera_write_reg(reg, value);
+    platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_0);
+}
+
+static unsigned char vera_read_dc1(unsigned char reg) {
+    unsigned char value;
+
+    platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_1);
+    value = platform_vera_read_reg(reg);
+    platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_0);
+    return value;
+}
+
+static void vera_write_dc1(unsigned char reg, unsigned char value) {
+    platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_1);
+    platform_vera_write_reg(reg, value);
+    platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_0);
+}
+
+static void vera_vram_write(unsigned long address, unsigned char value) {
+    vera_set_vram_addr(address, VERA_ADDR_INC_0);
+    platform_vera_write_reg(VERA_REG_DATA0, value);
+}
+
+static unsigned char vera_vram_read(unsigned long address) {
+    vera_set_vram_addr(address, VERA_ADDR_INC_0);
+    return platform_vera_read_reg(VERA_REG_DATA0);
+}
+
+static void vera_vram_write_seq(unsigned long address, const unsigned char* data, unsigned int length) {
+    unsigned int i;
+
+    vera_set_vram_addr(address, VERA_ADDR_INC_1);
+    for (i = 0; i < length; i++) {
+        platform_vera_write_reg(VERA_REG_DATA0, data[i]);
+    }
+}
+
+static void vera_write_text_cell(unsigned char x, unsigned char y, unsigned char ch, unsigned char color) {
+    unsigned long address;
+
+    if (x >= VERA_TEXT_COLUMNS || y >= VERA_TEXT_ROWS) {
+        return;
+    }
+    address = VERA_TEXT_MAP_ADDR + ((unsigned long)y * VERA_TEXT_STRIDE) + ((unsigned long)x * 2UL);
+    vera_set_vram_addr(address, VERA_ADDR_INC_1);
+    platform_vera_write_reg(VERA_REG_DATA0, ch);
+    platform_vera_write_reg(VERA_REG_DATA0, color);
+}
+
+static void vera_write_text(unsigned char x, unsigned char y, unsigned char color, const char* text) {
+    while (*text != '\0' && x < VERA_TEXT_COLUMNS) {
+        vera_write_text_cell(x, y, (unsigned char)*text, color);
+        x++;
+        text++;
+    }
+}
+
+static void vera_print_hex8(unsigned char value) {
+    app_put_hex8(value);
+}
+
+static void vera_print_vram_addr(unsigned long value) {
+    app_putc('$');
+    app_put_hex8((unsigned char)(value >> 16));
+    app_put_hex16((unsigned int)value);
+}
+
+static void vera_cmd_status(void) {
+    app_puts("VERA DC_VIDEO=$");
+    vera_print_hex8(vera_read_dc0(VERA_REG_DC_VIDEO));
+    app_puts(" BORDER=$");
+    vera_print_hex8(vera_read_dc0(VERA_REG_DC_BORDER));
+    app_puts(" L0CFG=$");
+    vera_print_hex8(platform_vera_read_reg(VERA_REG_L0_CONFIG));
+    app_puts(" L0MAP=$");
+    vera_print_hex8(platform_vera_read_reg(VERA_REG_L0_MAPBASE));
+    app_puts(" L0TILE=$");
+    vera_print_hex8(platform_vera_read_reg(VERA_REG_L0_TILEBASE));
+    app_putc('\n');
+    app_puts("WINDOW H=$");
+    vera_print_hex8(vera_read_dc1(VERA_REG_DC_HSTART));
+    app_puts("..$");
+    vera_print_hex8(vera_read_dc1(VERA_REG_DC_HSTOP));
+    app_puts(" V=$");
+    vera_print_hex8(vera_read_dc1(VERA_REG_DC_VSTART));
+    app_puts("..$");
+    vera_print_hex8(vera_read_dc1(VERA_REG_DC_VSTOP));
+    app_putc('\n');
+}
+
+static void vera_cmd_echo(int argc, char* argv[]) {
+    int i;
+    const char* p;
+
+    for (i = 2; i < argc; i++) {
+        if (i > 2) {
+            app_vera_putc(' ');
+        }
+        p = argv[i];
+        while (*p != '\0') {
+            if (*p == '\\') {
+                p++;
+                if (*p == '\0') {
+                    app_vera_putc('\\');
+                    break;
+                }
+                if (*p == 'n') {
+                    app_vera_putc('\n');
+                } else if (*p == 'r') {
+                    app_vera_putc('\r');
+                } else if (*p == 't') {
+                    app_vera_putc('\t');
+                } else {
+                    app_vera_putc('\\');
+                    app_vera_putc(*p);
+                }
+            } else {
+                app_vera_putc(*p);
+            }
+            p++;
+        }
+    }
+    app_vera_putc('\n');
+}
+
+static void vera_cmd_color(char* arg) {
+    unsigned char fg;
+    unsigned char bg;
+    unsigned char color;
+    unsigned char x;
+    unsigned char y;
+    unsigned long address;
+    unsigned char ch;
+
+    if (!parse_pair_u8(arg, &fg, &bg, 0) || fg > 15 || bg > 15) {
+        app_puts("Usage: vera color fg[,bg]\n");
+        return;
+    }
+    color = (unsigned char)((bg << 4) | fg);
+    for (y = 0; y < VERA_TEXT_ROWS; y++) {
+        for (x = 0; x < VERA_TEXT_COLUMNS; x++) {
+            address = VERA_TEXT_MAP_ADDR + ((unsigned long)y * VERA_TEXT_STRIDE) + ((unsigned long)x * 2UL);
+            ch = vera_vram_read(address);
+            vera_set_vram_addr(address, VERA_ADDR_INC_1);
+            platform_vera_write_reg(VERA_REG_DATA0, ch);
+            platform_vera_write_reg(VERA_REG_DATA0, color);
+        }
+    }
+}
+
+static void vera_set_window(unsigned char hstart,
+                            unsigned char hstop,
+                            unsigned char vstart,
+                            unsigned char vstop) {
+    vera_write_dc1(VERA_REG_DC_HSTART, hstart);
+    vera_write_dc1(VERA_REG_DC_HSTOP, hstop);
+    vera_write_dc1(VERA_REG_DC_VSTART, vstart);
+    vera_write_dc1(VERA_REG_DC_VSTOP, vstop);
+}
+
+static void vera_cmd_window(int argc, char* argv[]) {
+    unsigned char hstart;
+    unsigned char hstop;
+    unsigned char vstart;
+    unsigned char vstop;
+    char* p;
+    char* comma1;
+    char* comma2;
+    char* comma3;
+
+    if (argc != 3 && argc != 4) {
+        app_puts("Usage: vera window status|inset|full|set hs,he,vs,ve\n");
+        return;
+    }
+
+    if (argc == 3 && app_strcmp(argv[2], "status") == 0) {
+        app_puts("WINDOW H=$");
+        vera_print_hex8(vera_read_dc1(VERA_REG_DC_HSTART));
+        app_puts("..$");
+        vera_print_hex8(vera_read_dc1(VERA_REG_DC_HSTOP));
+        app_puts(" V=$");
+        vera_print_hex8(vera_read_dc1(VERA_REG_DC_VSTART));
+        app_puts("..$");
+        vera_print_hex8(vera_read_dc1(VERA_REG_DC_VSTOP));
+        app_putc('\n');
+        return;
+    }
+
+    if (argc == 3 && app_strcmp(argv[2], "inset") == 0) {
+        vera_set_window(16, 144, 16, 224);
+        return;
+    }
+
+    if (argc == 3 && app_strcmp(argv[2], "full") == 0) {
+        vera_set_window(0, 160, 0, 240);
+        return;
+    }
+
+    if (argc == 3 || app_strcmp(argv[2], "set") == 0) {
+        p = (argc == 3) ? argv[2] : argv[3];
+        comma1 = app_strchr(p, ',');
+        if (comma1 != 0) {
+            *comma1 = '\0';
+            comma2 = app_strchr(comma1 + 1, ',');
+            if (comma2 != 0) {
+                *comma2 = '\0';
+                comma3 = app_strchr(comma2 + 1, ',');
+                if (comma3 != 0) {
+                    *comma3 = '\0';
+                    if (parse_u8_arg(p, &hstart) &&
+                        parse_u8_arg(comma1 + 1, &hstop) &&
+                        parse_u8_arg(comma2 + 1, &vstart) &&
+                        parse_u8_arg(comma3 + 1, &vstop)) {
+                        vera_set_window(hstart, hstop, vstart, vstop);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    app_puts("Usage: vera window status|inset|full|set hs,he,vs,ve\n");
+}
+
+static void vera_cmd_text(int argc, char* argv[]) {
+    unsigned char x;
+    unsigned char y;
+    unsigned char fg;
+    unsigned char bg;
+    unsigned char color;
+    int i;
+
+    if (argc < 5 || !parse_pair_u8(argv[2], &x, &y, 0) ||
+        !parse_pair_u8(argv[3], &fg, &bg, 0) || fg > 15 || bg > 15) {
+        app_puts("Usage: vera text x,y fg[,bg] <text...>\n");
+        return;
+    }
+    color = (unsigned char)((bg << 4) | fg);
+    for (i = 4; i < argc; i++) {
+        if (i > 4 && x < VERA_TEXT_COLUMNS) {
+            vera_write_text_cell(x++, y, ' ', color);
+        }
+        vera_write_text(x, y, color, argv[i]);
+        x = (unsigned char)(x + app_strlen(argv[i]));
+    }
+}
+
+static void vera_cmd_bars(void) {
+    unsigned char y;
+    unsigned char x;
+    unsigned char color;
+
+    for (y = 0; y < VERA_TEXT_ROWS; y++) {
+        color = (unsigned char)(((y & 0x0F) << 4) | 0x0F);
+        for (x = 0; x < VERA_TEXT_COLUMNS; x++) {
+            vera_write_text_cell(x, y, ' ', color);
+        }
+    }
+}
+
+static void vera_cmd_charset(void) {
+    unsigned char row;
+    unsigned char col;
+    unsigned char ch = 0;
+
+    app_vera_clear();
+    for (row = 0; row < 16; row++) {
+        for (col = 0; col < 16; col++) {
+            vera_write_text_cell((unsigned char)(col * 2), row, ch, (unsigned char)((row << 4) | col));
+            ch++;
+        }
+    }
+}
+
+static void vera_cmd_vram(int argc, char* argv[]) {
+    unsigned long address;
+    unsigned int length;
+    unsigned char value;
+    unsigned int i;
+
+    if (argc < 5) {
+        app_puts("Usage: vera vram poke addr value | fill addr len value | dump addr len\n");
+        return;
+    }
+    if (app_strcmp(argv[2], "poke") == 0) {
+        if (argc != 5 || !parse_vram_addr(argv[3], &address) || !parse_u8_arg(argv[4], &value)) {
+            app_puts("Usage: vera vram poke addr value\n");
+            return;
+        }
+        vera_vram_write(address, value);
+        return;
+    }
+    if (app_strcmp(argv[2], "fill") == 0) {
+        if (argc != 6 || !parse_vram_addr(argv[3], &address) ||
+            !parse_u16_arg(argv[4], &length) || !parse_u8_arg(argv[5], &value)) {
+            app_puts("Usage: vera vram fill addr len value\n");
+            return;
+        }
+        vera_set_vram_addr(address, VERA_ADDR_INC_1);
+        for (i = 0; i < length; i++) {
+            platform_vera_write_reg(VERA_REG_DATA0, value);
+        }
+        return;
+    }
+    if (app_strcmp(argv[2], "dump") == 0) {
+        if (argc != 5 || !parse_vram_addr(argv[3], &address) || !parse_u16_arg(argv[4], &length)) {
+            app_puts("Usage: vera vram dump addr len\n");
+            return;
+        }
+        for (i = 0; i < length; i++) {
+            if ((i & 0x0F) == 0) {
+                if (i != 0) {
+                    app_putc('\n');
+                }
+                vera_print_vram_addr(address + i);
+                app_puts(": ");
+            }
+            vera_print_hex8(vera_vram_read(address + i));
+            app_putc(' ');
+        }
+        app_putc('\n');
+        return;
+    }
+    app_puts("ERR: unknown vram command\n");
+}
+
+static void vera_palette_set(unsigned char index, unsigned char r, unsigned char g, unsigned char b) {
+    unsigned long address = VERA_PALETTE_ADDR + ((unsigned long)index * 2UL);
+
+    vera_set_vram_addr(address, VERA_ADDR_INC_1);
+    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)((g << 4) | b));
+    platform_vera_write_reg(VERA_REG_DATA0, r);
+}
+
+static void vera_cmd_palette(int argc, char* argv[]) {
+    unsigned char index;
+    unsigned char r;
+    unsigned char g;
+    unsigned char b;
+    unsigned char i;
+
+    if (argc < 3) {
+        app_puts("Usage: vera palette set index r,g,b | bars\n");
+        return;
+    }
+    if (app_strcmp(argv[2], "set") == 0) {
+        if (argc != 5 || !parse_u8_arg(argv[3], &index) || !parse_rgb(argv[4], &r, &g, &b)) {
+            app_puts("Usage: vera palette set index r,g,b\n");
+            return;
+        }
+        vera_palette_set(index, r, g, b);
+        return;
+    }
+    if (app_strcmp(argv[2], "bars") == 0) {
+        for (i = 0; i < 16; i++) {
+            vera_palette_set(i, i, (unsigned char)(15 - i), (unsigned char)(i >> 1));
+        }
+        vera_cmd_bars();
+        return;
+    }
+    app_puts("ERR: unknown palette command\n");
+}
+
+static void vera_sprite_write_attr(unsigned char index,
+                                   unsigned long image_addr,
+                                   unsigned int x,
+                                   unsigned int y,
+                                   unsigned char enabled) {
+    unsigned long attr_addr = VERA_SPRITE_ATTR_ADDR + ((unsigned long)index * 8UL);
+    unsigned char byte0;
+    unsigned char byte1;
+
+    byte0 = (unsigned char)(image_addr >> 5);
+    byte1 = (unsigned char)((image_addr >> 13) & 0x0F);
+    vera_set_vram_addr(attr_addr, VERA_ADDR_INC_1);
+    platform_vera_write_reg(VERA_REG_DATA0, byte0);
+    platform_vera_write_reg(VERA_REG_DATA0, byte1);
+    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)x);
+    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)(x >> 8));
+    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)y);
+    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)(y >> 8));
+    platform_vera_write_reg(VERA_REG_DATA0, enabled ? 0x0C : 0x00);
+    platform_vera_write_reg(VERA_REG_DATA0, 0x00);
+}
+
+static void vera_sprite_init(void) {
+    unsigned char video;
+
+    vera_vram_write_seq(VERA_DEMO_SPRITE_ADDR, demo_sprite_8x8_4bpp, sizeof(demo_sprite_8x8_4bpp));
+    video = platform_vera_read_reg(VERA_REG_DC_VIDEO);
+    platform_vera_write_reg(VERA_REG_DC_VIDEO, (unsigned char)(video | VERA_DC_VIDEO_SPRITES));
+}
+
+static void vera_cmd_sprite(int argc, char* argv[]) {
+    unsigned char x8;
+    unsigned char y8;
+    unsigned int x;
+    unsigned int y;
+    unsigned int i;
+    volatile unsigned int delay;
+
+    if (argc < 3) {
+        app_puts("Usage: vera sprite show x,y | move x,y | hide | bounce\n");
+        return;
+    }
+    if (app_strcmp(argv[2], "hide") == 0) {
+        vera_sprite_write_attr(0, VERA_DEMO_SPRITE_ADDR, 0, 0, 0);
+        return;
+    }
+    if (app_strcmp(argv[2], "show") == 0 || app_strcmp(argv[2], "move") == 0) {
+        if (argc != 4 || !parse_pair_u8(argv[3], &x8, &y8, 0)) {
+            app_puts("Usage: vera sprite show x,y\n");
+            return;
+        }
+        vera_sprite_init();
+        vera_sprite_write_attr(0, VERA_DEMO_SPRITE_ADDR, x8, y8, 1);
+        return;
+    }
+    if (app_strcmp(argv[2], "bounce") == 0) {
+        vera_sprite_init();
+        y = 90;
+        for (i = 0; i < 260; i++) {
+            if (i < 130) {
+                x = i;
+            } else {
+                x = (unsigned int)(260 - i);
+            }
+            vera_sprite_write_attr(0, VERA_DEMO_SPRITE_ADDR, x, y, 1);
+            for (delay = 0; delay < 700U; delay++) {
+            }
+        }
+        return;
+    }
+    app_puts("ERR: unknown sprite command\n");
+}
+
+static void vera_psg_write(unsigned char channel, unsigned int freq, unsigned char volume, unsigned char waveform) {
+    unsigned long address = VERA_PSG_ADDR + ((unsigned long)channel * 4UL);
+
+    vera_set_vram_addr(address, VERA_ADDR_INC_1);
+    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)freq);
+    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)(freq >> 8));
+    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)(0xC0 | (volume & 0x3F)));
+    platform_vera_write_reg(VERA_REG_DATA0, waveform);
+}
+
+static void vera_psg_stop_all(void) {
+    unsigned char ch;
+
+    for (ch = 0; ch < 16; ch++) {
+        vera_psg_write(ch, 0, 0, 0);
+    }
+}
+
+static void vera_cmd_psg(int argc, char* argv[]) {
+    unsigned int freq;
+    unsigned char volume;
+
+    if (argc < 3) {
+        app_puts("Usage: vera psg tone freq vol | noise vol | stop\n");
+        return;
+    }
+    if (app_strcmp(argv[2], "tone") == 0) {
+        if (argc != 5 || !parse_u16_arg(argv[3], &freq) || !parse_u8_arg(argv[4], &volume)) {
+            app_puts("Usage: vera psg tone freq vol\n");
+            return;
+        }
+        vera_psg_write(0, freq, volume, 0x20);
+        return;
+    }
+    if (app_strcmp(argv[2], "noise") == 0) {
+        if (argc != 4 || !parse_u8_arg(argv[3], &volume)) {
+            app_puts("Usage: vera psg noise vol\n");
+            return;
+        }
+        vera_psg_write(0, 0x0800, volume, 0xC0);
+        return;
+    }
+    if (app_strcmp(argv[2], "stop") == 0) {
+        vera_psg_stop_all();
+        return;
+    }
+    app_puts("ERR: unknown psg command\n");
+}
 
 void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
     int argc = app_get_args(buffer, argv, APP_MAX_ARGS);
-    int i;
-    const char* p;
     unsigned char x;
     unsigned char y;
-    char* comma;
+    unsigned char value;
 
     if (argc < 2) {
-        app_puts("Usage: vera <clear|echo|goto> ...\n");
-        app_puts("  vera clear\n");
-        app_puts("  vera echo <text...>  (supports \\n, \\r, \\t, \\\\)\n");
-        app_puts("  vera goto x,y\n");
+        vera_usage();
         return;
     }
 
@@ -26,67 +670,72 @@ void transient_main(void) {
         app_vera_clear();
         return;
     }
-
     if (app_strcmp(argv[1], "echo") == 0) {
         if (argc < 3) {
-            app_puts("Usage: vera echo <text...>  (supports \\n, \\r, \\t, \\\\)\n");
+            app_puts("Usage: vera echo <text...>\n");
             return;
         }
-
-        for (i = 2; i < argc; i++) {
-            if (i > 2) {
-                app_vera_putc(' ');
-            }
-
-            p = argv[i];
-            while (*p != '\0') {
-                if (*p == '\\') {
-                    p++;
-                    if (*p == '\0') {
-                        app_vera_putc('\\');
-                        break;
-                    }
-
-                    if (*p == 'n') {
-                        app_vera_putc('\n');
-                    } else if (*p == 'r') {
-                        app_vera_putc('\r');
-                    } else if (*p == 't') {
-                        app_vera_putc('\t');
-                    } else {
-                        app_vera_putc('\\');
-                        app_vera_putc(*p);
-                    }
-                } else {
-                    app_vera_putc(*p);
-                }
-
-                p++;
-            }
-        }
-        app_vera_putc('\n');
+        vera_cmd_echo(argc, argv);
         return;
     }
-
     if (app_strcmp(argv[1], "goto") == 0) {
-        if (argc != 3) {
+        if (argc != 3 || !parse_pair_u8(argv[2], &x, &y, 0)) {
             app_puts("Usage: vera goto x,y\n");
             return;
         }
-
-        comma = app_strchr(argv[2], ',');
-        if (comma == 0) {
-            app_puts("ERR: expected x,y\n");
-            return;
-        }
-
-        *comma = '\0';
-        if (!app_parse_dec_u8_arg(argv[2], &x) || !app_parse_dec_u8_arg(comma + 1, &y)) {
-            app_puts("ERR: x and y must be 0..255\n");
-            return;
-        }
-
         app_vera_goto(x, y);
+        return;
+    }
+    if (app_strcmp(argv[1], "status") == 0) {
+        vera_cmd_status();
+        return;
+    }
+    if (app_strcmp(argv[1], "border") == 0) {
+        if (argc != 3 || !parse_u8_arg(argv[2], &value)) {
+            app_puts("Usage: vera border color\n");
+            return;
+        }
+        vera_write_dc0(VERA_REG_DC_BORDER, value);
+        return;
+    }
+    if (app_strcmp(argv[1], "window") == 0) {
+        vera_cmd_window(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "color") == 0) {
+        if (argc != 3) {
+            app_puts("Usage: vera color fg[,bg]\n");
+            return;
+        }
+        vera_cmd_color(argv[2]);
+        return;
+    }
+    if (app_strcmp(argv[1], "text") == 0) {
+        vera_cmd_text(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "bars") == 0) {
+        vera_cmd_bars();
+        return;
+    }
+    if (app_strcmp(argv[1], "charset") == 0) {
+        vera_cmd_charset();
+        return;
+    }
+    if (app_strcmp(argv[1], "vram") == 0) {
+        vera_cmd_vram(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "palette") == 0) {
+        vera_cmd_palette(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "sprite") == 0) {
+        vera_cmd_sprite(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "psg") == 0) {
+        vera_cmd_psg(argc, argv);
         return;
     }
 

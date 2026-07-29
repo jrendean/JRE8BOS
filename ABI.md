@@ -504,6 +504,12 @@ The current file-oriented apps are:
   columns.
 - `DEBUG.COM run <addr>` runs code at an explicit address as a diagnostic
   operation. This is app-local and not a resident shell built-in or OS ABI vector.
+- `VERA.COM` is the app-local VERA diagnostic/demo surface. Current commands
+  include `clear`, `echo`, `goto`, `status`, `border`, `color`, `text`, text
+  `bars`/`charset`, display `window` status/inset/full/set, raw VRAM
+  `poke`/`fill`/`dump`, `palette set`/`palette bars`, `sprite`
+  `show`/`move`/`hide`/`bounce`, and PSG `tone`/`noise`/`stop`. These richer
+  hardware tests do not add resident OS vectors.
 - `TOUCH.COM <file>` creates a zero-byte 8.3 file through the resident create
   ABI call and shared resident path resolution.
 - `DEL.COM <file|pattern>` deletes normal 8.3 files and frees their FAT cluster

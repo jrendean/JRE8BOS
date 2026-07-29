@@ -46,6 +46,21 @@ Current flat-memory refactor direction:
   `BANK.COM` currently uses provisional `$4000`/16 KiB test constants; those are
   not final hardware banking decisions.
 
+Near-term feature priorities:
+
+1. Shell line editing: backspace/delete, left/right cursor movement, and command
+   recall. Keep this small and UART-safe first because it helps every hardware
+   test session.
+2. PS/2 keyboard as terminal/console input. Add it as an input device behind the
+   console router rather than a one-off app-only path.
+3. Memory banking diagnostics and API design. The hardware path is still open:
+   decide whether bank select belongs in GAL logic or simpler 74-series support
+   logic for the current wired prototypes.
+4. Hardware cleanup for ongoing tinkering: new boards and a backplane should
+   reduce wiring risk before software starts depending on more signals.
+5. SNES/game-controller input after keyboard input is usable, probably starting
+   with a polling test app before committing to resident controller APIs.
+
 Paused filesystem work to resume after memory/layout stabilization:
 
 - Files and paths: nested 8.3 path traversal, broader append/update,
@@ -350,8 +365,12 @@ Todo:
   from the transient app region while the resident file window remains
   `$8100-$FDFF`.
 - Add RAM bank switching support for the extra SRAM address lines.
-- Define a bank-select hardware path that does not depend on stealing scarce pins
-  from the current Z80 or 6502 GALs.
+- Define a bank-select hardware path. Current open question: use GAL logic for a
+  cleaner decode/control register, or use simpler 74-series support chips while
+  the prototype platforms remain a dense wire harness.
+- Keep new board/backplane work in view. Cleaner CPU, memory, I/O, and backplane
+  boards may be the practical prerequisite for reliable bank select, PS/2, and
+  controller wiring.
 - Turn the current startup-time ROM disable path into a documented memory-control
   service.
 - Add memory management so programs can load to arbitrary addresses and support larger/arbitrary sizes.
@@ -396,6 +415,8 @@ Implementation thoughts:
 Questions to settle:
 - Which I/O address should hold the bank/control register on each platform, and can
   the same logical register layout be used for both?
+- Should the first bank-select implementation be GAL-based, 74-series based, or
+  a deliberately temporary prototype-only latch?
 - The first shared target is a 16 KiB-ish banked RAM concept, with
   platform-specific decode hidden behind the same command/API surface. The actual
   address window may differ between platforms.
@@ -406,6 +427,8 @@ Questions to settle:
 
 Todo:
 - Support console input from serial UART or PS/2 keyboard.
+- Improve shell editing: backspace/delete, left/right cursor movement, and
+  up/down command recall.
 - Expand output routing beyond the initial serial/VERA/both system setting.
 - Add PS/2 keyboard hardware/software support.
 - Probe boot-time devices and report what was found. Treat the UART as always present, mirror output to VERA when register readback succeeds, and replace unconditional LCD init with a presence check.
@@ -421,6 +444,10 @@ Implementation thoughts:
   - `console in uart|ps2`
   - `console out serial|vera|both`
   - `console status`
+- Implement editing first against the existing UART path, then feed the same
+  console input path from PS/2 once scan-code translation is stable.
+- Keep command recall modest, such as 8 or 16 entries, and measure resident size
+  before increasing history depth.
 - Current first step: system console output defaults to serial and can be switched
   to VERA or mirrored to both from the shell.
 - ROM and `SYSTEM.BIN` should use the same console autodetect path so booting from SD can show the same device report on serial and VERA.
@@ -433,33 +460,47 @@ Questions to settle:
 - Should input be single-source only, or should UART and keyboard both feed a shared input queue?
 - Do we want ANSI escape handling in the VERA backend, or should shell/apps use explicit OS calls for color/cursor?
 
-## VERA Text Commands
+## VERA Hardware Commands
 
-Todo:
-- Expand `VERA.COM` with commands for text color and background color.
-- Add commands for border/background where the hardware supports it.
+Current first pass:
+- `VERA.COM` now has an app-local diagnostic/demo surface for text, color,
+  palette, raw VRAM, sprites, and PSG sound.
+- Text and console-adjacent commands: `clear`, `echo`, `goto`, `status`,
+  `border`, display `window`, `color`, `text`, `bars`, and `charset`.
+- Raw hardware commands: `vram poke`, `vram fill`, `vram dump`, `palette set`,
+  `palette bars`, `sprite show`, `sprite move`, `sprite hide`, `sprite bounce`,
+  `psg tone`, `psg noise`, and `psg stop`.
+- Keep VERA text-console support separate from richer VERA hardware tests. The
+  console path should stay small and reliable, while `VERA.COM` and later demo
+  apps can carry larger graphics/sound helpers locally.
 
-Implementation thoughts:
-- Short-term commands:
-  - `vera clear`
-  - `vera echo ...`
-  - `vera goto x,y`
-  - `vera color fg[,bg]`
-  - `vera border color`
-  - `vera status`
+Future work:
+- Add deeper bitmap/tile-mode tests after the raw VRAM and palette commands are
+  validated on hardware.
+- Add external asset loading for tile, bitmap, sprite, or palette data.
+- Grow the sprite/audio tests into small standard demos where useful: bouncing
+  sprite, raster/color bars, simple waveform/noise tests, and maybe a tiny game
+  input visualizer once controller polling exists.
 - The boot-services and OS tables already expose `vera_set_color` and `vera_set_border`. If `vera_set_color` currently only preserves or forces part of the color byte, update the VERA text driver to make foreground/background explicit.
 - Use numeric parsing already exposed through OS vectors, and accept both hex and small decimal where useful.
 - Consider a shared color parser later if LCD/console/VERA all start needing color-like arguments.
+- Keep these richer VERA features out of `SYSTEM.BIN` unless several apps or the
+  console path genuinely need them. `VERA.COM` and later demos/games can carry
+  larger graphics/sound helpers locally.
 
 Questions to settle:
 - Do we want color names (`red`, `cyan`, `white`) or only numeric values?
 - Should `VERA.COM` change the current console output color if VERA is selected as the console backend, or only the VERA device state?
+- How much of VERA graphics/sprite/sound should be a diagnostic command surface
+  versus a reusable app/game library?
 
 ## Game Controller Input
 
 Todo:
 - Add SNES controller support after the keyboard console path is usable.
 - Provide a portable controller API that can report raw button state and controller presence.
+- Add a simple controller polling test app first so wiring/timing can be
+  validated without committing controller state to the resident OS ABI.
 
 Implementation thoughts:
 - Use the existing `snes.s` reference as the hardware template:
@@ -475,8 +516,10 @@ Implementation thoughts:
 - On Z80, pick an 8255 mapping that keeps data pins on inputs and latch/clock on outputs; avoid consuming SPI card-detect/write-protect inputs if possible.
 
 Questions to settle:
-- Should controller state be exposed through OS vectors only, or should ROM diagnostics also get a tiny boot-service hook?
-- Do we want a polling command/app first, or should controllers feed a system input device abstraction?
+- After the polling app works, should controller state be exposed through OS
+  vectors, a shared input abstraction, or remain app-local until a game needs it?
+- Does ROM need any controller diagnostic hook, or is this strictly a system/app
+  feature?
 
 ## CP/M And DOS Alignment
 
@@ -638,7 +681,15 @@ Possible next milestones:
      resident.
 Active next milestone:
 
-4. Memory and process management:
+4. Console usability:
+   - Add shell backspace/delete handling, left/right cursor movement, and
+     command recall.
+   - Keep the first pass independent of PS/2 so it can be tested immediately over
+     UART.
+   - Fold PS/2 into the same console input path after keyboard scan-code handling
+     is stable.
+
+5. Memory and process management:
    - Keep the validated stage-zero contract common across 6502 and Z80.
    - Add map/size guardrails so future resident growth fails at build time with
      actionable memory-range errors instead of freezing on hardware.
@@ -650,19 +701,25 @@ Active next milestone:
    - Add banked-memory APIs now that both current platforms have ROM reclaim and
      512 KiB SRAM; keep fixed `.COM` loading until bank diagnostics are proven.
    - Add larger/arbitrary program loading only after memory metadata is stable.
-5. Console and terminal:
+6. Console and terminal:
    - Add explicit console routing/status APIs.
-   - Improve line editing with cursor movement, deletion, and command recall.
+   - PS/2 keyboard should become terminal/console input, not just a diagnostic
+     device.
    - Decide whether to support ANSI/VT escape handling or a smaller native terminal
      control API.
-6. Shell behavior:
+7. Shell behavior:
    - Add command search path once current directories and drives exist.
-   - Add batch/submission files.
+   - Skip batch/submission files for now. They are useful eventually, but below
+     shell editing, PS/2 input, controller testing, and memory banking.
    - Add shell-level redirection after write APIs and handle-style file services
      exist. `ECHO.COM` currently implements its own DOS-like `>` syntax as the
      first write-path probe.
-   - Consider pipes only after process and stream abstractions exist.
-7. Compatibility experiments:
+   - Skip pipes for now; reconsider only after process and stream abstractions
+     exist.
+8. Game/controller input:
+   - Add SNES/game-controller support after PS/2 keyboard input is useful.
+   - Start with a polling test app before adding resident controller APIs.
+9. Compatibility experiments:
    - Optionally explore a CP/M or DOS compatibility loader/shim much later.
    - Keep any compatibility layer separate from the native JRE8BOS ABI so normal
      apps can continue to be recompiled from source for JRE8BOS.

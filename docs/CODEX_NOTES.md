@@ -69,8 +69,9 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   one-slash parsing in app-local write modules.
 - FAT filenames are 8.3 only for now. Do not add long filename support or create
   LFN entries unless that is explicitly prioritized.
-- FAT timestamps are deferred until the system has a real clock or other
-  authoritative time source.
+- `DIR.COM` displays FAT write timestamps. New entries currently use the fixed
+  placeholder timestamp `1980-01-01 00:00` until the system has a real clock or
+  other authoritative time source.
 - Do not add a runnable `FORMAT.COM` for the single boot drive. It would mostly
   erase the SD card the system is executing from. Keep any future work as
   lower-level media/FAT primitives until there is a safe second target or a
@@ -83,6 +84,15 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Read-only file handles are now resident ABI `0x0018`: up to four simultaneous
   sequential read handles. Keep write handles separate until their resident size
   cost is measured against the large FAT write apps.
+- File create/replace/append are now resident write ABI calls. This made
+  `TOUCH.COM` and `ECHO.COM` small enough to be worth the resident cost.
+- Moving delete into the OS was measured and is a good future candidate, but is
+  currently deferred to preserve `SYSTEM.BIN` headroom. Measured cost/savings:
+  6502 `SYSTEM.BIN` +601 bytes, `DEL.COM` -13671 bytes, `COPY.COM` -648 bytes,
+  `MOVE.COM` -648 bytes; Z80 `SYSTEM.BIN` +505 bytes, `DEL.COM` -12262 bytes,
+  `COPY.COM` -551 bytes, `MOVE.COM` -551 bytes. It would add one ABI vector and
+  resident `fat_delete.c`; `DEL.COM` would become a thin ABI app while
+  `COPY.COM`/`MOVE.COM` would still keep the copy/write stack.
 
 ## Duplication Guidance
 
@@ -112,5 +122,8 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 - Keep `ABI.md`, `MEMORY_LAYOUT.md`, and `ROADMAP.md` aligned with measured
   builds after memory map, ABI, loader, or command-set changes.
+- After each major code change, finish the host build/size check first, then
+  update the docs while hardware testing is happening so the measured state does
+  not drift out of date.
 - Document paused ideas instead of deleting the context. Banking, deeper paths,
   overlays, and compatibility shims are future work, not forgotten work.

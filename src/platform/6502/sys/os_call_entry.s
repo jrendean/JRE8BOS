@@ -4,7 +4,7 @@
 .import _os_transient_return_code
 .importzp ptr1
 
-OS_ABI_VERSION = $0015
+OS_ABI_VERSION = $001C
 TRANSIENT_CMDLINE_ADDR = $8080
 
 BDOS_FN_GET_VERSION = $00

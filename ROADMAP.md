@@ -18,21 +18,22 @@ Status as of the current filesystem/memory checkpoint:
   it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into the resident load
   address, and jumps to it.
 - Current size report: 6502 `STAGE0.BIN` is 5047 bytes and runs at
-  `$1000-$23B6`, leaving 19529 bytes before the sector list at `$7000`. 6502 resident
-  `SYSTEM.BIN` is 23688 bytes and runs at `$8100-$DD87`, leaving 8312 bytes
-  before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4900 bytes and runs at
-  `$E700-$FA23`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$D41D`, leaves 9186 bytes
-  before BSS at `$F800`, and leaves 8704 bytes of sector-rounded load room
-  before high state.
+  `$1000-$23B6`, leaving 19529 bytes before the sector list at `$7000`. 6502
+  resident `SYSTEM.BIN` is 29808 bytes and runs at `$8100-$F56F`, leaving 2192
+  bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4900 bytes and runs
+  at `$E700-$FA23`, with BSS at `$FC00` before the high-stage limit. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EA21`, leaves 3550 bytes
+  before high state at `$F800`, and leaves 3072 bytes of sector-rounded load
+  room before high state.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
 - The first read-only memory/process-management probe is in place: the OS exposes
   memory info/region vectors and `MEM.COM` reports them.
-- Disk/system metadata has a first implementation: the OS exposes FAT media info,
-  and `DIR.COM /v` reports label, FAT type, SD addressing mode, cluster size,
-  total bytes, free bytes, and used bytes. `DIR.COM /v` now uses a resident
-  media-info cache after the first free-space scan. `LS` aliases to `DIR.COM`.
+- Disk/system metadata has a first implementation: `LABEL.COM /v` reports label,
+  FAT type, SD addressing mode, cluster size, total bytes, free bytes, and used
+  bytes. `DIR.COM` is intentionally kept small and fast; it supports timestamps,
+  compact size/`<DIR>` output, wildcards, and `/ad` directory-only listings.
+  `LS` aliases to `DIR.COM`.
 
 Current flat-memory refactor direction:
 
@@ -55,12 +56,13 @@ Paused filesystem work to resume after memory/layout stabilization:
   formatting, and clearer human-facing error text.
 - Disk and system metadata: first free/total space, cluster size, filesystem
   type, SD addressing mode, and label reporting is implemented through
-  `DIR.COM`; volume label writing is implemented through `LABEL.COM`.
+  `LABEL.COM /v`; volume label writing is implemented through `LABEL.COM`.
   Manual media reinitialization exists through the resident `media refresh`
   command. The current VERA SD backend does not provide reliable card-change
   detection, so automatic media-change handling is deferred unless future
-  hardware or a backend exposes a clear signal. FAT timestamp support is deferred
-  until the system has a clock.
+  hardware or a backend exposes a clear signal. Directory listings print FAT
+  write timestamps; new entries currently use fixed placeholder timestamps until
+  the system has a clock.
 
 Immediate memory/layout questions:
 
@@ -70,8 +72,8 @@ Immediate memory/layout questions:
   The attempted inherited-state optimization reduced it to about 3100 bytes, but
   failed on hardware with `S0 read $02`.
 - Can the large resident FAT implementation be split internally or trimmed so
-  read-only/path services and write/create services do not pull in unnecessary
-  helpers on every build?
+  read/path services and resident create/replace/append services do not pull in
+  unnecessary helpers on every build?
 - Keep removing platform-specific staging code that can be replaced with
   role-based or platform-neutral boot contracts.
 - Should the fixed 6502 OS vector/command-line/cache page remain at `$8000`, or
@@ -140,9 +142,10 @@ wrappers, and the old `fat_read_file` compatibility wrapper. The resident system
 still carries VERA SD and core VERA text support because FAT access and console
 output depend on them. After moving write-capable FAT operations into transient
 apps, trimming unused direct FAT app vectors, making debug output opt-in, and
-moving resident 32-bit decimal formatting out to `DIR.COM`, current 6502
-`SYSTEM.BIN` is 23688 bytes and current Z80 `SYSTEM.BIN` is 20510
-bytes.
+moving resident 32-bit decimal formatting out to `DIR.COM`, adding resident
+create/replace/append path-based write calls, and moving verbose media reporting
+to `LABEL.COM /v`, current 6502 `SYSTEM.BIN` is 29808 bytes and current Z80
+`SYSTEM.BIN` is 26146 bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -229,7 +232,8 @@ Possible size work:
 - replace generic C helpers with smaller specialized routines where it matters
 - remove duplicate status/string tables from resident code where possible
 - keep FAT write operations split by responsibility so resident builds only link
-  read/path/metadata code and write-capable apps link their local write module
+  broadly useful read/path/create/replace/append code, while less common
+  mutations remain app-local
 - keep narrow hardware support in apps unless most of the resident system or app
   ecosystem needs it
 
@@ -244,15 +248,15 @@ size for the current source. cc65 `-Cl` is not a good default here; it overflowe
 Current size checkpoint after moving narrow services to apps, aligning Z80 stage
 zero, removing stage diagnostics, replacing resident decimal division, moving
 Z80 stage zero up to `$E700`, allowing Z80 `SYSTEM.BIN` to overlap old stage-zero
-memory through a low-RAM tail-copy trampoline, removing resident write vectors,
-removing unused direct FAT app vectors, pruning unused app-facing OS ABI entries,
-making debug output opt-in, and moving resident 32-bit decimal formatting out to
-`DIR.COM`:
+memory through a low-RAM tail-copy trampoline, pruning unused app-facing OS ABI
+entries, making debug output opt-in, moving resident 32-bit decimal formatting
+out of the OS, moving path helpers and create/replace/append into the resident
+ABI, and moving verbose media reporting to `LABEL.COM /v`:
 
-- 6502 `SYSTEM.BIN`: 23688 bytes, `$8100-$DD87`, 8312 bytes free before `$FE00`
+- 6502 `SYSTEM.BIN`: 29808 bytes, `$8100-$F56F`, 2192 bytes free before `$FE00`
 - 6502 `STAGE0.BIN`: 5047 bytes, `$1000-$23B6`
-- Z80 `SYSTEM.BIN`: 20510 bytes, `$8400-$D41D`, 8704 bytes of sector-rounded
-  free load room and 9186 bytes of raw free space before `$F800`
+- Z80 `SYSTEM.BIN`: 26146 bytes, `$8400-$EA21`, 3072 bytes of sector-rounded
+  free load room and 3550 bytes of raw free space before `$F800`
 - Z80 `STAGE0.BIN`: 4900 bytes, `$E700-$FA23`
 
 ### 6. Memory Map Changes: First Implementation Step
@@ -509,24 +513,23 @@ Current state:
 - The resident OS now exposes path resolution and separator testing through ABI
   `0x0016`, so read apps and write-capable apps share current-directory and `A:`
   drive handling without duplicating that resolver in every command.
-- The resident OS now caches FAT media metadata through ABI `0x0017`; write apps
-  invalidate the cache after successful filesystem changes, and `media refresh`
-  reparses media state after SD swaps.
+- The resident OS still exposes a cache invalidation hook for FAT/media metadata.
+  The verbose media-info query itself is now app-local to `LABEL.COM /v`.
 - `DIR.COM` supports shared, case-insensitive `*` and `?` wildcard matching
-  against displayed 8.3 names. The shell aliases `LS` to `DIR.COM` and `TYPE`
-  to `CAT.COM` before same-name transient lookup, avoiding duplicate transient
-  binaries for equivalent behavior and ignoring stale `LS.COM`/`TYPE.COM` files.
-- `DIR.COM /v` also reports FAT media metadata after listings: volume label, FAT
-  type, SD addressing mode, cluster size, total bytes, free bytes, and used bytes.
-  The free-space count is cached after the first scan until a write app
-  invalidates it or `media refresh` reparses the card.
-- File metadata now carries FAT attributes through the OS API, and directory
-  listings show `RHSDA` flags.
+  against displayed 8.3 names, `/ad` directory-only filtering, and compact
+  timestamp/size output. The shell aliases `LS` to `DIR.COM` and `CAT` to
+  `TYPE.COM` before same-name transient lookup, avoiding duplicate transient
+  binaries for equivalent behavior and ignoring stale `LS.COM`/`CAT.COM` files.
+- `LABEL.COM /v` reports FAT media metadata: volume label, FAT type, SD
+  addressing mode, cluster size, total bytes, free bytes, and used bytes. Keeping
+  this out of `DIR.COM` preserves fast load time for the common directory command.
+- File metadata now carries FAT attributes through the OS API. `DIR.COM` no
+  longer prints the `RHSDA` column by default, keeping the common listing compact.
 - The block layer and FAT layer have initial single-sector write support, proven
   through conservative `TOUCH.COM` support that creates zero-byte 8.3 files in
   root, the current directory, or nested subdirectories. Write-capable apps
-  link the narrow FAT write module they need locally instead of using resident OS
-  write vectors.
+  link the narrow FAT write module they need locally unless covered by the
+  resident create/replace/append calls.
 - File deletion exists through `DEL.COM`; it removes normal files and frees their
   FAT cluster chains while refusing directories and read-only/hidden/system files.
   Wildcard deletion exists for matching files.
@@ -553,7 +556,8 @@ Current state:
   Keep the useful lower-level work as media/FAT primitives instead: trusted block
   capacity reporting, boot-sector generation, FAT/root/data-region
   initialization, and media refresh/identity handling.
-- FAT timestamps are intentionally skipped until a clock or other authoritative
+- FAT timestamps are displayed by `DIR.COM`. New entries currently use the fixed
+  placeholder timestamp `1980-01-01 00:00` until a clock or other authoritative
   time source exists.
 - Duplicate create/rename targets now use a distinct `exists` status instead of
   the generic `format` status.
@@ -616,11 +620,10 @@ Possible next milestones:
      identifiers.
 3. Disk and system metadata:
    - Completed first reporting pass: free space, total space, cluster size,
-     filesystem type, SD addressing mode, and current volume label are exposed
-     through `fat_get_media_info` and displayed by `DIR.COM /v`.
-   - Completed first cache/reinit pass: `DIR.COM /v` uses resident cached media
-     info after the first free-space scan, write apps invalidate that cache, and
-     `media refresh` manually reparses FAT state after SD card swaps.
+     filesystem type, SD addressing mode, and current volume label are displayed
+     by `LABEL.COM /v`.
+   - Completed first cache/reinit pass: write apps invalidate cached media state,
+     and `media refresh` manually reparses FAT state after SD card swaps.
    - Keep media-change handling manual on current VERA SD hardware. Revisit
      automatic detection only if future hardware/backend support provides a
      reliable signal or a cheap probe.
@@ -717,8 +720,8 @@ Todo:
 - Continue moving repeated app logic behind OS vectors when it clearly saves space.
 - Keep narrow diagnostics and hardware controls app-local when they are not used
   by most of the resident system or app ecosystem.
-- Remove stale duplicate app source files after aliases replace them. The old
-  unbuilt `TYPE` source was removed; `TYPE` now stays a shell alias to `CAT.COM`.
+- Remove stale duplicate app source files after aliases replace them. `TYPE.COM`
+  is the built file-print app; `CAT` is a shell alias to `TYPE.COM`.
 - Audit app-facing OS vectors before adding new ones. ABI `0x0014` removed unused
   app vectors for shell execution, raw console input, file stat, bounded string
   copy, tokenization, and directory changes.
@@ -729,8 +732,8 @@ Todo:
   grew resident images by only a few bytes because the resolver was already used
   internally, while shrinking the large FAT write apps by removing duplicate
   current-directory path code.
-- ABI `0x0017` added resident FAT/media metadata cache invalidation. This makes
-  repeated `DIR.COM /v` calls faster while keeping write implementations app-local.
+- ABI `0x0017` added resident FAT/media metadata cache invalidation. The verbose
+  media-info display later moved to `LABEL.COM /v` so `DIR.COM` stays small.
 - ABI `0x0018` changed the resident sequential-read API from one implicit open
   file to four explicit read-only handles. This is the first measured step toward
   a fuller native handle API; write handles remain future work.

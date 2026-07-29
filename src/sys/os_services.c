@@ -1,4 +1,5 @@
 #include "os.h"
+#include "block_device.h"
 #include "commands.h"
 #include "console.h"
 #include "fat_read.h"
@@ -384,16 +385,62 @@ static unsigned char os_path_split_dir_pattern(const char* arg,
     return (unsigned char)(pattern[0] != '\0');
 }
 
-static fat_status_t os_fat_get_volume_label(char* label, unsigned int max_len) {
-    return fat_get_volume_label(label, max_len);
-}
-
-static fat_status_t os_fat_get_media_info(fat_media_info_t* info) {
-    return fat_get_media_info(info);
-}
-
 static void os_fat_invalidate_media_cache(void) {
     fat_invalidate_media_info_cache();
+}
+
+static fat_status_t os_fat_write_prepare(void) {
+    if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {
+        return FAT_ERR_MEDIA;
+    }
+    if (block_device_init() != BD_OK) {
+        return FAT_ERR_MEDIA;
+    }
+    return fat_init();
+}
+
+static fat_status_t os_fat_prepare_path(const char* path) {
+    fat_status_t status = os_fat_write_prepare();
+    if (status != FAT_OK) {
+        return status;
+    }
+    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
+        return FAT_ERR_NOTFOUND;
+    }
+    return FAT_OK;
+}
+
+static fat_status_t os_fat_finish_write_status(fat_status_t status) {
+    if (status == FAT_OK) {
+        os_fat_invalidate_media_cache();
+    }
+    return status;
+}
+
+static fat_status_t os_fat_create_file_zero(const char* path) {
+    fat_status_t status = os_fat_prepare_path(path);
+    if (status != FAT_OK) {
+        return status;
+    }
+    return os_fat_finish_write_status(fat_create_file_zero_path(os_path_buffer));
+}
+
+static fat_status_t os_fat_write_file_replace(const char* path, const unsigned char* data, unsigned int length) {
+    fat_status_t status = os_fat_prepare_path(path);
+    if (status != FAT_OK) {
+        return status;
+    }
+    status = fat_write_file_replace_path(os_path_buffer, data, length);
+    return os_fat_finish_write_status(status);
+}
+
+static fat_status_t os_fat_append_file(const char* path, const unsigned char* data, unsigned int length) {
+    fat_status_t status = os_fat_prepare_path(path);
+    if (status != FAT_OK) {
+        return status;
+    }
+    status = fat_append_file_path(os_path_buffer, data, length);
+    return os_fat_finish_write_status(status);
 }
 
 static unsigned char os_file_handle_is_valid(unsigned char handle) {
@@ -647,7 +694,6 @@ void os_init(void) {
     os->console_put_hex8 = console_put_hex8;
     os->console_put_hex16 = console_put_hex16;
     os->console_put_dec16 = console_put_dec16;
-    os->fat_get_volume_label = os_fat_get_volume_label;
     os->file_open_read = os_file_open_read;
     os->file_read = os_file_read;
     os->file_close = os_file_close;
@@ -681,8 +727,10 @@ void os_init(void) {
     os->path_join = os_path_join;
     os->mem_get_info = os_mem_get_info;
     os->mem_get_region = os_mem_get_region;
-    os->fat_get_media_info = os_fat_get_media_info;
     os->fat_invalidate_media_cache = os_fat_invalidate_media_cache;
+    os->fat_create_file_zero = os_fat_create_file_zero;
+    os->fat_write_file_replace = os_fat_write_file_replace;
+    os->fat_append_file = os_fat_append_file;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

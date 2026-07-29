@@ -3,6 +3,7 @@ Z88DK = zcc
 POWERSHELL = C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 CL65_OPT_FLAGS ?= -Os
 Z88DK_OPT_FLAGS ?= -SO3 --opt-code-size
+Z80_JOBS ?= $(if $(NUMBER_OF_PROCESSORS),$(NUMBER_OF_PROCESSORS),8)
 DEBUGOUTPUT ?= 0
 
 OUTDIR = output
@@ -36,10 +37,8 @@ endif
 
 APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
-APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_file_write.c
+APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c
+APP_FAT_INFO_SRCS = src/apps/app_fat_info.c
 APP_FAT_COPY_SRCS = src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -48,10 +47,7 @@ APP_FAT_MOVE_SRCS = src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_copy.c src/drivers/fat_delete.c
-APP_FAT_TOUCH_SRCS = src/apps/app_fat_touch.c src/apps/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_touch.c
+APP_FAT_TOUCH_SRCS = src/apps/app_fat_touch.c
 APP_FAT_DEL_SRCS = src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -71,7 +67,7 @@ APP_FAT_RMDIR_SRCS = src/apps/app_fat_rmdir.c src/apps/app_platform_block.c \
 APP_FAT_LABEL_SRCS = src/apps/app_fat_label.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_label.c
+	src/drivers/fat_read.c src/drivers/fat_media.c src/drivers/fat_write_common.c src/drivers/fat_label.c
 APP_FAT_ATTR_SRCS = src/apps/app_fat_attr.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -87,7 +83,7 @@ APP_SRCS_SD = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_ver
 APP_SRCS_BANK = src/apps/bank.c src/apps/app_dump.c
 APP_SRCS_TYPE = src/apps/type.c src/apps/app_status.c
 APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
-APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c $(APP_FAT_LABEL_SRCS)
+APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c $(APP_FAT_INFO_SRCS) $(APP_FAT_LABEL_SRCS)
 APP_SRCS_PWD = src/apps/pwd.c
 APP_SRCS_DIR = src/apps/dir.c src/apps/app_status.c
 APP_SRCS_HEXDUMP = src/apps/hexdump.c src/apps/app_status.c src/apps/app_dump.c
@@ -126,7 +122,7 @@ system: directories apps_6502 apps_z80
 	$(MAKE) 6502_build
 
 z80: clean_z80
-	$(MAKE) z80_build
+	$(MAKE) -j$(Z80_JOBS) z80_build
 
 6502_build: rom_6502 apps_6502
 	$(MAKE) validate_6502
@@ -225,7 +221,10 @@ system_6502: directories
 		src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_6551.c \
 		src/drivers/driver_vera_text.c \
-		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+		src/drivers/block_device.c src/drivers/block_device_write.c \
+		src/drivers/fat_read.c src/drivers/fat_write_common.c \
+		src/drivers/fat_file_write.c src/drivers/fat_touch.c \
 		src/platform/6502/common/platform_6502.c \
 		src/platform/6502/common/run_program.s \
 		-C src/platform/6502/sys/system_image.cfg \
@@ -313,8 +312,10 @@ system_z80: directories
 		src/platform/z80/sys/os_call_entry.asm \
 		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \
-		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c \
-		src/drivers/block_device.c src/drivers/fat_read.c \
+		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+		src/drivers/block_device.c src/drivers/block_device_write.c \
+		src/drivers/fat_read.c src/drivers/fat_write_common.c \
+		src/drivers/fat_file_write.c src/drivers/fat_touch.c \
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/common/io_z80.asm \
 		-bn $(OUTZ80)/system.bin \

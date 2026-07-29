@@ -25,6 +25,7 @@ void fat_fill_raw_entry(unsigned char* dir_entry_ptr,
         dir_entry_ptr[i] = raw_name[i];
     }
     dir_entry_ptr[11] = attributes;
+    dir_entry_ptr[24] = 0x21;
     fat_write_u16_le(&dir_entry_ptr[26], start_cluster);
     fat_write_u32_le(&dir_entry_ptr[28], file_size);
 }

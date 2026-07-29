@@ -97,61 +97,6 @@ static void dir_print_entry(const os_file_info_t* info) {
     app_putc('\n');
 }
 
-static void dir_print_media_info(void) {
-    fat_media_info_t media;
-    fat_status_t status;
-    unsigned long cluster_bytes;
-    unsigned long total_bytes;
-    unsigned long free_bytes;
-    unsigned long used_bytes;
-    char label[12];
-
-    status = app_fat_get_media_info(&media);
-    if (status != FAT_OK) {
-        app_print_fat_error("DIR", "media", status);
-        return;
-    }
-
-    cluster_bytes = (unsigned long)media.bytes_per_sector *
-                    (unsigned long)media.sectors_per_cluster;
-    total_bytes = cluster_bytes * (unsigned long)media.cluster_count;
-    free_bytes = cluster_bytes * (unsigned long)media.free_clusters;
-    used_bytes = total_bytes >= free_bytes ? total_bytes - free_bytes : 0;
-
-    app_puts("A:");
-    if (app_fat_get_volume_label(label, sizeof(label)) == FAT_OK && label[0] != '\0') {
-        app_putc(' ');
-        app_puts(label);
-    }
-    app_puts(" FAT");
-    app_put_dec16(media.fat_bits);
-    app_puts(media.high_capacity ? " SDHC\n" : " SDSC\n");
-
-    app_puts("Cluster ");
-    dir_print_size(cluster_bytes);
-    app_puts(" bytes\n");
-    app_puts("Total ");
-    dir_print_size(total_bytes);
-    app_puts(" bytes\n");
-    app_puts("Free ");
-    dir_print_size(free_bytes);
-    app_puts(" bytes\n");
-    app_puts("Used ");
-    dir_print_size(used_bytes);
-    app_puts(" bytes\n");
-}
-
-static unsigned char dir_is_verbose_arg(const char* arg) {
-    if (arg[0] != '/') {
-        return 0;
-    }
-    if (arg[1] != 'v' && arg[1] != 'V') {
-        return 0;
-    }
-
-    return (unsigned char)(arg[2] == '\0');
-}
-
 static unsigned char dir_is_dirs_only_arg(const char* arg) {
     if (arg[0] != '/') {
         return 0;
@@ -188,26 +133,23 @@ void transient_main(void) {
     char dirname[OS_PATH_MAX];
     char pattern[FAT_MAX_FILENAME];
     const char* arg = "";
-    unsigned char verbose = 0;
     unsigned char dirs_only = 0;
     unsigned char arg_idx;
     unsigned char fallback_file_pattern = 0;
     unsigned char header_printed = 0;
 
-    if (argc > 4) {
-        app_puts("Usage: dir [/v] [/ad] [A:][DIR|PATTERN]\n");
+    if (argc > 3) {
+        app_puts("Usage: dir [/ad] [A:][DIR|PATTERN]\n");
         app_exit(1);
         return;
     }
     for (arg_idx = 1; arg_idx < argc; arg_idx++) {
-        if (dir_is_verbose_arg(argv[arg_idx])) {
-            verbose = 1;
-        } else if (dir_is_dirs_only_arg(argv[arg_idx])) {
+        if (dir_is_dirs_only_arg(argv[arg_idx])) {
             dirs_only = 1;
         } else if (arg[0] == '\0') {
             arg = argv[arg_idx];
         } else {
-            app_puts("Usage: dir [/v] [/ad] [A:][DIR|PATTERN]\n");
+            app_puts("Usage: dir [/ad] [A:][DIR|PATTERN]\n");
             app_exit(1);
             return;
         }
@@ -281,8 +223,5 @@ void transient_main(void) {
     }
     app_put_dec16(printed);
     app_puts(" entries\n");
-    if (verbose) {
-        dir_print_media_info();
-    }
     app_exit_success();
 }

@@ -101,7 +101,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x0018`
+- ABI version: `0x001C`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -118,43 +118,49 @@ The OS vector order is part of the ABI:
 6. `console_put_hex8`
 7. `console_put_hex16`
 8. `console_put_dec16`
-9. `fat_get_volume_label`
-10. `file_open_read`
-11. `file_read`
-12. `file_close`
-13. `dir_open`
-14. `dir_read`
-15. `dir_close`
-16. `strcmp`
-17. `strchr`
-18. `strlen`
-19. `strcopy`
-20. `parse_hex_byte`
-21. `parse_hex_word`
-22. `parse_address_arg`
-23. `parse_hex_byte_arg`
-24. `parse_dec_u8_arg`
-25. `parse_number_arg`
-26. `parse_number_u8_arg`
-27. `get_args`
-28. `vera_clear`
-29. `vera_putc`
-30. `vera_goto`
-31. `getcwd`
-32. `has_wildcard`
-33. `wildcard_match`
-34. `path_resolve`
-35. `path_has_separator`
-36. `mem_get_info`
-37. `mem_get_region`
-38. `fat_get_media_info`
-39. `fat_invalidate_media_cache`
+9. `file_open_read`
+10. `file_read`
+11. `file_close`
+12. `dir_open`
+13. `dir_read`
+14. `dir_close`
+15. `strcmp`
+16. `strchr`
+17. `strlen`
+18. `strcopy`
+19. `parse_hex_byte`
+20. `parse_hex_word`
+21. `parse_address_arg`
+22. `parse_hex_byte_arg`
+23. `parse_dec_u8_arg`
+24. `parse_number_arg`
+25. `parse_number_u8_arg`
+26. `get_args`
+27. `vera_clear`
+28. `vera_putc`
+29. `vera_goto`
+30. `getcwd`
+31. `has_wildcard`
+32. `wildcard_match`
+33. `path_resolve`
+34. `path_has_separator`
+35. `path_is_current_drive`
+36. `path_strip_current_drive`
+37. `path_normalize`
+38. `path_split_dir_pattern`
+39. `path_join`
+40. `mem_get_info`
+41. `mem_get_region`
+42. `fat_invalidate_media_cache`
+43. `fat_create_file_zero`
+44. `fat_write_file_replace`
+45. `fat_append_file`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
-part of OS ABI `0x0018`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
+part of OS ABI `0x001C`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
 `HEXDUMP.COM`, and `BANK.COM` link the narrow helpers they need locally.
-Low-level FAT lookup/read vectors and FAT write vectors are also not exposed to
-apps. Apps use the higher-level file, directory, metadata, and current-directory
+Low-level FAT lookup/read internals are not exposed to apps. Apps use the
+higher-level file, directory, path, create/replace/append, and current-directory
 OS vectors for shared resident services. Unused app-facing vectors for shell
 execution, raw console input, file stat, bounded string copy, tokenization, and
 directory changes were removed in ABI `0x0014` to keep `SYSTEM.BIN` smaller.
@@ -164,12 +170,16 @@ ABI `0x0016` exposes the resident path resolver and path-separator test so
 read and write apps share current-directory and `A:` drive handling without
 duplicating resolver code in every FAT write command.
 ABI `0x0017` adds a resident FAT/media metadata cache invalidation hook. Write
-apps still carry their own FAT mutation code, but they notify `SYSTEM.BIN` after
-successful changes so cached `DIR.COM /v` free-space data is recomputed when
-needed.
+apps notify `SYSTEM.BIN` after successful changes so cached media/free-space data
+is recomputed when needed.
 ABI `0x0018` changes the resident sequential-read API from one implicit open
 file to up to four explicit read-only handles. `file_open_read` writes a handle,
 `file_read` takes that handle, and `file_close` closes that handle.
+ABI `0x0019` through `0x001C` move the remaining app path helpers into the OS
+table, remove resident volume-label/media-info query vectors, and add resident
+file create/replace/append calls. `LABEL.COM` carries the local media-info stack
+for `label /v`; `DEL.COM`, `REN.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`,
+`MOVE.COM`, and `ATTRIB.COM` still carry their operation-specific mutation code.
 
 The resident system installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -239,17 +249,12 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
 - Wildcard matching is shared through the OS table. Current matching is
   case-insensitive and supports `*` and `?` against displayed 8.3 names such as
   `HELLO.TXT` or `DIR.2`.
-- File metadata includes the raw FAT attribute byte. Directory listings display
-  the common `RHSDA` flags: read-only, hidden, system, directory, and archive.
-- Write-capable commands link the FAT write path locally instead of calling
-  resident OS write vectors. `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
-  `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, and `MOVE.COM` each carry the narrow
-  write/delete/rename/directory/copy module they need plus shared write helpers.
-  This keeps create/delete/rename/copy policy out of `SYSTEM.BIN` until a true
-  resident write API is worth the space.
+- File metadata includes the raw FAT attribute byte and FAT write date/time.
+  Directory listings print timestamp, `<DIR>` or a right-aligned six-character
+  size field, and filename. `DIR /ad` filters listings to directories only.
 - `TOUCH.COM` creates zero-byte 8.3 files in the current directory, root
-  directory, or a nested 8.3 path through app-local FAT write
-  code with resident path resolution, and refuses duplicate names.
+  directory, or a nested 8.3 path through the resident create-file ABI call, and
+  refuses duplicate names.
 - `DEL.COM` deletes normal files with or without allocated clusters, frees the
   FAT cluster chain, supports `*` and `?` wildcard deletion for matching files,
   and refuses directories plus read-only/hidden/system files.
@@ -258,8 +263,8 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   entries.
 - `ECHO.COM <text> > <file>` writes the supplied text plus newline to a new or
   existing 8.3 file. `ECHO.COM <text> >> <file>` appends the text plus newline,
-  creating the file if needed. This remains app-local FAT write code, not a
-  resident general handle API.
+  creating the file if needed. Create/replace/append use resident write ABI calls;
+  this is still path-based, not a general write-handle API.
 - `COPY.COM [/y] <src> <dst> [/y]` streams a normal file to a destination file.
   `COPY.COM [/y] <pattern> <dir> [/y]` copies matching normal files into an
   existing destination directory using the original filenames. By default it
@@ -277,21 +282,20 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
 - Memory-map reporting is exposed through `mem_get_info` and `mem_get_region`.
   This is read-only fixed-memory reporting today and is the placeholder for later
   banked-memory reporting and allocation services.
-- Disk/media reporting is exposed through `fat_get_media_info`. It reports the
-  current FAT media geometry and free-cluster count for the single `A:` drive.
-  `DIR.COM /v` uses this to show FAT type, SD card addressing mode, cluster
-  size, total bytes, free bytes, and used bytes after listings. The first
-  metadata query after boot, `media refresh`, or a successful write scans the FAT
-  to count free clusters; later metadata queries reuse the resident cache.
+- Disk/media reporting is now app-local to `LABEL.COM /v`, not exposed through
+  the resident OS table. It reports the current `A:` volume label, FAT type, SD
+  card addressing mode, cluster size, total bytes, free bytes, and used bytes.
+  This keeps common `DIR.COM` fast and small.
 - The current VERA SD backend has no reliable card-change signal, so SD-card
   swaps are handled manually with the resident `media refresh` command.
 - Write-capable apps call `fat_invalidate_media_cache` after successful
   filesystem mutations. This keeps the resident free-space cache conservative
   without moving write policy into `SYSTEM.BIN`.
-- `LABEL.COM [name]` prints the current `A:` volume label with no argument. With
-  a name argument, it writes the FAT volume label through app-local FAT write
-  code. Labels are currently 1-11 FAT label characters with no spaces, dots, path
-  separators, or drive separators.
+- `LABEL.COM [/v|name]` prints the current `A:` volume label with no argument.
+  With a name argument, it writes the FAT volume label through app-local FAT
+  write code. `LABEL.COM /v` prints label plus media details. Labels are currently
+  1-11 FAT label characters with no spaces, dots, path separators, or drive
+  separators.
 
 ## Transient App Contract
 
@@ -486,17 +490,13 @@ The current file-oriented apps are:
 - `TYPE.COM <file>` prints a file through the OS sequential-read API.
 - `LOAD.COM <file> <addr>` loads a file to an explicit address. Since this is an
   external app, use `DEBUG RUN <addr>` with an explicit address after loading.
-- `LABEL.COM [name]` prints the current `A:` volume label, or writes a new label
-  when a name is supplied.
+- `LABEL.COM [/v|name]` prints the current `A:` volume label, writes a new label
+  when a name is supplied, or prints verbose label/media details with `/v`.
 - `PWD.COM` prints the current directory.
-- `DIR.COM [/v] [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory, one entry per
-  line, with a directory/file marker, `RHSDA` attributes, and a decimal byte
-  size. `DIR.COM` supports `*` and `?` wildcards, including forms such
-  as `*.COM` and `DIR1/*.TXT`. With `/v`, it also prints the current `A:`
-  label if present, FAT type, SD addressing mode, cluster size, total bytes,
-  free bytes, and used bytes. The first `/v` after boot, `media refresh`, or a
-  successful write can be slow because it scans the FAT; repeated `/v` calls use
-  cached resident metadata. Plain `DIR` omits that metadata footer.
+- `DIR.COM [/ad] [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory,
+  one entry per line, with timestamp, `<DIR>` or right-aligned size, and name.
+  `DIR.COM` supports `*` and `?` wildcards, including forms such as `*.COM` and
+  `DIR1/*.TXT`. `/ad` lists only directories.
 - The shell aliases `LS` to `DIR.COM` and `CAT` to `TYPE.COM` before attempting
   same-name transient lookup, so stale `LS.COM` or `CAT.COM` files on media do
   not override the compatibility aliases.
@@ -504,8 +504,8 @@ The current file-oriented apps are:
   columns.
 - `DEBUG.COM run <addr>` runs code at an explicit address as a diagnostic
   operation. This is app-local and not a resident shell built-in or OS ABI vector.
-- `TOUCH.COM <file>` creates a zero-byte 8.3 file through app-local FAT write
-  code and shared resident path resolution.
+- `TOUCH.COM <file>` creates a zero-byte 8.3 file through the resident create
+  ABI call and shared resident path resolution.
 - `DEL.COM <file|pattern>` deletes normal 8.3 files and frees their FAT cluster
   chains. Wildcard forms such as `DEL *.TMP` are supported for files; directories
   are skipped/refused.
@@ -551,9 +551,9 @@ files, while refusing directories and read-only/hidden/system files.
 stay in the same directory as the old path. `MOVE.COM` is file-oriented and uses
 copy-then-delete so it can also move files across directories.
 
-`ECHO.COM` creates, replaces, or appends to normal 8.3 files with app-local FAT
-code and shared resident path resolution. It is not a general file handle API,
-and shell-level redirection outside `ECHO.COM` is not implemented yet.
+`ECHO.COM` creates, replaces, or appends to normal 8.3 files through resident
+path-based write ABI calls. It is not a general write-handle API, and shell-level
+redirection outside `ECHO.COM` is not implemented yet.
 
 Duplicate create/rename targets report `exists` instead of the lower-level
 `format` status. Attempts to remove non-empty directories report `notempty`.
@@ -569,9 +569,9 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
 - There is no relocation format or executable header yet.
 - FAT user filenames are limited to 8.3 names. Long filename support is out of
   scope for the current filesystem layer.
-- FAT timestamps are deferred until the system has a real clock or another
-  authoritative time source. Current write commands should not invent meaningful
-  file times.
+- FAT listings display the on-disk write date/time fields. New entries created
+  by current write helpers use a fixed placeholder date/time of `1980-01-01
+  00:00` until the system has a real clock or another authoritative time source.
 - VERA SD media changes are detected manually through `media refresh`; automatic
   card-change detection is deferred unless future hardware or a backend exposes a
   reliable signal or cheap probe.

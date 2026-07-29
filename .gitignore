@@ -3,3 +3,6 @@
 
 # build folder
 output/
+
+# kicad lock files
+~*.lck

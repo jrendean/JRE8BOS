@@ -10,11 +10,6 @@
 unsigned char boot_sector[512];
 unsigned char fat_buffer[512];
 fat_params_t fat_params;
-static unsigned int fat_work_dir_sector;
-static unsigned int fat_work_dir_entries_per_sector;
-static unsigned int fat_work_entry_idx;
-static unsigned int fat_work_root_sectors;
-static unsigned char* fat_work_dir_entry_ptr;
 block_device_status_t fat_work_status;
 unsigned int fat_volume_lba;
 static unsigned int fat_dir_cursor_sector;
@@ -24,8 +19,6 @@ static unsigned int fat_dir_cursor_cluster;
 static unsigned int fat_dir_cursor_sector_in_cluster;
 static unsigned char fat_dir_cursor_is_root;
 static unsigned char fat_dir_cursor_valid;
-static fat_media_info_t fat_cached_media_info;
-static unsigned char fat_media_info_cache_valid;
 #if defined(DEBUGOUTPUT)
 static fat_diag_t fat_diag;
 #endif
@@ -35,8 +28,6 @@ static fat_diag_t fat_diag;
 #endif
 
 #define FAT_MAX_DATA_CLUSTERS 0xFFF5U
-
-static fat_status_t fat_count_free_clusters(unsigned int* free_clusters);
 
 #if defined(DEBUGOUTPUT)
 void fat_get_diag(fat_diag_t* diag) {
@@ -83,41 +74,6 @@ unsigned char is_valid_dirent(unsigned char attr) {
 
 unsigned char is_deleted(unsigned char first_char) {
     return (unsigned char)(first_char == 0xE5);
-}
-
-static void fat_copy_label_field(const unsigned char* src, char* dst, unsigned int max_len) {
-    unsigned int end;
-    unsigned int i;
-
-    if (max_len == 0) {
-        return;
-    }
-
-    end = 11;
-    while (end > 0 && src[end - 1] == 0x20) {
-        end--;
-    }
-
-    if (end >= max_len) {
-        end = max_len - 1;
-    }
-
-    for (i = 0; i < end; i++) {
-        dst[i] = (char)src[i];
-    }
-    dst[end] = '\0';
-}
-
-static unsigned char fat_label_field_has_text(const unsigned char* src) {
-    unsigned int i;
-
-    for (i = 0; i < 11; i++) {
-        if (src[i] != 0x20 && src[i] != 0x00) {
-            return 1;
-        }
-    }
-
-    return 0;
 }
 
 static void fat_8_3_to_str(const unsigned char* entry, char* name) {
@@ -537,7 +493,6 @@ fat_status_t fat_init(void) {
 #endif
 
     fat_params.valid = 0;
-    fat_media_info_cache_valid = 0;
     fat_volume_lba = 0;
 
     fat_work_status = block_device_read(0, boot_sector);
@@ -733,95 +688,7 @@ fat_status_t fat_find_path(const char* path, fat_dirent_t* entry) {
     return fat_find_in_location(parent_is_root, parent_cluster, filename, entry, 0, 0);
 }
 
-fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
-    if (!fat_params.valid || label == 0 || max_len == 0) {
-        return FAT_ERR_FORMAT;
-    }
-
-    label[0] = '\0';
-    fat_work_dir_entries_per_sector = 512 / 32;
-    fat_work_root_sectors = (fat_params.root_entries * 32 + 511) / 512;
-
-    for (fat_work_dir_sector = 0; fat_work_dir_sector < fat_work_root_sectors; fat_work_dir_sector++) {
-        fat_work_status = block_device_read(fat_params.root_sector + fat_work_dir_sector, fat_buffer);
-        if (fat_work_status != BD_OK) {
-            return fat_status_from_block_status(fat_work_status);
-        }
-
-        for (fat_work_entry_idx = 0; fat_work_entry_idx < fat_work_dir_entries_per_sector; fat_work_entry_idx++) {
-            fat_work_dir_entry_ptr = &fat_buffer[fat_work_entry_idx * 32];
-
-            if (fat_work_dir_entry_ptr[0] == 0x00) {
-                break;
-            }
-
-            if (is_deleted(fat_work_dir_entry_ptr[0]) || is_lfn_entry(fat_work_dir_entry_ptr[11])) {
-                continue;
-            }
-
-            if ((fat_work_dir_entry_ptr[11] & 0x08) != 0 && (fat_work_dir_entry_ptr[11] & 0x10) == 0) {
-                if (fat_label_field_has_text(fat_work_dir_entry_ptr)) {
-                    fat_copy_label_field(fat_work_dir_entry_ptr, label, max_len);
-                    return FAT_OK;
-                }
-            }
-        }
-    }
-
-    if (fat_params.root_entries == 0) {
-        if (fat_label_field_has_text(&boot_sector[71])) {
-            fat_copy_label_field(&boot_sector[71], label, max_len);
-            return FAT_OK;
-        }
-    } else {
-        if (fat_label_field_has_text(&boot_sector[43])) {
-            fat_copy_label_field(&boot_sector[43], label, max_len);
-            return FAT_OK;
-        }
-    }
-
-    return FAT_ERR_NOTFOUND;
-}
-
-fat_status_t fat_get_media_info(fat_media_info_t* info) {
-    fat_status_t status;
-    unsigned int free_clusters;
-
-    if (!fat_params.valid || info == 0) {
-        return FAT_ERR_FORMAT;
-    }
-    if (fat_media_info_cache_valid) {
-        *info = fat_cached_media_info;
-        return FAT_OK;
-    }
-
-    status = fat_count_free_clusters(&free_clusters);
-    if (status != FAT_OK) {
-        return status;
-    }
-
-    fat_cached_media_info.valid = fat_params.valid;
-    fat_cached_media_info.fat_bits = 16;
-    fat_cached_media_info.sectors_per_cluster = fat_params.sectors_per_cluster;
-    fat_cached_media_info.num_fats = fat_params.num_fats;
-    fat_cached_media_info.high_capacity = block_device_is_high_capacity();
-    fat_cached_media_info.bytes_per_sector = fat_params.bytes_per_sector;
-    fat_cached_media_info.reserved_sectors = fat_params.reserved_sectors;
-    fat_cached_media_info.root_entries = fat_params.root_entries;
-    fat_cached_media_info.sectors_per_fat = fat_params.sectors_per_fat;
-    fat_cached_media_info.cluster_count = fat_params.cluster_count;
-    fat_cached_media_info.free_clusters = free_clusters;
-    fat_cached_media_info.volume_lba = fat_volume_lba;
-    fat_cached_media_info.root_sector = fat_params.root_sector;
-    fat_cached_media_info.data_sector = fat_params.data_sector;
-    fat_media_info_cache_valid = 1;
-    *info = fat_cached_media_info;
-
-    return FAT_OK;
-}
-
 void fat_invalidate_media_info_cache(void) {
-    fat_media_info_cache_valid = 0;
 }
 
 fat_status_t fat_dir_open_root(void) {
@@ -1048,36 +915,6 @@ fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster) 
     }
 
     *next_cluster = read_u16_le(&fat_buffer[fat_offset]);
-    return FAT_OK;
-}
-
-static fat_status_t fat_count_free_clusters(unsigned int* free_clusters) {
-    unsigned int candidate;
-    unsigned int fat_sector = 0xFFFF;
-    unsigned int fat_offset;
-    unsigned int count = 0;
-
-    if (free_clusters == 0 || fat_params.cluster_count == 0) {
-        return FAT_ERR_FORMAT;
-    }
-
-    for (candidate = 2; candidate < fat_params.cluster_count + 2; candidate++) {
-        unsigned int next_sector = fat_volume_lba + fat_params.reserved_sectors + (candidate / 256);
-        if (next_sector != fat_sector) {
-            fat_sector = next_sector;
-            fat_work_status = block_device_read(fat_sector, fat_buffer);
-            if (fat_work_status != BD_OK) {
-                return fat_status_from_block_status(fat_work_status);
-            }
-        }
-
-        fat_offset = (candidate % 256) * 2;
-        if (read_u16_le(&fat_buffer[fat_offset]) == 0) {
-            count++;
-        }
-    }
-
-    *free_clusters = count;
     return FAT_OK;
 }
 

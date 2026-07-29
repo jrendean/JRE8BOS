@@ -4,7 +4,7 @@
 #include "fat_read.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0019
+#define OS_ABI_VERSION 0x001C
 
 #define OS_PATH_MAX 32
 #define OS_INVALID_HANDLE 0xFF
@@ -70,7 +70,6 @@ typedef struct {
     void (*console_put_hex16)(unsigned int value);
     void (*console_put_dec16)(unsigned int value);
 
-    fat_status_t (*fat_get_volume_label)(char* label, unsigned int max_len);
     fat_status_t (*file_open_read)(const char* filename, unsigned char* handle);
     fat_status_t (*file_read)(unsigned char handle, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read);
     void (*file_close)(unsigned char handle);
@@ -113,8 +112,10 @@ typedef struct {
                                const char* file);
     void (*mem_get_info)(os_memory_info_t* info);
     unsigned char (*mem_get_region)(unsigned char index, os_memory_region_t* region);
-    fat_status_t (*fat_get_media_info)(fat_media_info_t* info);
     void (*fat_invalidate_media_cache)(void);
+    fat_status_t (*fat_create_file_zero)(const char* path);
+    fat_status_t (*fat_write_file_replace)(const char* path, const unsigned char* data, unsigned int length);
+    fat_status_t (*fat_append_file)(const char* path, const unsigned char* data, unsigned int length);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)

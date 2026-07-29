@@ -171,9 +171,9 @@ $0000 | zero page            |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 23695 bytes
-- loaded range: `$8100-$DD8E`
-- free space before I/O page: 8305 bytes
+- `SYSTEM.BIN`: 29808 bytes
+- loaded range: `$8100-$F56F`
+- free space before I/O page: 2192 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -345,11 +345,11 @@ $0000 | RAM                  |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 20523 bytes
-- loaded range: `$8400-$D42A`
-- free space before high runtime/state reserve: 9173 bytes
-- sector-rounded free space before high runtime/state reserve: 8704 bytes
-- current resident tail buffered over old stage-zero memory during boot: 0 bytes
+- `SYSTEM.BIN`: 26146 bytes
+- loaded range: `$8400-$EA21`
+- free space before high runtime/state reserve: 3550 bytes
+- sector-rounded free space before high runtime/state reserve: 3072 bytes
+- current resident tail buffered over old stage-zero memory during boot: 1280 bytes
 
 Z80 stage zero disables ROM with an I/O write, then uses RAM for the full 64 KiB
 CPU-visible address space. The old stage-zero address range is reclaimed after
@@ -379,9 +379,10 @@ Z80 apps are fixed-address `.COM` images:
 - The build validates that the 6502 ROM has at least 1024 bytes between current
   ROM RAM/BSS/data use and the stage-zero load/stack address, because the ROM FAT
   and SD path has a non-trivial C call chain.
-- FAT read/path/metadata support remains resident. FAT write/create/delete/rename
-  operations are split into operation-specific modules and linked by the transient
-  apps that need them.
+- FAT read/path support remains resident. File create/replace/append are resident
+  path-based ABI calls. Delete, rename, directory create/remove, attribute
+  updates, copy streaming, volume-label writes, and verbose media/label reporting
+  remain operation-specific modules linked by the transient apps that need them.
 - LCD, LED, raw block diagnostics, and dump-formatting helpers are linked into
   the small set of apps that use them rather than into the resident system.
 - Resident builds also omit platform register dumps, unused VERA color/border/text

@@ -22,6 +22,7 @@ void vera_goto(unsigned char x, unsigned char y);
 void vera_printstring(const char* s);
 void platform_vera_write_reg(unsigned char reg, unsigned char value);
 unsigned char platform_vera_read_reg(unsigned char reg);
+void platform_vera_write_data0_seq(const unsigned char* data, unsigned int length);
 void dump_registers(void);
 void platform_led_init(void);
 unsigned char platform_led_count(void);

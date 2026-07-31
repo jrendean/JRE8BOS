@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "app_status.h"
 #include "platform.h"
 
 #define VERA_REG_ADDR_L 0x00
@@ -15,6 +16,10 @@
 #define VERA_REG_L0_CONFIG 0x0D
 #define VERA_REG_L0_MAPBASE 0x0E
 #define VERA_REG_L0_TILEBASE 0x0F
+#define VERA_REG_L0_HSCROLL_L 0x10
+#define VERA_REG_L0_HSCROLL_H 0x11
+#define VERA_REG_L0_VSCROLL_L 0x12
+#define VERA_REG_L0_VSCROLL_H 0x13
 
 #define VERA_ADDR_INC_0 0x00
 #define VERA_ADDR_INC_1 0x10
@@ -30,8 +35,20 @@
 #define VERA_PALETTE_ADDR 0x1FA00UL
 #define VERA_SPRITE_ATTR_ADDR 0x1FC00UL
 #define VERA_DEMO_SPRITE_ADDR 0x1C000UL
+#define VERA_BITMAP_ADDR 0x10000UL
+#define VERA_TILE_DATA_ADDR 0x10000UL
+#define VERA_TILE_MAP_ADDR 0x18000UL
 
 #define VERA_DC_VIDEO_SPRITES 0x40
+#define VERA_DC_VIDEO_TEXT 0x11
+#define VERA_L0_CONFIG_TEXT 0x60
+#define VERA_L0_TILEBASE_TEXT 0x78
+#define VERA_L0_CONFIG_BITMAP_4BPP 0x06
+#define VERA_L0_CONFIG_TILE_4BPP_64 0x52
+#define VERA_L0_MAPBASE_TILE ((unsigned char)(VERA_TILE_MAP_ADDR >> 9))
+#define VERA_L0_TILEBASE_TILE ((unsigned char)((VERA_TILE_DATA_ADDR >> 9) & 0xFC))
+#define VERA_LOAD_BUFFER_SIZE 512
+#define VERA_LOAD_PROGRESS_CHUNKS 8
 
 static const unsigned char demo_sprite_8x8_4bpp[32] = {
     0x11, 0x11, 0x11, 0x11,
@@ -44,15 +61,21 @@ static const unsigned char demo_sprite_8x8_4bpp[32] = {
     0x11, 0x11, 0x11, 0x11
 };
 
+static unsigned char vera_load_buffer[VERA_LOAD_BUFFER_SIZE];
+
+static void vera_palette_set(unsigned char index, unsigned char r, unsigned char g, unsigned char b);
+
 static void vera_usage(void) {
     app_puts("Usage: vera <cmd> ...\n");
     app_puts("  clear | echo <text...> | goto x,y\n");
     app_puts("  status | border color | window status|inset|full|set hs,he,vs,ve\n");
     app_puts("  color fg[,bg]\n");
     app_puts("  text x,y fg[,bg] <text...> | charset | bars\n");
+    app_puts("  load file addr | bitmap bars|checker|show addr\n");
+    app_puts("  tile demo|scroll | restore\n");
     app_puts("  vram poke addr value | fill addr len value | dump addr len\n");
-    app_puts("  palette set index r,g,b | bars\n");
-    app_puts("  sprite show x,y | move x,y | hide | bounce\n");
+    app_puts("  palette set index r,g,b | bars | load file\n");
+    app_puts("  sprite show x,y [addr] | move x,y [addr] | hide | bounce\n");
     app_puts("  psg tone freq vol | noise vol | stop\n");
 }
 
@@ -182,6 +205,26 @@ static void vera_write_dc1(unsigned char reg, unsigned char value) {
     platform_vera_write_reg(VERA_REG_CTRL, VERA_DCSEL_0);
 }
 
+static void vera_set_layer0_text_mode(void) {
+    vera_write_dc0(VERA_REG_DC_VIDEO, VERA_DC_VIDEO_TEXT);
+    platform_vera_write_reg(VERA_REG_L0_CONFIG, VERA_L0_CONFIG_TEXT);
+    platform_vera_write_reg(VERA_REG_L0_MAPBASE, 0x00);
+    platform_vera_write_reg(VERA_REG_L0_TILEBASE, VERA_L0_TILEBASE_TEXT);
+    platform_vera_write_reg(VERA_REG_L0_HSCROLL_L, 0x00);
+    platform_vera_write_reg(VERA_REG_L0_HSCROLL_H, 0x00);
+    platform_vera_write_reg(VERA_REG_L0_VSCROLL_L, 0x00);
+    platform_vera_write_reg(VERA_REG_L0_VSCROLL_H, 0x00);
+    vera_palette_set(0, 0, 0, 0);
+    vera_palette_set(15, 15, 15, 15);
+}
+
+static void vera_set_layer0_scroll(unsigned int x, unsigned int y) {
+    platform_vera_write_reg(VERA_REG_L0_HSCROLL_L, (unsigned char)x);
+    platform_vera_write_reg(VERA_REG_L0_HSCROLL_H, (unsigned char)(x >> 8));
+    platform_vera_write_reg(VERA_REG_L0_VSCROLL_L, (unsigned char)y);
+    platform_vera_write_reg(VERA_REG_L0_VSCROLL_H, (unsigned char)(y >> 8));
+}
+
 static void vera_vram_write(unsigned long address, unsigned char value) {
     vera_set_vram_addr(address, VERA_ADDR_INC_0);
     platform_vera_write_reg(VERA_REG_DATA0, value);
@@ -199,6 +242,53 @@ static void vera_vram_write_seq(unsigned long address, const unsigned char* data
     for (i = 0; i < length; i++) {
         platform_vera_write_reg(VERA_REG_DATA0, data[i]);
     }
+}
+
+static unsigned char vera_load_file_to_vram(const char* filename, unsigned long address) {
+    fat_status_t status;
+    unsigned char handle;
+    unsigned int bytes_read;
+    unsigned char chunk_count = 0;
+    unsigned char wrote_any = 0;
+
+    status = app_file_open_read(filename, &handle);
+    if (status != FAT_OK) {
+        app_print_fat_error("VERA", filename, status);
+        return 0;
+    }
+
+    do {
+        status = app_file_read(handle, vera_load_buffer, sizeof(vera_load_buffer), &bytes_read);
+        if (status != FAT_OK) {
+            app_file_close(handle);
+            app_print_fat_error("VERA", filename, status);
+            return 0;
+        }
+        if (bytes_read != 0) {
+            if (address > 0x1FFFFUL || ((unsigned long)bytes_read - 1UL) > (0x1FFFFUL - address)) {
+                app_file_close(handle);
+                app_puts("VERA: ");
+                app_puts(filename);
+                app_puts(" too large\n");
+                return 0;
+            }
+            vera_set_vram_addr(address, VERA_ADDR_INC_1);
+            platform_vera_write_data0_seq(vera_load_buffer, bytes_read);
+            wrote_any = 1;
+            address += (unsigned long)bytes_read;
+            chunk_count++;
+            if (chunk_count >= VERA_LOAD_PROGRESS_CHUNKS) {
+                app_putc('.');
+                chunk_count = 0;
+            }
+        }
+    } while (bytes_read != 0);
+
+    app_file_close(handle);
+    if (wrote_any) {
+        app_putc('\n');
+    }
+    return 1;
 }
 
 static void vera_write_text_cell(unsigned char x, unsigned char y, unsigned char ch, unsigned char color) {
@@ -438,6 +528,147 @@ static void vera_cmd_charset(void) {
     }
 }
 
+static void vera_bitmap_mode(unsigned long address) {
+    vera_write_dc0(VERA_REG_DC_VIDEO, VERA_DC_VIDEO_TEXT);
+    platform_vera_write_reg(VERA_REG_L0_CONFIG, VERA_L0_CONFIG_BITMAP_4BPP);
+    platform_vera_write_reg(VERA_REG_L0_MAPBASE, 0x00);
+    platform_vera_write_reg(VERA_REG_L0_TILEBASE, (unsigned char)((address >> 9) & 0xFC));
+    platform_vera_write_reg(VERA_REG_L0_HSCROLL_L, 0x00);
+    platform_vera_write_reg(VERA_REG_L0_HSCROLL_H, 0x00);
+    platform_vera_write_reg(VERA_REG_L0_VSCROLL_L, 0x00);
+    platform_vera_write_reg(VERA_REG_L0_VSCROLL_H, 0x00);
+}
+
+static void vera_cmd_bitmap(int argc, char* argv[]) {
+    unsigned long address;
+    unsigned char row;
+    unsigned char col;
+    unsigned char color;
+    unsigned char value;
+
+    if (argc < 3) {
+        app_puts("Usage: vera bitmap bars|checker|show addr\n");
+        return;
+    }
+
+    if (app_strcmp(argv[2], "bars") == 0) {
+        if (argc != 3) {
+            app_puts("Usage: vera bitmap bars\n");
+            return;
+        }
+        vera_set_vram_addr(VERA_BITMAP_ADDR, VERA_ADDR_INC_1);
+        for (row = 0; row < 240; row++) {
+            for (col = 0; col < 160; col++) {
+                color = (unsigned char)((col >> 3) & 0x0F);
+                value = (unsigned char)((color << 4) | color);
+                platform_vera_write_reg(VERA_REG_DATA0, value);
+            }
+        }
+        vera_bitmap_mode(VERA_BITMAP_ADDR);
+        return;
+    }
+
+    if (app_strcmp(argv[2], "checker") == 0) {
+        if (argc != 3) {
+            app_puts("Usage: vera bitmap checker\n");
+            return;
+        }
+        vera_set_vram_addr(VERA_BITMAP_ADDR, VERA_ADDR_INC_1);
+        for (row = 0; row < 240; row++) {
+            for (col = 0; col < 160; col++) {
+                color = (unsigned char)((((row >> 4) ^ (col >> 3)) & 0x01) ? 0x0F : 0x04);
+                value = (unsigned char)((color << 4) | color);
+                platform_vera_write_reg(VERA_REG_DATA0, value);
+            }
+        }
+        vera_bitmap_mode(VERA_BITMAP_ADDR);
+        return;
+    }
+
+    if (app_strcmp(argv[2], "show") == 0) {
+        if (argc != 4 || !parse_vram_addr(argv[3], &address)) {
+            app_puts("Usage: vera bitmap show addr\n");
+            return;
+        }
+        vera_bitmap_mode(address);
+        return;
+    }
+
+    app_puts("Usage: vera bitmap bars|checker|show addr\n");
+}
+
+static void vera_tile_mode(void) {
+    vera_write_dc0(VERA_REG_DC_VIDEO, VERA_DC_VIDEO_TEXT);
+    platform_vera_write_reg(VERA_REG_L0_CONFIG, VERA_L0_CONFIG_TILE_4BPP_64);
+    platform_vera_write_reg(VERA_REG_L0_MAPBASE, VERA_L0_MAPBASE_TILE);
+    platform_vera_write_reg(VERA_REG_L0_TILEBASE, VERA_L0_TILEBASE_TILE);
+    vera_set_layer0_scroll(0, 0);
+}
+
+static void vera_upload_demo_tiles(void) {
+    unsigned char tile;
+    unsigned char row;
+    unsigned char colpair;
+    unsigned char base;
+    unsigned char left;
+    unsigned char right;
+
+    vera_set_vram_addr(VERA_TILE_DATA_ADDR, VERA_ADDR_INC_1);
+    for (tile = 0; tile < 8; tile++) {
+        base = (unsigned char)(tile + 1);
+        for (row = 0; row < 8; row++) {
+            for (colpair = 0; colpair < 4; colpair++) {
+                left = (unsigned char)((((row >> 1) ^ colpair ^ tile) & 0x01) ? base : 15);
+                right = (unsigned char)((((row >> 1) ^ colpair ^ tile) & 0x01) ? 15 : base);
+                platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)((left << 4) | right));
+            }
+        }
+    }
+}
+
+static void vera_fill_demo_tilemap(void) {
+    unsigned char row;
+    unsigned char col;
+    unsigned char tile;
+    unsigned char attr;
+
+    vera_set_vram_addr(VERA_TILE_MAP_ADDR, VERA_ADDR_INC_1);
+    for (row = 0; row < 64; row++) {
+        for (col = 0; col < 64; col++) {
+            tile = (unsigned char)((row + col) & 0x07);
+            attr = (unsigned char)(((row + (col >> 1)) & 0x0F) << 4);
+            platform_vera_write_reg(VERA_REG_DATA0, tile);
+            platform_vera_write_reg(VERA_REG_DATA0, attr);
+        }
+    }
+}
+
+static void vera_cmd_tile(int argc, char* argv[]) {
+    unsigned int i;
+    volatile unsigned int delay;
+
+    if (argc != 3) {
+        app_puts("Usage: vera tile demo|scroll\n");
+        return;
+    }
+
+    if (app_strcmp(argv[2], "demo") == 0 || app_strcmp(argv[2], "scroll") == 0) {
+        vera_upload_demo_tiles();
+        vera_fill_demo_tilemap();
+        vera_tile_mode();
+        if (app_strcmp(argv[2], "scroll") == 0) {
+            for (i = 0; i < 192; i++) {
+                vera_set_layer0_scroll(i, (unsigned int)(i >> 1));
+                for (delay = 0; delay < 500U; delay++) {
+                }
+            }
+        }
+        return;
+    }
+
+    app_puts("Usage: vera tile demo|scroll\n");
+}
+
 static void vera_cmd_vram(int argc, char* argv[]) {
     unsigned long address;
     unsigned int length;
@@ -490,6 +721,18 @@ static void vera_cmd_vram(int argc, char* argv[]) {
     app_puts("ERR: unknown vram command\n");
 }
 
+static void vera_cmd_load(int argc, char* argv[]) {
+    unsigned long address;
+
+    if (argc != 4 || !parse_vram_addr(argv[3], &address)) {
+        app_puts("Usage: vera load file addr\n");
+        return;
+    }
+    if (vera_load_file_to_vram(argv[2], address)) {
+        app_puts("OK\n");
+    }
+}
+
 static void vera_palette_set(unsigned char index, unsigned char r, unsigned char g, unsigned char b) {
     unsigned long address = VERA_PALETTE_ADDR + ((unsigned long)index * 2UL);
 
@@ -524,6 +767,16 @@ static void vera_cmd_palette(int argc, char* argv[]) {
         vera_cmd_bars();
         return;
     }
+    if (app_strcmp(argv[2], "load") == 0) {
+        if (argc != 4) {
+            app_puts("Usage: vera palette load file\n");
+            return;
+        }
+        if (vera_load_file_to_vram(argv[3], VERA_PALETTE_ADDR)) {
+            app_puts("OK\n");
+        }
+        return;
+    }
     app_puts("ERR: unknown palette command\n");
 }
 
@@ -549,15 +802,20 @@ static void vera_sprite_write_attr(unsigned char index,
     platform_vera_write_reg(VERA_REG_DATA0, 0x00);
 }
 
-static void vera_sprite_init(void) {
+static void vera_sprite_enable(void) {
     unsigned char video;
 
+    video = vera_read_dc0(VERA_REG_DC_VIDEO);
+    vera_write_dc0(VERA_REG_DC_VIDEO, (unsigned char)(video | VERA_DC_VIDEO_SPRITES));
+}
+
+static void vera_sprite_init_demo(void) {
     vera_vram_write_seq(VERA_DEMO_SPRITE_ADDR, demo_sprite_8x8_4bpp, sizeof(demo_sprite_8x8_4bpp));
-    video = platform_vera_read_reg(VERA_REG_DC_VIDEO);
-    platform_vera_write_reg(VERA_REG_DC_VIDEO, (unsigned char)(video | VERA_DC_VIDEO_SPRITES));
+    vera_sprite_enable();
 }
 
 static void vera_cmd_sprite(int argc, char* argv[]) {
+    unsigned long image_addr = VERA_DEMO_SPRITE_ADDR;
     unsigned char x8;
     unsigned char y8;
     unsigned int x;
@@ -566,7 +824,7 @@ static void vera_cmd_sprite(int argc, char* argv[]) {
     volatile unsigned int delay;
 
     if (argc < 3) {
-        app_puts("Usage: vera sprite show x,y | move x,y | hide | bounce\n");
+        app_puts("Usage: vera sprite show x,y [addr] | move x,y [addr] | hide | bounce\n");
         return;
     }
     if (app_strcmp(argv[2], "hide") == 0) {
@@ -574,16 +832,24 @@ static void vera_cmd_sprite(int argc, char* argv[]) {
         return;
     }
     if (app_strcmp(argv[2], "show") == 0 || app_strcmp(argv[2], "move") == 0) {
-        if (argc != 4 || !parse_pair_u8(argv[3], &x8, &y8, 0)) {
-            app_puts("Usage: vera sprite show x,y\n");
+        if ((argc != 4 && argc != 5) || !parse_pair_u8(argv[3], &x8, &y8, 0)) {
+            app_puts("Usage: vera sprite show x,y [addr]\n");
             return;
         }
-        vera_sprite_init();
-        vera_sprite_write_attr(0, VERA_DEMO_SPRITE_ADDR, x8, y8, 1);
+        if (argc == 5 && !parse_vram_addr(argv[4], &image_addr)) {
+            app_puts("Usage: vera sprite show x,y [addr]\n");
+            return;
+        }
+        if (argc == 4) {
+            vera_sprite_init_demo();
+        } else {
+            vera_sprite_enable();
+        }
+        vera_sprite_write_attr(0, image_addr, x8, y8, 1);
         return;
     }
     if (app_strcmp(argv[2], "bounce") == 0) {
-        vera_sprite_init();
+        vera_sprite_init_demo();
         y = 90;
         for (i = 0; i < 260; i++) {
             if (i < 130) {
@@ -720,6 +986,27 @@ void transient_main(void) {
     }
     if (app_strcmp(argv[1], "charset") == 0) {
         vera_cmd_charset();
+        return;
+    }
+    if (app_strcmp(argv[1], "bitmap") == 0) {
+        vera_cmd_bitmap(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "tile") == 0) {
+        vera_cmd_tile(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "restore") == 0) {
+        if (argc != 2) {
+            app_puts("Usage: vera restore\n");
+            return;
+        }
+        vera_set_layer0_text_mode();
+        app_vera_clear();
+        return;
+    }
+    if (app_strcmp(argv[1], "load") == 0) {
+        vera_cmd_load(argc, argv);
         return;
     }
     if (app_strcmp(argv[1], "vram") == 0) {

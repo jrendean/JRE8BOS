@@ -25,6 +25,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Keep richer VERA graphics/sprite/sound demos app-local in `VERA.COM` or
   dedicated demo apps unless several apps or the console path need the same
   helper resident.
+- Treat generic `VERA.COM load` as a diagnostic/convenience path, not the final
+  game asset pipeline. The attempted bulk DATA0 helper did not materially speed
+  up large bitmap loads on hardware; future fast loading likely needs
+  platform-specific SD/file-cluster to VERA DATA0 streaming.
 - Always measure compiler output. Changes that look smaller in C can grow on
   z88dk or cc65.
 - Keep 32-bit arithmetic out of resident code unless it is truly required.

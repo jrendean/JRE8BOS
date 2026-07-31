@@ -467,17 +467,27 @@ Current first pass:
   palette, raw VRAM, sprites, and PSG sound.
 - Text and console-adjacent commands: `clear`, `echo`, `goto`, `status`,
   `border`, display `window`, `color`, `text`, `bars`, and `charset`.
-- Raw hardware commands: `vram poke`, `vram fill`, `vram dump`, `palette set`,
-  `palette bars`, `sprite show`, `sprite move`, `sprite hide`, `sprite bounce`,
-  `psg tone`, `psg noise`, and `psg stop`.
+- Raw hardware commands: `bitmap bars`, `bitmap checker`, `tile demo`,
+  `tile scroll`, `restore`, `load`, `bitmap show`, `vram poke`, `vram fill`,
+  `vram dump`, `palette set`, `palette bars`, `palette load`, `sprite show`,
+  `sprite move`, `sprite hide`, `sprite bounce`, `psg tone`, `psg noise`, and
+  `psg stop`.
 - Keep VERA text-console support separate from richer VERA hardware tests. The
   console path should stay small and reliable, while `VERA.COM` and later demo
   apps can carry larger graphics/sound helpers locally.
 
 Future work:
-- Add deeper bitmap/tile-mode tests after the raw VRAM and palette commands are
-  validated on hardware.
-- Add external asset loading for tile, bitmap, sprite, or palette data.
+- Add deeper tile-mode tests, including external tile assets and more realistic
+  map scrolling, after the procedural tile demo is validated on hardware.
+- External asset loading is available through generic VRAM `load`, `palette
+  load`, `bitmap show`, and optional sprite image addresses. Add higher-level
+  wrappers for complete tile/sprite asset bundles only after the raw loaders are
+  validated with real files.
+- Generic `VERA.COM load` is functionally useful but too slow for game-style
+  asset streaming. Revisit with platform-specific SD-to-VERA loaders that read
+  raw sectors or file clusters and stream them into VERA DATA0 using tight
+  6502/Z80 loops, avoiding the current generic file-read-buffer-then-register
+  write path where possible.
 - Grow the sprite/audio tests into small standard demos where useful: bouncing
   sprite, raster/color bars, simple waveform/noise tests, and maybe a tiny game
   input visualizer once controller polling exists.

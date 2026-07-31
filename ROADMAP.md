@@ -17,12 +17,12 @@ Status as of the current filesystem/memory checkpoint:
   builds a raw sector list from its FAT chain, loads `STAGE0.BIN`, and jumps to
   it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into the resident load
   address, and jumps to it.
-- Current size report: 6502 `STAGE0.BIN` is 5047 bytes and runs at
-  `$1000-$23B6`, leaving 19529 bytes before the sector list at `$7000`. 6502
-  resident `SYSTEM.BIN` is 29808 bytes and runs at `$8100-$F56F`, leaving 2192
-  bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4900 bytes and runs
-  at `$E700-$FA23`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EA21`, leaves 3550 bytes
+- Current size report: 6502 `STAGE0.BIN` is 5065 bytes and runs at
+  `$1000-$23C8`, leaving 19511 bytes before the sector list at `$7000`. 6502
+  resident `SYSTEM.BIN` is 29781 bytes and runs at `$8100-$F554`, leaving 2219
+  bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4882 bytes and runs
+  at `$E700-$FA11`, with BSS at `$FC00` before the high-stage limit. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EA30`, leaves 3535 bytes
   before high state at `$F800`, and leaves 3072 bytes of sector-rounded load
   room before high state.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
@@ -34,6 +34,13 @@ Status as of the current filesystem/memory checkpoint:
   bytes. `DIR.COM` is intentionally kept small and fast; it supports timestamps,
   compact size/`<DIR>` output, wildcards, and `/ad` directory-only listings.
   `LS` aliases to `DIR.COM`.
+- Z80 and 6502 VERA SD block reads and writes now use platform-specific assembly
+  payload loops behind the portable driver API. The read loop is active in ROM,
+  stage zero, `SYSTEM.BIN`, and app-local SD users; the write loop is active in
+  `SYSTEM.BIN` and write-capable apps. Z80 hardware testing showed a large boot
+  and file-read speedup and a smaller but noticeable copy/write speedup. The
+  6502 path builds and validates on the host and still needs hardware timing and
+  correctness testing.
 
 Current flat-memory refactor direction:
 
@@ -89,6 +96,8 @@ Immediate memory/layout questions:
 - Can the large resident FAT implementation be split internally or trimmed so
   read/path services and resident create/replace/append services do not pull in
   unnecessary helpers on every build?
+- Does the new 6502 VERA SD read/write assembly path provide the expected
+  hardware speedup without regressions in boot, file reads, or writes?
 - Keep removing platform-specific staging code that can be replaced with
   role-based or platform-neutral boot contracts.
 - Should the fixed 6502 OS vector/command-line/cache page remain at `$8000`, or
@@ -159,8 +168,8 @@ output depend on them. After moving write-capable FAT operations into transient
 apps, trimming unused direct FAT app vectors, making debug output opt-in, and
 moving resident 32-bit decimal formatting out to `DIR.COM`, adding resident
 create/replace/append path-based write calls, and moving verbose media reporting
-to `LABEL.COM /v`, current 6502 `SYSTEM.BIN` is 29808 bytes and current Z80
-`SYSTEM.BIN` is 26146 bytes.
+to `LABEL.COM /v`, current 6502 `SYSTEM.BIN` is 29781 bytes and current Z80
+`SYSTEM.BIN` is 26161 bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -251,6 +260,8 @@ Possible size work:
   mutations remain app-local
 - keep narrow hardware support in apps unless most of the resident system or app
   ecosystem needs it
+- use narrow platform assembly fast paths for measured hot loops while keeping
+  the portable C driver/API as the behavioral contract
 
 Compiler flags, size reports, and build gates should be addressed before or at
 the very beginning of option 1. Deeper code refactors can come later.
@@ -260,19 +271,27 @@ size for the current source. cc65 `-Cl` is not a good default here; it overflowe
 6502 system RAM area by 219 bytes. z88dk `--opt-code-size` is now enabled with
 `-SO3` and reduced the Z80 resident system by about 1.2 KiB.
 
+Current performance notes: benchmark instrumentation exists in `BENCH.COM`.
+Exact power-of-two FAT/block arithmetic has been changed to shifts/masks where it
+was simple and safe. Z80 and 6502 VERA SD now use assembly payload loops for
+block reads and writes behind the shared driver API. Z80 has been validated on
+hardware; 6502 should be measured with the same benchmark/copy workloads before
+and after copying the new artifacts.
+
 Current size checkpoint after moving narrow services to apps, aligning Z80 stage
 zero, removing stage diagnostics, replacing resident decimal division, moving
 Z80 stage zero up to `$E700`, allowing Z80 `SYSTEM.BIN` to overlap old stage-zero
 memory through a low-RAM tail-copy trampoline, pruning unused app-facing OS ABI
 entries, making debug output opt-in, moving resident 32-bit decimal formatting
 out of the OS, moving path helpers and create/replace/append into the resident
-ABI, and moving verbose media reporting to `LABEL.COM /v`:
+ABI, moving verbose media reporting to `LABEL.COM /v`, and adding Z80/6502
+assembly payload loops for VERA SD reads/writes:
 
-- 6502 `SYSTEM.BIN`: 29808 bytes, `$8100-$F56F`, 2192 bytes free before `$FE00`
-- 6502 `STAGE0.BIN`: 5047 bytes, `$1000-$23B6`
-- Z80 `SYSTEM.BIN`: 26146 bytes, `$8400-$EA21`, 3072 bytes of sector-rounded
-  free load room and 3550 bytes of raw free space before `$F800`
-- Z80 `STAGE0.BIN`: 4900 bytes, `$E700-$FA23`
+- 6502 `SYSTEM.BIN`: 29781 bytes, `$8100-$F554`, 2219 bytes free before `$FE00`
+- 6502 `STAGE0.BIN`: 5065 bytes, `$1000-$23C8`
+- Z80 `SYSTEM.BIN`: 26161 bytes, `$8400-$EA30`, 3072 bytes of sector-rounded
+  free load room and 3535 bytes of raw free space before `$F800`
+- Z80 `STAGE0.BIN`: 4882 bytes, `$E700-$FA11`
 
 ### 6. Memory Map Changes: First Implementation Step
 

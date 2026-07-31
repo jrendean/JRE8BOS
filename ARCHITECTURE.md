@@ -49,6 +49,13 @@ while keeping the implementation small, portable, and recompilable from source f
 each supported CPU. Optional compatibility loaders or shims can be explored later,
 but they should sit above the native OS model rather than shape it.
 
+Portability is a project goal, but it is not a ban on CPU-specific assembly. The
+portable C interfaces should remain the behavioral contract, while platform code may
+use assembly for hot loops, startup, memory control, call gates, and hardware access
+when measurement shows a real size or speed gain. Those fast paths should stay behind
+the same driver, OS ABI, or platform hook used by the portable implementation so apps
+and user-visible command behavior do not fork by CPU.
+
 ## System Layers
 
 ### ROM Boot Services
@@ -157,6 +164,11 @@ Current driver areas include:
 The intended rule is that ROM should only link the drivers it needs to boot and
 diagnose failures. Richer commands and reusable user-facing behavior should move into
 `SYSTEM.BIN` or apps.
+
+Drivers may have platform-specific fast paths below their portable public API. The
+current Z80 and 6502 VERA SD block drivers use assembly for 512-byte SD read/write
+payload loops while keeping command setup, token handling, FAT behavior, and
+app-facing calls in the shared C path.
 
 ## Boot Flow
 
@@ -464,6 +476,8 @@ Use these rules when changing the architecture:
   `.COM` apps report the same failures for files, paths, and numeric arguments.
 - Put CPU-specific startup, memory maps, vectors, and syscall stubs under
   `platform/<cpu>`.
+- Use CPU-specific assembly for measured hot paths when it fits behind portable
+  driver/platform/ABI boundaries and keeps command semantics aligned.
 - Put hardware drivers under `drivers` unless they are purely platform glue.
 - Update [ABI.md](ABI.md) whenever addresses, vectors, call numbers, or transient
   contracts change.

@@ -7,8 +7,10 @@ CL65_OPT_FLAGS ?= -Os
 Z88DK_OPT_FLAGS ?= -SO3 --opt-code-size
 Z80_JOBS ?= $(if $(NUMBER_OF_PROCESSORS),$(NUMBER_OF_PROCESSORS),8)
 DEBUGOUTPUT ?= 0
-Z80_VERA_SD_FAST_READ_SRC = src/platform/z80/common/vera_sd_z80.asm
+Z80_VERA_SD_FAST_READ_SRC = src/platform/z80/common/vera_sd_read_z80.asm
 Z80_VERA_SD_FAST_WRITE_SRC = src/platform/z80/common/vera_sd_write_z80.asm
+MOS6502_VERA_SD_FAST_READ_SRC = src/platform/6502/common/vera_sd_read_6502.s
+MOS6502_VERA_SD_FAST_WRITE_SRC = src/platform/6502/common/vera_sd_write_6502.s
 
 OUTDIR = output
 OUT6502 = $(OUTDIR)/6502
@@ -108,6 +110,10 @@ APP_Z80_FAST_SD_READ_APPS = SD LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
 APP_Z80_FAST_SD_WRITE_APPS = LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
 $(foreach app,$(APP_Z80_FAST_SD_READ_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_READ_SRC)))
 $(foreach app,$(APP_Z80_FAST_SD_WRITE_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_WRITE_SRC)))
+APP_6502_FAST_SD_READ_APPS = SD LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
+APP_6502_FAST_SD_WRITE_APPS = LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
+$(foreach app,$(APP_6502_FAST_SD_READ_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_READ_SRC)))
+$(foreach app,$(APP_6502_FAST_SD_WRITE_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_WRITE_SRC)))
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := $(PS) -Command New-Item -ItemType Directory -Force -Path
@@ -208,6 +214,7 @@ rom_6502: directories
 		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
 		src/platform/6502/common/platform_6502.c \
+		$(MOS6502_VERA_SD_FAST_READ_SRC) \
 		src/platform/6502/rom/boot_services_vectors.s \
 		src/platform/6502/rom/runtime/interupt.s src/platform/6502/rom/runtime/vectors.s src/platform/6502/rom/runtime/wait.s src/platform/6502/rom/runtime/sbc.lib \
 		src/platform/6502/common/run_program.s \
@@ -237,6 +244,7 @@ system_6502: directories
 		src/drivers/fat_read.c src/drivers/fat_write_common.c \
 		src/drivers/fat_file_write.c src/drivers/fat_touch.c \
 		src/platform/6502/common/platform_6502.c \
+		$(MOS6502_VERA_SD_FAST_READ_SRC) $(MOS6502_VERA_SD_FAST_WRITE_SRC) \
 		src/platform/6502/common/run_program.s \
 		-C src/platform/6502/sys/system_image.cfg \
 		-l $(OUT6502)/sys.lst \
@@ -259,6 +267,7 @@ stage0_6502: directories
 		src/drivers/driver_6551.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c \
 		src/platform/6502/common/platform_6502.c \
+		$(MOS6502_VERA_SD_FAST_READ_SRC) \
 		-C src/platform/6502/stage0/stage0.cfg \
 		-l $(OUT6502)/stage0.lst \
 		-m $(OUT6502)/stage0.map \
@@ -278,7 +287,7 @@ app_6502_$(1): system_6502
 		-I src/include \
 		-I src/apps \
 		src/platform/6502/app/transient_start.s \
-		src/platform/6502/app/app_syscall.s $$(APP_SRCS_$(1)) \
+		src/platform/6502/app/app_syscall.s $$(APP_6502_SRCS_$(1)) $$(APP_SRCS_$(1)) \
 		-C src/platform/6502/app/transient.cfg \
 		-l $(OUT6502)/$(1).lst \
 		-m $(OUT6502)/$(1).map \

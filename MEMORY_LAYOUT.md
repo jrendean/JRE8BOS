@@ -86,7 +86,7 @@ sectors through the VERA SD block path.
 | --- | --- | --- |
 | `$0000` | `$0019` | cc65 zero-page runtime variables |
 | `$0100` | `$01FF` | 6502 hardware stack |
-| `$1000` | `$23B6` | current stage-zero code/data image |
+| `$1000` | `$23C8` | current stage-zero code/data image |
 | `$6F00` | `$6F00` | stage-zero C stack top |
 | `$7000` | `$700C` | handoff parameters from ROM |
 | `$7010` | `$70CF` | `SYSTEM.BIN` sector list |
@@ -123,9 +123,9 @@ Stage-zero behavior:
 
 Current measured stage-zero size:
 
-- `STAGE0.BIN`: 5047 bytes
-- loaded range: `$1000-$23B6`
-- free space before sector list at `$7000`: 19529 bytes
+- `STAGE0.BIN`: 5065 bytes
+- loaded range: `$1000-$23C8`
+- free space before sector list at `$7000`: 19511 bytes
 
 ### 6502 Resident System
 
@@ -171,9 +171,9 @@ $0000 | zero page            |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 29808 bytes
-- loaded range: `$8100-$F56F`
-- free space before I/O page: 2192 bytes
+- `SYSTEM.BIN`: 29781 bytes
+- loaded range: `$8100-$F554`
+- free space before I/O page: 2219 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -263,7 +263,7 @@ that buffered tail over `$E700+` and jump to `SYSTEM.BIN`.
 | `$8400` | `$8400` | resident `SYSTEM.BIN` load and entry address |
 | `$8800` | `$880C` | ROM-prepared stage-zero handoff parameters |
 | `$8810` | `$88CF` | ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors |
-| `$E700` | `$FA23` | current stage-zero code/data image |
+| `$E700` | `$FA11` | current stage-zero code/data image |
 | `$FC00` | `$FCFF` | stage-zero BSS lane |
 
 ```text
@@ -296,9 +296,9 @@ Stage-zero behavior:
 
 Current measured stage-zero size:
 
-- `STAGE0.BIN`: 4900 bytes
-- loaded range: `$E700-$FA23`
-- free space before high-stage limit at `$FC00`: 476 bytes
+- `STAGE0.BIN`: 4882 bytes
+- loaded range: `$E700-$FA11`
+- free space before high-stage limit at `$FC00`: 494 bytes
 
 ### Z80 Resident System
 
@@ -345,11 +345,17 @@ $0000 | RAM                  |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 26146 bytes
-- loaded range: `$8400-$EA21`
-- free space before high runtime/state reserve: 3550 bytes
+- `SYSTEM.BIN`: 26161 bytes
+- loaded range: `$8400-$EA30`
+- free space before high runtime/state reserve: 3535 bytes
 - sector-rounded free space before high runtime/state reserve: 3072 bytes
 - current resident tail buffered over old stage-zero memory during boot: 1280 bytes
+
+The Z80 and 6502 VERA SD block paths use platform-specific assembly for the
+512-byte read/write payload loops behind the portable block driver interface.
+ROM and stage zero link the read loop only; the resident system links read and
+write; write-capable transient apps link the write loop only when they carry
+app-local SD write support.
 
 Z80 stage zero disables ROM with an I/O write, then uses RAM for the full 64 KiB
 CPU-visible address space. The old stage-zero address range is reclaimed after

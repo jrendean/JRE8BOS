@@ -438,12 +438,12 @@ Memory definition: `platform/z80/sys/system_image_memory.asm`
 - The Z80 resident system calls the ROM-reclaim path during startup, but stage
   zero has already reclaimed ROM before entering it.
 - The Z80 system currently uses VERA SD as its block backend and omits GPIO SD/SPI code and VERA font assets.
-- Z80 VERA SD reads use a platform-specific assembly loop for the 512-byte data
-  payload after the command/token path has succeeded. This is linked into ROM,
-  stage zero, the resident system, and app-local Z80 SD users.
-- Z80 VERA SD writes use a matching platform-specific assembly loop for the
-  512-byte data payload after the write command and start token. This is linked
-  into the resident system and app-local Z80 SD write users.
+- Z80 and 6502 VERA SD reads use platform-specific assembly loops for the
+  512-byte data payload after the command/token path has succeeded. These are
+  linked into ROM, stage zero, the resident system, and app-local SD users.
+- Z80 and 6502 VERA SD writes use matching platform-specific assembly loops for
+  the 512-byte data payload after the write command and start token. These are
+  linked into the resident system and app-local SD write users.
 - The current Z80 GAL latches ROM-disabled state from an I/O write in the low I/O
   range, clears that state on reset, and maps RAM over the full 64 KiB CPU address
   space after the latch is set.

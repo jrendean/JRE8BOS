@@ -8,6 +8,9 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Keep 6502 and Z80 behavior aligned at the OS and app level. Platform-specific
   code is fine for startup, linker maps, CPU trampolines, and hardware access,
   but avoid separate user-visible features or divergent command semantics.
+- Portability is the default contract, not a prohibition on assembly. Use
+  CPU-specific assembly for measured hot paths when it stays behind the same
+  driver, platform, or OS ABI surface as the portable C implementation.
 - Treat PCB constraints as real constraints. Do not assume GAL pins, address
   lines, or memory-mapped I/O can move freely unless the user explicitly says the
   hardware can change.
@@ -29,6 +32,12 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   game asset pipeline. The attempted bulk DATA0 helper did not materially speed
   up large bitmap loads on hardware; future fast loading likely needs
   platform-specific SD/file-cluster to VERA DATA0 streaming.
+- Current Z80 and 6502 VERA SD block reads and writes use platform-specific
+  assembly loops for the 512-byte payload after the command/token framing remains
+  in C. Z80 hardware testing showed much faster ROM/stage/system loading and
+  resident file reads, plus a modest write-heavy command speedup. The 6502 path
+  builds and validates on the host and still needs hardware timing/correctness
+  testing.
 - Always measure compiler output. Changes that look smaller in C can grow on
   z88dk or cc65.
 - Keep 32-bit arithmetic out of resident code unless it is truly required.
@@ -41,8 +50,8 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Use the normal make targets so SD output folders are regenerated with the
   current binaries. Do not rely on a separate manual SD-copy stage.
 - Run both target builds for shared code changes:
-  - `make -j4 z80`
-  - `make -j4 6502`
+  - `make z80`
+  - `make 6502`
 - Watch the size reports, not just compile success. The important resident
   outputs are `SYSTEM.BIN`, `STAGE0.BIN`, sector-rounded room, and app sizes for
   commands that link FAT write support.

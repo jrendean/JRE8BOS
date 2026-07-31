@@ -11,6 +11,9 @@
 #if defined(_Z80)
 unsigned char z80_vera_sd_read_data_block(unsigned char* buffer) __z88dk_fastcall;
 #endif
+#if defined(_6502)
+unsigned char __fastcall__ mos6502_vera_sd_read_data_block(unsigned char* buffer);
+#endif
 
 static unsigned char vera_sd_wait_not_busy(vera_sd_driver_t* driver, unsigned int attempts) {
     while (attempts-- != 0) {
@@ -336,7 +339,7 @@ sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
     unsigned char r1;
     unsigned int i;
     unsigned char token;
-#if !defined(_Z80)
+#if !defined(_Z80) && !defined(_6502)
     unsigned char rx;
 #endif
 
@@ -384,6 +387,13 @@ sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
 #if defined(_Z80)
     (void)i;
     if (!z80_vera_sd_read_data_block(buffer)) {
+        vera_sd_deselect(driver);
+        driver->last_status = SD_SPI_ERR_TIMEOUT;
+        return driver->last_status;
+    }
+#elif defined(_6502)
+    (void)i;
+    if (!mos6502_vera_sd_read_data_block(buffer)) {
         vera_sd_deselect(driver);
         driver->last_status = SD_SPI_ERR_TIMEOUT;
         return driver->last_status;

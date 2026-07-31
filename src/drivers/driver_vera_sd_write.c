@@ -1,12 +1,18 @@
 #include "driver_vera_sd_internal.h"
 
+#if defined(_Z80)
+unsigned char z80_vera_sd_write_data_block(const unsigned char* buffer) __z88dk_fastcall;
+#endif
+
 sd_spi_status_t vera_sd_write_block(vera_sd_driver_t* driver,
                                     unsigned int lba,
                                     const unsigned char* buffer) {
     unsigned long arg;
     unsigned char r1;
     unsigned char response;
+#if !defined(_Z80)
     unsigned int i;
+#endif
 
     if (!driver->initialized) {
         driver->last_status = SD_SPI_ERR_R1;
@@ -33,9 +39,17 @@ sd_spi_status_t vera_sd_write_block(vera_sd_driver_t* driver,
     }
 
     (void)vera_sd_transfer(driver, 0xFE);
+#if defined(_Z80)
+    if (!z80_vera_sd_write_data_block(buffer)) {
+        vera_sd_deselect(driver);
+        driver->last_status = SD_SPI_ERR_TIMEOUT;
+        return driver->last_status;
+    }
+#else
     for (i = 0; i < 512; i++) {
         (void)vera_sd_transfer(driver, buffer[i]);
     }
+#endif
     (void)vera_sd_transfer(driver, 0xFF);
     (void)vera_sd_transfer(driver, 0xFF);
 

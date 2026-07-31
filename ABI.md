@@ -441,6 +441,9 @@ Memory definition: `platform/z80/sys/system_image_memory.asm`
 - Z80 VERA SD reads use a platform-specific assembly loop for the 512-byte data
   payload after the command/token path has succeeded. This is linked into ROM,
   stage zero, the resident system, and app-local Z80 SD users.
+- Z80 VERA SD writes use a matching platform-specific assembly loop for the
+  512-byte data payload after the write command and start token. This is linked
+  into the resident system and app-local Z80 SD write users.
 - The current Z80 GAL latches ROM-disabled state from an I/O write in the low I/O
   range, clears that state on reset, and maps RAM over the full 64 KiB CPU address
   space after the latch is set.

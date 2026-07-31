@@ -7,7 +7,8 @@ CL65_OPT_FLAGS ?= -Os
 Z88DK_OPT_FLAGS ?= -SO3 --opt-code-size
 Z80_JOBS ?= $(if $(NUMBER_OF_PROCESSORS),$(NUMBER_OF_PROCESSORS),8)
 DEBUGOUTPUT ?= 0
-Z80_VERA_SD_FAST_SRC = src/platform/z80/common/vera_sd_z80.asm
+Z80_VERA_SD_FAST_READ_SRC = src/platform/z80/common/vera_sd_z80.asm
+Z80_VERA_SD_FAST_WRITE_SRC = src/platform/z80/common/vera_sd_write_z80.asm
 
 OUTDIR = output
 OUT6502 = $(OUTDIR)/6502
@@ -103,8 +104,10 @@ APP_SRCS_MEM = src/apps/mem.c
 APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_bench.c \
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 
-APP_Z80_FAST_SD_APPS = SD LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
-$(foreach app,$(APP_Z80_FAST_SD_APPS),$(eval APP_Z80_SRCS_$(app) = $(Z80_VERA_SD_FAST_SRC)))
+APP_Z80_FAST_SD_READ_APPS = SD LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
+APP_Z80_FAST_SD_WRITE_APPS = LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
+$(foreach app,$(APP_Z80_FAST_SD_READ_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_READ_SRC)))
+$(foreach app,$(APP_Z80_FAST_SD_WRITE_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_WRITE_SRC)))
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := $(PS) -Command New-Item -ItemType Directory -Force -Path
@@ -303,7 +306,7 @@ rom_z80: directories
 		src/platform/z80/rom/boot_services_vectors.asm \
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/rom/system_z80.asm \
-		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_SRC) \
+		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) \
 		-bn $(ROMZ80)/rom.bin \
 		-create-app -m -Cz--romsize=32768 
 	$(PS) -Command "$$rom=[IO.File]::ReadAllBytes('$(ROMZ80)/rom.rom'); $$vec=[IO.File]::ReadAllBytes('$(ROMZ80)/rom_code_bootsvcvec.bin'); [Array]::Copy($$vec,0,$$rom,$(BOOT_SERVICES_ADDR_Z80),$$vec.Length); [IO.File]::WriteAllBytes('$(ROMZ80)/rom_burn.bin',$$rom)"
@@ -325,7 +328,7 @@ system_z80: directories
 		src/drivers/fat_read.c src/drivers/fat_write_common.c \
 		src/drivers/fat_file_write.c src/drivers/fat_touch.c \
 		src/platform/z80/common/platform_z80.c \
-		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_SRC) \
+		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) $(Z80_VERA_SD_FAST_WRITE_SRC) \
 		-bn $(OUTZ80)/system.bin \
 		-m -zorg=$(SYS_LOAD_ORG_Z80)
 	$(PS) -Command "$$max=0xF800-$(RESIDENT_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/system.bin').Length; $$rounded=((($$len + 511) -band (-bnot 511))); if ($$rounded -gt $$max) { Write-Error ('Z80 SYSTEM.BIN too large before high state: {0} bytes rounded to {1}, max {2}' -f $$len,$$rounded,$$max); exit 1 }"
@@ -346,7 +349,7 @@ stage0_z80: directories
 		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c \
 		src/platform/z80/common/platform_z80.c \
-		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_SRC) \
+		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) \
 		-bn $(OUTZ80)/stage0.bin \
 		-m -zorg=$(SYS_LOAD_ADDR_Z80)
 	$(PS) -Command "$$max=0xFC00-$(SYS_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/stage0.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 STAGE0.BIN too large before stage0 BSS: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"

@@ -41,8 +41,8 @@ fat_status_t fat_set_cluster_value(unsigned int cluster, unsigned int value) {
 
     for (fat_idx = 0; fat_idx < fat_params.num_fats; fat_idx++) {
         fat_sector = fat_volume_lba + fat_params.reserved_sectors +
-                     (fat_idx * fat_params.sectors_per_fat) + (cluster / 256);
-        fat_offset = (cluster % 256) * 2;
+                     (fat_idx * fat_params.sectors_per_fat) + (cluster >> 8);
+        fat_offset = (cluster & 0x00FFU) << 1;
         fat_work_status = block_device_read(fat_sector, fat_buffer);
         if (fat_work_status != BD_OK) {
             return fat_status_from_block_status(fat_work_status);
@@ -66,7 +66,7 @@ fat_status_t fat_find_free_cluster(unsigned int* cluster) {
     }
 
     for (candidate = 2; candidate < fat_params.cluster_count + 2; candidate++) {
-        unsigned int next_sector = fat_volume_lba + fat_params.reserved_sectors + (candidate / 256);
+        unsigned int next_sector = fat_volume_lba + fat_params.reserved_sectors + (candidate >> 8);
         if (next_sector != fat_sector) {
             fat_sector = next_sector;
             fat_work_status = block_device_read(fat_sector, fat_buffer);
@@ -74,7 +74,7 @@ fat_status_t fat_find_free_cluster(unsigned int* cluster) {
                 return fat_status_from_block_status(fat_work_status);
             }
         }
-        fat_offset = (candidate % 256) * 2;
+        fat_offset = (candidate & 0x00FFU) << 1;
         if (read_u16_le(&fat_buffer[fat_offset]) == 0) {
             *cluster = candidate;
             return FAT_OK;
@@ -142,7 +142,7 @@ static fat_status_t fat_add_entry_at_lba(unsigned int lba,
             return fat_status_from_block_status(fat_work_status);
         }
         for (entry_idx = 0; entry_idx < 512U / 32U; entry_idx++) {
-            dir_entry_ptr = &fat_buffer[entry_idx * 32U];
+            dir_entry_ptr = &fat_buffer[entry_idx << 5];
             if (dir_entry_ptr[0] != 0x00 && !is_deleted(dir_entry_ptr[0])) {
                 continue;
             }
@@ -176,7 +176,7 @@ fat_status_t fat_add_entry_to_location(unsigned char is_root,
     }
 
     if (is_root) {
-        root_sectors = (fat_params.root_entries * 32U + 511U) / 512U;
+        root_sectors = (fat_params.root_entries + 15U) >> 4;
         return fat_add_entry_at_lba(fat_params.root_sector,
                                     root_sectors,
                                     raw_name,

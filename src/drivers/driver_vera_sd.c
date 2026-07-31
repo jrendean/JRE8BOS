@@ -8,6 +8,10 @@
 #define VERA_SPI_CTRL_SLOW 0x10
 #define VERA_SPI_CTRL_SELECT 0x01
 
+#if defined(_Z80)
+unsigned char z80_vera_sd_read_data_block(unsigned char* buffer) __z88dk_fastcall;
+#endif
+
 static unsigned char vera_sd_wait_not_busy(vera_sd_driver_t* driver, unsigned int attempts) {
     while (attempts-- != 0) {
         if ((driver->read_reg(driver->context, VERA_SPI_CTRL_REG) & VERA_SPI_CTRL_BUSY) == 0) {
@@ -332,7 +336,9 @@ sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
     unsigned char r1;
     unsigned int i;
     unsigned char token;
+#if !defined(_Z80)
     unsigned char rx;
+#endif
 
     if (!driver->initialized) {
         driver->last_status = SD_SPI_ERR_R1;
@@ -375,10 +381,19 @@ sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
         return driver->last_status;
     }
 
+#if defined(_Z80)
+    (void)i;
+    if (!z80_vera_sd_read_data_block(buffer)) {
+        vera_sd_deselect(driver);
+        driver->last_status = SD_SPI_ERR_TIMEOUT;
+        return driver->last_status;
+    }
+#else
     for (i = 0; i < 512; i++) {
         rx = vera_sd_transfer(driver, 0xFF);
         buffer[i] = rx;
     }
+#endif
 
     (void)vera_sd_transfer(driver, 0xFF);
     (void)vera_sd_transfer(driver, 0xFF);

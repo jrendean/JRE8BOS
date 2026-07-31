@@ -16,7 +16,7 @@ static fat_status_t fat_delete_file_zero_at_lba(unsigned int lba,
         }
 
         for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-            dir_entry_ptr = &fat_buffer[entry_idx * 32];
+            dir_entry_ptr = &fat_buffer[entry_idx << 5];
 
             if (dir_entry_ptr[0] == 0x00) {
                 return FAT_ERR_NOTFOUND;

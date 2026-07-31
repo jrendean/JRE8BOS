@@ -297,7 +297,7 @@ fat_status_t fat_find_in_location(unsigned char is_root,
                 return fat_status_from_block_status(fat_work_status);
             }
             for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-                dir_entry_ptr = &fat_buffer[entry_idx * 32];
+                dir_entry_ptr = &fat_buffer[entry_idx << 5];
                 if (dir_entry_ptr[0] == 0x00) {
                     return FAT_ERR_NOTFOUND;
                 }
@@ -317,14 +317,14 @@ fat_status_t fat_find_in_location(unsigned char is_root,
     }
 
     if (is_root) {
-        root_sectors = (fat_params.root_entries * 32 + 511) / 512;
+        root_sectors = (fat_params.root_entries + 15) >> 4;
         for (dir_sector = 0; dir_sector < root_sectors; dir_sector++) {
             fat_work_status = block_device_read(fat_params.root_sector + dir_sector, fat_buffer);
             if (fat_work_status != BD_OK) {
                 return fat_status_from_block_status(fat_work_status);
             }
             for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-                dir_entry_ptr = &fat_buffer[entry_idx * 32];
+                dir_entry_ptr = &fat_buffer[entry_idx << 5];
                 if (dir_entry_ptr[0] == 0x00) {
                     return FAT_ERR_NOTFOUND;
                 }
@@ -340,7 +340,7 @@ fat_status_t fat_find_in_location(unsigned char is_root,
                     *entry_lba = fat_params.root_sector + dir_sector;
                 }
                 if (entry_offset != 0) {
-                    *entry_offset = entry_idx * 32;
+                    *entry_offset = entry_idx << 5;
                 }
                 return FAT_OK;
             }
@@ -357,7 +357,7 @@ fat_status_t fat_find_in_location(unsigned char is_root,
                 return fat_status_from_block_status(fat_work_status);
             }
             for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-                dir_entry_ptr = &fat_buffer[entry_idx * 32];
+                dir_entry_ptr = &fat_buffer[entry_idx << 5];
                 if (dir_entry_ptr[0] == 0x00) {
                     return FAT_ERR_NOTFOUND;
                 }
@@ -373,7 +373,7 @@ fat_status_t fat_find_in_location(unsigned char is_root,
                     *entry_lba = cluster_sector + sector_idx;
                 }
                 if (entry_offset != 0) {
-                    *entry_offset = entry_idx * 32;
+                    *entry_offset = entry_idx << 5;
                 }
                 return FAT_OK;
             }
@@ -581,7 +581,7 @@ fat_status_t fat_init(void) {
                              (fat_params.num_fats * fat_params.sectors_per_fat);
     
     fat_params.data_sector = fat_params.root_sector + 
-                             ((fat_params.root_entries * 32 + 511) / 512);
+                             ((fat_params.root_entries + 15) >> 4);
 
     if (fat_params.data_sector >= 0xFFFFU) {
 #if defined(DEBUGOUTPUT)
@@ -636,7 +636,7 @@ fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry) {
 
     entry->is_valid = 0;
     dir_entries_per_sector = 512 / 32;
-    root_sectors = (fat_params.root_entries * 32 + 511) / 512;
+    root_sectors = (fat_params.root_entries + 15) >> 4;
 
     for (dir_sector = 0; dir_sector < root_sectors; dir_sector++) {
         fat_work_status = block_device_read(fat_params.root_sector + dir_sector, fat_buffer);
@@ -645,7 +645,7 @@ fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry) {
         }
 
         for (entry_idx = 0; entry_idx < dir_entries_per_sector; entry_idx++) {
-            dir_entry_ptr = &fat_buffer[entry_idx * 32];
+            dir_entry_ptr = &fat_buffer[entry_idx << 5];
 
             if (dir_entry_ptr[0] == 0x00) {
                 break;
@@ -699,7 +699,7 @@ fat_status_t fat_dir_open_root(void) {
 
     fat_dir_cursor_sector = 0;
     fat_dir_cursor_entry = 0;
-    fat_dir_cursor_root_sectors = (fat_params.root_entries * 32 + 511) / 512;
+    fat_dir_cursor_root_sectors = (fat_params.root_entries + 15) >> 4;
     fat_dir_cursor_cluster = 0;
     fat_dir_cursor_sector_in_cluster = 0;
     fat_dir_cursor_is_root = 1;
@@ -767,7 +767,7 @@ fat_status_t fat_dir_read_next(fat_dirent_t* entry, unsigned char* found) {
         }
 
         while (fat_dir_cursor_entry < 512 / 32) {
-            dir_entry_ptr = &fat_buffer[fat_dir_cursor_entry * 32];
+            dir_entry_ptr = &fat_buffer[fat_dir_cursor_entry << 5];
             fat_dir_cursor_entry++;
 
             if (dir_entry_ptr[0] == 0x00) {
@@ -800,7 +800,7 @@ fat_status_t fat_dir_read_next(fat_dirent_t* entry, unsigned char* found) {
         }
 
         while (fat_dir_cursor_entry < 512 / 32) {
-            dir_entry_ptr = &fat_buffer[fat_dir_cursor_entry * 32];
+            dir_entry_ptr = &fat_buffer[fat_dir_cursor_entry << 5];
             fat_dir_cursor_entry++;
 
             if (dir_entry_ptr[0] == 0x00) {
@@ -867,7 +867,7 @@ fat_status_t fat_find_file_in_dir(const char* dirname, const char* filename, fat
             }
 
             for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-                dir_entry_ptr = &fat_buffer[entry_idx * 32];
+                dir_entry_ptr = &fat_buffer[entry_idx << 5];
 
                 if (dir_entry_ptr[0] == 0x00) {
                     return FAT_ERR_NOTFOUND;
@@ -906,8 +906,8 @@ fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster) 
     unsigned int fat_sector;
     unsigned int fat_offset;
 
-    fat_sector = fat_volume_lba + fat_params.reserved_sectors + (cluster / 256);
-    fat_offset = (cluster % 256) * 2;
+    fat_sector = fat_volume_lba + fat_params.reserved_sectors + (cluster >> 8);
+    fat_offset = (cluster & 0x00FFU) << 1;
 
     fat_work_status = block_device_read(fat_sector, fat_buffer);
     if (fat_work_status != BD_OK) {
@@ -971,8 +971,8 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
     total_read = 0;
 
     while (bytes_left > 0 && !fat_cluster_is_eof(cluster)) {
-        sector_idx = (unsigned int)(skip_bytes / 512U);
-        sector_offset = (unsigned int)(skip_bytes % 512U);
+        sector_idx = (unsigned int)(skip_bytes >> 9);
+        sector_offset = (unsigned int)(skip_bytes & 0x01FFU);
         skip_bytes = 0;
         cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
 

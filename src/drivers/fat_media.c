@@ -48,7 +48,7 @@ fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
 
     label[0] = '\0';
     entries_per_sector = 512 / 32;
-    root_sectors = (fat_params.root_entries * 32 + 511) / 512;
+    root_sectors = (fat_params.root_entries + 15) >> 4;
 
     for (dir_sector = 0; dir_sector < root_sectors; dir_sector++) {
         fat_work_status = block_device_read(fat_params.root_sector + dir_sector, fat_buffer);
@@ -57,7 +57,7 @@ fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
         }
 
         for (entry_idx = 0; entry_idx < entries_per_sector; entry_idx++) {
-            dir_entry_ptr = &fat_buffer[entry_idx * 32];
+            dir_entry_ptr = &fat_buffer[entry_idx << 5];
 
             if (dir_entry_ptr[0] == 0x00) {
                 break;
@@ -102,7 +102,7 @@ static fat_status_t fat_count_free_clusters(unsigned int* free_clusters) {
     }
 
     for (candidate = 2; candidate < fat_params.cluster_count + 2; candidate++) {
-        unsigned int next_sector = fat_volume_lba + fat_params.reserved_sectors + (candidate / 256);
+        unsigned int next_sector = fat_volume_lba + fat_params.reserved_sectors + (candidate >> 8);
         if (next_sector != fat_sector) {
             fat_sector = next_sector;
             fat_work_status = block_device_read(fat_sector, fat_buffer);
@@ -111,7 +111,7 @@ static fat_status_t fat_count_free_clusters(unsigned int* free_clusters) {
             }
         }
 
-        fat_offset = (candidate % 256) * 2;
+        fat_offset = (candidate & 0x00FFU) << 1;
         if (read_u16_le(&fat_buffer[fat_offset]) == 0) {
             count++;
         }

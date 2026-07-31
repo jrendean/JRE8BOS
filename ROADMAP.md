@@ -488,6 +488,10 @@ Future work:
   raw sectors or file clusters and stream them into VERA DATA0 using tight
   6502/Z80 loops, avoiding the current generic file-read-buffer-then-register
   write path where possible.
+- Measure any future fast asset loader against the current generic path with
+  machine-reported timing, not human stopwatch testing. Useful tests include
+  loading a fixed 38,400-byte bitmap to VRAM, loading a palette, and streaming a
+  known number of raw sectors to VRAM without changing display mode.
 - Grow the sprite/audio tests into small standard demos where useful: bouncing
   sprite, raster/color bars, simple waveform/noise tests, and maybe a tiny game
   input visualizer once controller polling exists.
@@ -810,6 +814,24 @@ Todo:
   reducing 32-bit arithmetic in FAT/media reporting where safe, or eventually
   using banked RAM/overlays. Most dead unlinked source files do not change RAM
   size, but should still be removed when they obscure the current design.
+- Platform-specific assembly may be useful as a focused speed/size tool, but
+  should be measured before and after. Best candidates are VERA SD 512-byte
+  sector read/write loops, future SD/file-cluster-to-VERA DATA0 streaming, 512-byte
+  buffer zero/copy helpers, 32-byte directory-entry fill/scan helpers, 11-byte
+  raw 8.3 name compares, and small constant-shift helpers that replace expensive
+  16/32-bit divide/modulo paths. Avoid rewriting broad FAT logic in assembly
+  unless a benchmark shows the C path is the real limit.
+- First performance experiment: measure the current C implementation before
+  changing it, then replace obvious constant divide/modulo cases such as
+  `/ 256`, `% 256`, `/ 512`, and `% 512` with shifts/masks where the values are
+  unsigned and the transformation is exact. Rebuild, compare binary sizes, and
+  rerun the same `BENCH.COM` workloads before considering assembly.
+- Add a hardware timing/benchmark path before doing performance refactors. The
+  goal is repeatable cycle or tick counts for commands such as `DIR`, block reads,
+  file reads, file writes, copy, and VERA loads. Prefer machine-generated timing
+  over subjective testing: a timer tick counter, a benchmark app/command that
+  runs fixed workloads repeatedly, and optionally GPIO/VIA/8255 pin toggles for
+  logic-analyzer measurement on paths where no timer exists yet.
 
 Implementation thoughts:
 - A `make size` or `make report` target would make it easier to see when a refactor helps or hurts.

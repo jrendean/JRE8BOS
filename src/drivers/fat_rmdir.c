@@ -15,7 +15,7 @@ static fat_status_t fat_dir_is_empty(unsigned int cluster) {
                 return fat_status_from_block_status(fat_work_status);
             }
             for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-                dir_entry_ptr = &fat_buffer[entry_idx * 32];
+                dir_entry_ptr = &fat_buffer[entry_idx << 5];
                 if (dir_entry_ptr[0] == 0x00) {
                     return FAT_OK;
                 }
@@ -53,7 +53,7 @@ static fat_status_t fat_rmdir_at_lba(unsigned int lba,
             return fat_status_from_block_status(fat_work_status);
         }
         for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-            dir_entry_ptr = &fat_buffer[entry_idx * 32];
+            dir_entry_ptr = &fat_buffer[entry_idx << 5];
             if (dir_entry_ptr[0] == 0x00) {
                 return FAT_ERR_NOTFOUND;
             }
@@ -83,7 +83,7 @@ static fat_status_t fat_rmdir_at_lba(unsigned int lba,
             if (fat_work_status != BD_OK) {
                 return fat_status_from_block_status(fat_work_status);
             }
-            dir_entry_ptr = &fat_buffer[entry_idx * 32];
+            dir_entry_ptr = &fat_buffer[entry_idx << 5];
             if (!fat_raw_name_equals(dir_entry_ptr, raw_name)) {
                 return FAT_ERR_NOTFOUND;
             }

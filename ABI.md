@@ -13,7 +13,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, `MEM.COM`
+  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, `MEM.COM`, `BENCH.COM`
 
 ## Build Roles
 
@@ -438,6 +438,9 @@ Memory definition: `platform/z80/sys/system_image_memory.asm`
 - The Z80 resident system calls the ROM-reclaim path during startup, but stage
   zero has already reclaimed ROM before entering it.
 - The Z80 system currently uses VERA SD as its block backend and omits GPIO SD/SPI code and VERA font assets.
+- Z80 VERA SD reads use a platform-specific assembly loop for the 512-byte data
+  payload after the command/token path has succeeded. This is linked into ROM,
+  stage zero, the resident system, and app-local Z80 SD users.
 - The current Z80 GAL latches ROM-disabled state from an I/O write in the low I/O
   range, clears that state on reset, and maps RAM over the full 64 KiB CPU address
   space after the latch is set.
@@ -484,6 +487,7 @@ External `.COM` commands currently built by the makefile:
 - `MOVE.COM`
 - `ATTRIB.COM`
 - `MEM.COM`
+- `BENCH.COM`
 
 The current file-oriented apps are:
 
@@ -541,6 +545,10 @@ The current file-oriented apps are:
   read-only, hidden, system, and archive attributes.
 - `MEM.COM [map]` reports visible RAM, ROM-reclaim state, banked-memory status,
   and the current fixed memory regions exposed by the OS memory API.
+- `BENCH.COM block|file|dir|math ...` runs controlled benchmark workloads and
+  toggles a platform marker during the measured section. The first version
+  reports workload counts and is intended for logic-analyzer or scope timing
+  until a resident tick counter exists.
 
 `BANK.COM` is currently a safe banked-RAM diagnostic scaffold. Its built-in
 `0x4000`/16 KiB bank-window values are provisional test defaults, not the final memory

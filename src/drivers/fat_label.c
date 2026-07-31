@@ -65,7 +65,7 @@ static fat_status_t fat_write_root_label(const unsigned char* raw_label) {
     unsigned int free_lba = 0xFFFF;
     unsigned int free_offset = 0;
 
-    root_sectors = (fat_params.root_entries * 32 + 511) / 512;
+    root_sectors = (fat_params.root_entries + 15) >> 4;
     for (dir_sector = 0; dir_sector < root_sectors; dir_sector++) {
         fat_work_status = block_device_read(fat_params.root_sector + dir_sector, fat_buffer);
         if (fat_work_status != BD_OK) {
@@ -73,11 +73,11 @@ static fat_status_t fat_write_root_label(const unsigned char* raw_label) {
         }
 
         for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-            dir_entry_ptr = &fat_buffer[entry_idx * 32];
+            dir_entry_ptr = &fat_buffer[entry_idx << 5];
             if ((dir_entry_ptr[0] == 0x00 || is_deleted(dir_entry_ptr[0])) &&
                 free_lba == 0xFFFF) {
                 free_lba = fat_params.root_sector + dir_sector;
-                free_offset = entry_idx * 32;
+                free_offset = entry_idx << 5;
             }
             if (dir_entry_ptr[0] == 0x00) {
                 break;

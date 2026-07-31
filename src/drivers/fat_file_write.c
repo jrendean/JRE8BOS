@@ -325,8 +325,8 @@ fat_status_t fat_append_file_path(const char* path, const unsigned char* data, u
             }
         }
 
-        sector_idx = offset_in_cluster / 512U;
-        sector_offset = offset_in_cluster % 512U;
+        sector_idx = offset_in_cluster >> 9;
+        sector_offset = offset_in_cluster & 0x01FFU;
         cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
 
         if (sector_offset != 0) {

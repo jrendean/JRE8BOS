@@ -1,6 +1,8 @@
 #include "fat_internal.h"
 #include "os.h"
 
+static unsigned char fat_copy_buffer[512];
+
 static fat_status_t fat_create_file_entry_path(const char* path,
                                                unsigned int start_cluster,
                                                unsigned long file_size) {
@@ -51,7 +53,7 @@ fat_status_t fat_copy_stream_new_path(const char* dst_path, unsigned char handle
     }
 
     while (1) {
-        status = os->file_read(handle, fat_buffer, 512U, &read_count);
+        status = os->file_read(handle, fat_copy_buffer, 512U, &read_count);
         if (status != FAT_OK) {
             if (first_cluster != 0) {
                 fat_free_cluster_chain(first_cluster);
@@ -100,10 +102,10 @@ fat_status_t fat_copy_stream_new_path(const char* dst_path, unsigned char handle
         }
 
         for (i = read_count; i < 512U; i++) {
-            fat_buffer[i] = 0;
+            fat_copy_buffer[i] = 0;
         }
 
-        fat_work_status = block_device_write(cluster_sector + sector_idx, fat_buffer);
+        fat_work_status = block_device_write(cluster_sector + sector_idx, fat_copy_buffer);
         if (fat_work_status != BD_OK) {
             fat_free_cluster_chain(first_cluster);
             return fat_status_from_block_status(fat_work_status);

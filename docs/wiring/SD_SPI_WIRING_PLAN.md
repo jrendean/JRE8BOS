@@ -22,9 +22,9 @@ Software path assumptions:
 - 6502: VIA2 Port A is already in active use for LCD + LED and should remain unchanged.
 - 6502: SD GPIO SPI is assigned to VIA1 Port B.
 - Z80: 8255 Port A and Port C control bits used by LCD flow should remain unchanged.
-- Z80: the provisional PS/2 keyboard map in
-  [PS2_KEYBOARD_WIRING_PLAN.md](PS2_KEYBOARD_WIRING_PLAN.md) uses PC2 as
-  PS2 clock sense, which conflicts with the SD write-protect assignment below.
+- Z80: direct PS/2 polling has been retired. Future keyboard work should use the
+  uniform interface direction in
+  [KEYBOARD_INTERFACE_PLAN.md](KEYBOARD_INTERFACE_PLAN.md).
 
 ## Approved Pin Map
 
@@ -47,7 +47,7 @@ later after the input polarity/pull-ups are confirmed.
 - PB2 -> SD CS
 - PC0 <- SD MISO (DO)
 - PC1 <- SD CD
-- PC2 <- SD WP (conflicts with provisional PS2_CLK sense; final board should choose one or remap)
+- PC2 <- SD WP
 - Keep PC4/PC5/PC6 untouched for current LCD control behavior
 
 ## Electrical Requirements (Both Boards)

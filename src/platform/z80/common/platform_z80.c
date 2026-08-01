@@ -2,9 +2,6 @@
 #if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 #include "driver_hd44780.h"
 #include "driver_led_bank.h"
-#if defined(JRE8BOS_ENABLE_PS2)
-#include "driver_ps2_keyboard.h"
-#endif
 #endif
 #if !defined(JRE8BOS_STAGE0)
 #include "driver_vera_text.h"
@@ -39,18 +36,6 @@ void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
 #define LCD_COMMAND 0x0A
 #define LCD_DATA 0x0B
 
-#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
-#define PS2_CLK_OUT  0x40
-#define PS2_DATA_OUT 0x80
-#define PS2_CLK_IN   0x04
-#define PS2_DATA_IN  0x08
-#define PS2_OUTPUT_MASK (PS2_CLK_OUT | PS2_DATA_OUT)
-#else
-#define PS2_OUTPUT_MASK 0
-#endif
-
-static unsigned char spi_portb_shadow;
-
 static unsigned char uart16550_read_hw(void* context, unsigned char reg) {
     unsigned char base_port = *((unsigned char*)context);
 
@@ -67,49 +52,6 @@ static void uart16550_write_hw(void* context, unsigned char reg, unsigned char v
 static void z80_port_write(unsigned char port, unsigned char value) {
     z80_io_write_asm(((unsigned int)port << 8) | value);
 }
-
-static void spi_portb_commit(void) {
-    z80_port_write(SPI_PORT_B, spi_portb_shadow);
-}
-
-#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
-static void ps2_set_line_low_hw(unsigned char mask, unsigned char low) {
-    if (low != 0) {
-        spi_portb_shadow &= (unsigned char)~mask;
-    } else {
-        spi_portb_shadow |= mask;
-    }
-    spi_portb_commit();
-}
-#endif
-
-#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
-static void ps2_set_clock_low_hw(void* context, unsigned char low) {
-    (void)context;
-    ps2_set_line_low_hw(PS2_CLK_OUT, low);
-}
-
-static void ps2_set_data_low_hw(void* context, unsigned char low) {
-    (void)context;
-    ps2_set_line_low_hw(PS2_DATA_OUT, low);
-}
-
-static unsigned char ps2_read_clock_hw(void* context) {
-    (void)context;
-    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & PS2_CLK_IN) != 0);
-}
-
-static unsigned char ps2_read_data_hw(void* context) {
-    (void)context;
-    return (unsigned char)((z80_io_read_asm(SPI_PORT_C) & PS2_DATA_IN) != 0);
-}
-
-static void ps2_delay_hw(void* context) {
-    (void)context;
-    (void)z80_io_read_asm(SPI_PORT_C);
-    (void)z80_io_read_asm(SPI_PORT_C);
-}
-#endif
 
 static void vera_spi_set_cs(unsigned char level) {
     z80_port_write((unsigned char)(VERA_BASE_PORT + VERA_SPI_CTRL),
@@ -191,10 +133,6 @@ static uart16550_driver_t terminal_driver;
 #if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 static hd44780_driver_t lcd_driver;
 #endif
-#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
-static ps2_keyboard_driver_t ps2_keyboard;
-#endif
-
 static void vera_write_register_hw(void* context, unsigned char reg, unsigned char value) {
     unsigned char base_port = *((unsigned char*)context);
 
@@ -234,15 +172,6 @@ static led_bank_driver_t led_driver;
 #endif
 
 static void platform_configure_drivers(void) {
-#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
-    ps2_keyboard.context = 0;
-    ps2_keyboard.set_clock_low = ps2_set_clock_low_hw;
-    ps2_keyboard.set_data_low = ps2_set_data_low_hw;
-    ps2_keyboard.read_clock = ps2_read_clock_hw;
-    ps2_keyboard.read_data = ps2_read_data_hw;
-    ps2_keyboard.delay = ps2_delay_hw;
-#endif
-
     uart16550_base_port = UART16550_BASE_PORT;
     terminal_driver.context = &uart16550_base_port;
     terminal_driver.read = uart16550_read_hw;
@@ -378,34 +307,6 @@ void platform_spi_init(void) {
     vera_spi_set_cs(1);
     (void)vera_spi_transfer(0xFF);
 }
-
-#if !defined(JRE8BOS_ROM) && defined(JRE8BOS_ENABLE_PS2)
-void platform_ps2_keyboard_init(void) {
-    platform_configure_drivers();
-    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
-    spi_portb_shadow = z80_io_read_asm(SPI_PORT_B);
-    spi_portb_shadow |= PS2_OUTPUT_MASK;
-    spi_portb_commit();
-    ps2_keyboard_init(&ps2_keyboard);
-}
-
-unsigned char platform_ps2_keyboard_reset(void) {
-    platform_ps2_keyboard_init();
-    return ps2_keyboard_send_command(&ps2_keyboard, 0xFF);
-}
-
-unsigned char platform_ps2_keyboard_read_scancode(unsigned char* scancode) {
-    return ps2_keyboard_read_scancode(&ps2_keyboard, scancode);
-}
-
-unsigned char platform_ps2_keyboard_read_char(char* c) {
-    return ps2_keyboard_read_char(&ps2_keyboard, c);
-}
-
-char platform_ps2_keyboard_getc(void) {
-    return ps2_keyboard_getc(&ps2_keyboard);
-}
-#endif
 
 void system_run_program(unsigned int address) {
     void (*program)(void) = (void (*)(void))address;

@@ -20,10 +20,10 @@ Status as of the current filesystem/memory checkpoint:
 - Current size report: 6502 `STAGE0.BIN` is 5065 bytes and runs at
   `$1000-$23C8`, leaving 19511 bytes before the sector list at `$7000`. 6502
   resident `SYSTEM.BIN` is 29781 bytes and runs at `$8100-$F554`, leaving 2219
-  bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4882 bytes and runs
-  at `$E700-$FA11`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EA30`, leaves 3535 bytes
-  before high state at `$F800`, and leaves 3072 bytes of sector-rounded load
+  bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4885 bytes and runs
+  at `$E700-$FA14`, with BSS at `$FC00` before the high-stage limit. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$F38A`, leaves 1141 bytes
+  before high state at `$F800`, and leaves 1024 bytes of sector-rounded load
   room before high state.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
@@ -41,6 +41,14 @@ Status as of the current filesystem/memory checkpoint:
   and file-read speedup and a smaller but noticeable copy/write speedup. The
   6502 path builds and validates on the host and still needs hardware timing and
   correctness testing.
+- Portability remains the main project goal, but targeted machine-specific
+  assembly is acceptable when it stays behind portable driver or OS APIs and
+  materially improves speed, size, or hardware reliability.
+- The direct PS/2 polling experiment has been retired from the build. Z80 8255
+  polling could see valid scan codes but missed too many frames to become a
+  reliable resident console input path. Future keyboard work should use the
+  uniform hardware/interface direction in
+  `docs/wiring/KEYBOARD_INTERFACE_PLAN.md`.
 
 Current flat-memory refactor direction:
 
@@ -58,15 +66,16 @@ Near-term feature priorities:
 1. Shell line editing: backspace/delete, left/right cursor movement, and command
    recall. Keep this small and UART-safe first because it helps every hardware
    test session.
-2. PS/2 keyboard as terminal/console input. Add it as an input device behind the
-   console router rather than a one-off app-only path.
+2. Keyboard input architecture. Choose a uniform keyboard transport shared by
+   6502, Z80, and future CPU boards before adding keyboard input back to the
+   resident console path.
 3. Memory banking diagnostics and API design. The hardware path is still open:
    decide whether bank select belongs in GAL logic or simpler 74-series support
    logic for the current wired prototypes.
 4. Hardware cleanup for ongoing tinkering: new boards and a backplane should
    reduce wiring risk before software starts depending on more signals.
-5. SNES/game-controller input after keyboard input is usable, probably starting
-   with a polling test app before committing to resident controller APIs.
+5. SNES/game-controller input. First implementation is an app-local polling test
+   so wiring/timing can be validated before committing to resident APIs.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -388,7 +397,7 @@ Todo:
   cleaner decode/control register, or use simpler 74-series support chips while
   the prototype platforms remain a dense wire harness.
 - Keep new board/backplane work in view. Cleaner CPU, memory, I/O, and backplane
-  boards may be the practical prerequisite for reliable bank select, PS/2, and
+  boards may be the practical prerequisite for reliable bank select, keyboard, and
   controller wiring.
 - Turn the current startup-time ROM disable path into a documented memory-control
   service.
@@ -445,33 +454,38 @@ Questions to settle:
 ## Console/Input/Output Routing
 
 Todo:
-- Support console input from serial UART or PS/2 keyboard.
+- Support console input from serial UART or a future uniform keyboard interface.
+  Direct PS/2 polling is retired from the normal build.
 - Improve shell editing: backspace/delete, left/right cursor movement, and
   up/down command recall.
 - Expand output routing beyond the initial serial/VERA/both system setting.
-- Add PS/2 keyboard hardware/software support.
+- Choose the keyboard hardware boundary before adding resident keyboard support.
+  Candidate directions include a small microcontroller adapter, 8042-style
+  controller, AMI keyboard-controller parts, or CPU-local interrupt hardware for
+  platform-specific boards.
 - Probe boot-time devices and report what was found. Treat the UART as always present, mirror output to VERA when register readback succeeds, and replace unconditional LCD init with a presence check.
 
 Implementation thoughts:
 - Split console into device drivers and routing policy:
-  - input devices: UART, PS/2 keyboard
+  - input devices: UART, future keyboard adapter
   - output devices: UART, VERA text, possibly LCD for diagnostics only
   - console router: active input, active output, mirror output, fallback device
 - Extend OS vectors with console device selection and capability queries.
 - Keep ROM default conservative: UART first, optionally VERA output if initialized. ROM diagnostics should still work when keyboard/VERA are absent.
 - Let `SYSTEM.BIN` own richer console policy, such as:
-  - `console in uart|ps2`
+  - `console in uart|keyboard`
   - `console out serial|vera|both`
   - `console status`
 - Implement editing first against the existing UART path, then feed the same
-  console input path from PS/2 once scan-code translation is stable.
+  console input path from the selected keyboard transport once it is reliable.
 - Keep command recall modest, such as 8 or 16 entries, and measure resident size
   before increasing history depth.
 - Current first step: system console output defaults to serial and can be switched
   to VERA or mirrored to both from the shell.
 - ROM and `SYSTEM.BIN` should use the same console autodetect path so booting from SD can show the same device report on serial and VERA.
 - LCD detection likely needs either a safe HD44780 busy/status read with timeout or a platform capability override for write-only wiring.
-- PS/2 should probably enter as a driver with scan-code decode isolated from the console router. That lets us later support raw key events as well as translated characters.
+- Keyboard input should enter through a small transport with buffering/status,
+  not through CPU-speed-sensitive PS/2 bit polling in the resident console loop.
 - VERA text output should be treated as a console backend, not only an app feature. The current VERA driver already has enough primitives for putc, clear, color, border, and cursor movement.
 - VERA can start as a direct character backend. Add a text buffer only if we need redraw, scrollback, richer terminal behavior, or output replay after switching routes.
 
@@ -530,7 +544,7 @@ Questions to settle:
 ## Game Controller Input
 
 Todo:
-- Add SNES controller support after the keyboard console path is usable.
+- Add SNES controller support through an app-local polling test first.
 - Provide a portable controller API that can report raw button state and controller presence.
 - Add a simple controller polling test app first so wiring/timing can be
   validated without committing controller state to the resident OS ABI.
@@ -544,9 +558,13 @@ Implementation thoughts:
   - byte 0: `B/Y/Select/Start/Up/Down/Left/Right`
   - byte 1: `A/X/L/R` plus constant high bits for SNES detection
   - byte 2: presence marker, with `$00` meaning present and `$FF` meaning absent
-- Start with a shared C driver that takes platform callbacks for latch, clock, and data lines, mirroring the PS/2 driver shape.
-- On 6502, the reference wiring uses VIA2 PA1 latch, PA2 clock, PA3 data1, and PA4 data2. Confirm this does not conflict with the final LCD and PS/2 pin assignments.
-- On Z80, pick an 8255 mapping that keeps data pins on inputs and latch/clock on outputs; avoid consuming SPI card-detect/write-protect inputs if possible.
+- First implementation exists as `SNES.COM`, using a shared C driver with
+  platform callbacks for latch, clock, and data.
+- On 6502, the first app-local mapping uses VIA2 PB1 latch, PB2 clock, and PB3
+  data to avoid the LCD-heavy VIA2 Port A wiring. Confirm final controller wiring
+  before making controller input resident.
+- On Z80, the first app-local mapping uses 8255 PB4 latch, PB5 clock, and PC0
+  data.
 
 Questions to settle:
 - After the polling app works, should controller state be exposed through OS
@@ -717,10 +735,10 @@ Active next milestone:
 4. Console usability:
    - Add shell backspace/delete handling, left/right cursor movement, and
      command recall.
-   - Keep the first pass independent of PS/2 so it can be tested immediately over
-     UART.
-   - Fold PS/2 into the same console input path after keyboard scan-code handling
-     is stable.
+   - Keep the first pass independent of keyboard hardware so it can be tested
+     immediately over UART.
+   - Fold keyboard input into the same console path after a uniform transport is
+     selected and proven.
 
 5. Memory and process management:
    - Keep the validated stage-zero contract common across 6502 and Z80.
@@ -736,22 +754,24 @@ Active next milestone:
    - Add larger/arbitrary program loading only after memory metadata is stable.
 6. Console and terminal:
    - Add explicit console routing/status APIs.
-   - PS/2 keyboard should become terminal/console input, not just a diagnostic
-     device.
+   - Select and prototype a uniform keyboard transport. The retired Z80 8255
+     PS/2 polling path is documented as a negative result, not the normal path
+     forward.
    - Decide whether to support ANSI/VT escape handling or a smaller native terminal
      control API.
 7. Shell behavior:
    - Add command search path once current directories and drives exist.
    - Skip batch/submission files for now. They are useful eventually, but below
-     shell editing, PS/2 input, controller testing, and memory banking.
+     shell editing, keyboard input, controller testing, and memory banking.
    - Add shell-level redirection after write APIs and handle-style file services
      exist. `ECHO.COM` currently implements its own DOS-like `>` syntax as the
      first write-path probe.
    - Skip pipes for now; reconsider only after process and stream abstractions
      exist.
 8. Game/controller input:
-   - Add SNES/game-controller support after PS/2 keyboard input is useful.
-   - Start with a polling test app before adding resident controller APIs.
+   - First pass: `SNES.COM` polling test app.
+   - After the polling app works on hardware, decide whether controller state
+     should remain app-local or become an OS vector.
 9. Compatibility experiments:
    - Optionally explore a CP/M or DOS compatibility loader/shim much later.
    - Keep any compatibility layer separate from the native JRE8BOS ABI so normal

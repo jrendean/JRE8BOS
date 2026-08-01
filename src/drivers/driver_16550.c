@@ -29,7 +29,7 @@ void uart16550_init(uart16550_driver_t* driver) {
 }
 
 char uart16550_getc(uart16550_driver_t* driver) {
-    while ((uart16550_read_register(driver, UART16550_REG_LSR) & UART16550_LSR_RX_READY) == 0) {
+    while (!uart16550_has_rx(driver)) {
     }
 
     return (char)uart16550_read_register(driver, UART16550_REG_DATA);

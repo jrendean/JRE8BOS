@@ -32,4 +32,6 @@ void uart16550_write_register(uart16550_driver_t* driver, unsigned char reg, uns
 void uart16550_set_bits(uart16550_driver_t* driver, unsigned char reg, unsigned char mask);
 void uart16550_clear_bits(uart16550_driver_t* driver, unsigned char reg, unsigned char mask);
 
+#define uart16550_has_rx(driver) ((unsigned char)((uart16550_read_register((driver), UART16550_REG_LSR) & UART16550_LSR_RX_READY) != 0))
+
 #endif

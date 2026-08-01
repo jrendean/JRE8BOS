@@ -374,7 +374,7 @@ where available. Future work tracked in [ROADMAP.md](ROADMAP.md) includes making
 console device routing more explicit:
 
 - input from serial UART;
-- input from PS/2 keyboard once added;
+- input from a future keyboard interface once selected;
 - output to serial console;
 - output to VERA text;
 - selectable or mirrored console routes.
@@ -496,5 +496,7 @@ Use these rules when changing the architecture:
   integration notes.
 - [docs/wiring/SD_SPI_WIRING_PLAN.md](docs/wiring/SD_SPI_WIRING_PLAN.md): SD/SPI
   wiring notes.
-- [docs/wiring/PS2_KEYBOARD_WIRING_PLAN.md](docs/wiring/PS2_KEYBOARD_WIRING_PLAN.md):
-  PS/2 keyboard wiring notes.
+- [docs/wiring/KEYBOARD_INTERFACE_PLAN.md](docs/wiring/KEYBOARD_INTERFACE_PLAN.md):
+  future portable keyboard interface direction.
+- [docs/wiring/SNES_CONTROLLER_WIRING_PLAN.md](docs/wiring/SNES_CONTROLLER_WIRING_PLAN.md):
+  SNES controller polling-app wiring notes.

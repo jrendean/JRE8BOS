@@ -41,7 +41,7 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM BENCH
+APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM BENCH SNES
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c
 APP_FAT_INFO_SRCS = src/apps/app_fat_info.c
@@ -105,6 +105,7 @@ APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_status.c $(APP_FAT_ATTR_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_bench.c \
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
+APP_SRCS_SNES = src/apps/snes.c src/apps/app_platform_snes.c src/drivers/driver_snes_controller.c
 
 APP_Z80_FAST_SD_READ_APPS = SD LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
 APP_Z80_FAST_SD_WRITE_APPS = LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB

@@ -25,7 +25,7 @@ The build uses one role define per binary kind:
 - `JRE8BOS_SYSTEM`: RAM-resident system image.
 - `JRE8BOS_APP`: transient `.COM` apps.
 
-Role-specific trimming is derived from those symbols. ROM builds omit LCD, LED, and PS/2 support. System builds omit GPIO SD/SPI, PS/2 keyboard support, and VERA asset upload because they run from reclaimed RAM, use VERA SD/UART console input, and inherit VERA font setup from ROM. LCD, LED, raw block diagnostics, and dump-formatting helpers are app-local now instead of resident OS services.
+Role-specific trimming is derived from those symbols. ROM builds omit LCD and LED support. System builds omit GPIO SD/SPI and VERA asset upload because they run from reclaimed RAM, use VERA SD, and inherit VERA font setup from ROM. Both current systems are UART-input only until a uniform keyboard transport is chosen. LCD, LED, raw block diagnostics, game-controller tests, and dump-formatting helpers are app-local now instead of resident OS services.
 
 ## Boot Model
 
@@ -438,6 +438,9 @@ Memory definition: `platform/z80/sys/system_image_memory.asm`
 - The Z80 resident system calls the ROM-reclaim path during startup, but stage
   zero has already reclaimed ROM before entering it.
 - The Z80 system currently uses VERA SD as its block backend and omits GPIO SD/SPI code and VERA font assets.
+- The Z80 system currently uses UART input only. The retired direct 8255 PS/2
+  polling experiment is documented in the roadmap; future keyboard work should
+  use a uniform transport shared across CPU platforms.
 - Z80 and 6502 VERA SD reads use platform-specific assembly loops for the
   512-byte data payload after the command/token path has succeeded. These are
   linked into ROM, stage zero, the resident system, and app-local SD users.
@@ -491,6 +494,7 @@ External `.COM` commands currently built by the makefile:
 - `ATTRIB.COM`
 - `MEM.COM`
 - `BENCH.COM`
+- `SNES.COM`
 
 The current file-oriented apps are:
 
@@ -599,4 +603,6 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
 - The additional SRAM beyond the CPU-visible 64 KiB is not yet managed by the OS.
 - Both current platforms use a tiny `STAGE0.BIN` plus resident `SYSTEM.BIN`
   model.
-- Console routing is not abstracted; current console input/output is effectively platform UART-backed, with VERA available through boot services/app calls rather than as a selectable console backend.
+- Console routing is only partially abstracted. Output can be routed to serial,
+  VERA text, or both by the resident shell. Input is UART-backed on both current
+  platforms until a uniform keyboard transport is selected.

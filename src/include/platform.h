@@ -28,11 +28,6 @@ void platform_led_init(void);
 unsigned char platform_led_count(void);
 void platform_led_set(unsigned char led, unsigned char on);
 void platform_spi_init(void);
-void platform_ps2_keyboard_init(void);
-unsigned char platform_ps2_keyboard_reset(void);
-unsigned char platform_ps2_keyboard_read_scancode(unsigned char* scancode);
-unsigned char platform_ps2_keyboard_read_char(char* c);
-char platform_ps2_keyboard_getc(void);
 void system_run_program(unsigned int address);
 
 #ifdef __cplusplus

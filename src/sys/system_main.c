@@ -3,6 +3,7 @@
 #include "console.h"
 #include "fat_read.h"
 #include "os.h"
+#include "sys_input.h"
 
 #define SYS_INPUT_BUFFER 96
 
@@ -43,6 +44,7 @@ void system_main(void) {
     console_init();
     (void)console_autodetect_output();
     os_init();
+    sys_input_init();
     system_media_init();
     console_puts("JRE8BOS\n");
     while (1) {

@@ -75,6 +75,10 @@ function Assert-Range-Before($name, $start, $length, $limit) {
     Assert-Ok ($start + $length -le $limit) ("{0} range `${1:X4}-`${2:X4} crosses limit `${3:X4}" -f $name, $start, $end, $limit)
 }
 
+function Assert-No-Overlap($leftName, $leftStart, $leftEnd, $rightName, $rightStart, $rightEnd) {
+    Assert-Ok (($leftEnd -lt $rightStart) -or ($leftStart -gt $rightEnd)) ("{0} range `${1:X4}-`${2:X4} overlaps {3} range `${4:X4}-`${5:X4}" -f $leftName, $leftStart, $leftEnd, $rightName, $rightStart, $rightEnd)
+}
+
 function Validate-App-Sizes($dir, $maxBytes) {
     $expected = @($AppComs -split '\s+' | Where-Object { $_ })
     foreach ($name in $expected) {
@@ -152,7 +156,14 @@ function Validate-6502 {
     Assert-Ok ($stageBss.End -lt 0x7000) ("6502 STAGE0 BSS ends at `${0:X4}, crossing sector-list workspace" -f $stageBss.End)
 
     $systemLength = File-Length (Join-Path $dir "system.bin")
+    $systemRoundedLength = (($systemLength + 511) -band (-bnot 511))
     Assert-Range-Before "6502 SYSTEM.BIN" $residentLoad $systemLength 0xFE00
+    $residentLoadEnd = $residentLoad + $systemRoundedLength - 1
+    foreach ($segmentName in @("STARTUP", "CODE", "RODATA", "DATA", "BSS", "HIGHBSS")) {
+        if ($stageSegments.ContainsKey($segmentName)) {
+            Assert-No-Overlap ("6502 STAGE0 " + $segmentName) $stageSegments[$segmentName].Start $stageSegments[$segmentName].End "SYSTEM.BIN sector load" $residentLoad $residentLoadEnd
+        }
+    }
     $sysMap = Join-Path $dir "sys.map"
     $sysSegments = Read-Segments $sysMap
     $sysStartup = Require-Segment $sysSegments "STARTUP" $sysMap

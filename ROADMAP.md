@@ -19,11 +19,13 @@ Status as of the current filesystem/memory checkpoint:
   address, and jumps to it.
 - Current size report: 6502 `STAGE0.BIN` is 5065 bytes and runs at
   `$1000-$23C8`, leaving 19511 bytes before the sector list at `$7000`. 6502
-  resident `SYSTEM.BIN` is 29781 bytes and runs at `$8100-$F554`, leaving 2219
-  bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4885 bytes and runs
-  at `$E700-$FA14`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$F38A`, leaves 1141 bytes
-  before high state at `$F800`, and leaves 1024 bytes of sector-rounded load
+  stage-zero scratch/high-BSS is kept low at `$2500-$29FF` so the active loader
+  cannot be overwritten by the resident sector load. 6502
+  resident `SYSTEM.BIN` is 30815 bytes and runs at `$8100-$F95E`, leaving 1185
+  bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4873 bytes and runs
+  at `$E700-$FA08`, with BSS at `$FC00` before the high-stage limit. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EE27`, leaves 2520 bytes
+  before high state at `$F800`, and leaves 2048 bytes of sector-rounded load
   room before high state.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
@@ -49,6 +51,18 @@ Status as of the current filesystem/memory checkpoint:
   reliable resident console input path. Future keyboard work should use the
   uniform hardware/interface direction in
   `docs/wiring/KEYBOARD_INTERFACE_PLAN.md`.
+- The first ATtiny261A input-adapter prototype now lives under
+  `src/attiny/input_adapter/`. It targets one PS/2 keyboard, two SNES controller
+  ports, and a CPU-paced latch/clock/data host interface. `INPUT.COM` validates
+  the ATtiny host protocol on Z80 hardware: both SNES controller ports report
+  stable state changes, and PS/2 reports `$AA` status, raw key up/down events,
+  and a small first-pass set-2 character translation stream for common console
+  keys. `SYSTEM.BIN` now has the first resident input integration:
+  `console_getline()` polls both UART and adapter keyboard-character messages,
+  draining adapter characters into a small resident queue so raw down/up events
+  do not make normal typing overflow the adapter queue.
+  `SNES.COM` has been retired; `INPUT.COM` now includes the adapter SNES
+  controller diagnostic path.
 
 Current flat-memory refactor direction:
 
@@ -75,7 +89,9 @@ Near-term feature priorities:
 4. Hardware cleanup for ongoing tinkering: new boards and a backplane should
    reduce wiring risk before software starts depending on more signals.
 5. SNES/game-controller input. First implementation is an app-local polling test
-   so wiring/timing can be validated before committing to resident APIs.
+   so wiring/timing can be validated before committing to resident APIs. The
+   next hardware direction is the ATtiny input adapter so keyboard and
+   controller input share one portable host transport.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -177,8 +193,9 @@ output depend on them. After moving write-capable FAT operations into transient
 apps, trimming unused direct FAT app vectors, making debug output opt-in, and
 moving resident 32-bit decimal formatting out to `DIR.COM`, adding resident
 create/replace/append path-based write calls, and moving verbose media reporting
-to `LABEL.COM /v`, current 6502 `SYSTEM.BIN` is 29781 bytes and current Z80
-`SYSTEM.BIN` is 26161 bytes.
+to `LABEL.COM /v`, adding the first resident ATtiny input-adapter console path,
+current 6502 `SYSTEM.BIN` is 30815 bytes and current Z80 `SYSTEM.BIN` is 27176
+bytes.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -296,11 +313,11 @@ out of the OS, moving path helpers and create/replace/append into the resident
 ABI, moving verbose media reporting to `LABEL.COM /v`, and adding Z80/6502
 assembly payload loops for VERA SD reads/writes:
 
-- 6502 `SYSTEM.BIN`: 29781 bytes, `$8100-$F554`, 2219 bytes free before `$FE00`
+- 6502 `SYSTEM.BIN`: 30815 bytes, `$8100-$F95E`, 1185 bytes free before `$FE00`
 - 6502 `STAGE0.BIN`: 5065 bytes, `$1000-$23C8`
-- Z80 `SYSTEM.BIN`: 26161 bytes, `$8400-$EA30`, 3072 bytes of sector-rounded
-  free load room and 3535 bytes of raw free space before `$F800`
-- Z80 `STAGE0.BIN`: 4882 bytes, `$E700-$FA11`
+- Z80 `SYSTEM.BIN`: 27176 bytes, `$8400-$EE27`, 2048 bytes of sector-rounded
+  free load room and 2520 bytes of raw free space before `$F800`
+- Z80 `STAGE0.BIN`: 4873 bytes, `$E700-$FA08`
 
 ### 6. Memory Map Changes: First Implementation Step
 
@@ -379,9 +396,9 @@ Todo:
 - Z80 stage zero now buffers resident sectors that overlap active stage-zero code
   and copies that tail from a low-RAM trampoline, so resident growth is limited by
   high runtime state at `$F800`, not by the old `$E700` stage-zero location.
-- Add build-time checks for 6502 ROM loader BSS end, loader stack boundary,
-  resident-system load range, system early stack range, OS vector page, and high-BSS
-  use.
+- Build-time checks cover the 6502 ROM loader BSS end, loader stack boundary,
+  resident-system load range, stage-zero runtime overlap with the rounded
+  resident sector load, OS vector page, and high-BSS use.
 - Current build validation checks the ROM RAM/BSS/data end against the
   stage-zero load/ROM stack address and requires at least 1024 bytes of margin.
 - Decide whether the 6502 system startup should disable ROM in assembly before
@@ -389,9 +406,8 @@ Todo:
   above `$8000`.
 - Keep stage zero tiny by passing it prepared boot metadata from ROM instead of
   linking FAT parsing into it.
-- 6502 resident BSS/workspace has moved to `$2800-$37FF`, keeping it separate
-  from the transient app region while the resident file window remains
-  `$8100-$FDFF`.
+- 6502 resident BSS/workspace is `$2600-$2BFF`, keeping it separate from the
+  transient app region while the resident file window remains `$8100-$FDFF`.
 - Add RAM bank switching support for the extra SRAM address lines.
 - Define a bank-select hardware path. Current open question: use GAL logic for a
   cleaner decode/control register, or use simpler 74-series support chips while
@@ -544,10 +560,9 @@ Questions to settle:
 ## Game Controller Input
 
 Todo:
-- Add SNES controller support through an app-local polling test first.
 - Provide a portable controller API that can report raw button state and controller presence.
-- Add a simple controller polling test app first so wiring/timing can be
-  validated without committing controller state to the resident OS ABI.
+- Keep controller state out of the resident OS ABI until a game or resident input
+  API needs it.
 
 Implementation thoughts:
 - Use the existing `snes.s` reference as the hardware template:
@@ -558,13 +573,12 @@ Implementation thoughts:
   - byte 0: `B/Y/Select/Start/Up/Down/Left/Right`
   - byte 1: `A/X/L/R` plus constant high bits for SNES detection
   - byte 2: presence marker, with `$00` meaning present and `$FF` meaning absent
-- First implementation exists as `SNES.COM`, using a shared C driver with
-  platform callbacks for latch, clock, and data.
-- On 6502, the first app-local mapping uses VIA2 PB1 latch, PB2 clock, and PB3
-  data to avoid the LCD-heavy VIA2 Port A wiring. Confirm final controller wiring
-  before making controller input resident.
-- On Z80, the first app-local mapping uses 8255 PB4 latch, PB5 clock, and PC0
-  data.
+- The direct polling implementation existed as `SNES.COM`, using a shared C
+  driver with platform callbacks for latch, clock, and data. It was useful for
+  wiring bring-up but has been retired from normal builds.
+- Current controller diagnostics are through `INPUT.COM` and the ATtiny input
+  adapter. `input snes [count]` prints SNES state-change messages with button
+  names for either controller port.
 
 Questions to settle:
 - After the polling app works, should controller state be exposed through OS
@@ -757,6 +771,13 @@ Active next milestone:
    - Select and prototype a uniform keyboard transport. The retired Z80 8255
      PS/2 polling path is documented as a negative result, not the normal path
      forward.
+   - Completed first prototype validation: the ATtiny261A input adapter reads
+     one PS/2 keyboard and both SNES controller ports on Z80 hardware through
+     `INPUT.COM`.
+   - First resident integration exists: the host read path is linked into
+     `SYSTEM.BIN`, and translated keyboard character messages feed
+     `console_getline()` alongside UART input through a small resident queue. No
+     public app/game input ABI has been added yet.
    - Decide whether to support ANSI/VT escape handling or a smaller native terminal
      control API.
 7. Shell behavior:
@@ -769,8 +790,14 @@ Active next milestone:
    - Skip pipes for now; reconsider only after process and stream abstractions
      exist.
 8. Game/controller input:
-   - First pass: `SNES.COM` polling test app.
-   - After the polling app works on hardware, decide whether controller state
+   - Completed first pass: direct `SNES.COM` polling test app validated basic
+     wiring and has now been retired from normal builds.
+   - Current adapter diagnostic: `INPUT.COM` reads 32-bit messages from the
+     ATtiny host protocol. Z80 hardware has validated both SNES controller ports
+     and PS/2 keyboard status/raw/character events.
+   - Current software path: `input snes [count]` prints adapter controller
+     state-change messages with button names.
+   - After a game uses the adapter path, decide whether controller state
      should remain app-local or become an OS vector.
 9. Compatibility experiments:
    - Optionally explore a CP/M or DOS compatibility loader/shim much later.

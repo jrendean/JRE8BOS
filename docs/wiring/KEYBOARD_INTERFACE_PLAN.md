@@ -2,7 +2,7 @@
 
 Date: 2026-08-01
 Project: JRE8BOS
-Status: direct PS/2 polling retired; uniform keyboard interface TBD
+Status: direct PS/2 polling retired; ATtiny adapter prototype validated
 
 ## Decision
 
@@ -15,6 +15,34 @@ Future keyboard work should use a uniform hardware boundary shared by 6502, Z80,
 and later systems. The OS should see a simple "key byte available / read key
 byte" transport, with scan-code translation and shell editing above that
 transport.
+
+The preferred next prototype is a small ATtiny-based input adapter. It should
+own PS/2 timing and controller polling, then present a CPU-paced
+latch/clock/data interface to JRE8BOS. This avoids requiring I2C support on each
+CPU board and keeps timing-sensitive code out of `SYSTEM.BIN`.
+
+The first firmware is in `src/attiny/input_adapter/`. The ATtiny261A prototype
+has been validated on Z80 hardware for PS/2 status/key/character messages and
+both SNES controller ports. `INPUT.COM` is now the host-side diagnostic for
+keyboard, character, and SNES controller adapter messages.
+
+The ATtiny build target is `make attiny_input_adapter`; it produces
+`output/attiny/input_adapter_attiny261.hex` when an AVR toolchain is installed.
+The first host-side diagnostic is `INPUT.COM`; use `input lines`, `input`, and
+`input watch [count]` to inspect queued adapter messages. Use `input chars
+[count]` to view only translated character/control messages.
+
+Validated Z80 examples include:
+
+```text
+INPUT status dev $00 val $00AA
+INPUT key down dev $00 val $005A
+INPUT char dev $00 val $000D <CR>
+INPUT key up dev $00 val $005A
+INPUT char dev $00 val $004C 'L'
+INPUT char dev $00 val $006C 'l'
+INPUT char dev $00 val $0020 ' '
+```
 
 ## Lessons From The Retired Experiment
 
@@ -31,7 +59,7 @@ transport.
 - Small microcontroller keyboard adapter:
   - Reads PS/2 or USB HID.
   - Buffers scan codes or translated key events.
-  - Presents a simple parallel, SPI-like, or UART-like interface to any CPU.
+  - Presents a simple latch/clock/data interface to any CPU.
   - Best fit for portability and iteration.
 - 8042-style keyboard controller:
   - Historically appropriate and already keyboard-focused.
@@ -58,7 +86,92 @@ transport.
 
 - Keep the hardware transport platform-specific.
 - Keep key-event buffering and scan-code translation portable.
-- Feed UART and keyboard input into a shared console input queue only after the
-  keyboard transport is reliable.
+- First resident integration exists: `SYSTEM.BIN` initializes the adapter host
+  pins and `console_getline()` polls both UART input and translated adapter
+  keyboard characters. Raw key/status/SNES messages are ignored by the shell.
+  Adapter character messages are drained into a small resident character queue
+  so raw down/up messages do not make normal typing overflow the adapter queue.
+- Keep expanding this toward a shared console input queue with editing/history
+  once the basic PS/2 console path is proven on hardware.
 - Do not add resident PS/2 polling back to `SYSTEM.BIN` unless it is only a
   temporary diagnostic build option.
+
+## ATtiny Input Adapter Prototype
+
+First target:
+
+- ATtiny261A, because parts are on hand.
+- One PS/2 keyboard.
+- Two SNES controller ports.
+- Host interface compatible with simple 6502 VIA and Z80 8255 GPIO.
+
+Stretch target:
+
+- ATtiny861A-compatible build if flash/RAM gets tight.
+- Optional PS/2 mouse.
+- Up to four SNES controller ports if pin budget and firmware space allow.
+
+### Host Interface
+
+The host interface is intentionally SNES-like and CPU-paced:
+
+- `ADAPT_LATCH`: CPU -> adapter
+- `ADAPT_CLOCK`: CPU -> adapter
+- `ADAPT_DATA`: adapter -> CPU
+- `ADAPT_READY`: adapter -> CPU, optional but strongly preferred for resident
+  keyboard input
+- `+5V`
+- `GND`
+
+The host asserts latch to select or snapshot the next message, then clocks bits
+out at whatever speed is comfortable for that CPU board. This is appropriate for
+C implementations on both current systems because the adapter is not timing the
+host.
+
+### Adapter-Side Inputs
+
+PS/2 keyboard:
+
+- `PS2_CLK`
+- `PS2_DATA`
+- pull-ups on both lines
+
+SNES controllers:
+
+- shared `SNES_LATCH`
+- shared `SNES_CLOCK`
+- `SNES_DATA1`
+- `SNES_DATA2`
+
+SNES ports 3 and 4 can be added later if the selected ATtiny package/pinout and
+firmware space allow.
+
+### Message Format
+
+The first host-facing message format should be fixed-length and small. A 32-bit
+message is enough for the first prototype:
+
+- byte 0: message type and flags
+- byte 1: device id
+- byte 2: value low
+- byte 3: value high
+
+Initial message types:
+
+- `0x00`: no event / no data
+- `0x10`: keyboard key down
+- `0x11`: keyboard key up
+- `0x12`: keyboard translated character
+- `0x20`: SNES controller state changed
+- `0x7F`: adapter status/debug
+
+The adapter should maintain an internal event queue. Keyboard input cannot become
+the main system input unless the adapter buffers events while the OS is busy.
+
+### Why Not I2C First
+
+I2C could work, and AVR USI can implement it, but it pushes an I2C master onto
+each CPU platform. That would likely require Z80- and 6502-specific timing work
+or assembly. The latch/clock/data protocol matches the simple synchronous
+controller wiring already proven during SNES bring-up, avoids bus
+arbitration/ack timing, and keeps the CPU side simple.

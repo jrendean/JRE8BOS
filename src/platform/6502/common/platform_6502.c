@@ -17,6 +17,11 @@
 #define VIA2_DDRA  0xFE23
 #define VIA2_PORTB 0xFE20
 #define VIA2_DDRB  0xFE22
+#define INPUT_ADAPTER_LATCH 0x02
+#define INPUT_ADAPTER_CLOCK 0x04
+#define INPUT_ADAPTER_DATA  0x08
+#define INPUT_ADAPTER_READY 0x10
+#define INPUT_ADAPTER_DELAY_LOOPS 16
 #define ACIA1_DATA    0xFE40
 #define ACIA1_STATUS  0xFE41
 #define ACIA1_COMMAND 0xFE42
@@ -61,6 +66,9 @@
 
 static unsigned char via2_porta_shadow;
 static unsigned char via1_portb_shadow;
+#if defined(JRE8BOS_SYSTEM)
+static unsigned char input_adapter_port_shadow;
+#endif
 
 #if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0)
 #pragma bss-name(pop)
@@ -286,9 +294,87 @@ char platform_console_getc(void) {
     return acia6551_getc(&terminal_driver);
 }
 
+#if defined(JRE8BOS_SYSTEM)
+unsigned char platform_console_has_input(void) {
+    return acia6551_has_rx(&terminal_driver);
+}
+#endif
+
 void platform_console_putc(char c) {
     acia6551_putc(&terminal_driver, c);
 }
+
+#if defined(JRE8BOS_SYSTEM)
+static void input_adapter_commit(void) {
+    MMIO8(VIA2_PORTB) = input_adapter_port_shadow;
+}
+
+static void input_adapter_set_line(unsigned char mask, unsigned char high) {
+    if (high) {
+        input_adapter_port_shadow |= mask;
+    } else {
+        input_adapter_port_shadow &= (unsigned char)~mask;
+    }
+    input_adapter_commit();
+}
+
+static void input_adapter_set_latch_hw(void* context, unsigned char high) {
+    (void)context;
+    input_adapter_set_line(INPUT_ADAPTER_LATCH, high);
+}
+
+static void input_adapter_set_clock_hw(void* context, unsigned char high) {
+    (void)context;
+    input_adapter_set_line(INPUT_ADAPTER_CLOCK, high);
+}
+
+static unsigned char input_adapter_read_data_hw(void* context) {
+    (void)context;
+    return (unsigned char)((MMIO8(VIA2_PORTB) & INPUT_ADAPTER_DATA) != 0);
+}
+
+static unsigned char input_adapter_read_ready_hw(void* context) {
+    (void)context;
+    return (unsigned char)((MMIO8(VIA2_PORTB) & INPUT_ADAPTER_READY) != 0);
+}
+
+static void input_adapter_delay_hw(void* context) {
+    volatile unsigned char delay;
+    (void)context;
+
+    for (delay = 0; delay < INPUT_ADAPTER_DELAY_LOOPS; delay++) {
+    }
+}
+
+static input_adapter_driver_t input_adapter_driver = {
+    0,
+    input_adapter_set_latch_hw,
+    input_adapter_set_clock_hw,
+    input_adapter_read_data_hw,
+    input_adapter_read_ready_hw,
+    input_adapter_delay_hw
+};
+
+void platform_input_adapter_init(void) {
+    input_adapter_port_shadow = MMIO8(VIA2_PORTB);
+    input_adapter_port_shadow &= (unsigned char)~(INPUT_ADAPTER_LATCH | INPUT_ADAPTER_CLOCK);
+    input_adapter_commit();
+    MMIO8(VIA2_DDRB) = (unsigned char)((MMIO8(VIA2_DDRB) |
+                                        INPUT_ADAPTER_LATCH |
+                                        INPUT_ADAPTER_CLOCK) &
+                                       (unsigned char)~(INPUT_ADAPTER_DATA |
+                                                        INPUT_ADAPTER_READY));
+    input_adapter_init(&input_adapter_driver);
+}
+
+unsigned char platform_input_adapter_ready(void) {
+    return input_adapter_ready(&input_adapter_driver);
+}
+
+void platform_input_adapter_read_message(input_adapter_message_t* message) {
+    input_adapter_read_message(&input_adapter_driver, message);
+}
+#endif
 
 #if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
 void lcd_init(void) {

@@ -1,12 +1,15 @@
 #ifndef HAL_H
 #define HAL_H
 
+#include "driver_input_adapter.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 void platform_console_init(void);
 char platform_console_getc(void);
+unsigned char platform_console_has_input(void);
 void platform_console_putc(char c);
 void lcd_init(void);
 void lcd_putc(char c);
@@ -28,6 +31,9 @@ void platform_led_init(void);
 unsigned char platform_led_count(void);
 void platform_led_set(unsigned char led, unsigned char on);
 void platform_spi_init(void);
+void platform_input_adapter_init(void);
+unsigned char platform_input_adapter_ready(void);
+void platform_input_adapter_read_message(input_adapter_message_t* message);
 void system_run_program(unsigned int address);
 
 #ifdef __cplusplus

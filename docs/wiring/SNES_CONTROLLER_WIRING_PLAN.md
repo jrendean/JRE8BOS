@@ -2,7 +2,7 @@
 
 Date: 2026-08-01
 Project: JRE8BOS
-Status: first polling app implementation
+Status: ATtiny adapter ports validated; direct polling app retired
 
 ## Connector
 
@@ -24,9 +24,10 @@ Common pinout:
 
 Pins 5 and 6 are unused for the basic controller.
 
-## Z80 8255 Test Wiring
+## Retired Z80 8255 Test Wiring
 
-The first `SNES.COM` app uses the 8255 as a simple synchronous GPIO device:
+The retired direct `SNES.COM` app used the 8255 as a simple synchronous GPIO
+device:
 
 - 8255 PB4 -> SNES latch, connector pin 3
 - 8255 PB5 -> SNES clock, connector pin 2
@@ -34,12 +35,12 @@ The first `SNES.COM` app uses the 8255 as a simple synchronous GPIO device:
 - +5V -> connector pin 1
 - GND -> connector pin 7
 
-The app configures the 8255 with Port B as output and Port C low as input. Latch
-and clock are actively driven by the host; data is read from the controller.
+The app configured the 8255 with Port B as output and Port C low as input. Latch
+and clock were actively driven by the host; data was read from the controller.
 
-## 6502 VIA Test Wiring
+## Retired 6502 VIA Test Wiring
 
-The first 6502 app-local mapping uses VIA2 Port B so it does not collide with
+The first 6502 app-local mapping used VIA2 Port B so it did not collide with
 the current LCD use of VIA2 Port A:
 
 - VIA2 PB1 -> SNES latch, connector pin 3
@@ -48,20 +49,21 @@ the current LCD use of VIA2 Port A:
 - +5V -> connector pin 1
 - GND -> connector pin 7
 
-This is an app-local test mapping. Revisit before making controller input
-resident.
+This was an app-local test mapping. The current controller direction is the
+ATtiny input adapter.
 
-## App
+## App And Adapter Direction
 
-`SNES.COM` reads one controller and prints an active-pressed 16-bit mask plus
-button names:
+`SNES.COM` has been removed from normal builds. `INPUT.COM` is now the adapter
+diagnostic for PS/2 keyboard and SNES controller events.
 
 ```text
-A>SNES
-SNES $0001 B
+A>INPUT SNES
+INPUT snes dev $01 val $0008 START
 ```
 
-`SNES WATCH [count]` repeats for a finite number of samples. The default is 20.
+`INPUT SNES [count]` prints only SNES controller state-change messages. The
+default count is 20.
 
 Button bit order:
 
@@ -77,3 +79,8 @@ Button bit order:
 - bit 9: X
 - bit 10: L
 - bit 11: R
+
+The ATtiny261A input adapter has been validated with two SNES controller ports
+through `INPUT.COM`. That path uses the 32-bit latch/clock/data adapter message
+protocol and is the likely resident/game-input direction. Expose controller
+state through an OS vector only after a game or resident input API needs it.

@@ -1,5 +1,8 @@
 #include "console.h"
 #include "boot_services.h"
+#if defined(JRE8BOS_SYSTEM)
+#include "sys_input.h"
+#endif
 
 static unsigned char console_output = CONSOLE_OUTPUT_SERIAL;
 
@@ -122,7 +125,13 @@ void console_getline(char* buffer, int maxlen) {
     int i = 0;
 
     while (i < maxlen - 1) {
-        char c = boot_console_getc();
+        char c;
+
+#if defined(JRE8BOS_SYSTEM)
+        c = sys_input_getc();
+#else
+        c = boot_console_getc();
+#endif
 
         if (c == '\r' || c == '\n') {
             console_putc('\n');

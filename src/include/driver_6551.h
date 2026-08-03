@@ -26,4 +26,6 @@ void acia6551_putc(acia6551_driver_t* driver, char c);
 unsigned char acia6551_read_register(acia6551_driver_t* driver, unsigned char reg);
 void acia6551_write_register(acia6551_driver_t* driver, unsigned char reg, unsigned char value);
 
+#define acia6551_has_rx(driver) ((unsigned char)((acia6551_read_register((driver), ACIA6551_REG_STATUS) & ACIA6551_STATUS_RX_FULL) != 0))
+
 #endif

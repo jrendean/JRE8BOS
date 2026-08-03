@@ -1,5 +1,14 @@
 CL65 = cl65
 Z88DK = zcc
+AVR_GCC ?= avr-gcc
+AVR_OBJCOPY ?= avr-objcopy
+AVR_SIZE ?= avr-size
+AVRDUDE ?= avrdude
+ATTINY_MCU ?= attiny261a
+ATTINY_AVRDUDE_PART ?= t261
+ATTINY_AVRDUDE_PROGRAMMER ?= usbasp
+ATTINY_CFLAGS ?= -Os -Wall -Wextra -std=c99
+ATTINY_FLASH_MAX ?= 2048
 POWERSHELL ?= C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 PS = $(POWERSHELL) -NoProfile
 PS_SCRIPT = $(PS) -ExecutionPolicy Bypass -File
@@ -15,6 +24,7 @@ MOS6502_VERA_SD_FAST_WRITE_SRC = src/platform/6502/common/vera_sd_write_6502.s
 OUTDIR = output
 OUT6502 = $(OUTDIR)/6502
 OUTZ80 = $(OUTDIR)/z80
+OUTATTINY = $(OUTDIR)/attiny
 ROMDIR = $(OUTDIR)/rom
 ROM6502 = $(ROMDIR)/6502
 ROMZ80 = $(ROMDIR)/z80
@@ -32,7 +42,7 @@ BOOT_HANDOFF_SECTOR_LIST_ADDR_Z80 ?= 0x8810
 MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0x8003
 MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x2600
 MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x0600
-MEMORY_HIGH_BSS_ADDR_STAGE0_6502 ?= 0xF900
+MEMORY_HIGH_BSS_ADDR_STAGE0_6502 ?= 0x2500
 MEMORY_HIGH_BSS_SIZE_STAGE0_6502 ?= 0x0500
 TRANSIENT_LOAD_ORG_Z80 ?= 11520
 
@@ -41,7 +51,7 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM BENCH SNES
+APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM BENCH INPUT
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c
 APP_FAT_INFO_SRCS = src/apps/app_fat_info.c
@@ -105,7 +115,7 @@ APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_status.c $(APP_FAT_ATTR_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_bench.c \
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
-APP_SRCS_SNES = src/apps/snes.c src/apps/app_platform_snes.c src/drivers/driver_snes_controller.c
+APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
 
 APP_Z80_FAST_SD_READ_APPS = SD LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
 APP_Z80_FAST_SD_WRITE_APPS = LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
@@ -164,9 +174,9 @@ validate_6502:
 validate_z80:
 	$(PS_SCRIPT) scripts/validate_memory.ps1 -Platform z80 -OutDir $(OUTDIR) -StageLoadZ80 $(SYS_LOAD_ADDR_Z80) -SystemOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
-.PHONY: all system 6502 z80 6502_build z80_build size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
+.PHONY: all system 6502 z80 6502_build z80_build size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 attiny_input_adapter attiny_input_adapter_program z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
-directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${ROMDIR} ${ROM6502} ${ROMZ80} ${SDDIR} ${SD6502} ${SDZ80}
+directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${OUTATTINY} ${ROMDIR} ${ROM6502} ${ROMZ80} ${SDDIR} ${SD6502} ${SDZ80}
 
 ${OUTDIR}:
 	${MKDIR} ${OUTDIR} ${MKDIR_QUIET}
@@ -176,6 +186,9 @@ ${OUT6502}: ${OUTDIR}
 
 ${OUTZ80}: ${OUTDIR}
 	${MKDIR} ${OUTZ80} ${MKDIR_QUIET}
+
+${OUTATTINY}: ${OUTDIR}
+	${MKDIR} ${OUTATTINY} ${MKDIR_QUIET}
 
 ${ROMDIR}: ${OUTDIR}
 	${MKDIR} ${ROMDIR} ${MKDIR_QUIET}
@@ -236,9 +249,10 @@ system_6502: directories
 		-I src/include \
 		src/platform/6502/sys/system_image_start.s \
 		src/platform/6502/sys/os_call_entry.s \
-		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/memory_control.c \
+		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c \
 		src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_6551.c \
+		src/drivers/driver_input_adapter.c \
 		src/drivers/driver_vera_text.c \
 		src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 		src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -331,8 +345,9 @@ system_z80: directories
 		src/platform/z80/sys/system_image_memory.asm \
 		src/platform/z80/sys/system_image_start.asm \
 		src/platform/z80/sys/os_call_entry.asm \
-		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
+		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \
+		src/drivers/driver_input_adapter.c \
 		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 		src/drivers/block_device.c src/drivers/block_device_write.c \
 		src/drivers/fat_read.c src/drivers/fat_write_common.c \
@@ -385,6 +400,24 @@ app_z80_$(1): system_z80
 endef
 
 $(foreach app,$(APP_NAMES),$(eval $(call APP_Z80_RULE,$(app))))
+
+attiny_input_adapter: directories
+	$(AVR_GCC) -mmcu=$(ATTINY_MCU) $(ATTINY_CFLAGS) \
+		-I src/attiny/input_adapter \
+		src/attiny/input_adapter/input_adapter_attiny261.c \
+		-o $(OUTATTINY)/input_adapter_attiny261.elf
+	$(AVR_OBJCOPY) -O ihex -R .eeprom \
+		$(OUTATTINY)/input_adapter_attiny261.elf \
+		$(OUTATTINY)/input_adapter_attiny261.hex
+	$(AVR_OBJCOPY) -O binary -R .eeprom \
+		$(OUTATTINY)/input_adapter_attiny261.elf \
+		$(OUTATTINY)/input_adapter_attiny261.bin
+	$(AVR_SIZE) $(OUTATTINY)/input_adapter_attiny261.elf
+	$(PS) -Command "$$max=$(ATTINY_FLASH_MAX); $$len=(Get-Item '$(OUTATTINY)/input_adapter_attiny261.bin').Length; if ($$len -gt $$max) { Write-Error ('ATtiny input adapter flash image too large: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
+
+attiny_input_adapter_program: attiny_input_adapter
+	$(AVRDUDE) -p $(ATTINY_AVRDUDE_PART) -c $(ATTINY_AVRDUDE_PROGRAMMER) \
+		-U flash:w:$(OUTATTINY)/input_adapter_attiny261.hex:i
 
 z80_load: directories
 	del $(OUTZ80)\testload__.ihx

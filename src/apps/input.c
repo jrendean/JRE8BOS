@@ -5,6 +5,7 @@
 #define INPUT_FILTER_ALL   0
 #define INPUT_FILTER_CHARS 1
 #define INPUT_FILTER_SNES  2
+#define INPUT_FILTER_MOUSE 3
 
 #define INPUT_SNES_BUTTON_B      0x0001
 #define INPUT_SNES_BUTTON_Y      0x0002
@@ -50,6 +51,10 @@ static void input_print_message_type(unsigned char type) {
         app_puts("char");
     } else if (type == INPUT_ADAPTER_MSG_SNES_STATE) {
         app_puts("snes");
+    } else if (type == INPUT_ADAPTER_MSG_MOUSE_MOVE) {
+        app_puts("mouse move");
+    } else if (type == INPUT_ADAPTER_MSG_MOUSE_BTN) {
+        app_puts("mouse btn");
     } else if (type == INPUT_ADAPTER_MSG_STATUS) {
         app_puts("status");
     } else {
@@ -94,6 +99,43 @@ static void input_print_snes_buttons(unsigned int buttons) {
     }
 }
 
+static void input_print_signed8(unsigned char value) {
+    if ((value & 0x80) != 0) {
+        app_putc('-');
+        app_put_hex8((unsigned char)(0 - value));
+    } else {
+        app_putc('+');
+        app_put_hex8(value);
+    }
+}
+
+static void input_print_mouse_buttons(unsigned char buttons) {
+    unsigned char any = 0;
+
+    app_puts(" ");
+    if ((buttons & 0x01) != 0) {
+        app_puts("L");
+        any = 1;
+    }
+    if ((buttons & 0x02) != 0) {
+        if (any) {
+            app_putc(',');
+        }
+        app_puts("R");
+        any = 1;
+    }
+    if ((buttons & 0x04) != 0) {
+        if (any) {
+            app_putc(',');
+        }
+        app_puts("M");
+        any = 1;
+    }
+    if (!any) {
+        app_puts("none");
+    }
+}
+
 static void input_print_message(input_adapter_message_t* message) {
     unsigned int value;
 
@@ -109,6 +151,13 @@ static void input_print_message(input_adapter_message_t* message) {
     } else if (message->type == INPUT_ADAPTER_MSG_SNES_STATE) {
         value = ((unsigned int)message->value_hi << 8) | message->value_lo;
         input_print_snes_buttons(value);
+    } else if (message->type == INPUT_ADAPTER_MSG_MOUSE_MOVE) {
+        app_puts(" dx ");
+        input_print_signed8(message->value_lo);
+        app_puts(" dy ");
+        input_print_signed8(message->value_hi);
+    } else if (message->type == INPUT_ADAPTER_MSG_MOUSE_BTN) {
+        input_print_mouse_buttons(message->value_lo);
     }
     app_putc('\n');
 }
@@ -142,6 +191,10 @@ static unsigned char input_matches_filter(input_adapter_message_t* message,
     }
     if (filter == INPUT_FILTER_SNES) {
         return (unsigned char)(message->type == INPUT_ADAPTER_MSG_SNES_STATE);
+    }
+    if (filter == INPUT_FILTER_MOUSE) {
+        return (unsigned char)(message->type == INPUT_ADAPTER_MSG_MOUSE_MOVE ||
+                               message->type == INPUT_ADAPTER_MSG_MOUSE_BTN);
     }
     return 1;
 }
@@ -214,5 +267,16 @@ void transient_main(void) {
         return;
     }
 
-    app_puts("Usage: input [lines|watch [count]|chars [count]|snes [count]]\n");
+    if ((argc == 2 || argc == 3) && app_strcmp(argv[1], "mouse") == 0) {
+        unsigned char count = 20;
+
+        if (argc == 3 && !app_parse_number_u8_arg(argv[2], &count)) {
+            app_puts("INPUT: count\n");
+            return;
+        }
+        input_watch(count, INPUT_FILTER_MOUSE);
+        return;
+    }
+
+    app_puts("Usage: input [lines|watch [count]|chars [count]|snes [count]|mouse [count]]\n");
 }

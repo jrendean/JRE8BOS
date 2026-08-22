@@ -21,13 +21,13 @@ own PS/2 timing and controller polling, then present a CPU-paced
 latch/clock/data interface to JRE8BOS. This avoids requiring I2C support on each
 CPU board and keeps timing-sensitive code out of `SYSTEM.BIN`.
 
-The first firmware is in `src/attiny/input_adapter/`. The ATtiny261A prototype
-has been validated on Z80 hardware for PS/2 status/key/character messages and
-both SNES controller ports. `INPUT.COM` is now the host-side diagnostic for
-keyboard, character, and SNES controller adapter messages.
+The firmware is in `src/attiny/input_adapter/`. The ATtiny861A adapter builds
+separate PS/2 keyboard and mouse support plus four SNES controller ports. `INPUT.COM` is now
+the host-side diagnostic for keyboard, character, mouse, and SNES controller
+adapter messages.
 
 The ATtiny build target is `make attiny_input_adapter`; it produces
-`output/attiny/input_adapter_attiny261.hex` when an AVR toolchain is installed.
+`output/attiny/input_adapter_attiny861a.hex` when an AVR toolchain is installed.
 The first host-side diagnostic is `INPUT.COM`; use `input lines`, `input`, and
 `input watch [count]` to inspect queued adapter messages. Use `input chars
 [count]` to view only translated character/control messages.
@@ -36,9 +36,7 @@ Validated Z80 examples include:
 
 ```text
 INPUT status dev $00 val $00AA
-INPUT key down dev $00 val $005A
 INPUT char dev $00 val $000D <CR>
-INPUT key up dev $00 val $005A
 INPUT char dev $00 val $004C 'L'
 INPUT char dev $00 val $006C 'l'
 INPUT char dev $00 val $0020 ' '
@@ -98,18 +96,18 @@ INPUT char dev $00 val $0020 ' '
 
 ## ATtiny Input Adapter Prototype
 
-First target:
+Current target:
 
-- ATtiny261A, because parts are on hand.
-- One PS/2 keyboard.
-- Two SNES controller ports.
+- ATtiny861A.
+- One PS/2 keyboard port.
+- One PS/2 mouse port.
+- Four SNES controller ports.
 - Host interface compatible with simple 6502 VIA and Z80 8255 GPIO.
 
-Stretch target:
+Future work:
 
-- ATtiny861A-compatible build if flash/RAM gets tight.
-- Optional PS/2 mouse.
-- Up to four SNES controller ports if pin budget and firmware space allow.
+- Wheel-mouse extension packets.
+- A resident API for non-console adapter events when an app needs it.
 
 ### Host Interface
 
@@ -136,15 +134,20 @@ PS/2 keyboard:
 - `PS2_DATA`
 - pull-ups on both lines
 
+PS/2 mouse:
+
+- `PS2_MOUSE_CLK`
+- `PS2_MOUSE_DATA`
+- pull-ups on both lines
+
 SNES controllers:
 
 - shared `SNES_LATCH`
 - shared `SNES_CLOCK`
 - `SNES_DATA1`
 - `SNES_DATA2`
-
-SNES ports 3 and 4 can be added later if the selected ATtiny package/pinout and
-firmware space allow.
+- `SNES_DATA3`
+- `SNES_DATA4`
 
 ### Message Format
 
@@ -163,6 +166,8 @@ Initial message types:
 - `0x11`: keyboard key up
 - `0x12`: keyboard translated character
 - `0x20`: SNES controller state changed
+- `0x30`: PS/2 mouse moved
+- `0x31`: PS/2 mouse buttons changed
 - `0x7F`: adapter status/debug
 
 The adapter should maintain an internal event queue. Keyboard input cannot become

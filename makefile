@@ -4,11 +4,14 @@ AVR_GCC ?= avr-gcc
 AVR_OBJCOPY ?= avr-objcopy
 AVR_SIZE ?= avr-size
 AVRDUDE ?= avrdude
-ATTINY_MCU ?= attiny261a
-ATTINY_AVRDUDE_PART ?= t261
+ATTINY_MCU ?= attiny861a
+ATTINY_AVRDUDE_PART ?= t861
 ATTINY_AVRDUDE_PROGRAMMER ?= usbasp
 ATTINY_CFLAGS ?= -Os -Wall -Wextra -std=c99
-ATTINY_FLASH_MAX ?= 2048
+ATTINY_FLASH_MAX ?= 8192
+ATTINY_IMAGE ?= input_adapter_$(ATTINY_MCU)
+ATTINY_INPUT_ADAPTER_SRCS = src/attiny/input_adapter/input_adapter_attiny861.c \
+	src/attiny/input_adapter/ps2_keymap_us.c
 POWERSHELL ?= C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 PS = $(POWERSHELL) -NoProfile
 PS_SCRIPT = $(PS) -ExecutionPolicy Bypass -File
@@ -404,20 +407,20 @@ $(foreach app,$(APP_NAMES),$(eval $(call APP_Z80_RULE,$(app))))
 attiny_input_adapter: directories
 	$(AVR_GCC) -mmcu=$(ATTINY_MCU) $(ATTINY_CFLAGS) \
 		-I src/attiny/input_adapter \
-		src/attiny/input_adapter/input_adapter_attiny261.c \
-		-o $(OUTATTINY)/input_adapter_attiny261.elf
+		$(ATTINY_INPUT_ADAPTER_SRCS) \
+		-o $(OUTATTINY)/$(ATTINY_IMAGE).elf
 	$(AVR_OBJCOPY) -O ihex -R .eeprom \
-		$(OUTATTINY)/input_adapter_attiny261.elf \
-		$(OUTATTINY)/input_adapter_attiny261.hex
+		$(OUTATTINY)/$(ATTINY_IMAGE).elf \
+		$(OUTATTINY)/$(ATTINY_IMAGE).hex
 	$(AVR_OBJCOPY) -O binary -R .eeprom \
-		$(OUTATTINY)/input_adapter_attiny261.elf \
-		$(OUTATTINY)/input_adapter_attiny261.bin
-	$(AVR_SIZE) $(OUTATTINY)/input_adapter_attiny261.elf
-	$(PS) -Command "$$max=$(ATTINY_FLASH_MAX); $$len=(Get-Item '$(OUTATTINY)/input_adapter_attiny261.bin').Length; if ($$len -gt $$max) { Write-Error ('ATtiny input adapter flash image too large: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
+		$(OUTATTINY)/$(ATTINY_IMAGE).elf \
+		$(OUTATTINY)/$(ATTINY_IMAGE).bin
+	$(AVR_SIZE) $(OUTATTINY)/$(ATTINY_IMAGE).elf
+	$(PS) -Command "$$max=$(ATTINY_FLASH_MAX); $$len=(Get-Item '$(OUTATTINY)/$(ATTINY_IMAGE).bin').Length; if ($$len -gt $$max) { Write-Error ('ATtiny input adapter flash image too large: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
 attiny_input_adapter_program: attiny_input_adapter
 	$(AVRDUDE) -p $(ATTINY_AVRDUDE_PART) -c $(ATTINY_AVRDUDE_PROGRAMMER) \
-		-U flash:w:$(OUTATTINY)/input_adapter_attiny261.hex:i
+		-U flash:w:$(OUTATTINY)/$(ATTINY_IMAGE).hex:i
 
 z80_load: directories
 	del $(OUTZ80)\testload__.ihx

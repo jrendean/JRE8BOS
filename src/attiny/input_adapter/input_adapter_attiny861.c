@@ -1,0 +1,712 @@
+#include <avr/io.h>
+#include <avr/interrupt.h>
+
+#include "adapter_protocol.h"
+#include "ps2_keymap_us.h"
+
+/*
+ * ATtiny861A input adapter firmware for the 20-pin x61 AVR family.
+ *
+ * Pin assignments for the 20-pin x61 family prototype board:
+ *
+ *   Host: PB0 latch in, PB1 clock in, PB2 data out, PB3 ready out
+ *   Keyboard PS/2: PB4 clock, PB5 data, open-collector with pull-ups
+ *   Mouse PS/2: PA6 clock, PA7 data, open-collector with pull-ups
+ *   SNES: PA0 latch out, PA1 clock out, PA2..PA5 controller data inputs
+ *
+ * The host-facing protocol shifts each 32-bit message LSB-first. DATA is valid
+ * immediately after LATCH rises; the adapter advances to the next bit on each
+ * host CLOCK rising edge.
+ */
+
+#define HOST_LATCH_BIT 0
+#define HOST_CLOCK_BIT 1
+#define HOST_DATA_BIT  2
+#define HOST_READY_BIT 3
+#define PS2_KBD_CLOCK_BIT  4
+#define PS2_KBD_DATA_BIT   5
+
+#define SNES_LATCH_BIT 0
+#define SNES_CLOCK_BIT 1
+#define SNES_FIRST_DATA_BIT 2
+#define PS2_MOUSE_CLOCK_BIT 6
+#define PS2_MOUSE_DATA_BIT  7
+#define SNES_PORTS 4
+
+#define QUEUE_SIZE 16
+#define PS2_RX_SIZE 8
+#define PS2_PORTS 2
+#define SNES_POLL_DIVIDER 120
+#define PS2_FRAME_TIMEOUT 4000
+#define PS2_WAIT_LIMIT 30000U
+
+#define PS2_PORT_KEYBOARD 0
+#define PS2_PORT_MOUSE    1
+
+static volatile adapter_message_t queue[QUEUE_SIZE];
+static volatile unsigned char queue_head;
+static volatile unsigned char queue_tail;
+
+static volatile unsigned char ps2_rx[PS2_PORTS][PS2_RX_SIZE];
+static volatile unsigned char ps2_rx_head[PS2_PORTS];
+static volatile unsigned char ps2_rx_tail[PS2_PORTS];
+static volatile unsigned char ps2_clock_last[PS2_PORTS] = { 1, 1 };
+static volatile unsigned char ps2_bit_count[PS2_PORTS];
+static volatile unsigned char ps2_byte[PS2_PORTS];
+static volatile unsigned int ps2_idle_ticks[PS2_PORTS];
+
+static adapter_message_t host_message;
+static unsigned char host_bit_index;
+static unsigned char host_active;
+static unsigned char host_latch_last;
+static unsigned char host_clock_last;
+
+static unsigned int snes_last_state[SNES_PORTS];
+static unsigned char ps2_break_pending;
+static unsigned char ps2_extended_pending;
+static unsigned char ps2_shift_down;
+static unsigned char ps2_ctrl_down;
+static unsigned char ps2_caps_lock;
+static unsigned char ps2_mouse_packet[3];
+static unsigned char ps2_mouse_packet_index;
+static unsigned char ps2_mouse_last_buttons;
+
+static unsigned char queue_next(unsigned char index) {
+    index++;
+    if (index >= QUEUE_SIZE) {
+        index = 0;
+    }
+    return index;
+}
+
+static unsigned char rx_next(unsigned char index) {
+    index++;
+    if (index >= PS2_RX_SIZE) {
+        index = 0;
+    }
+    return index;
+}
+
+static unsigned char queue_is_empty(void) {
+    return (unsigned char)(queue_tail == queue_head);
+}
+
+static unsigned char queue_push(unsigned char type,
+                                unsigned char device,
+                                unsigned char value_lo,
+                                unsigned char value_hi) {
+    unsigned char next = queue_next(queue_head);
+
+    if (next == queue_tail) {
+        return 0;
+    }
+
+    queue[queue_head].type = type;
+    queue[queue_head].device = device;
+    queue[queue_head].value_lo = value_lo;
+    queue[queue_head].value_hi = value_hi;
+    queue_head = next;
+    return 1;
+}
+
+static unsigned char queue_pop(adapter_message_t* message) {
+    unsigned char sreg;
+
+    sreg = SREG;
+    cli();
+    if (queue_tail == queue_head) {
+        SREG = sreg;
+        message->type = ADAPT_MSG_NONE;
+        message->device = 0;
+        message->value_lo = 0;
+        message->value_hi = 0;
+        return 0;
+    }
+
+    *message = queue[queue_tail];
+    queue_tail = queue_next(queue_tail);
+    SREG = sreg;
+    return 1;
+}
+
+static void ps2_rx_push(unsigned char port, unsigned char value) {
+    unsigned char next = rx_next(ps2_rx_head[port]);
+
+    if (next != ps2_rx_tail[port]) {
+        ps2_rx[port][ps2_rx_head[port]] = value;
+        ps2_rx_head[port] = next;
+    }
+}
+
+static unsigned char ps2_rx_pop(unsigned char port, unsigned char* value) {
+    unsigned char sreg;
+
+    sreg = SREG;
+    cli();
+    if (ps2_rx_tail[port] == ps2_rx_head[port]) {
+        SREG = sreg;
+        return 0;
+    }
+
+    *value = ps2_rx[port][ps2_rx_tail[port]];
+    ps2_rx_tail[port] = rx_next(ps2_rx_tail[port]);
+    SREG = sreg;
+    return 1;
+}
+
+static void small_delay(void) {
+    volatile unsigned char i;
+
+    for (i = 0; i < 8; i++) {
+    }
+}
+
+static void ps2_delay(void) {
+    volatile unsigned char i;
+
+    for (i = 0; i < 24; i++) {
+    }
+}
+
+static void host_set_data(unsigned char high) {
+    if (high) {
+        PORTB |= (unsigned char)(1 << HOST_DATA_BIT);
+    } else {
+        PORTB &= (unsigned char)~(1 << HOST_DATA_BIT);
+    }
+}
+
+static unsigned char host_message_bit(unsigned char bit_index) {
+    unsigned char byte_index = (unsigned char)(bit_index >> 3);
+    unsigned char bit_mask = (unsigned char)(1 << (bit_index & 7));
+    unsigned char value;
+
+    if (byte_index == 0) {
+        value = host_message.type;
+    } else if (byte_index == 1) {
+        value = host_message.device;
+    } else if (byte_index == 2) {
+        value = host_message.value_lo;
+    } else {
+        value = host_message.value_hi;
+    }
+
+    return (unsigned char)((value & bit_mask) != 0);
+}
+
+static void host_update_ready(void) {
+    if (!queue_is_empty()) {
+        PORTB |= (unsigned char)(1 << HOST_READY_BIT);
+    } else {
+        PORTB &= (unsigned char)~(1 << HOST_READY_BIT);
+    }
+}
+
+static void ps2_clock_release(unsigned char port) {
+    if (port == PS2_PORT_KEYBOARD) {
+        DDRB &= (unsigned char)~(1 << PS2_KBD_CLOCK_BIT);
+        PORTB |= (unsigned char)(1 << PS2_KBD_CLOCK_BIT);
+    } else {
+        DDRA &= (unsigned char)~(1 << PS2_MOUSE_CLOCK_BIT);
+        PORTA |= (unsigned char)(1 << PS2_MOUSE_CLOCK_BIT);
+    }
+}
+
+static void ps2_data_release(unsigned char port) {
+    if (port == PS2_PORT_KEYBOARD) {
+        DDRB &= (unsigned char)~(1 << PS2_KBD_DATA_BIT);
+        PORTB |= (unsigned char)(1 << PS2_KBD_DATA_BIT);
+    } else {
+        DDRA &= (unsigned char)~(1 << PS2_MOUSE_DATA_BIT);
+        PORTA |= (unsigned char)(1 << PS2_MOUSE_DATA_BIT);
+    }
+}
+
+static void ps2_clock_low(unsigned char port) {
+    if (port == PS2_PORT_KEYBOARD) {
+        PORTB &= (unsigned char)~(1 << PS2_KBD_CLOCK_BIT);
+        DDRB |= (unsigned char)(1 << PS2_KBD_CLOCK_BIT);
+    } else {
+        PORTA &= (unsigned char)~(1 << PS2_MOUSE_CLOCK_BIT);
+        DDRA |= (unsigned char)(1 << PS2_MOUSE_CLOCK_BIT);
+    }
+}
+
+static void ps2_data_low(unsigned char port) {
+    if (port == PS2_PORT_KEYBOARD) {
+        PORTB &= (unsigned char)~(1 << PS2_KBD_DATA_BIT);
+        DDRB |= (unsigned char)(1 << PS2_KBD_DATA_BIT);
+    } else {
+        PORTA &= (unsigned char)~(1 << PS2_MOUSE_DATA_BIT);
+        DDRA |= (unsigned char)(1 << PS2_MOUSE_DATA_BIT);
+    }
+}
+
+static unsigned char ps2_clock_is_high(unsigned char port) {
+    if (port == PS2_PORT_KEYBOARD) {
+        return (unsigned char)((PINB & (1 << PS2_KBD_CLOCK_BIT)) != 0);
+    }
+    return (unsigned char)((PINA & (1 << PS2_MOUSE_CLOCK_BIT)) != 0);
+}
+
+static unsigned char ps2_data_is_high(unsigned char port) {
+    if (port == PS2_PORT_KEYBOARD) {
+        return (unsigned char)((PINB & (1 << PS2_KBD_DATA_BIT)) != 0);
+    }
+    return (unsigned char)((PINA & (1 << PS2_MOUSE_DATA_BIT)) != 0);
+}
+
+static unsigned char ps2_wait_clock(unsigned char port, unsigned char high) {
+    unsigned int wait;
+
+    for (wait = 0; wait < PS2_WAIT_LIMIT; wait++) {
+        if (ps2_clock_is_high(port) == high) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static unsigned char ps2_wait_idle(unsigned char port) {
+    unsigned int wait;
+
+    for (wait = 0; wait < PS2_WAIT_LIMIT; wait++) {
+        if (ps2_clock_is_high(port) && ps2_data_is_high(port)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static unsigned char ps2_send_byte(unsigned char port, unsigned char value) {
+    unsigned char bit;
+    unsigned char parity = 1;
+    unsigned char ack = 0;
+    unsigned char sreg = SREG;
+
+    cli();
+    GIMSK &= (unsigned char)~((1 << PCIE0) | (1 << PCIE1));
+
+    ps2_clock_release(port);
+    ps2_data_release(port);
+    if (!ps2_wait_idle(port)) {
+        goto done;
+    }
+
+    ps2_clock_low(port);
+    for (bit = 0; bit < 80; bit++) {
+        ps2_delay();
+    }
+    ps2_data_low(port);
+    ps2_clock_release(port);
+
+    if (!ps2_wait_clock(port, 0) || !ps2_wait_clock(port, 1)) {
+        goto done;
+    }
+
+    for (bit = 0; bit < 8; bit++) {
+        if ((value & (1 << bit)) != 0) {
+            ps2_data_release(port);
+            parity ^= 1;
+        } else {
+            ps2_data_low(port);
+        }
+        if (!ps2_wait_clock(port, 0) || !ps2_wait_clock(port, 1)) {
+            goto done;
+        }
+    }
+
+    if (parity) {
+        ps2_data_release(port);
+    } else {
+        ps2_data_low(port);
+    }
+    if (!ps2_wait_clock(port, 0) || !ps2_wait_clock(port, 1)) {
+        goto done;
+    }
+
+    ps2_data_release(port);
+    if (!ps2_wait_clock(port, 0) || !ps2_wait_clock(port, 1)) {
+        goto done;
+    }
+    if (!ps2_wait_clock(port, 0)) {
+        goto done;
+    }
+    ack = (unsigned char)(!ps2_data_is_high(port));
+    (void)ps2_wait_clock(port, 1);
+
+done:
+    ps2_clock_release(port);
+    ps2_data_release(port);
+    ps2_bit_count[port] = 0;
+    ps2_byte[port] = 0;
+    ps2_idle_ticks[port] = 0;
+    ps2_clock_last[port] = (unsigned char)ps2_clock_is_high(port);
+    GIFR |= (unsigned char)(1 << PCIF);
+    GIMSK |= (unsigned char)((1 << PCIE0) | (1 << PCIE1));
+    SREG = sreg;
+    return ack;
+}
+
+static unsigned char ps2_rx_pop_wait(unsigned char port, unsigned char* value) {
+    unsigned int wait;
+
+    for (wait = 0; wait < PS2_WAIT_LIMIT; wait++) {
+        if (ps2_rx_pop(port, value)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void ps2_clear_rx(unsigned char port) {
+    unsigned char value;
+
+    while (ps2_rx_pop(port, &value)) {
+    }
+}
+
+static void hardware_init(void) {
+    unsigned char snes_data_mask;
+
+    CLKPR = (unsigned char)(1 << CLKPCE);
+    CLKPR = 0;
+
+    snes_data_mask = (unsigned char)((1 << (SNES_FIRST_DATA_BIT + 0)) |
+                                     (1 << (SNES_FIRST_DATA_BIT + 1)) |
+                                     (1 << (SNES_FIRST_DATA_BIT + 2)) |
+                                     (1 << (SNES_FIRST_DATA_BIT + 3)));
+
+    DDRA |= (unsigned char)((1 << SNES_LATCH_BIT) | (1 << SNES_CLOCK_BIT));
+    DDRA &= (unsigned char)~snes_data_mask;
+    PORTA |= snes_data_mask;
+    PORTA &= (unsigned char)~((1 << SNES_LATCH_BIT) | (1 << SNES_CLOCK_BIT));
+
+    DDRB &= (unsigned char)~((1 << HOST_LATCH_BIT) | (1 << HOST_CLOCK_BIT));
+    DDRB |= (unsigned char)((1 << HOST_DATA_BIT) | (1 << HOST_READY_BIT));
+    PORTB |= (unsigned char)((1 << HOST_LATCH_BIT) | (1 << HOST_CLOCK_BIT));
+    PORTB &= (unsigned char)~((1 << HOST_DATA_BIT) | (1 << HOST_READY_BIT));
+    ps2_clock_release(PS2_PORT_KEYBOARD);
+    ps2_data_release(PS2_PORT_KEYBOARD);
+    ps2_clock_release(PS2_PORT_MOUSE);
+    ps2_data_release(PS2_PORT_MOUSE);
+
+    ps2_clock_last[PS2_PORT_KEYBOARD] =
+        (unsigned char)ps2_clock_is_high(PS2_PORT_KEYBOARD);
+    ps2_clock_last[PS2_PORT_MOUSE] =
+        (unsigned char)ps2_clock_is_high(PS2_PORT_MOUSE);
+    PCMSK0 |= (unsigned char)(1 << PCINT6);
+    PCMSK1 |= (unsigned char)(1 << PCINT12);
+    GIFR |= (unsigned char)(1 << PCIF);
+#ifdef PCIF0
+    GIFR |= (unsigned char)(1 << PCIF0);
+#endif
+#ifdef PCIF1
+    GIFR |= (unsigned char)(1 << PCIF1);
+#endif
+    GIMSK |= (unsigned char)((1 << PCIE0) | (1 << PCIE1));
+    sei();
+}
+
+static void ps2_queue_key_down(unsigned char value) {
+    unsigned char ch;
+    unsigned char extended = ps2_extended_pending;
+
+    ps2_extended_pending = 0;
+
+    if (!extended && (value == 0x12 || value == 0x59)) {
+        ps2_shift_down = 1;
+        return;
+    }
+    if (value == 0x14) {
+        ps2_ctrl_down = 1;
+        return;
+    }
+    if (!extended && value == 0x58) {
+        ps2_caps_lock = (unsigned char)!ps2_caps_lock;
+        return;
+    }
+
+    ch = ps2_keymap_us_translate_set2(value,
+                                      extended,
+                                      ps2_shift_down,
+                                      ps2_ctrl_down,
+                                      ps2_caps_lock);
+    if (ch != 0) {
+        (void)queue_push(ADAPT_MSG_KEY_CHAR, ADAPT_DEV_KEYBOARD, ch, 0);
+    } else {
+        (void)queue_push(ADAPT_MSG_KEY_DOWN, ADAPT_DEV_KEYBOARD, value, extended);
+    }
+}
+
+static void ps2_queue_key_up(unsigned char value) {
+    unsigned char extended = ps2_extended_pending;
+    unsigned char ch;
+
+    ps2_extended_pending = 0;
+
+    if (!extended && (value == 0x12 || value == 0x59)) {
+        ps2_shift_down = 0;
+        return;
+    }
+    if (value == 0x14) {
+        ps2_ctrl_down = 0;
+        return;
+    }
+    if (!extended && value == 0x58) {
+        return;
+    }
+
+    ch = ps2_keymap_us_translate_set2(value,
+                                      extended,
+                                      ps2_shift_down,
+                                      ps2_ctrl_down,
+                                      ps2_caps_lock);
+    if (ch != 0) {
+        return;
+    }
+
+    (void)queue_push(ADAPT_MSG_KEY_UP, ADAPT_DEV_KEYBOARD, value, extended);
+}
+
+static void ps2_process_keyboard_byte(unsigned char value) {
+    if (value == 0xAA || value == 0xFA || value == 0xFE || value == 0xFC) {
+        (void)queue_push(ADAPT_MSG_STATUS, ADAPT_DEV_KEYBOARD, value, 0);
+        return;
+    }
+
+    if (value == 0xF0) {
+        ps2_break_pending = 1;
+        return;
+    }
+    if (value == 0xE0) {
+        ps2_extended_pending = 1;
+        return;
+    }
+
+    if (ps2_break_pending) {
+        ps2_break_pending = 0;
+        ps2_queue_key_up(value);
+    } else if ((value & 0x80) != 0) {
+        ps2_queue_key_up((unsigned char)(value & 0x7F));
+    } else {
+        ps2_queue_key_down(value);
+    }
+}
+
+static void ps2_process_mouse_byte(unsigned char value) {
+    unsigned char buttons;
+
+    if (value == 0xFA || value == 0xAA || value == 0xFE || value == 0xFC) {
+        (void)queue_push(ADAPT_MSG_STATUS, ADAPT_DEV_MOUSE, value, 0);
+        return;
+    }
+
+    if (ps2_mouse_packet_index == 0 && (value & 0x08) == 0) {
+        return;
+    }
+
+    ps2_mouse_packet[ps2_mouse_packet_index] = value;
+    ps2_mouse_packet_index++;
+    if (ps2_mouse_packet_index < 3) {
+        return;
+    }
+
+    ps2_mouse_packet_index = 0;
+    buttons = (unsigned char)(ps2_mouse_packet[0] & 0x07);
+    if (buttons != ps2_mouse_last_buttons) {
+        ps2_mouse_last_buttons = buttons;
+        (void)queue_push(ADAPT_MSG_MOUSE_BTN, ADAPT_DEV_MOUSE, buttons, 0);
+    }
+    if (ps2_mouse_packet[1] != 0 || ps2_mouse_packet[2] != 0) {
+        (void)queue_push(ADAPT_MSG_MOUSE_MOVE,
+                         ADAPT_DEV_MOUSE,
+                         ps2_mouse_packet[1],
+                         ps2_mouse_packet[2]);
+    }
+}
+
+static void ps2_process_rx(void) {
+    unsigned char value;
+
+    while (ps2_rx_pop(PS2_PORT_KEYBOARD, &value)) {
+        ps2_process_keyboard_byte(value);
+    }
+    while (ps2_rx_pop(PS2_PORT_MOUSE, &value)) {
+        ps2_process_mouse_byte(value);
+    }
+}
+
+static void ps2_init_keyboard(void) {
+    unsigned char value;
+
+    ps2_clear_rx(PS2_PORT_KEYBOARD);
+    if (ps2_send_byte(PS2_PORT_KEYBOARD, 0xF3)) {
+        (void)ps2_rx_pop_wait(PS2_PORT_KEYBOARD, &value);
+        if (ps2_send_byte(PS2_PORT_KEYBOARD, 0x00)) {
+            (void)ps2_rx_pop_wait(PS2_PORT_KEYBOARD, &value);
+        }
+    }
+
+    if (ps2_send_byte(PS2_PORT_KEYBOARD, 0xF4) &&
+        ps2_rx_pop_wait(PS2_PORT_KEYBOARD, &value)) {
+        (void)queue_push(ADAPT_MSG_STATUS, ADAPT_DEV_KEYBOARD, value, 0);
+    }
+}
+
+static void ps2_init_mouse(void) {
+    unsigned char value;
+
+    ps2_clear_rx(PS2_PORT_MOUSE);
+    if (ps2_send_byte(PS2_PORT_MOUSE, 0xF6)) {
+        (void)ps2_rx_pop_wait(PS2_PORT_MOUSE, &value);
+    }
+    if (ps2_send_byte(PS2_PORT_MOUSE, 0xF4) &&
+        ps2_rx_pop_wait(PS2_PORT_MOUSE, &value)) {
+        (void)queue_push(ADAPT_MSG_STATUS, ADAPT_DEV_MOUSE, value, 0);
+    }
+}
+
+static void ps2_sample_port(unsigned char port,
+                            unsigned char clock_now,
+                            unsigned char data_now) {
+    if (ps2_clock_last[port] && !clock_now) {
+        ps2_idle_ticks[port] = 0;
+
+        if (ps2_bit_count[port] == 0) {
+            if (!data_now) {
+                ps2_byte[port] = 0;
+                ps2_bit_count[port] = 1;
+            }
+        } else if (ps2_bit_count[port] <= 8) {
+            if (data_now) {
+                ps2_byte[port] |= (unsigned char)(1 << (ps2_bit_count[port] - 1));
+            }
+            ps2_bit_count[port]++;
+        } else if (ps2_bit_count[port] == 9) {
+            ps2_bit_count[port]++;
+        } else {
+            if (data_now) {
+                ps2_rx_push(port, ps2_byte[port]);
+            }
+            ps2_bit_count[port] = 0;
+        }
+    }
+
+    ps2_clock_last[port] = clock_now;
+}
+
+ISR(PCINT_vect) {
+    unsigned char pins_a = PINA;
+    unsigned char pins_b = PINB;
+
+    ps2_sample_port(PS2_PORT_KEYBOARD,
+                    (unsigned char)((pins_b & (1 << PS2_KBD_CLOCK_BIT)) != 0),
+                    (unsigned char)((pins_b & (1 << PS2_KBD_DATA_BIT)) != 0));
+    ps2_sample_port(PS2_PORT_MOUSE,
+                    (unsigned char)((pins_a & (1 << PS2_MOUSE_CLOCK_BIT)) != 0),
+                    (unsigned char)((pins_a & (1 << PS2_MOUSE_DATA_BIT)) != 0));
+}
+
+static void host_service(void) {
+    unsigned char latch_now = (unsigned char)((PINB & (1 << HOST_LATCH_BIT)) != 0);
+    unsigned char clock_now = (unsigned char)((PINB & (1 << HOST_CLOCK_BIT)) != 0);
+
+    if (!host_latch_last && latch_now) {
+        (void)queue_pop(&host_message);
+        host_bit_index = 0;
+        host_active = 1;
+        host_set_data(host_message_bit(host_bit_index));
+        host_update_ready();
+    }
+
+    if (host_active && !host_clock_last && clock_now) {
+        host_bit_index++;
+        if (host_bit_index < 32) {
+            host_set_data(host_message_bit(host_bit_index));
+        } else {
+            host_active = 0;
+            host_set_data(0);
+        }
+    }
+
+    host_latch_last = latch_now;
+    host_clock_last = clock_now;
+}
+
+static void ps2_service_timeout(void) {
+    unsigned char port;
+
+    for (port = 0; port < PS2_PORTS; port++) {
+        if (ps2_bit_count[port] == 0) {
+            ps2_idle_ticks[port] = 0;
+        } else {
+            ps2_idle_ticks[port]++;
+            if (ps2_idle_ticks[port] >= PS2_FRAME_TIMEOUT) {
+                ps2_bit_count[port] = 0;
+                ps2_byte[port] = 0;
+                ps2_idle_ticks[port] = 0;
+            }
+        }
+    }
+}
+
+static void snes_poll(void) {
+    unsigned char bit;
+    unsigned char port;
+    unsigned int mask = 1;
+    unsigned int state[SNES_PORTS] = { 0, 0, 0, 0 };
+
+    PORTA |= (unsigned char)(1 << SNES_LATCH_BIT);
+    small_delay();
+    PORTA &= (unsigned char)~(1 << SNES_LATCH_BIT);
+    small_delay();
+
+    for (bit = 0; bit < 16; bit++) {
+        unsigned char pins = PINA;
+
+        for (port = 0; port < SNES_PORTS; port++) {
+            if ((pins & (1 << (SNES_FIRST_DATA_BIT + port))) == 0) {
+                state[port] |= mask;
+            }
+        }
+
+        PORTA |= (unsigned char)(1 << SNES_CLOCK_BIT);
+        small_delay();
+        PORTA &= (unsigned char)~(1 << SNES_CLOCK_BIT);
+        small_delay();
+        mask = (unsigned int)(mask << 1);
+    }
+
+    for (port = 0; port < SNES_PORTS; port++) {
+        if (state[port] != snes_last_state[port]) {
+            snes_last_state[port] = state[port];
+            (void)queue_push(ADAPT_MSG_SNES_STATE,
+                             (unsigned char)(ADAPT_DEV_SNES1 + port),
+                             (unsigned char)state[port],
+                             (unsigned char)(state[port] >> 8));
+        }
+    }
+}
+
+int main(void) {
+    unsigned char snes_counter = 0;
+
+    hardware_init();
+    ps2_init_keyboard();
+    ps2_init_mouse();
+
+    while (1) {
+        host_service();
+        ps2_service_timeout();
+        ps2_process_rx();
+        host_update_ready();
+
+        snes_counter++;
+        if (!host_active && snes_counter >= SNES_POLL_DIVIDER) {
+            snes_counter = 0;
+            snes_poll();
+            host_update_ready();
+        }
+    }
+}

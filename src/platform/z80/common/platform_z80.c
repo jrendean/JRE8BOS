@@ -27,7 +27,7 @@ void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
 #define INPUT_ADAPTER_CLOCK 0x20
 #define INPUT_ADAPTER_DATA  0x01
 #define INPUT_ADAPTER_READY 0x02
-#define INPUT_ADAPTER_DELAY_READS 32
+#define INPUT_ADAPTER_DELAY_READS 8
 #define VERA_BASE_PORT 0x60
 #define VERA_SPI_DATA  0x1E
 #define VERA_SPI_CTRL  0x1F

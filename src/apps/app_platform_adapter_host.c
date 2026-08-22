@@ -10,7 +10,7 @@
 #define ADAPTER_CLOCK 0x04
 #define ADAPTER_DATA  0x08
 #define ADAPTER_READY 0x10
-#define ADAPTER_DELAY_LOOPS 16
+#define ADAPTER_DELAY_LOOPS 96
 
 static unsigned char adapter_port_shadow;
 

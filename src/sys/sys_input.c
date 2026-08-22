@@ -2,7 +2,7 @@
 #include "platform.h"
 #include "sys_input.h"
 
-#define SYS_INPUT_CHAR_QUEUE_SIZE 16
+#define SYS_INPUT_CHAR_QUEUE_SIZE 32
 #define SYS_INPUT_CHAR_QUEUE_MASK (SYS_INPUT_CHAR_QUEUE_SIZE - 1)
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)

@@ -62,8 +62,8 @@ A>INPUT SNES
 INPUT snes dev $01 val $0008 START
 ```
 
-`INPUT SNES [count]` prints only SNES controller state-change messages. The
-default count is 20.
+`INPUT SNES [count]` prints only SNES controller state-change messages for
+adapter device ids `$01` through `$04`. The default count is 20.
 
 Button bit order:
 
@@ -80,7 +80,7 @@ Button bit order:
 - bit 10: L
 - bit 11: R
 
-The ATtiny261A input adapter has been validated with two SNES controller ports
+The ATtiny861A input adapter firmware supports four SNES controller ports
 through `INPUT.COM`. That path uses the 32-bit latch/clock/data adapter message
 protocol and is the likely resident/game-input direction. Expose controller
 state through an OS vector only after a game or resident input API needs it.

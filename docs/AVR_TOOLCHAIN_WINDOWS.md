@@ -43,7 +43,7 @@ Verified local toolchain:
 
 ## JRE8BOS ATtiny Build
 
-Build the ATtiny261A input adapter firmware:
+Build the ATtiny861A input adapter firmware:
 
 ```powershell
 make attiny_input_adapter
@@ -52,14 +52,14 @@ make attiny_input_adapter
 Expected output:
 
 ```text
-output/attiny/input_adapter_attiny261.elf
-output/attiny/input_adapter_attiny261.hex
-output/attiny/input_adapter_attiny261.bin
+output/attiny/input_adapter_attiny861a.elf
+output/attiny/input_adapter_attiny861a.hex
+output/attiny/input_adapter_attiny861a.bin
 ```
 
-The `.hex` file is the flash image to program into the ATtiny261A.
+The `.hex` file is the flash image to program into the ATtiny861A.
 The `.bin` file is used by the makefile size guard; `ATTINY_FLASH_MAX` defaults
-to 2048 bytes for ATtiny261A.
+to 8192 bytes for ATtiny861A.
 
 ## Programming
 
@@ -72,8 +72,8 @@ make attiny_input_adapter_program
 The makefile defaults are:
 
 ```text
-ATTINY_MCU=attiny261a
-ATTINY_AVRDUDE_PART=t261
+ATTINY_MCU=attiny861a
+ATTINY_AVRDUDE_PART=t861
 ATTINY_AVRDUDE_PROGRAMMER=usbasp
 ```
 
@@ -90,8 +90,8 @@ For the first prototype, out-of-circuit programming with a TL866/XGecu
 programmer is a good path:
 
 1. Run `make attiny_input_adapter`.
-2. Open `output/attiny/input_adapter_attiny261.hex` in the TL866/XGPro software.
-3. Select the exact ATtiny261A package/device.
+2. Open `output/attiny/input_adapter_attiny861a.hex` in the TL866/XGPro software.
+3. Select the exact ATtiny861A package/device.
 4. Program flash.
 5. Leave fuses at factory/default settings for the first smoke test unless a
    later firmware change explicitly requires a different clock or brown-out
@@ -119,8 +119,8 @@ same lines against each other.
 1. Open a shell with AVR tools on `PATH`.
 2. Verify `avr-gcc`, `avr-objcopy`, and `avrdude` are visible.
 3. Run `make attiny_input_adapter`.
-4. Program `output/attiny/input_adapter_attiny261.hex`.
+4. Program `output/attiny/input_adapter_attiny861a.hex`.
 5. Wire only power, ground, ISP, and the minimum host lines for the first smoke
    test.
-6. Add PS/2 keyboard and SNES controller wiring after the adapter can be flashed
-   repeatedly without disconnecting half the board.
+6. Add PS/2 keyboard/mouse and SNES controller wiring after the adapter can be
+   flashed repeatedly without disconnecting half the board.

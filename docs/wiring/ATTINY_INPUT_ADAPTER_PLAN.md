@@ -2,7 +2,7 @@
 
 Date: 2026-08-01
 Project: JRE8BOS
-Status: first ATtiny261A prototype validated on Z80 hardware
+Status: ATtiny861A four-SNES-port plus PS/2 keyboard and mouse firmware in progress
 
 ## Goal
 
@@ -10,11 +10,12 @@ Build one input adapter board that works with all current JRE8BOS CPU boards.
 The adapter owns timing-sensitive input protocols and exposes a simple,
 CPU-paced host interface.
 
-First prototype:
+Current prototype:
 
-- ATtiny261A
-- one PS/2 keyboard
-- two SNES controller ports
+- ATtiny861A
+- one PS/2 keyboard port
+- one PS/2 mouse port
+- four SNES controller ports
 - latch/clock/data host interface
 
 Hardware validation so far:
@@ -22,16 +23,16 @@ Hardware validation so far:
 - Z80 host protocol works through the 8255 mapping below.
 - SNES controller 1 and controller 2 both produce stable state-change messages
   through the adapter.
-- PS/2 keyboard reports `$AA` power-on/self-test as a status message, raw key
-  down/up events, and first-pass translated character/control messages such as
-  `<CR>`, shifted letters, lowercase letters, and space.
+- PS/2 keyboard reports translated character/control messages such as `<CR>`,
+  shifted letters, lowercase letters, and space.
 - `INPUT.COM` is the current diagnostic for this adapter path.
 
-Future growth:
+Current growth:
 
-- ATtiny861A if firmware or queue RAM outgrows the ATtiny261A
-- PS/2 mouse
-- up to four SNES controller ports
+- SNES controller 3 and controller 4 use the formerly spare PA4/PA5 pins.
+- Separate PS/2 mouse enable, movement packets, and button packets are in
+  firmware on PA6/PA7.
+- Wheel-mouse extension packets remain future work.
 
 ## Host Interface
 
@@ -74,6 +75,8 @@ Initial message types:
 - `0x11`: keyboard key up, value = raw PS/2 scancode
 - `0x12`: keyboard character, value low = ASCII/control character
 - `0x20`: SNES controller state changed, value = active-pressed button mask
+- `0x30`: PS/2 mouse moved, value low = signed X delta, value high = signed Y delta
+- `0x31`: PS/2 mouse buttons changed, value low bits 0/1/2 = left/right/middle
 - `0x7F`: adapter status/debug
 
 Initial device ids:
@@ -81,17 +84,21 @@ Initial device ids:
 - `0`: keyboard
 - `1`: SNES controller 1
 - `2`: SNES controller 2
+- `3`: SNES controller 3
+- `4`: SNES controller 4
+- `5`: PS/2 mouse
 
-## ATtiny261A Pin Budget
+## ATtiny861A Pin Budget
 
-The ATtiny261A has enough pins for the first prototype if the host command/write
-channel is deferred.
+The ATtiny861A keeps the same 20-pin family footprint while giving enough flash
+and SRAM for four controllers plus PS/2 device initialization.
 
 Required signal groups:
 
 - Host: latch, clock, data, ready
 - PS/2 keyboard: clock, data
-- SNES: latch, clock, data1, data2
+- PS/2 mouse: clock, data
+- SNES: latch, clock, data1, data2, data3, data4
 - Power and reset/programming pins
 
 Prototype symbolic pin map in the first firmware:
@@ -100,23 +107,27 @@ Prototype symbolic pin map in the first firmware:
 - PB1: host clock input
 - PB2: host data output
 - PB3: host ready output
-- PB4: PS/2 clock input
-- PB5: PS/2 data input
+- PB4: PS/2 keyboard clock input
+- PB5: PS/2 keyboard data input
 - PA0: SNES latch output
 - PA1: SNES clock output
 - PA2: SNES controller 1 data input
 - PA3: SNES controller 2 data input
+- PA4: SNES controller 3 data input
+- PA5: SNES controller 4 data input
+- PA6: PS/2 mouse clock input
+- PA7: PS/2 mouse data input
 
-Keep the PCB/package choice compatible with the larger ATtiny861A family member
-where practical, because the 861A has much more flash and SRAM.
+The ATtiny261A can still build reduced firmware by overriding the make
+variables and trimming features, but the default target is now ATtiny861A.
 
-## ATtiny261A PDIP-20 Prototype Pinout
+## ATtiny861A PDIP-20 Prototype Pinout
 
 This is the current prototype mapping for a 20-pin PDIP ATtiny261A/461A/861A
 package. View is from the top of the chip, notch up.
 
 ```text
-                 ATtiny261A PDIP-20
+                 ATtiny861A PDIP-20
 
              +-----------------------+
  HOST_LATCH  | 1  PB0         PA0 20 | SNES_LATCH
@@ -125,10 +136,10 @@ package. View is from the top of the chip, notch up.
  HOST_READY  | 4  PB3         PA3 17 | SNES2_DATA
  +5V         | 5  VCC        AGND 16 | GND
  GND         | 6  GND        AVCC 15 | +5V
- PS2_CLK     | 7  PB4         PA4 14 | spare
- PS2_DATA    | 8  PB5         PA5 13 | spare
- spare       | 9  PB6         PA6 12 | spare
- RESET/ISP   | 10 PB7         PA7 11 | spare
+ KBD_CLK     | 7  PB4         PA4 14 | SNES3_DATA
+ KBD_DATA    | 8  PB5         PA5 13 | SNES4_DATA
+ spare       | 9  PB6         PA6 12 | MOUSE_CLK
+ RESET/ISP   | 10 PB7         PA7 11 | MOUSE_DATA
              +-----------------------+
 ```
 
@@ -150,8 +161,8 @@ Programming note:
 - The prototype host interface also uses PB0, PB1, and PB2. For in-system
   programming, disconnect the host, use jumpers, or add enough isolation/series
   resistance that the host board and programmer do not fight each other.
-- For first bring-up, removing the ATtiny261A and programming it in a TL866/XGecu
-  programmer is simpler. Build `output/attiny/input_adapter_attiny261.hex`, load
+- For first bring-up, removing the ATtiny861A and programming it in a TL866/XGecu
+  programmer is simpler. Build `output/attiny/input_adapter_attiny861a.hex`, load
   that hex file in the programmer software, and leave fuses at their factory
   defaults for the first smoke test.
 
@@ -160,7 +171,7 @@ Programming note:
 Host-side adapter header:
 
 ```text
-JRE8BOS host          ATtiny261A
+JRE8BOS host          ATtiny861A
 -----------           ----------
 ADAPT_LATCH   ----->  pin 1  PB0
 ADAPT_CLOCK   ----->  pin 2  PB1
@@ -190,7 +201,7 @@ keyboard path.
 PS/2 keyboard connector:
 
 ```text
-PS/2 keyboard         ATtiny261A
+PS/2 keyboard         ATtiny861A
 ------------          ----------
 CLK            ---->  pin 7  PB4
 DATA           ---->  pin 8  PB5
@@ -198,13 +209,24 @@ DATA           ---->  pin 8  PB5
 GND            ---->  GND
 ```
 
-Use pull-ups on PS/2 clock and data. 4.7k to 10k is a reasonable starting range
-for the prototype.
+PS/2 mouse connector:
+
+```text
+PS/2 mouse            ATtiny861A
+---------             ----------
+CLK            ---->  pin 12 PA6
+DATA           ---->  pin 11 PA7
++5V            ---->  +5V
+GND            ---->  GND
+```
+
+Use pull-ups on all PS/2 clock and data lines. 4.7k to 10k is a reasonable
+starting range for the prototype.
 
 SNES controller ports:
 
 ```text
-SNES port 1           ATtiny261A
+SNES port 1           ATtiny861A
 -----------           ----------
 pin 3 Latch    <----  pin 20 PA0
 pin 2 Clock    <----  pin 19 PA1
@@ -212,11 +234,27 @@ pin 4 Data     ---->  pin 18 PA2
 pin 1 +5V      ---->  +5V
 pin 7 GND      ---->  GND
 
-SNES port 2           ATtiny261A
+SNES port 2           ATtiny861A
 -----------           ----------
 pin 3 Latch    <----  pin 20 PA0
 pin 2 Clock    <----  pin 19 PA1
 pin 4 Data     ---->  pin 17 PA3
+pin 1 +5V      ---->  +5V
+pin 7 GND      ---->  GND
+
+SNES port 3           ATtiny861A
+-----------           ----------
+pin 3 Latch    <----  pin 20 PA0
+pin 2 Clock    <----  pin 19 PA1
+pin 4 Data     ---->  pin 14 PA4
+pin 1 +5V      ---->  +5V
+pin 7 GND      ---->  GND
+
+SNES port 4           ATtiny861A
+-----------           ----------
+pin 3 Latch    <----  pin 20 PA0
+pin 2 Clock    <----  pin 19 PA1
+pin 4 Data     ---->  pin 13 PA5
 pin 1 +5V      ---->  +5V
 pin 7 GND      ---->  GND
 ```
@@ -232,8 +270,8 @@ Windows AVR setup notes are in `docs/AVR_TOOLCHAIN_WINDOWS.md`.
 
 Build output is planned under `output/attiny/`:
 
-- `input_adapter_attiny261.elf`
-- `input_adapter_attiny261.hex`
+- `input_adapter_attiny861a.elf`
+- `input_adapter_attiny861a.hex`
 
 Use `make attiny_input_adapter` after installing an AVR toolchain that provides
 `avr-gcc` and `avr-objcopy`. Use `make attiny_input_adapter_program` only after
@@ -246,48 +284,40 @@ software.
 
 Main responsibilities:
 
-- Use interrupt-on-change sampling for PS/2 keyboard clock.
-- Decode PS/2 set-2 make/break prefixes.
-- Queue keyboard events.
-- Periodically poll the two SNES controller ports.
-- Queue controller state-change messages.
+- Use interrupt-on-change sampling for PS/2 keyboard and mouse clocks.
+- Initialize the attached PS/2 keyboard and PS/2 mouse.
+- Decode PS/2 set-2 keyboard make/break prefixes.
+- Decode standard 3-byte PS/2 mouse movement/button packets.
+- Periodically poll four SNES controller ports.
+- Queue keyboard, mouse, and controller state-change messages.
 - Serve queued messages through the host latch/clock/data protocol.
-
-First firmware should prioritize:
-
-- correctness over compactness
-- small fixed queue
-- keyboard scancode events before full ASCII translation
-- two SNES ports
 
 Current first pass:
 
 - `adapter_protocol.h` defines the 32-bit message constants shared by the
   firmware plan.
-- `input_adapter_attiny261.c` samples PS/2 clock falling edges from PB4/PCINT12,
-  accepts both set-2 `F0 xx` breaks and set-1 high-bit breaks, reports PS/2
-  status bytes such as `$AA` as adapter status messages, emits first-pass
-  ASCII/control character messages for common set-2 keys, resets incomplete
-  PS/2 frames after a timeout, polls two SNES controller ports, queues
-  controller state changes, and shifts queued messages to the host.
-- To keep the small ATtiny261A queue usable for console typing, translated
+- `input_adapter_attiny861.c` samples PS/2 keyboard clock falling edges from
+  PB4/PCINT12 and PS/2 mouse clock falling edges from PA6/PCINT6. It accepts
+  both set-2 `F0 xx` breaks and set-1 high-bit breaks for keyboards, reports
+  PS/2 status bytes as adapter status messages, emits ASCII/control character
+  messages through the US set-2 keymap in `ps2_keymap_us.c`, resets incomplete
+  PS/2 frames after a timeout, polls four SNES controller ports, queues
+  controller state changes, decodes standard PS/2 mouse movement and button
+  packets, and shifts queued messages to the host.
+- To keep the small adapter queue usable for console typing, translated
   console keys enqueue only `ADAPT_MSG_KEY_CHAR`. Raw key down remains for
-  non-translated keys; key-up messages are currently suppressed except for
-  internal shift-state tracking.
+  non-translated keys; key-up messages are emitted only for non-translated keys.
+  Modifier releases update internal Shift/Ctrl state without queueing messages.
 - This firmware is intentionally not part of the normal 6502 or Z80 builds. It
   has separate `make attiny_input_adapter` and
   `make attiny_input_adapter_program` targets.
-- The ATtiny261A build is guarded at 2048 flash bytes. The first translation
-  pass is close to that limit; additional keyboard features may require trimming
-  or moving to ATtiny861A.
+- The default build targets ATtiny861A and is guarded at 8192 flash bytes.
 
 Validated examples from Z80 hardware:
 
 ```text
 INPUT status dev $00 val $00AA
-INPUT key down dev $00 val $005A
 INPUT char dev $00 val $000D <CR>
-INPUT key up dev $00 val $005A
 INPUT char dev $00 val $004C 'L'
 INPUT char dev $00 val $006C 'l'
 INPUT char dev $00 val $0020 ' '
@@ -331,30 +361,32 @@ The current test commands are:
   - `input chars [count]`: print only translated character/control messages.
   - `input snes [count]`: print only SNES controller state changes, including
     button names.
+  - `input mouse [count]`: print only PS/2 mouse movement/button messages.
   - `input lines`: show host `ready` and `data` line state.
 
 Recommended ATtiny smoke-test order:
 
-1. Program the ATtiny with `output/attiny/input_adapter_attiny261.hex`.
+1. Program the ATtiny with `output/attiny/input_adapter_attiny861a.hex`.
 2. Power the adapter and host from the same ground reference.
 3. Boot JRE8BOS with the freshly built `INPUT.COM`.
 4. Run `input lines`.
    - Expected idle shape after reset: `ready 0`.
    - `data` may be either 0 or 1 when no message is active.
 5. Press and release a PS/2 key, then run `input`.
-   - Expected key press message: `INPUT key down dev $00 val $00xx`.
-   - Expected key release message: `INPUT key up dev $00 val $00xx`.
-   - Set-2 Enter should produce `$5A`; set-1 Enter should produce `$1C`.
-   - The current adapter also emits first-pass `INPUT char` messages for common
-     set-2 keys.
+   - Expected translated key message: `INPUT char dev $00 val $00xx`.
+   - Non-translated keys may produce raw key down/up messages.
 6. Press or release a SNES button, then run `input`.
-   - Expected controller message: `INPUT snes dev $01 val $xxxx` or
-     `INPUT snes dev $02 val $xxxx`.
+   - Expected controller message: `INPUT snes dev $01 val $xxxx` through
+     `INPUT snes dev $04 val $xxxx`.
 7. Run `input watch 20` while pressing keys or controller buttons.
    - The command prints 20 queued adapter messages and then returns to the
      shell.
 8. Run `input chars 20` while typing simple keys.
    - Expected examples include `'a'`, `<CR>`, `<BS>`, and shifted letters.
+9. With a PS/2 mouse connected on PA6/PA7 at reset, run `input mouse 20` and
+   move/click the mouse.
+   - Expected examples include `INPUT mouse move dev $05 ...` and
+     `INPUT mouse btn dev $05 ...`.
 
 If `input watch 20` appears to wait forever, the adapter is not asserting
 `ADAPT_READY` or no input events are being queued. Run `input lines` first to

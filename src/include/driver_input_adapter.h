@@ -6,11 +6,16 @@
 #define INPUT_ADAPTER_MSG_KEY_UP     0x11
 #define INPUT_ADAPTER_MSG_KEY_CHAR   0x12
 #define INPUT_ADAPTER_MSG_SNES_STATE 0x20
+#define INPUT_ADAPTER_MSG_MOUSE_MOVE 0x30
+#define INPUT_ADAPTER_MSG_MOUSE_BTN  0x31
 #define INPUT_ADAPTER_MSG_STATUS     0x7F
 
 #define INPUT_ADAPTER_DEV_KEYBOARD 0
 #define INPUT_ADAPTER_DEV_SNES1    1
 #define INPUT_ADAPTER_DEV_SNES2    2
+#define INPUT_ADAPTER_DEV_SNES3    3
+#define INPUT_ADAPTER_DEV_SNES4    4
+#define INPUT_ADAPTER_DEV_MOUSE    5
 
 typedef void (*input_adapter_set_line_fn)(void* context, unsigned char high);
 typedef unsigned char (*input_adapter_read_line_fn)(void* context);

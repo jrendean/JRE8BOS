@@ -59,15 +59,8 @@ unsigned char memory_can_reclaim_boot_rom(void) {
 unsigned char memory_reclaim_boot_rom(void) {
 #if defined(_Z80)
     #asm
-        xor     a
+        ld      a,1
         out     (0),a
-        out     (1),a
-        out     (2),a
-        out     (3),a
-        out     (4),a
-        out     (5),a
-        out     (6),a
-        out     (7),a
     #endasm
     if (!memory_probe_low_ram()) {
         return MEMORY_RECLAIM_BOOT_ROM_UNSUPPORTED;

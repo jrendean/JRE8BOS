@@ -20,7 +20,9 @@ static unsigned char sys_input_char_tail;
 void sys_input_init(void) {
     sys_input_char_head = 0;
     sys_input_char_tail = 0;
+#if defined(JRE8BOS_ENABLE_INPUT_ADAPTER)
     platform_input_adapter_init();
+#endif
 }
 
 static unsigned char sys_input_queue_pop(char* c) {
@@ -47,6 +49,7 @@ static void sys_input_queue_push(char c) {
 }
 
 static void sys_input_drain_adapter(void) {
+#if defined(JRE8BOS_ENABLE_INPUT_ADAPTER)
     input_adapter_message_t message;
     unsigned char polls = 16;
 
@@ -58,6 +61,7 @@ static void sys_input_drain_adapter(void) {
             sys_input_queue_push((char)message.value_lo);
         }
     }
+#endif
 }
 
 unsigned char sys_input_getc_nonblocking(char* c) {

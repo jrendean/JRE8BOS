@@ -83,9 +83,10 @@ Near-term feature priorities:
 2. Keyboard input architecture. Choose a uniform keyboard transport shared by
    6502, Z80, and future CPU boards before adding keyboard input back to the
    resident console path.
-3. Memory banking diagnostics and API design. The hardware path is still open:
-   decide whether bank select belongs in GAL logic or simpler 74-series support
-   logic for the current wired prototypes.
+3. Memory banking diagnostics and API design. The GAL audit says the current
+   JRE6502/JREZ80 GALs should remain CPU-local decode GALs. Add a 16 KiB bank
+   window through one ATF1504AS-class memory-management CPLD, with the CPU GAL or
+   nearby decode logic providing only the write strobe where practical.
 4. Hardware cleanup for ongoing tinkering: new boards and a backplane should
    reduce wiring risk before software starts depending on more signals.
 5. SNES/game-controller input. First implementation is an app-local polling test
@@ -249,6 +250,12 @@ Near-term banked-RAM design notes:
 
 - keep the first visible bank window common in concept, even if the GAL/hardware
   decode differs by CPU
+- keep the current JRE6502 and JREZ80 GALs as address/control decoders; do not
+  pack the full bank register into them
+- use one ATF1504AS-class memory CPLD for bank state and 16 KiB window address
+  selection; the Z80 GAL can probably provide a spare I/O write strobe, while
+  the 6502 board likely needs separate memory-management decode unless an
+  existing device select is removed
 - hide bank select behind OS calls so apps do not know which latch or I/O address
   a board uses
 - use `BANK.COM` as a hardware validation app before making the system depend on
@@ -343,7 +350,7 @@ banked RAM.
 
 The candidate low-I/O map is documented in
 `docs/wiring/6502_LOW_IO_MEMORY_PLAN.md`, with an inactive GAL candidate at
-`src/gal/JRE6502/DEC-1-lowio.PLD`. Do not flash that candidate until the staged
+the current GAL decode notes. Do not move the 6502 I/O page until the staged
 loader and 6502 linker maps are updated, because the current ROM loader still
 uses RAM starting at `$0200`.
 
@@ -409,9 +416,11 @@ Todo:
 - 6502 resident BSS/workspace is `$2600-$2BFF`, keeping it separate from the
   transient app region while the resident file window remains `$8100-$FDFF`.
 - Add RAM bank switching support for the extra SRAM address lines.
-- Define a bank-select hardware path. Current open question: use GAL logic for a
-  cleaner decode/control register, or use simpler 74-series support chips while
-  the prototype platforms remain a dense wire harness.
+- Define a bank-select hardware path. Current decision for the wired JRE6502 and
+  JREZ80 prototypes: use the active GALs for decode/strobe generation only, and
+  put bank state plus 16 KiB window selection in one ATF1504AS-class
+  memory-management CPLD if possible. The current plan is documented in
+  `docs/wiring/MEMORY_BANKING_GAL_PLAN.md`.
 - Keep new board/backplane work in view. Cleaner CPU, memory, I/O, and backplane
   boards may be the practical prerequisite for reliable bank select, keyboard, and
   controller wiring.
@@ -459,11 +468,11 @@ Implementation thoughts:
 Questions to settle:
 - Which I/O address should hold the bank/control register on each platform, and can
   the same logical register layout be used for both?
-- Should the first bank-select implementation be GAL-based, 74-series based, or
-  a deliberately temporary prototype-only latch?
-- The first shared target is a 16 KiB-ish banked RAM concept, with
-  platform-specific decode hidden behind the same command/API surface. The actual
-  address window may differ between platforms.
+- Which physical ATF1504AS package and pinout should be used for the first
+  memory-management CPLD?
+- The first shared target is a 16 KiB banked RAM window, with platform-specific
+  decode hidden behind the same command/API surface. The actual address window
+  may differ between platforms.
 - Do 6502 and Z80 expose compatible bank units, or should the OS present a portable abstraction over platform-specific sizes?
 - Should apps be CP/M-style fixed `.COM` images first, with a later extended executable format for arbitrary placement?
 

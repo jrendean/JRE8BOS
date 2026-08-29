@@ -25,6 +25,10 @@ void uart16550_init(uart16550_driver_t* driver) {
     uart16550_write_register(driver, UART16550_REG_DATA, driver->divisor_lsb);
     uart16550_write_register(driver, UART16550_REG_IER, driver->divisor_msb);
     uart16550_write_register(driver, UART16550_REG_LCR, driver->line_control);
+    uart16550_write_register(driver, UART16550_REG_FCR,
+                             UART16550_FCR_ENABLE |
+                             UART16550_FCR_CLEAR_RX |
+                             UART16550_FCR_CLEAR_TX);
     uart16550_write_register(driver, UART16550_REG_MCR, driver->modem_control);
 }
 

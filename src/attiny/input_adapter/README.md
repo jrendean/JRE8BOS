@@ -15,6 +15,12 @@ The firmware has its own top-level make targets, but it remains a separate
 artifact similar in spirit to the GAL sources. It is not part of the normal 6502
 or Z80 OS builds.
 
+The OS images skip host-side ATTiny input polling by default so an unwired
+adapter ready line cannot look like pending input and slow down serial console
+typing. Build the OS with `INPUT_ADAPTER=1` once the ATTiny adapter is wired.
+Longer term, add a firmware ID/status handshake or a defined hardware pull-down
+so the OS can detect the adapter at runtime.
+
 Build target:
 
 ```text

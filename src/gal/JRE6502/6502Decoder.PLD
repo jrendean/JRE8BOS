@@ -1,44 +1,28 @@
-Name            Memory Map Decoder;
-Partno          DEC-1;
+Name            6502Decoder;
+Partno          6502;
 Revision        01;
-Date            10/19/10;
-Designer        Daryl Rictor;
+Date            01/01/21;
+Designer        JR Endean;
 Company         ;
 Location        USA;
 Assembly        None;
 Device          p22v10;
 
-/*********************************************************************************/
-/*                                                                               */
-/*  This program and its associated documentation are provided for your personal */
-/*  use only and appear here exclusively by permission of the copyright holder.  */
-/*  Please contact the copyright holder before re-distributing, re-publishing    */
-/*  or disseminating this copyrighted work. This code is not GPL or in the       */ 
-/*  public domain. Please respect the author's copyright.                        */
-/*                                                                               */
-/*  No waranty, either expressed or implied, are given.  I assume no liability   */
-/*  for its use in any project or device.                                        */
-/*                                                                               */
-/*  Your use of this program indicates your acceptance of all license terms.     */
-/*  This particular version is freeware as long as the copyright messages are    */
-/*  left intact.                                                                 */  
-/*                                                                               */
-/*********************************************************************************/
 
-/* Pin Map 
+/* Pin Map
        --------
 PHI2  |1     24| Vcc
 RW    |2     23| /OE
 A15   |3     22| /WE
 A14   |4     21| /RAM
 A13   |5     20| /ROM
-A12   |6     19| /IO1
-A11   |7     18| /IO2
-A10   |8     17| /IO3
-A9    |9     16| /IO4
-A8    |10    15| /RESET
+A12   |6     19| ROM_DISABLED
+A11   |7     18| /CS2
+A10   |8     17| /CS3
+A9    |9     16| /CS4
+A8    |10    15| RESET_N
 A7    |11    14| A5
-Gnd   |12    13| A6 
+Gnd   |12    13| A6
        --------
 */
 
@@ -61,9 +45,11 @@ Pin 13 =  A6;
 Pin 14 =  A5;
 Pin 15 =  RESET_N;
 
+
 /*
  * Outputs. RAM/ROM/I/O selects are active low; ROM_DISABLED is active high.
  */
+
 Pin 23 = OE;     /* to RAM and ROM chips */
 Pin 22 = WE;     /* to RAM and ROM chips */
 Pin 21 = RAM;    /* to RAM /CS pin */
@@ -73,11 +59,14 @@ Pin 18 = CS2;    /* to IO Device #2 /CS: VIA2 at $FE20-$FE3F */
 Pin 17 = CS3;    /* to IO Device #3 /CS: ACIA at $FE40-$FE5F */
 Pin 16 = CS4;    /* to IO Device #4 /CS: VERA at $FE60-$FE7F */
 
+
 /*
  * Logic:  All outputs are active low signals in the target system.
  */
 
 /*
+ * Active JRE6502 GAL source for the current wired prototype.
+ *
  * Current JRE8BOS 6502 map:
  *
  * Reset / boot:
@@ -94,7 +83,17 @@ Pin 16 = CS4;    /* to IO Device #4 /CS: VERA at $FE60-$FE7F */
  * Software currently writes $04 to $8003. The GAL only decodes the write; the
  * value is ignored. RESET_N must be wired to pin 15, replacing the old A4 input.
  * Pin 19 is used as a GAL feedback output for ROM_DISABLED, replacing the old
- * IO1 chip-select. This preserves the old 32-byte slots for VIA2, ACIA, and VERA.
+ * IO1 chip-select. Pins 18, 17, and 16 select the 32-byte VIA2, ACIA, and VERA
+ * slots.
+ *
+ * Banking note:
+ * - This active pinout spends the output macrocells on OE, WE, RAM, ROM,
+ *   ROM_DISABLED feedback, VIA2, ACIA, and VERA.
+ * - It also has no CPU data-bus inputs, so it cannot directly hold arbitrary
+ *   bank values.
+ * - Adding banked SRAM while preserving these selects should use a separate
+ *   bank/control latch or another GAL/CPLD. This GAL can remain the CPU-local
+ *   ROM/RAM/I/O decoder.
  */
 
 CONTROL_WINDOW = A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8;

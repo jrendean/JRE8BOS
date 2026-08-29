@@ -124,6 +124,26 @@ function Validate-Z80-App-Maps($dir) {
         Assert-Ok ($head -eq 0x2D00) ("Z80 {0} image starts at `${1:X4}, expected `$2D00" -f $name, $head)
         Assert-Ok ($bss -eq 0x7800) ("Z80 {0} BSS starts at `${1:X4}, expected `$7800" -f $name, $bss)
         Assert-Ok ($tail -le 0x8000) ("Z80 {0} image tail `${1:X4} crosses transient window top `$8000" -f $name, $tail)
+        if ($name -eq "BANK.COM") {
+            $bankWindowBase = 0x4000
+            $activeTailSymbols = @(
+                "__code_compiler_tail",
+                "__code_driver_tail",
+                "__code_user_tail",
+                "__rodata_compiler_tail",
+                "__rodata_user_tail",
+                "__data_compiler_tail",
+                "__data_user_tail"
+            )
+            foreach ($symbolName in $activeTailSymbols) {
+                if ($symbols.ContainsKey($symbolName)) {
+                    Assert-Ok ($symbols[$symbolName] -le $bankWindowBase) ("Z80 BANK.COM {0} `${1:X4} crosses bank window base `$4000" -f $symbolName, $symbols[$symbolName])
+                }
+            }
+            if ($symbols.ContainsKey("__BSS_size")) {
+                Assert-Ok ($symbols["__BSS_size"] -eq 0) ("Z80 BANK.COM BSS size is {0}; BSS lives in bank window at `$7800" -f $symbols["__BSS_size"])
+            }
+        }
     }
 }
 

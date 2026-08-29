@@ -1,12 +1,12 @@
 
 CUPL(WM)        5.0a  Serial# 60008009
 Device          p22v10  Library DLIB-h-40-17
-Created         Mon Jul 20 16:53:10 2026
-Name            Memory Map Decoder
-Partno          DEC-1
+Created         Sat Aug 22 10:55:53 2026
+Name            6502Decoder
+Partno          6502
 Revision        01
-Date            10/19/10
-Designer        Daryl Rictor
+Date            01/01/21
+Designer        JR Endean
 Company         
 Assembly        None
 Location        USA
@@ -67,4 +67,4 @@ Location        USA
 *L05792 00000000000000000101010111010101
 *L05824 0101
 *C9F55
-*E2A7
+*DDA6

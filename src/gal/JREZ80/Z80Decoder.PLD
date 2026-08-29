@@ -1,48 +1,35 @@
 Name            Z80Decoder;
 Partno          Z80;
-Revision        01;
-Date            02/22/26;
-Designer        JR Endea;
+Revision        05;
+Date            08/27/26;
+Designer        JR Endean;
 Company         ;
 Location        USA;
 Assembly        None;
 Device          p22v10;
 
 
-/* Pin Map 
-        --------
-I/CLK  |1     24| Vcc
-I      |2     23| I/O/Q
-I      |3     22| I/O/Q
-I      |4     21| I/O/Q
-I      |5     20| I/O/Q
-I      |6     19| I/O/Q
-I      |7     18| I/O/Q
-I      |8     17| I/O/Q
-I      |9     16| I/O/Q
-I      |10    15| I/O/Q
-I      |11    14| I/O/Q
-Gnd    |12    13| I
-        --------
+/* Pin Map
         --------
 /RD    |1     24| Vcc
 /WR    |2     23| /ROM_CE
 /MREQ  |3     22| /RAM_CE
 /IOREQ |4     21| /RAM_WE
-A15    |5     20| ROM_DISABLED
+A15    |5     20| /IO1
 A5     |6     19| /IO2
 A6     |7     18| /IO3
 A7     |8     17| /IO4
-       |9     16| /IO5
-       |10    15| /IO6
-       |11    14| /IO7
-Gnd    |12    13| /RESET
+ROMDIS |9     16| /IO5
+NC     |10    15| /IO6
+NC     |11    14| /IO7
+Gnd    |12    13| RESET_N
         --------
 */
 
 /*
  * Inputs: Z80 bus control and address decode signals.
  */
+
 Pin 1 = RD;
 Pin 2 = WR;
 Pin 3 = MREQ;
@@ -51,50 +38,53 @@ Pin 5 = A15;  /* RAM vs ROM */
 Pin 6 = A5;   /* IO */
 Pin 7 = A6;   /* IO */
 Pin 8 = A7;   /* IO */
-/*Pin 9 = ;*/
+Pin 9 = ROM_DISABLED; /* From memory CPLD */
 /*Pin 10 = ;*/
 /*Pin 11 = ;*/
 Pin 13 = RESET_N;
 
 
 /*
- * Outputs.
+ * Outputs
  */
+
 Pin 23 = ROM_CE; /* ROM Chip Enable */
 Pin 22 = RAM_CE; /* RAM Chip Enable */
 Pin 21 = RAM_WE; /* RAM Write Enable */
-Pin 20 = ROM_DISABLED; /* Latched by IO write at 0x00-0x1F */
-Pin 19 = IO2_CE; /* IO at 0x20 */ /* pio */
-Pin 18 = IO3_CE; /* IO at 0x40 */ /* lcd */
-Pin 17 = IO4_CE; /* IO at 0x60 */ /* 8255 */
-Pin 16 = IO5_CE; /* IO at 0x80 */ /* 16550 */
-Pin 15 = IO6_CE; /* IO at 0xA0 */ /* */
-Pin 14 = IO7_CE; /* IO at 0xC0 */ /* */
+Pin 20 = IO1_CE; /* 0x00-0x1F: memory-control register select */
+Pin 19 = IO2_CE; /* 0x20-0x3F: 16550 UART block */
+Pin 18 = IO3_CE; /* 0x40-0x5F: 8255/LCD/adapter GPIO block */
+Pin 17 = IO4_CE; /* 0x60-0x7F: VERA block */
+Pin 16 = IO5_CE; /* 0x80-0x9F: spare decoded IO block */
+Pin 15 = IO6_CE; /* 0xA0-0xBF: spare decoded IO block */
+Pin 14 = IO7_CE; /* 0xC0-0xDF: spare decoded IO block */
 
 
 /*
  * Logic:  Chip-select outputs are active low in the target system.
  * ROM_DISABLED is active high state.
  *
- * ROM swap:
- * - Reset clears ROM_DISABLED so ROM is visible at
+ * ROM map:
+ * - The memory CPLD clears ROM_DISABLED on reset so ROM is visible at
  *   0x0000-0x7FFF and RAM is visible at 0x8000-0xFFFF.
- * - Any access to the 0x00-0x1F IO block sets a self-holding ROM_DISABLED
- *   latch. The software uses OUT instructions, but the decode intentionally does
- *   not depend on /WR timing.
+ * - A write to the 0x00-0x1F IO block clocks the memory CPLD. Software writes
+ *   D0=1 there to set ROM_DISABLED.
  * - Once ROM_DISABLED is high, RAM is selected for the full 64 KiB CPU address
  *   space and ROM_CE is never asserted again.
  *
- * WinCUPL p22v10 registered outputs use the global clock on pin 1, but this
- * PCB has /RD on pin 1 and /WR on pin 2. Use output feedback instead of a
- * registered .d/.ck macrocell so the existing PCB pinout can stay unchanged.
+ * CPLD integration:
+ * - Pin 9 receives ROM_DISABLED from the memory CPLD.
+ * - Pin 20 is the recovered /IO1 select for the CPLD control register.
+ * - Pin 16 returns to /IO5.
+ *
+ * Banking note:
+ * - The active pinout still has no CPU data-bus inputs, so arbitrary bank values
+ *   should live in an external latch/register or a separate bank GAL/CPLD.
  */
-ROM_SWAP_SEL = !IOREQ & !A5 & !A6 & !A7;
-ROM_DISABLED = RESET_N & (ROM_DISABLED # ROM_SWAP_SEL);
-
 !ROM_CE = !MREQ & !A15 & !ROM_DISABLED;
 !RAM_CE = !MREQ & (A15 # ROM_DISABLED);
 !RAM_WE = !MREQ & (A15 # ROM_DISABLED) & !WR;
+!IO1_CE = RESET_N & !IOREQ & !WR & !A5 & !A6 & !A7;
 !IO2_CE = !IOREQ &  A5 & !A6 & !A7;
 !IO3_CE = !IOREQ & !A5 &  A6 & !A7;
 !IO4_CE = !IOREQ &  A5 &  A6 & !A7;

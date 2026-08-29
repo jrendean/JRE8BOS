@@ -8,35 +8,30 @@
 #define BANK_WINDOW_SIZE 0x4000
 #endif
 
-#ifndef BANK_TOTAL_BANKS
 #define BANK_TOTAL_BANKS 32
+#define BANK_FIRST_SAFE_BANK 4
+#define BANK_VERIFY_OFFSETS 12
+#define BANK_CONTROL_PORT 0x00
+
+#if defined(_Z80)
+void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
 #endif
 
-#ifndef BANK_HW_ENABLED
-#define BANK_HW_ENABLED 0
-#endif
-
-static void bank_help(void) {
+static void help(void) {
     app_puts("bank info\n");
     app_puts("bank select <bank>\n");
-    app_puts("bank peek <bank> <offset> [len]\n");
-    app_puts("bank poke <bank> <offset> <byte...>\n");
-    app_puts("bank fill <byte> [bank]\n");
-    app_puts("bank test [first] [count]\n");
+    app_puts("bank flat\n");
+    app_puts("bank diag [first] [count] [offset]\n");
+    app_puts("bank write [first] [count] [offset]\n");
+    app_puts("bank verify [first] [count]\n");
+    app_puts("bank test\n");
 }
 
-static void bank_unavailable(void) {
-    app_puts("ERR: bank hardware not enabled\n");
-}
-
-static unsigned char bank_parse_bank(const char* s, unsigned char* bank) {
+static unsigned char parse_bank(const char* s, unsigned char* bank) {
     unsigned char value;
 
-    if (!app_parse_number_u8_arg(s, &value)) {
-        return 0;
-    }
-
-    if (value >= BANK_TOTAL_BANKS) {
+    if (!app_parse_number_u8_arg(s, &value) || value >= BANK_TOTAL_BANKS) {
+        app_puts("ERR: bad bank\n");
         return 0;
     }
 
@@ -44,29 +39,11 @@ static unsigned char bank_parse_bank(const char* s, unsigned char* bank) {
     return 1;
 }
 
-static unsigned char bank_parse_offset(const char* s, unsigned int* offset) {
-    unsigned int value;
-
-    if (!app_parse_address_arg(s, &value)) {
-        return 0;
-    }
-
-    if (value >= BANK_WINDOW_SIZE) {
-        return 0;
-    }
-
-    *offset = value;
-    return 1;
-}
-
-static unsigned char bank_parse_count(const char* s, unsigned char* count) {
+static unsigned char parse_count(const char* s, unsigned char* count) {
     unsigned char value;
 
-    if (!app_parse_number_u8_arg(s, &value)) {
-        return 0;
-    }
-
-    if (value == 0 || value > BANK_TOTAL_BANKS) {
+    if (!app_parse_number_u8_arg(s, &value) || value == 0 || value > BANK_TOTAL_BANKS) {
+        app_puts("ERR: bad count\n");
         return 0;
     }
 
@@ -74,30 +51,235 @@ static unsigned char bank_parse_count(const char* s, unsigned char* count) {
     return 1;
 }
 
-static unsigned char bank_backend_select(unsigned char bank) {
-#if BANK_HW_ENABLED && defined(BANK_SELECT_ADDR)
-    *((volatile unsigned char*)BANK_SELECT_ADDR) = bank;
-    return 1;
-#else
-    (void)bank;
-    return 0;
-#endif
-}
+static unsigned char parse_offset(const char* s, unsigned int* offset) {
+    unsigned int value;
 
-static unsigned char bank_select_or_report(unsigned char bank) {
-    if (!bank_backend_select(bank)) {
-        bank_unavailable();
+    if (!app_parse_address_arg(s, &value) || value >= BANK_WINDOW_SIZE) {
+        app_puts("ERR: bad offset\n");
         return 0;
     }
 
-    app_puts("Bank ");
-    app_putc('$');
-    app_put_hex8(bank);
-    app_puts(" selected\n");
+    *offset = value;
     return 1;
 }
 
-static void bank_info(void) {
+static unsigned char control_value(unsigned char bank) {
+    return (unsigned char)(0x40 | (unsigned char)(bank << 1));
+}
+
+static unsigned char pattern(unsigned char bank) {
+    return (unsigned char)(bank ^ 0x5A);
+}
+
+static unsigned int verify_offset(unsigned char index) {
+    switch (index) {
+        case 0: return 0x0000;
+        case 1: return 0x0001;
+        case 2: return 0x0010;
+        case 3: return 0x00FF;
+        case 4: return 0x0100;
+        case 5: return 0x0FFF;
+        case 6: return 0x1000;
+        case 7: return 0x1FFF;
+        case 8: return 0x2000;
+        case 9: return 0x2FFF;
+        case 10: return 0x3000;
+        default: return 0x3FFF;
+    }
+}
+
+static unsigned char verify_pattern(unsigned char bank, unsigned char offset_index) {
+    return (unsigned char)(0xA5 ^ bank ^ (unsigned char)(offset_index * 0x13));
+}
+
+static void write_control(unsigned char value) {
+#if defined(_Z80)
+    unsigned int port_and_value = ((unsigned int)BANK_CONTROL_PORT << 8) | value;
+
+    z80_io_write_asm(port_and_value);
+#else
+    (void)value;
+#endif
+}
+
+static void select_bank_raw(unsigned char bank) {
+    write_control(control_value(bank));
+}
+
+static void flat_raw(void) {
+    write_control(0x01);
+}
+
+static void print_value(const char* label, unsigned char value) {
+    app_puts(label);
+    app_putc('$');
+    app_put_hex8(value);
+}
+
+static void read_scan(unsigned char first, unsigned char count, unsigned int offset) {
+    volatile unsigned char* p = (volatile unsigned char*)(BANK_WINDOW_BASE + offset);
+    unsigned char bank;
+    unsigned char last = (unsigned char)(first + count);
+
+    flat_raw();
+    print_value("flat ", *p);
+    app_putc('\n');
+
+    for (bank = first; bank < last; bank++) {
+        select_bank_raw(bank);
+        app_puts("b");
+        app_put_hex8(bank);
+        app_putc(' ');
+        app_put_hex8(*p);
+        app_putc((bank & 0x03) == 0x03 ? '\n' : ' ');
+    }
+
+    flat_raw();
+}
+
+static unsigned char write_scan(unsigned char first, unsigned char count, unsigned int offset) {
+    volatile unsigned char* p = (volatile unsigned char*)(BANK_WINDOW_BASE + offset);
+    unsigned char bank;
+    unsigned char last = (unsigned char)(first + count);
+    unsigned char old_values[BANK_TOTAL_BANKS];
+    unsigned char fail_count = 0;
+
+    for (bank = first; bank < last; bank++) {
+        select_bank_raw(bank);
+        old_values[bank] = *p;
+    }
+
+    for (bank = first; bank < last; bank++) {
+        select_bank_raw(bank);
+        *p = pattern(bank);
+        app_putc('W');
+        app_put_hex8(bank);
+        app_putc(' ');
+    }
+    app_putc('\n');
+
+    for (bank = first; bank < last; bank++) {
+        unsigned char got;
+        unsigned char want = pattern(bank);
+
+        select_bank_raw(bank);
+        got = *p;
+        app_puts("b");
+        app_put_hex8(bank);
+        if (got == want) {
+            app_puts(" PASS");
+        } else {
+            fail_count++;
+            app_puts(" FAIL got $");
+            app_put_hex8(got);
+            app_puts(" want $");
+            app_put_hex8(want);
+        }
+        app_putc('\n');
+    }
+
+    for (bank = first; bank < last; bank++) {
+        select_bank_raw(bank);
+        *p = old_values[bank];
+    }
+    flat_raw();
+
+    if (fail_count == 0) {
+        app_puts("PASS\n");
+    } else {
+        app_puts("FAIL count $");
+        app_put_hex8(fail_count);
+        app_putc('\n');
+    }
+
+    return (unsigned char)(fail_count == 0);
+}
+
+static unsigned char verify_scan(unsigned char first, unsigned char count) {
+    unsigned char old_values[BANK_TOTAL_BANKS * BANK_VERIFY_OFFSETS];
+    unsigned char bank;
+    unsigned char offset_index;
+    unsigned char last = (unsigned char)(first + count);
+    unsigned char fail_count = 0;
+
+    for (bank = first; bank < last; bank++) {
+        select_bank_raw(bank);
+        for (offset_index = 0; offset_index < BANK_VERIFY_OFFSETS; offset_index++) {
+            volatile unsigned char* p =
+                (volatile unsigned char*)(BANK_WINDOW_BASE + verify_offset(offset_index));
+            old_values[(bank * BANK_VERIFY_OFFSETS) + offset_index] = *p;
+        }
+    }
+
+    for (bank = first; bank < last; bank++) {
+        select_bank_raw(bank);
+        for (offset_index = 0; offset_index < BANK_VERIFY_OFFSETS; offset_index++) {
+            volatile unsigned char* p =
+                (volatile unsigned char*)(BANK_WINDOW_BASE + verify_offset(offset_index));
+            *p = verify_pattern(bank, offset_index);
+        }
+        app_putc('W');
+        app_put_hex8(bank);
+        app_putc(' ');
+    }
+    app_putc('\n');
+
+    for (bank = first; bank < last; bank++) {
+        unsigned char bank_ok = 1;
+
+        select_bank_raw(bank);
+        for (offset_index = 0; offset_index < BANK_VERIFY_OFFSETS; offset_index++) {
+            volatile unsigned char* p =
+                (volatile unsigned char*)(BANK_WINDOW_BASE + verify_offset(offset_index));
+            unsigned char got = *p;
+            unsigned char want = verify_pattern(bank, offset_index);
+
+            if (got != want) {
+                if (bank_ok) {
+                    app_puts("b");
+                    app_put_hex8(bank);
+                    app_puts(" FAIL");
+                }
+                bank_ok = 0;
+                fail_count++;
+                app_puts(" off $");
+                app_put_hex16(verify_offset(offset_index));
+                app_puts(" got $");
+                app_put_hex8(got);
+                app_puts(" want $");
+                app_put_hex8(want);
+            }
+        }
+        if (bank_ok) {
+            app_puts("b");
+            app_put_hex8(bank);
+            app_puts(" PASS");
+        }
+        app_putc('\n');
+    }
+
+    for (bank = first; bank < last; bank++) {
+        select_bank_raw(bank);
+        for (offset_index = 0; offset_index < BANK_VERIFY_OFFSETS; offset_index++) {
+            volatile unsigned char* p =
+                (volatile unsigned char*)(BANK_WINDOW_BASE + verify_offset(offset_index));
+            *p = old_values[(bank * BANK_VERIFY_OFFSETS) + offset_index];
+        }
+    }
+    flat_raw();
+
+    if (fail_count == 0) {
+        app_puts("PASS\n");
+    } else {
+        app_puts("FAIL count $");
+        app_put_hex8(fail_count);
+        app_putc('\n');
+    }
+
+    return (unsigned char)(fail_count == 0);
+}
+
+static void info(void) {
     app_puts("window base: $");
     app_put_hex16(BANK_WINDOW_BASE);
     app_putc('\n');
@@ -107,209 +289,126 @@ static void bank_info(void) {
     app_puts("banks: $");
     app_put_hex8(BANK_TOTAL_BANKS);
     app_putc('\n');
-    app_puts("backend: ");
-#if BANK_HW_ENABLED
-    app_puts("enabled\n");
-#else
-    app_puts("disabled\n");
-#endif
+    app_puts("backend: z80 cpld diag\n");
+    app_puts("control: OUT ($00), D0=ROM/flat D1-D5=bank D6=diag\n");
+    app_puts("note: app must stay below $4000 while window active\n");
+    app_puts("diag: read-only; default banks $04-$1F\n");
+    app_puts("verify: multi-offset write/read/restore\n");
 }
 
-static void bank_select_command(int argc, char* argv[]) {
+static void select_cmd(int argc, char* argv[]) {
     unsigned char bank;
 
     if (argc != 3) {
         app_puts("Usage: bank select <bank>\n");
         return;
     }
-
-    if (!bank_parse_bank(argv[2], &bank)) {
-        app_puts("ERR: bad bank\n");
+    if (!parse_bank(argv[2], &bank)) {
         return;
     }
 
-    bank_select_or_report(bank);
-}
-
-static void bank_peek(int argc, char* argv[]) {
-    unsigned char bank;
-    unsigned int offset;
-    unsigned int length = 0x40;
-    const unsigned char* source;
-
-    if (argc < 4 || argc > 5) {
-        app_puts("Usage: bank peek <bank> <offset> [len]\n");
-        return;
-    }
-
-    if (!bank_parse_bank(argv[2], &bank)) {
-        app_puts("ERR: bad bank\n");
-        return;
-    }
-
-    if (!bank_parse_offset(argv[3], &offset)) {
-        app_puts("ERR: bad offset\n");
-        return;
-    }
-
-    if (argc == 5 && !app_parse_number_arg(argv[4], &length)) {
-        app_puts("ERR: bad length ");
-        app_puts(argv[4]);
-        app_putc('\n');
-        return;
-    }
-
-    if (length > (BANK_WINDOW_SIZE - offset)) {
-        app_puts("ERR: length outside window\n");
-        return;
-    }
-
-    if (!bank_select_or_report(bank)) {
-        return;
-    }
-
-    source = (const unsigned char*)(BANK_WINDOW_BASE + offset);
-    app_dump_memory_bytes(source, (unsigned int)(BANK_WINDOW_BASE + offset), length);
-}
-
-static void bank_poke(int argc, char* argv[]) {
-    unsigned char bank;
-    unsigned int offset;
-    unsigned int i;
-    unsigned char value;
-    unsigned char* dest;
-
-    if (argc < 5) {
-        app_puts("Usage: bank poke <bank> <offset> <byte...>\n");
-        return;
-    }
-
-    if (!bank_parse_bank(argv[2], &bank)) {
-        app_puts("ERR: bad bank\n");
-        return;
-    }
-
-    if (!bank_parse_offset(argv[3], &offset)) {
-        app_puts("ERR: bad offset\n");
-        return;
-    }
-
-    if ((unsigned int)(argc - 4) > (BANK_WINDOW_SIZE - offset)) {
-        app_puts("ERR: data outside window\n");
-        return;
-    }
-
-    if (!bank_select_or_report(bank)) {
-        return;
-    }
-
-    dest = (unsigned char*)(BANK_WINDOW_BASE + offset);
-    for (i = 4; i < (unsigned int)argc; i++) {
-        if (!app_parse_hex_byte_arg(argv[i], &value)) {
-            app_puts("ERR: bad byte ");
-            app_puts(argv[i]);
-            app_putc('\n');
-            return;
-        }
-        dest[i - 4] = value;
-    }
-
-    app_puts("Wrote ");
-    app_putc('$');
-    app_put_hex16((unsigned int)(argc - 4));
-    app_puts(" bytes at $");
-    app_put_hex16((unsigned int)(BANK_WINDOW_BASE + offset));
-    app_putc('\n');
-}
-
-static void bank_fill(int argc, char* argv[]) {
-    unsigned char value;
-    unsigned char bank = 0;
-    unsigned int i;
-    unsigned char* dest = (unsigned char*)BANK_WINDOW_BASE;
-
-    if (argc < 3 || argc > 4) {
-        app_puts("Usage: bank fill <byte> [bank]\n");
-        return;
-    }
-
-    if (!app_parse_number_u8_arg(argv[2], &value)) {
-        app_puts("ERR: bad byte ");
-        app_puts(argv[2]);
-        app_putc('\n');
-        return;
-    }
-
-    if (argc == 4 && !bank_parse_bank(argv[3], &bank)) {
-        app_puts("ERR: bad bank\n");
-        return;
-    }
-
-    if (!bank_select_or_report(bank)) {
-        return;
-    }
-
-    for (i = 0; i < BANK_WINDOW_SIZE; i++) {
-        dest[i] = value;
-    }
-
-    app_puts("Filled bank ");
-    app_putc('$');
+    select_bank_raw(bank);
+    app_puts("Bank $");
     app_put_hex8(bank);
+    app_puts(" control $");
+    app_put_hex8(control_value(bank));
     app_putc('\n');
 }
 
-static void bank_test(int argc, char* argv[]) {
-    unsigned char first = 0;
-    unsigned char count = BANK_TOTAL_BANKS;
-    unsigned char bank;
-    unsigned char value;
-    unsigned int i;
-    unsigned char* dest = (unsigned char*)BANK_WINDOW_BASE;
+static void flat_cmd(int argc) {
+    if (argc != 2) {
+        app_puts("Usage: bank flat\n");
+        return;
+    }
+
+    flat_raw();
+    app_puts("Bank window disabled\n");
+}
+
+static void diag_cmd(int argc, char* argv[]) {
+    unsigned char first = BANK_FIRST_SAFE_BANK;
+    unsigned char count = (unsigned char)(BANK_TOTAL_BANKS - BANK_FIRST_SAFE_BANK);
+    unsigned int offset = 0;
+
+    if (argc > 5) {
+        app_puts("Usage: bank diag [first] [count] [offset]\n");
+        return;
+    }
+    if (argc >= 3 && !parse_bank(argv[2], &first)) {
+        return;
+    }
+    if (argc >= 4 && !parse_count(argv[3], &count)) {
+        return;
+    }
+    if (argc >= 5 && !parse_offset(argv[4], &offset)) {
+        return;
+    }
+    if ((unsigned int)first + count > BANK_TOTAL_BANKS) {
+        app_puts("ERR: bank range\n");
+        return;
+    }
+
+    read_scan(first, count, offset);
+}
+
+static void write_cmd(int argc, char* argv[]) {
+    unsigned char first = BANK_FIRST_SAFE_BANK;
+    unsigned char count = (unsigned char)(BANK_TOTAL_BANKS - BANK_FIRST_SAFE_BANK);
+    unsigned int offset = 0;
+
+    if (argc > 5) {
+        app_puts("Usage: bank write [first] [count] [offset]\n");
+        return;
+    }
+    if (argc >= 3 && !parse_bank(argv[2], &first)) {
+        return;
+    }
+    if (argc >= 4 && !parse_count(argv[3], &count)) {
+        return;
+    }
+    if (argc >= 5 && !parse_offset(argv[4], &offset)) {
+        return;
+    }
+    if ((unsigned int)first + count > BANK_TOTAL_BANKS) {
+        app_puts("ERR: bank range\n");
+        return;
+    }
+
+    (void)write_scan(first, count, offset);
+}
+
+static void verify_cmd(int argc, char* argv[]) {
+    unsigned char first = BANK_FIRST_SAFE_BANK;
+    unsigned char count = (unsigned char)(BANK_TOTAL_BANKS - BANK_FIRST_SAFE_BANK);
 
     if (argc > 4) {
-        app_puts("Usage: bank test [first] [count]\n");
+        app_puts("Usage: bank verify [first] [count]\n");
         return;
     }
-
-    if (argc >= 3 && !bank_parse_bank(argv[2], &first)) {
-        app_puts("ERR: bad first bank\n");
+    if (argc >= 3 && !parse_bank(argv[2], &first)) {
         return;
     }
-
-    if (argc >= 4 && !bank_parse_count(argv[3], &count)) {
-        app_puts("ERR: bad count\n");
+    if (argc >= 4 && !parse_count(argv[3], &count)) {
         return;
     }
-
     if ((unsigned int)first + count > BANK_TOTAL_BANKS) {
-        app_puts("ERR: bank range outside RAM\n");
+        app_puts("ERR: bank range\n");
         return;
     }
 
-    for (bank = first; bank < (unsigned char)(first + count); bank++) {
-        if (!bank_select_or_report(bank)) {
-            return;
-        }
+    (void)verify_scan(first, count);
+}
 
-        value = (unsigned char)(bank ^ 0x5A);
-        for (i = 0; i < BANK_WINDOW_SIZE; i++) {
-            dest[i] = value;
-        }
-        for (i = 0; i < BANK_WINDOW_SIZE; i++) {
-            if (dest[i] != value) {
-                app_puts("FAIL bank ");
-                app_putc('$');
-                app_put_hex8(bank);
-                app_puts(" offset $");
-                app_put_hex16(i);
-                app_putc('\n');
-                return;
-            }
-        }
+static void test_cmd(int argc, char* argv[]) {
+    (void)argv;
+
+    if (argc != 2) {
+        app_puts("Usage: bank test\n");
+        return;
     }
 
-    app_puts("PASS\n");
+    app_puts("ERR: write test disabled in wiring diag build\n");
+    app_puts("Use bank diag first; bank write is the explicit write probe\n");
 }
 
 void transient_main(void) {
@@ -318,36 +417,35 @@ void transient_main(void) {
     int argc = app_get_args(buffer, argv, APP_MAX_ARGS);
 
     if (argc < 2 || app_strcmp(argv[1], "help") == 0) {
-        bank_help();
+        help();
         return;
     }
-
     if (app_strcmp(argv[1], "info") == 0) {
-        if (argc != 2) {
-            app_puts("Usage: bank info\n");
-            return;
-        }
-        bank_info();
+        info();
         return;
     }
     if (app_strcmp(argv[1], "select") == 0) {
-        bank_select_command(argc, argv);
+        select_cmd(argc, argv);
         return;
     }
-    if (app_strcmp(argv[1], "peek") == 0) {
-        bank_peek(argc, argv);
+    if (app_strcmp(argv[1], "flat") == 0) {
+        flat_cmd(argc);
         return;
     }
-    if (app_strcmp(argv[1], "poke") == 0) {
-        bank_poke(argc, argv);
+    if (app_strcmp(argv[1], "diag") == 0) {
+        diag_cmd(argc, argv);
         return;
     }
-    if (app_strcmp(argv[1], "fill") == 0) {
-        bank_fill(argc, argv);
+    if (app_strcmp(argv[1], "write") == 0) {
+        write_cmd(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "verify") == 0) {
+        verify_cmd(argc, argv);
         return;
     }
     if (app_strcmp(argv[1], "test") == 0) {
-        bank_test(argc, argv);
+        test_cmd(argc, argv);
         return;
     }
 

@@ -1,0 +1,185 @@
+Name            MEMCTL16;
+Partno          MEMCTL16-ATF1504AS-PLCC44;
+Revision        09;
+Date            08/27/26;
+Designer        JR Endean;
+Company         ;
+Location        USA;
+Assembly        Memory Card;
+Device          F1504ISPPLCC44;
+
+/*
+ * JRE8BOS memory-management CPLD draft for ATF1504AS PLCC44.
+ *
+ * Purpose:
+ * - Holds ROM_DISABLED, BANK_EN, and a 5-bit RAM bank number.
+ * - Selects SRAM A14-A18 for fixed RAM versus a 16 KiB banked window.
+ * - Keeps CPU-local GALs close to their current decode role.
+ *
+ * PLCC44 notes:
+ * - WinCUPL's ATF1504AS PLCC44 JTAG device name is F1504ISPPLCC44.
+ * - The JTAG pins are left unused by this logic:
+ *     pin 7  TDI
+ *     pin 13 TMS
+ *     pin 32 TCK
+ *     pin 38 TDO
+ * - Power pins are not assigned:
+ *     VCC 3, 15, 23, 35
+ *     GND 10, 22, 30, 42
+ * - The PLCC44-to-DIP40 prototype adapter skips PLCC pins 1, 12, 23, and 34.
+ *   This pinout therefore avoids logic signals on those skipped pins.
+ *
+ * PLCC44 pin map by pin number:
+ *
+ *     1 NC/skipped      12 NC/skipped      23 VCC/skipped     34 NC/skipped
+ *     2 RAM_SEL_N       13 TMS             24 SRAM_A18        35 VCC
+ *     3 VCC             14 D5              25 RAM_CE_N        36 RAMB4
+ *     4 A14             15 VCC             26 ROM_CE_N        37 RESET_N
+ *     5 A15             16 D6              27 BANK_WINDOW     38 TDO
+ *     6 D0              17 ROM_DISABLED    28 BANK_EN         39 D4
+ *     7 TDI             18 SRAM_A14        29 RAMB0           40 RAMB3
+ *     8 D1              19 SRAM_A15        30 GND             41 ROM_SEL_N
+ *     9 D2              20 SRAM_A16        31 RAMB1           42 GND
+ *    10 GND             21 SRAM_A17        32 TCK             43 MEMCTL_WR_N
+ *    11 D3              22 GND             33 RAMB2           44 MEMCTL_CS_N
+ *
+ * DIP40 prototype adapter, top view with notch up:
+ *
+ *              .-------------------------------------.
+ *  RAM_SEL_N  1|                                     |40 MEMCTL_CS_N
+ *       VCC   2|                                     |39 MEMCTL_WR_N
+ *       A14   3|                                     |38 GND
+ *       A15   4|                                     |37 ROM_SEL_N
+ *        D0   5|                                     |36 RAMB3
+ *       TDI   6|                                     |35 D4
+ *        D1   7|                                     |34 TDO
+ *        D2   8|                                     |33 RESET_N
+ *       GND   9|                                     |32 RAMB4
+ *        D3  10|                                     |31 VCC
+ *       TMS  11|                                     |30 RAMB2
+ *        D5  12|                                     |29 TCK
+ *       VCC  13|                                     |28 RAMB1
+ *        D6  14|                                     |27 GND
+ * ROM_DISABLED 15|                                   |26 RAMB0
+ *  SRAM_A14  16|                                     |25 BANK_EN
+ *  SRAM_A15  17|                                     |24 BANK_WINDOW
+ *  SRAM_A16  18|                                     |23 ROM_CE_N
+ *  SRAM_A17  19|                                     |22 RAM_CE_N
+ *       GND  20|                                     |21 SRAM_A18
+ *              '-------------------------------------'
+ *
+ * DIP-to-PLCC adapter mapping:
+ *   DIP 1-10  -> PLCC 2-11
+ *   DIP 11-20 -> PLCC 13-22
+ *   DIP 21-30 -> PLCC 24-33
+ *   DIP 31-40 -> PLCC 35-44
+ *   Skipped PLCC pins: 1, 12, 23, 34.
+ *
+ * - RESET_N is not on the dedicated global clear pin in this adapter-safe
+ *   prototype pinout. The register clock is derived from MEMCTL_CS_N and
+ *   MEMCTL_WR_N so the control registers only clock on selected writes.
+ * - BANK_EN and RAMB0-RAMB4 are assigned to pins in this first PLCC44 draft.
+ *   That costs six pins, but it avoids buried-node fitter ambiguity and makes
+ *   bring-up easier to probe.
+ *
+ * Draft assumptions:
+ * - CPU A0-A13 connect directly to SRAM A0-A13.
+ * - The first diagnostic bank window is CPU $4000-$7FFF:
+ *     BANK_WINDOW = RAM cycle and BANK_EN and !A15 and A14
+ * - Outside the bank window, fixed RAM uses SRAM bank 0:
+ *     SRAM_A14 = CPU A14
+ *     SRAM_A15 = CPU A15
+ *     SRAM_A16-A18 = 0
+ * - In the bank window, SRAM_A14-A18 are RAMB0-RAMB4.
+ * - CPU-local decode supplies RAM_SEL_N and ROM_SEL_N for CPU-visible memory
+ *   cycles. CPU-local decode should also provide MEMCTL_CS_N for the
+ *   memory-control register write. MEMCTL_CS_N must idle high.
+ * - ROM_DISABLED is set-only until reset. Software sets it by writing D0=1 to
+ *   the memory-control register.
+ * - Revision 08 diagnostic note: after ROM_DISABLED has already been set, D0
+ *   also controls BANK_EN. Writing D0=0 enables the window, and writing D0=1
+ *   disables it. This uses the known-good ROM disable data bit to test the
+ *   bank/window path separately from D6.
+ * - Revision 09 swaps the A14/A15 CPLD input pin assignments for the prototype
+ *   wiring. If those inputs are reversed, the $4000-$7FFF window decodes as
+ *   $8000-$BFFF and pages out the resident Z80 system immediately.
+ *
+ * Memory-control register write:
+ *   D0    -> set ROM_DISABLED; after ROM is disabled, D0=0 enables the window
+ *            and D0=1 disables it
+ *   D1-D5 -> RAMB0-RAMB4, selecting one of thirty-two 16 KiB SRAM windows
+ *   D6    -> BANK_EN in the final control plan, but ignored by rev08 diag
+ */
+
+PROPERTY ATMEL { preassign = keep };
+
+/* Inputs */
+Pin 37 = RESET_N;      /* adapter-safe reset input */
+Pin 43 = MEMCTL_WR_N;  /* global clock input */
+Pin 44 = MEMCTL_CS_N;
+Pin 2  = RAM_SEL_N;
+Pin 41 = ROM_SEL_N;
+Pin 4  = A14;
+Pin 5  = A15;
+Pin 6  = D0;
+Pin 8  = D1;
+Pin 9  = D2;
+Pin 11 = D3;
+Pin 39 = D4;
+Pin 14 = D5;
+Pin 16 = D6;
+
+/* Outputs */
+Pin 17 = ROM_DISABLED;
+Pin 18 = SRAM_A14;
+Pin 19 = SRAM_A15;
+Pin 20 = SRAM_A16;
+Pin 21 = SRAM_A17;
+Pin 24 = SRAM_A18;
+Pin 25 = RAM_CE_N;
+Pin 26 = ROM_CE_N;
+Pin 27 = BANK_WINDOW;
+Pin 28 = BANK_EN;
+Pin 29 = RAMB0;
+Pin 31 = RAMB1;
+Pin 33 = RAMB2;
+Pin 40 = RAMB3;
+Pin 36 = RAMB4;
+
+MEMCTL_CLK_N = MEMCTL_CS_N # MEMCTL_WR_N;
+
+ROM_DISABLED.d = ROM_DISABLED # D0;
+BANK_EN.d = ROM_DISABLED & !D0;
+
+RAMB0.d = D1;
+RAMB1.d = D2;
+RAMB2.d = D3;
+RAMB3.d = D4;
+RAMB4.d = D5;
+
+ROM_DISABLED.ck = MEMCTL_CLK_N;
+BANK_EN.ck = MEMCTL_CLK_N;
+RAMB0.ck = MEMCTL_CLK_N;
+RAMB1.ck = MEMCTL_CLK_N;
+RAMB2.ck = MEMCTL_CLK_N;
+RAMB3.ck = MEMCTL_CLK_N;
+RAMB4.ck = MEMCTL_CLK_N;
+
+ROM_DISABLED.ar = !RESET_N;
+BANK_EN.ar = !RESET_N;
+RAMB0.ar = !RESET_N;
+RAMB1.ar = !RESET_N;
+RAMB2.ar = !RESET_N;
+RAMB3.ar = !RESET_N;
+RAMB4.ar = !RESET_N;
+
+BANK_WINDOW = !RAM_SEL_N & BANK_EN & !A15 & A14;
+
+SRAM_A14 = (BANK_WINDOW & RAMB0) # (!BANK_WINDOW & A14);
+SRAM_A15 = (BANK_WINDOW & RAMB1) # (!BANK_WINDOW & A15);
+SRAM_A16 =  BANK_WINDOW & RAMB2;
+SRAM_A17 =  BANK_WINDOW & RAMB3;
+SRAM_A18 =  BANK_WINDOW & RAMB4;
+
+RAM_CE_N = RAM_SEL_N;
+ROM_CE_N = ROM_SEL_N # ROM_DISABLED;

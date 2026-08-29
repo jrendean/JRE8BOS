@@ -386,7 +386,7 @@ Linker config: `platform/6502/sys/system_image.cfg`
 - The 6502 resident system still calls the ROM-reclaim path during startup, but
   stage zero has already reclaimed ROM before entering it.
 - The default 6502 ROM-disable control write is `0x04` to `0x8003`. The 6502 GAL treats `$8000-$80FF` as a ROM-disable trigger only while ROM is still enabled; after that write, `$8000+` becomes RAM so the OS vector table at `$8000` is usable.
-- The current 6502 GAL source repurposes the old `A4` input on GAL pin 15 as `RESET_N`, and pin 19 as the `ROM_DISABLED` latch state. Pin 20 remains the `/ROM` chip-select, and pins 16-18 remain the 32-byte chip-selects for VERA, ACIA, and VIA2.
+- The current 6502 GAL source is `src/gal/JRE6502/6502Decoder.PLD`. It repurposes the old `A4` input on GAL pin 15 as `RESET_N`, and pin 19 as the `ROM_DISABLED` latch state. Pin 20 remains the `/ROM` chip-select. Pin 18 selects VIA2, pin 17 selects ACIA, and pin 16 selects VERA.
 - The standalone 6502 system currently uses VERA SD internally for FAT access and omits GPIO SD/SPI code. Raw block access is carried by `SD.COM` as a diagnostic app, not exposed through the OS ABI.
 - The stage-zero model separates the low boot loader, resident image, OS vectors,
   transient metadata, low app memory, low system stack, and high-BSS regions.
@@ -447,9 +447,11 @@ Memory definition: `platform/z80/sys/system_image_memory.asm`
 - Z80 and 6502 VERA SD writes use matching platform-specific assembly loops for
   the 512-byte data payload after the write command and start token. These are
   linked into the resident system and app-local SD write users.
-- The current Z80 GAL latches ROM-disabled state from an I/O write in the low I/O
-  range, clears that state on reset, and maps RAM over the full 64 KiB CPU address
-  space after the latch is set.
+- The current Z80 GAL source is `src/gal/JREZ80/Z80Decoder.PLD`. It latches
+  ROM-disabled state from any I/O cycle in `$00-$1F`, clears that state on reset,
+  and maps RAM over the full 64 KiB CPU address space after the latch is set.
+  Software uses an output/write to that low I/O block for clarity, but the GAL
+  does not decode the written value or require `/WR`.
 
 ### Transient App Image
 
@@ -557,10 +559,11 @@ The current file-oriented apps are:
   reports workload counts and is intended for logic-analyzer or scope timing
   until a resident tick counter exists.
 
-`BANK.COM` is currently a safe banked-RAM diagnostic scaffold. Its built-in
-`0x4000`/16 KiB bank-window values are provisional test defaults, not the final memory
-management design. Destructive operations refuse to run until a platform
-bank-select backend is enabled.
+`BANK.COM` is currently a safe banked-RAM diagnostic scaffold. A 16 KiB bank
+window is the current hardware direction, but the built-in `0x4000` window
+address remains a provisional test default until the platform bank-select backend
+and OS memory map are enabled. Destructive operations refuse to run until that
+backend exists.
 
 `TOUCH.COM` is currently a write-path probe. It creates a zero-byte 8.3 file
 in the current directory, root directory, or a nested 8.3 path,
@@ -601,6 +604,9 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
 - The BDOS call gate exposes only a small subset of OS services; richer app services are intentionally routed through `app_common.h` to the RAM OS vector table.
 - No banked memory ABI exists yet.
 - The additional SRAM beyond the CPU-visible 64 KiB is not yet managed by the OS.
+- The active JRE6502/JREZ80 GALs are CPU-local decode GALs, not complete
+  bank-register hardware. Current banking notes are in
+  `docs/wiring/CURRENT_GAL_DECODE.md`.
 - Both current platforms use a tiny `STAGE0.BIN` plus resident `SYSTEM.BIN`
   model.
 - Console routing is only partially abstracted. Output can be routed to serial,

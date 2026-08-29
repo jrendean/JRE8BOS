@@ -88,7 +88,8 @@ Example slots:
 
 This can free A11, A10, A9, and A8 from the GAL, but it costs mirrored I/O holes
 inside the top 4 KiB. It also does not create extra output pins by itself. The
-candidate source is `src/gal/JRE6502/DEC-1-hiomirror.PLD`.
+candidate source was a sketch only; the current active 6502 PLD source is
+`src/gal/JRE6502/6502Decoder.PLD`.
 
 This map is less attractive for reclaiming every byte of high RAM, but more
 interesting for reducing decode complexity and input-pin pressure.
@@ -144,6 +145,6 @@ When this becomes active, the build should fail with actionable errors if:
 
 ## Candidate GAL
 
-The candidate GAL source is `src/gal/JRE6502/DEC-1-lowio.PLD`. It preserves the
-same physical pin usage as the current `DEC-1.PLD`, but changes the decode map
+The old candidate GAL sketch preserved the same physical pin usage as the current
+`6502Decoder.PLD`, but changed the decode map
 from high I/O at `$FE00-$FEFF` to low I/O at `$0200-$02FF`.

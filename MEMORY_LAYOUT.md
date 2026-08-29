@@ -26,6 +26,8 @@ Hardware decode before ROM reclaim:
 - `$FE00-$FEFF`: I/O page, no RAM or ROM selected
 - `$FF00-$FFFF`: ROM, including CPU vectors
 
+The active 6502 GAL source is `src/gal/JRE6502/6502Decoder.PLD`.
+
 ROM linker/runtime layout:
 
 | Start | End | Use |
@@ -213,6 +215,10 @@ Hardware decode before ROM reclaim:
 - `$0000-$7FFF`: ROM
 - `$8000-$FFFF`: RAM
 
+The active Z80 GAL source is `src/gal/JREZ80/Z80Decoder.PLD`. It reclaims ROM
+when the CPU performs any I/O cycle in `$00-$1F`; the software uses an output
+write for clarity, but the GAL equation is not data-value-dependent.
+
 ROM linker/runtime layout:
 
 | Start | End | Use |
@@ -398,5 +404,7 @@ Z80 apps are fixed-address `.COM` images:
 - Stage-zero handoff code should stay platform-neutral; platform differences
   should live in linker maps, startup files, and memory-control hooks.
 - Future banked RAM work should update this document before changing linker maps
-  or GAL decode. Current `$2D00` app placement is a convenient flat-memory
-  choice, not a final bank-select hardware decision.
+  or GAL decode. `docs/wiring/CURRENT_GAL_DECODE.md` records the active
+  JRE6502/JREZ80 GAL sources and the current banking fit. Current `$2D00` app
+  placement is a convenient flat-memory choice, not a final bank-select hardware
+  decision.

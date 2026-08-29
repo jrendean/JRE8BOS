@@ -19,6 +19,7 @@ CL65_OPT_FLAGS ?= -Os
 Z88DK_OPT_FLAGS ?= -SO3 --opt-code-size
 Z80_JOBS ?= $(if $(NUMBER_OF_PROCESSORS),$(NUMBER_OF_PROCESSORS),8)
 DEBUGOUTPUT ?= 0
+INPUT_ADAPTER ?= 0
 Z80_VERA_SD_FAST_READ_SRC = src/platform/z80/common/vera_sd_read_z80.asm
 Z80_VERA_SD_FAST_WRITE_SRC = src/platform/z80/common/vera_sd_write_z80.asm
 MOS6502_VERA_SD_FAST_READ_SRC = src/platform/6502/common/vera_sd_read_6502.s
@@ -52,6 +53,11 @@ TRANSIENT_LOAD_ORG_Z80 ?= 11520
 DEBUG_DEFS =
 ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
+endif
+
+INPUT_ADAPTER_DEFS =
+ifeq ($(INPUT_ADAPTER),1)
+INPUT_ADAPTER_DEFS = -DJRE8BOS_ENABLE_INPUT_ADAPTER
 endif
 
 APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM BENCH INPUT
@@ -99,7 +105,7 @@ APP_SRCS_LCD = src/apps/lcd.c src/apps/app_platform_lcd.c src/drivers/driver_hd4
 APP_SRCS_VERA = src/apps/vera.c src/apps/app_status.c src/apps/app_platform_block.c
 APP_SRCS_DEBUG = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c src/apps/app_run_program.c
 APP_SRCS_SD = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
-APP_SRCS_BANK = src/apps/bank.c src/apps/app_dump.c
+APP_SRCS_BANK = src/apps/bank.c
 APP_SRCS_TYPE = src/apps/type.c src/apps/app_status.c
 APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
 APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c $(APP_FAT_INFO_SRCS) $(APP_FAT_LABEL_SRCS)
@@ -245,6 +251,7 @@ system_6502: directories
 		$(CL65_OPT_FLAGS) \
 		-D _6502 \
 		$(DEBUG_DEFS) \
+		$(INPUT_ADAPTER_DEFS) \
 		-D JRE8BOS_SYSTEM \
 		-D MEMORY_FULL_RAM_CONTROL_ADDR=$(MEMORY_FULL_RAM_CONTROL_ADDR_6502) \
 		-D MEMORY_HIGH_BSS_ADDR=$(MEMORY_HIGH_BSS_ADDR_SYS_6502) \
@@ -343,6 +350,7 @@ system_z80: directories
 		$(Z88DK_OPT_FLAGS) \
 		-D_Z80 \
 		$(DEBUG_DEFS) \
+		$(INPUT_ADAPTER_DEFS) \
 		-DJRE8BOS_SYSTEM \
 		-Isrc/include \
 		src/platform/z80/sys/system_image_memory.asm \

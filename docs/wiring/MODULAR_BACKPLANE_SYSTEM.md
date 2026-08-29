@@ -61,12 +61,15 @@ The current self-contained boards are useful references for first-card
 compatibility.
 
 6502 board:
-- GAL source: `src/gal/6502/DEC-1.PLD`
+- Current prototype GAL source: `src/gal/JRE6502/6502Decoder.PLD`
 - Schematic folder: `hardware/JRE6502`
-- Current decode uses 32 KiB RAM low and ROM high.
-- Current I/O is four 16-byte chip-select windows at `$8000`, `$8010`,
-  `$8020`, and `$8030`.
-- ROM occupies `$8100` through `$FFFF`.
+- Current reset decode uses 32 KiB RAM low, ROM at `$8000-$FDFF` and
+  `$FF00-$FFFF`, and an I/O page at `$FE00-$FEFF`.
+- A write to `$8000-$80FF` while ROM is enabled latches ROM disabled. After
+  reclaim, RAM occupies `$0000-$FDFF` and `$FF00-$FFFF`, while `$FE00-$FEFF`
+  remains the I/O page.
+- Current I/O chip-selects are 32-byte windows: VIA2 at `$FE20-$FE3F`, ACIA at
+  `$FE40-$FE5F`, and VERA at `$FE60-$FE7F`.
 - `OE` and `WE` are qualified with `PHI2`, which should remain a CPU-card
   responsibility in the modular system.
 - The board has ACIA and VIA-based peripheral wiring. The modular system should
@@ -74,11 +77,15 @@ compatibility.
   in firmware.
 
 Z80 board:
-- GAL source: `src/gal/z80/Z80Decoder.PLD`
+- Current prototype GAL source: `src/gal/JREZ80/Z80Decoder.PLD`
 - Schematic folder: `hardware/JREZ80`
 - Current decode uses ROM below `0x8000` and RAM at `0x8000` and above.
 - I/O is decoded in 32-byte blocks using `A5`, `A6`, and `A7`.
-- Current decoded I/O slots include `0x60` for an 8255 and `0x80` for a 16550.
+- I/O block `0x00-0x1F` is the ROM-disable control block and does not assert a
+  device select.
+- Current decoded I/O slots are `0x20-0x3F` for the 16550 UART,
+  `0x40-0x5F` for the 8255/LCD/adapter GPIO block, and `0x60-0x7F` for VERA.
+  Blocks `0x80-0xDF` are spare decoded outputs on the active GAL.
 - The schematics show an 8-bit data bus, Z80 `MREQ`, `IORQ`, `RD`, `WR`,
   reset/clock wiring, two 8255-style parallel I/O devices, and the 16550 UART.
 
@@ -471,47 +478,44 @@ SRAM SA14-SA18 <- RAM_BANK_LOW[0..4]
 The CPU card still decides which CPU address range is the banked window. The
 memory card decides which physical SRAM page appears in that selected range.
 
-### GAL22V10 Bank and Overlay Logic
-Use two GAL22V10s from the first memory-card revision. That avoids designing a
-temporary one-GAL board that has to be replaced as soon as bank switching or
-16-bit memory is tested.
+### Memory CPLD Bank and Overlay Logic
+Use one ATF1504AS-class CPLD for the first memory-card revision when possible.
+That keeps bank/control registers and 16 KiB bank-window address selection in one
+programmable part instead of splitting the job across two GAL22V10s.
 
 Recommended split:
-- `MEMBANK`: registered bank and control state.
-- `MEMDEC`: memory decode, ROM/RAM overlay, byte-lane enables, and strobes.
+- `MEMCTL16`: registered bank/control state, 16 KiB bank-window address
+  selection, ROM/RAM overlay, byte-lane enables, and strobes.
 
-`MEMBANK` should handle:
+`MEMCTL16` should handle:
 - RAM bank register bits.
 - ROM bank register bits, if banked ROM is populated.
 - Banked-window enable.
 - ROM-out/RAM-in full-RAM enable.
 - Reset defaults for bank and overlay state.
 - Control-register writes selected by `IOSEL0_N`.
-
-`MEMDEC` should handle:
 - RAM chip select for the low-byte SRAM.
 - Optional RAM chip select for the high-byte SRAM.
 - ROM/flash chip select.
 - Low/high byte enable qualification.
 - Boot ROM overlay decode.
 - Full-RAM mode that disables ROM and maps RAM into the former ROM region.
+- Fixed-RAM versus 16 KiB bank-window SRAM high-address selection.
 - Optional `READY_N` assertion for slow ROM, if needed.
 
-This two-GAL baseline can support:
+This CPLD baseline can support:
 - One low-byte 512 KiB SRAM for initial 8-bit parity.
 - Bank switching tests against that SRAM.
 - ROM-out/RAM-in full 64 KiB RAM for 8-bit CPUs.
 - A second high-byte SRAM for 8086/68000-style 16-bit memory.
 
-One practical limitation: a pair of GAL22V10s is enough for decode and bank
-state, but not enough to implement an arbitrary wide dynamic address crossbar.
-For early cards, use a mode strap or small routing option to choose whether the
-SRAM high address pins come from the backplane address lines for linear 8088,
-8086, and 68000 operation, or from the `MEMBANK` bank outputs for 8-bit banked
-operation. If simultaneous fixed-plus-banked windows become mandatory, revise
-the card with an additional GAL or dedicated muxing.
+One practical limitation: ATF1504AS package size matters. A small package may be
+comfortable for the current 8-bit 16 KiB fixed-plus-banked SRAM window but tight
+for 16-bit memory, banked ROM, debug outputs, and every future CPU mode. If
+linear 8088, 8086, or 68000 operation needs to coexist with richer banked 8-bit
+maps on the same card, use a larger package or a larger CPLD.
 
-Example signal grouping for `MEMDEC`:
+Example signal grouping for `MEMCTL16`:
 ```text
 Inputs:
   BP_A13-BP_A15 or BP_A14-BP_A15, depending on window size
@@ -684,9 +688,8 @@ The first 68000 card can run in a conservative mode:
 
 ### Suggested Memory Card Implementation
 A practical first universal memory card can be built around:
-- Two GAL22V10s from the start:
-  - `MEMBANK` for bank/control registers.
-  - `MEMDEC` for memory decode and strobes.
+- One ATF1504AS-class CPLD for memory control, 16 KiB window mapping, and
+  strobes.
 - One low-byte 512 KiB x 8 SRAM footprint, populated first.
 - One high-byte 512 KiB x 8 SRAM footprint, unpopulated until 16-bit testing.
 - One ROM/flash footprint on the low byte lane.
@@ -694,11 +697,11 @@ A practical first universal memory card can be built around:
 - One 74HCT245 low-byte data transceiver.
 - One 74HCT245 high-byte data transceiver, installed with the high-byte SRAM.
 - DIP switches for boot map and initial mode.
-- Bank/control bits implemented in the `MEMBANK` GAL22V10.
+- Bank/control bits implemented in the memory CPLD.
 
 Text schematic:
 ```text
-BP_A0-A23        -> MEMDEC GAL22V10 decode and SRAM address selection
+BP_A0-A23        -> memory CPLD decode and SRAM address selection
 BP_D0-D7         <-> low data transceiver <-> low SRAM/ROM data
 BP_D8-D15        <-> high data transceiver <-> high SRAM/ROM data, optional
 BP_MEMREQ_N      -> memory decode enable
@@ -708,18 +711,19 @@ BP_BE0_N         -> low SRAM/transceiver enable
 BP_BE1_N         -> high SRAM/transceiver enable
 BP_IOSEL0_N      -> memory-card control-register select
 BP_A0-A3         -> memory-card control-register subdecode
-MEMBANK outputs  -> SRAM high address selection / MEMDEC control inputs
+memory CPLD      -> SRAM high address selection and chip controls
 DIP switches     -> mode, boot map, ROM overlay default
 RESET_N          -> overlay/bank register reset defaults
 READY_N          <- optional wait-state request, usually unasserted for SRAM
 ```
 
 Draft PLDs:
-- `src/gal/memory/MEMBANK_22V10.PLD`
-- `src/gal/memory/MEMDEC_22V10.PLD`
+- `src/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`
 
-These are starting equations and pin maps. Verify registered-output syntax and
-pin fit with the actual GAL assembler/programmer flow before burning parts.
+These are starting equations and pin maps. `MemoryCard.PLD` is the WinCUPL
+project source for the preferred ATF1504AS PLCC44 direction. Verify
+registered-output syntax and pin fit with the actual fitter/programmer flow
+before burning parts.
 
 KiCad schematic source:
 - `hardware/modular/memory-card/memory-card.kicad_pro`
@@ -1119,8 +1123,8 @@ A CPLD may be more comfortable for:
   required 6551 ACIA card.
 - The shared bus timing model is asynchronous. Cards that do not need wait
   states may ignore `READY_N` and leave it unasserted.
-- The memory card uses two GAL22V10s from the start: `MEMBANK` for bank/control
-  registers and `MEMDEC` for memory decode/strobes.
+- The memory card should use one ATF1504AS-class CPLD from the start for
+  bank/control registers, 16 KiB window mapping, and memory decode/strobes.
 
 ## Timing Notes
 ### Initial 16550 Timing Across CPU Cards

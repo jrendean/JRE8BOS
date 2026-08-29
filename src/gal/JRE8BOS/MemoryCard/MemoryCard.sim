@@ -35,7 +35,7 @@ PIN  24 =  SRAM_A18
 
 %EQUATION
 BANK_EN.d  =>
-    !D0 & ROM_DISABLED
+    D6
 
 BANK_EN.ar  =>
     !RESET_N

@@ -14,6 +14,7 @@ BEGIN
     "SRAM_A15"                                : OUTPUT_PIN = 19 ;
     "SRAM_A14"                                : OUTPUT_PIN = 18 ;
     "ROM_DISABLED"                            : OUTPUT_PIN = 17 ;
+    "D6"                                      : INPUT_PIN = 16 ;
     "D5"                                      : INPUT_PIN = 14 ;
     "TMS"                                     : INPUT_PIN = 13 ;
     "SRAM_A18"                                : OUTPUT_PIN = 24 ;

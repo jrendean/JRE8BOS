@@ -11,6 +11,7 @@ SRAM_A16					: 20
 SRAM_A15					: 19
 SRAM_A14					: 18
 ROM_DISABLED					: 17
+D6					: 16
 D5					: 14
 TMS					: 13
 SRAM_A18					: 24

@@ -64,7 +64,7 @@ static unsigned char parse_offset(const char* s, unsigned int* offset) {
 }
 
 static unsigned char control_value(unsigned char bank) {
-    return (unsigned char)(0x40 | (unsigned char)(bank << 1));
+    return (unsigned char)(0x41 | (unsigned char)(bank << 1));
 }
 
 static unsigned char pattern(unsigned char bank) {
@@ -290,7 +290,7 @@ static void info(void) {
     app_put_hex8(BANK_TOTAL_BANKS);
     app_putc('\n');
     app_puts("backend: z80 cpld diag\n");
-    app_puts("control: OUT ($00), D0=ROM/flat D1-D5=bank D6=diag\n");
+    app_puts("control: OUT ($00), D0=ROM D1-D5=bank D6=window\n");
     app_puts("note: app must stay below $4000 while window active\n");
     app_puts("diag: read-only; default banks $04-$1F\n");
     app_puts("verify: multi-offset write/read/restore\n");

@@ -155,7 +155,7 @@ The preferred memory CPLD source is
 
 The PLCC44-to-DIP40 adapter currently being used skips PLCC pins 1, 12, 23, and
 34, mapping DIP pins 1-40 to the remaining PLCC pins 2-44 in order. Check
-`ATF1504AS_PROGRAMMING.md` before wiring. `MemoryCard.PLD` revision 09 avoids
+`ATF1504AS_PROGRAMMING.md` before wiring. `MemoryCard.PLD` revision 10 avoids
 logic signals on skipped adapter pins. PLCC pin 23 is still a skipped VCC pin on
 the adapter, so use this only as a prototype convenience; a real PLCC44 socket
 PCB should connect all CPLD power and ground pins.
@@ -164,17 +164,12 @@ The current CPLD draft maps the banked window at CPU `$4000-$7FFF`:
 
 - `BANK_WINDOW = !RAM_SEL_N & BANK_EN & !A15 & A14`
 
-Revision 08 is a diagnostic build. D0 still sets `ROM_DISABLED`, and after
-`ROM_DISABLED` is set, D0 also controls `BANK_EN`: writes with D0=0 enable the
-window, and writes with D0=1 disable it. This deliberately uses the known-good
-ROM-disable data bit to separate a D6 wiring problem from a RAM window/mux
-problem.
-
-Revision 09 keeps the rev08 diagnostic control behavior and swaps the CPLD
-A14/A15 input assignments for the prototype wiring. In rev09, PLCC4/DIP3 is CPU
-A14 and PLCC5/DIP4 is CPU A15. If the CPLD sees those inputs reversed, the
-intended `$4000-$7FFF` bank window becomes `$8000-$BFFF` and can page out the
-resident Z80 system immediately.
+Revision 10 is the PCB-1 banking build. D0 sets `ROM_DISABLED`, D1-D5 select
+the 16 KiB SRAM bank, and D6 explicitly enables the bank window. Revision 10
+keeps the verified A14/A15 mapping from revision 09: PLCC4/DIP3 is CPU A14 and
+PLCC5/DIP4 is CPU A15. If the CPLD sees those inputs reversed, the intended
+`$4000-$7FFF` bank window becomes `$8000-$BFFF` and can page out the resident
+Z80 system immediately.
 
 That expression deliberately requires the CPU-local decode to say the window is
 RAM. On Z80 this means the window does not become banked while reset ROM is still
@@ -183,7 +178,7 @@ RAM.
 
 ### Prototype Adapter Wiring
 
-These are the adapter DIP pins for `MemoryCard.PLD` revision 09. Use this table
+These are the adapter DIP pins for `MemoryCard.PLD` revision 10. Use this table
 for temporary wiring through the PLCC44-to-DIP40 adapter, not as the final PCB
 pinout.
 
@@ -202,15 +197,15 @@ RAM_SEL_N        1      CPU GAL RAM select output
 ROM_SEL_N       37      CPU GAL ROM select output
 MEMCTL_WR_N     39      CPU write strobe for memory-control writes
 MEMCTL_CS_N     40      CPU GAL memory-control register select
-A14              3      CPU A14, rev09 prototype mapping
-A15              4      CPU A15, rev09 prototype mapping
-D0               5      CPU D0, set ROM_DISABLED; rev08 window control
+A14              3      CPU A14, verified mapping
+A15              4      CPU A15, verified mapping
+D0               5      CPU D0, set ROM_DISABLED
 D1               7      CPU D1, RAM bank bit 0
 D2               8      CPU D2, RAM bank bit 1
 D3              10      CPU D3, RAM bank bit 2
 D4              35      CPU D4, RAM bank bit 3
 D5              12      CPU D5, RAM bank bit 4
-D6              14      CPU D6, final-plan BANK_EN; ignored by rev08 diag
+D6              14      CPU D6, BANK_EN
 ROM_DISABLED    15      Back to CPU GAL external ROM-disabled input
 SRAM_A14        16      SRAM A14
 SRAM_A15        17      SRAM A15
@@ -219,13 +214,13 @@ SRAM_A17        19      SRAM A17
 SRAM_A18        21      SRAM A18
 RAM_CE_N        22      SRAM /CE
 ROM_CE_N        23      ROM /CE
-BANK_WINDOW     24      Optional probe/debug output
-BANK_EN         25      Optional probe/debug output
-RAMB0           26      Optional probe/debug output
-RAMB1           28      Optional probe/debug output
-RAMB2           30      Optional probe/debug output
-RAMB3           36      Optional probe/debug output
-RAMB4           32      Optional probe/debug output
+BANK_WINDOW     24      Optional debug output; may be left NC on PCB 1
+BANK_EN         25      Optional debug output; may be left NC on PCB 1
+RAMB0           26      Optional debug output; may be left NC on PCB 1
+RAMB1           28      Optional debug output; may be left NC on PCB 1
+RAMB2           30      Optional debug output; may be left NC on PCB 1
+RAMB3           36      Optional debug output; may be left NC on PCB 1
+RAMB4           32      Optional debug output; may be left NC on PCB 1
 ```
 
 JTAG pins through the adapter:
@@ -290,8 +285,8 @@ CPLD DIP  CPLD signal    Z80-side connection
 39        MEMCTL_WR_N    Z80 /WR
 40        MEMCTL_CS_N    Z80 GAL pin 20, /IO1 memory-control select
 33        RESET_N        Z80 RESET_N
- 3        A14            Z80 A14, rev09 prototype mapping
- 4        A15            Z80 A15, rev09 prototype mapping
+ 3        A14            Z80 A14, verified mapping
+ 4        A15            Z80 A15, verified mapping
  5        D0             Z80 D0
  7        D1             Z80 D1
  8        D2             Z80 D2
@@ -338,11 +333,12 @@ CPLD DIP  CPLD signal
 ```
 
 The integrated Z80 path uses `Z80Decoder.PLD` revision 05 and `MemoryCard.PLD`
-revision 09. With that pair, writes to port `$00-$1F` assert the
+revision 10. With that pair, writes to port `$00-$1F` assert the
 memory-control select on GAL pin 20. Writing `0x01` to port `0` sets the CPLD's
-`ROM_DISABLED` output, which feeds Z80 GAL pin 9 and reclaims ROM. After ROM has
-been reclaimed, writing a bank-control byte with D0=0 enables the 16 KiB bank
-window, while writing D0=1 disables it. Bits 1-5 select the 16 KiB RAM bank.
+`ROM_DISABLED` output, which feeds Z80 GAL pin 9 and reclaims ROM. Writing a
+bank-control byte with D0=1, D1-D5 set to the bank number, and D6=1 enables the
+16 KiB bank window. Writing D0=1 and D6=0 disables the bank window while keeping
+ROM reclaimed.
 The matching `BANK.COM` bring-up build keeps `bank diag` read-only and defaults
 to logical banks `$04-$1F`, skipping the fixed 64 KiB image banks `$00-$03`.
 It selects each requested logical bank and reads from the window without writing.
@@ -351,11 +347,11 @@ The stronger `bank verify` command writes unique signatures at multiple offsets
 across each requested bank, verifies all of them, then restores the original
 bytes. Use `bank verify $04 $1C` to test banks `$04-$1F`.
 
-`MemoryCard.PLD` revision 09 derives the CPLD register clock from both
+`MemoryCard.PLD` revision 10 derives the CPLD register clock from both
 `MEMCTL_CS_N` and `MEMCTL_WR_N`, so the memory-control registers only clock on a
 selected write. Before connecting CPLD SRAM address/chip-enable outputs, wire or
-pull the data inputs `D1-D5` to defined levels; revision 09 loads bank bits on
-the selected write along with `D0`.
+pull the data inputs `D1-D6` to defined levels; revision 10 loads bank bits and
+the window-enable bit on the selected write along with `D0`.
 
 Do not tie GAL and CPLD outputs together. If the existing Z80 PCB connects GAL
 pin 22 directly to SRAM `/CE` or GAL pin 23 directly to ROM `/CE`, then the

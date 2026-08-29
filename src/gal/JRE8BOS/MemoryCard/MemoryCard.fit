@@ -1,4 +1,4 @@
-Atmel ATF1504 Fitter Version 1918 ,running Fri Aug 28 18:25:59 2026
+Atmel ATF1504 Fitter Version 1918 ,running Fri Aug 28 20:40:50 2026
 
 
 
@@ -85,9 +85,10 @@ SRAM_A16 is placed at pin 20 (MC 19)
 SRAM_A15 is placed at pin 19 (MC 20)
 SRAM_A14 is placed at pin 18 (MC 21)
 ROM_DISABLED is placed at pin 17 (MC 24)
+D6 is placed at pin 16 (MC 25)
 D5 is placed at pin 14 (MC 30)
 TMS is placed at pin 13 (MC 32)
-Com_Ctrl_58 is placed at foldback expander node 332 (MC 32)
+Com_Ctrl_59 is placed at foldback expander node 332 (MC 32)
 SRAM_A18 is placed at pin 24 (MC 33)
 RAM_CE_N is placed at pin 25 (MC 35)
 ROM_CE_N is placed at pin 26 (MC 36)
@@ -96,7 +97,7 @@ BANK_EN is placed at pin 28 (MC 40)
 RAMB0 is placed at pin 29 (MC 41)
 RAMB1 is placed at pin 31 (MC 46)
 TCK is placed at pin 32 (MC 48)
-FB_3_Com_Ctrl_58 is placed at foldback expander node 348 (MC 48)
+FB_3_Com_Ctrl_59 is placed at foldback expander node 348 (MC 48)
 RAMB2 is placed at pin 33 (MC 49)
 RAMB4 is placed at pin 36 (MC 52)
 RESET_N is placed at pin 37 (MC 53)
@@ -104,7 +105,7 @@ TDO is placed at pin 38 (MC 56)
 D4 is placed at pin 39 (MC 57)
 RAMB3 is placed at pin 40 (MC 62)
 ROM_SEL_N is placed at pin 41 (MC 64)
-FB_4_Com_Ctrl_58 is placed at foldback expander node 364 (MC 64)
+FB_4_Com_Ctrl_59 is placed at foldback expander node 364 (MC 64)
 
                                        M  M           
                                        E  E           
@@ -128,7 +129,7 @@ FB_4_Com_Ctrl_58 is placed at foldback expander node 364 (MC 64)
               TMS| 13                              33 |RAMB2
                D5| 14                              32 |TCK
               VCC| 15                              31 |RAMB1
-               NC| 16                              30 |GND
+               D6| 16                              30 |GND
      ROM_DISABLED| 17                              29 |RAMB0
                  |  18 19 20 21 22 23 24 25 26 27 28  |
                  +------------------------------------+
@@ -166,15 +167,15 @@ MEMCTL_CS_N,MEMCTL_WR_N,
 RAMB1,ROM_DISABLED,RAMB2,RAMB3,RAMB0,RESET_N,
 }
 Multiplexer assignment for block B
-D0			(MC10	P)   : MUX 0		Ref (A11p)
+D0			(MC12	P)   : MUX 0		Ref (A11p)
 RAMB1			(MC4	P)   : MUX 2		Ref (C46p)
 BANK_WINDOW		(MC2	P)   : MUX 3		Ref (C37p)
 MEMCTL_CS_N		(MC7	FB)  : MUX 13		Ref (OE1)
 ROM_DISABLED		(MC1	P)   : MUX 15		Ref (B24p)
 RAMB2			(MC5	P)   : MUX 17		Ref (D49p)
 RAMB3			(MC6	P)   : MUX 26		Ref (D62p)
-A14			(MC11	P)   : MUX 30		Ref (A16p)
-A15			(MC12	P)   : MUX 32		Ref (A14p)
+A14			(MC10	P)   : MUX 30		Ref (A16p)
+A15			(MC11	P)   : MUX 32		Ref (A14p)
 MEMCTL_WR_N		(MC8	FB)  : MUX 33		Ref (GCLK)
 RAMB0			(MC3	P)   : MUX 34		Ref (C41p)
 RESET_N			(MC9	P)   : MUX 37		Ref (D53p)
@@ -183,12 +184,11 @@ FanIn assignment for block C [14]
 {
 A15,A14,
 BANK_WINDOW,BANK_EN,
-D0,D2,D1,
+D2,D1,D6,
 MEMCTL_CS_N,MEMCTL_WR_N,
 RAMB4,RAM_SEL_N,ROM_DISABLED,ROM_SEL_N,RESET_N,
 }
 Multiplexer assignment for block C
-D0			(MC8	P)   : MUX 0		Ref (A11p)
 RAMB4			(MC4	P)   : MUX 1		Ref (D52p)
 BANK_WINDOW		(MC2	P)   : MUX 3		Ref (C37p)
 RAM_SEL_N		(MC13	FB)  : MUX 12		Ref (OE2)
@@ -196,11 +196,12 @@ ROM_DISABLED		(MC1	P)   : MUX 13		Ref (B24p)
 BANK_EN			(MC3	P)   : MUX 15		Ref (C40p)
 D2			(MC12	P)   : MUX 17		Ref (A4p)
 MEMCTL_CS_N		(MC5	FB)  : MUX 19		Ref (OE1)
-ROM_SEL_N		(MC14	P)   : MUX 20		Ref (D64p)
 D1			(MC11	P)   : MUX 21		Ref (A5p)
-A15			(MC10	P)   : MUX 28		Ref (A14p)
-A14			(MC9	P)   : MUX 30		Ref (A16p)
+ROM_SEL_N		(MC14	P)   : MUX 22		Ref (D64p)
+A15			(MC9	P)   : MUX 28		Ref (A14p)
+A14			(MC8	P)   : MUX 30		Ref (A16p)
 MEMCTL_WR_N		(MC6	FB)  : MUX 33		Ref (GCLK)
+D6			(MC10	P)   : MUX 34		Ref (B25p)
 RESET_N			(MC7	P)   : MUX 37		Ref (D53p)
 
 FanIn assignment for block D [6]
@@ -221,7 +222,7 @@ Creating JEDEC file C:\git\jrendean\JRE8BOS\src\gal\JRE8BOS\MemoryCard\MemoryCar
 
 PLCC44 programmed logic:
 -----------------------------------
-BANK_EN.D = (!D0 & ROM_DISABLED.Q);
+BANK_EN.D = D6;
 
 BANK_WINDOW = (A14 & !A15 & BANK_EN.Q & !RAM_SEL_N);
 
@@ -253,33 +254,33 @@ SRAM_A17 = (BANK_WINDOW & RAMB3.Q);
 
 SRAM_A18 = (BANK_WINDOW & RAMB4.Q);
 
-!Com_Ctrl_58 = (!MEMCTL_CS_N & !MEMCTL_WR_N);
+!Com_Ctrl_59 = (!MEMCTL_CS_N & !MEMCTL_WR_N);
 
-BANK_EN.C = Com_Ctrl_58;
+BANK_EN.C = Com_Ctrl_59;
 
 BANK_EN.AR = !RESET_N;
 
-RAMB0.C = Com_Ctrl_58;
+RAMB0.C = Com_Ctrl_59;
 
 RAMB0.AR = !RESET_N;
 
-RAMB1.C = Com_Ctrl_58;
+RAMB1.C = Com_Ctrl_59;
 
 RAMB1.AR = !RESET_N;
 
-RAMB2.C = Com_Ctrl_58;
+RAMB2.C = Com_Ctrl_59;
 
 RAMB2.AR = !RESET_N;
 
-RAMB3.C = Com_Ctrl_58;
+RAMB3.C = Com_Ctrl_59;
 
 RAMB3.AR = !RESET_N;
 
-RAMB4.C = Com_Ctrl_58;
+RAMB4.C = Com_Ctrl_59;
 
 RAMB4.AR = !RESET_N;
 
-ROM_DISABLED.C = Com_Ctrl_58;
+ROM_DISABLED.C = Com_Ctrl_59;
 
 ROM_DISABLED.AR = !RESET_N;
 
@@ -296,6 +297,7 @@ Pin 9  = D2; /* MC 4 */
 Pin 11 = D3; /* MC  3 */
 Pin 13 = TMS; /* MC 32 */ 
 Pin 14 = D5; /* MC 30 */ 
+Pin 16 = D6; /* MC 25 */ 
 Pin 17 = ROM_DISABLED; /* MC 24 */ 
 Pin 18 = SRAM_A14; /* MC 21 */ 
 Pin 19 = SRAM_A15; /* MC 20 */ 
@@ -318,9 +320,9 @@ Pin 40 = RAMB3; /* MC 62 */
 Pin 41 = ROM_SEL_N; /* MC 64 */ 
 Pin 43 = MEMCTL_WR_N;
 Pin 44 = MEMCTL_CS_N;
-PINNODE 332 = Com_Ctrl_58; /* MC 32 Foldback */
-PINNODE 348 = FB_3_Com_Ctrl_58; /* MC 48 Foldback */
-PINNODE 364 = FB_4_Com_Ctrl_58; /* MC 64 Foldback */
+PINNODE 332 = Com_Ctrl_59; /* MC 32 Foldback */
+PINNODE 348 = FB_3_Com_Ctrl_59; /* MC 48 Foldback */
+PINNODE 364 = FB_4_Com_Ctrl_59; /* MC 64 Foldback */
 
 ** Resource Usage **
 
@@ -372,14 +374,14 @@ MC21  18   on   SRAM_A14     C----  --              --               --         
 MC22  0         --                  --              --               --             0     f- 
 MC23  0         --                  --              --               --             0     f- 
 MC24  17   on   ROM_DISABLED Dc-r-  --              --               --             3     f- 
-MC25  16        --                  --              --               --             0     f- 
+MC25  16   --   D6           INPUT  --              --               --             0     f- 
 MC26  0         --                  --              --               --             0     f- 
 MC27  0         --                  --              --               --             0     f- 
 MC28  0         --                  --              --               --             0     f- 
 MC29  0         --                  --              --               --             0     f- 
 MC30  14   --   D5           INPUT  --              --               --             0     f- 
 MC31  0         --                  --              --               --             0     f- 
-MC32  13   --   TMS          INPUT  --              Com_Ctrl_58      --             1     f- 
+MC32  13   --   TMS          INPUT  --              Com_Ctrl_59      --             1     f- 
 MC33  24   on   SRAM_A18     C----  --              --               --             1     f- 
 MC34  0         --                  --              --               --             0     f- 
 MC35  25   on   RAM_CE_N     C----  --              --               --             1     f- 
@@ -395,7 +397,7 @@ MC44  0         --                  --              --               --         
 MC45  0         --                  --              --               --             0     f- 
 MC46  31   on   RAMB1        Dc-r-  --              --               --             3     f- 
 MC47  0         --                  --              --               --             0     f- 
-MC48  32   --   TCK          INPUT  --              FB_3_Com_Ctrl_58 --             1     f- 
+MC48  32   --   TCK          INPUT  --              FB_3_Com_Ctrl_59 --             1     f- 
 MC49  33   on   RAMB2        Dc-r-  --              --               --             3     f- 
 MC50  0         --                  --              --               --             0     f- 
 MC51  34        --                  --              --               --             0     f- 
@@ -411,7 +413,7 @@ MC60  0         --                  --              --               --         
 MC61  0         --                  --              --               --             0     f- 
 MC62  40   on   RAMB3        Dc-r-  --              --               --             3     f- 
 MC63  0         --                  --              --               --             0     f- 
-MC64  41   --   ROM_SEL_N    INPUT  --              FB_4_Com_Ctrl_58 --             1     f- 
+MC64  41   --   ROM_SEL_N    INPUT  --              FB_4_Com_Ctrl_59 --             1     f- 
 MC0   2         RAM_SEL_N    INPUT  --              --               --             0     f- 
 MC0   1         --                  --              --               --             0     f- 
 MC0   44        MEMCTL_CS_N  INPUT  --              --               --             0     f- 
@@ -419,18 +421,18 @@ MC0   43        MEMCTL_WR_N  INPUT  --              --               --         
 
 Logic Array Block			Macro Cells	I/O Pins	Foldbacks	TotalPT	FanIN		Cascades
 A: MC1	- MC16		0/16(0%)	7/16(43%)	0/16(0%)	0/80(0%)	12/40(30%)	0
-B: MC17	- MC32		5/16(31%)	7/16(43%)	1/16(6%)	10/80(12%)	14/40(35%)	0
+B: MC17	- MC32		5/16(31%)	8/16(50%)	1/16(6%)	10/80(12%)	14/40(35%)	0
 C: MC33	- MC48		7/16(43%)	8/16(50%)	1/16(6%)	14/80(17%)	6/40(15%)	0
 D: MC49	- MC64		4/16(25%)	7/16(43%)	1/16(6%)	10/80(12%)	6/40(15%)	0
 
 Total dedicated input used:	3/4 	(75%)
-Total I/O pins used		29/32 	(90%)
+Total I/O pins used		30/32 	(93%)
 Total Macro cells used 		16/64 	(25%)
 Total Flip-Flop used 		7/64 	(10%)
 Total Foldback logic used 	3/64 	(4%)
 Total Nodes+FB/MCells 		19/64 	(29%)
 Total cascade used 		0
-Total input pins 			16
+Total input pins 			17
 Total output pins 		16
 Total Pts 				34
 Creating pla file C:\git\jrendean\JRE8BOS\src\gal\JRE8BOS\MemoryCard\MemoryCard.tt3 with 0 inputs 0 outputs, 0 pins 0 nodes and 0 pterms...

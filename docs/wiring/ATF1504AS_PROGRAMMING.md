@@ -137,8 +137,8 @@ Signal          PLCC pin  DIP pin  Notes
 unused               1       --      skipped by this adapter
 RAM_SEL_N           2        1
 VCC                 3        2
-A14                 4        3      rev09 prototype input mapping
-A15                 5        4      rev09 prototype input mapping
+A14                 4        3      verified prototype/final mapping
+A15                 5        4      verified prototype/final mapping
 D0                  6        5
 TDI                 7        6      JTAG
 D1                  8        7
@@ -180,27 +180,27 @@ MEMCTL_WR_N        43       39
 MEMCTL_CS_N        44       40
 ```
 
-`MemoryCard.PLD` revision 09 avoids logic signals on the skipped PLCC pins.
+`MemoryCard.PLD` revision 10 avoids logic signals on the skipped PLCC pins.
 For Z80 integration, PLCC43/DIP39 is the raw CPU `/WR` signal and PLCC44/DIP40
 is the CPU GAL memory-control select. The CPLD derives its register clock from
 those two signals, so the registers only capture on selected writes.
 
-Revision 09 is a diagnostic banking build: D0 still sets `ROM_DISABLED`, and
-after `ROM_DISABLED` is set, D0 also controls the bank window. A control write
-with D0=0 enables the window; a control write with D0=1 disables it. This uses
-the known-good ROM-disable data bit to test the window/address-mux path
-separately from D6.
-
-Revision 09 also swaps the CPLD A14/A15 input assignments for the prototype:
-PLCC4/DIP3 is CPU A14, and PLCC5/DIP4 is CPU A15. If these inputs are reversed,
-the intended `$4000-$7FFF` bank window decodes as `$8000-$BFFF`, which can page
-out the resident Z80 system immediately when the window is enabled.
+Revision 10 is the PCB-1 banking build: D0 sets `ROM_DISABLED`, D1-D5 select the
+16 KiB SRAM bank, and D6 explicitly enables the bank window. Revision 10 keeps
+the verified A14/A15 mapping from revision 09: PLCC4/DIP3 is CPU A14, and
+PLCC5/DIP4 is CPU A15. If these inputs are reversed, the intended
+`$4000-$7FFF` bank window decodes as `$8000-$BFFF`, which can page out the
+resident Z80 system immediately when the window is enabled.
 
 The matching Z80 `BANK.COM` bring-up command keeps `bank diag` read-only and
 defaults to banks `$04-$1F`, skipping fixed-image banks `$00-$03`. Use it before
 any write test. `bank write` is the simple one-byte write/read/restore probe.
 `bank verify` is the stronger multi-offset write/read/restore probe; use
 `bank verify $04 $1C` to test banks `$04-$1F`.
+
+The optional debug outputs `BANK_WINDOW`, `BANK_EN`, and `RAMB0-RAMB4` may be
+left unconnected on PCB 1. They remain named in the PLD to keep the first PCB
+build easy to compare with the validated prototype.
 
 PLCC pin 23 is still a skipped VCC pin on this adapter, so for adapter-based
 prototype testing make sure the reachable VCC pins 3, 15, and 35 are powered and

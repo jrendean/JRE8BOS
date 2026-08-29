@@ -1,7 +1,7 @@
 Name            MEMCTL16;
 Partno          MEMCTL16-ATF1504AS-PLCC44;
-Revision        09;
-Date            08/27/26;
+Revision        10;
+Date            08/28/26;
 Designer        JR Endean;
 Company         ;
 Location        USA;
@@ -78,13 +78,13 @@ Device          F1504ISPPLCC44;
  * - RESET_N is not on the dedicated global clear pin in this adapter-safe
  *   prototype pinout. The register clock is derived from MEMCTL_CS_N and
  *   MEMCTL_WR_N so the control registers only clock on selected writes.
- * - BANK_EN and RAMB0-RAMB4 are assigned to pins in this first PLCC44 draft.
- *   That costs six pins, but it avoids buried-node fitter ambiguity and makes
- *   bring-up easier to probe.
+ * - BANK_WINDOW, BANK_EN, and RAMB0-RAMB4 are optional debug outputs. They may
+ *   be left unconnected on PCB 1; keeping them named makes the first PCB build
+ *   easier to compare with the validated prototype.
  *
  * Draft assumptions:
  * - CPU A0-A13 connect directly to SRAM A0-A13.
- * - The first diagnostic bank window is CPU $4000-$7FFF:
+ * - The bank window is CPU $4000-$7FFF:
  *     BANK_WINDOW = RAM cycle and BANK_EN and !A15 and A14
  * - Outside the bank window, fixed RAM uses SRAM bank 0:
  *     SRAM_A14 = CPU A14
@@ -96,19 +96,16 @@ Device          F1504ISPPLCC44;
  *   memory-control register write. MEMCTL_CS_N must idle high.
  * - ROM_DISABLED is set-only until reset. Software sets it by writing D0=1 to
  *   the memory-control register.
- * - Revision 08 diagnostic note: after ROM_DISABLED has already been set, D0
- *   also controls BANK_EN. Writing D0=0 enables the window, and writing D0=1
- *   disables it. This uses the known-good ROM disable data bit to test the
- *   bank/window path separately from D6.
  * - Revision 09 swaps the A14/A15 CPLD input pin assignments for the prototype
  *   wiring. If those inputs are reversed, the $4000-$7FFF window decodes as
  *   $8000-$BFFF and pages out the resident Z80 system immediately.
+ * - Revision 10 keeps the verified A14/A15 mapping and returns the control
+ *   register to final PCB behavior: D6 is the explicit bank-window enable.
  *
  * Memory-control register write:
- *   D0    -> set ROM_DISABLED; after ROM is disabled, D0=0 enables the window
- *            and D0=1 disables it
+ *   D0    -> set ROM_DISABLED
  *   D1-D5 -> RAMB0-RAMB4, selecting one of thirty-two 16 KiB SRAM windows
- *   D6    -> BANK_EN in the final control plan, but ignored by rev08 diag
+ *   D6    -> BANK_EN
  */
 
 PROPERTY ATMEL { preassign = keep };
@@ -149,7 +146,7 @@ Pin 36 = RAMB4;
 MEMCTL_CLK_N = MEMCTL_CS_N # MEMCTL_WR_N;
 
 ROM_DISABLED.d = ROM_DISABLED # D0;
-BANK_EN.d = ROM_DISABLED & !D0;
+BANK_EN.d = D6;
 
 RAMB0.d = D1;
 RAMB1.d = D2;

@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "app_platform_bank.h"
 
 #define BANK_WINDOW_BASE MEMORY_BANK_WINDOW_BASE
 #define BANK_WINDOW_SIZE MEMORY_BANK_WINDOW_SIZE
@@ -66,7 +67,7 @@ static unsigned char parse_offset(const char* s, unsigned int* offset) {
 }
 
 static void flat_raw(void) {
-    app_mem_bank_flat();
+    app_platform_bank_flat();
 }
 
 static unsigned char require_backend(void) {
@@ -241,7 +242,7 @@ static void read_scan(unsigned char first, unsigned char count, unsigned int off
         app_put_hex8(bank);
         app_putc(' ');
         {
-            unsigned char status = app_mem_bank_read_byte(bank, offset, &value);
+            unsigned char status = app_platform_bank_read_byte(bank, offset, &value);
 
             if (status == MEMORY_BANK_OK) {
                 app_put_hex8(value);
@@ -261,7 +262,7 @@ static unsigned char write_scan(unsigned char first, unsigned char count, unsign
     unsigned char fail_count = 0;
 
     for (bank = first; bank < last; bank++) {
-        if (app_mem_bank_read_byte(bank, offset, &bank_old_values[bank]) != MEMORY_BANK_OK) {
+        if (app_platform_bank_read_byte(bank, offset, &bank_old_values[bank]) != MEMORY_BANK_OK) {
             app_puts("ERR: read failed\n");
             flat_raw();
             return 0;
@@ -269,7 +270,7 @@ static unsigned char write_scan(unsigned char first, unsigned char count, unsign
     }
 
     for (bank = first; bank < last; bank++) {
-        if (app_mem_bank_write_byte(bank, offset, pattern(bank)) != MEMORY_BANK_OK) {
+        if (app_platform_bank_write_byte(bank, offset, pattern(bank)) != MEMORY_BANK_OK) {
             app_puts("ERR: write failed\n");
             flat_raw();
             return 0;
@@ -284,7 +285,7 @@ static unsigned char write_scan(unsigned char first, unsigned char count, unsign
         unsigned char got;
         unsigned char want = pattern(bank);
 
-        if (app_mem_bank_read_byte(bank, offset, &got) != MEMORY_BANK_OK) {
+        if (app_platform_bank_read_byte(bank, offset, &got) != MEMORY_BANK_OK) {
             app_puts("ERR: read failed\n");
             flat_raw();
             return 0;
@@ -304,7 +305,7 @@ static unsigned char write_scan(unsigned char first, unsigned char count, unsign
     }
 
     for (bank = first; bank < last; bank++) {
-        (void)app_mem_bank_write_byte(bank, offset, bank_old_values[bank]);
+        (void)app_platform_bank_write_byte(bank, offset, bank_old_values[bank]);
     }
     flat_raw();
 
@@ -327,7 +328,7 @@ static unsigned char verify_scan(unsigned char first, unsigned char count) {
 
     for (bank = first; bank < last; bank++) {
         for (offset_index = 0; offset_index < BANK_VERIFY_OFFSETS; offset_index++) {
-            if (app_mem_bank_read_byte(bank,
+            if (app_platform_bank_read_byte(bank,
                                        verify_offset(offset_index),
                                        &bank_old_values[(bank * BANK_VERIFY_OFFSETS) + offset_index])
                     != MEMORY_BANK_OK) {
@@ -340,7 +341,7 @@ static unsigned char verify_scan(unsigned char first, unsigned char count) {
 
     for (bank = first; bank < last; bank++) {
         for (offset_index = 0; offset_index < BANK_VERIFY_OFFSETS; offset_index++) {
-            if (app_mem_bank_write_byte(bank,
+            if (app_platform_bank_write_byte(bank,
                                         verify_offset(offset_index),
                                         verify_pattern(bank, offset_index))
                     != MEMORY_BANK_OK) {
@@ -362,7 +363,7 @@ static unsigned char verify_scan(unsigned char first, unsigned char count) {
             unsigned char got;
             unsigned char want = verify_pattern(bank, offset_index);
 
-            if (app_mem_bank_read_byte(bank, verify_offset(offset_index), &got) != MEMORY_BANK_OK) {
+                if (app_platform_bank_read_byte(bank, verify_offset(offset_index), &got) != MEMORY_BANK_OK) {
                 app_puts("ERR: read failed\n");
                 flat_raw();
                 return 0;
@@ -393,7 +394,7 @@ static unsigned char verify_scan(unsigned char first, unsigned char count) {
 
     for (bank = first; bank < last; bank++) {
         for (offset_index = 0; offset_index < BANK_VERIFY_OFFSETS; offset_index++) {
-            (void)app_mem_bank_write_byte(bank,
+            (void)app_platform_bank_write_byte(bank,
                                           verify_offset(offset_index),
                                           bank_old_values[(bank * BANK_VERIFY_OFFSETS) + offset_index]);
         }
@@ -459,7 +460,7 @@ static unsigned char bank_load_file(const char* filename, unsigned char start_ba
             return 0;
         }
 
-        status = app_mem_bank_file_read(bank, offset, handle, chunk, &bytes_read);
+        status = app_platform_bank_file_read(bank, offset, handle, chunk, &bytes_read);
         if (status != FAT_OK) {
             app_file_close(handle);
             print_fat_error("BANK LOAD", filename, status);
@@ -541,7 +542,7 @@ static unsigned char bank_load_file_allocated(const char* filename) {
         if (chunk > BANK_LOAD_CHUNK_SIZE) {
             chunk = BANK_LOAD_CHUNK_SIZE;
         }
-        status = app_mem_bank_file_read(banks[bank_index], offset, handle, chunk, &bytes_read);
+        status = app_platform_bank_file_read(banks[bank_index], offset, handle, chunk, &bytes_read);
         if (status != FAT_OK) {
             app_file_close(handle);
             bank_free_loaded_banks(banks, bank_count);
@@ -601,7 +602,7 @@ static void dump_bank_line(unsigned char bank, unsigned int offset, unsigned cha
     app_put_hex16(offset);
     app_puts(":");
 
-    status = app_mem_bank_read(bank, offset, values, count, &bytes_read);
+    status = app_platform_bank_read(bank, offset, values, count, &bytes_read);
     if (status == MEMORY_BANK_OK) {
         count = (unsigned char)bytes_read;
     } else {
@@ -762,7 +763,7 @@ static void select_cmd(int argc, char* argv[]) {
     }
 
     {
-        unsigned char status = app_mem_bank_select(bank);
+        unsigned char status = app_platform_bank_select(bank);
 
         app_puts("Bank $");
         app_put_hex8(bank);

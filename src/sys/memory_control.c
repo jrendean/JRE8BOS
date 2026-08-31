@@ -1,10 +1,5 @@
 #include "memory_control.h"
 
-extern fat_status_t os_file_read(unsigned char handle,
-                                 unsigned char* buffer,
-                                 unsigned int max_bytes,
-                                 unsigned int* bytes_read);
-
 /*
  * This is the system-side policy hook for reclaiming boot ROM address space.
  * Current supported systems always run from RAM and reclaim ROM during startup.
@@ -29,6 +24,7 @@ extern fat_status_t os_file_read(unsigned char handle,
 #define MEMORY_BANK_ALLOC_BITMAP_BYTES ((MEMORY_BANK_TOTAL_BANKS + 7) / 8)
 
 static unsigned char memory_bank_alloc_bitmap[MEMORY_BANK_ALLOC_BITMAP_BYTES];
+static unsigned char memory_bank_object_bitmap[MEMORY_BANK_ALLOC_BITMAP_BYTES];
 static memory_bank_object_info_t memory_bank_objects[MEMORY_BANK_OBJECT_MAX];
 #endif
 
@@ -133,6 +129,18 @@ static void memory_bank_bitmap_clear(unsigned char bank) {
     memory_bank_alloc_bitmap[bank >> 3] &= (unsigned char)~memory_bank_bitmap_mask(bank);
 }
 
+static unsigned char memory_bank_object_owns_bank(unsigned char bank) {
+    return (unsigned char)(memory_bank_object_bitmap[bank >> 3] & memory_bank_bitmap_mask(bank));
+}
+
+static void memory_bank_object_claim_bank(unsigned char bank) {
+    memory_bank_object_bitmap[bank >> 3] |= memory_bank_bitmap_mask(bank);
+}
+
+static void memory_bank_object_release_bank(unsigned char bank) {
+    memory_bank_object_bitmap[bank >> 3] &= (unsigned char)~memory_bank_bitmap_mask(bank);
+}
+
 static void memory_bank_copy_object_name(char* dst, const char* src) {
     unsigned char i = 0;
 
@@ -158,25 +166,6 @@ static void memory_bank_object_clear(unsigned char index) {
     }
 }
 
-static unsigned char memory_bank_object_owns_bank(unsigned char bank) {
-    unsigned char object_index;
-
-    for (object_index = 0; object_index < MEMORY_BANK_OBJECT_MAX; object_index++) {
-        unsigned char bank_index;
-        memory_bank_object_info_t* object = &memory_bank_objects[object_index];
-
-        if (!object->used) {
-            continue;
-        }
-        for (bank_index = 0; bank_index < object->bank_count; bank_index++) {
-            if (object->banks[bank_index] == bank) {
-                return 1;
-            }
-        }
-    }
-
-    return 0;
-}
 #endif
 
 #if defined(_Z80) && (defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0))
@@ -257,15 +246,6 @@ void memory_bank_get_info(memory_bank_info_t* info) {
     info->app_bank_count = MEMORY_BANK_APP_BANK_COUNT;
 }
 
-unsigned char memory_bank_select(unsigned char bank) {
-#if MEMORY_BANK_HAS_BACKEND
-    return memory_bank_validate_app_bank(bank);
-#else
-    (void)bank;
-    return MEMORY_BANK_UNSUPPORTED;
-#endif
-}
-
 void memory_bank_flat(void) {
 #if MEMORY_BANK_HAS_BACKEND
     if (memory_bank_is_supported()) {
@@ -274,72 +254,12 @@ void memory_bank_flat(void) {
 #endif
 }
 
-unsigned char memory_bank_read_byte(unsigned char bank, unsigned int offset, unsigned char* value) {
-#if defined(_Z80)
-    volatile unsigned char* p;
-    unsigned char read_value;
-    unsigned char status;
-
-    if (value == 0 || !memory_bank_offset_ok(offset)) {
-        return MEMORY_BANK_BAD_RANGE;
-    }
-
-    status = memory_bank_validate_app_bank(bank);
-    if (status != MEMORY_BANK_OK) {
-        return status;
-    }
-
-    memory_bank_select_raw(bank);
-    p = (volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset);
-    read_value = *p;
-    memory_bank_flat();
-    *value = read_value;
-    return MEMORY_BANK_OK;
-#else
-    (void)bank;
-    if (value == 0 || offset >= MEMORY_BANK_WINDOW_SIZE) {
-        return MEMORY_BANK_BAD_RANGE;
-    }
-    *value = 0;
-    return MEMORY_BANK_UNSUPPORTED;
-#endif
-}
-
-unsigned char memory_bank_write_byte(unsigned char bank, unsigned int offset, unsigned char value) {
-#if defined(_Z80)
-    volatile unsigned char* p;
-    unsigned char status;
-
-    if (!memory_bank_offset_ok(offset)) {
-        return MEMORY_BANK_BAD_RANGE;
-    }
-
-    status = memory_bank_validate_app_bank(bank);
-    if (status != MEMORY_BANK_OK) {
-        return status;
-    }
-
-    memory_bank_select_raw(bank);
-    p = (volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset);
-    *p = value;
-    memory_bank_flat();
-    return MEMORY_BANK_OK;
-#else
-    (void)bank;
-    (void)value;
-    if (offset >= MEMORY_BANK_WINDOW_SIZE) {
-        return MEMORY_BANK_BAD_RANGE;
-    }
-    return MEMORY_BANK_UNSUPPORTED;
-#endif
-}
-
-unsigned char memory_bank_read(unsigned char bank,
-                               unsigned int offset,
-                               unsigned char* buffer,
-                               unsigned int length,
-                               unsigned int* bytes_read) {
-#if defined(_Z80)
+#if MEMORY_BANK_HAS_BACKEND
+static unsigned char memory_bank_read_raw(unsigned char bank,
+                                          unsigned int offset,
+                                          unsigned char* buffer,
+                                          unsigned int length,
+                                          unsigned int* bytes_read) {
     volatile unsigned char* p;
     unsigned int count = 0;
     unsigned char status;
@@ -371,63 +291,8 @@ unsigned char memory_bank_read(unsigned char bank,
     memory_bank_flat();
     *bytes_read = count;
     return MEMORY_BANK_OK;
-#else
-    (void)bank;
-    if (bytes_read != 0) {
-        *bytes_read = 0;
-    }
-    if (buffer == 0 || bytes_read == 0 || offset >= MEMORY_BANK_WINDOW_SIZE) {
-        return MEMORY_BANK_BAD_RANGE;
-    }
-    (void)length;
-    return MEMORY_BANK_UNSUPPORTED;
-#endif
 }
-
-fat_status_t memory_bank_file_read(unsigned char bank,
-                                   unsigned int offset,
-                                   unsigned char handle,
-                                   unsigned int max_bytes,
-                                   unsigned int* bytes_read) {
-#if defined(_Z80)
-    fat_status_t status;
-    unsigned char bank_status;
-
-    if (bytes_read != 0) {
-        *bytes_read = 0;
-    }
-    if (bytes_read == 0 || !memory_bank_offset_ok(offset)) {
-        return FAT_ERR_FORMAT;
-    }
-    if (max_bytes > (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset)) {
-        max_bytes = (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset);
-    }
-    bank_status = memory_bank_validate_app_bank(bank);
-    if (bank_status != MEMORY_BANK_OK) {
-        return bank_status == MEMORY_BANK_UNSUPPORTED ? FAT_ERR_MEDIA : FAT_ERR_DENIED;
-    }
-    if (max_bytes == 0) {
-        return FAT_OK;
-    }
-
-    memory_bank_select_raw(bank);
-    status = os_file_read(handle,
-                          (unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset),
-                          max_bytes,
-                          bytes_read);
-    memory_bank_flat();
-    return status;
-#else
-    (void)bank;
-    (void)offset;
-    (void)handle;
-    (void)max_bytes;
-    if (bytes_read != 0) {
-        *bytes_read = 0;
-    }
-    return FAT_ERR_MEDIA;
 #endif
-}
 
 void memory_bank_pool_reset(void) {
 #if !defined(JRE8BOS_STAGE0) && MEMORY_BANK_HAS_BACKEND
@@ -436,6 +301,7 @@ void memory_bank_pool_reset(void) {
     memory_bank_os_workspace_init();
     for (i = 0; i < MEMORY_BANK_ALLOC_BITMAP_BYTES; i++) {
         memory_bank_alloc_bitmap[i] = 0;
+        memory_bank_object_bitmap[i] = 0;
     }
     for (i = 0; i < MEMORY_BANK_OBJECT_MAX; i++) {
         memory_bank_object_clear(i);
@@ -580,6 +446,9 @@ unsigned char memory_bank_object_register(const char* name,
                 memory_bank_objects[slot].banks[i] =
                     (unsigned char)(i < bank_count ? banks[i] : 0);
             }
+            for (i = 0; i < bank_count; i++) {
+                memory_bank_object_claim_bank(banks[i]);
+            }
             *object_id = slot;
             return MEMORY_BANK_OK;
         }
@@ -627,6 +496,7 @@ unsigned char memory_bank_object_release(unsigned char object_id) {
     }
 
     for (i = 0; i < memory_bank_objects[object_id].bank_count; i++) {
+        memory_bank_object_release_bank(memory_bank_objects[object_id].banks[i]);
         memory_bank_bitmap_clear(memory_bank_objects[object_id].banks[i]);
     }
     memory_bank_object_clear(object_id);
@@ -688,11 +558,11 @@ unsigned char memory_bank_object_read(unsigned char object_id,
             chunk = (unsigned int)(length - count);
         }
 
-        status = memory_bank_read(object->banks[bank_index],
-                                  bank_offset,
-                                  &buffer[count],
-                                  chunk,
-                                  &chunk_read);
+        status = memory_bank_read_raw(object->banks[bank_index],
+                                      bank_offset,
+                                      &buffer[count],
+                                      chunk,
+                                      &chunk_read);
         if (status != MEMORY_BANK_OK) {
             *bytes_read = count;
             return status;

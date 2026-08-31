@@ -50,20 +50,7 @@ typedef struct {
 unsigned char memory_can_reclaim_boot_rom(void);
 unsigned char memory_reclaim_boot_rom(void);
 void memory_bank_get_info(memory_bank_info_t* info);
-unsigned char memory_bank_select(unsigned char bank);
 void memory_bank_flat(void);
-unsigned char memory_bank_read_byte(unsigned char bank, unsigned int offset, unsigned char* value);
-unsigned char memory_bank_write_byte(unsigned char bank, unsigned int offset, unsigned char value);
-unsigned char memory_bank_read(unsigned char bank,
-                               unsigned int offset,
-                               unsigned char* buffer,
-                               unsigned int length,
-                               unsigned int* bytes_read);
-fat_status_t memory_bank_file_read(unsigned char bank,
-                                   unsigned int offset,
-                                   unsigned char handle,
-                                   unsigned int max_bytes,
-                                   unsigned int* bytes_read);
 void memory_bank_pool_reset(void);
 unsigned char memory_bank_alloc(unsigned char* bank);
 unsigned char memory_bank_free(unsigned char bank);

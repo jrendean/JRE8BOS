@@ -503,7 +503,7 @@ static fat_status_t os_file_open_read(const char* filename, unsigned char* handl
     return FAT_OK;
 }
 
-fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
+static fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
     fat_status_t status;
     os_file_handle_t* file;
     unsigned int max_read;
@@ -737,10 +737,6 @@ void os_init(void) {
     os->mem_get_info = os_mem_get_info;
     os->mem_get_region = os_mem_get_region;
     os->mem_bank_get_info = memory_bank_get_info;
-    os->mem_bank_select = memory_bank_select;
-    os->mem_bank_flat = memory_bank_flat;
-    os->mem_bank_read_byte = memory_bank_read_byte;
-    os->mem_bank_write_byte = memory_bank_write_byte;
     os->fat_invalidate_media_cache = os_fat_invalidate_media_cache;
     os->fat_create_file_zero = os_fat_create_file_zero;
     os->fat_write_file_replace = os_fat_write_file_replace;
@@ -752,8 +748,6 @@ void os_init(void) {
     os->mem_bank_object_get = memory_bank_object_get;
     os->mem_bank_object_release = memory_bank_object_release;
     os->mem_bank_object_read = memory_bank_object_read;
-    os->mem_bank_read = memory_bank_read;
-    os->mem_bank_file_read = memory_bank_file_read;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

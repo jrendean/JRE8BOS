@@ -173,9 +173,9 @@ $0000 | zero page            |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 31442 bytes
-- loaded range: `$8100-$FBD1`
-- free space before I/O page: 558 bytes
+- `SYSTEM.BIN`: 30966 bytes
+- loaded range: `$8100-$F9F5`
+- free space before I/O page: 1034 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -353,11 +353,11 @@ $0000 | RAM                  |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 29316 bytes
-- loaded range: `$8400-$F683`
-- free space before high runtime/state reserve: 380 bytes
-- sector-rounded free space before high runtime/state reserve: 0 bytes
-- current resident tail buffered over old stage-zero memory during boot: 4608 bytes
+- `SYSTEM.BIN`: 29182 bytes
+- loaded range: `$8400-$F5FD`
+- free space before high runtime/state reserve: 514 bytes
+- sector-rounded free space before high runtime/state reserve: 512 bytes
+- current resident tail buffered over old stage-zero memory during boot: 4096 bytes
 
 The Z80 and 6502 VERA SD block paths use platform-specific assembly for the
 512-byte read/write payload loops behind the portable block driver interface.
@@ -381,10 +381,11 @@ policy/availability check. It does not leave the selected bank mapped, because a
 normal transient `.COM` can have code or read-only data in `$4000-$7FFF` and
 would corrupt its own execution path if the window stayed enabled.
 
-`BANK.COM` is allowed to have code and read-only data above `$4000` because the
-OS bank helpers restore flat mode before returning to app code. It must still
-keep BSS/static writable storage out of `$7800+`; the build validator enforces
-zero BSS for `BANK.COM`.
+`BANK.COM` links its local raw-bank helper before the command implementation, so
+the helper itself remains below `$4000`. It can enable the window, access it,
+and restore flat mode before returning to the rest of the app, whose code and
+read-only data may occupy `$4000-$7FFF`. Its BSS/static writable storage starts
+at `$7800`, above the bank window.
 
 Bank policy after the first OS integration:
 
@@ -428,10 +429,10 @@ physical bank contains each byte.
 block-read destination buffer must not overlap `$4000-$7FFF`; Z80 apps should
 use stack or low-memory buffers for banked reads, not writable BSS in the app
 BSS lane at `$7800`.
-`BANK LOAD` uses the direct bank-file-read ABI. The resident OS maps one target
-bank while VERA SD reads directly into the bank window, then restores flat mode
-before returning. This avoids both a temporary file-transfer buffer and a
-second RAM copy.
+`BANK LOAD` uses a `BANK.COM` platform helper to map one target bank while VERA
+SD reads directly into the bank window, then restores flat mode before returning.
+This avoids both a temporary file-transfer buffer and a second RAM copy without
+adding hardware-only mapping calls to the resident OS ABI.
 `TYPE.COM @<id>` is the first normal app consumer of the catalog path; it
 streams a loaded object through the same object block-read ABI.
 Destructive `BANK WRITE`, `BANK VERIFY`, and `BANK TEST` commands refuse

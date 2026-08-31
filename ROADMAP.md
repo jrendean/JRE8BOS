@@ -21,12 +21,11 @@ Status as of the current filesystem/memory checkpoint:
   `$1000-$23C8`, leaving 19511 bytes before the sector list at `$7000`. 6502
   stage-zero scratch/high-BSS is kept low at `$2500-$29FF` so the active loader
   cannot be overwritten by the resident sector load. 6502
-  resident `SYSTEM.BIN` is 30815 bytes and runs at `$8100-$F95E`, leaving 1185
-  bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4873 bytes and runs
-  at `$E700-$FA08`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EE27`, leaves 2520 bytes
-  before high state at `$F800`, and leaves 2048 bytes of sector-rounded load
-  room before high state.
+  resident `SYSTEM.BIN` is 30966 bytes and runs at `$8100-$F9F5`, leaving 1034
+  bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4893 bytes and runs
+  at `$E700-$FA1C`, with BSS at `$FC00` before the high-stage limit. Z80
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$F5FD`, leaves 514 bytes
+  before high state at `$F800`, and has 512 bytes of sector-rounded load room.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
 - The first read-only memory/process-management probe is in place: the OS exposes
@@ -194,13 +193,33 @@ memory dump formatting are local to `DEBUG.COM`, `HEXDUMP.COM`, and `BANK.COM`.
 Resident builds also gate out platform register dumps, unused VERA color/border
 wrappers, and the old `fat_read_file` compatibility wrapper. The resident system
 still carries VERA SD and core VERA text support because FAT access and console
-output depend on them. After moving write-capable FAT operations into transient
-apps, trimming unused direct FAT app vectors, making debug output opt-in, and
-moving resident 32-bit decimal formatting out to `DIR.COM`, adding resident
-create/replace/append path-based write calls, and moving verbose media reporting
-to `LABEL.COM /v`, adding the first resident ATtiny input-adapter console path,
-current 6502 `SYSTEM.BIN` is 30815 bytes and current Z80 `SYSTEM.BIN` is 27176
-bytes.
+output depend on them. After trimming unused direct FAT app vectors, making
+debug output opt-in, moving resident 32-bit decimal formatting out to `DIR.COM`,
+adding resident create/replace/append path-based write calls, moving verbose
+media reporting to `LABEL.COM /v`, and adding the first resident ATtiny
+input-adapter console path, current 6502 `SYSTEM.BIN` is 30966 bytes and current
+Z80 `SYSTEM.BIN` is 29182 bytes.
+
+#### Current Feature Measurements
+
+The `BANK.COM` raw mapping/direct-load split saved 275 bytes in the Z80 resident
+image and restored a full 512-byte sector-rounded load margin. The allocator's
+object-ownership lookup now uses a bitmap rather than scanning the catalog.
+
+The next substantial optional resident reduction is the FAT file-write suite.
+The Z80 link map places its VERA SD write, block write, FAT write-common,
+file-replace, and zero-length-create code across roughly 5 KiB of resident code.
+The number is an approximate span, not an exact independently removable total:
+the routines share FAT read/path helpers with the core filesystem.
+
+Those services currently support `ECHO.COM` and `TOUCH.COM` through compact OS
+vectors. Moving them into those apps would make the resident image materially
+smaller but would make the apps larger and duplicate a portion of the existing
+write stack already linked by copy/move and filesystem-maintenance commands.
+Keep the suite resident for now; it is the only feature group large enough to
+justify a deliberate compatibility and size tradeoff. VERA text, SD reads, FAT
+read/path traversal, app loading, console/input, and banking allocation/object
+access remain resident-core functionality.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -324,11 +343,11 @@ out of the OS, moving path helpers and create/replace/append into the resident
 ABI, moving verbose media reporting to `LABEL.COM /v`, and adding Z80/6502
 assembly payload loops for VERA SD reads/writes:
 
-- 6502 `SYSTEM.BIN`: 30815 bytes, `$8100-$F95E`, 1185 bytes free before `$FE00`
+- 6502 `SYSTEM.BIN`: 30966 bytes, `$8100-$F9F5`, 1034 bytes free before `$FE00`
 - 6502 `STAGE0.BIN`: 5065 bytes, `$1000-$23C8`
-- Z80 `SYSTEM.BIN`: 27176 bytes, `$8400-$EE27`, 2048 bytes of sector-rounded
-  free load room and 2520 bytes of raw free space before `$F800`
-- Z80 `STAGE0.BIN`: 4873 bytes, `$E700-$FA08`
+- Z80 `SYSTEM.BIN`: 29182 bytes, `$8400-$F5FD`, 512 bytes of sector-rounded
+  free load room and 514 bytes of raw free space before `$F800`
+- Z80 `STAGE0.BIN`: 4893 bytes, `$E700-$FA1C`
 
 ### 6. Memory Map Changes: First Implementation Step
 

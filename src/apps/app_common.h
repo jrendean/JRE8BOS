@@ -44,12 +44,6 @@
 #define app_mem_get_info os->mem_get_info
 #define app_mem_get_region os->mem_get_region
 #define app_mem_bank_get_info os->mem_bank_get_info
-#define app_mem_bank_select os->mem_bank_select
-#define app_mem_bank_flat os->mem_bank_flat
-#define app_mem_bank_read_byte os->mem_bank_read_byte
-#define app_mem_bank_write_byte os->mem_bank_write_byte
-#define app_mem_bank_read os->mem_bank_read
-#define app_mem_bank_file_read os->mem_bank_file_read
 #define app_mem_bank_alloc os->mem_bank_alloc
 #define app_mem_bank_free os->mem_bank_free
 #define app_mem_bank_is_allocated os->mem_bank_is_allocated

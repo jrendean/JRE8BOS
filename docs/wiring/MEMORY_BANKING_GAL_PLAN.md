@@ -405,13 +405,11 @@ catalog state. This is also software-only state; it does not change CPLD pinout
 or GAL equations.
 `BANK ODUMP <id> [offset] [len]` validates object-relative block reads through
 the catalog. It is a software/API test, not a new hardware requirement.
-`BANK DUMP <bank> [offset] [len]` uses the raw app-bank block-read API added in
-OS ABI `0x0023`. ABI `0x0025` adds the direct bank-file-read path used by
-`BANK LOAD`; ABI `0x0026` removes the obsolete bulk-copy write vector. The
-direct path maps a bank only while the resident file reader transfers SD data
-into the bank window, avoiding an intermediate buffer and copy. Raw block-read
-buffers must not overlap the bank window; Z80 apps should prefer stack or
-low-memory buffers rather than writable BSS at `$7800`.
+`BANK.COM` owns raw bank inspection and the direct file-to-bank path. Its
+platform helper maps a bank only while a VERA SD file read transfers data into
+the bank window, avoiding an intermediate buffer and copy. ABI `0x0027` keeps
+these hardware-only operations out of `SYSTEM.BIN`; normal apps use allocated
+catalog objects and the resident object-read API instead.
 During resident OS initialization, bank `$04` is initialized as a private
 signature location: its first four bytes are `JRE8`. The allocator bitmap and
 volatile object catalog remain resident OS state because the mapping helpers

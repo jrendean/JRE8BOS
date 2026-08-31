@@ -5,7 +5,7 @@
 #include "memory_control.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x0026
+#define OS_ABI_VERSION 0x0027
 
 #define OS_PATH_MAX 32
 #define OS_INVALID_HANDLE 0xFF
@@ -114,10 +114,6 @@ typedef struct {
     void (*mem_get_info)(os_memory_info_t* info);
     unsigned char (*mem_get_region)(unsigned char index, os_memory_region_t* region);
     void (*mem_bank_get_info)(memory_bank_info_t* info);
-    unsigned char (*mem_bank_select)(unsigned char bank);
-    void (*mem_bank_flat)(void);
-    unsigned char (*mem_bank_read_byte)(unsigned char bank, unsigned int offset, unsigned char* value);
-    unsigned char (*mem_bank_write_byte)(unsigned char bank, unsigned int offset, unsigned char value);
     void (*fat_invalidate_media_cache)(void);
     fat_status_t (*fat_create_file_zero)(const char* path);
     fat_status_t (*fat_write_file_replace)(const char* path, const unsigned char* data, unsigned int length);
@@ -137,16 +133,6 @@ typedef struct {
                                           unsigned char* buffer,
                                           unsigned int length,
                                           unsigned int* bytes_read);
-    unsigned char (*mem_bank_read)(unsigned char bank,
-                                   unsigned int offset,
-                                   unsigned char* buffer,
-                                   unsigned int length,
-                                   unsigned int* bytes_read);
-    fat_status_t (*mem_bank_file_read)(unsigned char bank,
-                                       unsigned int offset,
-                                       unsigned char handle,
-                                       unsigned int max_bytes,
-                                       unsigned int* bytes_read);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)

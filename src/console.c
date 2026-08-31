@@ -4,11 +4,9 @@
 #include "sys_input.h"
 #endif
 
-static unsigned char console_output = CONSOLE_OUTPUT_SERIAL;
-
 void console_init(void) {
     boot_console_init();
-    console_output = CONSOLE_OUTPUT_SERIAL;
+    boot_vera_init();
 }
 
 unsigned char console_probe_vera(void) {
@@ -22,41 +20,12 @@ unsigned char console_probe_vera(void) {
     return (unsigned char)(read_value == 0x12);
 }
 
-unsigned char console_autodetect_output(void) {
-    if (console_probe_vera()) {
-        return console_set_output(CONSOLE_OUTPUT_BOTH);
-    }
-
-    return 0;
-}
-
-unsigned char console_set_output(unsigned char output) {
-    if (output != CONSOLE_OUTPUT_SERIAL &&
-        output != CONSOLE_OUTPUT_VERA &&
-        output != CONSOLE_OUTPUT_BOTH) {
-        return 0;
-    }
-
-    if (output == CONSOLE_OUTPUT_VERA || output == CONSOLE_OUTPUT_BOTH) {
-        boot_vera_init();
-    }
-
-    console_output = output;
-    return 1;
-}
-
 void console_putc(char c) {
     if (c == '\n') {
-        if (console_output == CONSOLE_OUTPUT_SERIAL || console_output == CONSOLE_OUTPUT_BOTH) {
-            boot_console_putc('\r');
-        }
+        boot_console_putc('\r');
     }
-    if (console_output == CONSOLE_OUTPUT_SERIAL || console_output == CONSOLE_OUTPUT_BOTH) {
-        boot_console_putc(c);
-    }
-    if (console_output == CONSOLE_OUTPUT_VERA || console_output == CONSOLE_OUTPUT_BOTH) {
-        boot_vera_putc(c);
-    }
+    boot_console_putc(c);
+    boot_vera_putc(c);
 }
 
 void console_puts(const char* s) {

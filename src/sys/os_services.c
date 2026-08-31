@@ -3,6 +3,7 @@
 #include "commands.h"
 #include "console.h"
 #include "fat_read.h"
+#include "memory_control.h"
 #include "platform.h"
 #include "sys_util.h"
 
@@ -46,7 +47,9 @@ static const os_memory_region_t os_memory_regions[] = {
     { "reserved", 0x2000, 0x25FF, OS_MEM_REGION_RESERVED },
     { "workspace", 0x2600, 0x2BFF, OS_MEM_REGION_WORKSPACE },
     { "guard", 0x2C00, 0x2CFF, OS_MEM_REGION_RESERVED },
-    { "transient", 0x2D00, 0x7FFF, OS_MEM_REGION_TRANSIENT },
+    { "transient low", 0x2D00, 0x3FFF, OS_MEM_REGION_TRANSIENT },
+    { "bank window", 0x4000, 0x7FFF, OS_MEM_REGION_BANKED },
+    { "stack", 0x8000, 0x83FF, OS_MEM_REGION_RESERVED },
     { "system", 0x8400, 0xF7FF, OS_MEM_REGION_SYSTEM },
     { "high state", 0xF800, 0xFCFF, OS_MEM_REGION_RESERVED },
     { "os vectors", 0xFD00, 0xFDFF, OS_MEM_REGION_OS },
@@ -500,7 +503,7 @@ static fat_status_t os_file_open_read(const char* filename, unsigned char* handl
     return FAT_OK;
 }
 
-static fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
+fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
     fat_status_t status;
     os_file_handle_t* file;
     unsigned int max_read;
@@ -578,6 +581,7 @@ static void os_dir_close(void) {
 }
 
 void os_transient_cleanup(void) {
+    memory_bank_flat();
     os_file_close_all();
     os_dir_close();
 }
@@ -655,7 +659,12 @@ void os_mem_get_info(os_memory_info_t* info) {
 #endif
     info->visible_ram_kb = 64;
     info->rom_reclaimed = 1;
-    info->banked_supported = 0;
+    {
+        memory_bank_info_t bank_info;
+
+        memory_bank_get_info(&bank_info);
+        info->banked_supported = bank_info.supported;
+    }
     info->region_count = OS_MEMORY_REGION_COUNT;
 }
 
@@ -727,12 +736,27 @@ void os_init(void) {
     os->path_join = os_path_join;
     os->mem_get_info = os_mem_get_info;
     os->mem_get_region = os_mem_get_region;
+    os->mem_bank_get_info = memory_bank_get_info;
+    os->mem_bank_select = memory_bank_select;
+    os->mem_bank_flat = memory_bank_flat;
+    os->mem_bank_read_byte = memory_bank_read_byte;
+    os->mem_bank_write_byte = memory_bank_write_byte;
     os->fat_invalidate_media_cache = os_fat_invalidate_media_cache;
     os->fat_create_file_zero = os_fat_create_file_zero;
     os->fat_write_file_replace = os_fat_write_file_replace;
     os->fat_append_file = os_fat_append_file;
+    os->mem_bank_alloc = memory_bank_alloc;
+    os->mem_bank_free = memory_bank_free;
+    os->mem_bank_is_allocated = memory_bank_is_allocated;
+    os->mem_bank_object_register = memory_bank_object_register;
+    os->mem_bank_object_get = memory_bank_object_get;
+    os->mem_bank_object_release = memory_bank_object_release;
+    os->mem_bank_object_read = memory_bank_object_read;
+    os->mem_bank_read = memory_bank_read;
+    os->mem_bank_file_read = memory_bank_file_read;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';
+    memory_bank_pool_reset();
     os_transient_cleanup();
 }

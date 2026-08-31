@@ -12,14 +12,10 @@ Current hardware target:
 - latch/clock/data host interface
 
 The firmware has its own top-level make targets, but it remains a separate
-artifact similar in spirit to the GAL sources. It is not part of the normal 6502
-or Z80 OS builds.
-
-The OS images skip host-side ATTiny input polling by default so an unwired
-adapter ready line cannot look like pending input and slow down serial console
-typing. Build the OS with `INPUT_ADAPTER=1` once the ATTiny adapter is wired.
-Longer term, add a firmware ID/status handshake or a defined hardware pull-down
-so the OS can detect the adapter at runtime.
+artifact similar in spirit to the GAL sources. Normal 6502 and Z80 OS builds
+include the host-side ATtiny input path. If the adapter is absent and the host
+READY line floats/asserts, resident polling backs off after repeated idle or
+invalid messages so serial console input remains usable.
 
 Build target:
 

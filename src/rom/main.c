@@ -17,15 +17,13 @@ int main(void) {
     console_puts("\033[2J\033[HJRE8BOS (" PLATFORM_NAME ")\r\n");
 
     platform_spi_init();
-    boot_vera_init();
 
-    if (console_autodetect_output()) {
+    if (console_probe_vera()) {
         console_puts("VERA ok\n");
     } else {
         console_puts("VERA none\n");
     }
 
-    (void)console_set_output(CONSOLE_OUTPUT_SERIAL);
     (void)commands_boot_system();
     console_run();
     return 0;

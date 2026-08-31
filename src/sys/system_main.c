@@ -42,7 +42,6 @@ void system_main(void) {
     char buffer[SYS_INPUT_BUFFER];
 
     console_init();
-    (void)console_autodetect_output();
     os_init();
     sys_input_init();
     system_media_init();

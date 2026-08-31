@@ -3,12 +3,7 @@
 
 void console_init(void);
 void console_run(void);
-#define CONSOLE_OUTPUT_SERIAL 0
-#define CONSOLE_OUTPUT_VERA   1
-#define CONSOLE_OUTPUT_BOTH   2
-unsigned char console_set_output(unsigned char output);
 unsigned char console_probe_vera(void);
-unsigned char console_autodetect_output(void);
 void console_putc(char c);
 void console_puts(const char* s);
 void console_getline(char* buffer, int maxlen);

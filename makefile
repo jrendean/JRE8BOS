@@ -19,7 +19,6 @@ CL65_OPT_FLAGS ?= -Os
 Z88DK_OPT_FLAGS ?= -SO3 --opt-code-size
 Z80_JOBS ?= $(if $(NUMBER_OF_PROCESSORS),$(NUMBER_OF_PROCESSORS),8)
 DEBUGOUTPUT ?= 0
-INPUT_ADAPTER ?= 0
 Z80_VERA_SD_FAST_READ_SRC = src/platform/z80/common/vera_sd_read_z80.asm
 Z80_VERA_SD_FAST_WRITE_SRC = src/platform/z80/common/vera_sd_write_z80.asm
 MOS6502_VERA_SD_FAST_READ_SRC = src/platform/6502/common/vera_sd_read_6502.s
@@ -53,11 +52,6 @@ TRANSIENT_LOAD_ORG_Z80 ?= 11520
 DEBUG_DEFS =
 ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
-endif
-
-INPUT_ADAPTER_DEFS =
-ifeq ($(INPUT_ADAPTER),1)
-INPUT_ADAPTER_DEFS = -DJRE8BOS_ENABLE_INPUT_ADAPTER
 endif
 
 APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM BENCH INPUT
@@ -251,7 +245,6 @@ system_6502: directories
 		$(CL65_OPT_FLAGS) \
 		-D _6502 \
 		$(DEBUG_DEFS) \
-		$(INPUT_ADAPTER_DEFS) \
 		-D JRE8BOS_SYSTEM \
 		-D MEMORY_FULL_RAM_CONTROL_ADDR=$(MEMORY_FULL_RAM_CONTROL_ADDR_6502) \
 		-D MEMORY_HIGH_BSS_ADDR=$(MEMORY_HIGH_BSS_ADDR_SYS_6502) \
@@ -288,7 +281,7 @@ stage0_6502: directories
 		-D MEMORY_HIGH_BSS_SIZE=$(MEMORY_HIGH_BSS_SIZE_STAGE0_6502) \
 		-I src/include \
 		src/platform/6502/stage0/stage0_start.s \
-		src/stage0/stage0_main.c src/sys/memory_control.c \
+		src/stage0/stage0_main.c src/stage0/stage0_memory_control.c \
 		src/drivers/driver_6551.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c \
 		src/platform/6502/common/platform_6502.c \
@@ -350,7 +343,6 @@ system_z80: directories
 		$(Z88DK_OPT_FLAGS) \
 		-D_Z80 \
 		$(DEBUG_DEFS) \
-		$(INPUT_ADAPTER_DEFS) \
 		-DJRE8BOS_SYSTEM \
 		-Isrc/include \
 		src/platform/z80/sys/system_image_memory.asm \
@@ -381,7 +373,7 @@ stage0_z80: directories
 		-Isrc/include \
 		src/platform/z80/stage0/stage0_memory.asm \
 		src/platform/z80/stage0/stage0_start.asm \
-		src/stage0/stage0_main.c src/sys/memory_control.c \
+		src/stage0/stage0_main.c src/stage0/stage0_memory_control.c \
 		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c \
 		src/platform/z80/common/platform_z80.c \

@@ -342,6 +342,10 @@ The system drains adapter messages into a small resident character queue so raw
 key down/up messages do not block later character messages. Controller messages
 are ignored by the shell for now; expose them through OS vectors only after a
 game or resident input API needs them.
+Normal system builds include this resident adapter path. If the adapter is not
+connected and the host `ADAPT_READY` line floats/asserts, resident polling backs
+off after repeated idle/all-high messages so serial input still behaves normally.
+Rebooting reenables resident adapter polling.
 
 ## First Host Tests
 

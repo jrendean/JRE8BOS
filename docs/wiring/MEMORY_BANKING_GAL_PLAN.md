@@ -347,6 +347,77 @@ The stronger `bank verify` command writes unique signatures at multiple offsets
 across each requested bank, verifies all of them, then restores the original
 bytes. Use `bank verify $04 $1C` to test banks `$04-$1F`.
 
+After PCB-1 validation, the resident OS owns the bank-control register through
+the generic `memory_control` API:
+
+- `memory_bank_get_info`: reports support, window base/size, bank count, and the
+  first safe user bank.
+- `memory_bank_select`: validates that an app bank is usable. It does not leave
+  the bank window mapped for a transient app.
+- `memory_bank_flat`: disables the window while keeping ROM reclaimed.
+- `memory_bank_read_byte` and `memory_bank_write_byte`: select, access one byte
+  in the window, then restore flat mode.
+- `memory_bank_read`: select, copy a bounded block from an app bank into a
+  caller buffer outside the `$4000-$7FFF` bank window, then restore flat mode.
+- `memory_bank_file_read`: map an app bank while the resident sequential file
+  reader transfers directly into its window, then restore flat mode.
+- `memory_bank_alloc`, `memory_bank_free`, and `memory_bank_is_allocated`: track
+  an OS-owned allocation bitmap for the app bank pool.
+- `memory_bank_object_register`, `memory_bank_object_get`, and
+  `memory_bank_object_release`: track a small volatile software catalog of
+  banked objects loaded into allocated app banks.
+- `memory_bank_object_read`: copy catalog-object bytes into an app buffer with a
+  file-read-like byte count while keeping physical bank translation inside the
+  resident OS.
+
+`BANK.COM` now calls those OS vectors instead of writing the Z80 I/O port
+directly. The same app builds on 6502 and reports the backend unsupported until
+the 6502 GAL/CPLD wiring is done. The resident shell also calls
+`memory_bank_flat` after every transient app exits, so a diagnostic or future
+app cannot leave `$4000-$7FFF` mapped to a non-flat bank before the next app is
+loaded.
+`BANK SELECT <bank>` is now a safe policy check rather than a persistent map
+operation. Persistent mapped execution or data pointers will need a future
+loader/allocation design that keeps the active code, stack, and writable state
+outside the selected window.
+
+The first software policy keeps the already-validated hardware map but reserves
+some banks:
+
+```text
+Bank range  Policy
+----------  --------------------------------------------------------
+$00-$03     fixed 64 KiB image overlap; not app scratch
+$04-$07     reserved for resident OS services
+$08-$1F     app-accessible extended RAM pool
+```
+
+The app-facing OS bank vectors reject reserved banks. `BANK.COM` defaults to the
+app pool, so `bank test` and `bank verify` test `$08-$1F` unless an explicit
+range is supplied.
+`BANK POOL`, `BANK ALLOC`, and `BANK FREE <bank>` exercise resident allocation.
+This is software-only state; it does not change CPLD pinout or GAL equations and
+it does not clear bank contents. Banks owned by a loaded catalog object are
+released only through `BANK RELEASE <id>`, preventing stale object references.
+`BANK LOAD <file>` without an explicit bank now allocates banks and registers a
+volatile object id. `BANK LIST` and `BANK RELEASE <id>` inspect and release that
+catalog state. This is also software-only state; it does not change CPLD pinout
+or GAL equations.
+`BANK ODUMP <id> [offset] [len]` validates object-relative block reads through
+the catalog. It is a software/API test, not a new hardware requirement.
+`BANK DUMP <bank> [offset] [len]` uses the raw app-bank block-read API added in
+OS ABI `0x0023`. ABI `0x0025` adds the direct bank-file-read path used by
+`BANK LOAD`; ABI `0x0026` removes the obsolete bulk-copy write vector. The
+direct path maps a bank only while the resident file reader transfers SD data
+into the bank window, avoiding an intermediate buffer and copy. Raw block-read
+buffers must not overlap the bank window; Z80 apps should prefer stack or
+low-memory buffers rather than writable BSS at `$7800`.
+During resident OS initialization, bank `$04` is initialized as a private
+signature location: its first four bytes are `JRE8`. The allocator bitmap and
+volatile object catalog remain resident OS state because the mapping helpers
+needed to page that small metadata cost more Z80 system space than they save.
+This does not require CPLD or GAL pinout changes.
+
 `MemoryCard.PLD` revision 10 derives the CPLD register clock from both
 `MEMCTL_CS_N` and `MEMCTL_WR_N`, so the memory-control registers only clock on a
 selected write. Before connecting CPLD SRAM address/chip-enable outputs, wire or

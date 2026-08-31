@@ -4,6 +4,7 @@
 
 #define SYS_INPUT_CHAR_QUEUE_SIZE 32
 #define SYS_INPUT_CHAR_QUEUE_MASK (SYS_INPUT_CHAR_QUEUE_SIZE - 1)
+#define SYS_INPUT_ADAPTER_BAD_LIMIT 4
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(push, "HIGHBSS")
@@ -12,6 +13,7 @@
 static char sys_input_char_queue[SYS_INPUT_CHAR_QUEUE_SIZE];
 static unsigned char sys_input_char_head;
 static unsigned char sys_input_char_tail;
+static unsigned char sys_input_adapter_bad_count;
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(pop)
@@ -20,9 +22,8 @@ static unsigned char sys_input_char_tail;
 void sys_input_init(void) {
     sys_input_char_head = 0;
     sys_input_char_tail = 0;
-#if defined(JRE8BOS_ENABLE_INPUT_ADAPTER)
+    sys_input_adapter_bad_count = 0;
     platform_input_adapter_init();
-#endif
 }
 
 static unsigned char sys_input_queue_pop(char* c) {
@@ -48,20 +49,41 @@ static void sys_input_queue_push(char c) {
     sys_input_char_head = next;
 }
 
+static unsigned char sys_input_adapter_message_valid(const input_adapter_message_t* message) {
+    switch (message->type) {
+        case INPUT_ADAPTER_MSG_KEY_DOWN:
+        case INPUT_ADAPTER_MSG_KEY_UP:
+        case INPUT_ADAPTER_MSG_KEY_CHAR:
+        case INPUT_ADAPTER_MSG_SNES_STATE:
+        case INPUT_ADAPTER_MSG_MOUSE_MOVE:
+        case INPUT_ADAPTER_MSG_MOUSE_BTN:
+        case INPUT_ADAPTER_MSG_STATUS:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
 static void sys_input_drain_adapter(void) {
-#if defined(JRE8BOS_ENABLE_INPUT_ADAPTER)
     input_adapter_message_t message;
     unsigned char polls = 16;
 
-    while (polls != 0 && platform_input_adapter_ready()) {
+    while (sys_input_adapter_bad_count < SYS_INPUT_ADAPTER_BAD_LIMIT &&
+           polls != 0 &&
+           platform_input_adapter_ready()) {
         polls--;
         platform_input_adapter_read_message(&message);
+        if (message.type == INPUT_ADAPTER_MSG_NONE ||
+            !sys_input_adapter_message_valid(&message)) {
+            sys_input_adapter_bad_count++;
+            continue;
+        }
+        sys_input_adapter_bad_count = 0;
         if (message.type == INPUT_ADAPTER_MSG_KEY_CHAR &&
             message.device == INPUT_ADAPTER_DEV_KEYBOARD) {
             sys_input_queue_push((char)message.value_lo);
         }
     }
-#endif
 }
 
 unsigned char sys_input_getc_nonblocking(char* c) {

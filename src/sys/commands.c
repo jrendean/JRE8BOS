@@ -35,16 +35,10 @@ typedef struct {
 } command_alias_t;
 
 static void command_cd(int argc, char* argv[]);
-static void command_console(int argc, char* argv[]);
 static void command_media(int argc, char* argv[]);
 static void command_status(int argc, char* argv[]);
 
-static void command_console_usage(void) {
-    console_puts("con out s|v|b\n");
-}
-
 static const command_entry_t command_table[] = {
-    { "console", command_console },
     { "cd", command_cd },
     { "media", command_media },
     { "status", command_status },
@@ -284,36 +278,6 @@ static unsigned char try_transient_command(const char* command_line, const char*
     os_transient_cleanup();
     shell_last_status = os_transient_return_code;
     return 1;
-}
-
-static void command_console(int argc, char* argv[]) {
-    unsigned char output;
-
-    if (argc == 3 && sys_strcmp(argv[1], "out") == 0) {
-        if (argv[2][0] == 's') {
-            output = CONSOLE_OUTPUT_SERIAL;
-        } else if (argv[2][0] == 'v') {
-            output = CONSOLE_OUTPUT_VERA;
-        } else if (argv[2][0] == 'b') {
-            output = CONSOLE_OUTPUT_BOTH;
-        } else {
-            command_console_usage();
-            shell_last_status = 1;
-            return;
-        }
-
-        if (!console_set_output(output)) {
-            console_puts("CON: out\n");
-            shell_last_status = 1;
-            return;
-        }
-
-        console_puts("ok\n");
-        return;
-    }
-
-    command_console_usage();
-    shell_last_status = 1;
 }
 
 static void command_status(int argc, char* argv[]) {

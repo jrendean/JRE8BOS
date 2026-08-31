@@ -13,7 +13,7 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, `MEM.COM`, `BENCH.COM`
+  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, `MEM.COM`, `BENCH.COM`, `INPUT.COM`
 
 ## Build Roles
 
@@ -25,7 +25,7 @@ The build uses one role define per binary kind:
 - `JRE8BOS_SYSTEM`: RAM-resident system image.
 - `JRE8BOS_APP`: transient `.COM` apps.
 
-Role-specific trimming is derived from those symbols. ROM builds omit LCD and LED support. System builds omit GPIO SD/SPI and VERA asset upload because they run from reclaimed RAM, use VERA SD, and inherit VERA font setup from ROM. Both current systems are UART-input only until a uniform keyboard transport is chosen. LCD, LED, raw block diagnostics, game-controller tests, and dump-formatting helpers are app-local now instead of resident OS services.
+Role-specific trimming is derived from those symbols. ROM builds omit LCD and LED support. System builds omit GPIO SD/SPI and VERA asset upload because they run from reclaimed RAM, use VERA SD, and inherit VERA font setup from ROM. Current resident systems accept UART input and always include the shared ATtiny input-adapter path; if the adapter is absent and READY floats/asserts, resident polling backs off after repeated idle or invalid adapter messages. LCD, LED, raw block diagnostics, game-controller tests, and dump-formatting helpers are app-local now instead of resident OS services.
 
 ## Boot Model
 
@@ -62,8 +62,9 @@ If boot fails, ROM remains in a minimal diagnostic monitor. ROM commands current
 - `vtest`
 
 Current system images reclaim the boot ROM address range as RAM in stage zero on
-both supported platforms, before the resident system is entered. The extra 512 KiB
-SRAM installed on current hardware is not yet exposed through a banked-memory ABI.
+both supported platforms, before the resident system is entered. The extra
+512 KiB SRAM installed on current Z80 hardware is exposed through the initial
+banked-memory ABI; 6502 banking still awaits hardware validation.
 
 ## Boot Services ABI
 
@@ -101,7 +102,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x001C`
+- ABI version: `0x0026`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -151,13 +152,27 @@ The OS vector order is part of the ABI:
 39. `path_join`
 40. `mem_get_info`
 41. `mem_get_region`
-42. `fat_invalidate_media_cache`
-43. `fat_create_file_zero`
-44. `fat_write_file_replace`
-45. `fat_append_file`
+42. `mem_bank_get_info`
+43. `mem_bank_select`
+44. `mem_bank_flat`
+45. `mem_bank_read_byte`
+46. `mem_bank_write_byte`
+47. `fat_invalidate_media_cache`
+48. `fat_create_file_zero`
+49. `fat_write_file_replace`
+50. `fat_append_file`
+51. `mem_bank_alloc`
+52. `mem_bank_free`
+53. `mem_bank_is_allocated`
+54. `mem_bank_object_register`
+55. `mem_bank_object_get`
+56. `mem_bank_object_release`
+57. `mem_bank_object_read`
+58. `mem_bank_read`
+59. `mem_bank_file_read`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
-part of OS ABI `0x001C`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
+part of OS ABI `0x001D`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
 `HEXDUMP.COM`, and `BANK.COM` link the narrow helpers they need locally.
 Low-level FAT lookup/read internals are not exposed to apps. Apps use the
 higher-level file, directory, path, create/replace/append, and current-directory
@@ -180,6 +195,42 @@ table, remove resident volume-label/media-info query vectors, and add resident
 file create/replace/append calls. `LABEL.COM` carries the local media-info stack
 for `label /v`; `DEL.COM`, `REN.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`,
 `MOVE.COM`, and `ATTRIB.COM` still carry their operation-specific mutation code.
+ABI `0x001D` adds the generic banked-memory vectors. The Z80 implementation uses
+the validated ATF1504AS 16 KiB window backend; the 6502 implementation reports
+unsupported until its GAL/CPLD wiring is built and validated.
+ABI `0x001E` extends the bank-info policy metadata: banks `$00-$03` are the
+fixed-image overlap, banks `$04-$07` are reserved for OS use, and banks
+`$08-$1F` are the default app-accessible extended-memory pool.
+The app-facing `mem_bank_select` vector is a policy/availability check only; it
+does not leave the bank window mapped for the caller. Transient apps should use
+`mem_bank_read_byte` and `mem_bank_write_byte`, which briefly map the selected
+bank inside the resident OS and restore flat memory before returning.
+ABI `0x001F` adds resident app-bank allocation state through `mem_bank_alloc`,
+`mem_bank_free`, and `mem_bank_is_allocated`. This tracks claimed app banks but
+does not zero bank contents.
+ABI `0x0020` adds a small resident banked-object catalog through
+`mem_bank_object_register`, `mem_bank_object_get`, and
+`mem_bank_object_release`. The catalog tracks up to four volatile loaded objects,
+with up to four banks per object, and releases object-owned banks back to the
+app-bank pool. It is RAM-only state and is cleared by reboot or resident OS
+initialization.
+ABI `0x0022` adds `mem_bank_object_read`, a bounded block-read helper for
+catalog objects. It copies bytes from an object id plus linear offset into a
+caller buffer, clamps reads at the object size, and returns the actual byte
+count. Apps do not need to translate offsets into bank numbers and in-bank
+offsets themselves.
+ABI `0x0023` adds `mem_bank_read`, a bounded raw-bank block-read helper. It is
+the preferred app API for reading bulk data from app banks. The caller buffer
+must live outside the `$4000-$7FFF` bank window; use stack or low-memory buffers
+on Z80 apps, not app BSS near `$7800`.
+ABI `0x0025` adds `mem_bank_file_read`, which maps a selected app bank only for
+the duration of a resident sequential file read. On the Z80 VERA SD backend the
+SD transfer writes directly into that bank-window destination, avoiding a
+temporary file buffer and a second RAM copy. The file handle remains resident
+OS state; callers must not leave the bank window mapped themselves.
+ABI `0x0026` removes the unused `mem_bank_write` bulk-copy vector. All current
+bank loading uses `mem_bank_file_read`; byte writes remain available for
+diagnostic and validation commands.
 
 The resident system installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -280,8 +331,22 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   another cluster when they run out of entry slots; the FAT16 root directory
   remains fixed-size.
 - Memory-map reporting is exposed through `mem_get_info` and `mem_get_region`.
-  This is read-only fixed-memory reporting today and is the placeholder for later
-  banked-memory reporting and allocation services.
+  Banked-memory capability and byte access are exposed through
+  `mem_bank_get_info`, `mem_bank_select`, `mem_bank_flat`,
+  `mem_bank_read_byte`, and `mem_bank_write_byte`. Z80 currently reports the
+  validated 16 KiB `$4000-$7FFF` window with banks `$00-$1F`, OS-reserved banks
+  `$04-$07`, and app banks `$08-$1F`; `mem_bank_select` checks whether a bank is
+  usable by apps but does not persistently map it. 6502 reports the same
+  conceptual layout but marks the backend unsupported. The resident app-bank
+  pool is exposed through `mem_bank_alloc`, `mem_bank_free`, and
+  `mem_bank_is_allocated`. A small volatile object catalog is exposed through
+  `mem_bank_object_register`, `mem_bank_object_get`, and
+  `mem_bank_object_release` so apps can find and release banked data loaded by
+  earlier transient commands. `mem_bank_object_read` provides the app-facing
+  object block read form for buffer-oriented callers and also works for one-byte
+  reads by requesting a length of one. `mem_bank_read` exposes raw app-bank
+  block reads for diagnostics and future apps that already own a physical bank.
+  Block-read destination buffers must not overlap the `$4000-$7FFF` bank window.
 - Disk/media reporting is now app-local to `LABEL.COM /v`, not exposed through
   the resident OS table. It reports the current `A:` volume label, FAT type, SD
   card addressing mode, cluster size, total bytes, free bytes, and used bytes.
@@ -438,9 +503,10 @@ Memory definition: `platform/z80/sys/system_image_memory.asm`
 - The Z80 resident system calls the ROM-reclaim path during startup, but stage
   zero has already reclaimed ROM before entering it.
 - The Z80 system currently uses VERA SD as its block backend and omits GPIO SD/SPI code and VERA font assets.
-- The Z80 system currently uses UART input only. The retired direct 8255 PS/2
-  polling experiment is documented in the roadmap; future keyboard work should
-  use a uniform transport shared across CPU platforms.
+- The Z80 system currently accepts UART input plus the shared ATtiny input
+  adapter path. The retired direct 8255 PS/2 polling experiment is documented in
+  the roadmap; keyboard, controller, and mouse input should use the uniform
+  adapter transport shared across CPU platforms.
 - Z80 and 6502 VERA SD reads use platform-specific assembly loops for the
   512-byte data payload after the command/token path has succeeded. These are
   linked into ROM, stage zero, the resident system, and app-local SD users.
@@ -464,7 +530,6 @@ Memory definition: `platform/z80/app/transient_memory.asm`
 
 The resident system currently provides these built-in commands:
 
-- `console out s|v|b`
 - `cd [dir]`
 - `media refresh`
 - `status`
@@ -496,11 +561,12 @@ External `.COM` commands currently built by the makefile:
 - `ATTRIB.COM`
 - `MEM.COM`
 - `BENCH.COM`
-- `SNES.COM`
+- `INPUT.COM`
 
 The current file-oriented apps are:
 
-- `TYPE.COM <file>` prints a file through the OS sequential-read API.
+- `TYPE.COM <file|@object>` prints a file through the OS sequential-read API,
+  or prints a volatile banked object by id through `mem_bank_object_read`.
 - `LOAD.COM <file> <addr>` loads a file to an explicit address. Since this is an
   external app, use `DEBUG RUN <addr>` with an explicit address after loading.
 - `LABEL.COM [/v|name]` prints the current `A:` volume label, writes a new label
@@ -559,11 +625,36 @@ The current file-oriented apps are:
   reports workload counts and is intended for logic-analyzer or scope timing
   until a resident tick counter exists.
 
-`BANK.COM` is currently a safe banked-RAM diagnostic scaffold. A 16 KiB bank
-window is the current hardware direction, but the built-in `0x4000` window
-address remains a provisional test default until the platform bank-select backend
-and OS memory map are enabled. Destructive operations refuse to run until that
-backend exists.
+`BANK.COM` validates the OS banked-memory ABI. On Z80 it uses the resident
+memory-control vectors to read, write, verify, and restore banked SRAM through
+the validated ATF1504AS backend. Its default tests use the app bank pool
+`$08-$1F`; banks `$04-$07` are reserved for resident OS use. On 6502 it builds
+and reports the backend as unsupported until that hardware path is wired.
+`BANK SELECT <bank>` is a safe policy check and should not leave `$4000-$7FFF`
+mapped to the selected bank after the command returns.
+`BANK POOL`, `BANK ALLOC`, and `BANK FREE <bank>` inspect and mutate the
+resident app-bank allocation bitmap. Allocation does not clear SRAM contents and
+is not persistent across reboots. A bank owned by a catalog object cannot be
+freed directly; use `BANK RELEASE <id>` so the catalog and allocation state stay
+consistent.
+`BANK.COM` can also stream a file into extended RAM with
+`BANK LOAD <file> [bank]` and inspect it with `BANK DUMP <bank> [offset] [len]`.
+Without an explicit bank argument, `BANK LOAD <file>` allocates app banks from
+the resident pool, registers a volatile catalog object, and prints the object id
+plus the bank list it used. `BANK LIST` shows resident catalog objects, and
+`BANK RELEASE <id>` releases an object's banks back to the pool.
+`BANK ODUMP <id> [offset] [len]` dumps catalog-object bytes through the
+object block-read ABI instead of raw bank numbers. With an explicit bank,
+`BANK LOAD` writes to consecutive raw banks starting there and does not claim
+allocator state or register an object. This is the first app-facing data
+workflow for banked RAM. It uses the existing sequential file-read ABI, so the
+current practical file size ceiling is 64 KiB.
+`TYPE.COM @<id>` is the first normal app consumer of that catalog path; it
+streams a loaded object without knowing the object's physical bank list.
+`BANK DUMP <bank> [offset] [len]` now uses the raw app-bank block-read ABI,
+while destructive validation commands still use byte operations so wiring faults
+are easier to localize. `BANK WRITE`, `BANK VERIFY`, and `BANK TEST` refuse an
+allocated bank range, so they cannot overwrite loaded objects.
 
 `TOUCH.COM` is currently a write-path probe. It creates a zero-byte 8.3 file
 in the current directory, root directory, or a nested 8.3 path,
@@ -602,8 +693,18 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
   card-change detection is deferred unless future hardware or a backend exposes a
   reliable signal or cheap probe.
 - The BDOS call gate exposes only a small subset of OS services; richer app services are intentionally routed through `app_common.h` to the RAM OS vector table.
-- No banked memory ABI exists yet.
-- The additional SRAM beyond the CPU-visible 64 KiB is not yet managed by the OS.
+- The banked memory ABI provides a resident app-bank allocator, ownership-safe
+  volatile object catalog, direct file-to-bank loading, and object block reads.
+  It intentionally does not define executable bank overlays or persistent
+  banked-object metadata.
+- The resident OS initializes reserved OS bank `$04` with its `JRE8` signature.
+  The app-bank allocation bitmap and volatile object catalog remain resident
+  software state; keeping them there avoids enough paging code to preserve the
+  tight Z80 `SYSTEM.BIN` budget.
+- The additional SRAM beyond the CPU-visible 64 KiB is currently exposed as
+  banked RAM on Z80 and not yet exposed on 6502. `BANK.COM` can load, list,
+  dump, and release file data in the app bank pool through the volatile resident
+  catalog, but there is not yet persistent banked-object metadata.
 - The active JRE6502/JREZ80 GALs are CPU-local decode GALs, not complete
   bank-register hardware. Current banking notes are in
   `docs/wiring/CURRENT_GAL_DECODE.md`.
@@ -611,4 +712,5 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
   model.
 - Console routing is only partially abstracted. Output can be routed to serial,
   VERA text, or both by the resident shell. Input is UART-backed on both current
-  platforms until a uniform keyboard transport is selected.
+  platforms with the ATtiny input adapter as an additional keyboard-event
+  source.

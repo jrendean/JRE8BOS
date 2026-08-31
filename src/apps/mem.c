@@ -36,6 +36,8 @@ static void mem_print_region_type(unsigned char type) {
 }
 
 static void mem_print_summary(const os_memory_info_t* info) {
+    memory_bank_info_t bank_info;
+
     app_puts("CPU ");
     app_puts(info->cpu);
     app_putc('\n');
@@ -46,6 +48,25 @@ static void mem_print_summary(const os_memory_info_t* info) {
     app_puts(info->rom_reclaimed ? "reclaimed\n" : "mapped\n");
     app_puts("Banked RAM ");
     app_puts(info->banked_supported ? "enabled\n" : "not enabled\n");
+    app_mem_bank_get_info(&bank_info);
+    app_puts("Bank window $");
+    app_put_hex16(bank_info.window_base);
+    app_putc('-');
+    app_putc('$');
+    app_put_hex16((unsigned int)(bank_info.window_base + bank_info.window_size - 1));
+    app_putc('\n');
+    app_puts("OS banks $");
+    app_put_hex8(bank_info.os_first_bank);
+    app_putc('-');
+    app_putc('$');
+    app_put_hex8((unsigned char)(bank_info.os_first_bank + bank_info.os_bank_count - 1));
+    app_putc('\n');
+    app_puts("App banks $");
+    app_put_hex8(bank_info.app_first_bank);
+    app_putc('-');
+    app_putc('$');
+    app_put_hex8((unsigned char)(bank_info.app_first_bank + bank_info.app_bank_count - 1));
+    app_putc('\n');
 }
 
 static void mem_print_map(unsigned char region_count) {

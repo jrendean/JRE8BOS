@@ -125,21 +125,6 @@ function Validate-Z80-App-Maps($dir) {
         Assert-Ok ($bss -eq 0x7800) ("Z80 {0} BSS starts at `${1:X4}, expected `$7800" -f $name, $bss)
         Assert-Ok ($tail -le 0x8000) ("Z80 {0} image tail `${1:X4} crosses transient window top `$8000" -f $name, $tail)
         if ($name -eq "BANK.COM") {
-            $bankWindowBase = 0x4000
-            $activeTailSymbols = @(
-                "__code_compiler_tail",
-                "__code_driver_tail",
-                "__code_user_tail",
-                "__rodata_compiler_tail",
-                "__rodata_user_tail",
-                "__data_compiler_tail",
-                "__data_user_tail"
-            )
-            foreach ($symbolName in $activeTailSymbols) {
-                if ($symbols.ContainsKey($symbolName)) {
-                    Assert-Ok ($symbols[$symbolName] -le $bankWindowBase) ("Z80 BANK.COM {0} `${1:X4} crosses bank window base `$4000" -f $symbolName, $symbols[$symbolName])
-                }
-            }
             if ($symbols.ContainsKey("__BSS_size")) {
                 Assert-Ok ($symbols["__BSS_size"] -eq 0) ("Z80 BANK.COM BSS size is {0}; BSS lives in bank window at `$7800" -f $symbols["__BSS_size"])
             }
@@ -221,8 +206,9 @@ function Validate-Z80 {
     $stageLength = File-Length (Join-Path $dir "stage0.bin")
     Assert-Range-Before "Z80 STAGE0.BIN" $stageLoad $stageLength 0xFC00
     Assert-Ok (0x88CF -lt $stageLoad) "Z80 handoff sector list overlaps STAGE0.BIN"
-    $tailBytes = [Math]::Max(0, ($systemOrg + $systemRoundedLength) - $stageLoad)
-    Assert-Ok ($tailBytes -le (0xF800 - $stageLoad)) ("Z80 stage0 tail copy needs {0} bytes, max {1}" -f $tailBytes, (0xF800 - $stageLoad))
+    $tailStart = $stageLoad -band (-bnot 511)
+    $tailBytes = [Math]::Max(0, ($systemOrg + $systemRoundedLength) - $tailStart)
+    Assert-Ok ($tailBytes -le (0xF800 - $tailStart)) ("Z80 stage0 tail copy needs {0} bytes, max {1}" -f $tailBytes, (0xF800 - $tailStart))
 
     Validate-App-Sizes $dir 0x4B00
     Validate-Z80-App-Maps $dir

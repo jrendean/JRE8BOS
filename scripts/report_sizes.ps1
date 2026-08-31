@@ -108,7 +108,7 @@ function Report-Z80 {
         $remaining = $highStateStart - $sysOrg - $sysLength
         $roundedLength = (($sysLength + 511) -band (-bnot 511))
         $sectorRemaining = $highStateStart - $sysOrg - $roundedLength
-        $tailStart = $sysLoad
+        $tailStart = $sysLoad -band (-bnot 511)
         $tailBytes = [Math]::Max(0, ($sysOrg + $roundedLength) - $tailStart)
         Write-Host ("  system range `${0:X4}-`${1:X4}" -f $sysOrg, $sysEnd)
         Write-Host ("  before high  {0,6} bytes" -f $remaining)

@@ -173,9 +173,9 @@ $0000 | zero page            |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 29781 bytes
-- loaded range: `$8100-$F554`
-- free space before I/O page: 2219 bytes
+- `SYSTEM.BIN`: 31442 bytes
+- loaded range: `$8100-$FBD1`
+- free space before I/O page: 558 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -264,12 +264,12 @@ that buffered tail over `$E700+` and jump to `SYSTEM.BIN`.
 | --- | --- | --- |
 | `$0000` | `$7FFF` | RAM after ROM reclaim |
 | `$1F00` | `$1F0D` | low trampoline used only when copying a resident tail over old stage zero |
-| `$2000` | `$30FF` | low scratch buffer for resident sectors that overlap old stage zero |
+| `$2000` | `$31FF` | low scratch buffer for resident sectors that overlap old stage zero |
 | `$83FF` | `$83FF` | stage-zero stack top |
 | `$8400` | `$8400` | resident `SYSTEM.BIN` load and entry address |
 | `$8800` | `$880C` | ROM-prepared stage-zero handoff parameters |
 | `$8810` | `$88CF` | ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors |
-| `$E700` | `$FA11` | current stage-zero code/data image |
+| `$E700` | `$FA1C` | current stage-zero code/data image |
 | `$FC00` | `$FCFF` | stage-zero BSS lane |
 
 ```text
@@ -302,9 +302,9 @@ Stage-zero behavior:
 
 Current measured stage-zero size:
 
-- `STAGE0.BIN`: 4882 bytes
-- loaded range: `$E700-$FA11`
-- free space before high-stage limit at `$FC00`: 494 bytes
+- `STAGE0.BIN`: 4893 bytes
+- loaded range: `$E700-$FA1C`
+- free space before high-stage limit at `$FC00`: 483 bytes
 
 ### Z80 Resident System
 
@@ -315,8 +315,9 @@ Resident system linker/runtime layout:
 | `$2000` | `$25FF` | low reserved workspace and future memory-management metadata |
 | `$2600` | `$2BFF` | resident BSS/workspace currently used |
 | `$2C00` | `$2CFF` | guard page between resident workspace and transient apps |
-| `$2D00` | `$77FF` | transient `.COM` app load region |
-| `$7800` | `$7FFF` | transient app BSS region |
+| `$2D00` | `$3FFF` | transient `.COM` app code/data below the bank window |
+| `$4000` | `$7FFF` | 16 KiB bank window when enabled; flat RAM/transient area when disabled |
+| `$7800` | `$7FFF` | transient app BSS region while the bank window is disabled |
 | `$8000` | `$83FF` | resident system stack lane |
 | `$8400` | `$F7FF` | resident system code, rodata, and data; stage-zero overlap is handled during boot |
 | `$F800` | `$FCFF` | high runtime/state reserve; resident BSS no longer lives here |
@@ -339,8 +340,9 @@ $E700 | stage0 old location  |
       | SYSTEM.BIN room      |
 $8400 | SYSTEM.BIN loaded    |
 $8000 | system stack lane    |
-$7800 | transient app BSS    |
-$2D00 | transient apps       |
+$7800 | app BSS / bank win   |
+$4000 | 16K bank window      |
+$2D00 | transient low        |
 $2C00 | low guard page       |
 $2600 | resident BSS/work    |
 $2000 | reserved workspace   |
@@ -351,11 +353,11 @@ $0000 | RAM                  |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 26161 bytes
-- loaded range: `$8400-$EA30`
-- free space before high runtime/state reserve: 3535 bytes
-- sector-rounded free space before high runtime/state reserve: 3072 bytes
-- current resident tail buffered over old stage-zero memory during boot: 1280 bytes
+- `SYSTEM.BIN`: 29316 bytes
+- loaded range: `$8400-$F683`
+- free space before high runtime/state reserve: 380 bytes
+- sector-rounded free space before high runtime/state reserve: 0 bytes
+- current resident tail buffered over old stage-zero memory during boot: 4608 bytes
 
 The Z80 and 6502 VERA SD block paths use platform-specific assembly for the
 512-byte read/write payload loops behind the portable block driver interface.
@@ -367,6 +369,77 @@ Z80 stage zero disables ROM with an I/O write, then uses RAM for the full 64 KiB
 CPU-visible address space. The old stage-zero address range is reclaimed after
 handoff; it is either free RAM or occupied by the upper tail of `SYSTEM.BIN` if
 the resident image grows that large.
+
+The Z80 memory-card CPLD can enable a 16 KiB bank window at `$4000-$7FFF`.
+Resident OS bank helpers select a bank, perform byte access inside that window,
+and restore flat mode before returning. The transient cleanup path also restores
+flat mode after every app exit so the shell does not load the next `.COM` into a
+selected bank by accident.
+
+The app-facing `memory_bank_select` ABI call is intentionally only a
+policy/availability check. It does not leave the selected bank mapped, because a
+normal transient `.COM` can have code or read-only data in `$4000-$7FFF` and
+would corrupt its own execution path if the window stayed enabled.
+
+`BANK.COM` is allowed to have code and read-only data above `$4000` because the
+OS bank helpers restore flat mode before returning to app code. It must still
+keep BSS/static writable storage out of `$7800+`; the build validator enforces
+zero BSS for `BANK.COM`.
+
+Bank policy after the first OS integration:
+
+| Banks | Use |
+| --- | --- |
+| `$00-$03` | fixed 64 KiB image overlap; not app scratch |
+| `$04-$07` | reserved for resident OS services |
+| `$08-$1F` | app-accessible extended RAM pool |
+
+This policy is enforced by the app-facing memory-bank OS vectors. Future resident
+OS code can add private helpers for the OS-reserved banks without exposing those
+banks as general app memory.
+
+The resident OS owns a small app-bank allocation bitmap for `$08-$1F`.
+`BANK POOL`, `BANK ALLOC`, and `BANK FREE <bank>` expose that state for bring-up.
+Allocation does not clear SRAM contents yet; banks retain power-up or previous
+test data until explicitly overwritten.
+On initialization the resident OS writes the `JRE8` signature to reserved OS
+bank `$04`. The app-bank allocation bitmap and object catalog remain resident
+software state. This is a deliberate Z80 code-size tradeoff: storing that small
+metadata in bank `$04` needs enough mapper/paging code to cost more resident RAM
+than the metadata itself.
+The resident OS also owns a small volatile banked-object catalog. It can track
+up to four loaded objects, with up to four 16 KiB banks per object. The catalog
+stores object id, 8.3-style display name, byte size, and bank list; it is cleared
+on reboot or resident OS initialization.
+
+The first data workflow is `BANK LOAD <file> [bank]`, which streams a file into
+consecutive app banks starting at `$08` by default, and `BANK DUMP <bank>
+[offset] [len]`, which reads bytes back through the OS bank API.
+When no bank argument is supplied, `BANK LOAD <file>` allocates app banks from
+the resident pool, registers a catalog object, and reports the object id plus
+the bank list. `BANK LIST` shows registered objects, and
+`BANK RELEASE <id>` frees an object's banks back to the app pool. Object-owned
+banks cannot be released with `BANK FREE`; this prevents catalog entries from
+pointing at subsequently reused RAM.
+`BANK ODUMP <id> [offset] [len]` reads catalog-object data by linear object
+offset through the object block-read ABI, so callers do not need to know which
+physical bank contains each byte.
+`BANK DUMP <bank> [offset] [len]` uses the raw app-bank block-read ABI. The
+block-read destination buffer must not overlap `$4000-$7FFF`; Z80 apps should
+use stack or low-memory buffers for banked reads, not writable BSS in the app
+BSS lane at `$7800`.
+`BANK LOAD` uses the direct bank-file-read ABI. The resident OS maps one target
+bank while VERA SD reads directly into the bank window, then restores flat mode
+before returning. This avoids both a temporary file-transfer buffer and a
+second RAM copy.
+`TYPE.COM @<id>` is the first normal app consumer of the catalog path; it
+streams a loaded object through the same object block-read ABI.
+Destructive `BANK WRITE`, `BANK VERIFY`, and `BANK TEST` commands refuse
+allocated banks so diagnostic patterns cannot overwrite loaded objects.
+Supplying a bank keeps the older raw contiguous diagnostic path and does not
+mark allocator or catalog state.
+`BANK SELECT <bank>` checks app-bank policy and reports `ok`, `reserved`,
+`range`, or `unsupported`; it is not a persistent mapper.
 
 ### Z80 Transient Apps
 

@@ -31,6 +31,11 @@ Status as of the current filesystem/memory checkpoint:
   performs static memory-map checks before hardware flashing.
 - The first read-only memory/process-management probe is in place: the OS exposes
   memory info/region vectors and `MEM.COM` reports them.
+- Z80 data banking is complete and hardware-validated: the ATF1504AS provides a
+  16 KiB `$4000-$7FFF` window, resident APIs own allocation and object lifetime,
+  and `BANK LOAD` streams files directly from VERA SD into allocated banks.
+  `TYPE @<id>` proves normal app consumption. The same API builds on 6502 and
+  reports unsupported until its CPLD wiring is validated.
 - Disk/system metadata has a first implementation: `LABEL.COM /v` reports label,
   FAT type, SD addressing mode, cluster size, total bytes, free bytes, and used
   bytes. `DIR.COM` is intentionally kept small and fast; it supports timestamps,
@@ -71,9 +76,9 @@ Current flat-memory refactor direction:
   same address range.
 - Keep resident code/data high, resident BSS/workspace separate from the resident
   file image, and transient apps in a mostly 16 KiB window.
-- Keep future banked-memory windows platform-specific behind a common OS API.
-  `BANK.COM` currently uses provisional `$4000`/16 KiB test constants; those are
-  not final hardware banking decisions.
+- Keep banked-memory windows platform-specific behind the common OS data API.
+  The validated Z80 contract is a `$4000-$7FFF` 16 KiB window; 6502 hardware can
+  use a different decode behind the same service surface.
 
 Near-term feature priorities:
 
@@ -83,10 +88,9 @@ Near-term feature priorities:
 2. Keyboard input architecture. Choose a uniform keyboard transport shared by
    6502, Z80, and future CPU boards before adding keyboard input back to the
    resident console path.
-3. Memory banking diagnostics and API design. The GAL audit says the current
-   JRE6502/JREZ80 GALs should remain CPU-local decode GALs. Add a 16 KiB bank
-   window through one ATF1504AS-class memory-management CPLD, with the CPU GAL or
-   nearby decode logic providing only the write strobe where practical.
+3. Validate the existing data-banking API on the 6502 once its CPLD wiring is
+   built. Executable overlays and arbitrary program placement are separate
+   loader work, not prerequisites for normal banked data.
 4. Hardware cleanup for ongoing tinkering: new boards and a backplane should
    reduce wiring risk before software starts depending on more signals.
 5. SNES/game-controller input. First implementation is an app-local polling test
@@ -230,7 +234,7 @@ Rules before revisiting:
 - banked RAM should exist first if overlays are expected to relieve meaningful
   pressure instead of merely moving bytes around inside the same 64 KiB map
 
-### 4. Banked RAM: Later Growth Path
+### 4. Banked RAM: Current Data Layer And Later Growth Path
 
 Use the extra 512 KiB SRAM for banked buffers, overlays, caches, or larger
 programs. Banked RAM can eventually hold:
@@ -241,10 +245,10 @@ programs. Banked RAM can eventually hold:
 - larger applications
 - memory test/diagnostic regions
 
-Banked RAM will eventually happen after memory banking is finished, but it should
-not be the first fix for staged boot or resident fit. First, make the flat 64 KiB
-post-ROM-reclaim memory model reliable and align the 6502 and Z80 boot contracts.
-Then add banked RAM behind a portable OS memory-control API.
+The first data-banking layer is now complete on Z80: allocation, safe ownership,
+direct file loading, object reads, and hardware diagnostics are resident OS
+services. It is deliberately for data, not code execution. The remaining 6502
+task is hardware validation of that same API.
 
 Near-term banked-RAM design notes:
 
@@ -258,8 +262,8 @@ Near-term banked-RAM design notes:
   existing device select is removed
 - hide bank select behind OS calls so apps do not know which latch or I/O address
   a board uses
-- use `BANK.COM` as a hardware validation app before making the system depend on
-  banks; its current `$4000`/16 KiB constants are provisional defaults
+- use `BANK.COM` as the hardware validation app before making a new platform
+  depend on banks; its Z80 `$4000`/16 KiB constants describe the validated board
 - prefer banked RAM first for data buffers and diagnostics; executable overlays
   can come later after load/entry ownership is clearer
 - document fixed RAM versus banked RAM in the memory map before exposing APIs

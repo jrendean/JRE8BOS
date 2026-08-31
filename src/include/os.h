@@ -2,9 +2,10 @@
 #define OS_H
 
 #include "fat_read.h"
+#include "memory_control.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x001C
+#define OS_ABI_VERSION 0x0026
 
 #define OS_PATH_MAX 32
 #define OS_INVALID_HANDLE 0xFF
@@ -112,10 +113,40 @@ typedef struct {
                                const char* file);
     void (*mem_get_info)(os_memory_info_t* info);
     unsigned char (*mem_get_region)(unsigned char index, os_memory_region_t* region);
+    void (*mem_bank_get_info)(memory_bank_info_t* info);
+    unsigned char (*mem_bank_select)(unsigned char bank);
+    void (*mem_bank_flat)(void);
+    unsigned char (*mem_bank_read_byte)(unsigned char bank, unsigned int offset, unsigned char* value);
+    unsigned char (*mem_bank_write_byte)(unsigned char bank, unsigned int offset, unsigned char value);
     void (*fat_invalidate_media_cache)(void);
     fat_status_t (*fat_create_file_zero)(const char* path);
     fat_status_t (*fat_write_file_replace)(const char* path, const unsigned char* data, unsigned int length);
     fat_status_t (*fat_append_file)(const char* path, const unsigned char* data, unsigned int length);
+    unsigned char (*mem_bank_alloc)(unsigned char* bank);
+    unsigned char (*mem_bank_free)(unsigned char bank);
+    unsigned char (*mem_bank_is_allocated)(unsigned char bank, unsigned char* allocated);
+    unsigned char (*mem_bank_object_register)(const char* name,
+                                              unsigned int size,
+                                              const unsigned char* banks,
+                                              unsigned char bank_count,
+                                              unsigned char* object_id);
+    unsigned char (*mem_bank_object_get)(unsigned char index, memory_bank_object_info_t* info);
+    unsigned char (*mem_bank_object_release)(unsigned char object_id);
+    unsigned char (*mem_bank_object_read)(unsigned char object_id,
+                                          unsigned int offset,
+                                          unsigned char* buffer,
+                                          unsigned int length,
+                                          unsigned int* bytes_read);
+    unsigned char (*mem_bank_read)(unsigned char bank,
+                                   unsigned int offset,
+                                   unsigned char* buffer,
+                                   unsigned int length,
+                                   unsigned int* bytes_read);
+    fat_status_t (*mem_bank_file_read)(unsigned char bank,
+                                       unsigned int offset,
+                                       unsigned char handle,
+                                       unsigned int max_bytes,
+                                       unsigned int* bytes_read);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)

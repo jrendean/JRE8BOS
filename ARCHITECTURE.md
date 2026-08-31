@@ -286,14 +286,14 @@ The current model is simple and easy to reason about, but it has known limitatio
 - programs are not relocatable;
 - there is no program header describing load requirements;
 - there is no allocator for arbitrary program placement;
-- there is no general RAM banking API yet;
+- banked RAM is available for data objects, but not executable overlays;
 - ROM reclaim is currently a fixed platform startup action rather than a general
   memory-management service.
 
-The intended future model is to add memory banking and program metadata so the system
-can use the additional 512 KiB SRAM fitted to both current platforms, load programs
-into arbitrary available memory, and support larger apps without forcing every
-platform into the same flat-memory layout.
+The current banked-data model lets apps use the additional SRAM through resident
+ownership and read APIs. A future program-metadata design may add arbitrary
+placement and executable overlays without forcing every platform into the same
+flat-memory layout.
 
 ## Build Model
 
@@ -449,7 +449,7 @@ but several areas are still intentionally simple.
 
 Known limitations:
 
-- no general RAM bank switching API yet;
+- no executable bank-overlay or relocatable-program format yet;
 - ROM reclaim is platform startup code rather than an app-visible memory service;
 - apps load at fixed addresses;
 - apps have fixed maximum sizes;

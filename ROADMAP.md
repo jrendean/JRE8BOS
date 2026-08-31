@@ -55,13 +55,11 @@ Status as of the current filesystem/memory checkpoint:
   reliable resident console input path. Future keyboard work should use the
   uniform hardware/interface direction in
   `docs/wiring/KEYBOARD_INTERFACE_PLAN.md`.
-- The first ATtiny261A input-adapter prototype now lives under
-  `src/attiny/input_adapter/`. It targets one PS/2 keyboard, two SNES controller
-  ports, and a CPU-paced latch/clock/data host interface. `INPUT.COM` validates
-  the ATtiny host protocol on Z80 hardware: both SNES controller ports report
-  stable state changes, and PS/2 reports `$AA` status, raw key up/down events,
-  and a small first-pass set-2 character translation stream for common console
-  keys. `SYSTEM.BIN` now has the first resident input integration:
+- The ATtiny861A input adapter lives under `src/attiny/input_adapter/`. It
+  supports one PS/2 keyboard, one PS/2 mouse, four SNES controller ports, and a
+  CPU-paced latch/clock/data/ready host interface. Z80 hardware validation has
+  covered adapter status, translated keyboard characters, controller events, and
+  mouse messages through `INPUT.COM`. `SYSTEM.BIN` has resident input integration:
   `console_getline()` polls both UART and adapter keyboard-character messages,
   draining adapter characters into a small resident queue so raw down/up events
   do not make normal typing overflow the adapter queue.
@@ -84,9 +82,8 @@ Near-term feature priorities:
 1. Shell line editing: backspace/delete, left/right cursor movement, and command
    recall. Keep this small and UART-safe first because it helps every hardware
    test session.
-2. Keyboard input architecture. Choose a uniform keyboard transport shared by
-   6502, Z80, and future CPU boards before adding keyboard input back to the
-   resident console path.
+2. Extend the uniform ATtiny input transport to 6502 hardware and add shell
+   editing/history without reintroducing direct PS/2 polling.
 3. Validate the existing data-banking API on the 6502 once its CPLD wiring is
    built. Executable overlays and arbitrary program placement are separate
    loader work, not prerequisites for normal banked data.
@@ -220,6 +217,43 @@ Keep the suite resident for now; it is the only feature group large enough to
 justify a deliberate compatibility and size tradeoff. VERA text, SD reads, FAT
 read/path traversal, app loading, console/input, and banking allocation/object
 access remain resident-core functionality.
+
+#### OS Bank Workspace Plan
+
+Status: decided design, not yet implemented. It is a shared OS-data abstraction:
+Z80 will use it immediately after implementation, while 6502 uses flat storage
+until its memory CPLD is wired. It does not reduce `SYSTEM.BIN` by itself because
+the existing FAT buffers are BSS, but it releases flat runtime RAM and creates
+room for filesystem caching and large internal workspaces.
+
+Start with OS bank `$04` as one 16 KiB filesystem workspace. Keeping related
+data in one bank means a resident filesystem operation can map it once, use its
+sector buffers and staging storage together, then restore flat mode before
+returning to a transient app:
+
+```text
+$4000-$41FF  boot/mount sector                 512 bytes
+$4200-$43FF  active FAT work sector            512 bytes
+$4400-$45FF  FAT-sector cache                  512 bytes
+$4600-$47FF  directory-sector cache            512 bytes
+$4800-$7DFF  file-operation staging buffer  13,824 bytes
+$7E00-$7FFF  workspace header, version, flags  512 bytes
+```
+
+Phases:
+
+1. Move only `boot_sector` and `fat_buffer` behind an internal workspace API.
+   This releases 1,024 bytes of flat BSS on 6502 and Z80, with no intended
+   throughput change. The flat backend returns the existing arrays.
+2. Add tagged FAT and directory sector caches, invalidate them on `media refresh`
+   and relevant writes, and measure actual SD-read reductions on hardware.
+3. Add internal sequential read/write helpers that use the 13.5 KiB staging
+   region for copy, archive, and future large metadata work. Keep `BANK LOAD` on
+   its existing direct VERA-to-app-bank path because staging would add a copy.
+
+Banks `$05-$07` remain reserved for future OS use. Do not allocate a second
+workspace bank until a measured workload needs double buffering, a larger staging
+area, or a separate cache.
 
 ### 3. Loadable OS Modules Or Overlays: Revisit Carefully
 
@@ -410,15 +444,15 @@ Current state:
 - The 6502 memory map is currently under pressure: the loaded system image is
   close enough to `$8000` that both the ROM loader's C stack and the system's own
   early C stack need an explicit, verified home.
-- Both current systems have 512 KiB SRAM installed, but only the CPU-visible 64 KiB
-  address space is used by the OS today.
+- Both current systems have 512 KiB SRAM installed. Z80 uses it through the
+  validated 16 KiB bank window; 6502 currently uses only the CPU-visible 64 KiB
+  until its CPLD wiring is built.
 - VERA SD is the current block backend; GPIO SD/SPI is no longer part of ROM or
   system builds.
-- `BANK.COM` is a transient diagnostic scaffold for future bank testing. Its
-  current 16 KiB window constants are provisional and do not define the final
-  platform memory-management map. It documents the command surface using explicit
-  bank arguments, matching the stateless `.COM` model, and refuses destructive
-  operations until the hardware bank-select backend is enabled.
+- `BANK.COM` is the validated Z80 banking diagnostic and direct file-to-bank
+  loader. It owns raw mapping tests, while the resident OS owns allocation,
+  object lifetime, and object reads. The same command builds on 6502 but reports
+  that its backend is unsupported.
 
 Todo:
 - Keep the validated 6502 and Z80 `STAGE0.BIN` plus sector-list `SYSTEM.BIN`
@@ -438,7 +472,8 @@ Todo:
   linking FAT parsing into it.
 - 6502 resident BSS/workspace is `$2600-$2BFF`, keeping it separate from the
   transient app region while the resident file window remains `$8100-$FDFF`.
-- Add RAM bank switching support for the extra SRAM address lines.
+- Completed on Z80: add RAM bank switching for the extra SRAM address lines.
+- Pending on 6502: wire and validate the equivalent CPLD/GAL integration.
 - Define a bank-select hardware path. Current decision for the wired JRE6502 and
   JREZ80 prototypes: use the active GALs for decode/strobe generation only, and
   put bank state plus 16 KiB window selection in one ATF1504AS-class
@@ -795,17 +830,22 @@ Active next milestone:
      vectors.
    - Add a tiny executable header for non-`.COM` programs.
    - Add memory layout query APIs and, later, allocation APIs.
-   - Add banked-memory APIs now that both current platforms have ROM reclaim and
-     512 KiB SRAM; keep fixed `.COM` loading until bank diagnostics are proven.
+   - Completed on Z80: data-banking APIs, allocation/object lifetime, direct
+     `BANK LOAD`, and diagnostic verification. Keep fixed `.COM` loading; banked
+     RAM is data storage, not executable program memory.
+   - Pending on 6502: wire and validate the same data-banking backend. A direct
+     Z80-equivalent backend would exceed the current 1,034-byte resident margin,
+     so size work must precede or accompany that port.
+   - Implement the phased OS-bank filesystem workspace before adding larger
+     resident data structures or caches.
    - Add larger/arbitrary program loading only after memory metadata is stable.
 6. Console and terminal:
    - Add explicit console routing/status APIs.
    - Select and prototype a uniform keyboard transport. The retired Z80 8255
      PS/2 polling path is documented as a negative result, not the normal path
      forward.
-   - Completed first prototype validation: the ATtiny261A input adapter reads
-     one PS/2 keyboard and both SNES controller ports on Z80 hardware through
-     `INPUT.COM`.
+   - Completed Z80 validation: the ATtiny861A adapter carries one PS/2 keyboard,
+     one PS/2 mouse, and four SNES ports through `INPUT.COM`.
    - First resident integration exists: the host read path is linked into
      `SYSTEM.BIN`, and translated keyboard character messages feed
      `console_getline()` alongside UART input through a small resident queue. No
@@ -825,8 +865,8 @@ Active next milestone:
    - Completed first pass: direct `SNES.COM` polling test app validated basic
      wiring and has now been retired from normal builds.
    - Current adapter diagnostic: `INPUT.COM` reads 32-bit messages from the
-     ATtiny host protocol. Z80 hardware has validated both SNES controller ports
-     and PS/2 keyboard status/raw/character events.
+     ATtiny host protocol. Z80 hardware has validated keyboard status/raw/char,
+     mouse, and controller message paths.
    - Current software path: `input snes [count]` prints adapter controller
      state-change messages with button names.
    - After a game uses the adapter path, decide whether controller state

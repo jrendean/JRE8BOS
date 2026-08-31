@@ -16,8 +16,8 @@ and later systems. The OS should see a simple "key byte available / read key
 byte" transport, with scan-code translation and shell editing above that
 transport.
 
-The preferred next prototype is a small ATtiny-based input adapter. It should
-own PS/2 timing and controller polling, then present a CPU-paced
+The implemented direction is a small ATtiny-based input adapter. It owns PS/2
+timing and controller polling, then presents a CPU-paced
 latch/clock/data interface to JRE8BOS. This avoids requiring I2C support on each
 CPU board and keeps timing-sensitive code out of `SYSTEM.BIN`.
 
@@ -104,7 +104,7 @@ Current target:
 - Four SNES controller ports.
 - Host interface compatible with simple 6502 VIA and Z80 8255 GPIO.
 
-Future work:
+Remaining work:
 
 - Wheel-mouse extension packets.
 - A resident API for non-console adapter events when an app needs it.

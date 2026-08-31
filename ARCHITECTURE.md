@@ -30,7 +30,9 @@ The resident system image, `SYSTEM.BIN`, should contain:
 - console behavior;
 - reusable parsing, string, path, and file-loading helpers;
 - FAT/block device read, path, and metadata operations used by commands and apps;
-- transient `.COM` app loading and dispatch.
+- transient `.COM` app loading and dispatch;
+- app-bank allocation, volatile object lifetime, and bounded object reads where
+  a platform exposes banked SRAM.
 
 Transient apps should stay small. They should call into the resident system
 through the OS ABI instead of statically carrying duplicate console, parser,
@@ -92,7 +94,9 @@ Current system responsibilities:
 - load and run transient `.COM` apps;
 - provide shared console, string, parse, dump, FAT, and block services;
 - expose BDOS-style app calls through the app syscall ABI;
-- manage command-line passing and transient app cache state.
+- manage command-line passing and transient app cache state;
+- on Z80, manage the validated 16 KiB banked-data window without exposing raw
+  mapping to normal apps.
 
 System source lives under [src/sys](src/sys), with the shared console implementation
 in [src/console.c](src/console.c). Platform-specific system startup and call-gate

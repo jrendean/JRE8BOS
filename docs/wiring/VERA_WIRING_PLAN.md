@@ -2,7 +2,8 @@
 
 Date: 2026-06-23
 Project: JRE8BOS
-Status: Initial draft for bench wiring and decode validation
+Status: active wiring/decode reference for the current VERA-backed boot and
+console path
 
 ## Scope
 This plan defines a practical wiring target for attaching a VERA (Video Embedded Retro Adapter) module to both supported JRE8BOS systems:

@@ -642,13 +642,12 @@ The current file-oriented apps are:
   reports workload counts and is intended for logic-analyzer or scope timing
   until a resident tick counter exists.
 
-`BANK.COM` validates the OS banked-memory ABI. On Z80 it uses the resident
-memory-control vectors to read, write, verify, and restore banked SRAM through
-the validated ATF1504AS backend. Its default tests use the app bank pool
+`BANK.COM` validates the OS banked-memory ABI. On Z80 its local helper reads,
+writes, verifies, and restores raw banked SRAM through the validated ATF1504AS
+backend; the resident ABI supplies allocation, ownership, and object reads. Its
+default tests use the app bank pool
 `$08-$1F`; banks `$04-$07` are reserved for resident OS use. On 6502 it builds
 and reports the backend as unsupported until that hardware path is wired.
-`BANK SELECT <bank>` is a safe policy check and should not leave `$4000-$7FFF`
-mapped to the selected bank after the command returns.
 `BANK POOL`, `BANK ALLOC`, and `BANK FREE <bank>` inspect and mutate the
 resident app-bank allocation bitmap. Allocation does not clear SRAM contents and
 is not persistent across reboots. A bank owned by a catalog object cannot be
@@ -668,10 +667,10 @@ workflow for banked RAM. It uses the existing sequential file-read ABI, so the
 current practical file size ceiling is 64 KiB.
 `TYPE.COM @<id>` is the first normal app consumer of that catalog path; it
 streams a loaded object without knowing the object's physical bank list.
-`BANK DUMP <bank> [offset] [len]` now uses the raw app-bank block-read ABI,
-while destructive validation commands still use byte operations so wiring faults
-are easier to localize. `BANK WRITE`, `BANK VERIFY`, and `BANK TEST` refuse an
-allocated bank range, so they cannot overwrite loaded objects.
+`BANK DUMP <bank> [offset] [len]` uses BANK's local raw helper, while destructive
+validation commands use local byte operations so wiring faults are easier to
+localize. `BANK WRITE`, `BANK VERIFY`, and `BANK TEST` refuse an allocated bank
+range, so they cannot overwrite loaded objects.
 
 `TOUCH.COM` is currently a write-path probe. It creates a zero-byte 8.3 file
 in the current directory, root directory, or a nested 8.3 path,

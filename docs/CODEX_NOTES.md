@@ -23,8 +23,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   helpers unless several commands/apps need them or the resident system itself
   needs them.
 - Prefer moving narrow features to `.COM` apps over growing the resident system.
-  LCD, LED, debug/dump, raw block diagnostics, and FAT write operations should
-  remain app-local unless they become broadly shared.
+  LCD, LED, debug/dump, raw block diagnostics, and raw bank diagnostics remain
+  app-local. The measured exception is resident FAT create/replace/append, which
+  keeps `TOUCH.COM` and `ECHO.COM` compact; do not move the larger FAT write
+  suite without a fresh size measurement.
 - Keep richer VERA graphics/sprite/sound demos app-local in `VERA.COM` or
   dedicated demo apps unless several apps or the console path need the same
   helper resident.
@@ -38,6 +40,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   resident file reads, plus a modest write-heavy command speedup. The 6502 path
   builds and validates on the host and still needs hardware timing/correctness
   testing.
+- Z80 data banking is hardware-validated. Keep normal apps on the allocator and
+  catalog-object API; `BANK.COM` alone owns raw mapping and direct file-to-bank
+  diagnostics. The same ABI stays enabled on 6502 and returns unsupported until
+  its hardware backend exists.
 - Always measure compiler output. Changes that look smaller in C can grow on
   z88dk or cc65.
 - Keep 32-bit arithmetic out of resident code unless it is truly required.
@@ -63,9 +69,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## FAT And File Commands
 
-- Keep read/path/metadata operations resident only when they are common app
-  services. Keep write/create/delete/rename/copy/mkdir/rmdir implementation
-  linked into the relevant `.COM` app.
+- Keep read/path/metadata operations resident when they are common app services.
+  Create/replace/append are resident measured exceptions. Delete, rename, copy,
+  mkdir, rmdir, label, and attribute mutation remain linked into their relevant
+  `.COM` apps.
 - Write-capable apps should use app-local block/FAT initialization and should not
   require new resident OS vectors by default. A small exception is shared path
   resolution: ABI `0x0016` exposes the resident resolver because read and write

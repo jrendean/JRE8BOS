@@ -376,10 +376,12 @@ and restore flat mode before returning. The transient cleanup path also restores
 flat mode after every app exit so the shell does not load the next `.COM` into a
 selected bank by accident.
 
-The app-facing `memory_bank_select` ABI call is intentionally only a
-policy/availability check. It does not leave the selected bank mapped, because a
-normal transient `.COM` can have code or read-only data in `$4000-$7FFF` and
-would corrupt its own execution path if the window stayed enabled.
+ABI `0x0027` exposes allocation and catalog-object operations, not a raw
+app-facing bank-select call. Normal apps obtain banked storage through the
+allocator/object API and read it through bounded object reads. Raw mapping stays
+inside `BANK.COM`, because a normal transient `.COM` can have code or read-only
+data in `$4000-$7FFF` and would corrupt its own execution path if the window
+stayed enabled.
 
 `BANK.COM` links its local raw-bank helper before the command implementation, so
 the helper itself remains below `$4000`. It can enable the window, access it,
@@ -395,7 +397,7 @@ Bank policy after the first OS integration:
 | `$04-$07` | reserved for resident OS services |
 | `$08-$1F` | app-accessible extended RAM pool |
 
-This policy is enforced by the app-facing memory-bank OS vectors. Future resident
+This policy is enforced by the resident allocation/object OS vectors. Future resident
 OS code can add private helpers for the OS-reserved banks without exposing those
 banks as general app memory.
 

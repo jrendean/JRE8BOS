@@ -5,6 +5,22 @@ systems. The goal is to keep the current CPU GALs recognizable, regain the I/O
 selects consumed by ROM-disable feedback where practical, and add a 16 KiB
 banked SRAM window using one ATF1504AS-class memory-management CPLD if possible.
 
+## Status
+
+- **Z80 complete and hardware-validated:** `Z80Decoder.PLD` revision 05 plus
+  `MemoryCard.PLD` revision 10 provide ROM reclaim and a `$4000-$7FFF` 16 KiB
+  bank window. The CPLD is programmed over JTAG and all app-pool banks passed
+  software write/verify tests.
+- **6502 pending:** the active 6502 GAL and platform software retain the common
+  banking ABI but report the backend unsupported until equivalent CPLD wiring is
+  built and validated.
+- **Shared software complete for current data banking:** the resident OS owns
+  app-bank allocation, object lifetime, and bounded object reads. `BANK.COM`
+  owns raw diagnostics and direct VERA file-to-bank transfers.
+- **Next OS banking step is deferred:** reserve OS bank `$04` for the phased
+  filesystem-workspace plan in `ROADMAP.md`; it will expand runtime workspace
+  and caches but will not by itself shrink `SYSTEM.BIN`.
+
 ## Design Direction
 
 Keep the current CPU GALs as address/control decoders:
@@ -340,27 +356,19 @@ bank-control byte with D0=1, D1-D5 set to the bank number, and D6=1 enables the
 16 KiB bank window. Writing D0=1 and D6=0 disables the bank window while keeping
 ROM reclaimed.
 The matching `BANK.COM` bring-up build keeps `bank diag` read-only and defaults
-to logical banks `$04-$1F`, skipping the fixed 64 KiB image banks `$00-$03`.
+to app banks `$08-$1F`, skipping fixed-image banks `$00-$03` and OS-reserved
+banks `$04-$07`.
 It selects each requested logical bank and reads from the window without writing.
 The explicit `bank write` command performs a one-byte write/read/restore probe.
 The stronger `bank verify` command writes unique signatures at multiple offsets
 across each requested bank, verifies all of them, then restores the original
 bytes. Use `bank verify $04 $1C` to test banks `$04-$1F`.
 
-After PCB-1 validation, the resident OS owns the bank-control register through
-the generic `memory_control` API:
+After PCB-1 validation, the resident OS owns normal app-facing bank allocation
+and object access through the generic `memory_control` API:
 
 - `memory_bank_get_info`: reports support, window base/size, bank count, and the
   first safe user bank.
-- `memory_bank_select`: validates that an app bank is usable. It does not leave
-  the bank window mapped for a transient app.
-- `memory_bank_flat`: disables the window while keeping ROM reclaimed.
-- `memory_bank_read_byte` and `memory_bank_write_byte`: select, access one byte
-  in the window, then restore flat mode.
-- `memory_bank_read`: select, copy a bounded block from an app bank into a
-  caller buffer outside the `$4000-$7FFF` bank window, then restore flat mode.
-- `memory_bank_file_read`: map an app bank while the resident sequential file
-  reader transfers directly into its window, then restore flat mode.
 - `memory_bank_alloc`, `memory_bank_free`, and `memory_bank_is_allocated`: track
   an OS-owned allocation bitmap for the app bank pool.
 - `memory_bank_object_register`, `memory_bank_object_get`, and
@@ -370,16 +378,13 @@ the generic `memory_control` API:
   file-read-like byte count while keeping physical bank translation inside the
   resident OS.
 
-`BANK.COM` now calls those OS vectors instead of writing the Z80 I/O port
-directly. The same app builds on 6502 and reports the backend unsupported until
-the 6502 GAL/CPLD wiring is done. The resident shell also calls
-`memory_bank_flat` after every transient app exits, so a diagnostic or future
-app cannot leave `$4000-$7FFF` mapped to a non-flat bank before the next app is
-loaded.
-`BANK SELECT <bank>` is now a safe policy check rather than a persistent map
-operation. Persistent mapped execution or data pointers will need a future
-loader/allocation design that keeps the active code, stack, and writable state
-outside the selected window.
+ABI `0x0027` deliberately removed raw select, byte, raw-read, and direct-file
+read vectors from `SYSTEM.BIN`. `BANK.COM` links its own Z80 helper for those
+hardware diagnostics. That helper is linked below `$4000`, maps only for the
+operation, and restores flat mode before returning to BANK command code. The
+same app builds on 6502 and reports the backend unsupported until 6502 GAL/CPLD
+wiring is done. The resident shell also restores flat mode after every transient
+app exits.
 
 The first software policy keeps the already-validated hardware map but reserves
 some banks:

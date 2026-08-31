@@ -2,7 +2,8 @@
 
 Date: 2026-08-01
 Project: JRE8BOS
-Status: ATtiny861A four-SNES-port plus PS/2 keyboard and mouse firmware in progress
+Status: ATtiny861A firmware and Z80 host integration implemented; continued
+cross-platform hardware validation pending
 
 ## Goal
 
@@ -21,10 +22,11 @@ Current prototype:
 Hardware validation so far:
 
 - Z80 host protocol works through the 8255 mapping below.
-- SNES controller 1 and controller 2 both produce stable state-change messages
-  through the adapter.
+- SNES controller state-change messages are supported on all four adapter ports.
 - PS/2 keyboard reports translated character/control messages such as `<CR>`,
   shifted letters, lowercase letters, and space.
+- PS/2 mouse movement and button messages are implemented and visible through
+  `INPUT.COM`.
 - `INPUT.COM` is the current diagnostic for this adapter path.
 
 Current growth:

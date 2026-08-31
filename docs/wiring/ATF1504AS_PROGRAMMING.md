@@ -193,8 +193,9 @@ PLCC5/DIP4 is CPU A15. If these inputs are reversed, the intended
 resident Z80 system immediately when the window is enabled.
 
 The matching Z80 `BANK.COM` bring-up command keeps `bank diag` read-only and
-defaults to banks `$04-$1F`, skipping fixed-image banks `$00-$03`. Use it before
-any write test. `bank write` is the simple one-byte write/read/restore probe.
+defaults to app banks `$08-$1F`, skipping fixed-image banks `$00-$03` and
+OS-reserved banks `$04-$07`. Use it before any write test. `bank write` is the
+simple one-byte write/read/restore probe.
 `bank verify` is the stronger multi-offset write/read/restore probe; use
 `bank verify $04 $1C` to test banks `$04-$1F`.
 

@@ -353,9 +353,9 @@ $0000 | RAM                  |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 29182 bytes
-- loaded range: `$8400-$F5FD`
-- free space before high runtime/state reserve: 514 bytes
+- `SYSTEM.BIN`: 29105 bytes
+- loaded range: `$8400-$F5B0`
+- free space before high runtime/state reserve: 591 bytes
 - sector-rounded free space before high runtime/state reserve: 512 bytes
 - current resident tail buffered over old stage-zero memory during boot: 4096 bytes
 
@@ -371,17 +371,25 @@ handoff; it is either free RAM or occupied by the upper tail of `SYSTEM.BIN` if
 the resident image grows that large.
 
 The Z80 memory-card CPLD can enable a 16 KiB bank window at `$4000-$7FFF`.
-Resident OS bank helpers select a bank, perform byte access inside that window,
-and restore flat mode before returning. The transient cleanup path also restores
-flat mode after every app exit so the shell does not load the next `.COM` into a
-selected bank by accident.
+OS bank `$04` currently holds the boot/mount sector at `$4000-$41FF`; it is
+mapped only for FAT initialization and then restored to flat memory. The active
+FAT work sector remains flat. Resident OS bank helpers select a bank, perform
+byte access inside that window, and restore flat mode before returning. The
+transient cleanup path also restores flat mode after every app exit so the shell
+does not load the next `.COM` into a selected bank by accident. Moving the FAT
+work sector requires a transfer bridge because this same window overlaps
+transient app code/data.
 
-ABI `0x0027` exposes allocation and catalog-object operations, not a raw
-app-facing bank-select call. Normal apps obtain banked storage through the
-allocator/object API and read it through bounded object reads. Raw mapping stays
-inside `BANK.COM`, because a normal transient `.COM` can have code or read-only
-data in `$4000-$7FFF` and would corrupt its own execution path if the window
-stayed enabled.
+ABI `0x002A` exposes allocation, catalog-object operations, and a safe
+file-to-app-bank read, not a raw app-facing bank-select call. Normal apps obtain
+banked storage through the allocator/object API and read it through bounded
+object reads. Raw mapping stays inside `BANK.COM`, because a normal transient
+`.COM` can have code or read-only data in `$4000-$7FFF` and would corrupt its
+own execution path if the window stayed enabled.
+
+Both `ECHO > FILE` and `ECHO >> FILE` are application-local. `ECHO.COM` links
+the replacement, append, and FAT/SD-write implementation, so `SYSTEM.BIN` does
+not retain generic file-write code.
 
 `BANK.COM` links its local raw-bank helper before the command implementation, so
 the helper itself remains below `$4000`. It can enable the window, access it,
@@ -405,11 +413,10 @@ The resident OS owns a small app-bank allocation bitmap for `$08-$1F`.
 `BANK POOL`, `BANK ALLOC`, and `BANK FREE <bank>` expose that state for bring-up.
 Allocation does not clear SRAM contents yet; banks retain power-up or previous
 test data until explicitly overwritten.
-On initialization the resident OS writes the `JRE8` signature to reserved OS
-bank `$04`. The app-bank allocation bitmap and object catalog remain resident
-software state. This is a deliberate Z80 code-size tradeoff: storing that small
-metadata in bank `$04` needs enough mapper/paging code to cost more resident RAM
-than the metadata itself.
+The Z80 resident uses the first 512 bytes of OS bank `$04` as the boot/mount
+sector during FAT initialization. The app-bank allocation bitmap and object
+catalog remain resident software state; they are small, frequently accessed, and
+do not justify extra mapper traffic.
 The resident OS also owns a small volatile banked-object catalog. It can track
 up to four loaded objects, with up to four 16 KiB banks per object. The catalog
 stores object id, 8.3-style display name, byte size, and bank list; it is cleared
@@ -427,14 +434,15 @@ pointing at subsequently reused RAM.
 `BANK ODUMP <id> [offset] [len]` reads catalog-object data by linear object
 offset through the object block-read ABI, so callers do not need to know which
 physical bank contains each byte.
-`BANK DUMP <bank> [offset] [len]` uses the raw app-bank block-read ABI. The
-block-read destination buffer must not overlap `$4000-$7FFF`; Z80 apps should
+`BANK DUMP <bank> [offset] [len]` uses `BANK.COM`'s local raw-bank helper. Its
+destination buffer must not overlap `$4000-$7FFF`; Z80 apps should
 use stack or low-memory buffers for banked reads, not writable BSS in the app
 BSS lane at `$7800`.
-`BANK LOAD` uses a `BANK.COM` platform helper to map one target bank while VERA
-SD reads directly into the bank window, then restores flat mode before returning.
-This avoids both a temporary file-transfer buffer and a second RAM copy without
-adding hardware-only mapping calls to the resident OS ABI.
+`BANK LOAD` uses the resident C `mem_bank_file_read` service to map one validated
+target bank while VERA SD reads directly into the bank window, then restores flat
+mode before returning. The underlying Z80 SD payload loop remains private
+platform assembly; the app sees only the portable C OS vector. This avoids both
+a temporary file-transfer buffer and a second RAM copy.
 `TYPE.COM @<id>` is the first normal app consumer of the catalog path; it
 streams a loaded object through the same object block-read ABI.
 Destructive `BANK WRITE`, `BANK VERIFY`, and `BANK TEST` commands refuse
@@ -467,10 +475,11 @@ Z80 apps are fixed-address `.COM` images:
 - The build validates that the 6502 ROM has at least 1024 bytes between current
   ROM RAM/BSS/data use and the stage-zero load/stack address, because the ROM FAT
   and SD path has a non-trivial C call chain.
-- FAT read/path support remains resident. File create/replace/append are resident
-  path-based ABI calls. Delete, rename, directory create/remove, attribute
-  updates, copy streaming, volume-label writes, and verbose media/label reporting
-  remain operation-specific modules linked by the transient apps that need them.
+- FAT read/path support remains resident. File creation for `TOUCH.COM` is the
+  sole resident write ABI call. File replace/append, delete, rename, directory
+  create/remove, attribute updates, copy streaming, volume-label writes, and
+  verbose media/label reporting remain operation-specific modules linked by the
+  transient apps that need them.
 - LCD, LED, raw block diagnostics, and dump-formatting helpers are linked into
   the small set of apps that use them rather than into the resident system.
 - Resident builds also omit platform register dumps, unused VERA color/border/text
@@ -479,8 +488,12 @@ Z80 apps are fixed-address `.COM` images:
   resident image, with a tiny stage that avoids carrying full FAT code.
 - Stage-zero handoff code should stay platform-neutral; platform differences
   should live in linker maps, startup files, and memory-control hooks.
-- Future banked RAM work should update this document before changing linker maps
-  or GAL decode. `docs/wiring/CURRENT_GAL_DECODE.md` records the active
+- The validated banking contract is complete: Z80 allocation, object lifetime,
+  direct file-to-bank loading, and normal-app object reads use the resident C
+  API. The 6502 compiles the same surface and awaits hardware wiring/validation.
+  Full FAT-workspace relocation is optional filesystem work, not a missing
+  banking feature. Future banked RAM work should update this document before
+  changing linker maps or GAL decode. `docs/wiring/CURRENT_GAL_DECODE.md` records the active
   JRE6502/JREZ80 GAL sources and the current banking fit. Current `$2D00` app
   placement is a convenient flat-memory choice, not a final bank-select hardware
   decision.

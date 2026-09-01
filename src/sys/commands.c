@@ -2,6 +2,7 @@
 #include "console.h"
 #include "block_device.h"
 #include "fat_read.h"
+#include "fs_workspace.h"
 #include "platform.h"
 #include "transient.h"
 #include "sys_util.h"
@@ -318,7 +319,9 @@ static void command_media(int argc, char* argv[]) {
         shell_last_status = 1;
         return;
     }
+    fs_mount_workspace_enter();
     status = fat_init();
+    fs_mount_workspace_leave();
     if (status != FAT_OK) {
         shell_print_fat_error("MEDIA", "fat", status);
         shell_last_status = 1;

@@ -143,38 +143,5 @@ fat_status_t app_platform_bank_file_read(unsigned char bank,
                                          unsigned char handle,
                                          unsigned int max_bytes,
                                          unsigned int* bytes_read) {
-#if defined(_Z80)
-    unsigned char status = app_platform_bank_select(bank);
-    fat_status_t result;
-
-    if (bytes_read != 0) {
-        *bytes_read = 0;
-    }
-    if (bytes_read == 0 || offset >= MEMORY_BANK_WINDOW_SIZE) {
-        return FAT_ERR_FORMAT;
-    }
-    if (status != MEMORY_BANK_OK) {
-        return status == MEMORY_BANK_UNSUPPORTED ? FAT_ERR_MEDIA : FAT_ERR_DENIED;
-    }
-    if (max_bytes > (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset)) {
-        max_bytes = (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset);
-    }
-
-    app_platform_bank_write_control(app_platform_bank_control_value(bank));
-    result = app_file_read(handle,
-                           (unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset),
-                           max_bytes,
-                           bytes_read);
-    app_platform_bank_flat();
-    return result;
-#else
-    (void)bank;
-    (void)offset;
-    (void)handle;
-    (void)max_bytes;
-    if (bytes_read != 0) {
-        *bytes_read = 0;
-    }
-    return FAT_ERR_MEDIA;
-#endif
+    return app_mem_bank_file_read(bank, offset, handle, max_bytes, bytes_read);
 }

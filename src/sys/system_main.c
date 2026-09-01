@@ -2,6 +2,7 @@
 #include "commands.h"
 #include "console.h"
 #include "fat_read.h"
+#include "fs_workspace.h"
 #include "os.h"
 #include "sys_input.h"
 
@@ -26,7 +27,9 @@ static void system_media_init(void) {
         console_puts("Media block\n");
         return;
     }
+    fs_mount_workspace_enter();
     status = fat_init();
+    fs_mount_workspace_leave();
     if (status != FAT_OK) {
         console_puts("Media FAT ");
         if (status == FAT_ERR_FORMAT) {

@@ -3,6 +3,7 @@
 #include "commands.h"
 #include "console.h"
 #include "fat_read.h"
+#include "fs_workspace.h"
 #include "memory_control.h"
 #include "platform.h"
 #include "sys_util.h"
@@ -393,13 +394,24 @@ static void os_fat_invalidate_media_cache(void) {
 }
 
 static fat_status_t os_fat_write_prepare(void) {
+#if defined(JRE8BOS_SYSTEM) && defined(_Z80)
+    fat_status_t status;
+#endif
+
     if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {
         return FAT_ERR_MEDIA;
     }
     if (block_device_init() != BD_OK) {
         return FAT_ERR_MEDIA;
     }
+#if defined(JRE8BOS_SYSTEM) && defined(_Z80)
+    fs_mount_workspace_enter();
+    status = fat_init();
+    fs_mount_workspace_leave();
+    return status;
+#else
     return fat_init();
+#endif
 }
 
 static fat_status_t os_fat_prepare_path(const char* path) {
@@ -426,24 +438,6 @@ static fat_status_t os_fat_create_file_zero(const char* path) {
         return status;
     }
     return os_fat_finish_write_status(fat_create_file_zero_path(os_path_buffer));
-}
-
-static fat_status_t os_fat_write_file_replace(const char* path, const unsigned char* data, unsigned int length) {
-    fat_status_t status = os_fat_prepare_path(path);
-    if (status != FAT_OK) {
-        return status;
-    }
-    status = fat_write_file_replace_path(os_path_buffer, data, length);
-    return os_fat_finish_write_status(status);
-}
-
-static fat_status_t os_fat_append_file(const char* path, const unsigned char* data, unsigned int length) {
-    fat_status_t status = os_fat_prepare_path(path);
-    if (status != FAT_OK) {
-        return status;
-    }
-    status = fat_append_file_path(os_path_buffer, data, length);
-    return os_fat_finish_write_status(status);
 }
 
 static unsigned char os_file_handle_is_valid(unsigned char handle) {
@@ -527,6 +521,36 @@ static fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, un
     if (status == FAT_OK) {
         file->offset += *bytes_read;
     }
+    return status;
+}
+
+static fat_status_t os_file_read_bank(unsigned char bank,
+                                      unsigned int offset,
+                                      unsigned char handle,
+                                      unsigned int max_bytes,
+                                      unsigned int* bytes_read) {
+    fat_status_t status;
+    unsigned char bank_status;
+
+    if (bytes_read != 0) {
+        *bytes_read = 0;
+    }
+    if (bytes_read == 0 || offset >= MEMORY_BANK_WINDOW_SIZE) {
+        return FAT_ERR_FORMAT;
+    }
+    if (max_bytes > (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset)) {
+        max_bytes = (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset);
+    }
+
+    bank_status = memory_bank_select_app(bank);
+    if (bank_status != MEMORY_BANK_OK) {
+        return bank_status == MEMORY_BANK_UNSUPPORTED ? FAT_ERR_MEDIA : FAT_ERR_DENIED;
+    }
+    status = os_file_read(handle,
+                          (unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset),
+                          max_bytes,
+                          bytes_read);
+    memory_bank_flat();
     return status;
 }
 
@@ -739,8 +763,6 @@ void os_init(void) {
     os->mem_bank_get_info = memory_bank_get_info;
     os->fat_invalidate_media_cache = os_fat_invalidate_media_cache;
     os->fat_create_file_zero = os_fat_create_file_zero;
-    os->fat_write_file_replace = os_fat_write_file_replace;
-    os->fat_append_file = os_fat_append_file;
     os->mem_bank_alloc = memory_bank_alloc;
     os->mem_bank_free = memory_bank_free;
     os->mem_bank_is_allocated = memory_bank_is_allocated;
@@ -748,6 +770,7 @@ void os_init(void) {
     os->mem_bank_object_get = memory_bank_object_get;
     os->mem_bank_object_release = memory_bank_object_release;
     os->mem_bank_object_read = memory_bank_object_read;
+    os->mem_bank_file_read = os_file_read_bank;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

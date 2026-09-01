@@ -378,13 +378,16 @@ and object access through the generic `memory_control` API:
   file-read-like byte count while keeping physical bank translation inside the
   resident OS.
 
-ABI `0x0027` deliberately removed raw select, byte, raw-read, and direct-file
-read vectors from `SYSTEM.BIN`. `BANK.COM` links its own Z80 helper for those
-hardware diagnostics. That helper is linked below `$4000`, maps only for the
-operation, and restores flat mode before returning to BANK command code. The
-same app builds on 6502 and reports the backend unsupported until 6502 GAL/CPLD
-wiring is done. The resident shell also restores flat mode after every transient
-app exits.
+ABI `0x0027` deliberately removed raw select, byte, and raw-read vectors from
+`SYSTEM.BIN`. `BANK.COM` retains its own Z80 helper for those hardware
+diagnostics. ABI `0x0028` adds the safe C `mem_bank_file_read` vector; ABI
+`0x0029` and `0x002A` subsequently remove resident append and replacement-file
+vectors. The resident OS validates the app-bank range, maps only for
+the direct file transfer,
+and restores flat mode before returning. The Z80 VERA SD payload loop remains
+private assembly behind that C service. The same app and ABI build on 6502 and
+report the backend unsupported until 6502 GAL/CPLD wiring is done. The resident
+shell also restores flat mode after every transient app exits.
 
 The first software policy keeps the already-validated hardware map but reserves
 some banks:
@@ -410,13 +413,12 @@ catalog state. This is also software-only state; it does not change CPLD pinout
 or GAL equations.
 `BANK ODUMP <id> [offset] [len]` validates object-relative block reads through
 the catalog. It is a software/API test, not a new hardware requirement.
-`BANK.COM` owns raw bank inspection and the direct file-to-bank path. Its
-platform helper maps a bank only while a VERA SD file read transfers data into
-the bank window, avoiding an intermediate buffer and copy. ABI `0x0027` keeps
-these hardware-only operations out of `SYSTEM.BIN`; normal apps use allocated
-catalog objects and the resident object-read API instead.
-During resident OS initialization, bank `$04` is initialized as a private
-signature location: its first four bytes are `JRE8`. The allocator bitmap and
+`BANK.COM` owns raw bank inspection. Safe direct file-to-bank loading is the
+resident C `mem_bank_file_read` service; its Z80 backend maps a bank only while
+a VERA SD file read transfers data into the bank window, avoiding an intermediate
+buffer and copy. Normal apps use allocated catalog objects and the resident
+object-read API instead.
+The allocator bitmap and
 volatile object catalog remain resident OS state because the mapping helpers
 needed to page that small metadata cost more Z80 system space than they save.
 This does not require CPLD or GAL pinout changes.

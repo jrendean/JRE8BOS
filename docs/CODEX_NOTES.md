@@ -11,6 +11,15 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Portability is the default contract, not a prohibition on assembly. Use
   CPU-specific assembly for measured hot paths when it stays behind the same
   driver, platform, or OS ABI surface as the portable C implementation.
+- C remains the default. Assembly is appropriate only where it has a clear
+  measured performance or size benefit, such as a tight transfer loop or 16/32-bit
+  arithmetic that compilers expand poorly. Always implement and measure the C
+  version first. Before recommending, introducing, or replacing code with
+  assembly, explain the measured reason and ask the user for approval.
+- Every public OS, app, and driver API remains C: C declarations, C data
+  structures, and C-visible return/status values. Platform assembly is private
+  behind that interface and must never require an app or shared caller to know
+  CPU register conventions, assembly symbols, or mapper details.
 - Treat PCB constraints as real constraints. Do not assume GAL pins, address
   lines, or memory-mapped I/O can move freely unless the user explicitly says the
   hardware can change.
@@ -70,9 +79,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 ## FAT And File Commands
 
 - Keep read/path/metadata operations resident when they are common app services.
-  Create/replace/append are resident measured exceptions. Delete, rename, copy,
-  mkdir, rmdir, label, and attribute mutation remain linked into their relevant
-  `.COM` apps.
+  Creation remains the sole resident write exception for `TOUCH.COM`. `ECHO.COM`
+  carries both replacement and append so `SYSTEM.BIN` does not retain generic
+  file-write code. Delete, rename, copy, mkdir, rmdir, label, and attribute
+  mutation remain linked into their relevant `.COM` apps.
 - Write-capable apps should use app-local block/FAT initialization and should not
   require new resident OS vectors by default. A small exception is shared path
   resolution: ABI `0x0016` exposes the resident resolver because read and write

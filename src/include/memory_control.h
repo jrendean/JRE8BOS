@@ -51,6 +51,10 @@ unsigned char memory_can_reclaim_boot_rom(void);
 unsigned char memory_reclaim_boot_rom(void);
 void memory_bank_get_info(memory_bank_info_t* info);
 void memory_bank_flat(void);
+unsigned char memory_bank_select_app(unsigned char bank);
+#if defined(_Z80)
+void memory_bank_os_workspace_map(void);
+#endif
 void memory_bank_pool_reset(void);
 unsigned char memory_bank_alloc(unsigned char* bank);
 unsigned char memory_bank_free(unsigned char bank);

@@ -24,8 +24,8 @@ Status as of the current filesystem/memory checkpoint:
   resident `SYSTEM.BIN` is 30966 bytes and runs at `$8100-$F9F5`, leaving 1034
   bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4893 bytes and runs
   at `$E700-$FA1C`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$F5FD`, leaves 514 bytes
-  before high state at `$F800`, and has 512 bytes of sector-rounded load room.
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EBD2`, leaves 3,117 bytes
+  before high state at `$F800`, and has 3,072 bytes of sector-rounded load room.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
 - The first read-only memory/process-management probe is in place: the OS exposes
@@ -48,8 +48,10 @@ Status as of the current filesystem/memory checkpoint:
   6502 path builds and validates on the host and still needs hardware timing and
   correctness testing.
 - Portability remains the main project goal, but targeted machine-specific
-  assembly is acceptable when it stays behind portable driver or OS APIs and
-  materially improves speed, size, or hardware reliability.
+  assembly is acceptable when it stays behind portable C driver or OS APIs and
+  materially improves speed, size, or hardware reliability. All public API
+  declarations, data, and status contracts remain C; assembly is an internal
+  backend only.
 - The direct PS/2 polling experiment has been retired from the build. Z80 8255
   polling could see valid scan codes but missed too many frames to become a
   reliable resident console input path. Future keyboard work should use the
@@ -195,7 +197,7 @@ debug output opt-in, moving resident 32-bit decimal formatting out to `DIR.COM`,
 adding resident create/replace/append path-based write calls, moving verbose
 media reporting to `LABEL.COM /v`, and adding the first resident ATtiny
 input-adapter console path, current 6502 `SYSTEM.BIN` is 30966 bytes and current
-Z80 `SYSTEM.BIN` is 29182 bytes.
+Z80 `SYSTEM.BIN` is 29105 bytes.
 
 #### Current Feature Measurements
 
@@ -220,14 +222,42 @@ access remain resident-core functionality.
 
 #### OS Bank Workspace Plan
 
-Status: decided design, not yet implemented. It is a shared OS-data abstraction:
-Z80 will use it immediately after implementation, while 6502 uses flat storage
-until its memory CPLD is wired. It does not reduce `SYSTEM.BIN` by itself because
-the existing FAT buffers are BSS, but it releases flat runtime RAM and creates
-room for filesystem caching and large internal workspaces.
+Status: data banking is complete; phase 1a is the selected OS-bank integration.
+The boot/mount sector resides at
+`$4000-$41FF` in OS bank `$04` and is mapped only during `fat_init`; this never
+overlaps an app payload or a `BANK LOAD` destination. The active FAT work sector
+remains flat. The earlier attempt to move both buffers showed that the
+single bank window cannot simultaneously hold OS workspace and an app payload
+in `$4000-$7FFF`. A first C transfer-bridge prototype that restarted FAT
+traversal per 512-byte chunk was measured and removed: it cost 256 bytes in Z80
+`SYSTEM.BIN`, 67 bytes in `BANK.COM`, and regressed large `BANK LOAD` reads.
+The resident-only sequential C version also exceeded the resident limit at
+30,055 bytes (359 bytes beyond the rounded limit), so it too was removed. The
+first full C mapper-routing attempt moved `fat_buffer` to `$4200`, grew Z80 to
+29,582 bytes, and produced corrupted transient output during `DIR.COM` hardware
+testing; it was removed. Further workspace relocation is optional filesystem
+performance work, not a prerequisite for the validated allocator, object, and
+direct file-to-bank loader contract. It must preserve the existing
+sequential/direct VERA-to-bank read speed and be introduced as a smaller,
+independently testable backend. The 6502 keeps flat storage until its memory
+CPLD is wired.
 
-Start with OS bank `$04` as one 16 KiB filesystem workspace. Keeping related
-data in one bank means a resident filesystem operation can map it once, use its
+ABI `0x0028` moves safe direct file-to-app-bank loading into the resident OS as
+the C `mem_bank_file_read` vector. `BANK.COM` no longer selects the mapper for
+file reads; the OS validates the app-bank range and restores flat mode. This
+costs 172 bytes in Z80 `SYSTEM.BIN` (leaving 419 raw bytes but no sector-rounded
+margin) and 200 bytes in the 6502 image, while reducing Z80 `BANK.COM` by 109
+bytes. It preserves the existing direct VERA SD payload transfer. Any Z80
+assembly used below this vector remains a private backend; 6502 uses the same C
+surface and currently returns unsupported until banking hardware is present.
+
+ABI `0x0029` removes resident append-file support. ABI `0x002A` then removes
+resident replacement-file support as well. `ECHO.COM` links both FAT/SD-write
+paths for `ECHO > FILE` and `ECHO >> FILE`; this preserves command behavior
+while moving generic file writes to SD-loaded application code.
+
+Potential future filesystem workspace layout: OS bank `$04` can hold related
+data in one bank so a resident filesystem operation can map it once, use its
 sector buffers and staging storage together, then restore flat mode before
 returning to a transient app:
 
@@ -240,14 +270,27 @@ $4800-$7DFF  file-operation staging buffer  13,824 bytes
 $7E00-$7FFF  workspace header, version, flags  512 bytes
 ```
 
-Phases:
+Optional future phases:
 
-1. Move only `boot_sector` and `fat_buffer` behind an internal workspace API.
-   This releases 1,024 bytes of flat BSS on 6502 and Z80, with no intended
-   throughput change. The flat backend returns the existing arrays.
-2. Add tagged FAT and directory sector caches, invalidate them on `media refresh`
+1. Complete phase 1a: move `boot_sector` behind the internal mount-workspace
+   API. The Z80 uses OS bank `$04`; 6502 retains its flat array.
+2. Completed first slice: add the C `mem_bank_file_read` vector. It keeps
+   direct VERA-to-app-bank reads inside the OS and makes the mapper lifetime
+   explicit without exposing a raw mapper API to apps.
+3. Add internal mapper choreography before moving `fat_buffer`:
+   - app-bank reads: map the target bank for SD data sectors, map OS workspace
+     only for FAT metadata, then restore flat mode;
+   - flat reads: map OS workspace for FAT metadata and flat RAM for each data
+     sector, so transient BSS at `$7800-$7FFF` remains usable;
+   - resident writes: copy app input into a flat staging sector before mapping
+     OS workspace for FAT updates and SD writes. `ECHO.COM` is the first case
+     because its source buffer is in transient BSS inside the bank window.
+   The C API stays unchanged. A Z80 assembly transfer backend is allowed only
+   behind these routes when the measured C implementation cannot fit or retain
+   direct-transfer speed; 6502 starts with its C backend when wired.
+4. Add tagged FAT and directory sector caches, invalidate them on `media refresh`
    and relevant writes, and measure actual SD-read reductions on hardware.
-3. Add internal sequential read/write helpers that use the 13.5 KiB staging
+5. Add internal sequential read/write helpers that use the 13.5 KiB staging
    region for copy, archive, and future large metadata work. Keep `BANK LOAD` on
    its existing direct VERA-to-app-bank path because staging would add a copy.
 
@@ -379,8 +422,8 @@ assembly payload loops for VERA SD reads/writes:
 
 - 6502 `SYSTEM.BIN`: 30966 bytes, `$8100-$F9F5`, 1034 bytes free before `$FE00`
 - 6502 `STAGE0.BIN`: 5065 bytes, `$1000-$23C8`
-- Z80 `SYSTEM.BIN`: 29182 bytes, `$8400-$F5FD`, 512 bytes of sector-rounded
-  free load room and 514 bytes of raw free space before `$F800`
+- Z80 `SYSTEM.BIN`: 29105 bytes, `$8400-$F5B0`, 512 bytes of sector-rounded
+  free load room and 591 bytes of raw free space before `$F800`
 - Z80 `STAGE0.BIN`: 4893 bytes, `$E700-$FA1C`
 
 ### 6. Memory Map Changes: First Implementation Step
@@ -833,11 +876,11 @@ Active next milestone:
    - Completed on Z80: data-banking APIs, allocation/object lifetime, direct
      `BANK LOAD`, and diagnostic verification. Keep fixed `.COM` loading; banked
      RAM is data storage, not executable program memory.
-   - Pending on 6502: wire and validate the same data-banking backend. A direct
-     Z80-equivalent backend would exceed the current 1,034-byte resident margin,
-     so size work must precede or accompany that port.
-   - Implement the phased OS-bank filesystem workspace before adding larger
-     resident data structures or caches.
+   - Pending on 6502 hardware: wire and validate the existing data-banking
+     backend. The shared C API already builds and returns unsupported until that
+     backend exists.
+   - Treat the phased OS-bank filesystem workspace as optional follow-on work
+     only when a measured filesystem workload needs it.
    - Add larger/arbitrary program loading only after memory metadata is stable.
 6. Console and terminal:
    - Add explicit console routing/status APIs.

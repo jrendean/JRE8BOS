@@ -99,17 +99,6 @@ static void memory_bank_select_raw(unsigned char bank) {
     memory_bank_write_control(memory_bank_control_value(bank));
 }
 
-static void memory_bank_os_workspace_init(void) {
-    volatile unsigned char* p = (volatile unsigned char*)MEMORY_BANK_WINDOW_BASE;
-
-    memory_bank_select_raw(MEMORY_BANK_OS_FIRST_BANK);
-    p[0] = 'J';
-    p[1] = 'R';
-    p[2] = 'E';
-    p[3] = '8';
-    memory_bank_flat();
-}
-
 #endif
 
 #if !defined(JRE8BOS_STAGE0) && MEMORY_BANK_HAS_BACKEND
@@ -254,6 +243,30 @@ void memory_bank_flat(void) {
 #endif
 }
 
+unsigned char memory_bank_select_app(unsigned char bank) {
+#if MEMORY_BANK_HAS_BACKEND
+    unsigned char status = memory_bank_validate_app_bank(bank);
+
+    if (status != MEMORY_BANK_OK) {
+        return status;
+    }
+    memory_bank_select_raw(bank);
+    return MEMORY_BANK_OK;
+#else
+    (void)bank;
+    return MEMORY_BANK_UNSUPPORTED;
+#endif
+}
+
+#if defined(_Z80)
+void memory_bank_os_workspace_map(void) {
+#if MEMORY_BANK_HAS_BACKEND
+    memory_bank_select_raw(MEMORY_BANK_OS_FIRST_BANK);
+#endif
+}
+
+#endif
+
 #if MEMORY_BANK_HAS_BACKEND
 static unsigned char memory_bank_read_raw(unsigned char bank,
                                           unsigned int offset,
@@ -298,7 +311,6 @@ void memory_bank_pool_reset(void) {
 #if !defined(JRE8BOS_STAGE0) && MEMORY_BANK_HAS_BACKEND
     unsigned char i;
 
-    memory_bank_os_workspace_init();
     for (i = 0; i < MEMORY_BANK_ALLOC_BITMAP_BYTES; i++) {
         memory_bank_alloc_bitmap[i] = 0;
         memory_bank_object_bitmap[i] = 0;

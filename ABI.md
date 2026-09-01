@@ -102,7 +102,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x0027`
+- ABI version: `0x002A`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -155,22 +155,21 @@ The OS vector order is part of the ABI:
 42. `mem_bank_get_info`
 43. `fat_invalidate_media_cache`
 44. `fat_create_file_zero`
-45. `fat_write_file_replace`
-46. `fat_append_file`
-47. `mem_bank_alloc`
-48. `mem_bank_free`
-49. `mem_bank_is_allocated`
-50. `mem_bank_object_register`
-51. `mem_bank_object_get`
-52. `mem_bank_object_release`
-53. `mem_bank_object_read`
+45. `mem_bank_alloc`
+46. `mem_bank_free`
+47. `mem_bank_is_allocated`
+48. `mem_bank_object_register`
+49. `mem_bank_object_get`
+50. `mem_bank_object_release`
+51. `mem_bank_object_read`
+52. `mem_bank_file_read`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
 part of OS ABI `0x001D`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
 `HEXDUMP.COM`, and `BANK.COM` link the narrow helpers they need locally.
 Low-level FAT lookup/read internals are not exposed to apps. Apps use the
-higher-level file, directory, path, create/replace/append, and current-directory
-OS vectors for shared resident services. Unused app-facing vectors for shell
+higher-level file, directory, path, create, and current-directory OS vectors
+for shared resident services. Unused app-facing vectors for shell
 execution, raw console input, file stat, bounded string copy, tokenization, and
 directory changes were removed in ABI `0x0014` to keep `SYSTEM.BIN` smaller.
 The resident 32-bit decimal print vector was removed in ABI `0x0015`; apps that
@@ -209,16 +208,23 @@ catalog objects. It copies bytes from an object id plus linear offset into a
 caller buffer, clamps reads at the object size, and returns the actual byte
 count. Apps do not need to translate offsets into bank numbers and in-bank
 offsets themselves.
-ABI `0x0025` adds `mem_bank_file_read`, which maps a selected app bank only for
-the duration of a resident sequential file read. On the Z80 VERA SD backend the
-SD transfer writes directly into that bank-window destination, avoiding a
-temporary file buffer and a second RAM copy. The file handle remains resident
-OS state; callers must not leave the bank window mapped themselves.
 ABI `0x0026` removes the unused `mem_bank_write` bulk-copy vector.
-ABI `0x0027` removes raw mapping, byte, raw-read, and direct-file-read vectors
+ABI `0x0027` removes raw mapping, byte, and raw-read vectors
 from the resident ABI. They are hardware diagnostic/loader operations used only
 by `BANK.COM`; its platform helper retains them without making normal apps pay
 resident space for them.
+ABI `0x0028` adds `mem_bank_file_read`, a safe C file-to-app-bank service. It
+maps a validated app bank only for the duration of a resident sequential file
+read, then restores flat memory. On the Z80 VERA SD backend the existing
+assembly-optimized 512-byte SD payload loop writes directly into the selected
+bank-window destination, avoiding a temporary file buffer and a second RAM
+copy. The file handle remains resident OS state; callers do not map banks
+themselves.
+ABI `0x0029` removes the resident `fat_append_file` vector. ABI `0x002A`
+removes `fat_write_file_replace` as well. `ECHO.COM` carries both redirection
+paths and its FAT/SD write stack locally, while `TOUCH.COM` remains the only
+consumer of resident file creation. This returns the complete generic file-write
+implementation's resident space without changing shell behavior.
 
 ### Banked App Contract
 
@@ -710,11 +716,12 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
   reliable signal or cheap probe.
 - The BDOS call gate exposes only a small subset of OS services; richer app services are intentionally routed through `app_common.h` to the RAM OS vector table.
 - The banked memory ABI provides a resident app-bank allocator, ownership-safe
-  volatile object catalog, and object block reads. `BANK.COM` provides the
-  platform-specific direct file-to-bank loader and diagnostics. The ABI does not
-  define executable bank overlays or persistent banked-object metadata.
-- The resident OS initializes reserved OS bank `$04` with its `JRE8` signature.
-  The app-bank allocation bitmap and volatile object catalog remain resident
+  volatile object catalog, object block reads, and safe file-to-app-bank reads.
+  `BANK.COM` retains only raw diagnostics. The ABI does not define executable
+  bank overlays or persistent banked-object metadata.
+- Z80 OS bank `$04` holds the boot/mount sector only while resident FAT
+  initialization is active. It is not part of the app-bank allocator; the
+  app-bank allocation bitmap and volatile object catalog remain resident
   software state; keeping them there avoids enough paging code to preserve the
   tight Z80 `SYSTEM.BIN` budget.
 - The additional SRAM beyond the CPU-visible 64 KiB is currently exposed as

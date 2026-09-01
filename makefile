@@ -56,7 +56,11 @@ endif
 
 APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM BENCH INPUT
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
-APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c
+APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c \
+	src/drivers/fat_file_write.c src/drivers/fat_file_append.c
 APP_FAT_INFO_SRCS = src/apps/app_fat_info.c
 APP_FAT_COPY_SRCS = src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
@@ -120,12 +124,12 @@ APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_be
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
 
-APP_Z80_FAST_SD_READ_APPS = SD LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
-APP_Z80_FAST_SD_WRITE_APPS = LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
+APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
+APP_Z80_FAST_SD_WRITE_APPS = ECHO LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
 $(foreach app,$(APP_Z80_FAST_SD_READ_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_READ_SRC)))
 $(foreach app,$(APP_Z80_FAST_SD_WRITE_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_WRITE_SRC)))
-APP_6502_FAST_SD_READ_APPS = SD LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
-APP_6502_FAST_SD_WRITE_APPS = LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
+APP_6502_FAST_SD_READ_APPS = SD ECHO LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
+APP_6502_FAST_SD_WRITE_APPS = ECHO LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
 $(foreach app,$(APP_6502_FAST_SD_READ_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_READ_SRC)))
 $(foreach app,$(APP_6502_FAST_SD_WRITE_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_WRITE_SRC)))
 
@@ -260,7 +264,7 @@ system_6502: directories
 		src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 		src/drivers/block_device.c src/drivers/block_device_write.c \
 		src/drivers/fat_read.c src/drivers/fat_write_common.c \
-		src/drivers/fat_file_write.c src/drivers/fat_touch.c \
+	src/drivers/fat_touch.c \
 		src/platform/6502/common/platform_6502.c \
 		$(MOS6502_VERA_SD_FAST_READ_SRC) $(MOS6502_VERA_SD_FAST_WRITE_SRC) \
 		src/platform/6502/common/run_program.s \
@@ -354,7 +358,7 @@ system_z80: directories
 		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 		src/drivers/block_device.c src/drivers/block_device_write.c \
 		src/drivers/fat_read.c src/drivers/fat_write_common.c \
-		src/drivers/fat_file_write.c src/drivers/fat_touch.c \
+	src/drivers/fat_touch.c \
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) $(Z80_VERA_SD_FAST_WRITE_SRC) \
 		-bn $(OUTZ80)/system.bin \

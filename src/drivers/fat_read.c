@@ -7,7 +7,9 @@
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
+#if !defined(JRE8BOS_SYSTEM) || !defined(_Z80)
 unsigned char boot_sector[512];
+#endif
 unsigned char fat_buffer[512];
 fat_params_t fat_params;
 block_device_status_t fat_work_status;

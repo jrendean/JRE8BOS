@@ -4,7 +4,11 @@
 #include "fat_read.h"
 #include "block_device.h"
 
+#if defined(JRE8BOS_SYSTEM) && defined(_Z80)
+#define boot_sector ((unsigned char*)0x4000)
+#else
 extern unsigned char boot_sector[512];
+#endif
 extern unsigned char fat_buffer[512];
 extern fat_params_t fat_params;
 extern block_device_status_t fat_work_status;
@@ -40,6 +44,17 @@ fat_status_t fat_add_entry_to_location(unsigned char is_root,
                                        unsigned char attributes,
                                        unsigned int start_cluster,
                                        unsigned long file_size);
+fat_status_t fat_write_data_to_new_chain(const unsigned char* data,
+                                         unsigned int length,
+                                         unsigned int* first_cluster);
+fat_status_t fat_find_entry_location_path(const char* path,
+                                          fat_dirent_t* entry,
+                                          unsigned int* entry_lba,
+                                          unsigned int* entry_offset);
+fat_status_t fat_update_file_entry(unsigned int entry_lba,
+                                   unsigned int entry_offset,
+                                   unsigned int start_cluster,
+                                   unsigned long file_size);
 void fat_write_u16_le(unsigned char* buf, unsigned int value);
 void fat_write_u32_le(unsigned char* buf, unsigned long value);
 unsigned char fat_format_8_3_name(const char* filename, unsigned char* out);

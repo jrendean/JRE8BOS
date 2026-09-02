@@ -494,7 +494,7 @@ Linker config: `platform/6502/sys/system_image.cfg`
 - The 6502 resident system still calls the ROM-reclaim path during startup, but
   stage zero has already reclaimed ROM before entering it.
 - The default 6502 ROM-disable control write is `0x04` to `0x8003`. The 6502 GAL treats `$8000-$80FF` as a ROM-disable trigger only while ROM is still enabled; after that write, `$8000+` becomes RAM so the OS vector table at `$8000` is usable.
-- The current 6502 GAL source is `src/gal/JRE6502/6502Decoder.PLD`. It repurposes the old `A4` input on GAL pin 15 as `RESET_N`, and pin 19 as the `ROM_DISABLED` latch state. Pin 20 remains the `/ROM` chip-select. Pin 18 selects VIA2, pin 17 selects ACIA, and pin 16 selects VERA.
+- The current 6502 GAL source is `src/firmware/gal/JRE6502/6502Decoder.PLD`. It repurposes the old `A4` input on GAL pin 15 as `RESET_N`, and pin 19 as the `ROM_DISABLED` latch state. Pin 20 remains the `/ROM` chip-select. Pin 18 selects VIA2, pin 17 selects ACIA, and pin 16 selects VERA.
 - The standalone 6502 system currently uses VERA SD internally for FAT access and omits GPIO SD/SPI code. Raw block access is carried by `SD.COM` as a diagnostic app, not exposed through the OS ABI.
 - The stage-zero model separates the low boot loader, resident image, OS vectors,
   transient metadata, low app memory, low system stack, and high-BSS regions.
@@ -556,7 +556,7 @@ Memory definition: `platform/z80/sys/system_image_memory.asm`
 - Z80 and 6502 VERA SD writes use matching platform-specific assembly loops for
   the 512-byte data payload after the write command and start token. These are
   linked into the resident system and app-local SD write users.
-- The current Z80 GAL source is `src/gal/JREZ80/Z80Decoder.PLD`. It latches
+- The current Z80 GAL source is `src/firmware/gal/JREZ80/Z80Decoder.PLD`. It latches
   ROM-disabled state from any I/O cycle in `$00-$1F`, clears that state on reset,
   and maps RAM over the full 64 KiB CPU address space after the latch is set.
   Software uses an output/write to that low I/O block for clarity, but the GAL

@@ -26,7 +26,7 @@ Hardware decode before ROM reclaim:
 - `$FE00-$FEFF`: I/O page, no RAM or ROM selected
 - `$FF00-$FFFF`: ROM, including CPU vectors
 
-The active 6502 GAL source is `src/gal/JRE6502/6502Decoder.PLD`.
+The active 6502 GAL source is `src/firmware/gal/JRE6502/6502Decoder.PLD`.
 
 ROM linker/runtime layout:
 
@@ -215,7 +215,7 @@ Hardware decode before ROM reclaim:
 - `$0000-$7FFF`: ROM
 - `$8000-$FFFF`: RAM
 
-The active Z80 GAL source is `src/gal/JREZ80/Z80Decoder.PLD`. It reclaims ROM
+The active Z80 GAL source is `src/firmware/gal/JREZ80/Z80Decoder.PLD`. It reclaims ROM
 when the CPU performs any I/O cycle in `$00-$1F`; the software uses an output
 write for clarity, but the GAL equation is not data-value-dependent.
 

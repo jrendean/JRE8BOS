@@ -10,8 +10,8 @@ ATTINY_AVRDUDE_PROGRAMMER ?= usbasp
 ATTINY_CFLAGS ?= -Os -Wall -Wextra -std=c99
 ATTINY_FLASH_MAX ?= 8192
 ATTINY_IMAGE ?= input_adapter_$(ATTINY_MCU)
-ATTINY_INPUT_ADAPTER_SRCS = src/attiny/input_adapter/input_adapter_attiny861.c \
-	src/attiny/input_adapter/ps2_keymap_us.c
+ATTINY_INPUT_ADAPTER_SRCS = src/firmware/attiny/input_adapter/input_adapter_attiny861.c \
+	src/firmware/attiny/input_adapter/ps2_keymap_us.c
 POWERSHELL ?= C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 PS = $(POWERSHELL) -NoProfile
 PS_SCRIPT = $(PS) -ExecutionPolicy Bypass -File
@@ -144,6 +144,7 @@ ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR := $(PS) -Command New-Item -ItemType Directory -Force -Path
     MKDIR_QUIET := > NUL
     CLEAN_OUT_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)','$(ROM6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROM6502)' | Out-Null"
+    CLEAN_STRAY_6502_OBJECTS := $(PS) -Command "Get-ChildItem -Path 'src' -Recurse -Filter '*.o' -File -ErrorAction SilentlyContinue | Remove-Item -Force"
     CLEAN_OUT_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)','$(ROMZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROMZ80)' | Out-Null"
     COPY_SD_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)','$(SD6502)\UTIL' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\UTIL';)"
     COPY_SD_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)','$(SDZ80)\UTIL' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\UTIL';)"
@@ -151,6 +152,7 @@ else
     MKDIR := mkdir -p
     MKDIR_QUIET := >/dev/null
     CLEAN_OUT_6502 := rm -rf $(OUT6502) $(ROM6502) && mkdir -p $(OUT6502) $(ROM6502)
+    CLEAN_STRAY_6502_OBJECTS := find src -name '*.o' -type f -delete
     CLEAN_OUT_Z80 := rm -rf $(OUTZ80) $(ROMZ80) && mkdir -p $(OUTZ80) $(ROMZ80)
     COPY_SD_6502 := rm -rf $(SD6502) && mkdir -p $(SD6502)/UTIL && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_ROOT_COMS),$(OUT6502)/$(com)) $(SD6502)/ && cp $(foreach com,$(APP_UTIL_COMS),$(OUT6502)/$(com)) $(SD6502)/UTIL/
     COPY_SD_Z80 := rm -rf $(SDZ80) && mkdir -p $(SDZ80)/UTIL && cp $(OUTZ80)/stage0.bin $(SDZ80)/STAGE0.BIN && cp $(OUTZ80)/system.bin $(SDZ80)/SYSTEM.BIN && cp $(foreach com,$(APP_ROOT_COMS),$(OUTZ80)/$(com)) $(SDZ80)/ && cp $(foreach com,$(APP_UTIL_COMS),$(OUTZ80)/$(com)) $(SDZ80)/UTIL/
@@ -224,6 +226,7 @@ ${SDZ80}: ${SDDIR}
 
 clean_6502: ${OUTDIR}
 	$(CLEAN_OUT_6502)
+	$(CLEAN_STRAY_6502_OBJECTS)
 
 clean_z80: ${OUTDIR}
 	$(CLEAN_OUT_Z80)
@@ -415,7 +418,7 @@ $(foreach app,$(APP_NAMES),$(eval $(call APP_Z80_RULE,$(app))))
 
 attiny_input_adapter: directories
 	$(AVR_GCC) -mmcu=$(ATTINY_MCU) $(ATTINY_CFLAGS) \
-		-I src/attiny/input_adapter \
+		-I src/firmware/attiny/input_adapter \
 		$(ATTINY_INPUT_ADAPTER_SRCS) \
 		-o $(OUTATTINY)/$(ATTINY_IMAGE).elf
 	$(AVR_OBJCOPY) -O ihex -R .eeprom \

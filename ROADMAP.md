@@ -58,7 +58,7 @@ Status as of the current filesystem/memory checkpoint:
   reliable resident console input path. Future keyboard work should use the
   uniform hardware/interface direction in
   `docs/wiring/KEYBOARD_INTERFACE_PLAN.md`.
-- The ATtiny861A input adapter lives under `src/attiny/input_adapter/`. It
+- The ATtiny861A input adapter lives under `src/firmware/attiny/input_adapter/`. It
   supports one PS/2 keyboard, one PS/2 mouse, four SNES controller ports, and a
   CPU-paced latch/clock/data/ready host interface. Z80 hardware validation has
   covered adapter status, translated keyboard characters, controller events, and

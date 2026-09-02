@@ -3,7 +3,7 @@
 This captures the working programming path for the ATF1504AS PLCC44 memory CPLD.
 The current WinCUPL project source is:
 
-- `src/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`
+- `src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`
 
 ## Working Tool Flow
 
@@ -55,7 +55,7 @@ Notes:
 
 The current project file is:
 
-- `src/gal/JRE8BOS/MemoryCard/MemoryCard.wcp`
+- `src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.wcp`
 
 Current project assumptions:
 

@@ -21,7 +21,7 @@ timing and controller polling, then presents a CPU-paced
 latch/clock/data interface to JRE8BOS. This avoids requiring I2C support on each
 CPU board and keeps timing-sensitive code out of `SYSTEM.BIN`.
 
-The firmware is in `src/attiny/input_adapter/`. The ATtiny861A adapter builds
+The firmware is in `src/firmware/attiny/input_adapter/`. The ATtiny861A adapter builds
 separate PS/2 keyboard and mouse support plus four SNES controller ports. `UTIL\INPUT` is now
 the host-side diagnostic for keyboard, character, mouse, and SNES controller
 adapter messages.

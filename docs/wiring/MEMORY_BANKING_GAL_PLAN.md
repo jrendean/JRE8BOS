@@ -25,8 +25,8 @@ banked SRAM window using one ATF1504AS-class memory-management CPLD if possible.
 
 Keep the current CPU GALs as address/control decoders:
 
-- 6502: `src/gal/JRE6502/6502Decoder.PLD`
-- Z80: `src/gal/JREZ80/Z80Decoder.PLD`
+- 6502: `src/firmware/gal/JRE6502/6502Decoder.PLD`
+- Z80: `src/firmware/gal/JREZ80/Z80Decoder.PLD`
 
 Move persistent memory-control state out of those GALs and into new
 memory-management logic:
@@ -45,7 +45,7 @@ Preferred implementation:
 
 Preferred draft source:
 
-- WinCUPL project source: `src/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`
+- WinCUPL project source: `src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`
 
 A single GAL22V10 is unlikely to be a good fit for both registered bank state and
 the SRAM high-address mux at the same time. If the ATF1504AS pinout gets tight,
@@ -158,7 +158,7 @@ Bank/window hardware:
 ## Wiring Integration
 
 The preferred memory CPLD source is
-`src/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`. Keep this CPLD code common across
+`src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`. Keep this CPLD code common across
 6502 and Z80 if the CPU-local GALs provide the same abstract signals:
 
 - `RAM_SEL_N`: active-low CPU-visible RAM region select

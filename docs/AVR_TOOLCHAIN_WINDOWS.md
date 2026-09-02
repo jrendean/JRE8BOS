@@ -5,7 +5,7 @@ Project: JRE8BOS
 Status: setup notes for ATtiny input-adapter firmware
 
 These notes track the Windows AVR setup used for the ATtiny input-adapter
-prototype under `src/attiny/input_adapter/`.
+prototype under `src/firmware/attiny/input_adapter/`.
 
 Primary setup reference:
 

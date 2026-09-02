@@ -35,6 +35,9 @@
 #define VERA_PALETTE_ADDR 0x1FA00UL
 #define VERA_SPRITE_ATTR_ADDR 0x1FC00UL
 #define VERA_DEMO_SPRITE_ADDR 0x1C000UL
+#define VERA_CURSOR_LINE_ADDR 0x1C020UL
+#define VERA_CURSOR_BOX_ADDR  0x1C040UL
+#define VERA_CURSOR_SPRITE_INDEX 1
 #define VERA_BITMAP_ADDR 0x10000UL
 #define VERA_TILE_DATA_ADDR 0x10000UL
 #define VERA_TILE_MAP_ADDR 0x18000UL
@@ -61,6 +64,20 @@ static const unsigned char demo_sprite_8x8_4bpp[32] = {
     0x11, 0x11, 0x11, 0x11
 };
 
+static const unsigned char cursor_line_8x8_4bpp[32] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00
+};
+
+static const unsigned char cursor_box_8x8_4bpp[32] = {
+    0xFF, 0xFF, 0xFF, 0xFF, 0xF0, 0x00, 0x00, 0x0F,
+    0xF0, 0x00, 0x00, 0x0F, 0xF0, 0x00, 0x00, 0x0F,
+    0xF0, 0x00, 0x00, 0x0F, 0xF0, 0x00, 0x00, 0x0F,
+    0xF0, 0x00, 0x00, 0x0F, 0xFF, 0xFF, 0xFF, 0xFF
+};
+
 static unsigned char vera_load_buffer[VERA_LOAD_BUFFER_SIZE];
 
 static void vera_palette_set(unsigned char index, unsigned char r, unsigned char g, unsigned char b);
@@ -76,6 +93,7 @@ static void vera_usage(void) {
     app_puts("  vram poke addr value | fill addr len value | dump addr len\n");
     app_puts("  palette set index r,g,b | bars | load file\n");
     app_puts("  sprite show x,y [addr] | move x,y [addr] | hide | bounce\n");
+    app_puts("  cursor line|box x,y | attr x,y color | read x,y | off\n");
     app_puts("  psg tone freq vol | noise vol | stop\n");
 }
 
@@ -814,6 +832,75 @@ static void vera_sprite_init_demo(void) {
     vera_sprite_enable();
 }
 
+static unsigned long vera_text_cell_addr(unsigned char x, unsigned char y) {
+    return VERA_TEXT_MAP_ADDR + ((unsigned long)y * VERA_TEXT_STRIDE) +
+           ((unsigned long)x * 2UL);
+}
+
+static void vera_cmd_cursor(int argc, char* argv[]) {
+    unsigned char x;
+    unsigned char y;
+    unsigned char value;
+    unsigned char ch;
+    unsigned long address;
+
+    if (argc < 3) {
+        app_puts("Usage: vera cursor line|box x,y | attr x,y color | read x,y | off\n");
+        return;
+    }
+    if (app_strcmp(argv[2], "off") == 0) {
+        if (argc != 3) {
+            app_puts("Usage: vera cursor off\n");
+            return;
+        }
+        vera_sprite_write_attr(VERA_CURSOR_SPRITE_INDEX, VERA_CURSOR_LINE_ADDR, 0, 0, 0);
+        return;
+    }
+    if ((app_strcmp(argv[2], "line") == 0 || app_strcmp(argv[2], "box") == 0) &&
+        argc == 4 && parse_pair_u8(argv[3], &x, &y, 0) &&
+        x < VERA_TEXT_COLUMNS && y < VERA_TEXT_ROWS) {
+        unsigned long image_addr = app_strcmp(argv[2], "line") == 0 ?
+                                   VERA_CURSOR_LINE_ADDR : VERA_CURSOR_BOX_ADDR;
+
+        if (image_addr == VERA_CURSOR_LINE_ADDR) {
+            vera_vram_write_seq(image_addr, cursor_line_8x8_4bpp,
+                                sizeof(cursor_line_8x8_4bpp));
+        } else {
+            vera_vram_write_seq(image_addr, cursor_box_8x8_4bpp,
+                                sizeof(cursor_box_8x8_4bpp));
+        }
+        vera_sprite_enable();
+        vera_sprite_write_attr(VERA_CURSOR_SPRITE_INDEX, image_addr,
+                               (unsigned int)x << 3, (unsigned int)y << 3, 1);
+        return;
+    }
+    if (app_strcmp(argv[2], "attr") == 0 && argc == 5 &&
+        parse_pair_u8(argv[3], &x, &y, 0) && parse_u8_arg(argv[4], &value) &&
+        x < VERA_TEXT_COLUMNS && y < VERA_TEXT_ROWS) {
+        address = vera_text_cell_addr(x, y);
+        ch = vera_vram_read(address);
+        vera_write_text_cell(x, y, ch, value);
+        return;
+    }
+    if (app_strcmp(argv[2], "read") == 0 && argc == 4 &&
+        parse_pair_u8(argv[3], &x, &y, 0) && x < VERA_TEXT_COLUMNS && y < VERA_TEXT_ROWS) {
+        address = vera_text_cell_addr(x, y);
+        ch = vera_vram_read(address);
+        value = vera_vram_read(address + 1UL);
+        app_puts("cell ");
+        app_put_hex8(x);
+        app_putc(',');
+        app_put_hex8(y);
+        app_puts(" char $");
+        app_put_hex8(ch);
+        app_puts(" color $");
+        app_put_hex8(value);
+        app_putc('\n');
+        return;
+    }
+    app_puts("Usage: vera cursor line|box x,y | attr x,y color | read x,y | off\n");
+}
+
 static void vera_cmd_sprite(int argc, char* argv[]) {
     unsigned long image_addr = VERA_DEMO_SPRITE_ADDR;
     unsigned char x8;
@@ -1019,6 +1106,10 @@ void transient_main(void) {
     }
     if (app_strcmp(argv[1], "sprite") == 0) {
         vera_cmd_sprite(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "cursor") == 0) {
+        vera_cmd_cursor(argc, argv);
         return;
     }
     if (app_strcmp(argv[1], "psg") == 0) {

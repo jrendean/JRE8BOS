@@ -94,12 +94,29 @@ void console_dump_pair(const char* name, unsigned int value) {
 
 #define CONSOLE_HISTORY_COUNT 4
 #define CONSOLE_HISTORY_MAX   96
-#define CONSOLE_VERA_CURSOR   0xDB
+#define CONSOLE_VERA_REG_ADDR_L 0x00
+#define CONSOLE_VERA_REG_ADDR_M 0x01
+#define CONSOLE_VERA_REG_ADDR_H 0x02
+#define CONSOLE_VERA_REG_DATA0  0x03
+#define CONSOLE_VERA_REG_CTRL   0x05
+#define CONSOLE_VERA_REG_DC_VIDEO 0x09
+#define CONSOLE_VERA_ADDR_INC_1 0x10
+#define CONSOLE_VERA_DC_VIDEO_SPRITES 0x40
+#define CONSOLE_VERA_CURSOR_SPRITE 1
+#define CONSOLE_VERA_CURSOR_IMAGE_ADDR 0x1C020UL
+#define CONSOLE_VERA_SPRITE_ATTR_ADDR 0x1FC00UL
 
 static char console_history[CONSOLE_HISTORY_COUNT][CONSOLE_HISTORY_MAX];
 static char console_history_draft[CONSOLE_HISTORY_MAX];
 static unsigned char console_history_count;
 static unsigned char console_history_next;
+static unsigned char console_vera_cursor_ready;
+static const unsigned char console_vera_cursor_image[32] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00
+};
 
 static void console_editor_copy(char* dst, const char* src, int length) {
     int i;
@@ -157,16 +174,61 @@ static void console_editor_move_left(int count) {
     }
 }
 
-static void console_editor_restore_vera_cursor(const char* buffer,
-                                                int length,
-                                                int cursor) {
-    boot_vera_putc(cursor < length ? buffer[cursor] : ' ');
-    boot_vera_putc(0x1D);
+static void console_vera_set_address(unsigned long address) {
+    boot_vera_write_reg(CONSOLE_VERA_REG_CTRL, 0x00);
+    boot_vera_write_reg(CONSOLE_VERA_REG_ADDR_L, (unsigned char)address);
+    boot_vera_write_reg(CONSOLE_VERA_REG_ADDR_M, (unsigned char)(address >> 8));
+    boot_vera_write_reg(CONSOLE_VERA_REG_ADDR_H,
+                        (unsigned char)(CONSOLE_VERA_ADDR_INC_1 | (address >> 16)));
+}
+
+static void console_vera_write_cursor_sprite(unsigned char x,
+                                             unsigned char y,
+                                             unsigned char enabled) {
+    unsigned long attr_addr = CONSOLE_VERA_SPRITE_ATTR_ADDR +
+                              ((unsigned long)CONSOLE_VERA_CURSOR_SPRITE * 8UL);
+
+    console_vera_set_address(attr_addr);
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0,
+                        (unsigned char)(CONSOLE_VERA_CURSOR_IMAGE_ADDR >> 5));
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0,
+                        (unsigned char)((CONSOLE_VERA_CURSOR_IMAGE_ADDR >> 13) & 0x0F));
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, x);
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, 0x00);
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, y);
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, 0x00);
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, enabled ? 0x0C : 0x00);
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, 0x00);
+}
+
+static void console_vera_init_cursor(void) {
+    unsigned char i;
+
+    if (console_vera_cursor_ready) {
+        return;
+    }
+    console_vera_set_address(CONSOLE_VERA_CURSOR_IMAGE_ADDR);
+    for (i = 0; i < sizeof(console_vera_cursor_image); i++) {
+        boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, console_vera_cursor_image[i]);
+    }
+    boot_vera_write_reg(CONSOLE_VERA_REG_CTRL, 0x00);
+    boot_vera_write_reg(CONSOLE_VERA_REG_DC_VIDEO,
+                        (unsigned char)(boot_vera_read_reg(CONSOLE_VERA_REG_DC_VIDEO) |
+                                        CONSOLE_VERA_DC_VIDEO_SPRITES));
+    console_vera_cursor_ready = 1;
 }
 
 static void console_editor_draw_vera_cursor(void) {
-    boot_vera_putc(CONSOLE_VERA_CURSOR);
-    boot_vera_putc(0x1D);
+    console_vera_init_cursor();
+    console_vera_write_cursor_sprite((unsigned char)(vera_get_cursor_x() << 3),
+                                     (unsigned char)(vera_get_cursor_y() << 3),
+                                     1);
+}
+
+static void console_editor_hide_vera_cursor(void) {
+    if (console_vera_cursor_ready) {
+        console_vera_write_cursor_sprite(0, 0, 0);
+    }
 }
 
 static void console_editor_replace(char* buffer,
@@ -248,8 +310,8 @@ static void console_getline_editor(char* buffer, int maxlen, unsigned char histo
         sys_input_event_t event;
 
         sys_input_get_event(&event);
-        console_editor_restore_vera_cursor(buffer, i, cursor);
         if (event.type == SYS_INPUT_EVENT_ENTER) {
+            console_editor_hide_vera_cursor();
             console_putc('\n');
             if (history_enabled) {
                 console_history_add(buffer, i);

@@ -22,6 +22,8 @@ void vera_clear(void);
 void vera_setcolor(unsigned char color);
 void vera_setborder(unsigned char color);
 void vera_goto(unsigned char x, unsigned char y);
+unsigned char vera_get_cursor_x(void);
+unsigned char vera_get_cursor_y(void);
 void vera_printstring(const char* s);
 void platform_vera_write_reg(unsigned char reg, unsigned char value);
 unsigned char platform_vera_read_reg(unsigned char reg);

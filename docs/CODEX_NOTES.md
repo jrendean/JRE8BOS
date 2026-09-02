@@ -39,6 +39,15 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Keep richer VERA graphics/sprite/sound demos app-local in `VERA.COM` or
   dedicated demo apps unless several apps or the console path need the same
   helper resident.
+- Normal apps must use the OS console calls and remain unaware of the UART,
+  VERA, and ATtiny input devices. `UTIL\VERA` is the intentional diagnostic
+  exception for direct graphics hardware control.
+- The shell editor uses a static VERA underline in private sprite slot 1, with
+  image data at `0x1C020`. It overlays the character under the edit point; do
+  not expose or reuse that cursor state as an app API.
+- `UTIL\VERA cursor` is the hardware test surface for future cursor work:
+  `line` and `box` use a dedicated sprite, while `attr` changes only a text
+  cell's color and `read` reports its character/color bytes.
 - Treat generic `VERA.COM load` as a diagnostic/convenience path, not the final
   game asset pipeline. The attempted bulk DATA0 helper did not materially speed
   up large bitmap loads on hardware; future fast loading likely needs

@@ -579,36 +579,29 @@ Questions to settle:
 ## Console/Input/Output Routing
 
 Todo:
-- Support console input from serial UART or a future uniform keyboard interface.
-  Direct PS/2 polling is retired from the normal build.
+- Completed: console input is mirrored from the serial UART and the uniform
+  ATtiny adapter keyboard path. Direct CPU-side PS/2 polling remains retired.
 - Completed: shell input supports backspace, left/right cursor movement, and
-  four in-RAM up/down command-recall entries. SD persistence and Home/End/Delete
-  remain deliberately deferred.
-- Expand output routing beyond the initial serial/VERA/both system setting.
-- Choose the keyboard hardware boundary before adding resident keyboard support.
-  Candidate directions include a small microcontroller adapter, 8042-style
-  controller, AMI keyboard-controller parts, or CPU-local interrupt hardware for
-  platform-specific boards.
-- Probe boot-time devices and report what was found. Treat the UART as always present, mirror output to VERA when register readback succeeds, and replace unconditional LCD init with a presence check.
+  four in-RAM up/down command-recall entries. The VERA editor cursor is a static
+  underline sprite which overlays, rather than replaces, the character beneath
+  it. SD persistence and Home/End/Delete remain deliberately deferred.
+- Keep normal console output mirrored to serial and VERA. Apps use the OS
+  console API and do not choose a target device.
+- Optional later work: probe boot-time devices and report what was found.
 
 Implementation thoughts:
-- Split console into device drivers and routing policy:
-  - input devices: UART, future keyboard adapter
-  - output devices: UART, VERA text, possibly LCD for diagnostics only
-  - console router: active input, active output, mirror output, fallback device
-- Extend OS vectors with console device selection and capability queries.
-- Keep ROM default conservative: UART first, optionally VERA output if initialized. ROM diagnostics should still work when keyboard/VERA are absent.
-- Let `SYSTEM.BIN` own richer console policy, such as:
-  - `console in uart|keyboard`
-  - `console out serial|vera|both`
-  - `console status`
-- Implement editing first against the existing UART path, then feed the same
-  console input path from the selected keyboard transport once it is reliable.
+- Keep the console router as the single policy boundary: UART and adapter feed
+  one input event path, while `console_putc` mirrors to UART and VERA text.
+- Do not add console selection/status vectors while mirrored I/O is the intended
+  product behavior; this preserves resident space and keeps apps device-agnostic.
+- `UTIL\VERA` may use direct VERA calls for graphics diagnostics only; it is not
+  a normal console-output route.
 - Keep command recall modest, such as 8 or 16 entries, and measure resident size
   before increasing history depth.
-- Current first step: system console output defaults to serial and can be switched
-  to VERA or mirrored to both from the shell.
-- ROM and `SYSTEM.BIN` should use the same console autodetect path so booting from SD can show the same device report on serial and VERA.
+- Current behavior: `SYSTEM.BIN` mirrors normal console output to serial and
+  VERA, and accepts both UART and adapter keyboard input.
+- Keep ROM and `SYSTEM.BIN` console behavior aligned where their smaller ROM
+  feature set permits it.
 - LCD detection likely needs either a safe HD44780 busy/status read with timeout or a platform capability override for write-only wiring.
 - Keyboard input should enter through a small transport with buffering/status,
   not through CPU-speed-sensitive PS/2 bit polling in the resident console loop.

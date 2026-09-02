@@ -358,6 +358,14 @@ void vera_goto(unsigned char x, unsigned char y) {
     vera_text_set_cursor(&vera_driver, x, y);
 }
 
+unsigned char vera_get_cursor_x(void) {
+    return vera_driver.cursor_x;
+}
+
+unsigned char vera_get_cursor_y(void) {
+    return vera_driver.cursor_y;
+}
+
 #if !defined(JRE8BOS_SYSTEM)
 void vera_printstring(const char* s) {
     vera_text_puts(&vera_driver, s);

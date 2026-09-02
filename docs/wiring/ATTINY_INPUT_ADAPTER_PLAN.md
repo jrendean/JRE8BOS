@@ -26,8 +26,8 @@ Hardware validation so far:
 - PS/2 keyboard reports translated character/control messages such as `<CR>`,
   shifted letters, lowercase letters, and space.
 - PS/2 mouse movement and button messages are implemented and visible through
-  `INPUT.COM`.
-- `INPUT.COM` is the current diagnostic for this adapter path.
+  `UTIL\INPUT`.
+- `UTIL\INPUT` is the current diagnostic for this adapter path.
 
 Current growth:
 
@@ -338,17 +338,23 @@ The host side should use a small shared adapter driver with platform callbacks:
 - delay
 
 The generic 32-bit host message reader exists in
-`src/drivers/driver_input_adapter.c` and is linked into both `INPUT.COM` and
+`src/drivers/driver_input_adapter.c` and is linked into both `UTIL\INPUT` and
 `SYSTEM.BIN`.
 The resident integration feeds translated keyboard character and navigation
 messages into `console_getline()` while leaving the serial UART as a fallback
 input path. It provides backspace, left/right cursor movement, and four
 session-only up/down history entries. UART CSI arrow sequences normalize to the
 same events. SD-backed history and Home/End/Delete are intentionally deferred.
+Apps can poll adapter events through the resident C ABI: call
+`app_input_poll(&event)` with an `os_input_event_t`. The call is nonblocking and
+returns zero when no valid event is available. The event layout is identical to
+the four-byte adapter message, so keyboard, mouse, and all four SNES ports use
+one app-facing contract. `UTIL\INPUT api [count]` exercises this ABI path;
+`UTIL\INPUT watch [count]` remains the lower-level transport diagnostic.
 The system drains adapter messages into a small resident character queue so raw
 key down/up messages do not block later character messages. Controller messages
-are ignored by the shell for now; expose them through OS vectors only after a
-game or resident input API needs them.
+are ignored by the shell; apps can read them through `app_input_poll()`, while
+higher-level controller policy stays app-local.
 Normal system builds include this resident adapter path. If the adapter is not
 connected and the host `ADAPT_READY` line floats/asserts, resident polling backs
 off after repeated idle/all-high messages so serial input still behaves normally.
@@ -365,40 +371,40 @@ make 6502
 
 The current test commands are:
 
-- `INPUT.COM`: ATtiny host protocol test. This clocks 32-bit messages from the
+- `UTIL\INPUT`: ATtiny host protocol test. This clocks 32-bit messages from the
   adapter through `ADAPT_LATCH`, `ADAPT_CLOCK`, `ADAPT_DATA`, and
   `ADAPT_READY`.
-  - `input watch [count]`: print all queued messages.
-  - `input chars [count]`: print only translated character/control messages.
-  - `input snes [count]`: print only SNES controller state changes, including
+  - `util\input watch [count]`: print all queued messages.
+  - `util\input chars [count]`: print only translated character/control messages.
+  - `util\input snes [count]`: print only SNES controller state changes, including
     button names.
-  - `input mouse [count]`: print only PS/2 mouse movement/button messages.
-  - `input lines`: show host `ready` and `data` line state.
+  - `util\input mouse [count]`: print only PS/2 mouse movement/button messages.
+  - `util\input lines`: show host `ready` and `data` line state.
 
 Recommended ATtiny smoke-test order:
 
 1. Program the ATtiny with `output/attiny/input_adapter_attiny861a.hex`.
 2. Power the adapter and host from the same ground reference.
-3. Boot JRE8BOS with the freshly built `INPUT.COM`.
-4. Run `input lines`.
+3. Boot JRE8BOS with the freshly built `UTIL\INPUT.COM`.
+4. Run `util\input lines`.
    - Expected idle shape after reset: `ready 0`.
    - `data` may be either 0 or 1 when no message is active.
-5. Press and release a PS/2 key, then run `input`.
+5. Press and release a PS/2 key, then run `util\input`.
    - Expected translated key message: `INPUT char dev $00 val $00xx`.
    - Non-translated keys may produce raw key down/up messages.
-6. Press or release a SNES button, then run `input`.
+6. Press or release a SNES button, then run `util\input`.
    - Expected controller message: `INPUT snes dev $01 val $xxxx` through
      `INPUT snes dev $04 val $xxxx`.
-7. Run `input watch 20` while pressing keys or controller buttons.
+7. Run `util\input watch 20` while pressing keys or controller buttons.
    - The command prints 20 queued adapter messages and then returns to the
      shell.
-8. Run `input chars 20` while typing simple keys.
+8. Run `util\input chars 20` while typing simple keys.
    - Expected examples include `'a'`, `<CR>`, `<BS>`, and shifted letters.
-9. With a PS/2 mouse connected on PA6/PA7 at reset, run `input mouse 20` and
+9. With a PS/2 mouse connected on PA6/PA7 at reset, run `util\input mouse 20` and
    move/click the mouse.
    - Expected examples include `INPUT mouse move dev $05 ...` and
      `INPUT mouse btn dev $05 ...`.
 
-If `input watch 20` appears to wait forever, the adapter is not asserting
-`ADAPT_READY` or no input events are being queued. Run `input lines` first to
+If `util\input watch 20` appears to wait forever, the adapter is not asserting
+`ADAPT_READY` or no input events are being queued. Run `util\input lines` first to
 confirm the ready line and wiring.

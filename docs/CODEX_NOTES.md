@@ -120,8 +120,9 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Read-only file handles are now resident ABI `0x0018`: up to four simultaneous
   sequential read handles. Keep write handles separate until their resident size
   cost is measured against the large FAT write apps.
-- File create/replace/append are now resident write ABI calls. This made
-  `TOUCH.COM` and `ECHO.COM` small enough to be worth the resident cost.
+- Do not restore file create/replace/append to the resident ABI without a fresh
+  size measurement. `TOUCH.COM` and `ECHO.COM` now carry those write paths
+  locally to protect `SYSTEM.BIN` space.
 - Moving delete into the OS was measured and is a good future candidate, but is
   currently deferred to preserve `SYSTEM.BIN` headroom. Measured cost/savings:
   6502 `SYSTEM.BIN` +601 bytes, `DEL.COM` -13671 bytes, `COPY.COM` -648 bytes,
@@ -153,6 +154,16 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - `TYPE.COM` is the primary file-print app. `CAT` aliases to `TYPE.COM`.
 - Prefer DOS/CP/M-like command names and behavior when it does not add major
   complexity or resident size.
+
+## SD App Layout
+
+- Keep source files under `src/apps/`; their source placement does not need to
+  mirror the SD-card tree.
+- Generated SD roots contain normal shell commands. Stable diagnostics and
+  hardware utilities are placed under `UTIL/`: `HELLO`, `LED`, `LCD`, `VERA`,
+  `DEBUG`, `SD`, `BANK`, `HEXDUMP`, `MEM`, `BENCH`, and `INPUT`.
+- There is no search path. Invoke a utility explicitly, for example
+  `UTIL\BANK` or `UTIL\INPUT api 20`. Root commands retain their short form.
 
 ## Documentation
 

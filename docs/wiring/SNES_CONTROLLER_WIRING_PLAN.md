@@ -54,11 +54,11 @@ ATtiny input adapter.
 
 ## App And Adapter Direction
 
-`SNES.COM` has been removed from normal builds. `INPUT.COM` is now the adapter
+`SNES.COM` has been removed from normal builds. `UTIL\INPUT` is now the adapter
 diagnostic for PS/2 keyboard and SNES controller events.
 
 ```text
-A>INPUT SNES
+A>UTIL\INPUT SNES
 INPUT snes dev $01 val $0008 START
 ```
 
@@ -81,6 +81,6 @@ Button bit order:
 - bit 11: R
 
 The ATtiny861A input adapter firmware supports four SNES controller ports
-through `INPUT.COM`. That path uses the 32-bit latch/clock/data adapter message
-protocol and is the likely resident/game-input direction. Expose controller
-state through an OS vector only after a game or resident input API needs it.
+through `UTIL\INPUT`. That path uses the 32-bit latch/clock/data adapter message
+protocol. Apps can read controller state through `app_input_poll()` / the OS
+ABI `input_poll`; games apply their own mappings and policy.

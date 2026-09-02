@@ -53,6 +53,7 @@
 #define app_mem_bank_object_read os->mem_bank_object_read
 #define app_mem_bank_file_read os->mem_bank_file_read
 #define app_fat_invalidate_media_cache os->fat_invalidate_media_cache
+#define app_input_poll os->input_poll
 #define app_vera_clear os->vera_clear
 #define app_vera_putc os->vera_putc
 #define app_vera_goto os->vera_goto

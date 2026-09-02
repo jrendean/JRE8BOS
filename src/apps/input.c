@@ -236,6 +236,21 @@ static void input_watch(unsigned char count, unsigned char filter) {
     }
 }
 
+static void input_api_watch(unsigned char count) {
+    unsigned char printed = 0;
+    os_input_event_t message;
+
+    app_puts("INPUT api\n");
+    while (printed < count) {
+        if (app_input_poll(&message)) {
+            input_print_message(&message);
+            printed++;
+        } else {
+            input_delay();
+        }
+    }
+}
+
 void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
@@ -261,6 +276,17 @@ void transient_main(void) {
             return;
         }
         input_watch(count, INPUT_FILTER_ALL);
+        return;
+    }
+
+    if ((argc == 2 || argc == 3) && app_strcmp(argv[1], "api") == 0) {
+        unsigned char count = 20;
+
+        if (argc == 3 && !app_parse_number_u8_arg(argv[2], &count)) {
+            app_puts("INPUT: count\n");
+            return;
+        }
+        input_api_watch(count);
         return;
     }
 
@@ -297,5 +323,5 @@ void transient_main(void) {
         return;
     }
 
-    app_puts("Usage: input [lines|watch [count]|chars [count]|snes [count]|mouse [count]]\n");
+    app_puts("Usage: input [lines|watch [count]|api [count]|chars [count]|snes [count]|mouse [count]]\n");
 }

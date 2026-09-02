@@ -2,10 +2,11 @@
 #define OS_H
 
 #include "fat_read.h"
+#include "driver_input_adapter.h"
 #include "memory_control.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x002B
+#define OS_ABI_VERSION 0x002C
 
 #define OS_PATH_MAX 32
 #define OS_INVALID_HANDLE 0xFF
@@ -59,6 +60,8 @@ typedef struct {
     unsigned int end;
     unsigned char type;
 } os_memory_region_t;
+
+typedef input_adapter_message_t os_input_event_t;
 
 typedef struct {
     unsigned int abi_version;
@@ -135,6 +138,7 @@ typedef struct {
                                        unsigned char handle,
                                        unsigned int max_bytes,
                                        unsigned int* bytes_read);
+    unsigned char (*input_poll)(os_input_event_t* event);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)

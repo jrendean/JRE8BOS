@@ -54,8 +54,12 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_NAMES = HELP HELLO LED LCD VERA DEBUG SD BANK TYPE LOAD LABEL PWD DIR HEXDUMP TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB MEM BENCH INPUT
+APP_ROOT_NAMES = HELP TYPE LOAD LABEL PWD DIR TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB
+APP_UTIL_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH INPUT
+APP_NAMES = $(APP_ROOT_NAMES) $(APP_UTIL_NAMES)
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
+APP_ROOT_COMS = $(addsuffix .COM,$(APP_ROOT_NAMES))
+APP_UTIL_COMS = $(addsuffix .COM,$(APP_UTIL_NAMES))
 APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -141,15 +145,15 @@ ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     MKDIR_QUIET := > NUL
     CLEAN_OUT_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)','$(ROM6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROM6502)' | Out-Null"
     CLEAN_OUT_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)','$(ROMZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROMZ80)' | Out-Null"
-    COPY_SD_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';)"
-    COPY_SD_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';)"
+    COPY_SD_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)','$(SD6502)\UTIL' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\UTIL';)"
+    COPY_SD_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)','$(SDZ80)\UTIL' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\UTIL';)"
 else
     MKDIR := mkdir -p
     MKDIR_QUIET := >/dev/null
     CLEAN_OUT_6502 := rm -rf $(OUT6502) $(ROM6502) && mkdir -p $(OUT6502) $(ROM6502)
     CLEAN_OUT_Z80 := rm -rf $(OUTZ80) $(ROMZ80) && mkdir -p $(OUTZ80) $(ROMZ80)
-    COPY_SD_6502 := rm -rf $(SD6502) && mkdir -p $(SD6502) && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_COMS),$(OUT6502)/$(com)) $(SD6502)/
-    COPY_SD_Z80 := rm -rf $(SDZ80) && mkdir -p $(SDZ80) && cp $(OUTZ80)/stage0.bin $(SDZ80)/STAGE0.BIN && cp $(OUTZ80)/system.bin $(SDZ80)/SYSTEM.BIN && cp $(foreach com,$(APP_COMS),$(OUTZ80)/$(com)) $(SDZ80)/
+    COPY_SD_6502 := rm -rf $(SD6502) && mkdir -p $(SD6502)/UTIL && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_ROOT_COMS),$(OUT6502)/$(com)) $(SD6502)/ && cp $(foreach com,$(APP_UTIL_COMS),$(OUT6502)/$(com)) $(SD6502)/UTIL/
+    COPY_SD_Z80 := rm -rf $(SDZ80) && mkdir -p $(SDZ80)/UTIL && cp $(OUTZ80)/stage0.bin $(SDZ80)/STAGE0.BIN && cp $(OUTZ80)/system.bin $(SDZ80)/SYSTEM.BIN && cp $(foreach com,$(APP_ROOT_COMS),$(OUTZ80)/$(com)) $(SDZ80)/ && cp $(foreach com,$(APP_UTIL_COMS),$(OUTZ80)/$(com)) $(SDZ80)/UTIL/
 endif
 
 all: 6502 z80

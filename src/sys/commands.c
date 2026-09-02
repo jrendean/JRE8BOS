@@ -194,22 +194,39 @@ static void transient_update_cache(const char* filename, unsigned int file_size)
 
 static unsigned char build_transient_filename(const char* command, char* filename, unsigned int max_len) {
     unsigned int i = 0;
+    unsigned char component_length = 0;
 
     if (!shell_uses_supported_drive(command)) {
         return 0;
     }
     command = shell_strip_current_drive(command);
 
-    if (max_len < 13 || command[0] == '\0') {
+    if (max_len < 5 || command[0] == '\0') {
         return 0;
     }
 
     while (command[i] != '\0') {
-        if (command[i] == '.' || i >= 8) {
+        if (i + 5 >= max_len || command[i] == '.') {
             return 0;
         }
-        filename[i] = sys_ascii_upper_char(command[i]);
+        if (command[i] == '/' || command[i] == '\\') {
+            if (component_length == 0) {
+                return 0;
+            }
+            filename[i] = command[i];
+            component_length = 0;
+        } else {
+            if (component_length >= 8) {
+                return 0;
+            }
+            filename[i] = sys_ascii_upper_char(command[i]);
+            component_length++;
+        }
         i++;
+    }
+
+    if (component_length == 0) {
+        return 0;
     }
 
     filename[i++] = '.';
@@ -221,15 +238,16 @@ static unsigned char build_transient_filename(const char* command, char* filenam
 }
 
 static unsigned char try_transient_command(const char* command_line, const char* command) {
-    char filename[13];
+    char filename[OS_PATH_MAX];
     fat_status_t status;
     unsigned int bytes_read;
+    unsigned char cacheable = (unsigned char)!os->path_has_separator(command);
 
     if (!build_transient_filename(command, filename, sizeof(filename))) {
         return 0;
     }
 
-    if (transient_cache_matches(filename)) {
+    if (cacheable && transient_cache_matches(filename)) {
         transient_run_cached(command_line);
         return 1;
     }
@@ -268,7 +286,9 @@ static unsigned char try_transient_command(const char* command_line, const char*
     }
 
     transient_set_command_line(command_line);
-    transient_update_cache(filename, bytes_read);
+    if (cacheable) {
+        transient_update_cache(filename, bytes_read);
+    }
     os_transient_return_code = 0;
 
     trace_puts("Running $");

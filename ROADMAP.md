@@ -21,10 +21,10 @@ Status as of the current filesystem/memory checkpoint:
   `$1000-$23C8`, leaving 19511 bytes before the sector list at `$7000`. 6502
   stage-zero scratch/high-BSS is kept low at `$2500-$29FF` so the active loader
   cannot be overwritten by the resident sector load. 6502
-  resident `SYSTEM.BIN` is 28060 bytes and runs at `$8100-$EE9B`, leaving 3940
+  resident `SYSTEM.BIN` is 28387 bytes and runs at `$8100-$EFE2`, leaving 3613
   bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4893 bytes and runs
   at `$E700-$FA1C`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EB2A`, leaves 3285 raw
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EBF6`, leaves 3081 raw
   bytes before high state at `$F800`, and has 3072 bytes of sector-rounded
   load room.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
@@ -62,12 +62,13 @@ Status as of the current filesystem/memory checkpoint:
   supports one PS/2 keyboard, one PS/2 mouse, four SNES controller ports, and a
   CPU-paced latch/clock/data/ready host interface. Z80 hardware validation has
   covered adapter status, translated keyboard characters, controller events, and
-  mouse messages through `INPUT.COM`. `SYSTEM.BIN` has resident input integration:
+  mouse messages through `UTIL\INPUT`. `SYSTEM.BIN` has resident input integration:
   `console_getline()` polls both UART and adapter keyboard-character/navigation
-  messages,
+  messages, while the public nonblocking `input_poll` ABI exposes raw adapter
+  events to apps,
   draining adapter characters into a small resident queue so raw down/up events
   do not make normal typing overflow the adapter queue.
-  `SNES.COM` has been retired; `INPUT.COM` now includes the adapter SNES
+  `SNES.COM` has been retired; `UTIL\INPUT` now includes the adapter SNES
   controller diagnostic path.
 
 Current flat-memory refactor direction:
@@ -418,10 +419,10 @@ out of the OS, moving path helpers and create/replace/append into the resident
 ABI, moving verbose media reporting to `LABEL.COM /v`, and adding Z80/6502
 assembly payload loops for VERA SD reads/writes:
 
-- 6502 `SYSTEM.BIN`: 28060 bytes, `$8100-$EE9B`, 3940 bytes free before `$FE00`
+- 6502 `SYSTEM.BIN`: 28387 bytes, `$8100-$EFE2`, 3613 bytes free before `$FE00`
 - 6502 `STAGE0.BIN`: 5065 bytes, `$1000-$23C8`
-- Z80 `SYSTEM.BIN`: 26411 bytes, `$8400-$EB2A`, 3072 bytes of sector-rounded
-  free load room and 3285 bytes of raw free space before `$F800`
+- Z80 `SYSTEM.BIN`: 26615 bytes, `$8400-$EBF6`, 3072 bytes of sector-rounded
+  free load room and 3081 bytes of raw free space before `$F800`
 - Z80 `STAGE0.BIN`: 4893 bytes, `$E700-$FA1C`
 
 ### 6. Memory Map Changes: First Implementation Step
@@ -670,8 +671,8 @@ Questions to settle:
 
 Todo:
 - Provide a portable controller API that can report raw button state and controller presence.
-- Keep controller state out of the resident OS ABI until a game or resident input
-  API needs it.
+- The resident `input_poll` ABI now exposes controller state alongside keyboard
+  and mouse adapter events; keep higher-level game policy app-local.
 
 Implementation thoughts:
 - Use the existing `snes.s` reference as the hardware template:
@@ -685,8 +686,8 @@ Implementation thoughts:
 - The direct polling implementation existed as `SNES.COM`, using a shared C
   driver with platform callbacks for latch, clock, and data. It was useful for
   wiring bring-up but has been retired from normal builds.
-- Current controller diagnostics are through `INPUT.COM` and the ATtiny input
-  adapter. `input snes [count]` prints SNES state-change messages with button
+- Current controller diagnostics are through `UTIL\INPUT` and the ATtiny input
+  adapter. `util\input snes [count]` prints SNES state-change messages with button
   names for either controller port.
 
 Questions to settle:
@@ -886,12 +887,12 @@ Active next milestone:
      PS/2 polling path is documented as a negative result, not the normal path
      forward.
    - Completed Z80 validation: the ATtiny861A adapter carries one PS/2 keyboard,
-     one PS/2 mouse, and four SNES ports through `INPUT.COM`.
+     one PS/2 mouse, and four SNES ports through `UTIL\INPUT`.
    - First resident integration exists: the host read path is linked into
    `SYSTEM.BIN`, and translated keyboard character messages feed
      `console_getline()` alongside UART input through a small resident queue.
      Navigation events provide left/right editing and four-entry session recall.
-     No public app/game input ABI has been added yet.
+     ABI `0x002C` appends the nonblocking `input_poll` app/game event API.
    - Decide whether to support ANSI/VT escape handling or a smaller native terminal
      control API.
 7. Shell behavior:
@@ -906,13 +907,13 @@ Active next milestone:
 8. Game/controller input:
    - Completed first pass: direct `SNES.COM` polling test app validated basic
      wiring and has now been retired from normal builds.
-   - Current adapter diagnostic: `INPUT.COM` reads 32-bit messages from the
+   - Current adapter diagnostic: `UTIL\INPUT` reads 32-bit messages from the
      ATtiny host protocol. Z80 hardware has validated keyboard status/raw/char,
      mouse, and controller message paths.
-   - Current software path: `input snes [count]` prints adapter controller
+   - Current software path: `util\input snes [count]` prints adapter controller
      state-change messages with button names.
-   - After a game uses the adapter path, decide whether controller state
-     should remain app-local or become an OS vector.
+   - Controller state is available through `input_poll`; keep mappings and
+     higher-level game policy app-local.
 9. Compatibility experiments:
    - Optionally explore a CP/M or DOS compatibility loader/shim much later.
    - Keep any compatibility layer separate from the native JRE8BOS ABI so normal

@@ -72,6 +72,23 @@ static unsigned char sys_input_adapter_message_valid(const input_adapter_message
     }
 }
 
+unsigned char sys_input_poll_adapter_event(input_adapter_message_t* event) {
+    if (event == 0 || sys_input_adapter_bad_count >= SYS_INPUT_ADAPTER_BAD_LIMIT ||
+        !platform_input_adapter_ready()) {
+        return 0;
+    }
+
+    platform_input_adapter_read_message(event);
+    if (event->type == INPUT_ADAPTER_MSG_NONE ||
+        !sys_input_adapter_message_valid(event)) {
+        sys_input_adapter_bad_count++;
+        return 0;
+    }
+
+    sys_input_adapter_bad_count = 0;
+    return 1;
+}
+
 static void sys_input_drain_adapter(void) {
     input_adapter_message_t message;
     unsigned char polls = 16;

@@ -13,7 +13,13 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - `HELP.COM`, `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`, `SD.COM`, `BANK.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`, `DIR.COM`, `HEXDUMP.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, `MEM.COM`, `BENCH.COM`, `INPUT.COM`
+  - Root shell commands: `HELP.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`,
+    `PWD.COM`, `DIR.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
+    `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, and `ATTRIB.COM`
+  - Stable diagnostics and utilities: `UTIL/HELLO.COM`, `UTIL/LED.COM`,
+    `UTIL/LCD.COM`, `UTIL/VERA.COM`, `UTIL/DEBUG.COM`, `UTIL/SD.COM`,
+    `UTIL/BANK.COM`, `UTIL/HEXDUMP.COM`, `UTIL/MEM.COM`, `UTIL/BENCH.COM`,
+    and `UTIL/INPUT.COM`
 
 ## Build Roles
 
@@ -102,7 +108,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x002B`
+- ABI version: `0x002C`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -162,6 +168,7 @@ The OS vector order is part of the ABI:
 49. `mem_bank_object_release`
 50. `mem_bank_object_read`
 51. `mem_bank_file_read`
+52. `input_poll`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
 part of OS ABI `0x001D`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
@@ -225,6 +232,11 @@ resident file-creation vector. `ECHO.COM` carries both redirection paths and
 `TOUCH.COM` carries zero-length creation, each with its required local FAT/SD
 write stack. This returns all resident FAT mutation code without changing shell
 behavior.
+ABI `0x002C` adds `input_poll`, a nonblocking C event read for the ATtiny input
+adapter. `os_input_event_t` is the fixed four-byte adapter message: type, device,
+value low, and value high. It exposes translated keyboard characters/navigation,
+raw keyboard events, SNES state changes, and mouse events without exposing the
+host bit-banging implementation.
 
 ### Banked App Contract
 
@@ -559,32 +571,12 @@ The resident system currently provides these built-in commands:
 
 External `.COM` commands currently built by the makefile:
 
-- `HELLO.COM`
-- `HELP.COM`
-- `LED.COM`
-- `LCD.COM`
-- `VERA.COM`
-- `DEBUG.COM`
-- `SD.COM`
-- `BANK.COM`
-- `TYPE.COM`
-- `LOAD.COM`
-- `LABEL.COM`
-- `PWD.COM`
-- `DIR.COM`
-- `HEXDUMP.COM`
-- `TOUCH.COM`
-- `DEL.COM`
-- `REN.COM`
-- `ECHO.COM`
-- `MKDIR.COM`
-- `RMDIR.COM`
-- `COPY.COM`
-- `MOVE.COM`
-- `ATTRIB.COM`
-- `MEM.COM`
-- `BENCH.COM`
-- `INPUT.COM`
+- Root commands: `HELP.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`,
+  `DIR.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`,
+  `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, and `ATTRIB.COM`.
+- `UTIL/`: `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`,
+  `SD.COM`, `BANK.COM`, `HEXDUMP.COM`, `MEM.COM`, `BENCH.COM`, and
+  `INPUT.COM`.
 
 The current file-oriented apps are:
 

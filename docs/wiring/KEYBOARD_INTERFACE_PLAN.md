@@ -22,14 +22,14 @@ latch/clock/data interface to JRE8BOS. This avoids requiring I2C support on each
 CPU board and keeps timing-sensitive code out of `SYSTEM.BIN`.
 
 The firmware is in `src/attiny/input_adapter/`. The ATtiny861A adapter builds
-separate PS/2 keyboard and mouse support plus four SNES controller ports. `INPUT.COM` is now
+separate PS/2 keyboard and mouse support plus four SNES controller ports. `UTIL\INPUT` is now
 the host-side diagnostic for keyboard, character, mouse, and SNES controller
 adapter messages.
 
 The ATtiny build target is `make attiny_input_adapter`; it produces
 `output/attiny/input_adapter_attiny861a.hex` when an AVR toolchain is installed.
-The first host-side diagnostic is `INPUT.COM`; use `input lines`, `input`, and
-`input watch [count]` to inspect queued adapter messages. Use `input chars
+The first host-side diagnostic is `UTIL\INPUT`; use `util\input lines`,
+`util\input`, and `util\input watch [count]` to inspect queued adapter messages. Use `util\input chars
 [count]` to view only translated character/control messages.
 
 Validated Z80 examples include:

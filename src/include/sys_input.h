@@ -1,6 +1,8 @@
 #ifndef SYS_INPUT_H
 #define SYS_INPUT_H
 
+#include "driver_input_adapter.h"
+
 typedef enum {
     SYS_INPUT_EVENT_CHAR = 1,
     SYS_INPUT_EVENT_LEFT,
@@ -19,5 +21,6 @@ typedef struct {
 void sys_input_init(void);
 unsigned char sys_input_get_event_nonblocking(sys_input_event_t* event);
 void sys_input_get_event(sys_input_event_t* event);
+unsigned char sys_input_poll_adapter_event(input_adapter_message_t* event);
 
 #endif

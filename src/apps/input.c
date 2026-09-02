@@ -49,6 +49,8 @@ static void input_print_message_type(unsigned char type) {
         app_puts("key up");
     } else if (type == INPUT_ADAPTER_MSG_KEY_CHAR) {
         app_puts("char");
+    } else if (type == INPUT_ADAPTER_MSG_KEY_NAV) {
+        app_puts("key nav");
     } else if (type == INPUT_ADAPTER_MSG_SNES_STATE) {
         app_puts("snes");
     } else if (type == INPUT_ADAPTER_MSG_MOUSE_MOVE) {
@@ -76,6 +78,21 @@ static void input_print_char(unsigned char value) {
         app_puts(" '");
         app_putc(value);
         app_putc('\'');
+    }
+}
+
+static void input_print_navigation(unsigned char value) {
+    app_putc(' ');
+    if (value == INPUT_ADAPTER_KEY_LEFT) {
+        app_puts("LEFT");
+    } else if (value == INPUT_ADAPTER_KEY_RIGHT) {
+        app_puts("RIGHT");
+    } else if (value == INPUT_ADAPTER_KEY_UP) {
+        app_puts("UP");
+    } else if (value == INPUT_ADAPTER_KEY_DOWN) {
+        app_puts("DOWN");
+    } else {
+        app_puts("unknown");
     }
 }
 
@@ -148,6 +165,8 @@ static void input_print_message(input_adapter_message_t* message) {
     app_put_hex8(message->value_lo);
     if (message->type == INPUT_ADAPTER_MSG_KEY_CHAR) {
         input_print_char(message->value_lo);
+    } else if (message->type == INPUT_ADAPTER_MSG_KEY_NAV) {
+        input_print_navigation(message->value_lo);
     } else if (message->type == INPUT_ADAPTER_MSG_SNES_STATE) {
         value = ((unsigned int)message->value_hi << 8) | message->value_lo;
         input_print_snes_buttons(value);

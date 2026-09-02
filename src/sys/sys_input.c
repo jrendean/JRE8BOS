@@ -2,51 +2,58 @@
 #include "platform.h"
 #include "sys_input.h"
 
-#define SYS_INPUT_CHAR_QUEUE_SIZE 32
-#define SYS_INPUT_CHAR_QUEUE_MASK (SYS_INPUT_CHAR_QUEUE_SIZE - 1)
+#define SYS_INPUT_EVENT_QUEUE_SIZE 32
+#define SYS_INPUT_EVENT_QUEUE_MASK (SYS_INPUT_EVENT_QUEUE_SIZE - 1)
 #define SYS_INPUT_ADAPTER_BAD_LIMIT 4
+
+#define SYS_INPUT_UART_IDLE       0
+#define SYS_INPUT_UART_ESCAPE     1
+#define SYS_INPUT_UART_CSI        2
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
-static char sys_input_char_queue[SYS_INPUT_CHAR_QUEUE_SIZE];
-static unsigned char sys_input_char_head;
-static unsigned char sys_input_char_tail;
+static sys_input_event_t sys_input_event_queue[SYS_INPUT_EVENT_QUEUE_SIZE];
+static unsigned char sys_input_event_head;
+static unsigned char sys_input_event_tail;
 static unsigned char sys_input_adapter_bad_count;
+static unsigned char sys_input_uart_state;
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(pop)
 #endif
 
 void sys_input_init(void) {
-    sys_input_char_head = 0;
-    sys_input_char_tail = 0;
+    sys_input_event_head = 0;
+    sys_input_event_tail = 0;
     sys_input_adapter_bad_count = 0;
+    sys_input_uart_state = SYS_INPUT_UART_IDLE;
     platform_input_adapter_init();
 }
 
-static unsigned char sys_input_queue_pop(char* c) {
-    if (sys_input_char_head == sys_input_char_tail) {
+static unsigned char sys_input_queue_pop(sys_input_event_t* event) {
+    if (sys_input_event_head == sys_input_event_tail) {
         return 0;
     }
 
-    *c = sys_input_char_queue[sys_input_char_tail];
-    sys_input_char_tail = (unsigned char)((sys_input_char_tail + 1) &
-                                          SYS_INPUT_CHAR_QUEUE_MASK);
+    *event = sys_input_event_queue[sys_input_event_tail];
+    sys_input_event_tail = (unsigned char)((sys_input_event_tail + 1) &
+                                           SYS_INPUT_EVENT_QUEUE_MASK);
     return 1;
 }
 
-static void sys_input_queue_push(char c) {
-    unsigned char next = (unsigned char)((sys_input_char_head + 1) &
-                                         SYS_INPUT_CHAR_QUEUE_MASK);
+static void sys_input_queue_push(sys_input_event_type_t type, char character) {
+    unsigned char next = (unsigned char)((sys_input_event_head + 1) &
+                                         SYS_INPUT_EVENT_QUEUE_MASK);
 
-    if (next == sys_input_char_tail) {
+    if (next == sys_input_event_tail) {
         return;
     }
 
-    sys_input_char_queue[sys_input_char_head] = c;
-    sys_input_char_head = next;
+    sys_input_event_queue[sys_input_event_head].type = type;
+    sys_input_event_queue[sys_input_event_head].character = character;
+    sys_input_event_head = next;
 }
 
 static unsigned char sys_input_adapter_message_valid(const input_adapter_message_t* message) {
@@ -54,6 +61,7 @@ static unsigned char sys_input_adapter_message_valid(const input_adapter_message
         case INPUT_ADAPTER_MSG_KEY_DOWN:
         case INPUT_ADAPTER_MSG_KEY_UP:
         case INPUT_ADAPTER_MSG_KEY_CHAR:
+        case INPUT_ADAPTER_MSG_KEY_NAV:
         case INPUT_ADAPTER_MSG_SNES_STATE:
         case INPUT_ADAPTER_MSG_MOUSE_MOVE:
         case INPUT_ADAPTER_MSG_MOUSE_BTN:
@@ -81,30 +89,93 @@ static void sys_input_drain_adapter(void) {
         sys_input_adapter_bad_count = 0;
         if (message.type == INPUT_ADAPTER_MSG_KEY_CHAR &&
             message.device == INPUT_ADAPTER_DEV_KEYBOARD) {
-            sys_input_queue_push((char)message.value_lo);
+            char character = (char)message.value_lo;
+            sys_input_event_type_t type =
+                character == '\r' || character == '\n' ? SYS_INPUT_EVENT_ENTER :
+                (character == 8 || (unsigned char)character == 127 ?
+                 SYS_INPUT_EVENT_BACKSPACE : SYS_INPUT_EVENT_CHAR);
+
+            sys_input_queue_push(type, character);
+        } else if (message.type == INPUT_ADAPTER_MSG_KEY_NAV &&
+                   message.device == INPUT_ADAPTER_DEV_KEYBOARD &&
+                   message.value_lo >= INPUT_ADAPTER_KEY_LEFT &&
+                   message.value_lo <= INPUT_ADAPTER_KEY_DOWN) {
+            sys_input_queue_push((sys_input_event_type_t)(SYS_INPUT_EVENT_LEFT +
+                                                           message.value_lo -
+                                                           INPUT_ADAPTER_KEY_LEFT),
+                                 0);
         }
     }
 }
 
-unsigned char sys_input_getc_nonblocking(char* c) {
-    if (sys_input_queue_pop(c)) {
+static unsigned char sys_input_decode_uart_char(char character,
+                                                sys_input_event_t* event) {
+    if (sys_input_uart_state == SYS_INPUT_UART_IDLE) {
+        if ((unsigned char)character == 0x1B) {
+            sys_input_uart_state = SYS_INPUT_UART_ESCAPE;
+            return 0;
+        }
+        event->type = character == '\r' || character == '\n' ?
+            SYS_INPUT_EVENT_ENTER :
+            (character == 8 || (unsigned char)character == 127 ?
+             SYS_INPUT_EVENT_BACKSPACE : SYS_INPUT_EVENT_CHAR);
+        event->character = character;
+        return 1;
+    }
+
+    if (sys_input_uart_state == SYS_INPUT_UART_ESCAPE) {
+        if (character == '[') {
+            sys_input_uart_state = SYS_INPUT_UART_CSI;
+            return 0;
+        }
+        sys_input_uart_state = SYS_INPUT_UART_IDLE;
+        sys_input_queue_push(SYS_INPUT_EVENT_CHAR, character);
+        event->type = SYS_INPUT_EVENT_CHAR;
+        event->character = 0x1B;
+        return 1;
+    }
+
+    if (sys_input_uart_state == SYS_INPUT_UART_CSI) {
+        sys_input_uart_state = SYS_INPUT_UART_IDLE;
+        switch (character) {
+            case 'A': event->type = SYS_INPUT_EVENT_UP; break;
+            case 'B': event->type = SYS_INPUT_EVENT_DOWN; break;
+            case 'C': event->type = SYS_INPUT_EVENT_RIGHT; break;
+            case 'D': event->type = SYS_INPUT_EVENT_LEFT; break;
+            default:
+                event->type = SYS_INPUT_EVENT_CHAR;
+                event->character = 0x1B;
+                sys_input_queue_push(SYS_INPUT_EVENT_CHAR, character);
+                return 1;
+        }
+        event->character = 0;
+        return 1;
+    }
+
+    sys_input_uart_state = SYS_INPUT_UART_IDLE;
+    return 0;
+}
+
+unsigned char sys_input_get_event_nonblocking(sys_input_event_t* event) {
+    char character;
+
+    if (event == 0) {
+        return 0;
+    }
+    if (sys_input_queue_pop(event)) {
         return 1;
     }
 
     if (platform_console_has_input()) {
-        *c = platform_console_getc();
-        return 1;
+        character = platform_console_getc();
+        return sys_input_decode_uart_char(character, event);
     }
 
     sys_input_drain_adapter();
-    return sys_input_queue_pop(c);
+    return sys_input_queue_pop(event);
 }
 
-char sys_input_getc(void) {
-    char c;
-
-    while (!sys_input_getc_nonblocking(&c)) {
+void sys_input_get_event(sys_input_event_t* event) {
+    while (!sys_input_get_event_nonblocking(event)) {
     }
-
-    return c;
 }

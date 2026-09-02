@@ -410,6 +410,7 @@ static void hardware_init(void) {
 
 static void ps2_queue_key_down(unsigned char value) {
     unsigned char ch;
+    unsigned char navigation;
     unsigned char extended = ps2_extended_pending;
 
     ps2_extended_pending = 0;
@@ -424,6 +425,12 @@ static void ps2_queue_key_down(unsigned char value) {
     }
     if (!extended && value == 0x58) {
         ps2_caps_lock = (unsigned char)!ps2_caps_lock;
+        return;
+    }
+
+    navigation = ps2_keymap_us_navigation_set2(value, extended);
+    if (navigation != 0) {
+        (void)queue_push(ADAPT_MSG_KEY_NAV, ADAPT_DEV_KEYBOARD, navigation, 0);
         return;
     }
 

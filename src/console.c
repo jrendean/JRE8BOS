@@ -90,17 +90,272 @@ void console_dump_pair(const char* name, unsigned int value) {
 }
 #endif
 
+#if defined(JRE8BOS_SYSTEM)
+
+#define CONSOLE_HISTORY_COUNT 4
+#define CONSOLE_HISTORY_MAX   96
+#define CONSOLE_VERA_CURSOR   0xDB
+
+static char console_history[CONSOLE_HISTORY_COUNT][CONSOLE_HISTORY_MAX];
+static char console_history_draft[CONSOLE_HISTORY_MAX];
+static unsigned char console_history_count;
+static unsigned char console_history_next;
+
+static void console_editor_copy(char* dst, const char* src, int length) {
+    int i;
+
+    for (i = 0; i < length; i++) {
+        dst[i] = src[i];
+    }
+    dst[length] = '\0';
+}
+
+static int console_editor_strlen(const char* s) {
+    int length = 0;
+
+    while (s[length] != '\0') {
+        length++;
+    }
+    return length;
+}
+
+static unsigned char console_history_matches(const char* line, int length) {
+    const char* previous;
+    int i;
+
+    if (console_history_count == 0) {
+        return 0;
+    }
+    previous = console_history[(console_history_next + CONSOLE_HISTORY_COUNT - 1) %
+                               CONSOLE_HISTORY_COUNT];
+    for (i = 0; i < length; i++) {
+        if (previous[i] != line[i]) {
+            return 0;
+        }
+    }
+    return (unsigned char)(previous[length] == '\0');
+}
+
+static void console_history_add(const char* line, int length) {
+    if (length == 0 || console_history_matches(line, length)) {
+        return;
+    }
+
+    console_editor_copy(console_history[console_history_next], line, length);
+    console_history_next = (unsigned char)((console_history_next + 1) %
+                                           CONSOLE_HISTORY_COUNT);
+    if (console_history_count < CONSOLE_HISTORY_COUNT) {
+        console_history_count++;
+    }
+}
+
+static void console_editor_move_left(int count) {
+    while (count-- > 0) {
+        /* Serial backspace moves only; VERA uses its private cursor-left code. */
+        boot_console_putc('\b');
+        boot_vera_putc(0x1D);
+    }
+}
+
+static void console_editor_restore_vera_cursor(const char* buffer,
+                                                int length,
+                                                int cursor) {
+    boot_vera_putc(cursor < length ? buffer[cursor] : ' ');
+    boot_vera_putc(0x1D);
+}
+
+static void console_editor_draw_vera_cursor(void) {
+    boot_vera_putc(CONSOLE_VERA_CURSOR);
+    boot_vera_putc(0x1D);
+}
+
+static void console_editor_replace(char* buffer,
+                                   int* length,
+                                   int* cursor,
+                                   const char* replacement,
+                                   int replacement_length,
+                                   int maxlen) {
+    int i;
+    int old_length = *length;
+
+    if (replacement_length >= maxlen) {
+        replacement_length = maxlen - 1;
+    }
+
+    console_editor_move_left(*cursor);
+    for (i = 0; i < old_length; i++) {
+        console_putc(' ');
+    }
+    console_editor_move_left(old_length);
+
+    console_editor_copy(buffer, replacement, replacement_length);
+    *length = replacement_length;
+    *cursor = replacement_length;
+    for (i = 0; i < replacement_length; i++) {
+        console_putc(buffer[i]);
+    }
+}
+
+static void console_editor_insert(char* buffer, int* length, int* cursor, char character) {
+    int i;
+
+    for (i = *length; i > *cursor; i--) {
+        buffer[i] = buffer[i - 1];
+    }
+    buffer[*cursor] = character;
+    (*length)++;
+    buffer[*length] = '\0';
+
+    console_putc(character);
+    for (i = *cursor + 1; i < *length; i++) {
+        console_putc(buffer[i]);
+    }
+    console_editor_move_left(*length - *cursor - 1);
+    (*cursor)++;
+}
+
+static void console_editor_delete(char* buffer, int* length, int* cursor) {
+    int i;
+
+    for (i = *cursor; i < *length - 1; i++) {
+        buffer[i] = buffer[i + 1];
+    }
+    (*length)--;
+    buffer[*length] = '\0';
+
+    for (i = *cursor; i < *length; i++) {
+        console_putc(buffer[i]);
+    }
+    console_putc(' ');
+    console_editor_move_left(*length - *cursor + 1);
+}
+
+static void console_getline_editor(char* buffer, int maxlen, unsigned char history_enabled) {
+    int i = 0;
+    int cursor = 0;
+    unsigned char history_browsing = 0;
+    unsigned char history_offset = 0;
+    int draft_length = 0;
+    int draft_cursor = 0;
+
+    if (buffer == 0 || maxlen < 2) {
+        return;
+    }
+    buffer[0] = '\0';
+    console_editor_draw_vera_cursor();
+
+    while (1) {
+        sys_input_event_t event;
+
+        sys_input_get_event(&event);
+        console_editor_restore_vera_cursor(buffer, i, cursor);
+        if (event.type == SYS_INPUT_EVENT_ENTER) {
+            console_putc('\n');
+            if (history_enabled) {
+                console_history_add(buffer, i);
+            }
+            return;
+        }
+
+        if (event.type == SYS_INPUT_EVENT_CHAR) {
+            if (i < maxlen - 1) {
+                history_browsing = 0;
+                console_editor_insert(buffer, &i, &cursor, event.character);
+            }
+            console_editor_draw_vera_cursor();
+            continue;
+        }
+
+        if (event.type == SYS_INPUT_EVENT_BACKSPACE) {
+            if (cursor > 0) {
+                history_browsing = 0;
+                cursor--;
+                console_putc('\b');
+                console_editor_delete(buffer, &i, &cursor);
+            }
+            console_editor_draw_vera_cursor();
+            continue;
+        }
+
+        if (event.type == SYS_INPUT_EVENT_LEFT) {
+            if (cursor > 0) {
+                console_editor_move_left(1);
+                cursor--;
+            }
+            console_editor_draw_vera_cursor();
+            continue;
+        }
+
+        if (event.type == SYS_INPUT_EVENT_RIGHT) {
+            if (cursor < i) {
+                console_putc(buffer[cursor]);
+                cursor++;
+            }
+            console_editor_draw_vera_cursor();
+            continue;
+        }
+
+        if (!history_enabled || console_history_count == 0) {
+            console_editor_draw_vera_cursor();
+            continue;
+        }
+
+        if (event.type == SYS_INPUT_EVENT_UP) {
+            unsigned char index;
+
+            if (!history_browsing) {
+                draft_length = i;
+                draft_cursor = cursor;
+                console_editor_copy(console_history_draft, buffer, i);
+                history_browsing = 1;
+                history_offset = 0;
+            } else if (history_offset + 1 < console_history_count) {
+                history_offset++;
+            }
+            index = (unsigned char)((console_history_next + CONSOLE_HISTORY_COUNT - 1 -
+                                     history_offset) % CONSOLE_HISTORY_COUNT);
+            console_editor_replace(buffer, &i, &cursor, console_history[index],
+                                   console_editor_strlen(console_history[index]), maxlen);
+            console_editor_draw_vera_cursor();
+            continue;
+        }
+
+        if (event.type == SYS_INPUT_EVENT_DOWN && history_browsing) {
+            if (history_offset != 0) {
+                unsigned char index;
+
+                history_offset--;
+                index = (unsigned char)((console_history_next + CONSOLE_HISTORY_COUNT - 1 -
+                                         history_offset) % CONSOLE_HISTORY_COUNT);
+                console_editor_replace(buffer, &i, &cursor, console_history[index],
+                                       console_editor_strlen(console_history[index]), maxlen);
+            } else {
+                console_editor_replace(buffer, &i, &cursor, console_history_draft,
+                                       draft_length, maxlen);
+                cursor = draft_cursor;
+                console_editor_move_left(i - cursor);
+                history_browsing = 0;
+            }
+        }
+        console_editor_draw_vera_cursor();
+    }
+}
+
+void console_getline(char* buffer, int maxlen) {
+    console_getline_editor(buffer, maxlen, 0);
+}
+
+void console_getline_shell(char* buffer, int maxlen) {
+    console_getline_editor(buffer, maxlen, 1);
+}
+
+#else
+
 void console_getline(char* buffer, int maxlen) {
     int i = 0;
 
     while (i < maxlen - 1) {
-        char c;
-
-#if defined(JRE8BOS_SYSTEM)
-        c = sys_input_getc();
-#else
-        c = boot_console_getc();
-#endif
+        char c = boot_console_getc();
 
         if (c == '\r' || c == '\n') {
             console_putc('\n');
@@ -121,3 +376,9 @@ void console_getline(char* buffer, int maxlen) {
 
     buffer[i] = '\0';
 }
+
+void console_getline_shell(char* buffer, int maxlen) {
+    console_getline(buffer, maxlen);
+}
+
+#endif

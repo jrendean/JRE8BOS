@@ -1,5 +1,6 @@
 #include <avr/pgmspace.h>
 
+#include "adapter_protocol.h"
 #include "ps2_keymap_us.h"
 
 typedef struct {
@@ -153,4 +154,24 @@ unsigned char ps2_keymap_us_translate_set2(unsigned char scan_code,
     }
 
     return lookup_regular(scan_code, shift, ctrl, caps_lock);
+}
+
+unsigned char ps2_keymap_us_navigation_set2(unsigned char scan_code,
+                                             unsigned char extended) {
+    if (!extended) {
+        return 0;
+    }
+
+    switch (scan_code) {
+        case 0x6B:
+            return ADAPT_KEY_LEFT;
+        case 0x74:
+            return ADAPT_KEY_RIGHT;
+        case 0x75:
+            return ADAPT_KEY_UP;
+        case 0x72:
+            return ADAPT_KEY_DOWN;
+        default:
+            return 0;
+    }
 }

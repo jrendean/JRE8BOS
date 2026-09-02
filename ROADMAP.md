@@ -21,11 +21,12 @@ Status as of the current filesystem/memory checkpoint:
   `$1000-$23C8`, leaving 19511 bytes before the sector list at `$7000`. 6502
   stage-zero scratch/high-BSS is kept low at `$2500-$29FF` so the active loader
   cannot be overwritten by the resident sector load. 6502
-  resident `SYSTEM.BIN` is 30966 bytes and runs at `$8100-$F9F5`, leaving 1034
+  resident `SYSTEM.BIN` is 28060 bytes and runs at `$8100-$EE9B`, leaving 3940
   bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4893 bytes and runs
   at `$E700-$FA1C`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EBD2`, leaves 3,117 bytes
-  before high state at `$F800`, and has 3,072 bytes of sector-rounded load room.
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EB2A`, leaves 3285 raw
+  bytes before high state at `$F800`, and has 3072 bytes of sector-rounded
+  load room.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
 - The first read-only memory/process-management probe is in place: the OS exposes
@@ -62,7 +63,8 @@ Status as of the current filesystem/memory checkpoint:
   CPU-paced latch/clock/data/ready host interface. Z80 hardware validation has
   covered adapter status, translated keyboard characters, controller events, and
   mouse messages through `INPUT.COM`. `SYSTEM.BIN` has resident input integration:
-  `console_getline()` polls both UART and adapter keyboard-character messages,
+  `console_getline()` polls both UART and adapter keyboard-character/navigation
+  messages,
   draining adapter characters into a small resident queue so raw down/up events
   do not make normal typing overflow the adapter queue.
   `SNES.COM` has been retired; `INPUT.COM` now includes the adapter SNES
@@ -81,11 +83,11 @@ Current flat-memory refactor direction:
 
 Near-term feature priorities:
 
-1. Shell line editing: backspace/delete, left/right cursor movement, and command
-   recall. Keep this small and UART-safe first because it helps every hardware
-   test session.
-2. Extend the uniform ATtiny input transport to 6502 hardware and add shell
-   editing/history without reintroducing direct PS/2 polling.
+1. Completed: shell line editing provides backspace, left/right cursor movement,
+   and four session-only recall entries with up/down draft restoration. It is
+   UART-safe and uses the same events for serial CSI arrows and ATtiny arrows.
+2. Extend the uniform ATtiny input transport to 6502 hardware without
+   reintroducing direct PS/2 polling.
 3. Validate the existing data-banking API on the 6502 once its CPLD wiring is
    built. Executable overlays and arbitrary program placement are separate
    loader work, not prerequisites for normal banked data.
@@ -121,9 +123,8 @@ Immediate memory/layout questions:
 - Can stage zero get smaller without depending on inherited VERA SD card state?
   The attempted inherited-state optimization reduced it to about 3100 bytes, but
   failed on hardware with `S0 read $02`.
-- Can the large resident FAT implementation be split internally or trimmed so
-  read/path services and resident create/replace/append services do not pull in
-  unnecessary helpers on every build?
+- Continue measuring resident read/path services separately from app-local FAT
+  mutation stacks so future app features do not quietly consume `SYSTEM.BIN`.
 - Does the new 6502 VERA SD read/write assembly path provide the expected
   hardware speedup without regressions in boot, file reads, or writes?
 - Keep removing platform-specific staging code that can be replaced with
@@ -194,10 +195,9 @@ wrappers, and the old `fat_read_file` compatibility wrapper. The resident system
 still carries VERA SD and core VERA text support because FAT access and console
 output depend on them. After trimming unused direct FAT app vectors, making
 debug output opt-in, moving resident 32-bit decimal formatting out to `DIR.COM`,
-adding resident create/replace/append path-based write calls, moving verbose
-media reporting to `LABEL.COM /v`, and adding the first resident ATtiny
-input-adapter console path, current 6502 `SYSTEM.BIN` is 30966 bytes and current
-Z80 `SYSTEM.BIN` is 29105 bytes.
+moving all FAT mutation paths into their relevant `.COM` apps, moving verbose
+media reporting to `LABEL.COM /v`, and adding the resident ATtiny
+input-adapter/editor path, current size is measured by the build reports.
 
 #### Current Feature Measurements
 
@@ -211,14 +211,11 @@ file-replace, and zero-length-create code across roughly 5 KiB of resident code.
 The number is an approximate span, not an exact independently removable total:
 the routines share FAT read/path helpers with the core filesystem.
 
-Those services currently support `ECHO.COM` and `TOUCH.COM` through compact OS
-vectors. Moving them into those apps would make the resident image materially
-smaller but would make the apps larger and duplicate a portion of the existing
-write stack already linked by copy/move and filesystem-maintenance commands.
-Keep the suite resident for now; it is the only feature group large enough to
-justify a deliberate compatibility and size tradeoff. VERA text, SD reads, FAT
-read/path traversal, app loading, console/input, and banking allocation/object
-access remain resident-core functionality.
+The append operation has moved to `ECHO.COM`; resident `TOUCH.COM` retains only
+the narrow zero-length create operation it needs. Keep the remaining resident
+write support only where another resident feature requires it. VERA text, SD
+reads, FAT read/path traversal, app loading, console/input, and banking
+allocation/object access remain resident-core functionality.
 
 #### OS Bank Workspace Plan
 
@@ -252,9 +249,10 @@ assembly used below this vector remains a private backend; 6502 uses the same C
 surface and currently returns unsupported until banking hardware is present.
 
 ABI `0x0029` removes resident append-file support. ABI `0x002A` then removes
-resident replacement-file support as well. `ECHO.COM` links both FAT/SD-write
-paths for `ECHO > FILE` and `ECHO >> FILE`; this preserves command behavior
-while moving generic file writes to SD-loaded application code.
+resident replacement-file support, and ABI `0x002B` removes the final resident
+file-creation vector. `ECHO.COM` links both redirection paths and `TOUCH.COM`
+links zero-length creation, preserving command behavior while moving all FAT
+mutation paths to SD-loaded application code.
 
 Potential future filesystem workspace layout: OS bank `$04` can hold related
 data in one bank so a resident filesystem operation can map it once, use its
@@ -420,10 +418,10 @@ out of the OS, moving path helpers and create/replace/append into the resident
 ABI, moving verbose media reporting to `LABEL.COM /v`, and adding Z80/6502
 assembly payload loops for VERA SD reads/writes:
 
-- 6502 `SYSTEM.BIN`: 30966 bytes, `$8100-$F9F5`, 1034 bytes free before `$FE00`
+- 6502 `SYSTEM.BIN`: 28060 bytes, `$8100-$EE9B`, 3940 bytes free before `$FE00`
 - 6502 `STAGE0.BIN`: 5065 bytes, `$1000-$23C8`
-- Z80 `SYSTEM.BIN`: 29105 bytes, `$8400-$F5B0`, 512 bytes of sector-rounded
-  free load room and 591 bytes of raw free space before `$F800`
+- Z80 `SYSTEM.BIN`: 26411 bytes, `$8400-$EB2A`, 3072 bytes of sector-rounded
+  free load room and 3285 bytes of raw free space before `$F800`
 - Z80 `STAGE0.BIN`: 4893 bytes, `$E700-$FA1C`
 
 ### 6. Memory Map Changes: First Implementation Step
@@ -582,8 +580,9 @@ Questions to settle:
 Todo:
 - Support console input from serial UART or a future uniform keyboard interface.
   Direct PS/2 polling is retired from the normal build.
-- Improve shell editing: backspace/delete, left/right cursor movement, and
-  up/down command recall.
+- Completed: shell input supports backspace, left/right cursor movement, and
+  four in-RAM up/down command-recall entries. SD persistence and Home/End/Delete
+  remain deliberately deferred.
 - Expand output routing beyond the initial serial/VERA/both system setting.
 - Choose the keyboard hardware boundary before adding resident keyboard support.
   Candidate directions include a small microcontroller adapter, 8042-style
@@ -746,8 +745,7 @@ Current state:
 - The block layer and FAT layer have initial single-sector write support, proven
   through conservative `TOUCH.COM` support that creates zero-byte 8.3 files in
   root, the current directory, or nested subdirectories. Write-capable apps
-  link the narrow FAT write module they need locally unless covered by the
-  resident create/replace/append calls.
+  link the narrow FAT write module they need locally.
 - File deletion exists through `DEL.COM`; it removes normal files and frees their
   FAT cluster chains while refusing directories and read-only/hidden/system files.
   Wildcard deletion exists for matching files.
@@ -890,9 +888,10 @@ Active next milestone:
    - Completed Z80 validation: the ATtiny861A adapter carries one PS/2 keyboard,
      one PS/2 mouse, and four SNES ports through `INPUT.COM`.
    - First resident integration exists: the host read path is linked into
-     `SYSTEM.BIN`, and translated keyboard character messages feed
-     `console_getline()` alongside UART input through a small resident queue. No
-     public app/game input ABI has been added yet.
+   `SYSTEM.BIN`, and translated keyboard character messages feed
+     `console_getline()` alongside UART input through a small resident queue.
+     Navigation events provide left/right editing and four-entry session recall.
+     No public app/game input ABI has been added yet.
    - Decide whether to support ANSI/VT escape handling or a smaller native terminal
      control API.
 7. Shell behavior:

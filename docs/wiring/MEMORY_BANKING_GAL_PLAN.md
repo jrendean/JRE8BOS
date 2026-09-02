@@ -381,8 +381,9 @@ and object access through the generic `memory_control` API:
 ABI `0x0027` deliberately removed raw select, byte, and raw-read vectors from
 `SYSTEM.BIN`. `BANK.COM` retains its own Z80 helper for those hardware
 diagnostics. ABI `0x0028` adds the safe C `mem_bank_file_read` vector; ABI
-`0x0029` and `0x002A` subsequently remove resident append and replacement-file
-vectors. The resident OS validates the app-bank range, maps only for
+`0x0029`, `0x002A`, and `0x002B` subsequently remove resident append,
+replacement-file, and zero-length creation vectors. The resident OS validates
+the app-bank range, maps only for
 the direct file transfer,
 and restores flat mode before returning. The Z80 VERA SD payload loop remains
 private assembly behind that C service. The same app and ABI build on 6502 and

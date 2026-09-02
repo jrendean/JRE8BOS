@@ -102,7 +102,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x002A`
+- ABI version: `0x002B`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -154,15 +154,14 @@ The OS vector order is part of the ABI:
 41. `mem_get_region`
 42. `mem_bank_get_info`
 43. `fat_invalidate_media_cache`
-44. `fat_create_file_zero`
-45. `mem_bank_alloc`
-46. `mem_bank_free`
-47. `mem_bank_is_allocated`
-48. `mem_bank_object_register`
-49. `mem_bank_object_get`
-50. `mem_bank_object_release`
-51. `mem_bank_object_read`
-52. `mem_bank_file_read`
+44. `mem_bank_alloc`
+45. `mem_bank_free`
+46. `mem_bank_is_allocated`
+47. `mem_bank_object_register`
+48. `mem_bank_object_get`
+49. `mem_bank_object_release`
+50. `mem_bank_object_read`
+51. `mem_bank_file_read`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
 part of OS ABI `0x001D`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
@@ -221,10 +220,11 @@ bank-window destination, avoiding a temporary file buffer and a second RAM
 copy. The file handle remains resident OS state; callers do not map banks
 themselves.
 ABI `0x0029` removes the resident `fat_append_file` vector. ABI `0x002A`
-removes `fat_write_file_replace` as well. `ECHO.COM` carries both redirection
-paths and its FAT/SD write stack locally, while `TOUCH.COM` remains the only
-consumer of resident file creation. This returns the complete generic file-write
-implementation's resident space without changing shell behavior.
+removes `fat_write_file_replace` as well. ABI `0x002B` removes the final
+resident file-creation vector. `ECHO.COM` carries both redirection paths and
+`TOUCH.COM` carries zero-length creation, each with its required local FAT/SD
+write stack. This returns all resident FAT mutation code without changing shell
+behavior.
 
 ### Banked App Contract
 
@@ -331,7 +331,7 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   Directory listings print timestamp, `<DIR>` or a right-aligned six-character
   size field, and filename. `DIR /ad` filters listings to directories only.
 - `TOUCH.COM` creates zero-byte 8.3 files in the current directory, root
-  directory, or a nested 8.3 path through the resident create-file ABI call, and
+  directory, or a nested 8.3 path through its app-local FAT write stack, and
   refuses duplicate names.
 - `DEL.COM` deletes normal files with or without allocated clusters, frees the
   FAT cluster chain, supports `*` and `?` wildcard deletion for matching files,
@@ -614,8 +614,8 @@ The current file-oriented apps are:
   `sprite` `show`/`move` with optional image address, `sprite`
   `hide`/`bounce`, and PSG `tone`/`noise`/`stop`. These richer hardware tests
   do not add resident OS vectors.
-- `TOUCH.COM <file>` creates a zero-byte 8.3 file through the resident create
-  ABI call and shared resident path resolution.
+- `TOUCH.COM <file>` creates a zero-byte 8.3 file through its app-local FAT
+  write stack and shared resident path resolution.
 - `DEL.COM <file|pattern>` deletes normal 8.3 files and frees their FAT cluster
   chains. Wildcard forms such as `DEL *.TMP` are supported for files; directories
   are skipped/refused.

@@ -51,7 +51,7 @@ void system_main(void) {
     console_puts("JRE8BOS\n");
     while (1) {
         console_puts("A>");
-        console_getline(buffer, SYS_INPUT_BUFFER);
+        console_getline_shell(buffer, SYS_INPUT_BUFFER);
         commands_execute(buffer);
     }
 }

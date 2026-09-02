@@ -79,10 +79,13 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 ## FAT And File Commands
 
 - Keep read/path/metadata operations resident when they are common app services.
-  Creation remains the sole resident write exception for `TOUCH.COM`. `ECHO.COM`
-  carries both replacement and append so `SYSTEM.BIN` does not retain generic
-  file-write code. Delete, rename, copy, mkdir, rmdir, label, and attribute
-  mutation remain linked into their relevant `.COM` apps.
+  All FAT mutation operations, including `TOUCH.COM` creation and `ECHO.COM`
+  replacement/append, remain linked into their relevant `.COM` apps so
+  `SYSTEM.BIN` carries no FAT/SD write path.
+- The resident ATtiny host reader currently uses portable C to clock four
+  8-bit message fields. Retain that C API and measured baseline; consider a
+  private Z80/6502 assembly backend only when reclaiming resident space or
+  improving transfer speed justifies the per-platform maintenance cost.
 - Write-capable apps should use app-local block/FAT initialization and should not
   require new resident OS vectors by default. A small exception is shared path
   resolution: ABI `0x0016` exposes the resident resolver because read and write

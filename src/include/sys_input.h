@@ -1,8 +1,23 @@
 #ifndef SYS_INPUT_H
 #define SYS_INPUT_H
 
+typedef enum {
+    SYS_INPUT_EVENT_CHAR = 1,
+    SYS_INPUT_EVENT_LEFT,
+    SYS_INPUT_EVENT_RIGHT,
+    SYS_INPUT_EVENT_UP,
+    SYS_INPUT_EVENT_DOWN,
+    SYS_INPUT_EVENT_BACKSPACE,
+    SYS_INPUT_EVENT_ENTER
+} sys_input_event_type_t;
+
+typedef struct {
+    sys_input_event_type_t type;
+    char character;
+} sys_input_event_t;
+
 void sys_input_init(void);
-unsigned char sys_input_getc_nonblocking(char* c);
-char sys_input_getc(void);
+unsigned char sys_input_get_event_nonblocking(sys_input_event_t* event);
+void sys_input_get_event(sys_input_event_t* event);
 
 #endif

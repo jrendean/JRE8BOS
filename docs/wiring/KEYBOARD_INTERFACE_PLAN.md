@@ -89,8 +89,10 @@ INPUT char dev $00 val $0020 ' '
   keyboard characters. Raw key/status/SNES messages are ignored by the shell.
   Adapter character messages are drained into a small resident character queue
   so raw down/up messages do not make normal typing overflow the adapter queue.
-- Keep expanding this toward a shared console input queue with editing/history
-  once the basic PS/2 console path is proven on hardware.
+- The shared console input queue now supports backspace, left/right cursor
+  editing, and four session-only history entries through up/down. UART CSI arrow
+  sequences and adapter navigation messages use the same internal events. There
+  is intentionally no SD-backed history, Home/End, or Delete support yet.
 - Do not add resident PS/2 polling back to `SYSTEM.BIN` unless it is only a
   temporary diagnostic build option.
 
@@ -165,6 +167,7 @@ Initial message types:
 - `0x10`: keyboard key down
 - `0x11`: keyboard key up
 - `0x12`: keyboard translated character
+- `0x13`: keyboard navigation, value low = left/right/up/down
 - `0x20`: SNES controller state changed
 - `0x30`: PS/2 mouse moved
 - `0x31`: PS/2 mouse buttons changed

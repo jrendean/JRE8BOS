@@ -5,7 +5,7 @@
 #include "memory_control.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x002A
+#define OS_ABI_VERSION 0x002B
 
 #define OS_PATH_MAX 32
 #define OS_INVALID_HANDLE 0xFF
@@ -115,7 +115,6 @@ typedef struct {
     unsigned char (*mem_get_region)(unsigned char index, os_memory_region_t* region);
     void (*mem_bank_get_info)(memory_bank_info_t* info);
     void (*fat_invalidate_media_cache)(void);
-    fat_status_t (*fat_create_file_zero)(const char* path);
     unsigned char (*mem_bank_alloc)(unsigned char* bank);
     unsigned char (*mem_bank_free)(unsigned char bank);
     unsigned char (*mem_bank_is_allocated)(unsigned char bank, unsigned char* allocated);

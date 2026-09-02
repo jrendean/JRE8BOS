@@ -242,6 +242,17 @@ static void vera_text_emit_char(vera_text_driver_t* driver,
         return;
     }
 
+    if (c == 0x1D) {
+        if (x > 0) {
+            x = (unsigned char)(x - 1);
+        } else if (y > 0) {
+            y = (unsigned char)(y - 1);
+            x = (unsigned char)(driver->columns - 1);
+        }
+        vera_text_set_cursor(driver, x, y);
+        return;
+    }
+
     if (c == '\b' || c == 0x7F) {
         if (x > 0) {
             x = (unsigned char)(x - 1);

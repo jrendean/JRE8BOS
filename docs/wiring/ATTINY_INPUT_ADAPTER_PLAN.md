@@ -76,6 +76,7 @@ Initial message types:
 - `0x10`: keyboard key down, value = raw PS/2 scancode
 - `0x11`: keyboard key up, value = raw PS/2 scancode
 - `0x12`: keyboard character, value low = ASCII/control character
+- `0x13`: keyboard navigation, value low = 1 left, 2 right, 3 up, 4 down
 - `0x20`: SNES controller state changed, value = active-pressed button mask
 - `0x30`: PS/2 mouse moved, value low = signed X delta, value high = signed Y delta
 - `0x31`: PS/2 mouse buttons changed, value low bits 0/1/2 = left/right/middle
@@ -307,9 +308,10 @@ Current first pass:
   controller state changes, decodes standard PS/2 mouse movement and button
   packets, and shifts queued messages to the host.
 - To keep the small adapter queue usable for console typing, translated
-  console keys enqueue only `ADAPT_MSG_KEY_CHAR`. Raw key down remains for
-  non-translated keys; key-up messages are emitted only for non-translated keys.
-  Modifier releases update internal Shift/Ctrl state without queueing messages.
+  console keys enqueue only `ADAPT_MSG_KEY_CHAR` and arrow keys enqueue
+  `ADAPT_MSG_KEY_NAV`. Raw key down remains for other non-translated keys;
+  key-up messages are emitted only for non-translated keys. Modifier releases
+  update internal Shift/Ctrl state without queueing messages.
 - This firmware is intentionally not part of the normal 6502 or Z80 builds. It
   has separate `make attiny_input_adapter` and
   `make attiny_input_adapter_program` targets.
@@ -338,8 +340,11 @@ The host side should use a small shared adapter driver with platform callbacks:
 The generic 32-bit host message reader exists in
 `src/drivers/driver_input_adapter.c` and is linked into both `INPUT.COM` and
 `SYSTEM.BIN`.
-The first resident integration feeds translated keyboard character messages into
-`console_getline()` while leaving the serial UART as a fallback input path.
+The resident integration feeds translated keyboard character and navigation
+messages into `console_getline()` while leaving the serial UART as a fallback
+input path. It provides backspace, left/right cursor movement, and four
+session-only up/down history entries. UART CSI arrow sequences normalize to the
+same events. SD-backed history and Home/End/Delete are intentionally deferred.
 The system drains adapter messages into a small resident character queue so raw
 key down/up messages do not block later character messages. Controller messages
 are ignored by the shell for now; expose them through OS vectors only after a

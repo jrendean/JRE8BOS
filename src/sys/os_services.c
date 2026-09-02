@@ -393,53 +393,6 @@ static void os_fat_invalidate_media_cache(void) {
     fat_invalidate_media_info_cache();
 }
 
-static fat_status_t os_fat_write_prepare(void) {
-#if defined(JRE8BOS_SYSTEM) && defined(_Z80)
-    fat_status_t status;
-#endif
-
-    if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {
-        return FAT_ERR_MEDIA;
-    }
-    if (block_device_init() != BD_OK) {
-        return FAT_ERR_MEDIA;
-    }
-#if defined(JRE8BOS_SYSTEM) && defined(_Z80)
-    fs_mount_workspace_enter();
-    status = fat_init();
-    fs_mount_workspace_leave();
-    return status;
-#else
-    return fat_init();
-#endif
-}
-
-static fat_status_t os_fat_prepare_path(const char* path) {
-    fat_status_t status = os_fat_write_prepare();
-    if (status != FAT_OK) {
-        return status;
-    }
-    if (!os_resolve_path(path, os_path_buffer, sizeof(os_path_buffer), 1)) {
-        return FAT_ERR_NOTFOUND;
-    }
-    return FAT_OK;
-}
-
-static fat_status_t os_fat_finish_write_status(fat_status_t status) {
-    if (status == FAT_OK) {
-        os_fat_invalidate_media_cache();
-    }
-    return status;
-}
-
-static fat_status_t os_fat_create_file_zero(const char* path) {
-    fat_status_t status = os_fat_prepare_path(path);
-    if (status != FAT_OK) {
-        return status;
-    }
-    return os_fat_finish_write_status(fat_create_file_zero_path(os_path_buffer));
-}
-
 static unsigned char os_file_handle_is_valid(unsigned char handle) {
     return (unsigned char)(handle < OS_MAX_FILE_HANDLES && os_file_handles[handle].valid);
 }
@@ -762,7 +715,6 @@ void os_init(void) {
     os->mem_get_region = os_mem_get_region;
     os->mem_bank_get_info = memory_bank_get_info;
     os->fat_invalidate_media_cache = os_fat_invalidate_media_cache;
-    os->fat_create_file_zero = os_fat_create_file_zero;
     os->mem_bank_alloc = memory_bank_alloc;
     os->mem_bank_free = memory_bank_free;
     os->mem_bank_is_allocated = memory_bank_is_allocated;

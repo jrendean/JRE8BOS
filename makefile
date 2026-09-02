@@ -70,7 +70,10 @@ APP_FAT_MOVE_SRCS = src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_copy.c src/drivers/fat_delete.c
-APP_FAT_TOUCH_SRCS = src/apps/app_fat_touch.c
+APP_FAT_TOUCH_SRCS = src/apps/app_fat_touch.c src/apps/app_platform_block.c \
+	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
+	src/drivers/block_device.c src/drivers/block_device_write.c \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c src/drivers/fat_touch.c
 APP_FAT_DEL_SRCS = src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -124,12 +127,12 @@ APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_be
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
 
-APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
-APP_Z80_FAST_SD_WRITE_APPS = ECHO LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
+APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
+APP_Z80_FAST_SD_WRITE_APPS = ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB
 $(foreach app,$(APP_Z80_FAST_SD_READ_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_READ_SRC)))
 $(foreach app,$(APP_Z80_FAST_SD_WRITE_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_WRITE_SRC)))
-APP_6502_FAST_SD_READ_APPS = SD ECHO LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
-APP_6502_FAST_SD_WRITE_APPS = ECHO LABEL DEL REN MKDIR RMDIR COPY MOVE ATTRIB
+APP_6502_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
+APP_6502_FAST_SD_WRITE_APPS = ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB
 $(foreach app,$(APP_6502_FAST_SD_READ_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_READ_SRC)))
 $(foreach app,$(APP_6502_FAST_SD_WRITE_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_WRITE_SRC)))
 
@@ -261,12 +264,11 @@ system_6502: directories
 		src/drivers/driver_6551.c \
 		src/drivers/driver_input_adapter.c \
 		src/drivers/driver_vera_text.c \
-		src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-		src/drivers/block_device.c src/drivers/block_device_write.c \
-		src/drivers/fat_read.c src/drivers/fat_write_common.c \
-	src/drivers/fat_touch.c \
+		src/drivers/driver_vera_sd.c \
+		src/drivers/block_device.c \
+		src/drivers/fat_read.c \
 		src/platform/6502/common/platform_6502.c \
-		$(MOS6502_VERA_SD_FAST_READ_SRC) $(MOS6502_VERA_SD_FAST_WRITE_SRC) \
+		$(MOS6502_VERA_SD_FAST_READ_SRC) \
 		src/platform/6502/common/run_program.s \
 		-C src/platform/6502/sys/system_image.cfg \
 		-l $(OUT6502)/sys.lst \
@@ -355,12 +357,11 @@ system_z80: directories
 		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \
 		src/drivers/driver_input_adapter.c \
-		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-		src/drivers/block_device.c src/drivers/block_device_write.c \
-		src/drivers/fat_read.c src/drivers/fat_write_common.c \
-	src/drivers/fat_touch.c \
+		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c \
+		src/drivers/block_device.c \
+		src/drivers/fat_read.c \
 		src/platform/z80/common/platform_z80.c \
-		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) $(Z80_VERA_SD_FAST_WRITE_SRC) \
+		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) \
 		-bn $(OUTZ80)/system.bin \
 		-m -zorg=$(SYS_LOAD_ORG_Z80)
 	$(PS) -Command "$$max=0xF800-$(RESIDENT_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/system.bin').Length; $$rounded=((($$len + 511) -band (-bnot 511))); if ($$rounded -gt $$max) { Write-Error ('Z80 SYSTEM.BIN too large before high state: {0} bytes rounded to {1}, max {2}' -f $$len,$$rounded,$$max); exit 1 }"

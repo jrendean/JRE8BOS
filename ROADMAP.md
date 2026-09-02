@@ -345,6 +345,13 @@ direct file loading, object reads, and hardware diagnostics are resident OS
 services. It is deliberately for data, not code execution. The remaining 6502
 task is hardware validation of that same API.
 
+`UTIL/VERA.COM` now validates the first resource-facing use of that layer:
+`BANK LOAD <file>` streams disk data into an allocated catalog object, then
+`VERA RESOURCE UPLOAD <id> <vram-address>` copies that object to VRAM through
+the bounded object-read ABI. This is the intended pattern for graphics, sprite,
+audio, and other game assets. A future game should own the same lifecycle through
+the public APIs, rather than map raw banks or rely on `BANK.COM` diagnostics.
+
 Near-term banked-RAM design notes:
 
 - keep the first visible bank window common in concept, even if the GAL/hardware

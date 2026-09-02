@@ -52,6 +52,7 @@
 #define VERA_L0_TILEBASE_TILE ((unsigned char)((VERA_TILE_DATA_ADDR >> 9) & 0xFC))
 #define VERA_LOAD_BUFFER_SIZE 512
 #define VERA_LOAD_PROGRESS_CHUNKS 8
+#define VERA_RESOURCE_PROGRESS_CHUNKS 8
 
 static const unsigned char demo_sprite_8x8_4bpp[32] = {
     0x11, 0x11, 0x11, 0x11,
@@ -89,6 +90,7 @@ static void vera_usage(void) {
     app_puts("  color fg[,bg]\n");
     app_puts("  text x,y fg[,bg] <text...> | charset | bars\n");
     app_puts("  load file addr | bitmap bars|checker|show addr\n");
+    app_puts("  resource list|info id|upload id addr|release id\n");
     app_puts("  tile demo|scroll | restore\n");
     app_puts("  vram poke addr value | fill addr len value | dump addr len\n");
     app_puts("  palette set index r,g,b | bars | load file\n");
@@ -751,6 +753,156 @@ static void vera_cmd_load(int argc, char* argv[]) {
     }
 }
 
+static void vera_resource_print(const memory_bank_object_info_t* object) {
+    unsigned char i;
+
+    app_puts("object $");
+    app_put_hex8(object->id);
+    app_puts(" ");
+    app_puts(object->name);
+    app_puts(" ");
+    app_put_dec16(object->size);
+    app_puts(" bytes banks");
+    for (i = 0; i < object->bank_count; i++) {
+        app_puts(" $");
+        app_put_hex8(object->banks[i]);
+    }
+    app_putc('\n');
+}
+
+static unsigned char vera_resource_get(const char* arg, memory_bank_object_info_t* object) {
+    unsigned char id;
+    unsigned char status;
+
+    if (!parse_u8_arg(arg, &id)) {
+        app_puts("VERA: bad resource id\n");
+        return 0;
+    }
+    status = app_mem_bank_object_get(id, object);
+    if (status != MEMORY_BANK_OK) {
+        app_puts("VERA: resource missing\n");
+        return 0;
+    }
+    return 1;
+}
+
+static unsigned char vera_resource_upload(const memory_bank_object_info_t* object,
+                                          unsigned long address) {
+#if defined(_Z80)
+    /* Static app BSS is in the bank window; object reads need flat stack space. */
+    unsigned char resource_buffer[256];
+#endif
+    unsigned int offset = 0;
+    unsigned int bytes_read;
+    unsigned int chunk;
+    unsigned char status;
+    unsigned char chunk_count = 0;
+
+    if (object->size == 0) {
+        return 1;
+    }
+    if (address > 0x1FFFFUL || ((unsigned long)object->size - 1UL) > (0x1FFFFUL - address)) {
+        app_puts("VERA: resource too large for VRAM\n");
+        return 0;
+    }
+
+    app_puts("Uploading ");
+    app_puts(object->name);
+    app_puts(" ");
+    while (offset < object->size) {
+        chunk = (unsigned int)(object->size - offset);
+        if (chunk > 256U) {
+            chunk = 256U;
+        }
+        status = app_mem_bank_object_read(object->id,
+                                          offset,
+#if defined(_Z80)
+                                          resource_buffer,
+#else
+                                          vera_load_buffer,
+#endif
+                                          chunk,
+                                          &bytes_read);
+        if (status != MEMORY_BANK_OK || bytes_read == 0) {
+            app_puts("\nVERA: resource read failed\n");
+            return 0;
+        }
+        vera_set_vram_addr(address, VERA_ADDR_INC_1);
+        platform_vera_write_data0_seq(
+#if defined(_Z80)
+                                      resource_buffer,
+#else
+                                      vera_load_buffer,
+#endif
+                                      bytes_read);
+        offset = (unsigned int)(offset + bytes_read);
+        address += (unsigned long)bytes_read;
+        chunk_count++;
+        if (chunk_count >= VERA_RESOURCE_PROGRESS_CHUNKS) {
+            app_putc('.');
+            chunk_count = 0;
+        }
+    }
+    app_putc('\n');
+    return 1;
+}
+
+static void vera_cmd_resource(int argc, char* argv[]) {
+    memory_bank_object_info_t object;
+    unsigned char id;
+    unsigned char status;
+    unsigned long address;
+
+    if (argc < 3) {
+        app_puts("Usage: vera resource list|info id|upload id addr|release id\n");
+        return;
+    }
+    if (app_strcmp(argv[2], "list") == 0) {
+        if (argc != 3) {
+            app_puts("Usage: vera resource list\n");
+            return;
+        }
+        for (id = 0; id < MEMORY_BANK_OBJECT_MAX; id++) {
+            if (app_mem_bank_object_get(id, &object) == MEMORY_BANK_OK) {
+                vera_resource_print(&object);
+            }
+        }
+        return;
+    }
+    if (app_strcmp(argv[2], "info") == 0) {
+        if (argc != 4 || !vera_resource_get(argv[3], &object)) {
+            return;
+        }
+        vera_resource_print(&object);
+        return;
+    }
+    if (app_strcmp(argv[2], "upload") == 0) {
+        if (argc != 5 || !vera_resource_get(argv[3], &object) ||
+            !parse_vram_addr(argv[4], &address)) {
+            app_puts("Usage: vera resource upload id addr\n");
+            return;
+        }
+        if (vera_resource_upload(&object, address)) {
+            app_puts("OK\n");
+        }
+        return;
+    }
+    if (app_strcmp(argv[2], "release") == 0) {
+        if (argc != 4 || !parse_u8_arg(argv[3], &id)) {
+            app_puts("Usage: vera resource release id\n");
+            return;
+        }
+        status = app_mem_bank_object_release(id);
+        if (status != MEMORY_BANK_OK) {
+            app_puts("VERA: resource missing\n");
+            return;
+        }
+        app_puts("OK\n");
+        return;
+    }
+    app_puts("Usage: vera resource list|info id|upload id addr|release id\n");
+}
+
 static void vera_palette_set(unsigned char index, unsigned char r, unsigned char g, unsigned char b) {
     unsigned long address = VERA_PALETTE_ADDR + ((unsigned long)index * 2UL);
 
@@ -1094,6 +1246,10 @@ void transient_main(void) {
     }
     if (app_strcmp(argv[1], "load") == 0) {
         vera_cmd_load(argc, argv);
+        return;
+    }
+    if (app_strcmp(argv[1], "resource") == 0) {
+        vera_cmd_resource(argc, argv);
         return;
     }
     if (app_strcmp(argv[1], "vram") == 0) {

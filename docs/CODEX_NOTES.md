@@ -48,10 +48,11 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - `UTIL\VERA cursor` is the hardware test surface for future cursor work:
   `line` and `box` use a dedicated sprite, while `attr` changes only a text
   cell's color and `read` reports its character/color bytes.
-- Treat generic `VERA.COM load` as a diagnostic/convenience path, not the final
-  game asset pipeline. The attempted bulk DATA0 helper did not materially speed
-  up large bitmap loads on hardware; future fast loading likely needs
-  platform-specific SD/file-cluster to VERA DATA0 streaming.
+- Treat generic `VERA.COM load` as a diagnostic/convenience path. The supported
+  resource pipeline is `BANK LOAD <file>` followed by `VERA RESOURCE UPLOAD <id>
+  <vram-address>` and, when finished, `VERA RESOURCE RELEASE <id>`. It preserves
+  the opaque object API and is the reference game-asset path. A future direct
+  SD/file-cluster-to-VERA transfer may improve upload speed after measurement.
 - Current Z80 and 6502 VERA SD block reads and writes use platform-specific
   assembly loops for the 512-byte payload after the command/token framing remains
   in C. Z80 hardware testing showed much faster ROM/stage/system loading and

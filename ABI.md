@@ -258,6 +258,14 @@ An app that needs banked data should use this lifecycle:
 4. Release the object with `mem_bank_object_release` when it is no longer
    needed. Object-owned banks cannot be freed individually.
 
+`UTIL/VERA.COM` is the first resource-oriented consumer beyond `TYPE @<id>`.
+After `BANK LOAD <file>` reports an object id, `VERA RESOURCE INFO <id>` inspects
+it and `VERA RESOURCE UPLOAD <id> <vram-address>` streams its bytes to VERA VRAM
+through bounded object reads. `VERA RESOURCE RELEASE <id>` releases the catalog
+object when the asset is no longer needed. This is the reference disk-to-banked
+RAM-to-VRAM workflow for resource-heavy apps; it keeps the physical bank window
+and the platform bank register out of application logic.
+
 This lets fixed-address `.COM` apps use data much larger than their own image or
 BSS without retaining raw bank pointers. Useful first consumers include text or
 asset viewers, resource-heavy games, assemblers/compilers with source or symbol
@@ -602,6 +610,7 @@ The current file-oriented apps are:
   include `clear`, `echo`, `goto`, `status`, `border`, `color`, `text`, text
   `bars`/`charset`, display `window` status/inset/full/set, `bitmap`
   `bars`/`checker`/`show`, `tile` `demo`/`scroll`, `restore`, `load` to VRAM,
+  banked-object `resource` `list`/`info`/`upload`/`release`,
   raw VRAM `poke`/`fill`/`dump`, `palette set`/`palette bars`/`palette load`,
   `sprite` `show`/`move` with optional image address, `sprite`
   `hide`/`bounce`, and PSG `tone`/`noise`/`stop`. These richer hardware tests

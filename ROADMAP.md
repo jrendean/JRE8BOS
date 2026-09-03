@@ -21,11 +21,11 @@ Status as of the current filesystem/memory checkpoint:
   `$1000-$23C8`, leaving 19511 bytes before the sector list at `$7000`. 6502
   stage-zero scratch/high-BSS is kept low at `$2500-$29FF` so the active loader
   cannot be overwritten by the resident sector load. 6502
-  resident `SYSTEM.BIN` is 28387 bytes and runs at `$8100-$EFE2`, leaving 3613
+  resident `SYSTEM.BIN` is 28651 bytes and runs at `$8100-$F0EA`, leaving 3349
   bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4893 bytes and runs
   at `$E700-$FA1C`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EBF6`, leaves 3081 raw
-  bytes before high state at `$F800`, and has 3072 bytes of sector-rounded
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$ECD3`, leaves 2860 raw
+  bytes before high state at `$F800`, and has 2560 bytes of sector-rounded
   load room.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
@@ -36,6 +36,11 @@ Status as of the current filesystem/memory checkpoint:
   and `BANK LOAD` streams files directly from VERA SD into allocated banks.
   `TYPE @<id>` proves normal app consumption. The same API builds on 6502 and
   reports unsupported until its CPLD wiring is validated.
+- The first reusable game helper is complete and app-local: resource loading
+  streams SD files into cataloged app banks, VERA helpers upload assets and set
+  bitmap/sprite state, and input helpers expose retained SNES state. `GAMES/GAME`
+  demonstrates the full bitmap/palette/sprite path with SNES port 1 and keyboard
+  control without growing `SYSTEM.BIN`.
 - Disk/system metadata has a first implementation: `LABEL.COM /v` reports label,
   FAT type, SD addressing mode, cluster size, total bytes, free bytes, and used
   bytes. `DIR.COM` is intentionally kept small and fast; it supports timestamps,

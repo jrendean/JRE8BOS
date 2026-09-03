@@ -15,7 +15,7 @@ make 6502
 
 The resulting SD-card trees are `output/sd/z80/` and `output/sd/6502/`.
 Root commands are copied to the root of that tree; diagnostic and validation
-apps are copied under `UTIL/`. Build products, maps, listings, and temporary
+apps are copied under `UTIL/`; games are copied under `GAMES/`. Build products, maps, listings, and temporary
 cc65 object files are created under `output/`, never at the repository root.
 `make clean_6502` also removes any stale source-tree `.o` files left by a manual
 direct compiler invocation.
@@ -84,6 +84,11 @@ Treat input messages as state or events according to their type. Do not clock
 the ATtiny protocol or PS/2/SNES hardware from an app. This keeps a game portable
 between the Z80 hardware-validated backend and the future 6502 wiring.
 
+`app_input.h` is the small game-oriented layer over that public API. It defines
+the standard SNES bit masks (`APP_SNES_UP`, `APP_SNES_A`, and so on) and
+`app_input_snes_state()`, which accepts an input event and updates a caller's
+retained state only when the event belongs to the requested SNES port.
+
 ## Banked Resources
 
 Banked RAM is data storage, not executable app memory. On validated Z80 hardware
@@ -115,12 +120,23 @@ VERA BITMAP SHOW $10000
 the equivalent lifecycle through the app APIs, retain the returned object id for
 as long as the asset is needed, and release it before loading another asset.
 
+`app_resource.h` packages that lifecycle for transient apps. Its
+`app_resource_load_file()` function opens a file, allocates as many 16 KiB
+app banks as needed, uses the resident direct file-to-bank service, and registers
+the resulting object. It supports files up to 65535 bytes, the current catalog's
+four-bank maximum. Call `app_resource_release()` when the asset is no longer
+needed. The helper is app-linked code, so it consumes no resident `SYSTEM.BIN`
+space.
+
 ## VERA And Asset Conventions
 
 Use the OS console calls for text-mode UI. A graphics app may use the platform
-VERA helpers after its own platform abstraction is established; the diagnostic
-commands in `UTIL/VERA` document tested register modes, sprite attributes,
-palettes, tile maps, bitmap setup, and VRAM transfer behavior.
+VERA helpers after its own platform abstraction is established. The reusable
+app-local layer is `app_vera_gfx.h`: it uploads catalog objects to VRAM, sets
+the tested 320x240 4bpp bitmap mode, and configures 8x8 4bpp sprites. Its direct
+register backend is isolated in `app_platform_vera.c` for Z80 port I/O and 6502
+MMIO. The diagnostic commands in `UTIL/VERA` remain the broad hardware test
+surface for sprites, palettes, tiles, bitmap setup, and VRAM transfer behavior.
 
 The validated bitmap test convention is 320x240 4bpp raw data: 38,400 bytes at
 VRAM `$10000`, followed by bitmap Layer 0 configuration. VERA has 128 KiB of
@@ -128,21 +144,27 @@ VRAM, so an app must reserve addresses for its own bitmap, tile, sprite, palette
 and attribute data. It must also avoid the OS console cursor's private sprite
 slot 1 and image data at `$1C020` while the resident text console is active.
 
-## First Sample Game Plan
+## Game Helper And Demo
 
-The intended sample is a small single-screen sprite game, implemented after the
-SDK surface is exercised by a normal app. It will:
+`GAMES/GAME.COM` is the working reference implementation. It loads a supplied
+320x240 4bpp raw bitmap, then its generated `GAMES/GAME.PAL` and
+`GAMES/GAME.SPR` assets, through SD to banked-RAM catalog objects and from there
+to VERA. It runs a movable sprite over the bitmap and releases all three objects
+when it exits.
 
-1. poll SNES state through `app_input_poll`;
-2. load raw sprite/tile/palette assets from SD into catalog objects;
-3. upload each object to reserved VERA VRAM during a loading phase;
-4. run its frame loop from fixed transient RAM while assets remain banked for
-   reloads or level changes;
-5. release objects when changing scenes or exiting.
+```text
+GAMES/GAME VBITMAP.BIN
+```
 
-Start with original placeholder assets and mechanics. If an external open-source
-example is later used for inspiration, verify its license and preserve required
-notices before importing code or art.
+Controls are SNES port 1 D-pad to move and Start to exit; `W`, `A`, `S`, `D`
+and `Q` provide the same test path through keyboard input. `VBITMAP.BIN` is a
+user-provided 38,400-byte asset at the SD-card root. The build supplies the
+palette and sprite assets under `GAMES/` through
+`scripts/generate_game_assets.ps1`.
+
+The demo uses original placeholder assets and mechanics. If an external
+open-source example is later used for inspiration, verify its license and
+preserve required notices before importing code or art.
 
 ## Firmware Sources
 

@@ -20,6 +20,8 @@ This document describes the ABI and memory layout that exists today. It is descr
     `UTIL/LCD.COM`, `UTIL/VERA.COM`, `UTIL/DEBUG.COM`, `UTIL/SD.COM`,
     `UTIL/BANK.COM`, `UTIL/HEXDUMP.COM`, `UTIL/MEM.COM`, `UTIL/BENCH.COM`,
     and `UTIL/INPUT.COM`
+  - Sample games: `GAMES/GAME.COM`, with generated `GAMES/GAME.PAL` and
+    `GAMES/GAME.SPR` assets
 
 ## Build Roles
 
@@ -585,6 +587,8 @@ External `.COM` commands currently built by the makefile:
 - `UTIL/`: `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`,
   `SD.COM`, `BANK.COM`, `HEXDUMP.COM`, `MEM.COM`, `BENCH.COM`, and
   `INPUT.COM`.
+- `GAMES/`: `GAME.COM`, an app-local reference for the SD-to-banked-RAM-to-VERA
+  asset lifecycle and SNES/keyboard input.
 
 The current file-oriented apps are:
 

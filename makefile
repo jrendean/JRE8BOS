@@ -56,10 +56,12 @@ endif
 
 APP_ROOT_NAMES = HELP TYPE LOAD LABEL PWD DIR TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB
 APP_UTIL_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH INPUT
-APP_NAMES = $(APP_ROOT_NAMES) $(APP_UTIL_NAMES)
+APP_GAME_NAMES = GAME
+APP_NAMES = $(APP_ROOT_NAMES) $(APP_UTIL_NAMES) $(APP_GAME_NAMES)
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 APP_ROOT_COMS = $(addsuffix .COM,$(APP_ROOT_NAMES))
 APP_UTIL_COMS = $(addsuffix .COM,$(APP_UTIL_NAMES))
+APP_GAME_COMS = $(addsuffix .COM,$(APP_GAME_NAMES))
 APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -130,6 +132,8 @@ APP_SRCS_MEM = src/apps/mem.c
 APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_bench.c \
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
+APP_SRCS_GAME = src/apps/game.c src/apps/app_input.c src/apps/app_resource.c \
+	src/apps/app_vera_gfx.c src/apps/app_platform_vera.c
 
 APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
 APP_Z80_FAST_SD_WRITE_APPS = ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB
@@ -148,8 +152,8 @@ ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     CLEAN_OUT_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)','$(ROM6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROM6502)' | Out-Null"
     CLEAN_STRAY_6502_OBJECTS := $(PS) -Command "Get-ChildItem -Path 'src' -Recurse -Filter '*.o' -File -ErrorAction SilentlyContinue | Remove-Item -Force"
     CLEAN_OUT_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)','$(ROMZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROMZ80)' | Out-Null"
-    COPY_SD_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)','$(SD6502)\UTIL' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\UTIL';)"
-    COPY_SD_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)','$(SDZ80)\UTIL' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\UTIL';)"
+    COPY_SD_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)','$(SD6502)\UTIL','$(SD6502)\GAMES' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\UTIL';) $(foreach com,$(APP_GAME_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\GAMES';)"
+    COPY_SD_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)','$(SDZ80)\UTIL','$(SDZ80)\GAMES' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\UTIL';) $(foreach com,$(APP_GAME_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\GAMES';)"
 else
     CL65_6502 := $(CL65)
     CL65_ROM_6502 := $(CL65)
@@ -158,8 +162,8 @@ else
     CLEAN_OUT_6502 := rm -rf $(OUT6502) $(ROM6502) && mkdir -p $(OUT6502) $(ROM6502)
     CLEAN_STRAY_6502_OBJECTS := find src -name '*.o' -type f -delete
     CLEAN_OUT_Z80 := rm -rf $(OUTZ80) $(ROMZ80) && mkdir -p $(OUTZ80) $(ROMZ80)
-    COPY_SD_6502 := rm -rf $(SD6502) && mkdir -p $(SD6502)/UTIL && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_ROOT_COMS),$(OUT6502)/$(com)) $(SD6502)/ && cp $(foreach com,$(APP_UTIL_COMS),$(OUT6502)/$(com)) $(SD6502)/UTIL/
-    COPY_SD_Z80 := rm -rf $(SDZ80) && mkdir -p $(SDZ80)/UTIL && cp $(OUTZ80)/stage0.bin $(SDZ80)/STAGE0.BIN && cp $(OUTZ80)/system.bin $(SDZ80)/SYSTEM.BIN && cp $(foreach com,$(APP_ROOT_COMS),$(OUTZ80)/$(com)) $(SDZ80)/ && cp $(foreach com,$(APP_UTIL_COMS),$(OUTZ80)/$(com)) $(SDZ80)/UTIL/
+    COPY_SD_6502 := rm -rf $(SD6502) && mkdir -p $(SD6502)/UTIL $(SD6502)/GAMES && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_ROOT_COMS),$(OUT6502)/$(com)) $(SD6502)/ && cp $(foreach com,$(APP_UTIL_COMS),$(OUT6502)/$(com)) $(SD6502)/UTIL/ && cp $(foreach com,$(APP_GAME_COMS),$(OUT6502)/$(com)) $(SD6502)/GAMES/
+    COPY_SD_Z80 := rm -rf $(SDZ80) && mkdir -p $(SDZ80)/UTIL $(SDZ80)/GAMES && cp $(OUTZ80)/stage0.bin $(SDZ80)/STAGE0.BIN && cp $(OUTZ80)/system.bin $(SDZ80)/SYSTEM.BIN && cp $(foreach com,$(APP_ROOT_COMS),$(OUTZ80)/$(com)) $(SDZ80)/ && cp $(foreach com,$(APP_UTIL_COMS),$(OUTZ80)/$(com)) $(SDZ80)/UTIL/ && cp $(foreach com,$(APP_GAME_COMS),$(OUTZ80)/$(com)) $(SDZ80)/GAMES/
 endif
 
 all: 6502 z80
@@ -310,6 +314,7 @@ stage0_6502: directories
 
 apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
+	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
 	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 define APP_6502_RULE
@@ -400,6 +405,7 @@ stage0_z80: directories
 
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
+	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
 	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 define APP_Z80_RULE

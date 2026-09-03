@@ -15,9 +15,10 @@ make 6502
 
 The resulting SD-card trees are `output/sd/z80/` and `output/sd/6502/`.
 Root commands are copied to the root of that tree; diagnostic and validation
-apps are copied under `UTIL/`. Build products, maps, listings, and generated
-objects belong under `output/`; source-tree `.o` files are treated as stale
-direct-compiler artifacts and are removed by `make clean_6502`.
+apps are copied under `UTIL/`. Build products, maps, listings, and temporary
+cc65 object files are created under `output/`, never at the repository root.
+`make clean_6502` also removes any stale source-tree `.o` files left by a manual
+direct compiler invocation.
 
 ## App Shape
 

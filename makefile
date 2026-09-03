@@ -141,6 +141,8 @@ $(foreach app,$(APP_6502_FAST_SD_READ_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS
 $(foreach app,$(APP_6502_FAST_SD_WRITE_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_WRITE_SRC)))
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
+    CL65_6502 := scripts\invoke_cl65_6502.cmd
+    CL65_ROM_6502 := scripts\invoke_cl65_rom_6502.cmd
     MKDIR := $(PS) -Command New-Item -ItemType Directory -Force -Path
     MKDIR_QUIET := > NUL
     CLEAN_OUT_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)','$(ROM6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROM6502)' | Out-Null"
@@ -149,6 +151,8 @@ ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     COPY_SD_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)','$(SD6502)\UTIL' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\UTIL';)"
     COPY_SD_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)','$(SDZ80)\UTIL' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_ROOT_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)';) $(foreach com,$(APP_UTIL_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\UTIL';)"
 else
+    CL65_6502 := $(CL65)
+    CL65_ROM_6502 := $(CL65)
     MKDIR := mkdir -p
     MKDIR_QUIET := >/dev/null
     CLEAN_OUT_6502 := rm -rf $(OUT6502) $(ROM6502) && mkdir -p $(OUT6502) $(ROM6502)
@@ -232,7 +236,7 @@ clean_z80: ${OUTDIR}
 	$(CLEAN_OUT_Z80)
 
 rom_6502: directories
-	$(CL65) --cpu 65C02 -t none \
+	$(CL65_ROM_6502) --cpu 65C02 -t none \
 		$(CL65_OPT_FLAGS) \
 		-D _6502 \
 		$(DEBUG_DEFS) \
@@ -255,7 +259,7 @@ rom_6502: directories
 		-o $(ROM6502)/rom_burn.bin
 
 system_6502: directories
-	$(CL65) --cpu 65C02 -t none \
+	$(CL65_6502) --cpu 65C02 -t none \
 		$(CL65_OPT_FLAGS) \
 		-D _6502 \
 		$(DEBUG_DEFS) \
@@ -284,7 +288,7 @@ system_6502: directories
 	$(PS) -Command "$$max=0xFE00-$(RESIDENT_LOAD_ADDR_6502); $$len=(Get-Item '$(OUT6502)/system.bin').Length; if ($$len -gt $$max) { Write-Error ('6502 SYSTEM.BIN too large for resident window: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
 stage0_6502: directories
-	$(CL65) --cpu 65C02 -t none \
+	$(CL65_6502) --cpu 65C02 -t none \
 		$(CL65_OPT_FLAGS) \
 		-D _6502 \
 		$(DEBUG_DEFS) \
@@ -310,7 +314,7 @@ apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 
 define APP_6502_RULE
 app_6502_$(1): system_6502
-	$(CL65) --cpu 65C02 -t none \
+	$(CL65_6502) --cpu 65C02 -t none \
 		$(CL65_OPT_FLAGS) \
 		-D _6502 \
 		$(DEBUG_DEFS) \

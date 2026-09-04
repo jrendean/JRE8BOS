@@ -92,17 +92,41 @@ Near-term feature priorities:
 1. Completed: shell line editing provides backspace, left/right cursor movement,
    and four session-only recall entries with up/down draft restoration. It is
    UART-safe and uses the same events for serial CSI arrows and ATtiny arrows.
-2. Extend the uniform ATtiny input transport to 6502 hardware without
-   reintroducing direct PS/2 polling.
-3. Validate the existing data-banking API on the 6502 once its CPLD wiring is
-   built. Executable overlays and arbitrary program placement are separate
-   loader work, not prerequisites for normal banked data.
-4. Hardware cleanup for ongoing tinkering: new boards and a backplane should
+2. Completed: the uniform ATtiny input transport has been hardware-tested on
+   both Z80 and 6502. Keyboard, SNES, and mouse messages use the same resident
+   input ABI; do not reintroduce direct PS/2 polling.
+3. Promote the app-local game helper from the reference `GAMES/GAME.COM` into
+   the baseline for future games. The current demo validates SD-to-banked-RAM-to-
+   VERA bitmap/palette/sprite loading and SNES/keyboard control on Z80.
+4. Build `EDIT.COM`, a compact DOS-EDIT-inspired full-screen text editor. Start
+   with one 8.3 text file, VERA text rendering, keyboard cursor/edit commands,
+   session-only dirty-state handling, complete-file save, and a 64 KiB banked
+   document limit. Keep it a transient app and use app-local FAT write code so
+   it does not grow `SYSTEM.BIN`. Larger documents, multiple buffers, search,
+   and DOS-compatible UI details are follow-on work.
+5. Add the shared transient-app Ctrl-C control policy documented in
+   `docs/CTRL_C_PLAN.md`: Ctrl-C requests a clean abort at defined
+   polling/checkpoint locations, while apps remain responsible for restoring
+   VERA state and releasing banked objects before returning. Do not attempt
+   asynchronous termination from the resident OS.
+6. Add an app-linked command-option helper. New or substantially revised apps
+   should accept `-h`, `--help`, and `/?`, while retaining existing positional
+   syntax for compatibility. Named options should be introduced only where they
+   make a command clearer (for example `--path`, `--length`, `--force`), may be
+   supplied in any order, and must not require a resident parser or a wholesale
+   rewrite of stable utility commands.
+7. Validate the existing data-banking API on the 6502 when its memory hardware
+   direction is settled. The current design may change from the GAL-family
+   approach toward 16550/8255-oriented board changes first; the common OS/API
+   contract remains the target. Executable overlays and arbitrary program
+   placement are separate loader work, not prerequisites for normal banked data.
+8. Hardware cleanup for ongoing tinkering: new boards and a backplane should
    reduce wiring risk before software starts depending on more signals.
-5. SNES/game-controller input. First implementation is an app-local polling test
-   so wiring/timing can be validated before committing to resident APIs. The
-   next hardware direction is the ATtiny input adapter so keyboard and
-   controller input share one portable host transport.
+9. Add a battery-backed RTC as a board-level serial peripheral. The documented
+   first choice is the existing DS1306 in SPI mode; a DS3231 remains the better
+   new-part choice when crystal/temperature accuracy is worth the added cost.
+   Initial OS work is on-demand `DATE`/`TIME` and valid FAT timestamps, not a
+   resident periodic interrupt service.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -121,6 +145,11 @@ Paused filesystem work to resume after memory/layout stabilization:
   hardware or a backend exposes a clear signal. Directory listings print FAT
   write timestamps; new entries currently use fixed placeholder timestamps until
   the system has a clock.
+- Still deferred: long filenames, automatic media-change detection, a real-time
+  clock for timestamps, random in-place file modification, and generic partial
+  overwrite/truncate APIs. `EDIT.COM` can initially save by rewriting its whole
+  file through app-local write support, so none of those are blockers for the
+  first editor.
 
 Immediate memory/layout questions:
 

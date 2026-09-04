@@ -2,8 +2,8 @@
 
 Date: 2026-08-01
 Project: JRE8BOS
-Status: ATtiny861A firmware and Z80 host integration implemented; continued
-cross-platform hardware validation pending
+Status: ATtiny861A firmware and host integration implemented and hardware-tested
+on both Z80 and 6502
 
 ## Goal
 

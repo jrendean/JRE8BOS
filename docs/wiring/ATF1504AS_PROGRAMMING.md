@@ -135,7 +135,7 @@ MemoryCard signal mapping through this adapter:
 Signal          PLCC pin  DIP pin  Notes
 --------------  --------  -------  -------------------------------
 unused               1       --      skipped by this adapter
-RAM_SEL_N           2        1
+GAL_RAM_SEL_N       2        1      input from CPU GAL RAM decode
 VCC                 3        2
 A14                 4        3      verified prototype/final mapping
 A15                 5        4      verified prototype/final mapping
@@ -158,8 +158,8 @@ SRAM_A17           21       19
 GND                22       20
 VCC                23       --      skipped by this adapter
 SRAM_A18           24       21
-RAM_CE_N           25       22
-ROM_CE_N           26       23
+SRAM_CE_N          25       22      output to SRAM /CE
+ROM_CE_N           26       23      output to ROM /CE
 BANK_WINDOW        27       24
 BANK_EN            28       25
 RAMB0              29       26
@@ -174,7 +174,7 @@ RESET_N            37       33
 TDO                38       34      JTAG
 D4                 39       35
 RAMB3              40       36
-ROM_SEL_N          41       37
+GAL_ROM_SEL_N      41       37      input from CPU GAL ROM decode
 GND                42       38
 MEMCTL_WR_N        43       39
 MEMCTL_CS_N        44       40
@@ -191,6 +191,17 @@ the verified A14/A15 mapping from revision 09: PLCC4/DIP3 is CPU A14, and
 PLCC5/DIP4 is CPU A15. If these inputs are reversed, the intended
 `$4000-$7FFF` bank window decodes as `$8000-$BFFF`, which can page out the
 resident Z80 system immediately when the window is enabled.
+
+The memory-select naming is directional:
+
+- `GAL_RAM_SEL_N` and `GAL_ROM_SEL_N` are CPLD inputs from the CPU GAL.
+- `SRAM_CE_N` and `ROM_CE_N` are CPLD outputs to the memory chips.
+
+Do not swap those roles on the PCB. A board that routes SRAM `/CE` to
+`GAL_RAM_SEL_N` cannot be repaired purely by changing `MemoryCard.PLD`, because
+PLCC pin 2 / DIP pin 1 is fitted as a dedicated input and cannot drive SRAM
+`/CE`. ROM `/CE` on `GAL_ROM_SEL_N` may be individually salvageable because
+PLCC pin 41 is an I/O macrocell, but the SRAM side still needs a wiring fix.
 
 The matching Z80 `BANK.COM` bring-up command keeps `bank diag` read-only and
 defaults to app banks `$08-$1F`, skipping fixed-image banks `$00-$03` and

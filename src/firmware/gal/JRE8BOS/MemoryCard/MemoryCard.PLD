@@ -33,7 +33,7 @@ Device          F1504ISPPLCC44;
  *
  *     1 NC/skipped      12 NC/skipped      23 VCC/skipped     34 NC/skipped
  *     2 RAM_SEL_N       13 TMS             24 SRAM_A18        35 VCC
- *     3 VCC             14 D5              25 RAM_CE_N        36 RAMB4
+ *     3 VCC             14 D5              25 SRAM_CE_N       36 RAMB4
  *     4 A14             15 VCC             26 ROM_CE_N        37 RESET_N
  *     5 A15             16 D6              27 BANK_WINDOW     38 TDO
  *     6 D0              17 ROM_DISABLED    28 BANK_EN         39 D4
@@ -46,7 +46,7 @@ Device          F1504ISPPLCC44;
  * DIP40 prototype adapter, top view with notch up:
  *
  *              .-------------------------------------.
- *  RAM_SEL_N  1|                                     |40 MEMCTL_CS_N
+ *   RAM_SEL_N 1|                                     |40 MEMCTL_CS_N
  *       VCC   2|                                     |39 MEMCTL_WR_N
  *       A14   3|                                     |38 GND
  *       A15   4|                                     |37 ROM_SEL_N
@@ -64,7 +64,7 @@ Device          F1504ISPPLCC44;
  *  SRAM_A14  16|                                     |25 BANK_EN
  *  SRAM_A15  17|                                     |24 BANK_WINDOW
  *  SRAM_A16  18|                                     |23 ROM_CE_N
- *  SRAM_A17  19|                                     |22 RAM_CE_N
+ *  SRAM_A17  19|                                     |22 SRAM_CE_N
  *       GND  20|                                     |21 SRAM_A18
  *              '-------------------------------------'
  *
@@ -91,8 +91,10 @@ Device          F1504ISPPLCC44;
  *     SRAM_A15 = CPU A15
  *     SRAM_A16-A18 = 0
  * - In the bank window, SRAM_A14-A18 are RAMB0-RAMB4.
- * - CPU-local decode supplies RAM_SEL_N and ROM_SEL_N for CPU-visible memory
- *   cycles. CPU-local decode should also provide MEMCTL_CS_N for the
+ * - CPU-local decode supplies RAM_SEL_N and ROM_SEL_N for CPU-visible
+ *   memory cycles. These are CPLD inputs from the CPU GAL, not chip-enable
+ *   outputs to the RAM/ROM devices. CPU-local decode should also provide
+ *   MEMCTL_CS_N for the
  *   memory-control register write. MEMCTL_CS_N must idle high.
  * - ROM_DISABLED is set-only until reset. Software sets it by writing D0=1 to
  *   the memory-control register.
@@ -114,8 +116,8 @@ PROPERTY ATMEL { preassign = keep };
 Pin 37 = RESET_N;      /* adapter-safe reset input */
 Pin 43 = MEMCTL_WR_N;  /* global clock input */
 Pin 44 = MEMCTL_CS_N;
-Pin 2  = RAM_SEL_N;
-Pin 41 = ROM_SEL_N;
+Pin 2  = RAM_SEL_N;  /* input from CPU GAL RAM decode, not SRAM /CE */
+Pin 41 = ROM_SEL_N;  /* input from CPU GAL ROM decode, not ROM /CE */
 Pin 4  = A14;
 Pin 5  = A15;
 Pin 6  = D0;
@@ -133,8 +135,8 @@ Pin 19 = SRAM_A15;
 Pin 20 = SRAM_A16;
 Pin 21 = SRAM_A17;
 Pin 24 = SRAM_A18;
-Pin 25 = RAM_CE_N;
-Pin 26 = ROM_CE_N;
+Pin 25 = SRAM_CE_N;      /* output to SRAM /CE */
+Pin 26 = ROM_CE_N;       /* output to ROM /CE */
 Pin 27 = BANK_WINDOW;
 Pin 28 = BANK_EN;
 Pin 29 = RAMB0;
@@ -178,5 +180,5 @@ SRAM_A16 =  BANK_WINDOW & RAMB2;
 SRAM_A17 =  BANK_WINDOW & RAMB3;
 SRAM_A18 =  BANK_WINDOW & RAMB4;
 
-RAM_CE_N = RAM_SEL_N;
+SRAM_CE_N = RAM_SEL_N;
 ROM_CE_N = ROM_SEL_N # ROM_DISABLED;

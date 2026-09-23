@@ -1,11 +1,11 @@
-{COMPONENT C:\GIT\JRENDEAN\JRE8BOS\SRC\GAL\JREZ80\Z80DECODER.SYM
+{COMPONENT C:\GIT\JRENDEAN\JRE8BOS\SRC\FIRMWARE\GAL\JREZ80\Z80DECODER.SYM
 
  {ENVIRONMENT
   {PDIFvrev 3.00}
   {Program "CUPL(WM) Version 5.0a"}
   {DBtype "Schematic"}
   {DBvrev 1.01}
-  {DBtime "Thu Aug 27 21:40:56 2026 "}
+  {DBtime "Wed Sep 23 10:13:24 2026 "}
   {DBunit "MIL"}
   {DBgrid 10}
   {Lyrstr "WIRES" 1 "BUS" 1 "GATE" 2 "IEEE" 2 "PINFUN" 3 "PINNUM" 1 
@@ -43,22 +43,22 @@
    {P A7 {Pt "INPUT"}{Lq 0}{Ploc 100 60}}
    {P ROM_DISA {Pt "INPUT"}{Lq 0}{Ploc 100 40}}
    {P RESET_N {Pt "INPUT"}{Lq 0}{Ploc 100 20}}
-   {P IO7_CE {Pt "I/O"}{Lq 0}{Ploc 340 20}}
-   {P IO6_CE {Pt "I/O"}{Lq 0}{Ploc 340 40}}
-   {P IO5_CE {Pt "I/O"}{Lq 0}{Ploc 340 60}}
-   {P IO4_CE {Pt "I/O"}{Lq 0}{Ploc 340 80}}
-   {P IO3_CE {Pt "I/O"}{Lq 0}{Ploc 340 100}}
-   {P IO2_CE {Pt "I/O"}{Lq 0}{Ploc 340 120}}
-   {P IO1_CE {Pt "I/O"}{Lq 0}{Ploc 340 140}}
-   {P RAM_WE {Pt "I/O"}{Lq 0}{Ploc 340 160}}
-   {P RAM_CE {Pt "I/O"}{Lq 0}{Ploc 340 180}}
-   {P ROM_CE {Pt "I/O"}{Lq 0}{Ploc 340 200}}
+   {P IO7_CE {Pt "I/O"}{Lq 0}{Ploc 350 20}}
+   {P IO6_CE {Pt "I/O"}{Lq 0}{Ploc 350 40}}
+   {P IO5_CE {Pt "I/O"}{Lq 0}{Ploc 350 60}}
+   {P IO4_CE {Pt "I/O"}{Lq 0}{Ploc 350 80}}
+   {P IO3_CE {Pt "I/O"}{Lq 0}{Ploc 350 100}}
+   {P IO2_CE {Pt "I/O"}{Lq 0}{Ploc 350 120}}
+   {P IO1_CE {Pt "I/O"}{Lq 0}{Ploc 350 140}}
+   {P RAM_WE {Pt "I/O"}{Lq 0}{Ploc 350 160}}
+   {P RAM_SEL {Pt "I/O"}{Lq 0}{Ploc 350 180}}
+   {P ROM_SEL {Pt "I/O"}{Lq 0}{Ploc 350 200}}
   }
 
   {PKG
    [Ly "REFDES"]
    [Ts 25][Tj "CB"][Tr 0][Tm "N"]
-   {Rdl 220 250}
+   {Rdl 225 250}
 
    [Ly "PINNUM"]
    [Ts 15][Tj "RC"]
@@ -74,16 +74,16 @@
    {Pnl 120 50}
    {Pnl 120 30}
    [Ts 15][Tj "LC"]
-   {Pnl 320 30}
-   {Pnl 320 50}
-   {Pnl 320 70}
-   {Pnl 320 90}
-   {Pnl 320 110}
-   {Pnl 320 130}
-   {Pnl 320 150}
-   {Pnl 320 170}
-   {Pnl 320 190}
-   {Pnl 320 210}
+   {Pnl 330 30}
+   {Pnl 330 50}
+   {Pnl 330 70}
+   {Pnl 330 90}
+   {Pnl 330 110}
+   {Pnl 330 130}
+   {Pnl 330 150}
+   {Pnl 330 170}
+   {Pnl 330 190}
+   {Pnl 330 210}
 
    {Sd A 1 2 3 4 5 6 7 8 9 13 14 15 16 17 18 19 20 21 22 23}
   }
@@ -91,7 +91,7 @@
   {PIC
    [Ly "GATE"]
    [Ts 15][Tj "LC"][Tr 0][Tm "N"]
-   {R 130 240 310 0}
+   {R 130 240 320 0}
    {L 130 220 100 220}
    {L 130 230 140 220 130 210}
    {L 130 180 100 180}
@@ -103,16 +103,16 @@
    {L 130 60 100 60}
    {L 130 40 100 40}
    {L 130 20 100 20}
-   {L 310 20 340 20}
-   {L 310 40 340 40}
-   {L 310 60 340 60}
-   {L 310 80 340 80}
-   {L 310 100 340 100}
-   {L 310 120 340 120}
-   {L 310 140 340 140}
-   {L 310 160 340 160}
-   {L 310 180 340 180}
-   {L 310 200 340 200}
+   {L 320 20 350 20}
+   {L 320 40 350 40}
+   {L 320 60 350 60}
+   {L 320 80 350 80}
+   {L 320 100 350 100}
+   {L 320 120 350 120}
+   {L 320 140 350 140}
+   {L 320 160 350 160}
+   {L 320 180 350 180}
+   {L 320 200 350 200}
    [Ly "PINNAM"]
    [Tj "LC"]
    {T "RD" 140 220}
@@ -126,19 +126,19 @@
    {T "ROM_DISA" 140 40}
    {T "RESET_N" 140 20}
    [Tj "RC"]
-   {T "IO7_CE" 300 20}
-   {T "IO6_CE" 300 40}
-   {T "IO5_CE" 300 60}
-   {T "IO4_CE" 300 80}
-   {T "IO3_CE" 300 100}
-   {T "IO2_CE" 300 120}
-   {T "IO1_CE" 300 140}
-   {T "RAM_WE" 300 160}
-   {T "RAM_CE" 300 180}
-   {T "ROM_CE" 300 200}
+   {T "IO7_CE" 310 20}
+   {T "IO6_CE" 310 40}
+   {T "IO5_CE" 310 60}
+   {T "IO4_CE" 310 80}
+   {T "IO3_CE" 310 100}
+   {T "IO2_CE" 310 120}
+   {T "IO1_CE" 310 140}
+   {T "RAM_WE" 310 160}
+   {T "RAM_SEL" 310 180}
+   {T "ROM_SEL" 310 200}
    [Ly "DEVICE"]
    [Tj "CT"]
-   {T "P22V10" 220 -10}
+   {T "P22V10" 225 -10}
   }
 
   {ATR
@@ -149,7 +149,7 @@
    {EX
     [Ly "ATTR2"]
     [Ts 12][Tj "CT"][Tr 0][Tm "N"]
-    {At PLD C:\GIT\JRENDEAN\JRE8BOS\SRC\GAL\JREZ80\Z80DECODER 220 240}
+    {At PLD C:\GIT\JRENDEAN\JRE8BOS\SRC\FIRMWARE\GAL\JREZ80\Z80DECODER 225 240}
    }
   }
  }
@@ -195,9 +195,9 @@
    }
    {N RAM_WE
    }
-   {N RAM_CE
+   {N RAM_SEL
    }
-   {N ROM_CE
+   {N ROM_SEL
    }
   }
 

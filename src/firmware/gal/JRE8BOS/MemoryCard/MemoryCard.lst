@@ -3,7 +3,7 @@ LISTING FOR LOGIC DESCRIPTION FILE: MemoryCard.pld                   Page 1
 CUPL(WM): Universal Compiler for Programmable Logic
 Version 5.0a Serial# MW-10400000
 Copyright (c) 1983, 1998 Logical Devices, Inc.
-Created Fri Aug 28 20:40:50 2026
+Created Wed Sep 23 10:14:57 2026
 
   1:Name            MEMCTL16;
   2:Partno          MEMCTL16-ATF1504AS-PLCC44;
@@ -40,7 +40,7 @@ Created Fri Aug 28 20:40:50 2026
  33: *
  34: *     1 NC/skipped      12 NC/skipped      23 VCC/skipped     34 NC/skipped
  35: *     2 RAM_SEL_N       13 TMS             24 SRAM_A18        35 VCC
- 36: *     3 VCC             14 D5              25 RAM_CE_N        36 RAMB4
+ 36: *     3 VCC             14 D5              25 SRAM_CE_N       36 RAMB4
  37: *     4 A14             15 VCC             26 ROM_CE_N        37 RESET_N
  38: *     5 A15             16 D6              27 BANK_WINDOW     38 TDO
  39: *     6 D0              17 ROM_DISABLED    28 BANK_EN         39 D4
@@ -53,7 +53,7 @@ Created Fri Aug 28 20:40:50 2026
  46: * DIP40 prototype adapter, top view with notch up:
  47: *
  48: *              .-------------------------------------.
- 49: *  RAM_SEL_N  1|                                     |40 MEMCTL_CS_N
+ 49: *   RAM_SEL_N 1|                                     |40 MEMCTL_CS_N
  50: *       VCC   2|                                     |39 MEMCTL_WR_N
  51: *       A14   3|                                     |38 GND
  52: *       A15   4|                                     |37 ROM_SEL_N
@@ -64,7 +64,7 @@ LISTING FOR LOGIC DESCRIPTION FILE: MemoryCard.pld                   Page 2
 CUPL(WM): Universal Compiler for Programmable Logic
 Version 5.0a Serial# MW-10400000
 Copyright (c) 1983, 1998 Logical Devices, Inc.
-Created Fri Aug 28 20:40:50 2026
+Created Wed Sep 23 10:14:57 2026
 
  54: *       TDI   6|                                     |35 D4
  55: *        D1   7|                                     |34 TDO
@@ -79,7 +79,7 @@ Created Fri Aug 28 20:40:50 2026
  64: *  SRAM_A14  16|                                     |25 BANK_EN
  65: *  SRAM_A15  17|                                     |24 BANK_WINDOW
  66: *  SRAM_A16  18|                                     |23 ROM_CE_N
- 67: *  SRAM_A17  19|                                     |22 RAM_CE_N
+ 67: *  SRAM_A17  19|                                     |22 SRAM_CE_N
  68: *       GND  20|                                     |21 SRAM_A18
  69: *              '-------------------------------------'
  70: *
@@ -106,113 +106,115 @@ Created Fri Aug 28 20:40:50 2026
  91: *     SRAM_A15 = CPU A15
  92: *     SRAM_A16-A18 = 0
  93: * - In the bank window, SRAM_A14-A18 are RAMB0-RAMB4.
- 94: * - CPU-local decode supplies RAM_SEL_N and ROM_SEL_N for CPU-visible memory
- 95: *   cycles. CPU-local decode should also provide MEMCTL_CS_N for the
- 96: *   memory-control register write. MEMCTL_CS_N must idle high.
- 97: * - ROM_DISABLED is set-only until reset. Software sets it by writing D0=1 to
- 98: *   the memory-control register.
- 99: * - Revision 09 swaps the A14/A15 CPLD input pin assignments for the prototype
-100: *   wiring. If those inputs are reversed, the $4000-$7FFF window decodes as
-101: *   $8000-$BFFF and pages out the resident Z80 system immediately.
-102: * - Revision 10 keeps the verified A14/A15 mapping and returns the control
-103: *   register to final PCB behavior: D6 is the explicit bank-window enable.
-104: *
-105: * Memory-control register write:
-106: *   D0    -> set ROM_DISABLED
-107: *   D1-D5 -> RAMB0-RAMB4, selecting one of thirty-two 16 KiB SRAM windows
+ 94: * - CPU-local decode supplies RAM_SEL_N and ROM_SEL_N for CPU-visible
+ 95: *   memory cycles. These are CPLD inputs from the CPU GAL, not chip-enable
+ 96: *   outputs to the RAM/ROM devices. CPU-local decode should also provide
+ 97: *   MEMCTL_CS_N for the
+ 98: *   memory-control register write. MEMCTL_CS_N must idle high.
+ 99: * - ROM_DISABLED is set-only until reset. Software sets it by writing D0=1 to
+100: *   the memory-control register.
+101: * - Revision 09 swaps the A14/A15 CPLD input pin assignments for the prototype
+102: *   wiring. If those inputs are reversed, the $4000-$7FFF window decodes as
+103: *   $8000-$BFFF and pages out the resident Z80 system immediately.
+104: * - Revision 10 keeps the verified A14/A15 mapping and returns the control
+105: *   register to final PCB behavior: D6 is the explicit bank-window enable.
+106: *
+107: * Memory-control register write:
 
 LISTING FOR LOGIC DESCRIPTION FILE: MemoryCard.pld                   Page 3
 
 CUPL(WM): Universal Compiler for Programmable Logic
 Version 5.0a Serial# MW-10400000
 Copyright (c) 1983, 1998 Logical Devices, Inc.
-Created Fri Aug 28 20:40:50 2026
+Created Wed Sep 23 10:14:57 2026
 
-108: *   D6    -> BANK_EN
-109: */
-110:
-111:PROPERTY ATMEL { preassign = keep };
+108: *   D0    -> set ROM_DISABLED
+109: *   D1-D5 -> RAMB0-RAMB4, selecting one of thirty-two 16 KiB SRAM windows
+110: *   D6    -> BANK_EN
+111: */
 112:
-113:/* Inputs */
-114:Pin 37 = RESET_N;      /* adapter-safe reset input */
-115:Pin 43 = MEMCTL_WR_N;  /* global clock input */
-116:Pin 44 = MEMCTL_CS_N;
-117:Pin 2  = RAM_SEL_N;
-118:Pin 41 = ROM_SEL_N;
-119:Pin 4  = A14;
-120:Pin 5  = A15;
-121:Pin 6  = D0;
-122:Pin 8  = D1;
-123:Pin 9  = D2;
-124:Pin 11 = D3;
-125:Pin 39 = D4;
-126:Pin 14 = D5;
-127:Pin 16 = D6;
-128:
-129:/* Outputs */
-130:Pin 17 = ROM_DISABLED;
-131:Pin 18 = SRAM_A14;
-132:Pin 19 = SRAM_A15;
-133:Pin 20 = SRAM_A16;
-134:Pin 21 = SRAM_A17;
-135:Pin 24 = SRAM_A18;
-136:Pin 25 = RAM_CE_N;
-137:Pin 26 = ROM_CE_N;
-138:Pin 27 = BANK_WINDOW;
-139:Pin 28 = BANK_EN;
-140:Pin 29 = RAMB0;
-141:Pin 31 = RAMB1;
-142:Pin 33 = RAMB2;
-143:Pin 40 = RAMB3;
-144:Pin 36 = RAMB4;
-145:
-146:MEMCTL_CLK_N = MEMCTL_CS_N # MEMCTL_WR_N;
+113:PROPERTY ATMEL { preassign = keep };
+114:
+115:/* Inputs */
+116:Pin 37 = RESET_N;      /* adapter-safe reset input */
+117:Pin 43 = MEMCTL_WR_N;  /* global clock input */
+118:Pin 44 = MEMCTL_CS_N;
+119:Pin 2  = RAM_SEL_N;  /* input from CPU GAL RAM decode, not SRAM /CE */
+120:Pin 41 = ROM_SEL_N;  /* input from CPU GAL ROM decode, not ROM /CE */
+121:Pin 4  = A14;
+122:Pin 5  = A15;
+123:Pin 6  = D0;
+124:Pin 8  = D1;
+125:Pin 9  = D2;
+126:Pin 11 = D3;
+127:Pin 39 = D4;
+128:Pin 14 = D5;
+129:Pin 16 = D6;
+130:
+131:/* Outputs */
+132:Pin 17 = ROM_DISABLED;
+133:Pin 18 = SRAM_A14;
+134:Pin 19 = SRAM_A15;
+135:Pin 20 = SRAM_A16;
+136:Pin 21 = SRAM_A17;
+137:Pin 24 = SRAM_A18;
+138:Pin 25 = SRAM_CE_N;      /* output to SRAM /CE */
+139:Pin 26 = ROM_CE_N;       /* output to ROM /CE */
+140:Pin 27 = BANK_WINDOW;
+141:Pin 28 = BANK_EN;
+142:Pin 29 = RAMB0;
+143:Pin 31 = RAMB1;
+144:Pin 33 = RAMB2;
+145:Pin 40 = RAMB3;
+146:Pin 36 = RAMB4;
 147:
-148:ROM_DISABLED.d = ROM_DISABLED # D0;
-149:BANK_EN.d = D6;
-150:
-151:RAMB0.d = D1;
-152:RAMB1.d = D2;
-153:RAMB2.d = D3;
-154:RAMB3.d = D4;
-155:RAMB4.d = D5;
-156:
-157:ROM_DISABLED.ck = MEMCTL_CLK_N;
-158:BANK_EN.ck = MEMCTL_CLK_N;
-159:RAMB0.ck = MEMCTL_CLK_N;
-160:RAMB1.ck = MEMCTL_CLK_N;
-161:RAMB2.ck = MEMCTL_CLK_N;
+148:MEMCTL_CLK_N = MEMCTL_CS_N # MEMCTL_WR_N;
+149:
+150:ROM_DISABLED.d = ROM_DISABLED # D0;
+151:BANK_EN.d = D6;
+152:
+153:RAMB0.d = D1;
+154:RAMB1.d = D2;
+155:RAMB2.d = D3;
+156:RAMB3.d = D4;
+157:RAMB4.d = D5;
+158:
+159:ROM_DISABLED.ck = MEMCTL_CLK_N;
+160:BANK_EN.ck = MEMCTL_CLK_N;
+161:RAMB0.ck = MEMCTL_CLK_N;
 
 LISTING FOR LOGIC DESCRIPTION FILE: MemoryCard.pld                   Page 4
 
 CUPL(WM): Universal Compiler for Programmable Logic
 Version 5.0a Serial# MW-10400000
 Copyright (c) 1983, 1998 Logical Devices, Inc.
-Created Fri Aug 28 20:40:50 2026
+Created Wed Sep 23 10:14:57 2026
 
-162:RAMB3.ck = MEMCTL_CLK_N;
-163:RAMB4.ck = MEMCTL_CLK_N;
-164:
-165:ROM_DISABLED.ar = !RESET_N;
-166:BANK_EN.ar = !RESET_N;
-167:RAMB0.ar = !RESET_N;
-168:RAMB1.ar = !RESET_N;
-169:RAMB2.ar = !RESET_N;
-170:RAMB3.ar = !RESET_N;
-171:RAMB4.ar = !RESET_N;
-172:
-173:BANK_WINDOW = !RAM_SEL_N & BANK_EN & !A15 & A14;
+162:RAMB1.ck = MEMCTL_CLK_N;
+163:RAMB2.ck = MEMCTL_CLK_N;
+164:RAMB3.ck = MEMCTL_CLK_N;
+165:RAMB4.ck = MEMCTL_CLK_N;
+166:
+167:ROM_DISABLED.ar = !RESET_N;
+168:BANK_EN.ar = !RESET_N;
+169:RAMB0.ar = !RESET_N;
+170:RAMB1.ar = !RESET_N;
+171:RAMB2.ar = !RESET_N;
+172:RAMB3.ar = !RESET_N;
+173:RAMB4.ar = !RESET_N;
 174:
-175:SRAM_A14 = (BANK_WINDOW & RAMB0) # (!BANK_WINDOW & A14);
-176:SRAM_A15 = (BANK_WINDOW & RAMB1) # (!BANK_WINDOW & A15);
-177:SRAM_A16 =  BANK_WINDOW & RAMB2;
-178:SRAM_A17 =  BANK_WINDOW & RAMB3;
-179:SRAM_A18 =  BANK_WINDOW & RAMB4;
-180:
-181:RAM_CE_N = RAM_SEL_N;
-182:ROM_CE_N = ROM_SEL_N # ROM_DISABLED;
-183:
-184:
+175:BANK_WINDOW = !RAM_SEL_N & BANK_EN & !A15 & A14;
+176:
+177:SRAM_A14 = (BANK_WINDOW & RAMB0) # (!BANK_WINDOW & A14);
+178:SRAM_A15 = (BANK_WINDOW & RAMB1) # (!BANK_WINDOW & A15);
+179:SRAM_A16 =  BANK_WINDOW & RAMB2;
+180:SRAM_A17 =  BANK_WINDOW & RAMB3;
+181:SRAM_A18 =  BANK_WINDOW & RAMB4;
+182:
+183:SRAM_CE_N = RAM_SEL_N;
+184:ROM_CE_N = ROM_SEL_N # ROM_DISABLED;
+185:
+186:
 
 
 

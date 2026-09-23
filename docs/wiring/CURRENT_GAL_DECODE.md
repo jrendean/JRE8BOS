@@ -57,7 +57,9 @@ Inputs:
 
 Outputs:
 
-- `/ROM_CE`, `/RAM_CE`, `/RAM_WE`
+- `/GAL_ROM_SEL`, `/GAL_RAM_SEL`: memory-select outputs that feed the memory
+  CPLD in the integrated build
+- `/RAM_WE`
 - `/IO1` at `$00-$1F`: memory-control select on pin 20
 - `/IO2` at `$20-$3F`: 16550 UART block
 - `/IO3` at `$40-$5F`: 8255/LCD/adapter GPIO block
@@ -78,6 +80,9 @@ ROM reclaim:
 - Writing D0=1 to that control register sets CPLD `ROM_DISABLED`, which feeds
   back to GAL pin 9.
 - After reclaim, RAM is selected for the full 64 KiB CPU-visible address space.
+- The GAL memory-select outputs should not directly drive the ROM or SRAM chip
+  enable pins when the memory CPLD is installed. They feed the CPLD
+  `GAL_ROM_SEL_N` and `GAL_RAM_SEL_N` inputs; the CPLD drives the memory chips.
 
 ## Banking Fit
 

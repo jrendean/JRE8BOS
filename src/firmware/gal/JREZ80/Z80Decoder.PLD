@@ -12,8 +12,8 @@ Device          p22v10;
 /* Pin Map
         --------
 /RD    |1     24| Vcc
-/WR    |2     23| /ROM_CE
-/MREQ  |3     22| /RAM_CE
+/WR    |2     23| /ROM_SEL
+/MREQ  |3     22| /RAM_SEL
 /IOREQ |4     21| /RAM_WE
 A15    |5     20| /IO1
 A5     |6     19| /IO2
@@ -48,8 +48,8 @@ Pin 13 = RESET_N;
  * Outputs
  */
 
-Pin 23 = ROM_CE; /* ROM Chip Enable */
-Pin 22 = RAM_CE; /* RAM Chip Enable */
+Pin 23 = ROM_SEL; /* ROM select output to memory CPLD ROM_SEL_N */
+Pin 22 = RAM_SEL; /* RAM select output to memory CPLD RAM_SEL_N */
 Pin 21 = RAM_WE; /* RAM Write Enable */
 Pin 20 = IO1_CE; /* 0x00-0x1F: memory-control register select */
 Pin 19 = IO2_CE; /* 0x20-0x3F: 16550 UART block */
@@ -70,10 +70,12 @@ Pin 14 = IO7_CE; /* 0xC0-0xDF: spare decoded IO block */
  * - A write to the 0x00-0x1F IO block clocks the memory CPLD. Software writes
  *   D0=1 there to set ROM_DISABLED.
  * - Once ROM_DISABLED is high, RAM is selected for the full 64 KiB CPU address
- *   space and ROM_CE is never asserted again.
+ *   space and ROM_SEL is never asserted again.
  *
  * CPLD integration:
  * - Pin 9 receives ROM_DISABLED from the memory CPLD.
+ * - Pins 23 and 22 are select inputs to the memory CPLD, not direct memory
+ *   chip enables when the CPLD is installed.
  * - Pin 20 is the recovered /IO1 select for the CPLD control register.
  * - Pin 16 returns to /IO5.
  *
@@ -81,8 +83,8 @@ Pin 14 = IO7_CE; /* 0xC0-0xDF: spare decoded IO block */
  * - The active pinout still has no CPU data-bus inputs, so arbitrary bank values
  *   should live in an external latch/register or a separate bank GAL/CPLD.
  */
-!ROM_CE = !MREQ & !A15 & !ROM_DISABLED;
-!RAM_CE = !MREQ & (A15 # ROM_DISABLED);
+!ROM_SEL = !MREQ & !A15 & !ROM_DISABLED;
+!RAM_SEL = !MREQ & (A15 # ROM_DISABLED);
 !RAM_WE = !MREQ & (A15 # ROM_DISABLED) & !WR;
 !IO1_CE = RESET_N & !IOREQ & !WR & !A5 & !A6 & !A7;
 !IO2_CE = !IOREQ &  A5 & !A6 & !A7;

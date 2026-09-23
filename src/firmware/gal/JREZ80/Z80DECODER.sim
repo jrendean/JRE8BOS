@@ -12,12 +12,12 @@ PIN  15 =  IO6_CE
 PIN  14 =  IO7_CE 
 PIN   4 =  IOREQ 
 PIN   3 =  MREQ 
-PIN  22 =  RAM_CE 
+PIN  22 =  RAM_SEL 
 PIN  21 =  RAM_WE 
 PIN   1 =  RD 
 PIN  13 =  RESET_N 
-PIN  23 =  ROM_CE 
 PIN   9 =  ROM_DISABLED 
+PIN  23 =  ROM_SEL 
 PIN   2 =  WR 
 %END
 
@@ -46,7 +46,7 @@ PIN   2 =  WR
 !IO7_CE =>
     !A5 & A6 & A7 & !IOREQ
 
-!RAM_CE =>
+!RAM_SEL =>
     A15 & !MREQ
   # !MREQ & ROM_DISABLED
 
@@ -54,7 +54,7 @@ PIN   2 =  WR
     !MREQ & ROM_DISABLED & !WR
   # A15 & !MREQ & !WR
 
-!ROM_CE =>
+!ROM_SEL =>
     !A15 & !MREQ & !ROM_DISABLED
 
 IO1_CE.oe  =>
@@ -78,13 +78,13 @@ IO6_CE.oe  =>
 IO7_CE.oe  =>
     1 
 
-RAM_CE.oe  =>
+RAM_SEL.oe  =>
     1 
 
 RAM_WE.oe  =>
     1 
 
-ROM_CE.oe  =>
+ROM_SEL.oe  =>
     1 
 
 %END

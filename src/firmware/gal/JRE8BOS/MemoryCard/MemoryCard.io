@@ -1,4 +1,4 @@
-CHIP "C:\git\jrendean\JRE8BOS\src\gal\JRE8BOS\MemoryCard\MemoryCard"
+CHIP "C:\git\jrendean\JRE8BOS\src\firmware\gal\JRE8BOS\MemoryCard\MemoryCard"
 BEGIN
 
     DEVICE = "PLCC44";
@@ -18,7 +18,7 @@ BEGIN
     "D5"                                      : INPUT_PIN = 14 ;
     "TMS"                                     : INPUT_PIN = 13 ;
     "SRAM_A18"                                : OUTPUT_PIN = 24 ;
-    "RAM_CE_N"                                : OUTPUT_PIN = 25 ;
+    "SRAM_CE_N"                               : OUTPUT_PIN = 25 ;
     "ROM_CE_N"                                : OUTPUT_PIN = 26 ;
     "BANK_WINDOW"                             : OUTPUT_PIN = 27 ;
     "BANK_EN"                                 : OUTPUT_PIN = 28 ;

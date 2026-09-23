@@ -135,8 +135,10 @@ Eventual target, after CPLD control is proven:
 - Change pin 20 from `ROM_DISABLED` feedback to `/IO1` for the lost low I/O
   block at `$00-$1F`.
 - Keep `/IO2` through `/IO7` decoded as they are now.
-- Keep `/ROM_CE`, `/RAM_CE`, and `/RAM_WE` behavior otherwise close to the
-  current GAL, except they use the external `ROM_DISABLED` input.
+- Keep the ROM/RAM select behavior and `/RAM_WE` behavior otherwise close to
+  the current GAL, except the selects are named `/GAL_ROM_SEL` and
+  `/GAL_RAM_SEL` because they feed the memory CPLD, and they use the external
+  `ROM_DISABLED` input.
 
 Memory-control CPLD:
 
@@ -161,8 +163,8 @@ The preferred memory CPLD source is
 `src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`. Keep this CPLD code common across
 6502 and Z80 if the CPU-local GALs provide the same abstract signals:
 
-- `RAM_SEL_N`: active-low CPU-visible RAM region select
-- `ROM_SEL_N`: active-low CPU-visible ROM region select
+- `GAL_RAM_SEL_N`: active-low CPU-visible RAM region select from the CPU GAL
+- `GAL_ROM_SEL_N`: active-low CPU-visible ROM region select from the CPU GAL
 - `MEMCTL_CS_N`: active-low memory-control register select
 - `MEMCTL_WR_N`: active-low write strobe that rises at the end of the write
 - `RESET_N`
@@ -178,7 +180,7 @@ PCB should connect all CPLD power and ground pins.
 
 The current CPLD draft maps the banked window at CPU `$4000-$7FFF`:
 
-- `BANK_WINDOW = !RAM_SEL_N & BANK_EN & !A15 & A14`
+- `BANK_WINDOW = !GAL_RAM_SEL_N & BANK_EN & !A15 & A14`
 
 Revision 10 is the PCB-1 banking build. D0 sets `ROM_DISABLED`, D1-D5 select
 the 16 KiB SRAM bank, and D6 explicitly enables the bank window. Revision 10
@@ -191,6 +193,14 @@ That expression deliberately requires the CPU-local decode to say the window is
 RAM. On Z80 this means the window does not become banked while reset ROM is still
 selected at `$0000-$7FFF`; it becomes active after ROM reclaim makes the range
 RAM.
+
+Naming convention:
+
+- `GAL_*_SEL_N` signals are CPLD inputs from the CPU-local GAL decode.
+- `*_CE_N` signals are CPLD outputs to the actual memory chip-enable pins.
+- Do not route `GAL_RAM_SEL_N` or `GAL_ROM_SEL_N` directly to memory chips.
+- Do not route CPU GAL memory-select outputs directly to the memory chips when
+  the CPLD is installed; they must feed only the CPLD inputs.
 
 ### Prototype Adapter Wiring
 
@@ -209,8 +219,8 @@ GND             20      Ground
 GND             27      Ground
 GND             38      Ground
 RESET_N         33      System reset, active low
-RAM_SEL_N        1      CPU GAL RAM select output
-ROM_SEL_N       37      CPU GAL ROM select output
+GAL_RAM_SEL_N    1      CPU GAL RAM select output
+GAL_ROM_SEL_N   37      CPU GAL ROM select output
 MEMCTL_WR_N     39      CPU write strobe for memory-control writes
 MEMCTL_CS_N     40      CPU GAL memory-control register select
 A14              3      CPU A14, verified mapping
@@ -228,7 +238,7 @@ SRAM_A15        17      SRAM A15
 SRAM_A16        18      SRAM A16
 SRAM_A17        19      SRAM A17
 SRAM_A18        21      SRAM A18
-RAM_CE_N        22      SRAM /CE
+SRAM_CE_N       22      SRAM /CE
 ROM_CE_N        23      ROM /CE
 BANK_WINDOW     24      Optional debug output; may be left NC on PCB 1
 BANK_EN         25      Optional debug output; may be left NC on PCB 1
@@ -258,8 +268,8 @@ The current 6502 GAL has to change before it can work with the memory CPLD:
   the CPLD.
 - GAL pin 19 changes from internal `ROM_DISABLED` feedback output back to a
   recovered `/CS1` or `/MEMCTL_CS_N` select.
-- The CPLD receives current GAL `/RAM` as `RAM_SEL_N`.
-- The CPLD receives current GAL `/ROM` as `ROM_SEL_N`.
+- The CPLD receives current GAL `/RAM` as `GAL_RAM_SEL_N`.
+- The CPLD receives current GAL `/ROM` as `GAL_ROM_SEL_N`.
 - The CPLD receives current GAL `/WE` as `MEMCTL_WR_N`.
 - The CPLD receives recovered `/CS1` as `MEMCTL_CS_N`.
 - The CPU data bus `D0-D6` wires to the CPLD.
@@ -281,8 +291,10 @@ The Z80 GAL also changes, but less painfully:
 - Change GAL pin 20 from internal `ROM_DISABLED` feedback output to `/IO1` for
   the `$00-$1F` control block.
 - Restore GAL pin 16 as `/IO5`.
-- The CPLD receives current GAL `/RAM_CE` as `RAM_SEL_N`.
-- The CPLD receives current GAL `/ROM_CE` as `ROM_SEL_N`.
+- The CPLD receives Z80 GAL pin 22 `/GAL_RAM_SEL` as `GAL_RAM_SEL_N`
+  (formerly named `/RAM_CE` before the CPLD direction was made explicit).
+- The CPLD receives Z80 GAL pin 23 `/GAL_ROM_SEL` as `GAL_ROM_SEL_N`
+  (formerly named `/ROM_CE` before the CPLD direction was made explicit).
 - The CPLD receives Z80 `/WR` as `MEMCTL_WR_N`.
 - The CPLD receives GAL pin 20 `/IO1` as `MEMCTL_CS_N`.
 - The CPU data bus `D0-D6` wires to the CPLD.
@@ -296,8 +308,8 @@ For the adapter prototype, wire the Z80 system to the memory CPLD like this:
 ```text
 CPLD DIP  CPLD signal    Z80-side connection
 --------  -------------  -------------------------------------------
- 1        RAM_SEL_N      Z80 GAL pin 22, /RAM_CE
-37        ROM_SEL_N      Z80 GAL pin 23, /ROM_CE
+ 1        GAL_RAM_SEL_N  Z80 GAL pin 22, /GAL_RAM_SEL
+37        GAL_ROM_SEL_N  Z80 GAL pin 23, /GAL_ROM_SEL
 39        MEMCTL_WR_N    Z80 /WR
 40        MEMCTL_CS_N    Z80 GAL pin 20, /IO1 memory-control select
 33        RESET_N        Z80 RESET_N
@@ -316,7 +328,7 @@ CPLD DIP  CPLD signal    Z80-side connection
 18        SRAM_A16       SRAM A16
 19        SRAM_A17       SRAM A17
 21        SRAM_A18       SRAM A18
-22        RAM_CE_N       SRAM /CE
+22        SRAM_CE_N      SRAM /CE
 23        ROM_CE_N       ROM /CE
 ```
 
@@ -434,10 +446,21 @@ Do not tie GAL and CPLD outputs together. If the existing Z80 PCB connects GAL
 pin 22 directly to SRAM `/CE` or GAL pin 23 directly to ROM `/CE`, then the
 prototype needs an interposer, lifted memory/GAL pins, or trace cuts so:
 
-- GAL `/RAM_CE` and `/ROM_CE` feed only the CPLD inputs.
-- CPLD `RAM_CE_N` and `ROM_CE_N` drive the actual memory chip-enable pins.
+- GAL `/GAL_RAM_SEL` and `/GAL_ROM_SEL` feed only the CPLD `GAL_RAM_SEL_N` and
+  `GAL_ROM_SEL_N` inputs.
+- CPLD `SRAM_CE_N` and `ROM_CE_N` drive the actual memory chip-enable pins.
 - SRAM `A14` and `A15` are disconnected from the raw CPU address bus and driven
   by the CPLD, along with new SRAM `A16-A18`.
+
+If a PCB accidentally swaps this direction and routes the memory chips to the
+CPLD `GAL_*_SEL_N` pins while routing the GAL outputs to the CPLD `*_CE_N`
+pins, a CPLD-only fix is not generally possible. The blocker is SRAM: in the
+revision-10 adapter pinout, `GAL_RAM_SEL_N` is PLCC pin 2 / DIP pin 1, which
+the ATF1504AS fitter treats as a dedicated input (`MC0`) rather than an
+output-capable macrocell. That pin cannot be reprogrammed to drive SRAM `/CE`.
+`GAL_ROM_SEL_N` on PLCC pin 41 is an I/O macrocell, so a ROM-only inversion of
+direction may be possible in a special rescue build, but it does not fix SRAM
+and it would leave the board with two different conventions.
 
 ### Different PLD Code By Platform
 
@@ -449,7 +472,7 @@ above. The CPU-local GALs will be platform-specific:
 - Z80 GAL: I/O-port decode, `/MREQ` memory selects, recovered `/IO1`, and
   external `ROM_DISABLED` input from the memory CPLD.
 
-If the CPU GALs cannot provide identical `RAM_SEL_N`, `ROM_SEL_N`,
+If the CPU GALs cannot provide identical `GAL_RAM_SEL_N`, `GAL_ROM_SEL_N`,
 `MEMCTL_CS_N`, and `MEMCTL_WR_N` semantics, then either the memory CPLD code
 needs platform straps/equations or separate 6502/Z80 CPLD builds. The preferred
 path is to keep platform differences in the CPU GALs and keep `MemoryCard.PLD`

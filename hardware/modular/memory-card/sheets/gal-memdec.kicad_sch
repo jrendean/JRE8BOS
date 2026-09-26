@@ -522,7 +522,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "MEMDEC GAL22V10 sheet.\n\nSource PLD: src/firmware/gal/memory/MEMDEC_22V10.PLD\n\nResponsibilities:\n- Low/high SRAM chip enables\n- ROM chip enable\n- OE/WE strobe generation\n- Byte lane qualification\n- Boot ROM overlay\n- FULL_RAM mode\n- Optional READY_N wait-state request"
+	(text "MEMDEC GAL22V10 sheet.\n\nSuperseded by MMU PLDs: src/firmware/MMU/6502/6502MMU.PLD and src/firmware/MMU/Z80/Z80MMU.PLD\n\nResponsibilities:\n- Low/high SRAM chip enables\n- ROM chip enable\n- OE/WE strobe generation\n- Byte lane qualification\n- Boot ROM overlay\n- FULL_RAM mode\n- Optional READY_N wait-state request"
 		(exclude_from_sim no)
 		(at 20 25 0)
 		(effects

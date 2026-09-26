@@ -170,9 +170,11 @@ preserve required notices before importing code or art.
 
 Board-programmed sources are separate from host OS/application code:
 
-- `src/firmware/attiny/input_adapter/`: ATtiny861A input-adapter firmware.
-- `src/firmware/gal/`: active CPU GALs and MemoryCard ATF1504AS sources and
-  generated programming artifacts.
+- `src/firmware/Input/`: ATtiny861A input-adapter firmware.
+- `src/firmware/IO/`: active CPU GAL decode sources and generated programming
+  artifacts.
+- `src/firmware/MMU/`: ATF1504AS memory-management CPLD sources and generated
+  programming artifacts.
 
 The ROM stays in `src/rom/` because it is built as part of each platform's host
 system image, not programmed as an independent board firmware project.

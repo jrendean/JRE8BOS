@@ -1,13 +1,14 @@
 # ATF1504AS Programming Notes
 
 This captures the working programming path for the ATF1504AS PLCC44 memory CPLD.
-The current WinCUPL project source is:
+The current WinCUPL project sources are:
 
-- `src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`
+- `src/firmware/MMU/6502/6502MMU.PLD`
+- `src/firmware/MMU/Z80/Z80MMU.PLD`
 
 ## Working Tool Flow
 
-1. Compile `MemoryCard.PLD` with WinCUPL II.
+1. Compile the target `*MMU.PLD` with WinCUPL II.
 2. Generate the `.JED` file from the WinCUPL build.
 3. Use ATMISP to convert the `.JED` file into an `.SVF` file.
 4. Program the `.SVF` over JTAG using OpenOCD and an FT232H USB adapter.
@@ -38,7 +39,7 @@ Known-working command shape:
   -c "transport select jtag" `
   -c "jtag newtap ATF1504AS tap -irlen 3 -expected-id 0x0150403f" `
   -c init `
-  -c "svf -progress MemoryCard.svf" `
+  -c "svf -progress Z80MMU.svf" `
   -c "sleep 200" `
   -c shutdown
 ```
@@ -53,9 +54,10 @@ Notes:
 
 ## WinCUPL Project Notes
 
-The current project file is:
+The current project files are:
 
-- `src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.wcp`
+- `src/firmware/MMU/6502/6502MMU.wcp`
+- `src/firmware/MMU/Z80/Z80MMU.wcp`
 
 Current project assumptions:
 
@@ -129,7 +131,7 @@ DIP  PLCC    DIP  PLCC    DIP  PLCC    DIP  PLCC
 Skipped PLCC pins: 1, 12, 23, 34
 ```
 
-MemoryCard signal mapping through this adapter:
+MMU signal mapping through this adapter:
 
 ```text
 Signal          PLCC pin  DIP pin  Notes
@@ -180,7 +182,7 @@ MEMCTL_WR_N        43       39
 MEMCTL_CS_N        44       40
 ```
 
-`MemoryCard.PLD` revision 10 avoids logic signals on the skipped PLCC pins.
+The `*MMU.PLD` revision 10 sources avoid logic signals on the skipped PLCC pins.
 For Z80 integration, PLCC43/DIP39 is the raw CPU `/WR` signal and PLCC44/DIP40
 is the CPU GAL memory-control select. The CPLD derives its register clock from
 those two signals, so the registers only capture on selected writes.
@@ -198,7 +200,7 @@ The memory-select naming is directional:
 - `SRAM_CE_N` and `ROM_CE_N` are CPLD outputs to the memory chips.
 
 Do not swap those roles on the PCB. A board that routes SRAM `/CE` to
-`GAL_RAM_SEL_N` cannot be repaired purely by changing `MemoryCard.PLD`, because
+`GAL_RAM_SEL_N` cannot be repaired purely by changing the MMU PLD, because
 PLCC pin 2 / DIP pin 1 is fitted as a dedicated input and cannot drive SRAM
 `/CE`. ROM `/CE` on `GAL_ROM_SEL_N` may be individually salvageable because
 PLCC pin 41 is an I/O macrocell, but the SRAM side still needs a wiring fix.

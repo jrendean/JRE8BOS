@@ -10,8 +10,8 @@ ATTINY_AVRDUDE_PROGRAMMER ?= usbasp
 ATTINY_CFLAGS ?= -Os -Wall -Wextra -std=c99
 ATTINY_FLASH_MAX ?= 8192
 ATTINY_IMAGE ?= input_adapter_$(ATTINY_MCU)
-ATTINY_INPUT_ADAPTER_SRCS = src/firmware/attiny/input_adapter/input_adapter_attiny861.c \
-	src/firmware/attiny/input_adapter/ps2_keymap_us.c
+ATTINY_INPUT_ADAPTER_SRCS = src/firmware/Input/input_adapter_attiny861.c \
+	src/firmware/Input/ps2_keymap_us.c
 POWERSHELL ?= C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 PS = $(POWERSHELL) -NoProfile
 PS_SCRIPT = $(PS) -ExecutionPolicy Bypass -File
@@ -428,7 +428,7 @@ $(foreach app,$(APP_NAMES),$(eval $(call APP_Z80_RULE,$(app))))
 
 attiny_input_adapter: directories
 	$(AVR_GCC) -mmcu=$(ATTINY_MCU) $(ATTINY_CFLAGS) \
-		-I src/firmware/attiny/input_adapter \
+		-I src/firmware/Input \
 		$(ATTINY_INPUT_ADAPTER_SRCS) \
 		-o $(OUTATTINY)/$(ATTINY_IMAGE).elf
 	$(AVR_OBJCOPY) -O ihex -R .eeprom \

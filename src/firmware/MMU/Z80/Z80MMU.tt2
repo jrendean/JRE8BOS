@@ -1,21 +1,21 @@
 #$ TOOL CUPL
 # Berkeley PLA format generated using CUPL(WM) 5.0a
 # Serial#  MW-10400000
-# Created  Wed Sep 23 10:14:57 2026
+# Created  Sat Sep 26 11:36:56 2026
 #
-#    Name        MEMCTL16
-#    Partno      MEMCTL16-ATF1504AS-PLCC44
+#    Name        Z80MMU
+#    Partno      Z80MMU-ATF1504AS-PLCC44
 #    Revision    10
 #    Date        08/28/26
 #    Designer    JR Endean
 #    Company     
-#    Assembly    Memory Card
+#    Assembly    Z80MMU
 #    Location    USA
 #
-#$ TITLE  MEMCTL16
+#$ TITLE  Z80MMU
 #$ PROPERTY ATMEL preassign = keep
-#$ MODULE  MEMCTL16
-#$ JEDECFILE  MEMCTL16
+#$ MODULE  Z80MMU
+#$ JEDECFILE  Z80MMU
 #$ DEVICE  f1504ispplcc44
 #$ PINS  29 A14+:4 A15+:5 BANK_EN+:28 BANK_WINDOW+:27 D0+:6 D1+:8 D2+:9 D3+:11 D4+:39 D5+:14 D6+:16 MEMCTL_CS_N+:44 MEMCTL_WR_N+:43 RAMB0+:29 RAMB1+:31 RAMB2+:33 RAMB3+:40 RAMB4+:36 RAM_SEL_N+:2 RESET_N+:37 ROM_CE_N+:26 ROM_DISABLED+:17 ROM_SEL_N+:41 SRAM_A14+:18 SRAM_A15+:19 SRAM_A16+:20 SRAM_A17+:21 SRAM_A18+:24 SRAM_CE_N+:25 
 .i 22

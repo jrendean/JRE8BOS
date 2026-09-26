@@ -6,11 +6,11 @@ work, but they are not the active hardware map unless called out here.
 
 ## Active Sources
 
-- 6502 active source: `src/firmware/gal/JRE6502/6502Decoder.PLD`
-- Z80 active source: `src/firmware/gal/JREZ80/Z80Decoder.PLD`
+- 6502 active source: `src/firmware/IO/6502/6502Decoder.PLD`
+- Z80 active source: `src/firmware/IO/Z80/Z80Decoder.PLD`
 
-The `src/firmware/gal/JRE8BOS` tree is modular/backplane design work, not the GAL set
-currently burned for the JRE6502 and JREZ80 prototypes.
+The `src/firmware/MMU` tree contains memory-management CPLD work, not the
+CPU-local GAL set currently burned for the JRE6502 and JREZ80 prototypes.
 
 ## JRE6502 Active Decode
 
@@ -119,4 +119,5 @@ itself should still be external to the active CPU GAL.
 `docs/wiring/MEMORY_BANKING_GAL_PLAN.md` captures the planned next hardware
 split in more detail, including how to regain the low/control I/O select that is
 currently consumed by `ROM_DISABLED` feedback. The preferred WinCUPL project
-source is `src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`.
+source for the validated Z80 path is `src/firmware/MMU/Z80/Z80MMU.PLD`; the
+matching 6502 draft lives at `src/firmware/MMU/6502/6502MMU.PLD`.

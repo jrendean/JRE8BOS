@@ -267,7 +267,7 @@ can be added if the cable run or controller behavior looks noisy.
 
 ## Firmware Shape
 
-Firmware lives under `src/firmware/attiny/input_adapter/`.
+Firmware lives under `src/firmware/Input/`.
 
 Windows AVR setup notes are in `docs/AVR_TOOLCHAIN_WINDOWS.md`.
 

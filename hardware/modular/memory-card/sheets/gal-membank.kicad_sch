@@ -522,7 +522,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "MEMBANK GAL22V10 sheet.\n\nSource PLD: src/firmware/gal/memory/MEMBANK_22V10.PLD\n\nResponsibilities:\n- Registered RAM bank bits\n- Registered ROM bank bits\n- BANK_EN\n- FULL_RAM / ROM-out RAM-in control\n- Reset defaults\n- IOSEL0_N control-register writes"
+	(text "MEMBANK GAL22V10 sheet.\n\nSuperseded by MMU PLDs: src/firmware/MMU/6502/6502MMU.PLD and src/firmware/MMU/Z80/Z80MMU.PLD\n\nResponsibilities:\n- Registered RAM bank bits\n- Registered ROM bank bits\n- BANK_EN\n- FULL_RAM / ROM-out RAM-in control\n- Reset defaults\n- IOSEL0_N control-register writes"
 		(exclude_from_sim no)
 		(at 20 25 0)
 		(effects

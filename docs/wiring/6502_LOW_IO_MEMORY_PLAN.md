@@ -89,7 +89,7 @@ Example slots:
 This can free A11, A10, A9, and A8 from the GAL, but it costs mirrored I/O holes
 inside the top 4 KiB. It also does not create extra output pins by itself. The
 candidate source was a sketch only; the current active 6502 PLD source is
-`src/firmware/gal/JRE6502/6502Decoder.PLD`.
+`src/firmware/IO/6502/6502Decoder.PLD`.
 
 This map is less attractive for reclaiming every byte of high RAM, but more
 interesting for reducing decode complexity and input-pin pressure.

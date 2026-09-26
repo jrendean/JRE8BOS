@@ -8,7 +8,7 @@ banked SRAM window using one ATF1504AS-class memory-management CPLD if possible.
 ## Status
 
 - **Z80 complete and hardware-validated:** `Z80Decoder.PLD` revision 05 plus
-  `MemoryCard.PLD` revision 10 provide ROM reclaim and a `$4000-$7FFF` 16 KiB
+  `Z80MMU.PLD` revision 10 provide ROM reclaim and a `$4000-$7FFF` 16 KiB
   bank window. The CPLD is programmed over JTAG and all app-pool banks passed
   software write/verify tests.
 - **6502 pending:** the active 6502 GAL and platform software retain the common
@@ -25,8 +25,8 @@ banked SRAM window using one ATF1504AS-class memory-management CPLD if possible.
 
 Keep the current CPU GALs as address/control decoders:
 
-- 6502: `src/firmware/gal/JRE6502/6502Decoder.PLD`
-- Z80: `src/firmware/gal/JREZ80/Z80Decoder.PLD`
+- 6502: `src/firmware/IO/6502/6502Decoder.PLD`
+- Z80: `src/firmware/IO/Z80/Z80Decoder.PLD`
 
 Move persistent memory-control state out of those GALs and into new
 memory-management logic:
@@ -45,7 +45,8 @@ Preferred implementation:
 
 Preferred draft source:
 
-- WinCUPL project source: `src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`
+- WinCUPL project sources: `src/firmware/MMU/6502/6502MMU.PLD` and
+  `src/firmware/MMU/Z80/Z80MMU.PLD`
 
 A single GAL22V10 is unlikely to be a good fit for both registered bank state and
 the SRAM high-address mux at the same time. If the ATF1504AS pinout gets tight,
@@ -159,9 +160,9 @@ Bank/window hardware:
 
 ## Wiring Integration
 
-The preferred memory CPLD source is
-`src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`. Keep this CPLD code common across
-6502 and Z80 if the CPU-local GALs provide the same abstract signals:
+The preferred memory CPLD sources are `src/firmware/MMU/6502/6502MMU.PLD` and
+`src/firmware/MMU/Z80/Z80MMU.PLD`. Keep this CPLD code common across 6502 and
+Z80 if the CPU-local GALs provide the same abstract signals:
 
 - `GAL_RAM_SEL_N`: active-low CPU-visible RAM region select from the CPU GAL
 - `GAL_ROM_SEL_N`: active-low CPU-visible ROM region select from the CPU GAL
@@ -173,7 +174,7 @@ The preferred memory CPLD source is
 
 The PLCC44-to-DIP40 adapter currently being used skips PLCC pins 1, 12, 23, and
 34, mapping DIP pins 1-40 to the remaining PLCC pins 2-44 in order. Check
-`ATF1504AS_PROGRAMMING.md` before wiring. `MemoryCard.PLD` revision 10 avoids
+`ATF1504AS_PROGRAMMING.md` before wiring. The `*MMU.PLD` revision 10 sources avoid
 logic signals on skipped adapter pins. PLCC pin 23 is still a skipped VCC pin on
 the adapter, so use this only as a prototype convenience; a real PLCC44 socket
 PCB should connect all CPLD power and ground pins.
@@ -204,7 +205,7 @@ Naming convention:
 
 ### Prototype Adapter Wiring
 
-These are the adapter DIP pins for `MemoryCard.PLD` revision 10. Use this table
+These are the adapter DIP pins for the `*MMU.PLD` revision 10 sources. Use this table
 for temporary wiring through the PLCC44-to-DIP40 adapter, not as the final PCB
 pinout.
 
@@ -360,7 +361,7 @@ CPLD DIP  CPLD signal
 32        RAMB4
 ```
 
-The integrated Z80 path uses `Z80Decoder.PLD` revision 05 and `MemoryCard.PLD`
+The integrated Z80 path uses `Z80Decoder.PLD` revision 05 and `Z80MMU.PLD`
 revision 10. With that pair, writes to port `$00-$1F` assert the
 memory-control select on GAL pin 20. Writing `0x01` to port `0` sets the CPLD's
 `ROM_DISABLED` output, which feeds Z80 GAL pin 9 and reclaims ROM. Writing a
@@ -436,7 +437,7 @@ volatile object catalog remain resident OS state because the mapping helpers
 needed to page that small metadata cost more Z80 system space than they save.
 This does not require CPLD or GAL pinout changes.
 
-`MemoryCard.PLD` revision 10 derives the CPLD register clock from both
+`Z80MMU.PLD` revision 10 derives the CPLD register clock from both
 `MEMCTL_CS_N` and `MEMCTL_WR_N`, so the memory-control registers only clock on a
 selected write. Before connecting CPLD SRAM address/chip-enable outputs, wire or
 pull the data inputs `D1-D6` to defined levels; revision 10 loads bank bits and
@@ -475,8 +476,8 @@ above. The CPU-local GALs will be platform-specific:
 If the CPU GALs cannot provide identical `GAL_RAM_SEL_N`, `GAL_ROM_SEL_N`,
 `MEMCTL_CS_N`, and `MEMCTL_WR_N` semantics, then either the memory CPLD code
 needs platform straps/equations or separate 6502/Z80 CPLD builds. The preferred
-path is to keep platform differences in the CPU GALs and keep `MemoryCard.PLD`
-shared.
+path is to keep platform differences in the CPU GALs and keep the `*MMU.PLD`
+sources shared apart from their project names.
 
 ## Recommended First Prototype
 

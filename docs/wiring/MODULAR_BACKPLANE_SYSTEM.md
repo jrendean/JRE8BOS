@@ -61,7 +61,7 @@ The current self-contained boards are useful references for first-card
 compatibility.
 
 6502 board:
-- Current prototype GAL source: `src/firmware/gal/JRE6502/6502Decoder.PLD`
+- Current prototype GAL source: `src/firmware/IO/6502/6502Decoder.PLD`
 - Schematic folder: `hardware/JRE6502`
 - Current reset decode uses 32 KiB RAM low, ROM at `$8000-$FDFF` and
   `$FF00-$FFFF`, and an I/O page at `$FE00-$FEFF`.
@@ -77,7 +77,7 @@ compatibility.
   in firmware.
 
 Z80 board:
-- Current prototype GAL source: `src/firmware/gal/JREZ80/Z80Decoder.PLD`
+- Current prototype GAL source: `src/firmware/IO/Z80/Z80Decoder.PLD`
 - Schematic folder: `hardware/JREZ80`
 - Current decode uses ROM below `0x8000` and RAM at `0x8000` and above.
 - I/O is decoded in 32-byte blocks using `A5`, `A6`, and `A7`.
@@ -718,9 +718,10 @@ READY_N          <- optional wait-state request, usually unasserted for SRAM
 ```
 
 Draft PLDs:
-- `src/firmware/gal/JRE8BOS/MemoryCard/MemoryCard.PLD`
+- `src/firmware/MMU/6502/6502MMU.PLD`
+- `src/firmware/MMU/Z80/Z80MMU.PLD`
 
-These are starting equations and pin maps. `MemoryCard.PLD` is the WinCUPL
+These are starting equations and pin maps. The `*MMU.PLD` files are the WinCUPL
 project source for the preferred ATF1504AS PLCC44 direction. Verify
 registered-output syntax and pin fit with the actual fitter/programmer flow
 before burning parts.

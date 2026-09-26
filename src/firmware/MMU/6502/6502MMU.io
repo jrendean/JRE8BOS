@@ -1,4 +1,4 @@
-CHIP "C:\git\jrendean\JRE8BOS\src\firmware\gal\JRE8BOS\MemoryCard\MemoryCard"
+CHIP "C:\git\jrendean\JRE8BOS\src\firmware\MMU\6502\6502MMU"
 BEGIN
 
     DEVICE = "PLCC44";

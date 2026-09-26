@@ -1,11 +1,11 @@
-Name            MEMCTL16;
-Partno          MEMCTL16-ATF1504AS-PLCC44;
+Name            6502MMU;
+Partno          6502MMU-ATF1504AS-PLCC44;
 Revision        10;
 Date            08/28/26;
 Designer        JR Endean;
 Company         ;
 Location        USA;
-Assembly        Memory Card;
+Assembly        6502MMU;
 Device          F1504ISPPLCC44;
 
 /*

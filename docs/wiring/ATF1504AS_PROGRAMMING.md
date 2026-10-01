@@ -1,10 +1,9 @@
 # ATF1504AS Programming Notes
 
 This captures the working programming path for the ATF1504AS PLCC44 memory CPLD.
-The current WinCUPL project sources are:
-
-- `src/firmware/MMU/6502/6502MMU.PLD`
-- `src/firmware/MMU/Z80/Z80MMU.PLD`
+The shared WinCUPL project source is
+`src/firmware/MMU/Common/JRE8MMU.PLD`. Both CPU families use the same MMU
+equations, pinout, JEDEC, and SVF; their CPU-local GALs adapt the bus interface.
 
 ## Working Tool Flow
 
@@ -39,7 +38,7 @@ Known-working command shape:
   -c "transport select jtag" `
   -c "jtag newtap ATF1504AS tap -irlen 3 -expected-id 0x0150403f" `
   -c init `
-  -c "svf -progress Z80MMU.svf" `
+  -c "svf -progress JRE8MMU.svf" `
   -c "sleep 200" `
   -c shutdown
 ```
@@ -54,10 +53,7 @@ Notes:
 
 ## WinCUPL Project Notes
 
-The current project files are:
-
-- `src/firmware/MMU/6502/6502MMU.wcp`
-- `src/firmware/MMU/Z80/Z80MMU.wcp`
+The current project file is `src/firmware/MMU/Common/JRE8MMU.wcp`.
 
 Current project assumptions:
 
@@ -182,7 +178,7 @@ MEMCTL_WR_N        43       39
 MEMCTL_CS_N        44       40
 ```
 
-The `*MMU.PLD` revision 10 sources avoid logic signals on the skipped PLCC pins.
+The `JRE8MMU.PLD` revision 10 source avoids logic signals on the skipped PLCC pins.
 For Z80 integration, PLCC43/DIP39 is the raw CPU `/WR` signal and PLCC44/DIP40
 is the CPU GAL memory-control select. The CPLD derives its register clock from
 those two signals, so the registers only capture on selected writes.

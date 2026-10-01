@@ -1,0 +1,97 @@
+# 6502 Minimal Bring-Up: 16550, VERA, and 512 KiB MMU
+
+This is the active wiring target for the rebuilt 6502 breadboard. The first
+milestone contains the 65C02, ROM, 512 KiB SRAM, 6502 decode GAL, ATF1504AS MMU,
+16550 UART, and VERA with SD. The 8255 and ATtiny input controller are reserved
+but are not required for bring-up.
+
+## Address Map
+
+| CPU address | Reset | After ROM disable |
+|---|---|---|
+| `$0000-$3FFF` | fixed SRAM | fixed SRAM |
+| `$4000-$7FFF` | fixed SRAM; bank window when enabled | same |
+| `$8000-$FDFF` | ROM | fixed SRAM |
+| `$FE00-$FE1F` | MMU control, mirrored | MMU control, mirrored |
+| `$FE20-$FE3F` | 16550, registers selected by A0-A2 | same |
+| `$FE40-$FE5F` | reserved 8255 slot | same |
+| `$FE60-$FE7F` | VERA, registers selected by A0-A4 | same |
+| `$FE80-$FEFF` | reserved/open bus | same |
+| `$FF00-$FFFF` | ROM, including vectors | fixed SRAM |
+
+The high I/O page stays at `$FE00`. Moving it low would consume the same GAL
+address inputs, disturb the linker maps, and provide no bring-up benefit. Slot
+numbers now match the Z80 machine: control `00`, UART `20`, GPIO `40`, VERA `60`.
+
+The MMU control byte is common across both machines:
+
+- D0: set `ROM_DISABLED` (set-only until reset)
+- D1-D5: SRAM bank 0-31
+- D6: enable the `$4000-$7FFF` bank window
+- D7: reserved; write zero
+
+## Decode GAL Connections
+
+Burn `src/firmware/IO/6502/6502Decoder.PLD` into the GAL22V10.
+
+| GAL pin | Signal | Connect to |
+|---:|---|---|
+| 1 | PHI2 | 65C02 PHI2 output |
+| 2 | R/W | 65C02 R/W |
+| 3-11 | A15-A7 | corresponding CPU address lines |
+| 13-14 | A6-A5 | corresponding CPU address lines |
+| 15 | ROM_DISABLED | MMU PLCC17 / adapter DIP15 |
+| 16 | /VERA_CS | VERA /CS |
+| 17 | /GPIO_CS | leave open until 8255 is fitted |
+| 18 | /UART_CS | 16550 `/CS2`; tie its `CS0` and `CS1` selects high |
+| 19 | /MEMCTL_CS | MMU PLCC44 / adapter DIP40 |
+| 20 | /ROM_SEL | MMU PLCC41 / adapter DIP37 |
+| 21 | /RAM_SEL | MMU PLCC2 / adapter DIP1 |
+| 22 | /WE | SRAM /WE, device writes, MMU PLCC43 / adapter DIP39 |
+| 23 | /OE | ROM/SRAM /OE and device reads |
+
+Do not connect GAL `/RAM_SEL` or `/ROM_SEL` directly to memory chip enables.
+The MMU must sit between the GAL and the memories.
+
+## MMU and Memory Connections
+
+Burn `src/firmware/MMU/Common/JRE8MMU.PLD` into the ATF1504AS. This shared MMU
+image is used by both the 6502 and Z80 machines.
+
+- CPU D0-D6 go to MMU PLCC6, 8, 9, 11, 39, 14, and 16.
+- CPU A14/A15 go to MMU PLCC4/5; `/RESET` goes to PLCC37.
+- MMU `SRAM_A14-A18` go to the 512 KiB SRAM high address pins.
+- CPU A0-A13 go directly to SRAM A0-A13.
+- `SRAM_CE_N` (PLCC25) goes to SRAM `/CE`; `ROM_CE_N` (PLCC26) to ROM `/CE`.
+- CPU A0-A14 go directly to the 32 KiB ROM address pins.
+- GAL `/OE` goes to both memory `/OE` pins; GAL `/WE` goes only to SRAM `/WE`.
+
+Fit 0.1 uF decoupling at every IC. With the PLCC44-to-DIP40 adapter, PLCC23 is
+skipped, so PLCC3, 15, and 35 must all be powered. Leave JTAG accessible.
+
+## 16550 and VERA
+
+Connect the 16550 D0-D7 and A0-A2 directly, `/UART_CS` to its active chip
+select, GAL `/OE` to `/IOR`, and GAL `/WE` to `/IOW`. Leave
+interrupts disconnected for polling bring-up. Firmware uses divisor 3, 8-N-1,
+FIFO enabled, and RTS asserted, assuming the Z80 system's UART reference clock.
+
+Connect VERA D0-D7, A0-A4, `/VERA_CS`, `/OE`, and `/WE`. The SD path uses
+`$FE7E/$FE7F`, so wire all five VERA register-address bits.
+
+## Bring-Up Order
+
+1. Fit CPU, reset, clock, GAL, CPLD, ROM, and SRAM. Confirm reset vectors come
+   from ROM at `$FFFA-$FFFF`.
+2. Verify ROM selects on high-half reads and SRAM selects on low-half cycles;
+   neither memory may select in `$FE00-$FEFF`.
+3. Write `$01` to `$FE00`. Confirm `ROM_DISABLED` latches high, high memory
+   becomes SRAM, and reset clears it.
+4. Verify bank debug outputs before SRAM tests. `$41 | (bank << 1)` enables and
+   selects a bank in `$4000-$7FFF`.
+5. Fit the 16550 and obtain the ROM monitor over serial.
+6. Fit VERA, verify text, then load `STAGE0.BIN` and `SYSTEM.BIN` from SD.
+7. Run `BANK.COM`; add the 8255 and ATtiny only after repeatable bring-up.
+
+Firmware currently returns no input-adapter events and exposes no LCD/LED
+devices, so the missing 8255 cannot cause unintended bus accesses.

@@ -42,7 +42,7 @@ RESIDENT_LOAD_ADDR_Z80 ?= 0x8400
 SYS_LOAD_ORG_Z80 ?= 33792
 BOOT_HANDOFF_PARAM_ADDR_Z80 ?= 0x8800
 BOOT_HANDOFF_SECTOR_LIST_ADDR_Z80 ?= 0x8810
-MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0x8003
+MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0xFE00
 MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x2600
 MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x0600
 MEMORY_HIGH_BSS_ADDR_STAGE0_6502 ?= 0x2500
@@ -249,7 +249,7 @@ rom_6502: directories
 		-D BOOT_RESIDENT_LOAD_ADDR=$(RESIDENT_LOAD_ADDR_6502) \
 		-I src/include \
 		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
-		src/drivers/driver_6551.c \
+		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
 		src/platform/6502/common/platform_6502.c \
@@ -276,7 +276,7 @@ system_6502: directories
 		src/platform/6502/sys/os_call_entry.s \
 		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c \
 		src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
-		src/drivers/driver_6551.c \
+		src/drivers/driver_16550.c \
 		src/drivers/driver_input_adapter.c \
 		src/drivers/driver_vera_text.c \
 		src/drivers/driver_vera_sd.c \
@@ -303,7 +303,7 @@ stage0_6502: directories
 		-I src/include \
 		src/platform/6502/stage0/stage0_start.s \
 		src/stage0/stage0_main.c src/stage0/stage0_memory_control.c \
-		src/drivers/driver_6551.c \
+		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c \
 		src/platform/6502/common/platform_6502.c \
 		$(MOS6502_VERA_SD_FAST_READ_SRC) \

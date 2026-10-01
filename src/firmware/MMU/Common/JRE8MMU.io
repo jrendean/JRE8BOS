@@ -1,4 +1,4 @@
-CHIP "C:\git\jrendean\JRE8BOS\src\firmware\MMU\6502\6502MMU"
+CHIP "C:\git\jrendean\JRE8BOS\src\firmware\MMU\Common\JRE8MMU"
 BEGIN
 
     DEVICE = "PLCC44";

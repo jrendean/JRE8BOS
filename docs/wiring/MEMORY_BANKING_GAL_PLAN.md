@@ -8,7 +8,7 @@ banked SRAM window using one ATF1504AS-class memory-management CPLD if possible.
 ## Status
 
 - **Z80 complete and hardware-validated:** `Z80Decoder.PLD` revision 05 plus
-  `Z80MMU.PLD` revision 10 provide ROM reclaim and a `$4000-$7FFF` 16 KiB
+  shared `JRE8MMU.PLD` revision 10 provide ROM reclaim and a `$4000-$7FFF` 16 KiB
   bank window. The CPLD is programmed over JTAG and all app-pool banks passed
   software write/verify tests.
 - **6502 pending:** the active 6502 GAL and platform software retain the common
@@ -45,8 +45,7 @@ Preferred implementation:
 
 Preferred draft source:
 
-- WinCUPL project sources: `src/firmware/MMU/6502/6502MMU.PLD` and
-  `src/firmware/MMU/Z80/Z80MMU.PLD`
+- Shared WinCUPL project source: `src/firmware/MMU/Common/JRE8MMU.PLD`
 
 A single GAL22V10 is unlikely to be a good fit for both registered bank state and
 the SRAM high-address mux at the same time. If the ATF1504AS pinout gets tight,
@@ -160,8 +159,7 @@ Bank/window hardware:
 
 ## Wiring Integration
 
-The preferred memory CPLD sources are `src/firmware/MMU/6502/6502MMU.PLD` and
-`src/firmware/MMU/Z80/Z80MMU.PLD`. Keep this CPLD code common across 6502 and
+The memory CPLD source is `src/firmware/MMU/Common/JRE8MMU.PLD`. It is common across 6502 and
 Z80 if the CPU-local GALs provide the same abstract signals:
 
 - `GAL_RAM_SEL_N`: active-low CPU-visible RAM region select from the CPU GAL
@@ -361,7 +359,7 @@ CPLD DIP  CPLD signal
 32        RAMB4
 ```
 
-The integrated Z80 path uses `Z80Decoder.PLD` revision 05 and `Z80MMU.PLD`
+The integrated Z80 path uses `Z80Decoder.PLD` revision 05 and `JRE8MMU.PLD`
 revision 10. With that pair, writes to port `$00-$1F` assert the
 memory-control select on GAL pin 20. Writing `0x01` to port `0` sets the CPLD's
 `ROM_DISABLED` output, which feeds Z80 GAL pin 9 and reclaims ROM. Writing a
@@ -437,7 +435,7 @@ volatile object catalog remain resident OS state because the mapping helpers
 needed to page that small metadata cost more Z80 system space than they save.
 This does not require CPLD or GAL pinout changes.
 
-`Z80MMU.PLD` revision 10 derives the CPLD register clock from both
+`JRE8MMU.PLD` revision 10 derives the CPLD register clock from both
 `MEMCTL_CS_N` and `MEMCTL_WR_N`, so the memory-control registers only clock on a
 selected write. Before connecting CPLD SRAM address/chip-enable outputs, wire or
 pull the data inputs `D1-D6` to defined levels; revision 10 loads bank bits and

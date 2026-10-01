@@ -1,22 +1,22 @@
-LISTING FOR LOGIC DESCRIPTION FILE: 6502MMU.pld                      Page 1
+LISTING FOR LOGIC DESCRIPTION FILE: JRE8MMU.pld                      Page 1
 
 CUPL(WM): Universal Compiler for Programmable Logic
 Version 5.0a Serial# MW-10400000
 Copyright (c) 1983, 1998 Logical Devices, Inc.
-Created Sat Sep 26 11:39:52 2026
+Created Thu Oct 01 13:32:46 2026
 
-  1:Name            6502MMU;
-  2:Partno          6502MMU-ATF1504AS-PLCC44;
+  1:Name            JRE8MMU;
+  2:Partno          JRE8MMU-ATF1504AS-PLCC44;
   3:Revision        10;
   4:Date            08/28/26;
   5:Designer        JR Endean;
   6:Company         ;
   7:Location        USA;
-  8:Assembly        6502MMU;
+  8:Assembly        JRE8MMU;
   9:Device          F1504ISPPLCC44;
  10:
  11:/*
- 12: * JRE8BOS memory-management CPLD draft for ATF1504AS PLCC44.
+ 12: * Shared JRE8BOS memory-management CPLD for 6502 and Z80 CPU boards.
  13: *
  14: * Purpose:
  15: * - Holds ROM_DISABLED, BANK_EN, and a 5-bit RAM bank number.
@@ -59,12 +59,12 @@ Created Sat Sep 26 11:39:52 2026
  52: *       A15   4|                                     |37 ROM_SEL_N
  53: *        D0   5|                                     |36 RAMB3
 
-LISTING FOR LOGIC DESCRIPTION FILE: 6502MMU.pld                      Page 2
+LISTING FOR LOGIC DESCRIPTION FILE: JRE8MMU.pld                      Page 2
 
 CUPL(WM): Universal Compiler for Programmable Logic
 Version 5.0a Serial# MW-10400000
 Copyright (c) 1983, 1998 Logical Devices, Inc.
-Created Sat Sep 26 11:39:52 2026
+Created Thu Oct 01 13:32:46 2026
 
  54: *       TDI   6|                                     |35 D4
  55: *        D1   7|                                     |34 TDO
@@ -121,12 +121,12 @@ Created Sat Sep 26 11:39:52 2026
 106: *
 107: * Memory-control register write:
 
-LISTING FOR LOGIC DESCRIPTION FILE: 6502MMU.pld                      Page 3
+LISTING FOR LOGIC DESCRIPTION FILE: JRE8MMU.pld                      Page 3
 
 CUPL(WM): Universal Compiler for Programmable Logic
 Version 5.0a Serial# MW-10400000
 Copyright (c) 1983, 1998 Logical Devices, Inc.
-Created Sat Sep 26 11:39:52 2026
+Created Thu Oct 01 13:32:46 2026
 
 108: *   D0    -> set ROM_DISABLED
 109: *   D1-D5 -> RAMB0-RAMB4, selecting one of thirty-two 16 KiB SRAM windows
@@ -183,12 +183,12 @@ Created Sat Sep 26 11:39:52 2026
 160:BANK_EN.ck = MEMCTL_CLK_N;
 161:RAMB0.ck = MEMCTL_CLK_N;
 
-LISTING FOR LOGIC DESCRIPTION FILE: 6502MMU.pld                      Page 4
+LISTING FOR LOGIC DESCRIPTION FILE: JRE8MMU.pld                      Page 4
 
 CUPL(WM): Universal Compiler for Programmable Logic
 Version 5.0a Serial# MW-10400000
 Copyright (c) 1983, 1998 Logical Devices, Inc.
-Created Sat Sep 26 11:39:52 2026
+Created Thu Oct 01 13:32:46 2026
 
 162:RAMB1.ck = MEMCTL_CLK_N;
 163:RAMB2.ck = MEMCTL_CLK_N;

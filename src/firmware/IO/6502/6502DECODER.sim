@@ -10,16 +10,16 @@ PIN   6 =  A12
 PIN   5 =  A13 
 PIN   4 =  A14 
 PIN   3 =  A15 
-PIN  18 =  CS2 
-PIN  17 =  CS3 
-PIN  16 =  CS4 
+PIN  17 =  GPIO_CS 
+PIN  19 =  MEMCTL_CS 
 PIN  23 =  OE 
 PIN   1 =  PHI2 
-PIN  21 =  RAM 
-PIN  15 =  RESET_N 
-PIN  20 =  ROM 
-PIN  19 =  ROM_DISABLED 
+PIN  21 =  RAM_SEL 
+PIN  15 =  ROM_DISABLED 
+PIN  20 =  ROM_SEL 
 PIN   2 =  RW 
+PIN  18 =  UART_CS 
+PIN  16 =  VERA_CS 
 PIN  22 =  WE 
 %END
 
@@ -27,28 +27,25 @@ PIN  22 =  WE
 %END
 
 %EQUATION
-ACIA_SEL =>
+!GPIO_CS =>
     !A5 & A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
 
-CONTROL_WINDOW =>
-    !A8 & !A9 & !A10 & !A11 & !A12 & !A13 & !A14 & A15
-
-!CS2 =>
-    A5 & !A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
-
-!CS3 =>
+GPIO_SEL =>
     !A5 & A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
 
-!CS4 =>
-    A5 & A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
-
-HIGH_IO_WINDOW =>
+IO_PAGE =>
     !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
+
+!MEMCTL_CS =>
+    !A5 & !A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
+
+MEMCTL_SEL =>
+    !A5 & !A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
 
 !OE =>
     PHI2 & RW
 
-!RAM =>
+!RAM_SEL =>
     !A15
   # !A14 & ROM_DISABLED
   # !A13 & ROM_DISABLED
@@ -58,7 +55,7 @@ HIGH_IO_WINDOW =>
   # !A9 & ROM_DISABLED
   # A8 & ROM_DISABLED
 
-!ROM =>
+!ROM_SEL =>
     !A14 & A15 & !ROM_DISABLED
   # !A13 & A15 & !ROM_DISABLED
   # !A12 & A15 & !ROM_DISABLED
@@ -67,18 +64,17 @@ HIGH_IO_WINDOW =>
   # !A9 & A15 & !ROM_DISABLED
   # A8 & A15 & !ROM_DISABLED
 
-ROM_DISABLED =>
-    !A8 & !A9 & !A10 & !A11 & !A12 & !A13 & !A14 & A15 & PHI2 & RESET_N & !ROM_DISABLED & !RW
-  # RESET_N & ROM_DISABLED
+!UART_CS =>
+    A5 & !A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
 
-ROM_SWAP_SEL =>
-    !A8 & !A9 & !A10 & !A11 & !A12 & !A13 & !A14 & A15 & PHI2 & !ROM_DISABLED & !RW
+UART_SEL =>
+    A5 & !A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
+
+!VERA_CS =>
+    A5 & A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
 
 VERA_SEL =>
     A5 & A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
-
-VIA2_SEL =>
-    A5 & !A6 & !A7 & !A8 & A9 & A10 & A11 & A12 & A13 & A14 & A15
 
 !WE =>
     PHI2 & !RW
@@ -86,28 +82,28 @@ VIA2_SEL =>
 A5.oe  =>
     0 
 
-CS2.oe  =>
+GPIO_CS.oe  =>
     1 
 
-CS3.oe  =>
-    1 
-
-CS4.oe  =>
+MEMCTL_CS.oe  =>
     1 
 
 OE.oe  =>
     1 
 
-RAM.oe  =>
-    1 
-
-RESET_N.oe  =>
-    0 
-
-ROM.oe  =>
+RAM_SEL.oe  =>
     1 
 
 ROM_DISABLED.oe  =>
+    0 
+
+ROM_SEL.oe  =>
+    1 
+
+UART_CS.oe  =>
+    1 
+
+VERA_CS.oe  =>
     1 
 
 WE.oe  =>

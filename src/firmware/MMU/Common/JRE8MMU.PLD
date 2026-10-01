@@ -1,15 +1,15 @@
-Name            6502MMU;
-Partno          6502MMU-ATF1504AS-PLCC44;
+Name            JRE8MMU;
+Partno          JRE8MMU-ATF1504AS-PLCC44;
 Revision        10;
 Date            08/28/26;
 Designer        JR Endean;
 Company         ;
 Location        USA;
-Assembly        6502MMU;
+Assembly        JRE8MMU;
 Device          F1504ISPPLCC44;
 
 /*
- * JRE8BOS memory-management CPLD draft for ATF1504AS PLCC44.
+ * Shared JRE8BOS memory-management CPLD for 6502 and Z80 CPU boards.
  *
  * Purpose:
  * - Holds ROM_DISABLED, BANK_EN, and a 5-bit RAM bank number.

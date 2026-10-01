@@ -1,131 +1,87 @@
 Name            6502Decoder;
 Partno          6502;
-Revision        01;
-Date            01/01/21;
+Revision        02;
+Date            09/29/26;
 Designer        JR Endean;
 Company         ;
 Location        USA;
 Assembly        None;
 Device          p22v10;
 
-
-/* Pin Map
-       --------
-PHI2  |1     24| Vcc
-RW    |2     23| /OE
-A15   |3     22| /WE
-A14   |4     21| /RAM
-A13   |5     20| /ROM
-A12   |6     19| ROM_DISABLED
-A11   |7     18| /CS2
-A10   |8     17| /CS3
-A9    |9     16| /CS4
-A8    |10    15| RESET_N
-A7    |11    14| A5
-Gnd   |12    13| A6
-       --------
-*/
-
 /*
- * Inputs:  All are signals from the 6502, 65C02, 65816
+ * GAL22V10 pin map for the 512 KiB SRAM/MMU 6502 rebuild.
+ *
+ *       --------
+ * PHI2 |1     24| Vcc
+ * RW   |2     23| /OE
+ * A15  |3     22| /WE
+ * A14  |4     21| /RAM_SEL
+ * A13  |5     20| /ROM_SEL
+ * A12  |6     19| /MEMCTL_CS
+ * A11  |7     18| /UART_CS
+ * A10  |8     17| /GPIO_CS
+ * A9   |9     16| /VERA_CS
+ * A8  |10     15| ROM_DISABLED
+ * A7  |11     14| A5
+ * Gnd |12     13| A6
+ *       --------
+ *
+ * The GAL is combinational. The ATF1504AS MMU is the single owner of
+ * ROM_DISABLED, BANK_EN, and RAMB0-RAMB4. /RAM_SEL and /ROM_SEL feed the MMU;
+ * the MMU, not this GAL, drives the SRAM and ROM chip-enable pins.
  */
 
-Pin 1  =  PHI2;
-Pin 2  =  RW;
-Pin 3  =  A15;
-Pin 4  =  A14;
-Pin 5  =  A13;
-Pin 6  =  A12;
-Pin 7  =  A11;
-Pin 8  =  A10;
-Pin 9  =  A9;
-Pin 10 =  A8;
-Pin 11 =  A7;
-Pin 13 =  A6;
-Pin 14 =  A5;
-Pin 15 =  RESET_N;
+Pin 1  = PHI2;
+Pin 2  = RW;
+Pin 3  = A15;
+Pin 4  = A14;
+Pin 5  = A13;
+Pin 6  = A12;
+Pin 7  = A11;
+Pin 8  = A10;
+Pin 9  = A9;
+Pin 10 = A8;
+Pin 11 = A7;
+Pin 13 = A6;
+Pin 14 = A5;
+Pin 15 = ROM_DISABLED;
 
-
-/*
- * Outputs. RAM/ROM/I/O selects are active low; ROM_DISABLED is active high.
- */
-
-Pin 23 = OE;     /* to RAM and ROM chips */
-Pin 22 = WE;     /* to RAM and ROM chips */
-Pin 21 = RAM;    /* to RAM /CS pin */
-Pin 20 = ROM;    /* to ROM /CS pin */
-Pin 19 = ROM_DISABLED; /* high after write to $8000-$80FF, cleared by RESET_N */
-Pin 18 = CS2;    /* to IO Device #2 /CS: VIA2 at $FE20-$FE3F */
-Pin 17 = CS3;    /* to IO Device #3 /CS: ACIA at $FE40-$FE5F */
-Pin 16 = CS4;    /* to IO Device #4 /CS: VERA at $FE60-$FE7F */
-
+Pin 23 = OE;
+Pin 22 = WE;
+Pin 21 = RAM_SEL;
+Pin 20 = ROM_SEL;
+Pin 19 = MEMCTL_CS;
+Pin 18 = UART_CS;
+Pin 17 = GPIO_CS;
+Pin 16 = VERA_CS;
 
 /*
- * Logic:  All outputs are active low signals in the target system.
+ * CPU-visible map (same 32-byte slot numbering as the Z80 I/O map):
+ *   $FE00-$FE1F  MMU control register
+ *   $FE20-$FE3F  16550 UART
+ *   $FE40-$FE5F  reserved for 8255
+ *   $FE60-$FE7F  VERA
+ *   $FE80-$FEFF  reserved; no memory selected
+ *
+ * On reset ROM occupies $8000-$FDFF and $FF00-$FFFF. Once D0 is written to
+ * the MMU control register, ROM_DISABLED makes RAM visible everywhere except
+ * the complete $FE00-$FEFF I/O page.
  */
 
-/*
- * Active JRE6502 GAL source for the current wired prototype.
- *
- * Current JRE8BOS 6502 map:
- *
- * Reset / boot:
- *   $0000-$7FFF  RAM
- *   $8000-$FDFF  ROM; writing $8000-$80FF reclaims ROM
- *   $FE00-$FEFF  I/O page; no RAM/ROM selected
- *   $FF00-$FFFF  ROM
- *
- * After ROM_DISABLED:
- *   $0000-$FDFF  RAM
- *   $FE00-$FEFF  I/O page; no RAM/ROM selected
- *   $FF00-$FFFF  RAM
- *
- * Software currently writes $04 to $8003. The GAL only decodes the write; the
- * value is ignored. RESET_N must be wired to pin 15, replacing the old A4 input.
- * Pin 19 is used as a GAL feedback output for ROM_DISABLED, replacing the old
- * IO1 chip-select. Pins 18, 17, and 16 select the 32-byte VIA2, ACIA, and VERA
- * slots.
- *
- * Banking note:
- * - This active pinout spends the output macrocells on OE, WE, RAM, ROM,
- *   ROM_DISABLED feedback, VIA2, ACIA, and VERA.
- * - It also has no CPU data-bus inputs, so it cannot directly hold arbitrary
- *   bank values.
- * - Adding banked SRAM while preserving these selects should use a separate
- *   bank/control latch or another GAL/CPLD. This GAL can remain the CPU-local
- *   ROM/RAM/I/O decoder.
- */
+IO_PAGE = A15 & A14 & A13 & A12 & A11 & A10 & A9 & !A8;
 
-CONTROL_WINDOW = A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8;
-HIGH_IO_WINDOW = A15 &  A14 &  A13 &  A12 &  A11 &  A10 &  A9 & !A8;
+MEMCTL_SEL = IO_PAGE & !A7 & !A6 & !A5;
+UART_SEL   = IO_PAGE & !A7 & !A6 &  A5;
+GPIO_SEL   = IO_PAGE & !A7 &  A6 & !A5;
+VERA_SEL   = IO_PAGE & !A7 &  A6 &  A5;
 
-ROM_SWAP_SEL = PHI2 & !RW & !ROM_DISABLED & CONTROL_WINDOW;
-ROM_DISABLED = RESET_N & (ROM_DISABLED # ROM_SWAP_SEL);
-
-VIA2_SEL = HIGH_IO_WINDOW & !A7 & !A6 &  A5; /* $FE20-$FE3F */
-ACIA_SEL = HIGH_IO_WINDOW & !A7 &  A6 & !A5; /* $FE40-$FE5F */
-VERA_SEL = HIGH_IO_WINDOW & !A7 &  A6 &  A5; /* $FE60-$FE7F */
-
-!RAM = !A15
-     # ROM_DISABLED & !A14
-     # ROM_DISABLED & !A13
-     # ROM_DISABLED & !A12
-     # ROM_DISABLED & !A11
-     # ROM_DISABLED & !A10
-     # ROM_DISABLED & !A9
-     # ROM_DISABLED &  A8;
-
-!ROM = A15 & !ROM_DISABLED & !A14
-     # A15 & !ROM_DISABLED & !A13
-     # A15 & !ROM_DISABLED & !A12
-     # A15 & !ROM_DISABLED & !A11
-     # A15 & !ROM_DISABLED & !A10
-     # A15 & !ROM_DISABLED & !A9
-     # A15 & !ROM_DISABLED &  A8;
+!RAM_SEL = !IO_PAGE & (!A15 # ROM_DISABLED);
+!ROM_SEL = !IO_PAGE & A15 & !ROM_DISABLED;
 
 !WE = PHI2 & !RW;
-!OE = PHI2 &  RW;
+!OE = PHI2 & RW;
 
-!CS2 = VIA2_SEL;
-!CS3 = ACIA_SEL;
-!CS4 = VERA_SEL;
+!MEMCTL_CS = MEMCTL_SEL;
+!UART_CS = UART_SEL;
+!GPIO_CS = GPIO_SEL;
+!VERA_CS = VERA_SEL;

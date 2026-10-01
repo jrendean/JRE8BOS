@@ -1,21 +1,21 @@
-Atmel ATF1504 Fitter Version 1918 ,running Sat Sep 26 11:37:02 2026
+Atmel ATF1504 Fitter Version 1918 ,running Thu Oct 01 13:32:46 2026
 
 
 
 
-fit1504 C:\git\jrendean\JRE8BOS\src\firmware\MMU\Z80\Z80MMU.tt2
+fit1504 C:\git\jrendean\JRE8BOS\src\firmware\MMU\Common\JRE8MMU.tt2
 -CUPL 
 -device PLCC44
 -tech ATF1504AS
 -JTAG ON
 
 ****** Initial fitting strategy and property ******
- Netlist_in_file = Z80MMU.tt2
- Netlist_out_file = Z80MMU.tt3
- Jedec_file = Z80MMU.jed
- Vector_file = Z80MMU.tmv
- verilog_file = Z80MMU.vt
- Log_file = Z80MMU.fit
+ Netlist_in_file = JRE8MMU.tt2
+ Netlist_out_file = JRE8MMU.tt3
+ Jedec_file = JRE8MMU.jed
+ Vector_file = JRE8MMU.tmv
+ verilog_file = JRE8MMU.vt
+ Log_file = JRE8MMU.fit
  Device_name = PLCC44
  Tech_name = ATF1504AS 
  Package_type = PLCC
@@ -218,7 +218,7 @@ MEMCTL_CS_N		(MC1	FB)  : MUX 13		Ref (OE1)
 MEMCTL_WR_N		(MC2	FB)  : MUX 33		Ref (GCLK)
 RESET_N			(MC3	P)   : MUX 37		Ref (D53p)
 
-Creating JEDEC file C:\git\jrendean\JRE8BOS\src\firmware\MMU\Z80\Z80MMU.jed ...
+Creating JEDEC file C:\git\jrendean\JRE8BOS\src\firmware\MMU\Common\JRE8MMU.jed ...
 
 PLCC44 programmed logic:
 -----------------------------------
@@ -435,7 +435,7 @@ Total cascade used 		0
 Total input pins 			17
 Total output pins 		16
 Total Pts 				34
-Creating pla file C:\git\jrendean\JRE8BOS\src\firmware\MMU\Z80\Z80MMU.tt3 with 0 inputs 0 outputs, 0 pins 0 nodes and 0 pterms...
+Creating pla file C:\git\jrendean\JRE8BOS\src\firmware\MMU\Common\JRE8MMU.tt3 with 0 inputs 0 outputs, 0 pins 0 nodes and 0 pterms...
 
 ----------------  End fitter, Design FITS
 $Device PLCC44 fits; JTAG ON; Secure OFF

@@ -2,86 +2,24 @@
 #include "platform.h"
 
 #if defined(_6502)
-#define MMIO8(address) (*((volatile unsigned char*)(address)))
-#define VIA2_PORTA 0xFE21
-#define VIA2_DDRA  0xFE23
-#define PIN_LED 0x01
-#define LCD_RS  0x02
-#define LCD_RW  0x04
-#define LCD_E1  0x08
-#define LCD_D4  0x10
-#define LCD_D5  0x20
-#define LCD_D6  0x40
-#define LCD_D7  0x80
-#define LCD_DATA_MASK (LCD_D4 | LCD_D5 | LCD_D6 | LCD_D7)
-#define LCD_CTRL_MASK (LCD_RS | LCD_RW | LCD_E1)
-#define LCD_OUTPUT_MASK (PIN_LED | LCD_CTRL_MASK | LCD_DATA_MASK)
-
-static unsigned char via2_porta_shadow;
-
-static void via2_porta_commit(void) {
-    MMIO8(VIA2_PORTA) = via2_porta_shadow;
+/* Reserved until the 8255 is installed. */
+void lcd_init(void) {
 }
 
-static void hd44780_bus_init_hw(void* context) {
-    (void)context;
-    via2_porta_shadow = MMIO8(VIA2_PORTA);
-    MMIO8(VIA2_DDRA) |= LCD_OUTPUT_MASK;
-    via2_porta_shadow &= (unsigned char)~(LCD_CTRL_MASK | LCD_DATA_MASK);
-    via2_porta_commit();
+void lcd_putc(char c) {
+    (void)c;
 }
 
-static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned char nibble) {
-    (void)context;
-    via2_porta_shadow &= (unsigned char)~(LCD_CTRL_MASK | LCD_DATA_MASK);
-    via2_porta_shadow |= (unsigned char)((nibble << 4) & LCD_DATA_MASK);
-    if (rs) {
-        via2_porta_shadow |= LCD_RS;
-    }
-    via2_porta_commit();
-    via2_porta_shadow |= LCD_E1;
-    via2_porta_commit();
-    via2_porta_shadow &= (unsigned char)~LCD_E1;
-    via2_porta_commit();
+void lcd_clear(void) {
 }
 
-static unsigned char hd44780_read_status_hw(void* context) {
-    unsigned char high_nibble;
-    unsigned char low_nibble;
-
-    (void)context;
-    MMIO8(VIA2_DDRA) = (unsigned char)((MMIO8(VIA2_DDRA) & (unsigned char)~LCD_DATA_MASK) |
-                                       (PIN_LED | LCD_CTRL_MASK));
-    via2_porta_shadow &= (unsigned char)~LCD_CTRL_MASK;
-    via2_porta_shadow |= LCD_RW;
-    via2_porta_commit();
-
-    via2_porta_shadow |= LCD_E1;
-    via2_porta_commit();
-    high_nibble = MMIO8(VIA2_PORTA);
-    via2_porta_shadow &= (unsigned char)~LCD_E1;
-    via2_porta_commit();
-
-    via2_porta_shadow |= LCD_E1;
-    via2_porta_commit();
-    low_nibble = MMIO8(VIA2_PORTA);
-    via2_porta_shadow &= (unsigned char)~LCD_E1;
-    via2_porta_commit();
-
-    via2_porta_shadow &= (unsigned char)~LCD_RW;
-    via2_porta_commit();
-    MMIO8(VIA2_DDRA) |= LCD_DATA_MASK;
-
-    return (unsigned char)((unsigned char)((high_nibble >> 4) << 4) |
-                           (unsigned char)(low_nibble >> 4));
+void lcd_goto(unsigned char x, unsigned char y) {
+    (void)x;
+    (void)y;
 }
 
-static void hd44780_delay_long_hw(void* context) {
-    volatile unsigned int delay;
-    (void)context;
-
-    for (delay = 0; delay < 0x1000; delay++) {
-    }
+void lcd_printstring(const char* s) {
+    (void)s;
 }
 #elif defined(_Z80)
 unsigned char z80_io_read_asm(unsigned char port) __z88dk_fastcall;
@@ -119,7 +57,7 @@ static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned ch
     (void)context;
     z80_port_write(LCD_CONTROL_PORT, rs ? LCD_DATA : LCD_COMMAND);
     z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
-    z80_port_write(LCD_PORT_A, (unsigned char)(nibble & 0x0f));
+    z80_port_write(LCD_PORT_A, (unsigned char)(nibble & 0x0F));
     hd44780_bus_settle_hw();
     z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
     hd44780_bus_settle_hw();
@@ -150,8 +88,8 @@ static unsigned char hd44780_read_status_hw(void* context) {
     z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
     z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
 
-    return (unsigned char)(((unsigned char)(high_nibble & 0x0f) << 4) |
-                           (unsigned char)(low_nibble & 0x0f));
+    return (unsigned char)(((unsigned char)(high_nibble & 0x0F) << 4) |
+                           (unsigned char)(low_nibble & 0x0F));
 }
 
 static void hd44780_delay_long_hw(void* context) {
@@ -161,7 +99,6 @@ static void hd44780_delay_long_hw(void* context) {
     for (delay = 0; delay < 0x0800; delay++) {
     }
 }
-#endif
 
 static hd44780_driver_t lcd_driver;
 
@@ -193,3 +130,4 @@ void lcd_goto(unsigned char x, unsigned char y) {
 void lcd_printstring(const char* s) {
     hd44780_puts(&lcd_driver, s);
 }
+#endif

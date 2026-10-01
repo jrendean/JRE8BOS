@@ -2,12 +2,9 @@
 
 #if defined(_6502)
 #define MMIO8(address) (*((volatile unsigned char*)(address)))
-#define VIA1_PORTB 0xFE00
-#define VIA1_DDRB  0xFE02
-#define VIA2_PORTA 0xFE21
-#define VIA2_DDRA  0xFE23
-#define ACIA1_STATUS  0xFE41
-#define ACIA1_CONTROL 0xFE43
+#define UART16550_BASE 0xFE20
+#define UART16550_LCR  3
+#define UART16550_MCR  4
 #define VERA_BASE     0xFE60
 #define VERA_SPI_CTRL 0x1F
 
@@ -20,13 +17,9 @@ static void app_diag_byte(const char* name, unsigned char value) {
 
 void app_platform_dump_registers(void) {
     app_puts("6502 platform\n");
-    app_diag_byte("V1B", MMIO8(VIA1_PORTB));
-    app_diag_byte("D1B", MMIO8(VIA1_DDRB));
-    app_diag_byte("V2A", MMIO8(VIA2_PORTA));
-    app_diag_byte("D2A", MMIO8(VIA2_DDRA));
-    app_putc('\n');
-    app_diag_byte("ACIAS", MMIO8(ACIA1_STATUS));
-    app_diag_byte("ACIAC", MMIO8(ACIA1_CONTROL));
+    app_diag_byte("UART", UART16550_BASE & 0xFF);
+    app_diag_byte("LCR", MMIO8(UART16550_BASE + UART16550_LCR));
+    app_diag_byte("MCR", MMIO8(UART16550_BASE + UART16550_MCR));
     app_diag_byte("SPI", MMIO8(VERA_BASE + VERA_SPI_CTRL));
     app_putc('\n');
 }

@@ -23,12 +23,12 @@ static unsigned int stage0_sectors[BOOT_HANDOFF_MAX_SECTORS];
 static unsigned char stage0_console_ready;
 
 static void stage0_raw_putc_6502(char c) {
-    volatile unsigned char* acia_data = (volatile unsigned char*)0xFE40;
-    volatile unsigned char* acia_status = (volatile unsigned char*)0xFE41;
+    volatile unsigned char* uart_data = (volatile unsigned char*)0xFE20;
+    volatile unsigned char* uart_lsr = (volatile unsigned char*)0xFE25;
 
-    while ((*acia_status & 0x10) == 0) {
+    while ((*uart_lsr & 0x20) == 0) {
     }
-    *acia_data = (unsigned char)c;
+    *uart_data = (unsigned char)c;
 }
 
 #else

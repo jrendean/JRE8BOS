@@ -460,9 +460,10 @@ Linker config: `platform/6502/rom/rom.cfg`
 - Boot services vector segment: `0xFF80`
 - CPU vectors: `0xFFFA`
 - MMIO regions declared:
-  - VIA1: `0xFE00` size `0x001F`
-  - VIA2: `0xFE20` size `0x001F`
-  - ACIA1: `0xFE40` size `0x001F`
+  - MMU control: `0xFE00` size `0x0020`
+  - 16550 UART: `0xFE20` size `0x0020`
+  - reserved 8255 GPIO: `0xFE40` size `0x0020`
+  - VERA: `0xFE60` size `0x0020`
 
 The ROM initializes VERA text assets before booting the loaded system image. This lets `SYSTEM.BIN` omit the font/palette asset payload while still using VERA output after ROM is disabled.
 
@@ -495,8 +496,8 @@ Linker config: `platform/6502/sys/system_image.cfg`
 - Output artifact: `output/6502/system.bin`, copied to SD as `SYSTEM.BIN`
 - The 6502 resident system still calls the ROM-reclaim path during startup, but
   stage zero has already reclaimed ROM before entering it.
-- The default 6502 ROM-disable control write is `0x04` to `0x8003`. The 6502 GAL treats `$8000-$80FF` as a ROM-disable trigger only while ROM is still enabled; after that write, `$8000+` becomes RAM so the OS vector table at `$8000` is usable.
-- The current 6502 GAL source is `src/firmware/IO/6502/6502Decoder.PLD`. It repurposes the old `A4` input on GAL pin 15 as `RESET_N`, and pin 19 as the `ROM_DISABLED` latch state. Pin 20 remains the `/ROM` chip-select. Pin 18 selects VIA2, pin 17 selects ACIA, and pin 16 selects VERA.
+- The ROM-disable control write is `0x01` to `0xFE00`. The memory CPLD owns the set-only `ROM_DISABLED` state and feeds it back to the CPU GAL.
+- The current 6502 GAL source is `src/firmware/IO/6502/6502Decoder.PLD`. Pin 15 receives `ROM_DISABLED`; pins 19, 18, 17, and 16 select MMU control, 16550 UART, reserved 8255 GPIO, and VERA respectively.
 - The standalone 6502 system currently uses VERA SD internally for FAT access and omits GPIO SD/SPI code. Raw block access is carried by `SD.COM` as a diagnostic app, not exposed through the OS ABI.
 - The stage-zero model separates the low boot loader, resident image, OS vectors,
   transient metadata, low app memory, low system stack, and high-BSS regions.

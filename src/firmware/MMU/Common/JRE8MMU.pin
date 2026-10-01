@@ -1,4 +1,4 @@
-CHIP "C:\git\jrendean\JRE8BOS\src\firmware\MMU\Z80\Z80MMU" ASSIGNED TO AN PLCC44
+CHIP "C:\git\jrendean\JRE8BOS\src\firmware\MMU\Common\JRE8MMU" ASSIGNED TO AN PLCC44
 D3					: 11
 D2					: 9
 D1					: 8

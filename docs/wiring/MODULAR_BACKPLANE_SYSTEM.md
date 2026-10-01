@@ -718,8 +718,7 @@ READY_N          <- optional wait-state request, usually unasserted for SRAM
 ```
 
 Draft PLDs:
-- `src/firmware/MMU/6502/6502MMU.PLD`
-- `src/firmware/MMU/Z80/Z80MMU.PLD`
+- `src/firmware/MMU/Common/JRE8MMU.PLD`
 
 These are starting equations and pin maps. The `*MMU.PLD` files are the WinCUPL
 project source for the preferred ATF1504AS PLCC44 direction. Verify

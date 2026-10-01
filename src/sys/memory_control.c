@@ -5,16 +5,16 @@
  * Current supported systems always run from RAM and reclaim ROM during startup.
  */
 #ifndef MEMORY_FULL_RAM_CONTROL_ADDR
-#define MEMORY_FULL_RAM_CONTROL_ADDR 0x8003
+#define MEMORY_FULL_RAM_CONTROL_ADDR 0xFE00
 #endif
 
-#define MEMORY_FULL_RAM_CONTROL_VALUE 0x04
+#define MEMORY_FULL_RAM_CONTROL_VALUE 0x01
 
 #define MEMORY_BANK_CONTROL_PORT 0x00
 #define MEMORY_BANK_CONTROL_ROM_DISABLED 0x01
 #define MEMORY_BANK_CONTROL_WINDOW_ENABLE 0x40
 
-#if defined(_Z80)
+#if defined(_Z80) || defined(_6502)
 #define MEMORY_BANK_HAS_BACKEND 1
 #else
 #define MEMORY_BANK_HAS_BACKEND 0
@@ -23,18 +23,30 @@
 #if !defined(JRE8BOS_STAGE0) && MEMORY_BANK_HAS_BACKEND
 #define MEMORY_BANK_ALLOC_BITMAP_BYTES ((MEMORY_BANK_TOTAL_BANKS + 7) / 8)
 
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
 static unsigned char memory_bank_alloc_bitmap[MEMORY_BANK_ALLOC_BITMAP_BYTES];
 static unsigned char memory_bank_object_bitmap[MEMORY_BANK_ALLOC_BITMAP_BYTES];
 static memory_bank_object_info_t memory_bank_objects[MEMORY_BANK_OBJECT_MAX];
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
+#endif
 #endif
 
 #if MEMORY_BANK_HAS_BACKEND
+#if defined(_Z80)
 void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
+#endif
 
 static void memory_bank_write_control(unsigned char value) {
+#if defined(_Z80)
     unsigned int port_and_value = ((unsigned int)MEMORY_BANK_CONTROL_PORT << 8) | value;
 
     z80_io_write_asm(port_and_value);
+#else
+    *((volatile unsigned char*)MEMORY_FULL_RAM_CONTROL_ADDR) = value;
+#endif
 }
 #endif
 
@@ -64,8 +76,7 @@ static unsigned char memory_bank_buffer_outside_window(const unsigned char* buff
     if (length == 0) {
         return 1;
     }
-    if (address >= MEMORY_BANK_WINDOW_BASE &&
-        address < MEMORY_BANK_WINDOW_BASE + MEMORY_BANK_WINDOW_SIZE) {
+    if (address >= MEMORY_BANK_WINDOW_BASE && address < 0x8000U) {
         return 0;
     }
     if (address < MEMORY_BANK_WINDOW_BASE &&

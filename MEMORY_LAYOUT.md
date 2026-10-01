@@ -21,8 +21,7 @@ here before hardware flashing.
 Hardware decode before ROM reclaim:
 
 - `$0000-$7FFF`: RAM
-- `$8000-$FDFF`: ROM, except the `$8000-$80FF` write window used to latch ROM
-  disabled
+- `$8000-$FDFF`: ROM
 - `$FE00-$FEFF`: I/O page, no RAM or ROM selected
 - `$FF00-$FFFF`: ROM, including CPU vectors
 
@@ -39,9 +38,10 @@ ROM linker/runtime layout:
 | `$1000` | `$1000` | ROM stack top and load address for `STAGE0.BIN` |
 | `$7000` | `$700C` | ROM-prepared stage-zero handoff parameters |
 | `$7010` | `$70CF` | ROM-prepared `SYSTEM.BIN` sector list, up to 96 sectors |
-| `$8000` | `$FDFF` | ROM image, except `$8000-$80FF` write window for ROM-disable latch |
-| `$FE20` | `$FE3F` | VIA2 |
-| `$FE40` | `$FE5F` | ACIA |
+| `$8000` | `$FDFF` | ROM image |
+| `$FE00` | `$FE1F` | MMU control register |
+| `$FE20` | `$FE3F` | 16550 UART |
+| `$FE40` | `$FE5F` | reserved 8255 slot |
 | `$FE60` | `$FE7F` | VERA |
 | `$FF80` | `$FF99` | boot-services vector table |
 | `$FFFA` | `$FFFF` | CPU vectors |
@@ -53,10 +53,11 @@ $FFFF +----------------------+ CPU vectors
 $FF80 | boot-services table  |
       |                      |
 $FE60 | VERA                 |
-$FE40 | ACIA                 |
-$FE20 | VIA2                 |
+$FE40 | reserved 8255        |
+$FE20 | 16550 UART           |
+$FE00 | MMU control          |
       |                      |
-$8000 | ROM / disable latch  |
+$8000 | ROM                  |
       +----------------------+
 $7010 | SYSTEM sector list   |
 $7000 | handoff params       |
@@ -92,7 +93,7 @@ sectors through the VERA SD block path.
 | `$6F00` | `$6F00` | stage-zero C stack top |
 | `$7000` | `$700C` | handoff parameters from ROM |
 | `$7010` | `$70CF` | `SYSTEM.BIN` sector list |
-| `$8000` | `$80FF` | ROM-disable control window before reclaim; RAM after reclaim |
+| `$8000` | `$80FF` | ROM before reclaim; RAM after reclaim |
 | `$8100` | `$8100` | resident `SYSTEM.BIN` load and entry address |
 | `$FE00` | `$FEFF` | I/O page |
 | `$FF00` | `$FFFF` | RAM after ROM reclaim, except CPU vectors must remain sensible for the current interrupt/reset model |
@@ -117,7 +118,7 @@ $0000 | zero page            |
 
 Stage-zero behavior:
 
-- writes the ROM-disable control address and reclaims `$8000-$FFFF` as RAM
+- writes `$01` to the MMU control register at `$FE00` and reclaims high ROM space as RAM
 - initializes serial-only diagnostics and initializes VERA SD block access from
   RAM before raw sector reads
 - reads the ROM-prepared sector list into `$8100`
@@ -125,9 +126,9 @@ Stage-zero behavior:
 
 Current measured stage-zero size:
 
-- `STAGE0.BIN`: 5065 bytes
-- loaded range: `$1000-$23C8`
-- free space before sector list at `$7000`: 19511 bytes
+- `STAGE0.BIN`: 5260 bytes
+- loaded range: `$1000-$248B`
+- free space before sector list at `$7000`: 19316 bytes
 
 ### 6502 Resident System
 
@@ -173,9 +174,9 @@ $0000 | zero page            |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 30966 bytes
-- loaded range: `$8100-$F9F5`
-- free space before I/O page: 1034 bytes
+- `SYSTEM.BIN`: 31482 bytes
+- loaded range: `$8100-$FBF9`
+- free space before I/O page: 518 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent

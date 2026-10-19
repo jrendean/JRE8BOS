@@ -76,9 +76,25 @@ static const unsigned char vera_palette_data[512] = {
 
 
 #if VERA_TEXT_WITH_ASSETS
+static void vera_reset_delay(void) {
+    volatile unsigned int delay;
+
+    /*
+     * Setting CTRL.RESET reconfigures the VERA FPGA.  Register and VRAM
+     * accesses are not reliable until that reconfiguration has settled.
+     * Keep this delay on both sides of releasing reset: the first prevents
+     * the release write from racing the reset request, and the second keeps
+     * the display/font setup from being discarded while VERA comes back.
+     */
+    for (delay = 0; delay < 0x6000U; delay++) {
+    }
+}
+
 static void vera_soft_reset(vera_text_driver_t* driver) {
     driver->write_register(driver->context, VERA_REG_CTRL, 0x80);
+    vera_reset_delay();
     driver->write_register(driver->context, VERA_REG_CTRL, 0x00);
+    vera_reset_delay();
 }
 #endif
 

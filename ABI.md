@@ -462,7 +462,8 @@ Linker config: `platform/6502/rom/rom.cfg`
 - MMIO regions declared:
   - MMU control: `0xFE00` size `0x0020`
   - 16550 UART: `0xFE20` size `0x0020`
-  - reserved 8255 GPIO: `0xFE40` size `0x0020`
+  - 8255 PPI 1: `0xFE40` size `0x0010`
+  - 8255 PPI 2: `0xFE50` size `0x0010`
   - VERA: `0xFE60` size `0x0020`
 
 The ROM initializes VERA text assets before booting the loaded system image. This lets `SYSTEM.BIN` omit the font/palette asset payload while still using VERA output after ROM is disabled.

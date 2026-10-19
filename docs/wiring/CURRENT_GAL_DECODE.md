@@ -13,10 +13,14 @@ Both CPU GALs are now combinational decoders. The ATF1504AS MMU owns
 Inputs are PHI2, R/W, A15-A5, and `ROM_DISABLED` from the MMU. Outputs are
 `/OE`, `/WE`, `/RAM_SEL`, `/ROM_SEL`, `/MEMCTL_CS`, `/UART_CS`, `/GPIO_CS`, and
 `/VERA_CS`. The memory selects feed the MMU rather than the memory chips.
+`PHI2` here means the raw system clock connected to W65C02S pin 37, not the
+delayed `PHI2O` output on CPU pin 39. Address-only peripheral selects settle
+before `/OE` or `/WE`; the strobes are qualified by raw `PHI2` and `R/W`.
 
 - `$FE00-$FE1F`: MMU control
 - `$FE20-$FE3F`: 16550 UART
-- `$FE40-$FE5F`: reserved 8255
+- `$FE40-$FE4F`: 8255 PPI 1 after external 74HC138 decoding
+- `$FE50-$FE5F`: 8255 PPI 2 after external 74HC138 decoding
 - `$FE60-$FE7F`: VERA
 - `$FE80-$FEFF`: reserved/open bus
 

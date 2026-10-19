@@ -9,6 +9,8 @@
 
 #define UART16550_BASE    0xFE20
 #define UART16550_MCR_RTS 0x02
+#define PPI8255_1_BASE    0xFE40
+#define PPI8255_2_BASE    0xFE50
 #define VERA_BASE         0xFE60
 #define VERA_SPI_DATA     0x1E
 #define VERA_SPI_CTRL     0x1F
@@ -21,6 +23,10 @@ static unsigned char uart_read_hw(void* context, unsigned char reg) {
 static void uart_write_hw(void* context, unsigned char reg, unsigned char value) {
     MMIO8(*((unsigned int*)context) + reg) = value;
 }
+
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(push, "HIGHBSS")
+#endif
 
 static unsigned int uart_base_address;
 static uart16550_driver_t terminal_driver;
@@ -45,6 +51,10 @@ static unsigned char vera_read_register_hw(void* context, unsigned char reg) {
 static unsigned int vera_base_address;
 #if !defined(JRE8BOS_STAGE0)
 static vera_text_driver_t vera_driver;
+#endif
+
+#if defined(_6502) && defined(JRE8BOS_SYSTEM)
+#pragma bss-name(pop)
 #endif
 
 static void platform_configure_drivers(void) {
@@ -73,7 +83,9 @@ static void platform_configure_drivers(void) {
 
 void platform_console_init(void) {
     platform_configure_drivers();
+#if !defined(JRE8BOS_SYSTEM)
     uart16550_init(&terminal_driver);
+#endif
 }
 
 char platform_console_getc(void) {
@@ -90,7 +102,7 @@ void platform_console_putc(char c) {
     uart16550_putc(&terminal_driver, c);
 }
 
-/* The $FE40 8255 slot and its LCD/input wiring are intentionally deferred. */
+/* The $FE40 and $FE50 8255 slots and their wiring are intentionally deferred. */
 #if defined(JRE8BOS_SYSTEM)
 void platform_input_adapter_init(void) {
 }

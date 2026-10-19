@@ -14,7 +14,8 @@ but are not required for bring-up.
 | `$8000-$FDFF` | ROM | fixed SRAM |
 | `$FE00-$FE1F` | MMU control, mirrored | MMU control, mirrored |
 | `$FE20-$FE3F` | 16550, registers selected by A0-A2 | same |
-| `$FE40-$FE5F` | reserved 8255 slot | same |
+| `$FE40-$FE4F` | 8255 PPI 1 | selected by 74HC138 `/Y0` |
+| `$FE50-$FE5F` | 8255 PPI 2 | selected by 74HC138 `/Y1` |
 | `$FE60-$FE7F` | VERA, registers selected by A0-A4 | same |
 | `$FE80-$FEFF` | reserved/open bus | same |
 | `$FF00-$FFFF` | ROM, including vectors | fixed SRAM |
@@ -36,7 +37,7 @@ Burn `src/firmware/IO/6502/6502Decoder.PLD` into the GAL22V10.
 
 | GAL pin | Signal | Connect to |
 |---:|---|---|
-| 1 | PHI2 | 65C02 PHI2 output |
+| 1 | PHI2 | raw system clock also connected to W65C02S pin 37 |
 | 2 | R/W | 65C02 R/W |
 | 3-11 | A15-A7 | corresponding CPU address lines |
 | 13-14 | A6-A5 | corresponding CPU address lines |
@@ -68,6 +69,12 @@ image is used by both the 6502 and Z80 machines.
 
 Fit 0.1 uF decoupling at every IC. With the PLCC44-to-DIP40 adapter, PLCC23 is
 skipped, so PLCC3, 15, and 35 must all be powered. Leave JTAG accessible.
+
+The decoder GAL must use the raw system `PHI2` clock connected to W65C02S pin
+37. Do not connect GAL pin 1 to the delayed `PHI2O` output on CPU pin 39. The
+delay through `PHI2O`, especially its falling edge, can extend `/OE` and `/WE`
+past the real CPU cycle boundary and cause incorrect or duplicate peripheral
+register accesses.
 
 ## 16550 and VERA
 

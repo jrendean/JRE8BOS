@@ -37,7 +37,7 @@ static const os_memory_region_t os_memory_regions[] = {
     { "reserved", 0x2000, 0x25FF, OS_MEM_REGION_RESERVED },
     { "workspace", 0x2600, 0x2BFF, OS_MEM_REGION_WORKSPACE },
     { "guard", 0x2C00, 0x2CFF, OS_MEM_REGION_RESERVED },
-    { "transient", 0x2D00, 0x7EFF, OS_MEM_REGION_TRANSIENT },
+    { "transient", 0x2D00, 0x7AFF, OS_MEM_REGION_TRANSIENT },
     { "guard", 0x7F00, 0x7FFF, OS_MEM_REGION_RESERVED },
     { "os vectors", 0x8000, 0x80FF, OS_MEM_REGION_OS },
     { "system", 0x8100, 0xFDFF, OS_MEM_REGION_SYSTEM },

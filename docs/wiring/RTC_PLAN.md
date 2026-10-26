@@ -2,116 +2,174 @@
 
 ## Decision
 
-Use an existing DS1306 as the first JRE8BOS real-time clock. It provides BCD
-time/date, alarms, 96 bytes of battery-backed RAM, a 1Hz output, and a serial
-interface that supports SPI modes 1 and 3 or 3-wire operation. The DS1306 is a
-good fit for the current 5V systems and for the planned 16550/8255-oriented
-I/O direction on 6502, Z80, and a future 8088/8086 board.
+Use an MCP7940N as the first JRE8BOS real-time clock. The previously selected
+DS1306 is no longer readily obtainable. The MCP7940N is an in-production,
+5V-compatible, 8-pin I2C clock/calendar with two alarms, digital crystal
+trimming, power-fail and power-restoration timestamps, and 64 bytes of
+battery-backed SRAM.
 
-Use the DS1306 in four-wire SPI mode, mode 3 in software, rather than tying
-SDI and SDO together for 3-wire mode. Four-wire mode uses a dedicated input and
-output signal, which works cleanly with a PPI whose output and input bits may
-belong to different ports. It also avoids accidental bus contention during a
-read. This is a board-level serial peripheral, not a memory-mapped RTC register
-device, so the CPU-specific decoder only needs to provide ordinary GPIO access.
+The MCP7940N requires an open-drain I2C bus. A normal 8255 has push-pull outputs
+and cannot independently release one output bit, so do not connect its outputs
+directly to SDA or SCL. Use two sections of a 74LS07 open-collector buffer for
+the drive-low paths and use separate 8255 input bits to observe the actual bus
+levels. This adds one inexpensive shared logic package but gives the 6502, Z80,
+and future 8088/8086 boards the same electrically correct I2C interface.
 
-The DS1990A is a serial-number iButton, not an RTC. It contains a
-factory-programmed unique 64-bit 1-Wire identifier and is suitable only for a
-future removable user/profile/token or asset-identification experiment.
+Do not substitute an MCP7940M. It has the same basic calendar, alarms, trimming,
+and 64-byte SRAM, but pin 3 is NC rather than VBAT. It has no automatic battery
+switchover, does not retain its SRAM or time when system power is removed, and
+does not provide the MCP7940N power-fail timestamps.
 
-The NEC uPD1990AC is different: it is a genuine serial calendar/clock IC. It is
-historically practical with an 8255, but it has a custom interface with command
-bits, strobe, shift clock, serial data input/output, and control pins. Its
-40-bit BCD time register holds month, weekday, date, hour, minute, and second;
-there is no year field. It is a fine period-correct option, but the DS1306 needs
-fewer GPIO signals, has a conventional SPI protocol, includes year/leap-year
-calendar handling, supports battery backup, and has 96 bytes of NVRAM. Use the
-uPD1990AC only if preserving a specific vintage hardware style is more valuable
-than a small, portable driver.
+## Recommended MCP7940N Wiring
 
-## Recommended DS1306 Wiring
-
-Assumes the 16-pin DIP DS1306 and a 5V host logic domain.
+Assumes the 8-pin PDIP MCP7940N, a 5V host logic domain, and one 74LS07 powered
+from the same 5V supply.
 
 ```text
-CPU/PPI or GPIO                 DS1306 DIP pin
-----------------------------    ------------------------------
-RTC_CE (high-active) --------- 10 CE
-RTC_SCLK --------------------- 11 SCLK
-RTC_MOSI --------------------- 12 SDI
-RTC_MISO <-------------------- 13 SDO
+8255 and buffer                     MCP7940N PDIP pin
+---------------------------------   ------------------------------
+PB0 -> 74LS07 open collector ----- 6 SCL
+PC3 <----------------------------- 6 SCL bus-level sense
+PB1 -> 74LS07 open collector ----- 5 SDA
+PC2 <----------------------------- 5 SDA bus-level sense
 
-+5V -------------------------- 16 VCC1
-+5V -------------------------- 14 VCCIF    (sets SDO logic-high level)
-GND --------------------------  8 GND
-+5V --------------------------  9 SERMODE  (select SPI mode; tie to GND only for 3-wire mode)
++5V ------------------------------ 8 VCC
+GND ------------------------------ 4 VSS
+CR2032 positive ------------------ 3 VBAT
+CR2032 negative ------------------ GND
 
-32.768kHz, 6pF-load crystal --  3 X1 and 4 X2, placed close to the IC
-CR2032 positive -------------  2 VBAT
-CR2032 negative ------------- GND
-GND --------------------------  1 VCC2     (unused rechargeable-backup input)
-
-Optional RTC_1HZ <------------  7 1Hz      (open drain; fit a pull-up)
-Optional RTC_INT0_N <---------  5 INT0     (open drain; fit a pull-up)
-Leave unconnected ------------  6 INT1, 15 32kHz
+32.768kHz crystal ---------------- 1 X1 and 2 X2
+Optional RTC_MFP <---------------- 7 MFP (open drain; fit a pull-up)
 ```
 
-Fit a 0.1uF ceramic decoupling capacitor directly between VCC1 and GND. Do not
-enable the DS1306 trickle charger when using a CR2032 or another nonrechargeable
-lithium cell. The exact crystal layout and loading must follow the DS1306 data
-sheet; use a 32.768kHz crystal specified for 6pF load capacitance and keep X1/X2
-short and away from the serial lines.
+Fit these supporting components:
 
-`RTC_CE` is high-active, matching the DS1306 `CE` pin. The driver drives it low
-while idle and high for an active transaction. Do not share it with SD or VERA.
+- 4.7k pull-ups from SCL and SDA to the main +5V rail. These are suitable for
+  the short, low-speed board bus; verify rise time if the bus is extended.
+- 10k pull-ups from the two 8255 output pins to +5V, on the input side of the
+  74LS07. They keep both buffer outputs released while the 8255 is reset and its
+  ports are inputs.
+- A 0.1uF ceramic decoupling capacitor at both the MCP7940N and 74LS07 supply
+  pins.
+- A 32.768kHz tuning-fork crystal specified for 6pF to 9pF load capacitance and
+  the external load capacitors calculated for that crystal and board stray
+  capacitance. Place the crystal and capacitors close to X1/X2 and away from
+  the I2C lines.
+- A pull-up on MFP only if its alarm, square-wave, or GPIO function is used.
+
+The 74LS07 is noninverting: writing a zero to PB0 or PB1 pulls the corresponding
+bus line low, and writing a one releases it. Software must never attempt to
+drive an I2C line high. Reading PC2 and PC3 reports the actual SDA and SCL
+levels, allowing ACK sampling, stuck-bus detection, and a future reusable I2C
+implementation.
+
+Connect I2C pull-ups to switched main +5V, not to the coin cell. The MCP7940N
+automatically maintains the clock and SRAM from VBAT while main power is absent;
+the host accesses it again after main power returns. The MCP7940N has no trickle
+charger, so a normal CR2032 is appropriate.
 
 ## Board and Platform Integration
 
-Reserve these named signals on future CPU/I/O boards:
+Reserve these logical signals on future CPU/I/O boards:
 
 ```text
-RTC_CE, RTC_SCLK, RTC_MOSI, RTC_MISO
-optional: RTC_1HZ, RTC_INT0_N
+I2C_SCL_DRIVE, I2C_SDA_DRIVE, I2C_SCL_SENSE, I2C_SDA_SENSE
+optional: RTC_MFP
 ```
 
-On a 8255-based board, place CE/SCLK/MOSI on output-capable PPI bits and MISO on
-an input-capable bit. The RTC does not need an address-decoder slot, interrupt,
-or wait state for initial polling support. On an 8088/8086 CPU card, use the
-same four logical GPIO signals through its PPI/GPIO card; do not create a
-CPU-specific RTC ABI or hardwire a port number into shared code.
+For the currently planned 8255 allocation, use PB0 and PB1 as the two drive
+signals and PC3 and PC2 as the corresponding sense signals. The former DS1306
+CE assignment on PB2 is no longer required and remains available for another
+peripheral. Keep the existing PC0/PC1 input-adapter and PC4-PC6 LCD allocations
+unchanged.
 
-SPI is preferred over I2C for the first board. A normal 8255 has push-pull GPIO,
-so SPI can be bit-banged directly with three outputs and one input. I2C needs
-open-drain SDA/SCL with pull-ups; a bare 8255 cannot safely release an individual
-output line high without an external open-drain buffer or a carefully designed
-bidirectional circuit. An I2C RTC such as DS3231 is still a good option for a
-future dedicated I2C controller or open-drain GPIO board, but it should not add
-that hardware solely to replace the DS1306 already available.
+Treat this as a small board-level I2C bus rather than an RTC-only electrical
+interface. Other low-speed 5V-compatible I2C peripherals may share SDA and SCL,
+provided their addresses do not conflict and total bus capacitance remains
+within the chosen timing and pull-up limits. The RTC itself does not require a
+dedicated address-decoder slot or wait states.
 
-The initial driver should be a portable C interface with small platform GPIO
-callbacks. It should:
+On another GPIO device that provides true open-drain outputs, or individual
+direction control suitable for emulating them, the external 74LS07 may be
+omitted. Preserve the logical drive-low/release and sense callbacks so the
+shared I2C and RTC drivers remain independent of the hardware implementation.
 
-1. initialize the oscillator and clear any write-protect state;
-2. read/write the DS1306 clock burst registers in BCD;
-3. validate BCD/date ranges and expose a neutral date-time structure;
-4. leave alarms, 1Hz interrupts, and the 96-byte RTC RAM for later work.
+## Initial Software
 
-The OS should continue to boot without an RTC. A future `DATE`/`TIME` command
-can set and display time, and file-creation/write helpers can replace their
-current fixed placeholder timestamps only after a valid RTC time is available.
-For the first implementation, poll time on demand; the 1Hz output is not needed.
+Implement a small bit-banged I2C layer first. Its platform callbacks should be
+expressed as drive-low, release, and read operations rather than ordinary
+push-pull zero/one writes. Begin at approximately 100kHz or slower; RTC access
+does not benefit from operating near the MCP7940N 400kHz limit.
 
-## Better New-Part Alternative
+The I2C layer should provide:
 
-For a newly purchased clock, prefer a genuine DS3231 over another DS1306 when
-long-term accuracy matters. The DS3231 includes its crystal and TCXO, uses I2C,
-and is specified at +/-2ppm from 0C to 40C. It would need two open-drain GPIO
-signals with pull-ups instead of the DS1306's four SPI signals. It is a better
-clock, but not enough of a benefit to discard the DS1306 parts already on hand.
+1. START, repeated-START, STOP, byte write, byte read, ACK, and NACK;
+2. timeouts while waiting for a released bus line to become high;
+3. bus recovery by releasing SDA and pulsing SCL up to nine times before STOP;
+4. a neutral interface that is not tied to the MCP7940N register map.
+
+The MCP7940N driver should then:
+
+1. probe the 7-bit I2C address `0x6F` without making RTC absence fatal;
+2. start the oscillator with the seconds-register `ST` bit;
+3. enable battery backup with `VBATEN` when a battery is fitted;
+4. inspect oscillator and power-fail status before accepting the stored time;
+5. read the power-down and power-up timestamps before clearing `PWRFAIL`;
+6. read and write the BCD calendar registers and validate all field ranges;
+7. expose a CPU-independent date-time structure to the OS;
+8. leave alarms, MFP output, calibration, and the 64-byte SRAM for later work.
+
+The OS must continue to boot without an RTC or with an invalid RTC value. A
+future `DATE`/`TIME` command can set and display time, and file-creation/write
+helpers can replace their fixed placeholder timestamps only after a valid RTC
+time is available. Poll the clock on demand initially; MFP is not required for
+the first implementation.
+
+## Alternatives Considered
+
+### MCP7940M
+
+The MCP7940M is not suitable for the normal battery-backed role. It can be used
+only in a system whose VCC remains powered whenever time retention is required.
+Adding external battery switchover to it provides no advantage over using the
+MCP7940N.
+
+### DS1337+
+
+The DS1337+ is the preferred fallback if the MCP7940N becomes unavailable. It
+is a wide-voltage I2C RTC with two alarms, battery backup, and an oscillator-stop
+flag, and it is available in an 8-pin DIP. It lacks user SRAM, digital trimming,
+and power-fail timestamps. It can use the same buffered I2C electrical interface
+but requires its own register-level driver.
+
+### DS1307+
+
+The DS1307+ is usable in this 5V system and provides 56 bytes of battery-backed
+RAM, but it has no alarms or digital calibration and is less capable than the
+MCP7940N. Use it only when availability or existing inventory outweighs those
+limitations.
+
+### DS1302N+
+
+The DS1302N+ uses CE, clock, and one bidirectional data pin. Its data direction
+is awkward on an 8255 because direction is controlled in groups rather than per
+bit. Safely separating its input and output paths would still require buffering,
+while yielding no alarms and only 31 bytes of RAM. It is therefore not simpler
+than the buffered I2C design.
+
+### DS3231
+
+A genuine DS3231 remains the better clock when intrinsic accuracy is the main
+requirement because it integrates a crystal and temperature-compensated
+oscillator. It can use the same buffered I2C bus, but it is not the first choice
+when a through-hole, external-crystal RTC and the MCP7940N feature set are
+preferred.
 
 ## References
 
-- [DS1306 data sheet](https://www.analog.com/media/en/technical-documentation/data-sheets/DS1306.pdf): pin functions, 6pF crystal requirement, power inputs, and SPI/3-wire modes.
-- [DS1990A data sheet](https://www.analog.com/media/en/technical-documentation/data-sheets/ds1990a.pdf): unique-ID 1-Wire iButton, not an RTC.
-- [uPD1990AC data sheet](https://www.alldatasheet.com/datasheet-pdf/pdf/113488/NEC/UPD1990AC.html): serial I/O calendar/clock interface and device description.
-- [DS3231 product data](https://www.analog.com/en/products/ds3231.html): integrated TCXO/crystal and accuracy specification.
+- [MCP7940N data sheet](https://ww1.microchip.com/downloads/en/DeviceDoc/MCP7940N-Battery-Backed-I2C-RTCC-with-SRAM-20005010G.pdf): pinout, battery switchover, register map, crystal loading, and I2C requirements.
+- [MCP7940M data sheet](https://ww1.microchip.com/downloads/en/DeviceDoc/20002292B.pdf): non-battery-backed variant and NC pin 3.
+- [DS1337 data sheet](https://www.analog.com/DS1337/datasheet): fallback I2C RTC features and packages.
+- [DS1307 data sheet](https://www.analog.com/media/en/technical-documentation/data-sheets/DS1307.pdf): 5V I2C RTC and battery-backed RAM.
+- [DS1302 product information](https://www.analog.com/en/products/ds1302.html): 3-wire interface and battery-backed RAM.
+- [DS3231 product information](https://www.analog.com/en/products/ds3231.html): integrated TCXO/crystal and accuracy specification.

@@ -1,3 +1,4 @@
+#define APP_USES_COMMAND_KEYWORDS
 #include "app_common.h"
 #include "block_device.h"
 

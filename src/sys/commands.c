@@ -274,6 +274,8 @@ static unsigned char try_transient_command(const char* command_line, const char*
     trace_put_hex16(TRANSIENT_LOAD_ADDR);
     trace_putc('\n');
 
+    /* Any load replaces (or may partially replace) the transient image. */
+    transient_cache->valid = 0;
     status = fat_read_file_bytes(&media_file_entry,
                                  0,
                                  (unsigned char*)TRANSIENT_LOAD_ADDR,

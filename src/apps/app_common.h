@@ -19,7 +19,6 @@
 #define app_put_hex16 os->console_put_hex16
 #define app_put_dec16 os->console_put_dec16
 #define app_getline os->console_getline
-#define app_strcmp os->strcmp
 #define app_strchr os->strchr
 #define app_strlen os->strlen
 #define app_strcopy os->strcopy
@@ -58,6 +57,30 @@
 #define app_vera_putc os->vera_putc
 #define app_vera_goto os->vera_goto
 #define app_getcwd os->getcwd
+
+/* Utility command keywords follow the shell's case-insensitive convention. */
+#if defined(APP_USES_COMMAND_KEYWORDS)
+static int app_strcmp(const char* a, const char* b) {
+    unsigned char ca;
+    unsigned char cb;
+
+    do {
+        ca = (unsigned char)*a++;
+        cb = (unsigned char)*b++;
+        if (ca >= 'a' && ca <= 'z') {
+            ca = (unsigned char)(ca - ('a' - 'A'));
+        }
+        if (cb >= 'a' && cb <= 'z') {
+            cb = (unsigned char)(cb - ('a' - 'A'));
+        }
+        if (ca != cb) {
+            return (int)ca - (int)cb;
+        }
+    } while (ca != '\0');
+
+    return 0;
+}
+#endif
 
 void app_dump_memory_bytes(const unsigned char* data, unsigned int address, unsigned int length);
 void app_run_program(unsigned int address);

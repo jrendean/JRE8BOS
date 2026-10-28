@@ -93,7 +93,7 @@ leaves a clean optional DS1306 path:
 8255 PB2 -> optional DS1306 CE
 8255 PC2 <- optional DS1306 MISO
 
-8255 PA0-PA3 and PC4-PC6 -> existing HD44780 LCD interface
+8255 PA0-PA3 and PC5-PC7 -> existing HD44780 LCD interface
 ```
 
 Connect the ATtiny itself exactly as documented in

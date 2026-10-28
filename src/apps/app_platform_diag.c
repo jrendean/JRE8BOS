@@ -5,6 +5,8 @@
 #define UART16550_BASE 0xFE20
 #define UART16550_LCR  3
 #define UART16550_MCR  4
+#define PPI8255_1_BASE 0xFE40
+#define PPI8255_2_BASE 0xFE50
 #define VERA_BASE     0xFE60
 #define VERA_SPI_CTRL 0x1F
 
@@ -21,6 +23,16 @@ void app_platform_dump_registers(void) {
     app_diag_byte("LCR", MMIO8(UART16550_BASE + UART16550_LCR));
     app_diag_byte("MCR", MMIO8(UART16550_BASE + UART16550_MCR));
     app_diag_byte("SPI", MMIO8(VERA_BASE + VERA_SPI_CTRL));
+    app_putc('\n');
+    app_puts("PPI1 ");
+    app_diag_byte("PA", MMIO8(PPI8255_1_BASE + 0));
+    app_diag_byte("PB", MMIO8(PPI8255_1_BASE + 1));
+    app_diag_byte("PC", MMIO8(PPI8255_1_BASE + 2));
+    app_putc('\n');
+    app_puts("PPI2 ");
+    app_diag_byte("PA", MMIO8(PPI8255_2_BASE + 0));
+    app_diag_byte("PB", MMIO8(PPI8255_2_BASE + 1));
+    app_diag_byte("PC", MMIO8(PPI8255_2_BASE + 2));
     app_putc('\n');
 }
 #elif defined(_Z80)

@@ -1,67 +1,66 @@
 #include "driver_hd44780.h"
 #include "platform.h"
 
+#define PPI_PORT_A 0
+#define PPI_CONTROL 3
+
+#define LCD_BUS_OUTPUT 0x81
+#define LCD_BUS_INPUT  0x91
+#define LCD_ENABLE     0x0F
+#define LCD_DISABLE    0x0E
+#define LCD_READ       0x0D
+#define LCD_WRITE      0x0C
+#define LCD_COMMAND    0x0A
+#define LCD_DATA       0x0B
+
 #if defined(_6502)
-/* Reserved until the 8255 is installed. */
-void lcd_init(void) {
+#define MMIO8(address) (*((volatile unsigned char*)(address)))
+#define PPI8255_BASE 0xFE40
+
+static unsigned char ppi_read_hw(unsigned char reg) {
+    return MMIO8(PPI8255_BASE + reg);
 }
 
-void lcd_putc(char c) {
-    (void)c;
-}
-
-void lcd_clear(void) {
-}
-
-void lcd_goto(unsigned char x, unsigned char y) {
-    (void)x;
-    (void)y;
-}
-
-void lcd_printstring(const char* s) {
-    (void)s;
+static void ppi_write_hw(unsigned char reg, unsigned char value) {
+    MMIO8(PPI8255_BASE + reg) = value;
 }
 #elif defined(_Z80)
 unsigned char z80_io_read_asm(unsigned char port) __z88dk_fastcall;
 void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
 
-#define LCD_PORT_A 0x40
-#define LCD_CONTROL_PORT 0x43
-#define LCD_ALL_OUTPUT 0x81
-#define LCD_PORT_A_INPUT 0x91
-#define LCD_ENABLE 0x0F
-#define LCD_DISABLE 0x0E
-#define LCD_READ 0x0D
-#define LCD_WRITE 0x0C
-#define LCD_COMMAND 0x0A
-#define LCD_DATA 0x0B
+#define PPI8255_BASE 0x40
 
-static void z80_port_write(unsigned char port, unsigned char value) {
-    z80_io_write_asm(((unsigned int)port << 8) | value);
+static unsigned char ppi_read_hw(unsigned char reg) {
+    return z80_io_read_asm((unsigned char)(PPI8255_BASE + reg));
 }
 
+static void ppi_write_hw(unsigned char reg, unsigned char value) {
+    z80_io_write_asm(((unsigned int)(PPI8255_BASE + reg) << 8) | value);
+}
+#endif
+
 static void hd44780_bus_settle_hw(void) {
-    (void)z80_io_read_asm(LCD_PORT_A);
-    (void)z80_io_read_asm(LCD_PORT_A);
+    (void)ppi_read_hw(PPI_PORT_A);
+    (void)ppi_read_hw(PPI_PORT_A);
 }
 
 static void hd44780_bus_init_hw(void* context) {
     (void)context;
-    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
-    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
-    z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
+    ppi_write_hw(PPI_CONTROL, LCD_BUS_OUTPUT);
+    ppi_write_hw(PPI_CONTROL, LCD_DISABLE);
+    ppi_write_hw(PPI_CONTROL, LCD_WRITE);
+    ppi_write_hw(PPI_CONTROL, LCD_COMMAND);
 }
 
 static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned char nibble) {
     (void)context;
-    z80_port_write(LCD_CONTROL_PORT, rs ? LCD_DATA : LCD_COMMAND);
-    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
-    z80_port_write(LCD_PORT_A, (unsigned char)(nibble & 0x0F));
+    ppi_write_hw(PPI_CONTROL, rs ? LCD_DATA : LCD_COMMAND);
+    ppi_write_hw(PPI_CONTROL, LCD_WRITE);
+    ppi_write_hw(PPI_PORT_A, (unsigned char)(nibble & 0x0F));
     hd44780_bus_settle_hw();
-    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
+    ppi_write_hw(PPI_CONTROL, LCD_ENABLE);
     hd44780_bus_settle_hw();
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
+    ppi_write_hw(PPI_CONTROL, LCD_DISABLE);
     hd44780_bus_settle_hw();
 }
 
@@ -70,23 +69,23 @@ static unsigned char hd44780_read_status_hw(void* context) {
     unsigned char low_nibble;
 
     (void)context;
-    z80_port_write(LCD_CONTROL_PORT, LCD_PORT_A_INPUT);
-    z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
-    z80_port_write(LCD_CONTROL_PORT, LCD_READ);
+    ppi_write_hw(PPI_CONTROL, LCD_BUS_INPUT);
+    ppi_write_hw(PPI_CONTROL, LCD_COMMAND);
+    ppi_write_hw(PPI_CONTROL, LCD_READ);
     hd44780_bus_settle_hw();
-    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
+    ppi_write_hw(PPI_CONTROL, LCD_ENABLE);
     hd44780_bus_settle_hw();
-    high_nibble = z80_io_read_asm(LCD_PORT_A);
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
+    high_nibble = ppi_read_hw(PPI_PORT_A);
+    ppi_write_hw(PPI_CONTROL, LCD_DISABLE);
     hd44780_bus_settle_hw();
-    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
+    ppi_write_hw(PPI_CONTROL, LCD_ENABLE);
     hd44780_bus_settle_hw();
-    low_nibble = z80_io_read_asm(LCD_PORT_A);
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
+    low_nibble = ppi_read_hw(PPI_PORT_A);
+    ppi_write_hw(PPI_CONTROL, LCD_DISABLE);
     hd44780_bus_settle_hw();
-    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
-    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
-    z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
+    ppi_write_hw(PPI_CONTROL, LCD_WRITE);
+    ppi_write_hw(PPI_CONTROL, LCD_BUS_OUTPUT);
+    ppi_write_hw(PPI_CONTROL, LCD_COMMAND);
 
     return (unsigned char)(((unsigned char)(high_nibble & 0x0F) << 4) |
                            (unsigned char)(low_nibble & 0x0F));
@@ -130,4 +129,3 @@ void lcd_goto(unsigned char x, unsigned char y) {
 void lcd_printstring(const char* s) {
     hd44780_puts(&lcd_driver, s);
 }
-#endif

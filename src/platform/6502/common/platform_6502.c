@@ -102,22 +102,17 @@ void platform_console_putc(char c) {
     uart16550_putc(&terminal_driver, c);
 }
 
-/* The $FE40 and $FE50 8255 slots and their wiring are intentionally deferred. */
 #if defined(JRE8BOS_SYSTEM)
 void platform_input_adapter_init(void) {
+    input_adapter_init();
 }
 
 unsigned char platform_input_adapter_ready(void) {
-    return 0;
+    return input_adapter_ready();
 }
 
 void platform_input_adapter_read_message(input_adapter_message_t* message) {
-    if (message != 0) {
-        message->type = 0;
-        message->device = 0;
-        message->value_lo = 0;
-        message->value_hi = 0;
-    }
+    input_adapter_read_message(message);
 }
 #endif
 

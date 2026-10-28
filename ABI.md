@@ -441,7 +441,9 @@ Transient cache layout:
 The shell builds a transient filename by uppercasing commands of up to 8 characters and appending `.COM`. For example, `debug dump $6000` searches for `DEBUG.COM`, stores the full command line in the transient command buffer, loads the app, and runs it.
 
 System command names, transient command lookup, and FAT filename lookup are
-case-insensitive. The shell accepts an optional `A:` drive prefix for the current
+case-insensitive. Utility command keywords are also case-insensitive, so forms
+such as `UTIL\DEBUG REG`, `util\debug reg`, and mixed case are equivalent.
+The shell accepts an optional `A:` drive prefix for the current
 single-drive root, such as `DIR A:`, `TYPE A:README.TXT`, `LOAD A:TEST.BIN`, or
 `A:DEBUG dump 6000`. Other drive letters are rejected by built-in file commands and
 do not resolve as transient commands.

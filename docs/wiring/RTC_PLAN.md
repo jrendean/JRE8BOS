@@ -80,7 +80,7 @@ optional: RTC_MFP
 For the currently planned 8255 allocation, use PB0 and PB1 as the two drive
 signals and PC3 and PC2 as the corresponding sense signals. The former DS1306
 CE assignment on PB2 is no longer required and remains available for another
-peripheral. Keep the existing PC0/PC1 input-adapter and PC4-PC6 LCD allocations
+peripheral. Keep the existing PC0/PC1 input-adapter and PC5-PC7 LCD allocations
 unchanged.
 
 Treat this as a small board-level I2C bus rather than an RTC-only electrical

@@ -1,3 +1,4 @@
+#define APP_USES_COMMAND_KEYWORDS
 #include "app_common.h"
 
 static int load_intel_hex_line(const char* line, unsigned int* bytes_loaded, unsigned int* entry_address, unsigned char* has_entry) {

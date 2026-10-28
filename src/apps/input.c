@@ -1,3 +1,4 @@
+#define APP_USES_COMMAND_KEYWORDS
 #include "app_common.h"
 #include "app_platform_adapter_host.h"
 #include "driver_input_adapter.h"

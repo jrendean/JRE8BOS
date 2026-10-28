@@ -20,6 +20,31 @@ but are not required for bring-up.
 | `$FE80-$FEFF` | reserved/open bus | same |
 | `$FF00-$FFFF` | ROM, including vectors | fixed SRAM |
 
+### 74HC138 split for the two 8255s
+
+The GAL's `/GPIO_CS` covers the complete `$FE40-$FE5F` block. Split that
+active-low select with one 74HC138 as follows:
+
+| 74HC138 pin/signal | Connection |
+|---|---|
+| `A` (pin 1) | CPU `A4` |
+| `B` (pin 2) | GND |
+| `C` (pin 3) | GND |
+| `/G2A` (pin 4) | GAL `/GPIO_CS` (pin 17) |
+| `/G2B` (pin 5) | GND |
+| `G1` (pin 6) | +5 V |
+| `/Y0` (pin 15) | PPI 1 `/CS` (`$FE40-$FE4F`) |
+| `/Y1` (pin 14) | PPI 2 `/CS` (`$FE50-$FE5F`) |
+
+Connect CPU `A0` and `A1` directly to both 8255 register-select inputs. CPU
+`A2` and `A3` are intentionally not decoded, so each four-register 8255 is
+mirrored four times inside its 16-byte range. Connect GAL `/OE` to both 8255
+`/RD` inputs and GAL `/WE` to both `/WR` inputs. Connect the active-high system
+reset to both 8255 `RESET` inputs; it must be low during normal operation.
+
+Do not use `/GPIO_CS` on the 74HC138 active-high `G1` input. It is active low,
+so it belongs on either active-low enable input (`/G2A` above).
+
 The high I/O page stays at `$FE00`. Moving it low would consume the same GAL
 address inputs, disturb the linker maps, and provide no bring-up benefit. Slot
 numbers now match the Z80 machine: control `00`, UART `20`, GPIO `40`, VERA `60`.
@@ -100,5 +125,41 @@ Connect VERA D0-D7, A0-A4, `/VERA_CS`, `/OE`, and `/WE`. The SD path uses
 6. Fit VERA, verify text, then load `STAGE0.BIN` and `SYSTEM.BIN` from SD.
 7. Run `BANK.COM`; add the 8255 and ATtiny only after repeatable bring-up.
 
-Firmware currently returns no input-adapter events and exposes no LCD/LED
-devices, so the missing 8255 cannot cause unintended bus accesses.
+## 8255 bring-up
+
+Start with the external port connectors disconnected. `DEBUG.COM` can exercise
+the PPIs without depending on the LCD, LED, or input-adapter drivers, which are
+separate software layers.
+
+After reset, both 8255s should have all three ports configured as inputs. Run
+`UTIL\DEBUG REG` and scope `/Y0` and `/Y1`: only `/Y0` should pulse while the
+PPI1 line is printed, and only `/Y1` while the PPI2 line is printed.
+
+Configure PPI1 for mode 0 with only Port A as an output (`$8B` leaves Port B
+and both halves of Port C as inputs), write a recognizable pattern, and read it
+back. This is safe with the normal LCD/adapter wiring still attached:
+
+```text
+A>UTIL\DEBUG WRITE $FE43 $8B
+A>UTIL\DEBUG WRITE $FE40 $55
+A>UTIL\DEBUG DUMP $FE40 1
+```
+
+Repeat for PPI2:
+
+```text
+A>UTIL\DEBUG WRITE $FE53 $8B
+A>UTIL\DEBUG WRITE $FE50 $A5
+A>UTIL\DEBUG DUMP $FE50 1
+```
+
+The first test should show `55`; the second should show `A5`, and the
+corresponding Port A pins should carry those bit patterns. If both PPIs
+respond together, check CPU `A4` at 74HC138 `A`. If neither responds, first
+check the three enables and GAL `/GPIO_CS`. If the correct PPI selects but the
+wrong register changes, check CPU `A0/A1` at the 8255s. If writes work but reads
+do not (or vice versa), check GAL `/WE` and `/OE` respectively.
+
+PPI1 now drives the shared HD44780 LCD and ATtiny input-adapter paths. PPI2 is
+still optional and currently has no resident consumer. The two utility LEDs are
+driven by 16550 MCR outputs rather than either 8255.

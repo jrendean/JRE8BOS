@@ -175,6 +175,12 @@ current Z80 and 6502 VERA SD block drivers use assembly for 512-byte SD read/wri
 payload loops while keeping command setup, token handling, FAT behavior, and
 app-facing calls in the shared C path.
 
+For a peripheral present on multiple CPU platforms, device behavior and register
+policy belong in one shared implementation. Platform adapters are limited to
+address selection and byte/bulk bus transport (for example, 6502 MMIO versus Z80
+port I/O). They must not duplicate initialization sequences, bit-preservation
+rules, or higher-level device protocols.
+
 ## Boot Flow
 
 The current boot flow is:

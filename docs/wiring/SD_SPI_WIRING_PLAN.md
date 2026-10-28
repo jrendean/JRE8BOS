@@ -48,7 +48,7 @@ later after the input polarity/pull-ups are confirmed.
 - PC0 <- SD MISO (DO)
 - PC1 <- SD CD
 - PC2 <- SD WP
-- Keep PC4/PC5/PC6 untouched for current LCD control behavior
+- Keep PC5/PC6/PC7 untouched for current LCD control behavior
 
 ## Electrical Requirements (Both Boards)
 - SD card logic is 3.3V.

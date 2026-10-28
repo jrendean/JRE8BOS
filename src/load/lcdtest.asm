@@ -18,12 +18,12 @@ pandcout:	equ 80h		; set all ports to output mode
 pacoutbin:	equ 82h		; A output,C output,B input
 	
 ;bit set/reset commands.These bits are the control signals for the LCD
-enable: 	equ 0fh		; set portC bit #6
-disable:	equ 0eh		; reset portC bit #6
-read: 		equ 0dh		; set portC bit #5
-write :		equ 0ch		; reset portC bit #5
-command: 	equ 0ah		; reset portC bit #4
-data :		equ 0bh		; set portC bit #4
+enable: 	equ 0fh		; set portC bit #7
+disable:	equ 0eh		; reset portC bit #7
+read: 		equ 0dh		; set portC bit #6
+write :		equ 0ch		; reset portC bit #6
+command: 	equ 0ah		; reset portC bit #5
+data :		equ 0bh		; set portC bit #5
 
 
 lcd_init:

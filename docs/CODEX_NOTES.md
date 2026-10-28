@@ -20,6 +20,12 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   structures, and C-visible return/status values. Platform assembly is private
   behind that interface and must never require an app or shared caller to know
   CPU register conventions, assembly symbols, or mapper details.
+- Shared peripherals have one shared behavioral implementation. Keep register
+  policy, initialization sequences, bit preservation, and device protocols in
+  common driver/app code; platform branches should contain only the minimum bus
+  transport needed for MMIO versus port I/O, plus measured bulk-transfer fast
+  paths. This applies to the 16550, 8255, VERA, HD44780, input adapter, and later
+  shared devices.
 - Treat PCB constraints as real constraints. Do not assume GAL pins, address
   lines, or memory-mapped I/O can move freely unless the user explicitly says the
   hardware can change.

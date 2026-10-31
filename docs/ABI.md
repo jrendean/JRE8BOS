@@ -726,10 +726,12 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
 - There is no relocation format or executable header yet.
 - FAT user filenames are limited to 8.3 names. Long filename support is out of
   scope for the current filesystem layer.
-- FAT listings display the on-disk write date/time fields. New entries created
-  by current write helpers still use `1980-01-01 00:00`; the next filesystem
-  milestone will use validated RTC time and retain that value as the fallback
-  whenever the RTC is unavailable or invalid.
+- FAT listings display the on-disk write date/time fields. New file and
+  directory entries use the validated MCP7940N value for FAT creation,
+  last-access, and write fields. File replacement and append refresh write
+  date/time. If the RTC is absent, unset, stopped, invalid, or unreadable, the
+  write proceeds with `1980-01-01 00:00`; clock failure is never a filesystem
+  failure.
 - VERA SD media changes are detected manually through `media refresh`; automatic
   card-change detection is deferred unless future hardware or a backend exposes a
   reliable signal or cheap probe.

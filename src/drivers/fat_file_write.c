@@ -129,11 +129,16 @@ fat_status_t fat_update_file_entry(unsigned int entry_lba,
                                    unsigned int entry_offset,
                                    unsigned int start_cluster,
                                    unsigned long file_size) {
+    fat_timestamp_t timestamp;
+
     fat_work_status = block_device_read(entry_lba, fat_buffer);
     if (fat_work_status != BD_OK) {
         return fat_status_from_block_status(fat_work_status);
     }
 
+    fat_timestamp_get(&timestamp);
+    fat_write_u16_le(&fat_buffer[entry_offset + 22], timestamp.time);
+    fat_write_u16_le(&fat_buffer[entry_offset + 24], timestamp.date);
     fat_write_u16_le(&fat_buffer[entry_offset + 26], start_cluster);
     fat_write_u32_le(&fat_buffer[entry_offset + 28], file_size);
 

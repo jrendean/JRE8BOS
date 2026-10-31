@@ -17,21 +17,24 @@ Status as of the current filesystem/memory checkpoint:
   builds a raw sector list from its FAT chain, loads `STAGE0.BIN`, and jumps to
   it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into the resident load
   address, and jumps to it.
-- Current size report: 6502 `STAGE0.BIN` is 5065 bytes and runs at
-  `$1000-$23C8`, leaving 19511 bytes before the sector list at `$7000`. 6502
-  stage-zero scratch/high-BSS is kept low at `$2500-$29FF` so the active loader
+- Current size report: 6502 `STAGE0.BIN` is 5538 bytes and runs at
+  `$1000-$25A1`, leaving 19038 bytes before the sector list at `$7000`. 6502
+  stage-zero scratch/high-BSS is kept at `$2600-$2BFF` so the active loader
   cannot be overwritten by the resident sector load. 6502
-  resident `SYSTEM.BIN` is 28651 bytes and runs at `$8100-$F0EA`, leaving 3349
+  resident `SYSTEM.BIN` is 31919 bytes and runs at `$8100-$FDAE`, leaving 81
   bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4893 bytes and runs
   at `$E700-$FA1C`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$ECD3`, leaves 2860 raw
-  bytes before high state at `$F800`, and has 2560 bytes of sector-rounded
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EB84`, leaves 3195 raw
+  bytes before high state at `$F800`, and has 3072 bytes of sector-rounded
   load room.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
 - Battery-backed date/time is complete and hardware-validated: the MCP7940N
   runs on the buffered 8255/74LS07 I2C bus, `DATE.COM` displays and sets date and
-  24-hour time, and `UTILS/I2C.COM` owns bus/SRAM/phase/MFP diagnostics.
+  24-hour time, and `UTILS/I2C.COM` owns bus/SRAM/phase/MFP diagnostics. FAT
+  create, access, and write timestamps now use validated RTC values; missing,
+  stopped, invalid, or unreadable clocks retain the deterministic
+  `1980-01-01 00:00` fallback.
 - The first read-only memory/process-management probe is in place: the OS exposes
   memory info/region vectors and `MEM.COM` reports them.
 - Z80 data banking is complete and hardware-validated: the ATF1504AS provides a
@@ -92,6 +95,19 @@ Current flat-memory refactor direction:
 
 Near-term feature priorities:
 
+The agreed platform sequence is:
+
+1. Finish using RTC date/time for every FAT create/update timestamp, with the
+   deterministic 1980 fallback when the clock is unavailable or invalid.
+2. Audit the completed 6502/Z80 OS, app ABI, serialized structures, drivers,
+   and build assumptions for portability.
+3. Bring up and port the MC68B09P, following
+   `docs/wiring/6809_BREADBOARD_BRINGUP.md`.
+4. Bring up and port the 8088, following
+   `docs/wiring/8088_8086_BREADBOARD_BRINGUP.md`.
+5. Return to the 68000 and 8086 after the first 16-bit port has exposed the
+   remaining ABI and toolchain issues.
+
 1. Completed: shell line editing provides backspace, left/right cursor movement,
    and four session-only recall entries with up/down draft restoration. It is
    UART-safe and uses the same events for serial CSI arrows and ATtiny arrows.
@@ -118,11 +134,9 @@ Near-term feature priorities:
    make a command clearer (for example `--path`, `--length`, `--force`), may be
    supplied in any order, and must not require a resident parser or a wholesale
    rewrite of stable utility commands.
-7. Validate the existing data-banking API on the 6502 when its memory hardware
-   direction is settled. The current design may change from the GAL-family
-   approach toward 16550/8255-oriented board changes first; the common OS/API
-   contract remains the target. Executable overlays and arbitrary program
-   placement are separate loader work, not prerequisites for normal banked data.
+7. Completed: the common data-banking API is hardware-validated on both Z80 and
+   the manufactured-PCB 6502. Executable overlays and arbitrary program
+   placement remain separate loader work, not prerequisites for banked data.
 8. Hardware cleanup for ongoing tinkering: new boards and a backplane should
    reduce wiring risk before software starts depending on more signals.
 9. Completed: battery-backed RTC. The MCP7940N buffered-I2C hardware, generic
@@ -131,12 +145,15 @@ Near-term feature priorities:
    `UTILS/I2C.COM` diagnostics are implemented and hardware-validated. No
    resident periodic interrupt service is needed. Alarm, calibration, and
    power-fail timestamp presentation remain optional extensions.
-10. Active next step: use valid MCP7940N date/time for FAT create and update
-   timestamps. Centralize RTC-to-FAT date/time packing so every write path uses
-   the same validation and conversion. If the RTC is absent, unset, stopped,
-   invalid, or an I2C read fails, preserve the current deterministic fallback of
-   `1980-01-01 00:00`; filesystem operations must not fail merely because the
-   clock is unavailable.
+10. Completed: FAT creation and content-update paths use centralized validated
+   MCP7940N-to-FAT date/time packing. New entries receive creation, last-access,
+   and write fields; replace/append operations refresh write date/time. Missing,
+   unset, stopped, invalid, or unreadable RTC hardware falls back to
+   `1980-01-01 00:00` without failing the filesystem operation. Compact
+   platform-specific register readers keep this out of the nearly full resident
+   system while validation and packing remain shared C.
+11. Active next step: perform the portability audit described in the platform
+   sequence above before starting the MC68B09P implementation.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -979,6 +996,7 @@ Active next milestone:
 Todo:
 - Add support for more CPU families.
 - Initial candidates:
+  - Motorola MC68B09P
   - Intel 8088/8086
   - Motorola 68000
 
@@ -989,6 +1007,12 @@ Implementation thoughts:
   - `platform/<cpu>/sys`
   - `platform/<cpu>/app`
 - Define the portable OS contract before adding more ports. The more stable the boot-services/OS/app ABI is, the less each CPU port has to rediscover.
+- MC68B09P is the next hardware/software port after the RTC timestamp work and
+  portability audit. Start with a flat 64 KiB memory system and reset-time ROM
+  overlay, retain the `$FE00` memory-mapped I/O page, and reserve a
+  `$4000-$7FFF` optional bank window so it can implement the common data-bank
+  API. The detailed plan is in
+  `docs/wiring/6809_BREADBOARD_BRINGUP.md`.
 - 8088/8086 will likely want special attention around segmented memory:
   - decide whether apps see a flat-ish near-memory model or explicit segment:offset services
   - define call gates that can preserve compiler ABI expectations

@@ -1,4 +1,5 @@
 #include "fat_internal.h"
+#include "fat_timestamp.h"
 
 void fat_write_u16_le(unsigned char* buf, unsigned int value) {
     buf[0] = (unsigned char)value;
@@ -18,6 +19,7 @@ void fat_fill_raw_entry(unsigned char* dir_entry_ptr,
                         unsigned int start_cluster,
                         unsigned long file_size) {
     unsigned int i;
+    fat_timestamp_t timestamp;
     for (i = 0; i < 32; i++) {
         dir_entry_ptr[i] = 0;
     }
@@ -25,7 +27,12 @@ void fat_fill_raw_entry(unsigned char* dir_entry_ptr,
         dir_entry_ptr[i] = raw_name[i];
     }
     dir_entry_ptr[11] = attributes;
-    dir_entry_ptr[24] = 0x21;
+    fat_timestamp_get(&timestamp);
+    fat_write_u16_le(&dir_entry_ptr[14], timestamp.time);
+    fat_write_u16_le(&dir_entry_ptr[16], timestamp.date);
+    fat_write_u16_le(&dir_entry_ptr[18], timestamp.date);
+    fat_write_u16_le(&dir_entry_ptr[22], timestamp.time);
+    fat_write_u16_le(&dir_entry_ptr[24], timestamp.date);
     fat_write_u16_le(&dir_entry_ptr[26], start_cluster);
     fat_write_u32_le(&dir_entry_ptr[28], file_size);
 }

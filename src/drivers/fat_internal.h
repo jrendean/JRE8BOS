@@ -3,6 +3,7 @@
 
 #include "fat_read.h"
 #include "block_device.h"
+#include "fat_timestamp.h"
 
 #if defined(JRE8BOS_SYSTEM) && defined(_Z80)
 #define boot_sector ((unsigned char*)0x4000)

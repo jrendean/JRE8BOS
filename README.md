@@ -47,6 +47,8 @@ output/              generated binaries and staged SD-card trees
 - 65C02: manufactured-PCB system operational; VERA, SD, banking, input adapter,
   RTC, date/time, and filesystem commands implemented.
 - Z80: operational platform using the shared OS and peripheral model.
+- MC68B09P: next planned CPU port; breadboard and software-port plan in
+  [docs/wiring/6809_BREADBOARD_BRINGUP.md](docs/wiring/6809_BREADBOARD_BRINGUP.md).
 - 8088/8086: independent future breadboard plan in
   [docs/wiring/8088_8086_BREADBOARD_BRINGUP.md](docs/wiring/8088_8086_BREADBOARD_BRINGUP.md).
 - 68000: independent future breadboard plan in

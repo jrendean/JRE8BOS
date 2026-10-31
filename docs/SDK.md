@@ -76,7 +76,9 @@ code generation. `src/include/rtc_mcp7940n.h` layers validated date/time,
 oscillator, battery, status, and MFP operations over that bus. `DATE.COM` is the
 user RTC interface; `UTILS/I2C.COM` contains destructive-but-restored SRAM and
 electrical diagnostics. Filesystem code must not copy those diagnostics; the
-planned timestamp provider will expose validated RTC time with a 1980 fallback.
+FAT timestamp provider uses compact CPU-specific register readers, then shared
+C validation and packing. Create/update operations use the RTC when it is valid
+and fall back to `1980-01-01 00:00` without failing when it is not.
 `UTILS/VERA.COM` is deliberately an exception because it is a hardware test and
 graphics diagnostic tool.
 

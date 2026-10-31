@@ -224,6 +224,21 @@ include oscillator-pin capacitance. The 10pF/8.2pF values are therefore a
 datasheet-derived design starting point, not a substitute for final frequency measurement and
 calibration on the finished board.
 
+## Filesystem Timestamp Integration
+
+The completed FAT write path reads MCP7940N registers `00-06` through compact
+6502 and Z80 backends. Shared C validates `ST`, `OSCRUN`, `VBATEN`, BCD ranges,
+calendar limits, and either 12- or 24-hour mode before packing FAT date/time.
+New entries receive creation, last-access, and write fields; file replacement
+and append refresh the write fields. The value is cached for the duration of a
+transient command so creating a directory and its `.`/`..` entries does not
+perform three bus reads.
+
+An absent, unset, stopped, invalid, or unreadable RTC produces
+`1980-01-01 00:00`. The file operation continues normally. The register readers
+preserve the other 8255 Port B output bits and only own the buffered SCL/SDA
+drive bits.
+
 ## Alternatives Considered
 
 ### MCP7940M

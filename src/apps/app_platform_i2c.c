@@ -86,8 +86,9 @@ static void i2c_bus_delay(void* context) {
 }
 
 void app_platform_i2c_init(i2c_bus_t* bus) {
+    port_b_shadow = ppi_read(PPI_PORT_B);
     ppi_write(PPI_CONTROL, PPI_SHARED_MODE);
-    port_b_shadow = (unsigned char)(I2C_SCL_DRIVE | I2C_SDA_DRIVE);
+    port_b_shadow |= (unsigned char)(I2C_SCL_DRIVE | I2C_SDA_DRIVE);
     i2c_commit();
 
     bus->context = 0;

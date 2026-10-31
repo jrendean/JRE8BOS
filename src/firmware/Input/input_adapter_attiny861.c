@@ -39,6 +39,7 @@
 #define SNES_POLL_DIVIDER 120
 #define PS2_FRAME_TIMEOUT 4000
 #define PS2_WAIT_LIMIT 30000U
+#define HOST_TRANSACTION_TIMEOUT 4000U
 
 #define PS2_PORT_KEYBOARD 0
 #define PS2_PORT_MOUSE    1
@@ -60,6 +61,7 @@ static unsigned char host_bit_index;
 static unsigned char host_active;
 static unsigned char host_latch_last;
 static unsigned char host_clock_last;
+static unsigned int host_idle_ticks;
 
 static unsigned int snes_last_state[SNES_PORTS];
 static unsigned char ps2_break_pending;
@@ -386,6 +388,13 @@ static void hardware_init(void) {
     DDRB |= (unsigned char)((1 << HOST_DATA_BIT) | (1 << HOST_READY_BIT));
     PORTB |= (unsigned char)((1 << HOST_LATCH_BIT) | (1 << HOST_CLOCK_BIT));
     PORTB &= (unsigned char)~((1 << HOST_DATA_BIT) | (1 << HOST_READY_BIT));
+    host_active = 0;
+    host_bit_index = 0;
+    host_idle_ticks = 0;
+    host_latch_last =
+        (unsigned char)((PINB & (1 << HOST_LATCH_BIT)) != 0);
+    host_clock_last =
+        (unsigned char)((PINB & (1 << HOST_CLOCK_BIT)) != 0);
     ps2_clock_release(PS2_PORT_KEYBOARD);
     ps2_data_release(PS2_PORT_KEYBOARD);
     ps2_clock_release(PS2_PORT_MOUSE);
@@ -623,17 +632,31 @@ static void host_service(void) {
         (void)queue_pop(&host_message);
         host_bit_index = 0;
         host_active = 1;
+        host_idle_ticks = 0;
         host_set_data(host_message_bit(host_bit_index));
         host_update_ready();
     }
 
-    if (host_active && !host_clock_last && clock_now) {
-        host_bit_index++;
-        if (host_bit_index < 32) {
-            host_set_data(host_message_bit(host_bit_index));
-        } else {
+    if (host_active) {
+        if (host_latch_last && !latch_now) {
             host_active = 0;
             host_set_data(0);
+        } else if (!host_clock_last && clock_now) {
+            host_idle_ticks = 0;
+            host_bit_index++;
+            if (host_bit_index < 32) {
+                host_set_data(host_message_bit(host_bit_index));
+            } else {
+                host_active = 0;
+                host_set_data(0);
+            }
+        } else {
+            host_idle_ticks++;
+            if (host_idle_ticks >= HOST_TRANSACTION_TIMEOUT) {
+                host_active = 0;
+                host_idle_ticks = 0;
+                host_set_data(0);
+            }
         }
     }
 

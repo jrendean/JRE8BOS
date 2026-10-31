@@ -116,12 +116,15 @@ i2c_start:
         bcc     start_failed
         lda     PPI_PC
         and     #SDA_IN
-        beq     start_failed
+        beq     start_busy
         jsr     sda_low
         jsr     delay
         jsr     scl_low
         sec
 start_failed:
+        rts
+start_busy:
+        clc
         rts
 
 i2c_stop:

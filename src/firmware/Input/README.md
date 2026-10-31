@@ -66,7 +66,10 @@ The firmware samples keyboard PS/2 clock on PB4/PCINT12 and mouse PS/2 clock on
 PA6/PCINT6. It initializes both devices, decodes set-2 keyboard scan codes, and
 decodes standard 3-byte PS/2 mouse packets. It clears `CLKPR` at startup so a
 factory CKDIV8 part runs at the full internal oscillator rate. SNES controller
-state changes are reported for all four PA2..PA5 data inputs.
+state changes are reported for all four PA2..PA5 data inputs. Host latch and
+clock history is sampled from the physical pins during startup, and incomplete
+host reads are abandoned on latch release or timeout so they cannot suppress
+SNES polling.
 
 US PS/2 set-2 keyboard translation lives in `ps2_keymap_us.c`. The adapter keeps
 only one layout, but the keymap is separate from the timing/protocol code and

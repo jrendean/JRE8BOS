@@ -269,6 +269,12 @@ can be added if the cable run or controller behavior looks noisy.
 
 Firmware lives under `src/firmware/Input/`.
 
+The current firmware samples the actual host latch/clock levels during startup,
+and incomplete host reads abort on latch release or timeout. This is intended to
+prevent an initially high host latch from disabling SNES polling until the first
+keyboard event; hardware revalidation is still required after flashing the new
+image.
+
 Windows AVR setup notes are in `docs/AVR_TOOLCHAIN_WINDOWS.md`.
 
 Build output is planned under `output/attiny/`:

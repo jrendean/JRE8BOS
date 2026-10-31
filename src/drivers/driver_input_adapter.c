@@ -9,6 +9,7 @@
 #define INPUT_ADAPTER_CLOCK 0x20
 #define INPUT_ADAPTER_DATA  0x01
 #define INPUT_ADAPTER_READY 0x02
+#define I2C_RELEASE_LINES   0x03
 #define INPUT_ADAPTER_DELAY_READS 32
 
 #if defined(_6502)
@@ -89,6 +90,7 @@ void input_adapter_init(void) {
     input_adapter_port_b_shadow = ppi_read(PPI8255_PORT_B);
     input_adapter_port_b_shadow &=
         (unsigned char)~(INPUT_ADAPTER_LATCH | INPUT_ADAPTER_CLOCK);
+    input_adapter_port_b_shadow |= I2C_RELEASE_LINES;
     input_adapter_commit();
 }
 

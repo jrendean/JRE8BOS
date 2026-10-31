@@ -14,7 +14,7 @@ VERA ok
 Loading STAGE0.BIN to $1000...
 Loading SYSTEM.BIN to $8100... Loaded <decimal> bytes
 JRE8BOS
-A>
+A:\>
 ```
 
 Z80:
@@ -25,7 +25,7 @@ VERA ok
 Loading STAGE0.BIN to $E700...
 Loading SYSTEM.BIN to $8400... Loaded <decimal> bytes
 JRE8BOS
-A>
+A:\>
 ```
 
 ## Minimum Command Check
@@ -71,3 +71,21 @@ The validation step checks static memory-map hazards such as stage/system
 overlap, ROM stack margin, app load origins, app size limits, high-BSS bounds,
 and OS command/cache pages. It does not emulate SD-card timing or hardware signal
 quality, so hardware smoke testing is still required.
+
+## Optional RTC Check
+
+With the MCP7940N and buffered I2C wiring installed, run:
+
+```text
+date /t
+date 10-30-2026
+date /time 12:34:56
+date /t
+i2c
+```
+
+On a fresh RTC, bare `date` displays that the date is not set and prompts for
+`mm-dd-yyyy`. Bare `date` displays both date and time; `date /time` displays and
+prompts for a 24-hour time. `I2C.COM` contains the bus scan and RTC SRAM/phase
+diagnostics. See `docs/wiring/RTC_PLAN.md` for the pre-power voltage checks and
+battery-retention test.

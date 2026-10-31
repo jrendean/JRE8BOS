@@ -132,7 +132,7 @@ the PPIs without depending on the LCD, LED, or input-adapter drivers, which are
 separate software layers.
 
 After reset, both 8255s should have all three ports configured as inputs. Run
-`UTIL\DEBUG REG` and scope `/Y0` and `/Y1`: only `/Y0` should pulse while the
+`UTILS\DEBUG REG` and scope `/Y0` and `/Y1`: only `/Y0` should pulse while the
 PPI1 line is printed, and only `/Y1` while the PPI2 line is printed.
 
 Configure PPI1 for mode 0 with only Port A as an output (`$8B` leaves Port B
@@ -140,17 +140,17 @@ and both halves of Port C as inputs), write a recognizable pattern, and read it
 back. This is safe with the normal LCD/adapter wiring still attached:
 
 ```text
-A>UTIL\DEBUG WRITE $FE43 $8B
-A>UTIL\DEBUG WRITE $FE40 $55
-A>UTIL\DEBUG DUMP $FE40 1
+A:\>UTILS\DEBUG WRITE $FE43 $8B
+A:\>UTILS\DEBUG WRITE $FE40 $55
+A:\>UTILS\DEBUG DUMP $FE40 1
 ```
 
 Repeat for PPI2:
 
 ```text
-A>UTIL\DEBUG WRITE $FE53 $8B
-A>UTIL\DEBUG WRITE $FE50 $A5
-A>UTIL\DEBUG DUMP $FE50 1
+A:\>UTILS\DEBUG WRITE $FE53 $8B
+A:\>UTILS\DEBUG WRITE $FE50 $A5
+A:\>UTILS\DEBUG DUMP $FE50 1
 ```
 
 The first test should show `55`; the second should show `A5`, and the

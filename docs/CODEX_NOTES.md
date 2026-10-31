@@ -46,12 +46,12 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   dedicated demo apps unless several apps or the console path need the same
   helper resident.
 - Normal apps must use the OS console calls and remain unaware of the UART,
-  VERA, and ATtiny input devices. `UTIL\VERA` is the intentional diagnostic
+  VERA, and ATtiny input devices. `UTILS\VERA` is the intentional diagnostic
   exception for direct graphics hardware control.
 - The shell editor uses a static VERA underline in private sprite slot 1, with
   image data at `0x1C020`. It overlays the character under the edit point; do
   not expose or reuse that cursor state as an app API.
-- `UTIL\VERA cursor` is the hardware test surface for future cursor work:
+- `UTILS\VERA cursor` is the hardware test surface for future cursor work:
   `line` and `box` use a dedicated sprite, while `attr` changes only a text
   cell's color and `read` reports its character/color bytes.
 - Treat generic `VERA.COM load` as a diagnostic/convenience path. The supported
@@ -98,6 +98,26 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   All FAT mutation operations, including `TOUCH.COM` creation and `ECHO.COM`
   replacement/append, remain linked into their relevant `.COM` apps so
   `SYSTEM.BIN` carries no FAT/SD write path.
+- The MCP7940N RTC/date-time milestone is complete. The next FAT change should
+  centralize RTC validation and FAT date/time packing for all mutation apps.
+  RTC absence or failure must never make an otherwise valid file operation fail;
+  retain `1980-01-01 00:00` as the deterministic fallback.
+
+## RTC And I2C
+
+- The hardware-validated bus uses PB0/PB1 through a 74LS07 for SCL/SDA drive-low
+  and PC3/PC2 for bus-level sense. Both bus lines use 4.7k pull-ups to +5V.
+- The installed 6pF 32.768kHz crystal uses 10pF from X1 to ground and 8.2pF from
+  X2 to ground as the documented starting values. The tested 10pF/10pF pair also
+  starts, but final frequency accuracy depends on pin and board stray capacitance.
+- Keep generic bus operations in `src/drivers/i2c.c`, MCP7940N policy in
+  `src/drivers/rtc_mcp7940n.c`, user date/time behavior in `DATE.COM`, and raw
+  line/scan/SRAM/phase/MFP diagnostics in `UTILS/I2C.COM`.
+- Preserve the validated I2C read timing: allow target data setup while SCL is
+  low and assemble received bits directly into caller storage. The original
+  shorter timing and cc65 local accumulator produced false zero-byte reads.
+- Setting date or time must stop the oscillator when required, write BCD fields,
+  write and verify `ST`, wait for `OSCRUN`, and preserve the other calendar half.
 - The resident ATtiny host reader currently uses portable C to clock four
   8-bit message fields. Retain that C API and measured baseline; consider a
   private Z80/6502 assembly backend only when reclaiming resident space or
@@ -163,7 +183,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## User-Facing Conventions
 
-- Shell prompt is `A>`.
+- Shell prompt includes the current directory, for example `A:\>` at the root
+  and `A:\UTILS>` in the utilities directory.
+- Bare application names search the current directory, then `OS/`, then
+  `UTILS/`. Explicit paths bypass this fixed search list.
 - Hex output should use `$` prefixes; decimal should be used where users expect
   human counts and sizes.
 - `DIR.COM` is the primary directory listing app. `LS` aliases to `DIR.COM`.
@@ -175,11 +198,11 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 - Keep source files under `src/apps/`; their source placement does not need to
   mirror the SD-card tree.
-- Generated SD roots contain normal shell commands. Stable diagnostics and
-  hardware utilities are placed under `UTIL/`: `HELLO`, `LED`, `LCD`, `VERA`,
+- Generated SD roots keep normal shell commands under `OS/`. Stable diagnostics
+  and hardware utilities are placed under `UTILS/`: `HELLO`, `LED`, `LCD`, `VERA`,
   `DEBUG`, `SD`, `BANK`, `HEXDUMP`, `MEM`, `BENCH`, and `INPUT`.
-- There is no search path. Invoke a utility explicitly, for example
-  `UTIL\BANK` or `UTIL\INPUT api 20`. Root commands retain their short form.
+- The fixed shell search path makes both OS commands and utilities available by
+  bare name; explicit forms such as `OS\DIR` and `UTILS\INPUT api 20` also work.
 
 ## Documentation
 

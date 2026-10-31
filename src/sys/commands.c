@@ -60,6 +60,7 @@ static const command_alias_t command_alias_table[] = {
 #endif
 
 static fat_dirent_t media_file_entry;
+static char transient_path[OS_PATH_MAX];
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(pop)
@@ -252,7 +253,17 @@ static unsigned char try_transient_command(const char* command_line, const char*
         return 1;
     }
 
-    status = fat_find_path(filename, &media_file_entry);
+    status = os_find_path(filename, &media_file_entry);
+    if (status == FAT_ERR_NOTFOUND && cacheable) {
+        sys_strcopy(transient_path, "OS/", sizeof(transient_path));
+        sys_strcopy(transient_path + 3, filename, sizeof(transient_path) - 3);
+        status = fat_find_path(transient_path, &media_file_entry);
+    }
+    if (status == FAT_ERR_NOTFOUND && cacheable) {
+        sys_strcopy(transient_path, "UTILS/", sizeof(transient_path));
+        sys_strcopy(transient_path + 6, filename, sizeof(transient_path) - 6);
+        status = fat_find_path(transient_path, &media_file_entry);
+    }
     if (status == FAT_ERR_NOTFOUND) {
         return 0;
     }
@@ -390,7 +401,8 @@ static void command_cd(int argc, char* argv[]) {
         return;
     }
 
-    shell_print_cwd();
+    /* Bare cache keys do not include the current directory or PATH location. */
+    transient_cache->valid = 0;
 }
 
 void commands_execute(const char* cmd) {

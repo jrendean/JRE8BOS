@@ -14,7 +14,12 @@ void transient_main(void) {
     app_puts("cd [dir]\n");
     app_puts("media refresh\n");
     app_puts("status\n");
-    app_puts("utilities: util\\bank util\\input\n");
+    app_puts("date [/t|mm-dd-yyyy]\n");
+    app_puts("date /time [hh:mm[:ss]]\n");
+    app_puts("date /sqw [hz|off]\n");
+    app_puts("date /status\n");
+    app_puts("i2c [/mfp high|low]\n");
+    app_puts("path: current; os; utils\n");
     app_puts("aliases: ls=dir cat=type\n");
     app_exit_success();
 }

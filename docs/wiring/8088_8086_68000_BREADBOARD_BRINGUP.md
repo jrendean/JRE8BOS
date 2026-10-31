@@ -70,7 +70,7 @@ The intended logical allocation is:
 | LCD and GPIO | 8255 | 4 byte registers |
 | Video and SD | VERA | 32 byte registers, offsets `00-1F` |
 | Input adapter | ATtiny861A through 8255 | four host signals |
-| Optional RTC | DS1306 through 8255 | four SPI signals |
+| Optional RTC | MCP7940N through 8255 and 74LS07 | four I2C drive/sense signals |
 
 The active VERA software uses register offsets through `0x1F`, including its
 SD data and control registers at `0x1E` and `0x1F`. Connect five register-address
@@ -80,7 +80,7 @@ current driver selects those display registers through VERA's control register.
 ### 8255 allocation
 
 The following allocation preserves the hardware-tested ATtiny connection and
-leaves a clean optional DS1306 path:
+adds the buffered MCP7940N I2C path:
 
 ```text
 8255 PB4 -> ATtiny HOST_LATCH
@@ -88,10 +88,11 @@ leaves a clean optional DS1306 path:
 8255 PC0 <- ATtiny HOST_DATA
 8255 PC1 <- ATtiny HOST_READY
 
-8255 PB0 -> optional DS1306 SCLK
-8255 PB1 -> optional DS1306 MOSI
-8255 PB2 -> optional DS1306 CE
-8255 PC2 <- optional DS1306 MISO
+8255 PB0 -> 74LS07 -> optional MCP7940N SCL
+8255 PB1 -> 74LS07 -> optional MCP7940N SDA
+8255 PB2 -> spare
+8255 PC2 <- optional MCP7940N SDA sense
+8255 PC3 <- optional MCP7940N SCL sense
 
 8255 PA0-PA3 and PC5-PC7 -> existing HD44780 LCD interface
 ```

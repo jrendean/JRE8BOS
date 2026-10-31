@@ -29,6 +29,9 @@ Status as of the current filesystem/memory checkpoint:
   load room.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
+- Battery-backed date/time is complete and hardware-validated: the MCP7940N
+  runs on the buffered 8255/74LS07 I2C bus, `DATE.COM` displays and sets date and
+  24-hour time, and `UTILS/I2C.COM` owns bus/SRAM/phase/MFP diagnostics.
 - The first read-only memory/process-management probe is in place: the OS exposes
   memory info/region vectors and `MEM.COM` reports them.
 - Z80 data banking is complete and hardware-validated: the ATF1504AS provides a
@@ -67,13 +70,13 @@ Status as of the current filesystem/memory checkpoint:
   supports one PS/2 keyboard, one PS/2 mouse, four SNES controller ports, and a
   CPU-paced latch/clock/data/ready host interface. Z80 hardware validation has
   covered adapter status, translated keyboard characters, controller events, and
-  mouse messages through `UTIL\INPUT`. `SYSTEM.BIN` has resident input integration:
+  mouse messages through `UTILS\INPUT`. `SYSTEM.BIN` has resident input integration:
   `console_getline()` polls both UART and adapter keyboard-character/navigation
   messages, while the public nonblocking `input_poll` ABI exposes raw adapter
   events to apps,
   draining adapter characters into a small resident queue so raw down/up events
   do not make normal typing overflow the adapter queue.
-  `SNES.COM` has been retired; `UTIL\INPUT` now includes the adapter SNES
+  `SNES.COM` has been retired; `UTILS\INPUT` now includes the adapter SNES
   controller diagnostic path.
 
 Current flat-memory refactor direction:
@@ -122,11 +125,18 @@ Near-term feature priorities:
    placement are separate loader work, not prerequisites for normal banked data.
 8. Hardware cleanup for ongoing tinkering: new boards and a backplane should
    reduce wiring risk before software starts depending on more signals.
-9. Add a battery-backed RTC as a board-level serial peripheral. The documented
-   first choice is the existing DS1306 in SPI mode; a DS3231 remains the better
-   new-part choice when crystal/temperature accuracy is worth the added cost.
-   Initial OS work is on-demand `DATE`/`TIME` and valid FAT timestamps, not a
-   resident periodic interrupt service.
+9. Completed: battery-backed RTC. The MCP7940N buffered-I2C hardware, generic
+   bit-banged I2C layer, MCP7940N driver, oscillator/battery status handling,
+   independent date/time setting, MFP square-wave control, `DATE.COM`, and
+   `UTILS/I2C.COM` diagnostics are implemented and hardware-validated. No
+   resident periodic interrupt service is needed. Alarm, calibration, and
+   power-fail timestamp presentation remain optional extensions.
+10. Active next step: use valid MCP7940N date/time for FAT create and update
+   timestamps. Centralize RTC-to-FAT date/time packing so every write path uses
+   the same validation and conversion. If the RTC is absent, unset, stopped,
+   invalid, or an I2C read fails, preserve the current deterministic fallback of
+   `1980-01-01 00:00`; filesystem operations must not fail merely because the
+   clock is unavailable.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -143,10 +153,10 @@ Paused filesystem work to resume after memory/layout stabilization:
   command. The current VERA SD backend does not provide reliable card-change
   detection, so automatic media-change handling is deferred unless future
   hardware or a backend exposes a clear signal. Directory listings print FAT
-  write timestamps; new entries currently use fixed placeholder timestamps until
-  the system has a clock.
-- Still deferred: long filenames, automatic media-change detection, a real-time
-  clock for timestamps, random in-place file modification, and generic partial
+  write timestamps; new entries still use fixed placeholders pending the active
+  RTC-to-FAT timestamp integration.
+- Still deferred: long filenames, automatic media-change detection, random
+  in-place file modification, and generic partial
   overwrite/truncate APIs. `EDIT.COM` can initially save by rewriting its whole
   file through app-local write support, so none of those are blockers for the
   first editor.
@@ -379,7 +389,7 @@ direct file loading, object reads, and hardware diagnostics are resident OS
 services. It is deliberately for data, not code execution. The remaining 6502
 task is hardware validation of that same API.
 
-`UTIL/VERA.COM` now validates the first resource-facing use of that layer:
+`UTILS/VERA.COM` now validates the first resource-facing use of that layer:
 `BANK LOAD <file>` streams disk data into an allocated catalog object, then
 `VERA RESOURCE UPLOAD <id> <vram-address>` copies that object to VRAM through
 the bounded object-read ABI. This is the intended pattern for graphics, sprite,
@@ -635,7 +645,7 @@ Implementation thoughts:
   one input event path, while `console_putc` mirrors to UART and VERA text.
 - Do not add console selection/status vectors while mirrored I/O is the intended
   product behavior; this preserves resident space and keeps apps device-agnostic.
-- `UTIL\VERA` may use direct VERA calls for graphics diagnostics only; it is not
+- `UTILS\VERA` may use direct VERA calls for graphics diagnostics only; it is not
   a normal console-output route.
 - Keep command recall modest, such as 8 or 16 entries, and measure resident size
   before increasing history depth.
@@ -720,8 +730,8 @@ Implementation thoughts:
 - The direct polling implementation existed as `SNES.COM`, using a shared C
   driver with platform callbacks for latch, clock, and data. It was useful for
   wiring bring-up but has been retired from normal builds.
-- Current controller diagnostics are through `UTIL\INPUT` and the ATtiny input
-  adapter. `util\input snes [count]` prints SNES state-change messages with button
+- Current controller diagnostics are through `UTILS\INPUT` and the ATtiny input
+  adapter. `utils\input snes [count]` prints SNES state-change messages with button
   names for either controller port.
 
 Questions to settle:
@@ -808,8 +818,8 @@ Current state:
   capacity reporting, boot-sector generation, FAT/root/data-region
   initialization, and media refresh/identity handling.
 - FAT timestamps are displayed by `DIR.COM`. New entries currently use the fixed
-  placeholder timestamp `1980-01-01 00:00` until a clock or other authoritative
-  time source exists.
+  placeholder timestamp `1980-01-01 00:00`; replacing it with validated RTC time
+  plus the same fallback is the active next filesystem task.
 - Duplicate create/rename targets now use a distinct `exists` status instead of
   the generic `format` status.
 - Removing a non-empty directory reports `notempty`.
@@ -881,7 +891,9 @@ Possible next milestones:
    - Add reusable media-initialization primitives only when a safe non-boot
      target exists: trusted block capacity reporting, FAT boot-sector creation,
      FAT/root/data-region initialization, and media identity checks.
-   - Defer date/time and FAT timestamp support until the system has a clock.
+   - The RTC/date-time milestone is complete. Next, add a shared RTC-to-FAT
+     timestamp provider with the existing 1980 fallback, then route every create,
+     replace, append, copy, move, touch, and directory mutation path through it.
    - Design a native file-handle API after deeper path traversal and the current
      app-local write commands settle. Handles may shrink large write apps by
      moving common open/read/write/close state into the resident OS, but they
@@ -889,13 +901,17 @@ Possible next milestones:
      resident.
 Active next milestone:
 
-4. Console usability:
-   - Add shell backspace/delete handling, left/right cursor movement, and
-     command recall.
-   - Keep the first pass independent of keyboard hardware so it can be tested
-     immediately over UART.
-   - Fold keyboard input into the same console path after a uniform transport is
-     selected and proven.
+4. RTC-backed FAT write timestamps:
+   - Add one shared provider that reads and validates MCP7940N date/time and
+     packs the FAT date/time fields, including FAT's two-second resolution.
+   - Keep `1980-01-01 00:00` as the nonfatal fallback for absent, unset, stopped,
+     invalid, or unreadable RTC state.
+   - Route all entry-creation and modification paths through the provider rather
+     than duplicating RTC access in each command.
+   - Verify create, replace, append, touch, copy, move, directory creation, label,
+     and any metadata-update paths that intentionally change write timestamps.
+   - Confirm with `DIR.COM` and test across a main-power cycle with VBAT retaining
+     the clock.
 
 5. Memory and process management:
    - Keep the validated stage-zero contract common across 6502 and Z80.
@@ -921,7 +937,7 @@ Active next milestone:
      PS/2 polling path is documented as a negative result, not the normal path
      forward.
    - Completed Z80 validation: the ATtiny861A adapter carries one PS/2 keyboard,
-     one PS/2 mouse, and four SNES ports through `UTIL\INPUT`.
+     one PS/2 mouse, and four SNES ports through `UTILS\INPUT`.
    - First resident integration exists: the host read path is linked into
    `SYSTEM.BIN`, and translated keyboard character messages feed
      `console_getline()` alongside UART input through a small resident queue.
@@ -930,7 +946,8 @@ Active next milestone:
    - Decide whether to support ANSI/VT escape handling or a smaller native terminal
      control API.
 7. Shell behavior:
-   - Add command search path once current directories and drives exist.
+   - Completed first pass: bare commands search the current directory, then the
+     fixed `OS/` and `UTILS/` paths. Explicit paths bypass the search list.
    - Skip batch/submission files for now. They are useful eventually, but below
      shell editing, keyboard input, controller testing, and memory banking.
    - Add shell-level redirection after write APIs and handle-style file services
@@ -941,10 +958,10 @@ Active next milestone:
 8. Game/controller input:
    - Completed first pass: direct `SNES.COM` polling test app validated basic
      wiring and has now been retired from normal builds.
-   - Current adapter diagnostic: `UTIL\INPUT` reads 32-bit messages from the
+   - Current adapter diagnostic: `UTILS\INPUT` reads 32-bit messages from the
      ATtiny host protocol. Z80 hardware has validated keyboard status/raw/char,
      mouse, and controller message paths.
-   - Current software path: `util\input snes [count]` prints adapter controller
+   - Current software path: `utils\input snes [count]` prints adapter controller
      state-change messages with button names.
    - Controller state is available through `input_poll`; keep mappings and
      higher-level game policy app-local.

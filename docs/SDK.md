@@ -14,8 +14,8 @@ make 6502
 ```
 
 The resulting SD-card trees are `output/sd/z80/` and `output/sd/6502/`.
-Root commands are copied to the root of that tree; diagnostic and validation
-apps are copied under `UTIL/`; games are copied under `GAMES/`. Build products, maps, listings, and temporary
+Shell commands are copied under `OS/`; diagnostic and validation apps are copied
+under `UTILS/`; games are copied under `GAMES/`. Build products, maps, listings, and temporary
 cc65 object files are created under `output/`, never at the repository root.
 `make clean_6502` also removes any stale source-tree `.o` files left by a manual
 direct compiler invocation.
@@ -66,7 +66,18 @@ direct platform registers or resident symbols:
 
 Normal apps must treat input and console output as device-agnostic. The OS merges
 serial and ATtiny input and mirrors normal console output to serial and VERA.
-`UTIL/VERA.COM` is deliberately an exception because it is a hardware test and
+
+The reusable app-linked I2C master is declared in `src/include/i2c.h`. Platform
+adapters provide drive-low, release, sense, and delay callbacks, keeping the bus
+implementation independent of the 8255 and of any particular I2C peripheral.
+The validated receiver provides extra target-data setup time during SCL low and
+assembles received bits directly into caller storage for reliable cc65 callback
+code generation. `src/include/rtc_mcp7940n.h` layers validated date/time,
+oscillator, battery, status, and MFP operations over that bus. `DATE.COM` is the
+user RTC interface; `UTILS/I2C.COM` contains destructive-but-restored SRAM and
+electrical diagnostics. Filesystem code must not copy those diagnostics; the
+planned timestamp provider will expose validated RTC time with a 1980 fallback.
+`UTILS/VERA.COM` is deliberately an exception because it is a hardware test and
 graphics diagnostic tool.
 
 ## Input And SNES
@@ -116,7 +127,7 @@ VERA RESOURCE UPLOAD <object-id> $10000
 VERA BITMAP SHOW $10000
 ```
 
-`UTIL/VERA` proves disk-to-bank-to-VRAM transfers. A real game should perform
+`UTILS/VERA` proves disk-to-bank-to-VRAM transfers. A real game should perform
 the equivalent lifecycle through the app APIs, retain the returned object id for
 as long as the asset is needed, and release it before loading another asset.
 
@@ -135,7 +146,7 @@ VERA helpers after its own platform abstraction is established. The reusable
 app-local layer is `app_vera_gfx.h`: it uploads catalog objects to VRAM, sets
 the tested 320x240 4bpp bitmap mode, and configures 8x8 4bpp sprites. Its direct
 register backend is isolated in `app_platform_vera.c` for Z80 port I/O and 6502
-MMIO. The diagnostic commands in `UTIL/VERA` remain the broad hardware test
+MMIO. The diagnostic commands in `UTILS/VERA` remain the broad hardware test
 surface for sprites, palettes, tiles, bitmap setup, and VRAM transfer behavior.
 
 The validated bitmap test convention is 320x240 4bpp raw data: 38,400 bytes at

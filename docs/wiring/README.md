@@ -8,7 +8,7 @@ This folder collects hardware wiring plans for JRE8BOS peripherals.
 - [SD_SPI_WIRING_PLAN.md](SD_SPI_WIRING_PLAN.md): SD card over SPI wiring.
 - [KEYBOARD_INTERFACE_PLAN.md](KEYBOARD_INTERFACE_PLAN.md): implemented ATtiny861A input-adapter direction and retired direct-polling notes.
 - [SNES_CONTROLLER_WIRING_PLAN.md](SNES_CONTROLLER_WIRING_PLAN.md): ATtiny adapter controller wiring and retired direct-polling notes.
-- [RTC_PLAN.md](RTC_PLAN.md): DS1306 RTC recommendation, wiring, and future cross-platform interface.
+- [RTC_PLAN.md](RTC_PLAN.md): MCP7940N RTC, buffered I2C wiring, and cross-platform interface.
 - [CURRENT_GAL_DECODE.md](CURRENT_GAL_DECODE.md): active JRE6502/JREZ80 GAL decode summary.
 - [MEMORY_BANKING_GAL_PLAN.md](MEMORY_BANKING_GAL_PLAN.md): ATF1504AS bank-window design history and integration details.
 - [ATF1504AS_PROGRAMMING.md](ATF1504AS_PROGRAMMING.md): WinCUPL, ATMISP, FT232H, and OpenOCD programming notes.

@@ -13,13 +13,13 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Z80 stage zero: `output/z80/stage0.bin`, copied to SD as `STAGE0.BIN`
   - Z80 resident system: `output/z80/system.bin`, copied to SD as `SYSTEM.BIN`
 - Transient apps:
-  - Root shell commands: `HELP.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`,
-    `PWD.COM`, `DIR.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
+  - Shell commands under `OS/`: `HELP.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`,
+    `PWD.COM`, `DIR.COM`, `DATE.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
     `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, and `ATTRIB.COM`
-  - Stable diagnostics and utilities: `UTIL/HELLO.COM`, `UTIL/LED.COM`,
-    `UTIL/LCD.COM`, `UTIL/VERA.COM`, `UTIL/DEBUG.COM`, `UTIL/SD.COM`,
-    `UTIL/BANK.COM`, `UTIL/HEXDUMP.COM`, `UTIL/MEM.COM`, `UTIL/BENCH.COM`,
-    and `UTIL/INPUT.COM`
+  - Stable diagnostics and utilities: `UTILS/HELLO.COM`, `UTILS/LED.COM`,
+    `UTILS/LCD.COM`, `UTILS/VERA.COM`, `UTILS/DEBUG.COM`, `UTILS/SD.COM`,
+    `UTILS/BANK.COM`, `UTILS/HEXDUMP.COM`, `UTILS/MEM.COM`, `UTILS/BENCH.COM`,
+    and `UTILS/INPUT.COM`
   - Sample games: `GAMES/GAME.COM`, with generated `GAMES/GAME.PAL` and
     `GAMES/GAME.SPR` assets
 
@@ -260,7 +260,7 @@ An app that needs banked data should use this lifecycle:
 4. Release the object with `mem_bank_object_release` when it is no longer
    needed. Object-owned banks cannot be freed individually.
 
-`UTIL/VERA.COM` is the first resource-oriented consumer beyond `TYPE @<id>`.
+`UTILS/VERA.COM` is the first resource-oriented consumer beyond `TYPE @<id>`.
 After `BANK LOAD <file>` reports an object id, `VERA RESOURCE INFO <id>` inspects
 it and `VERA RESOURCE UPLOAD <id> <vram-address>` streams its bytes to VERA VRAM
 through bounded object reads. `VERA RESOURCE RELEASE <id>` releases the catalog
@@ -442,7 +442,7 @@ The shell builds a transient filename by uppercasing commands of up to 8 charact
 
 System command names, transient command lookup, and FAT filename lookup are
 case-insensitive. Utility command keywords are also case-insensitive, so forms
-such as `UTIL\DEBUG REG`, `util\debug reg`, and mixed case are equivalent.
+such as `UTILS\DEBUG REG`, `utils\debug reg`, and mixed case are equivalent.
 The shell accepts an optional `A:` drive prefix for the current
 single-drive root, such as `DIR A:`, `TYPE A:README.TXT`, `LOAD A:TEST.BIN`, or
 `A:DEBUG dump 6000`. Other drive letters are rejected by built-in file commands and
@@ -585,12 +585,14 @@ The resident system currently provides these built-in commands:
 
 External `.COM` commands currently built by the makefile:
 
-- Root commands: `HELP.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`,
-  `DIR.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`,
+- `OS/`: `HELP.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`, `PWD.COM`,
+  `DIR.COM`, `DATE.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`, `MKDIR.COM`,
   `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, and `ATTRIB.COM`.
-- `UTIL/`: `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`,
+- `UTILS/`: `HELLO.COM`, `LED.COM`, `LCD.COM`, `VERA.COM`, `DEBUG.COM`,
   `SD.COM`, `BANK.COM`, `HEXDUMP.COM`, `MEM.COM`, `BENCH.COM`, and
   `INPUT.COM`.
+- Bare command names search the current directory, then `OS/`, then `UTILS/`.
+  Commands containing a path separator use only the explicit path.
 - `GAMES/`: `GAME.COM`, an app-local reference for the SD-to-banked-RAM-to-VERA
   asset lifecycle and SNES/keyboard input.
 
@@ -603,6 +605,13 @@ The current file-oriented apps are:
 - `LABEL.COM [/v|name]` prints the current `A:` volume label, writes a new label
   when a name is supplied, or prints verbose label/media details with `/v`.
 - `PWD.COM` prints the current directory.
+- `DATE.COM [/T|MM-DD-[YY]YY]` displays or sets the MCP7940N calendar and time
+  through the shared bit-banged I2C layer. Bare `DATE` follows the DOS
+  display-and-prompt interaction and also displays time; `/T` displays date/time
+  without prompting. `/TIME [HH:MM[:SS]]` displays/prompts or sets 24-hour time.
+  `/SQW [1|4096|8192|32768|OFF]` controls MFP and `/STATUS` reports RTC flags.
+- `UTILS/I2C.COM` owns line-state, address scan, MCP7940N SRAM read/write,
+  receive-phase, and raw MFP diagnostics; these are intentionally outside DATE.
 - `DIR.COM [/ad] [A:][DIR|PATTERN]` lists root/current or one 8.3 subdirectory,
   one entry per line, with timestamp, `<DIR>` or right-aligned size, and name.
   `DIR.COM` supports `*` and `?` wildcards, including forms such as `*.COM` and
@@ -718,8 +727,9 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
 - FAT user filenames are limited to 8.3 names. Long filename support is out of
   scope for the current filesystem layer.
 - FAT listings display the on-disk write date/time fields. New entries created
-  by current write helpers use a fixed placeholder date/time of `1980-01-01
-  00:00` until the system has a real clock or another authoritative time source.
+  by current write helpers still use `1980-01-01 00:00`; the next filesystem
+  milestone will use validated RTC time and retain that value as the fallback
+  whenever the RTC is unavailable or invalid.
 - VERA SD media changes are detected manually through `media refresh`; automatic
   card-change detection is deferred unless future hardware or a backend exposes a
   reliable signal or cheap probe.

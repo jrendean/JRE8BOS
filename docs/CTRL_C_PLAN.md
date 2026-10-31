@@ -37,7 +37,7 @@ and future 8088/8086 targets and adds no resident `SYSTEM.BIN` cost.
 
 ## Rollout
 
-1. Add the small app-local helper and a `UTIL/INPUT` diagnostic check for
+1. Add the small app-local helper and a `UTILS/INPUT` diagnostic check for
    translated Ctrl-C from serial and ATtiny keyboard input.
 2. Add safe checkpoints to long-running, noninteractive apps: file copy/move,
    `BANK LOAD`, VERA file/resource uploads, and benchmark loops.

@@ -133,7 +133,7 @@ Required paired changes:
   `$0220/$0240/$0260`.
 - Move `MEMORY_FULL_RAM_CONTROL_ADDR_6502` from `$8003` to a low control address
   such as `$0203`.
-- Update `ABI.md` after the active map changes, including an ABI bump if any
+- Update `docs/ABI.md` after the active map changes, including an ABI bump if any
   app-visible addresses move.
 
 ## Build Guardrails To Add

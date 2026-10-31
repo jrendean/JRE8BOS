@@ -1,0 +1,53 @@
+# JRE8BOS
+
+JRE8BOS is a small multi-CPU operating system and hardware project for
+home-built retrocomputers. The currently implemented systems are 65C02 and Z80
+machines with a shared command environment, FAT storage through VERA SD, video,
+serial console, banked RAM, an ATtiny input adapter, and an MCP7940N real-time
+clock.
+
+The 65C02 system is running on manufactured PCBs. The Z80 and 65C02 software
+share the same OS-facing interfaces while keeping CPU-specific startup, I/O,
+and assembly code under `src/platform/`.
+
+## Build
+
+```text
+make 6502
+make z80
+```
+
+Build products are written under `output/`. Ready-to-copy SD-card trees are in
+`output/sd/6502` and `output/sd/z80`.
+
+## Repository Layout
+
+```text
+src/                 OS, apps, drivers, platform code, and programmable logic
+docs/                architecture, ABI, SDK, roadmap, tests, and hardware notes
+docs/wiring/         active wiring and future CPU bring-up plans
+docs/wiring/complete completed, validated, retired, or superseded wiring notes
+scripts/             build, validation, reporting, and asset-generation tools
+output/              generated binaries and staged SD-card trees
+```
+
+## Documentation
+
+- [Getting started](GETTING_STARTED.md): required toolchains, unified Windows tool folder, VS Code, builds, and programming tools.
+- [Architecture](docs/ARCHITECTURE.md): system structure and source layout.
+- [ABI](docs/ABI.md): boot services, OS vectors, memory maps, and app contract.
+- [Memory layout](docs/MEMORY_LAYOUT.md): measured platform memory organization.
+- [SDK](docs/SDK.md): transient application development.
+- [Roadmap](docs/ROADMAP.md): active and future work.
+- [Boot smoke test](docs/BOOT_SMOKE_TEST.md): hardware boot validation.
+- [Wiring notes](docs/wiring/README.md): active plans and completed hardware documentation.
+
+## Platform Status
+
+- 65C02: manufactured-PCB system operational; VERA, SD, banking, input adapter,
+  RTC, date/time, and filesystem commands implemented.
+- Z80: operational platform using the shared OS and peripheral model.
+- 8088/8086: independent future breadboard plan in
+  [docs/wiring/8088_8086_BREADBOARD_BRINGUP.md](docs/wiring/8088_8086_BREADBOARD_BRINGUP.md).
+- 68000: independent future breadboard plan in
+  [docs/wiring/68000_BREADBOARD_BRINGUP.md](docs/wiring/68000_BREADBOARD_BRINGUP.md).

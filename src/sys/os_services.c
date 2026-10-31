@@ -34,9 +34,10 @@ static char os_path_buffer[OS_PATH_MAX];
 static const os_memory_region_t os_memory_regions[] = {
     { "zp/runtime", 0x0000, 0x0019, OS_MEM_REGION_RESERVED },
     { "cpu stack", 0x0100, 0x01FF, OS_MEM_REGION_RESERVED },
+    { "low workspace", 0x0200, 0x0FFF, OS_MEM_REGION_WORKSPACE },
+    { "stage0", 0x1000, 0x1FFF, OS_MEM_REGION_RESERVED },
     { "reserved", 0x2000, 0x25FF, OS_MEM_REGION_RESERVED },
-    { "workspace", 0x2600, 0x2BFF, OS_MEM_REGION_WORKSPACE },
-    { "guard", 0x2C00, 0x2CFF, OS_MEM_REGION_RESERVED },
+    { "workspace", 0x2600, 0x2CFF, OS_MEM_REGION_WORKSPACE },
     { "transient", 0x2D00, 0x7AFF, OS_MEM_REGION_TRANSIENT },
     { "guard", 0x7F00, 0x7FFF, OS_MEM_REGION_RESERVED },
     { "os vectors", 0x8000, 0x80FF, OS_MEM_REGION_OS },
@@ -500,6 +501,38 @@ static fat_status_t os_file_read_bank(unsigned char bank,
         max_bytes = (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset);
     }
 
+#if defined(_6502)
+    {
+        unsigned char buffer[128];
+        unsigned int total = 0;
+
+        while (total < max_bytes) {
+            unsigned int request = (unsigned int)(max_bytes - total);
+            unsigned int count;
+            if (request > sizeof(buffer)) {
+                request = sizeof(buffer);
+            }
+            status = os_file_read(handle, buffer, request, &count);
+            if (status != FAT_OK || count == 0) {
+                *bytes_read = total;
+                return status;
+            }
+            bank_status = memory_bank_write_raw(bank,
+                                                (unsigned int)(offset + total),
+                                                buffer,
+                                                count);
+            if (bank_status != MEMORY_BANK_OK) {
+                return bank_status == MEMORY_BANK_UNSUPPORTED ? FAT_ERR_MEDIA : FAT_ERR_DENIED;
+            }
+            total = (unsigned int)(total + count);
+            if (count < request) {
+                break;
+            }
+        }
+        *bytes_read = total;
+        return FAT_OK;
+    }
+#else
     bank_status = memory_bank_select_app(bank);
     if (bank_status != MEMORY_BANK_OK) {
         return bank_status == MEMORY_BANK_UNSUPPORTED ? FAT_ERR_MEDIA : FAT_ERR_DENIED;
@@ -510,6 +543,7 @@ static fat_status_t os_file_read_bank(unsigned char bank,
                           bytes_read);
     memory_bank_flat();
     return status;
+#endif
 }
 
 static void os_fill_file_info(os_file_info_t* info, const fat_dirent_t* entry) {

@@ -73,9 +73,11 @@ static void flat_raw(void) {
 
 static unsigned char require_backend(void) {
     memory_bank_info_t info;
+    unsigned char platform_status;
 
     app_mem_bank_get_info(&info);
-    if (!info.supported) {
+    platform_status = app_platform_bank_select(MEMORY_BANK_APP_FIRST_BANK);
+    if (!info.supported || platform_status == MEMORY_BANK_UNSUPPORTED) {
         app_puts("ERR: bank backend unsupported\n");
         return 0;
     }

@@ -8,8 +8,8 @@ stay stable as the system grows.
 For exact ABI tables, vector addresses, call numbers, memory maps, and transient app
 contracts, see [ABI.md](ABI.md). For planned changes and larger design work, see
 [ROADMAP.md](ROADMAP.md). For project-specific AI/code-assist guidance, see
-[docs/CODEX_NOTES.md](docs/CODEX_NOTES.md). For app development, see the
-[SDK guide](docs/SDK.md).
+[CODEX_NOTES.md](CODEX_NOTES.md). For app development, see the
+[SDK guide](SDK.md).
 
 ## Design Goals
 
@@ -76,7 +76,7 @@ Current ROM responsibilities:
 - attempt to load the system image from SD/FAT storage;
 - fall back to a small diagnostic monitor if the system cannot be loaded.
 
-ROM source lives under [src/rom](src/rom), with platform-specific support under
+ROM source lives under [src/rom](../src/rom), with platform-specific support under
 `platform/<cpu>/rom`.
 
 The ROM command set is intentionally separate from the system shell command set. ROM
@@ -99,8 +99,8 @@ Current system responsibilities:
 - on Z80, manage the validated 16 KiB banked-data window without exposing raw
   mapping to normal apps.
 
-System source lives under [src/sys](src/sys), with the shared console implementation
-in [src/console.c](src/console.c). Platform-specific system startup and call-gate
+System source lives under [src/sys](../src/sys), with the shared console implementation
+in [src/console.c](../src/console.c). Platform-specific system startup and call-gate
 code lives under `platform/<cpu>/sys`.
 
 ### Transient Apps
@@ -115,7 +115,7 @@ Current app responsibilities:
 - avoid carrying duplicate system helpers where an OS call exists;
 - exit back to the system shell through the app ABI.
 
-App source lives under [apps](apps). Platform app startup and syscall stubs live
+App source lives under [src/apps](../src/apps). Platform app startup and syscall stubs live
 under `platform/<cpu>/app`.
 
 Current example apps include:
@@ -153,7 +153,7 @@ program sizes, relocation or headers, and RAM banking.
 
 ### Drivers
 
-Reusable hardware and storage support lives under [drivers](drivers). Drivers are
+Reusable hardware and storage support lives under [src/drivers](../src/drivers). Drivers are
 used by ROM, system, and apps only where appropriate for that binary's role.
 
 Current driver areas include:
@@ -453,6 +453,28 @@ Then it should define:
 Once those pieces exist, the common C sources should compile with as few
 CPU-specific branches as possible.
 
+### Platform implementation map
+
+Shared platform-facing C files use the `*_platform_*` naming pattern. When a CPU
+needs a role-specific assembly companion, name it `<shared-name>_<cpu>.s` (or
+`.asm` for the Z80 toolchain) and place it under the matching
+`platform/<cpu>/<role>/` directory. A CPU does not need an empty companion file
+when its implementation can use an existing common primitive, but that connection
+must be recorded in the shared C file and in this map.
+
+The banked-memory app path is the current example:
+
+| Layer | Shared interface | 6502 implementation | Z80 implementation |
+| --- | --- | --- | --- |
+| `BANK.COM` bank access | `src/apps/app_platform_bank.c` and `.h` | `src/platform/6502/app/app_platform_bank_6502.s` performs each mapped byte access below the bank window because the cc65 software stack overlaps that window | `src/platform/z80/common/io_z80.asm` supplies the port-write primitive; the mapped memory access remains in the shared C file because the Z80 stack is outside the window |
+| Resident bank access | `src/sys/memory_control.c` and `src/include/memory_control.h` | `src/platform/6502/sys/memory_bank_6502.s` performs bounded transfers while the window is mapped | The shared C implementation uses `src/platform/z80/common/io_z80.asm` for control-port output and accesses the window directly |
+
+When adding another 8-bit CPU, first implement the shared interface using that
+CPU's normal MMIO or port-I/O primitive. Add a role-specific assembly companion
+only when its memory map, stack placement, calling convention, or performance
+requires one. Also add the source to the corresponding per-platform make variable
+or build rule and extend this table.
+
 ## Current Limitations
 
 The architecture is already split into ROM, system, app, driver, and platform layers,
@@ -503,11 +525,11 @@ Use these rules when changing the architecture:
   contracts.
 - [ROADMAP.md](ROADMAP.md): planned memory banking, device routing, VERA commands,
   CP/M/DOS alignment, and additional CPU ports.
-- [docs/wiring/VERA_WIRING_PLAN.md](docs/wiring/VERA_WIRING_PLAN.md): VERA
+- [wiring/complete/VERA_WIRING_PLAN.md](wiring/complete/VERA_WIRING_PLAN.md): VERA
   integration notes.
-- [docs/wiring/SD_SPI_WIRING_PLAN.md](docs/wiring/SD_SPI_WIRING_PLAN.md): SD/SPI
+- [wiring/complete/SD_SPI_WIRING_PLAN.md](wiring/complete/SD_SPI_WIRING_PLAN.md): SD/SPI
   wiring notes.
-- [docs/wiring/KEYBOARD_INTERFACE_PLAN.md](docs/wiring/KEYBOARD_INTERFACE_PLAN.md):
+- [wiring/complete/KEYBOARD_INTERFACE_PLAN.md](wiring/complete/KEYBOARD_INTERFACE_PLAN.md):
   future portable keyboard interface direction.
-- [docs/wiring/SNES_CONTROLLER_WIRING_PLAN.md](docs/wiring/SNES_CONTROLLER_WIRING_PLAN.md):
+- [wiring/complete/SNES_CONTROLLER_WIRING_PLAN.md](wiring/complete/SNES_CONTROLLER_WIRING_PLAN.md):
   SNES controller polling-app wiring notes.

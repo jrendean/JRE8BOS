@@ -749,7 +749,7 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
   catalog, but there is not yet persistent banked-object metadata.
 - The active JRE6502/JREZ80 GALs are CPU-local decode GALs, not complete
   bank-register hardware. Current banking notes are in
-  `docs/wiring/CURRENT_GAL_DECODE.md`.
+  `docs/wiring/complete/CURRENT_GAL_DECODE.md`.
 - Both current platforms use a tiny `STAGE0.BIN` plus resident `SYSTEM.BIN`
   model.
 - Console routing is only partially abstracted. Output can be routed to serial,

@@ -11,14 +11,15 @@ banked SRAM window using one ATF1504AS-class memory-management CPLD if possible.
   shared `JRE8MMU.PLD` revision 10 provide ROM reclaim and a `$4000-$7FFF` 16 KiB
   bank window. The CPLD is programmed over JTAG and all app-pool banks passed
   software write/verify tests.
-- **6502 pending:** the active 6502 GAL and platform software retain the common
-  banking ABI but report the backend unsupported until equivalent CPLD wiring is
-  built and validated.
+- **6502 complete and hardware-validated:** the manufactured PCB's 6502 GAL/MMU
+  uses `$FE00` control writes and the same `$4000-$7FFF` window.
+  Resident transfers are bounce-buffered because that window overlaps transient
+  code and the cc65 software stack.
 - **Shared software complete for current data banking:** the resident OS owns
   app-bank allocation, object lifetime, and bounded object reads. `BANK.COM`
   owns raw diagnostics and direct VERA file-to-bank transfers.
 - **Next OS banking step is deferred:** reserve OS bank `$04` for the phased
-  filesystem-workspace plan in `ROADMAP.md`; it will expand runtime workspace
+  filesystem-workspace plan in `docs/ROADMAP.md`; it will expand runtime workspace
   and caches but will not by itself shrink `SYSTEM.BIN`.
 
 ## Design Direction
@@ -390,16 +391,17 @@ and object access through the generic `memory_control` API:
   resident OS.
 
 ABI `0x0027` deliberately removed raw select, byte, and raw-read vectors from
-`SYSTEM.BIN`. `BANK.COM` retains its own Z80 helper for those hardware
+`SYSTEM.BIN`. `BANK.COM` retains platform-local Z80 and 6502 helpers for those hardware
 diagnostics. ABI `0x0028` adds the safe C `mem_bank_file_read` vector; ABI
 `0x0029`, `0x002A`, and `0x002B` subsequently remove resident append,
 replacement-file, and zero-length creation vectors. The resident OS validates
 the app-bank range, maps only for
 the direct file transfer,
 and restores flat mode before returning. The Z80 VERA SD payload loop remains
-private assembly behind that C service. The same app and ABI build on 6502 and
-report the backend unsupported until 6502 GAL/CPLD wiring is done. The resident
-shell also restores flat mode after every transient app exits.
+private assembly behind that C service. On 6502, the resident service reads into
+fixed RAM and copies through a short assembly mapping primitive so no C stack or
+transient code is accessed while the window is enabled. The resident shell also
+restores flat mode after every transient app exits.
 
 The first software policy keeps the already-validated hardware map but reserves
 some banks:

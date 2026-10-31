@@ -79,5 +79,5 @@ exceeds `ATTINY_FLASH_MAX`.
 See:
 
 - `docs/AVR_TOOLCHAIN_WINDOWS.md`
-- `docs/wiring/ATTINY_INPUT_ADAPTER_PLAN.md`
-- `docs/wiring/KEYBOARD_INTERFACE_PLAN.md`
+- `docs/wiring/complete/ATTINY_INPUT_ADAPTER_PLAN.md`
+- `docs/wiring/complete/KEYBOARD_INTERFACE_PLAN.md`

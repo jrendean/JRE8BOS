@@ -29,8 +29,20 @@
 static unsigned char memory_bank_alloc_bitmap[MEMORY_BANK_ALLOC_BITMAP_BYTES];
 static unsigned char memory_bank_object_bitmap[MEMORY_BANK_ALLOC_BITMAP_BYTES];
 static memory_bank_object_info_t memory_bank_objects[MEMORY_BANK_OBJECT_MAX];
+#if defined(_6502)
+/* Kept small because the resident 6502 workspace below $2C00 is limited. */
+unsigned char memory_bank_6502_buffer[16];
+unsigned int memory_bank_6502_address;
+unsigned char memory_bank_6502_control;
+unsigned char memory_bank_6502_count;
+#endif
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(pop)
+#endif
+
+#if defined(_6502) && MEMORY_BANK_HAS_BACKEND
+void memory_bank_6502_read_asm(void);
+void memory_bank_6502_write_asm(void);
 #endif
 #endif
 
@@ -50,14 +62,6 @@ static void memory_bank_write_control(unsigned char value) {
 }
 #endif
 
-static unsigned char memory_bank_is_supported(void) {
-#if MEMORY_BANK_HAS_BACKEND
-    return 1;
-#else
-    return 0;
-#endif
-}
-
 #if MEMORY_BANK_HAS_BACKEND
 static unsigned char memory_bank_control_value(unsigned char bank) {
     return (unsigned char)(MEMORY_BANK_CONTROL_ROM_DISABLED |
@@ -65,10 +69,7 @@ static unsigned char memory_bank_control_value(unsigned char bank) {
                            (unsigned char)(bank << 1));
 }
 
-static unsigned char memory_bank_offset_ok(unsigned int offset) {
-    return (unsigned char)(offset < MEMORY_BANK_WINDOW_SIZE);
-}
-
+#if defined(_Z80)
 static unsigned char memory_bank_buffer_outside_window(const unsigned char* buffer,
                                                         unsigned int length) {
     unsigned int address = (unsigned int)buffer;
@@ -86,20 +87,14 @@ static unsigned char memory_bank_buffer_outside_window(const unsigned char* buff
 
     return 1;
 }
-
-static unsigned char memory_bank_is_app_bank(unsigned char bank) {
-    return (unsigned char)(bank >= MEMORY_BANK_APP_FIRST_BANK &&
-                           bank < (MEMORY_BANK_APP_FIRST_BANK + MEMORY_BANK_APP_BANK_COUNT));
-}
+#endif
 
 static unsigned char memory_bank_validate_app_bank(unsigned char bank) {
-    if (!memory_bank_is_supported()) {
-        return MEMORY_BANK_UNSUPPORTED;
-    }
     if (bank >= MEMORY_BANK_TOTAL_BANKS) {
         return MEMORY_BANK_BAD_RANGE;
     }
-    if (!memory_bank_is_app_bank(bank)) {
+    if (bank < MEMORY_BANK_APP_FIRST_BANK ||
+        bank >= (MEMORY_BANK_APP_FIRST_BANK + MEMORY_BANK_APP_BANK_COUNT)) {
         return MEMORY_BANK_RESERVED;
     }
 
@@ -235,7 +230,7 @@ void memory_bank_get_info(memory_bank_info_t* info) {
         return;
     }
 
-    info->supported = memory_bank_is_supported();
+    info->supported = MEMORY_BANK_HAS_BACKEND ? 1 : 0;
     info->window_base = MEMORY_BANK_WINDOW_BASE;
     info->window_size = MEMORY_BANK_WINDOW_SIZE;
     info->total_banks = MEMORY_BANK_TOTAL_BANKS;
@@ -248,9 +243,7 @@ void memory_bank_get_info(memory_bank_info_t* info) {
 
 void memory_bank_flat(void) {
 #if MEMORY_BANK_HAS_BACKEND
-    if (memory_bank_is_supported()) {
-        memory_bank_write_control(MEMORY_BANK_CONTROL_ROM_DISABLED);
-    }
+    memory_bank_write_control(MEMORY_BANK_CONTROL_ROM_DISABLED);
 #endif
 }
 
@@ -284,15 +277,17 @@ static unsigned char memory_bank_read_raw(unsigned char bank,
                                           unsigned char* buffer,
                                           unsigned int length,
                                           unsigned int* bytes_read) {
-    volatile unsigned char* p;
     unsigned int count = 0;
     unsigned char status;
 
     if (bytes_read != 0) {
         *bytes_read = 0;
     }
-    if (buffer == 0 || bytes_read == 0 || !memory_bank_offset_ok(offset) ||
-        !memory_bank_buffer_outside_window(buffer, length)) {
+    if (buffer == 0 || bytes_read == 0 || offset >= MEMORY_BANK_WINDOW_SIZE
+#if defined(_Z80)
+        || !memory_bank_buffer_outside_window(buffer, length)
+#endif
+        ) {
         return MEMORY_BANK_BAD_RANGE;
     }
     if (length > (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset)) {
@@ -306,17 +301,81 @@ static unsigned char memory_bank_read_raw(unsigned char bank,
         return MEMORY_BANK_OK;
     }
 
-    memory_bank_select_raw(bank);
-    p = (volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset);
+#if defined(_6502)
     while (count < length) {
-        buffer[count] = p[count];
-        count++;
+        unsigned int chunk = (unsigned int)(length - count);
+        unsigned int i;
+
+        if (chunk > sizeof(memory_bank_6502_buffer)) {
+            chunk = sizeof(memory_bank_6502_buffer);
+        }
+        memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset + count);
+        memory_bank_6502_control = memory_bank_control_value(bank);
+        memory_bank_6502_count = (unsigned char)chunk;
+        memory_bank_6502_read_asm();
+        for (i = 0; i < chunk; i++) {
+            buffer[count + i] = memory_bank_6502_buffer[i];
+        }
+        count = (unsigned int)(count + chunk);
     }
-    memory_bank_flat();
+#else
+    {
+        volatile unsigned char* p;
+        memory_bank_select_raw(bank);
+        p = (volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset);
+        while (count < length) {
+            buffer[count] = p[count];
+            count++;
+        }
+        memory_bank_flat();
+    }
+#endif
     *bytes_read = count;
     return MEMORY_BANK_OK;
 }
 #endif
+
+unsigned char memory_bank_write_raw(unsigned char bank,
+                                    unsigned int offset,
+                                    const unsigned char* buffer,
+                                    unsigned int length) {
+#if defined(_6502) && MEMORY_BANK_HAS_BACKEND
+    unsigned int count = 0;
+    unsigned char status;
+
+    if (buffer == 0 || offset >= MEMORY_BANK_WINDOW_SIZE ||
+        length > (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset)) {
+        return MEMORY_BANK_BAD_RANGE;
+    }
+    status = memory_bank_validate_app_bank(bank);
+    if (status != MEMORY_BANK_OK) {
+        return status;
+    }
+    while (count < length) {
+        unsigned int chunk = (unsigned int)(length - count);
+        unsigned int i;
+
+        if (chunk > sizeof(memory_bank_6502_buffer)) {
+            chunk = sizeof(memory_bank_6502_buffer);
+        }
+        for (i = 0; i < chunk; i++) {
+            memory_bank_6502_buffer[i] = buffer[count + i];
+        }
+        memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset + count);
+        memory_bank_6502_control = memory_bank_control_value(bank);
+        memory_bank_6502_count = (unsigned char)chunk;
+        memory_bank_6502_write_asm();
+        count = (unsigned int)(count + chunk);
+    }
+    return MEMORY_BANK_OK;
+#else
+    (void)bank;
+    (void)offset;
+    (void)buffer;
+    (void)length;
+    return MEMORY_BANK_UNSUPPORTED;
+#endif
+}
 
 void memory_bank_pool_reset(void) {
 #if !defined(JRE8BOS_STAGE0) && MEMORY_BANK_HAS_BACKEND
@@ -344,11 +403,6 @@ unsigned char memory_bank_alloc(unsigned char* bank) {
     if (bank == 0) {
         return MEMORY_BANK_BAD_RANGE;
     }
-    if (!memory_bank_is_supported()) {
-        *bank = 0;
-        return MEMORY_BANK_UNSUPPORTED;
-    }
-
     for (i = 0; i < MEMORY_BANK_APP_BANK_COUNT; i++) {
         unsigned char candidate = (unsigned char)(MEMORY_BANK_APP_FIRST_BANK + i);
 
@@ -429,10 +483,6 @@ unsigned char memory_bank_object_register(const char* name,
     if (object_id == 0 || bank_count > MEMORY_BANK_OBJECT_MAX_BANKS ||
         (bank_count != 0 && banks == 0)) {
         return MEMORY_BANK_BAD_RANGE;
-    }
-    if (!memory_bank_is_supported()) {
-        *object_id = 0;
-        return MEMORY_BANK_UNSUPPORTED;
     }
     for (i = 0; i < bank_count; i++) {
         unsigned char other;

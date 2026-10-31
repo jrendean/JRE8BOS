@@ -71,5 +71,9 @@ unsigned char memory_bank_object_read(unsigned char object_id,
                                       unsigned char* buffer,
                                       unsigned int length,
                                       unsigned int* bytes_read);
+unsigned char memory_bank_write_raw(unsigned char bank,
+                                    unsigned int offset,
+                                    const unsigned char* buffer,
+                                    unsigned int length);
 
 #endif

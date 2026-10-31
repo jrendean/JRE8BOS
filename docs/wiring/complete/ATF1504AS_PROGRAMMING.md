@@ -7,10 +7,23 @@ equations, pinout, JEDEC, and SVF; their CPU-local GALs adapt the bus interface.
 
 ## Working Tool Flow
 
-1. Compile the target `*MMU.PLD` with WinCUPL II.
+1. Compile the target `*MMU.PLD` with WinCUPL2.
 2. Generate the `.JED` file from the WinCUPL build.
-3. Use ATMISP to convert the `.JED` file into an `.SVF` file.
+3. Use ATMISP7 to convert the `.JED` file into an `.SVF` file.
 4. Program the `.SVF` over JTAG using OpenOCD and an FT232H USB adapter.
+
+Validated Windows tool locations:
+
+```text
+C:\WinCUPL2\WinCUPL.exe
+C:\ATMISP7\ATMISP.exe
+C:\JRE8BOS-Tools\openocd\bin\openocd.exe
+C:\JRE8BOS-Tools\openocd\openocd\scripts\interface\ftdi\um232h.cfg
+C:\JRE8BOS-Tools\zadig\zadig-2.9.exe
+```
+
+`C:\Xgpro\Xgpro.exe` is used elsewhere for GAL, EEPROM/ROM, and ATtiny
+programming. It is not the validated ATF1504AS programming path.
 
 The working adapter path uses an FT232H USB-serial adapter. On Windows, use
 Zadig to replace the FTDI COM-port driver with WinUSB for the adapter interface:
@@ -21,7 +34,7 @@ Reference that led to the OpenOCD/SVF approach:
 
 - https://www.hackup.net/2020/01/erasing-and-programming-the-atf1504-cpld/
 
-That reference uses ATMISP to convert JED to SVF and then plays the SVF through
+That reference uses ATMISP7 to convert JED to SVF and then plays the SVF through
 OpenOCD over an FTDI JTAG adapter. It also notes a possible recovery path for
 used parts whose JTAG interface has been disabled, using OE1/Vpp and a 12 V erase
 setup. Do not use the 12 V recovery path unless intentionally recovering a locked
@@ -32,7 +45,10 @@ part and the adapter wiring has been checked.
 Known-working command shape:
 
 ```powershell
-.\openocd.exe `
+Set-Location src\firmware\MMU\Common
+
+C:\JRE8BOS-Tools\openocd\bin\openocd.exe `
+  -s C:\JRE8BOS-Tools\openocd\openocd\scripts `
   -f interface/ftdi/um232h.cfg `
   -c "adapter speed 400" `
   -c "transport select jtag" `
@@ -49,7 +65,7 @@ Notes:
 - Use `adapter speed 400` for the known-good starting speed.
 - A GDB-services warning from OpenOCD is not meaningful for this SVF-only use.
 - If OpenOCD reports that the SVF had zero commands, the file likely was not a
-  real programming SVF or ATMISP did not export the expected operation.
+  real programming SVF or ATMISP7 did not export the expected operation.
 
 ## WinCUPL Project Notes
 

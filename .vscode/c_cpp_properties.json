@@ -1,26 +1,50 @@
 {
   "configurations": [
     {
-      "name": "Z80",
+      "name": "Z80 System",
       "includePath": [
-        "${workspaceFolder}/include"
+        "${workspaceFolder}/src/include",
+        "${workspaceFolder}/src/apps",
+        "${workspaceFolder}/src/firmware/Input"
       ],
       "defines": [
-        "__Z88DK__"
+        "_Z80",
+        "JRE8BOS_SYSTEM"
       ],
-      "compilerPath": "zcc",
-      "cStandard": "c99"
+      "compilerPath": "C:/JRE8BOS-Tools/z88dk/bin/zcc.exe",
+      "cStandard": "c99",
+      "intelliSenseMode": "windows-gcc-x86"
     },
     {
-      "name": "6502",
+      "name": "6502 System",
       "includePath": [
-        "${workspaceFolder}/include"
+        "${workspaceFolder}/src/include",
+        "${workspaceFolder}/src/apps",
+        "${workspaceFolder}/src/firmware/Input"
       ],
       "defines": [
-        "__CC65__"
+        "_6502",
+        "JRE8BOS_SYSTEM"
       ],
-      "compilerPath": "cl65",
-      "cStandard": "c99"
+      "compilerPath": "C:/JRE8BOS-Tools/cc65/bin/cl65.exe",
+      "cStandard": "c99",
+      "intelliSenseMode": "windows-gcc-x86"
+    },
+    {
+      "name": "ATtiny861A",
+      "includePath": [
+        "${workspaceFolder}/src/firmware/Input"
+      ],
+      "defines": [
+        "__AVR__",
+        "__AVR_ATtiny861A__"
+      ],
+      "compilerPath": "C:/JRE8BOS-Tools/avr8-gnu-toolchain/bin/avr-gcc.exe",
+      "compilerArgs": [
+        "-mmcu=attiny861a"
+      ],
+      "cStandard": "c99",
+      "intelliSenseMode": "windows-gcc-x86"
     }
   ],
   "version": 4

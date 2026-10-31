@@ -37,8 +37,8 @@ Status as of the current filesystem/memory checkpoint:
 - Z80 data banking is complete and hardware-validated: the ATF1504AS provides a
   16 KiB `$4000-$7FFF` window, resident APIs own allocation and object lifetime,
   and `BANK LOAD` streams files directly from VERA SD into allocated banks.
-  `TYPE @<id>` proves normal app consumption. The same API builds on 6502 and
-  reports unsupported until its CPLD wiring is validated.
+  `TYPE @<id>` proves normal app consumption. The manufactured-PCB 6502 has the
+  equivalent resident and `BANK.COM` backends and is hardware-validated.
 - The first reusable game helper is complete and app-local: resource loading
   streams SD files into cataloged app banks, VERA helpers upload assets and set
   bitmap/sprite state, and input helpers expose retained SNES state. `GAMES/GAME`
@@ -65,7 +65,7 @@ Status as of the current filesystem/memory checkpoint:
   polling could see valid scan codes but missed too many frames to become a
   reliable resident console input path. Future keyboard work should use the
   uniform hardware/interface direction in
-  `docs/wiring/KEYBOARD_INTERFACE_PLAN.md`.
+  `docs/wiring/complete/KEYBOARD_INTERFACE_PLAN.md`.
 - The ATtiny861A input adapter lives under `src/firmware/Input/`. It
   supports one PS/2 keyboard, one PS/2 mouse, four SNES controller ports, and a
   CPU-paced latch/clock/data/ready host interface. Z80 hardware validation has
@@ -499,7 +499,7 @@ explicit handling. That shape also pairs well with a two-stage loader and later
 banked RAM.
 
 The candidate low-I/O map is documented in
-`docs/wiring/6502_LOW_IO_MEMORY_PLAN.md`, with an inactive GAL candidate at
+`docs/wiring/complete/6502_LOW_IO_MEMORY_PLAN.md`, with an inactive GAL candidate at
 the current GAL decode notes. Do not move the 6502 I/O page until the staged
 loader and 6502 linker maps are updated, because the current ROM loader still
 uses RAM starting at `$0200`.
@@ -556,6 +556,8 @@ Todo:
 - Build-time checks cover the 6502 ROM loader BSS end, loader stack boundary,
   resident-system load range, stage-zero runtime overlap with the rounded
   resident sector load, OS vector page, and high-BSS use.
+- 6502 stage zero now buffers a partial final resident sector so sector-rounded
+  SD reads cannot write through the `$FE00-$FEFF` I/O page.
 - Current build validation checks the ROM RAM/BSS/data end against the
   stage-zero load/ROM stack address and requires at least 1024 bytes of margin.
 - Decide whether the 6502 system startup should disable ROM in assembly before
@@ -563,15 +565,17 @@ Todo:
   above `$8000`.
 - Keep stage zero tiny by passing it prepared boot metadata from ROM instead of
   linking FAT parsing into it.
-- 6502 resident BSS/workspace is `$2600-$2BFF`, keeping it separate from the
-  transient app region while the resident file window remains `$8100-$FDFF`.
+- 6502 ordinary resident BSS is in fixed low RAM at `$0200-$0FFF`; filesystem
+  workspace and bank-transfer state use `$2600-$2CFF`. Both stay outside the
+  `$4000-$7FFF` bank window and transient app code.
 - Completed on Z80: add RAM bank switching for the extra SRAM address lines.
-- Pending on 6502: wire and validate the equivalent CPLD/GAL integration.
+- 6502 CPLD/GAL software support is complete; run the full `BANK TEST`, object,
+  and file-loading checks on the wired machine to re-validate it.
 - Define a bank-select hardware path. Current decision for the wired JRE6502 and
   JREZ80 prototypes: use the active GALs for decode/strobe generation only, and
   put bank state plus 16 KiB window selection in one ATF1504AS-class
   memory-management CPLD if possible. The current plan is documented in
-  `docs/wiring/MEMORY_BANKING_GAL_PLAN.md`.
+  `docs/wiring/complete/MEMORY_BANKING_GAL_PLAN.md`.
 - Keep new board/backplane work in view. Cleaner CPU, memory, I/O, and backplane
   boards may be the practical prerequisite for reliable bank select, keyboard, and
   controller wiring.
@@ -925,9 +929,9 @@ Active next milestone:
    - Completed on Z80: data-banking APIs, allocation/object lifetime, direct
      `BANK LOAD`, and diagnostic verification. Keep fixed `.COM` loading; banked
      RAM is data storage, not executable program memory.
-   - Pending on 6502 hardware: wire and validate the existing data-banking
-     backend. The shared C API already builds and returns unsupported until that
-     backend exists.
+   - Completed on 6502: the manufactured PCB, shared data-banking API,
+     bounce-buffered resident transfers, and `BANK.COM` diagnostics are wired
+     and validated.
    - Treat the phased OS-bank filesystem workspace as optional follow-on work
      only when a measured filesystem workload needs it.
    - Add larger/arbitrary program loading only after memory metadata is stable.

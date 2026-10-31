@@ -1,16 +1,15 @@
-# 8088, 8086, and 68000 Breadboard Bring-Up
+# 8088 and 8086 Breadboard Bring-Up
 
 Date: 2026-10-24
 
 Project: JRE8BOS
 
-Status: Breadboard design plan; PLD equations, ROM images, and CPU platform
-ports still need implementation and hardware validation
+Status: Breadboard design plan; PLD equations, ROM images, and x86 platform ports still need implementation and hardware validation
 
 ## Scope
 
 This document describes self-contained breadboard computers, not the proposed
-modular backplane. Each CPU gets its own clock/reset and bus glue while reusing
+modular backplane. Each x86 CPU gets its own clock/reset and bus glue while reusing
 the JRE8BOS peripheral conventions where practical:
 
 - 16550-compatible UART for the serial console
@@ -28,7 +27,7 @@ The current `src/firmware/MMU/Common/JRE8MMU.PLD` image is specific to the
 to any design in this document. The ATF1504AS device can be reused, but it needs
 a new CPU-specific PLD image.
 
-The first milestone for every CPU is deliberately small:
+The first milestone for either CPU is deliberately small:
 
 1. Observe valid reset-vector fetches.
 2. Execute a ROM loop and prove address/data-bus activity.
@@ -98,8 +97,8 @@ adds the buffered MCP7940N I2C path:
 ```
 
 Connect the ATtiny itself exactly as documented in
-`ATTINY_INPUT_ADAPTER_PLAN.md`. It is not part of the CPU bus and should only
-meet the CPU through these PPI signals.
+`complete/ATTINY_INPUT_ADAPTER_PLAN.md`. It is not part of the CPU bus and
+should meet the CPU only through these PPI signals.
 
 ### Reset distribution
 
@@ -128,33 +127,13 @@ Use the two reset nets as follows:
 
 | Device | Reset connection |
 |---|---|
-| Z80 `/RESET` | `RESET_N` |
-| W65C02S `RESB` | `RESET_N` |
 | 8088/8086 `RESET` | `RESET_H` |
 | GAL or MMU CPLD `RESET_N` | `RESET_N` |
 | 8255 `RESET` | `RESET_H` |
 | conventional 16550 `MR` | `RESET_H` |
 | ATtiny `/RESET` | `RESET_N` only if system-wide reset is desired |
 
-The MCP1319M therefore replaces the separate active-high/active-low supervisor
-choices and the reset-polarity inverter on the Z80, 6502, 8088, and 8086
-boards. On the 68000 board, use two 2N3904 open-collector stages described in
-the 68000 section to keep `/RESET` and `/HALT` isolated.
-
-Reset-only parts per CPU board are:
-
-| CPU | Reset parts |
-|---|---|
-| Z80 | MCP1319M, SOT-23-5 adapter, pushbutton, 0.1uF capacitor |
-| W65C02S | MCP1319M, SOT-23-5 adapter, pushbutton, 0.1uF capacitor |
-| 8088 | MCP1319M, SOT-23-5 adapter, pushbutton, 0.1uF capacitor |
-| 8086 | MCP1319M, SOT-23-5 adapter, pushbutton, 0.1uF capacitor |
-| 68000 | common parts plus two 2N3904s and four 4.7k resistors |
-
-Building one board for each CPU therefore requires five MCP1319Ms, five
-adapter boards, five pushbuttons, five supervisor bypass capacitors, two
-2N3904s, and four 4.7k resistors. Each board still needs the normal bypass
-capacitors for its other ICs.
+Each x86 board needs one MCP1319M, its SOT-23-5 adapter, a pushbutton, and a 0.1uF supervisor bypass capacitor.
 
 - Adapt VERA reset polarity according to the exact module. Do not assume every
   VERA carrier exposes the same polarity or already contains power-on reset.
@@ -165,10 +144,8 @@ capacitors for its other ICs.
 
 Bring up every device by polling:
 
-- Hold 8088/8086 `INTR` and `NMI` inactive.
-- Hold 68000 `IPL2-IPL0` high (`111`, no interrupt).
-- Leave 16550 and VERA interrupt outputs disconnected or route them only to
-  test points.
+- Hold `INTR` and `NMI` inactive.
+- Leave 16550 and VERA interrupt outputs disconnected or route them only to test points.
 
 Add interrupt priority and acknowledge logic only after polling is reliable.
 
@@ -538,211 +515,9 @@ in the low EEPROM and the next byte is in the high EEPROM.
   of byte-addressable 16-bit RAM.
 - Add an 8259A or CPLD interrupt controller only after polling works.
 
-## 68000 Breadboard
-
-### Bus consequences
-
-An original MC68000 has a 16-bit data bus and cannot dynamically convert a
-normal word fetch into two external 8-bit transfers. The minimal system
-therefore requires two SRAMs and two EEPROMs.
-
-The CPU exposes A1-A23 rather than A0. `/UDS` selects D15-D8 at an even byte
-address, and `/LDS` selects D7-D0 at an odd byte address. The 68000 is
-big-endian:
-
-- the byte at an even address occupies D15-D8;
-- the byte at the following odd address occupies D7-D0.
-
-### Minimal chip set
-
-- MC68000 or compatible 64-pin device
-- MCP1319M, 4.6V threshold and approximately 200ms delay, on a SOT-23-5 adapter
-- normally-open reset pushbutton from MCP1319M `/MR` to GND
-- two 2N3904 NPN transistors, two 4.7k base resistors, and two 4.7k output
-  pull-ups for the CPU reset inputs
-- conservative oscillator appropriate for the exact CPU suffix, starting at
-  4MHz, plus a clock buffer if needed
-- GAL22V10 coarse decoder and DTACK generator
-- two 512K x 8 SRAMs
-- two 32K x 8 EEPROMs
-- 16550, 8255, and VERA on the lower byte lane
-- pull-ups on every active-low asynchronous input
-
-No address latches are required because the 68000 address and data buses are
-not multiplexed.
-
-### Reset and CPU straps
-
-Keep the CPU `/RESET` and `/HALT` nets separate. Drive each with its own 2N3904
-open-collector stage from the MCP1319M active-high output:
-
-```text
-MCP1319M pin 3 RESET_H --+-- 4.7k --> Q1 base
-                         |
-                         +-- 4.7k --> Q2 base
-
-Q1 collector -----------+----------> CPU /RESET
-                        |
-                       4.7k
-                        |
-                       +5V
-Q1 emitter ------------------------> GND
-
-Q2 collector -----------+----------> CPU /HALT
-                        |
-                       4.7k
-                        |
-                       +5V
-Q2 emitter ------------------------> GND
-```
-
-Do not simply short `/RESET` and `/HALT` together. The CPU can assert `/RESET`
-when executing the RESET instruction; keeping the nets separate prevents that
-operation from unintentionally asserting `/HALT`. Check the actual E-B-C pin
-order for the selected 2N3904 manufacturer; TO-92 pinouts are not universally
-interchangeable. The MCP1319M's approximately 200ms assertion comfortably
-exceeds the 68000 power-on reset requirement.
-
-Use MCP1319M `RESET_N` directly for active-low GAL/MMU reset inputs and
-`RESET_H` directly for active-high peripheral resets such as 8255 `RESET` and
-the conventional 16550 `MR`. The transistor collectors are reserved for the
-68000 CPU `/RESET` and `/HALT` pins.
-
-Initial inactive inputs:
-
-```text
-/BR       -> 4.7k pull-up
-/BGACK    -> 4.7k pull-up
-/BERR     -> 4.7k pull-up
-/VPA      -> 4.7k pull-up
-IPL0-IPL2 -> 4.7k pull-ups
-/DTACK    <- GAL decoder, or GND only for the earliest controlled ROM test
-```
-
-Leave `BG`, `E`, and `/VMA` unconnected initially. Bring function-code outputs
-`FC0-FC2` and interrupt-acknowledge-related signals to test points for later
-expansion.
-
-### Minimal map without ROM overlay
-
-```text
-000000-00FFFF   64 KiB boot ROM
-010000-0FFFFF   open/unmapped
-100000-1FFFFF   1 MiB RAM from two 512K x 8 SRAMs
-
-E00001-E0000F   16550 registers, odd addresses, stride 2
-E00101-E00107   8255 registers, odd addresses, stride 2
-E00201-E0023F   VERA registers, odd addresses, stride 2
-E00301          reserved memory-control register
-```
-
-For SRAM, connect CPU A1-A19 to memory A0-A18. For EEPROM, connect CPU A1-A15
-to memory A0-A14.
-
-```text
-upper SRAM D0-D7  <-> CPU D15-D8; selected with /UDS
-lower SRAM D0-D7  <-> CPU D7-D0;  selected with /LDS
-
-upper ROM D0-D7   -> CPU D15-D8;  stores even-address bytes
-lower ROM D0-D7   -> CPU D7-D0;   stores odd-address bytes
-```
-
-The initial supervisor-stack pointer at ROM addresses `000000-000003` should
-point near the top of RAM, for example `001FFFFC`. The initial program counter
-at `000004-000007` should point inside ROM, for example `00000100`.
-
-Because the vector table remains in ROM in this minimal map, exception vectors
-cannot be changed at runtime. This is acceptable for the first serial monitor,
-but the ideal build should use an overlay.
-
-### 68000 peripheral strobes
-
-Attach all 8-bit peripherals to D7-D0 and access them at odd addresses. Device
-register pins skip the absent CPU A0:
-
-```text
-UART A0-A2 <- CPU A1-A3
-8255 A0-A1 <- CPU A1-A2
-VERA A0-A4 <- CPU A1-A5
-```
-
-Generate active-low peripheral strobes from the selected device, `/AS`,
-`/LDS`, and `R/W`:
-
-```text
-read  = selected & !AS & !LDS &  RW;
-write = selected & !AS & !LDS & !RW;
-```
-
-Use these as `/IOR` and `/IOW` for the 16550 and as `/RD` and `/WR` for the
-8255 and VERA. Software must use byte operations at `base + 2*n`.
-
-### DTACK
-
-The CPU waits until `/DTACK` is asserted. For initial ROM-waveform testing,
-grounding `/DTACK` creates the fastest possible cycles, but it also makes every
-unmapped access appear successful. Replace that shortcut before running a
-monitor.
-
-The minimal GAL should assert `/DTACK` combinationally only when `/AS` is low
-and one valid ROM, RAM, UART, PPI, VERA, or control select is active. If no
-device is selected, `/DTACK` remains high and the CPU waits. Provide a reset or
-HALT button during this phase because a bad address can otherwise hang the bus.
-
-The ideal CPLD should add a clocked timeout that asserts `/BERR` for an
-unmapped or nonresponding cycle. Follow the MC68000 timing requirements when
-asserting and releasing `/DTACK`, `/BERR`, and `/HALT`.
-
-### Ideal ROM overlay and map
-
-The original 68000 has no vector-base register, so writable vectors ultimately
-need RAM at address zero. Use a reset-default ROM overlay plus permanent aliases:
-
-```text
-Reset state:
-000000-00FFFF   boot ROM overlay
-100000-1FFFFF   RAM alias, entire 1 MiB SRAM
-E00000-E0FFFF   peripheral/control region
-F00000-F0FFFF   permanent boot-ROM mirror
-
-After overlay disable:
-000000-0FFFFF   RAM
-100000-1FFFFF   optional RAM alias retained during bring-up
-E00000-E0FFFF   peripheral/control region
-F00000-F0FFFF   permanent boot-ROM mirror
-```
-
-The reset vector stored in the low ROM overlay should set the initial PC to the
-permanent ROM mirror, such as `00F00100`. Boot code then:
-
-1. runs from the permanent ROM mirror;
-2. copies the vector table to the RAM alias beginning at `100000`;
-3. writes the overlay-disable control register at `E00301`;
-4. verifies that the same SRAM bytes now appear at address zero;
-5. loads or starts the resident system in RAM.
-
-Implement the overlay bit, full decode, lane selects, DTACK generation, and
-timeout/BERR logic in a new ATF1504AS PLD. The existing JRE8MMU equations are
-not a starting image for this wiring beyond their general set-on-write control
-concept.
-
-### Ideal 68000 additions
-
-- Use address buffers for A1-A23 and two 74HCT245/74F245-class data
-  transceivers when the bus spans several breadboards.
-- Use registered ATF1504AS timing for overlay control and bus-error timeout;
-  keep ordinary SRAM and ROM data strobes combinational where timing requires.
-- Add a proper interrupt-level encoder. Convert the 16550 and VERA requests
-  into one or more active-low `IPL` levels, and provide autovector response or
-  a vector-producing interrupt controller.
-- Add a bus-cycle LED or logic-analyzer header for `/AS`, `/UDS`, `/LDS`,
-  `R/W`, `/DTACK`, `/BERR`, and `/RESET`.
-- Keep VERA level shifting local to the VERA module so the main 16-bit memory
-  bus remains a 5V domain.
-
 ## VERA and Level Shifting
 
-VERA is part of the ideal configuration for all three CPUs, but serial output
+VERA is part of the ideal configuration for both CPUs, but serial output
 must work first. The host side is 5V; many VERA implementations are 3.3V.
 
 Required host signals:
@@ -776,12 +551,8 @@ bit-banged SD socket is not required for initial JRE8BOS boot.
 |---|---|---|---|---|
 | 8088 | one SRAM, one EEPROM | GAL22V10 | new ATF1504AS decode/wait controller | direct D0-D7, consecutive I/O ports |
 | 8086 | two SRAMs, two EEPROMs | coarse GAL or CPLD | new ATF1504AS with lane and steering control | low lane at even ports with stride 2; ideal build steers both lanes |
-| 68000 | two SRAMs, two EEPROMs | GAL with DTACK | new ATF1504AS overlay/DTACK/BERR controller | D7-D0 at odd MMIO addresses with stride 2 |
 
-None of these CPUs needs 6502/Z80-style hardware banking to reach the fitted
-RAM. Use native wider addresses or software far-memory helpers. Only add a
-16KiB compatibility window if measurements and the eventual shared ABI justify
-the extra hardware.
+Neither CPU needs 6502/Z80-style hardware banking. Use native 20-bit addresses and software far-memory helpers.
 
 ## Bring-Up Checklists
 
@@ -807,43 +578,20 @@ the extra hardware.
 6. Add 8255/ATtiny and VERA using the same low-lane rule.
 7. Add peripheral lane steering only after the simple mapping works.
 
-### 68000
-
-1. Verify clock and the separate open-collector `/RESET` and `/HALT` waveforms.
-2. Confirm the first four word bus cycles fetch the two initial longwords from
-   ROM addresses `0-3` and `4-7`.
-3. Verify the loaded SSP points into fitted RAM and the loaded PC points into
-   ROM.
-4. Start with controlled `/DTACK`, then replace any grounded shortcut with GAL
-   device-qualified DTACK.
-5. Test upper and lower RAM byte lanes, followed by word and longword accesses.
-6. Fit the 16550 on D7-D0 and print `68000 ROM` using odd, stride-two MMIO.
-7. Add the 8255/ATtiny and VERA.
-8. Implement and test the ideal ROM overlay before enabling writable runtime
-   exception vectors.
-
 ## Firmware Consequences
 
-The existing 6502 and Z80 binaries cannot be reused. Each new architecture
-needs CPU startup, linker placement, I/O primitives, call-gate assembly, and a
-new make target.
+The existing 6502 and Z80 binaries cannot be reused. The 8088 and 8086 need x86 startup, linker placement, I/O primitives, call-gate assembly, and new make targets.
 
 Suggested source layout:
 
 ```text
 src/platform/8088/
 src/platform/8086/
-src/platform/68000/
 ```
 
-The 8088 and 8086 can share most C sources, but their minimal peripheral
-addressing differs. Keep register stride and lane steering private to the
-platform functions. The 68000 port must also account for big-endian data and
-32-bit native addresses.
+The two ports can share most C sources, but their minimal peripheral addressing differs. Keep register stride and lane steering private to platform functions.
 
-First ROMs should be assembly-only diagnostics. Do not begin with the complete
-filesystem and resident OS. Add the shared C drivers after the ROM can prove
-RAM and emit repeatable serial text.
+First ROMs should be assembly-only diagnostics. Add shared C drivers only after ROM proves RAM and repeatable serial output.
 
 ## References
 
@@ -856,10 +604,6 @@ RAM and emit repeatable serial text.
   https://www.renesas.com/en/document/dst/80c86-datasheet
 - Renesas, *82C84A Datasheet*:
   https://www.renesas.com/en/document/dst/82c84a-datasheet
-- NXP/Freescale, *M68000 8-/16-/32-Bit Microprocessors User's Manual*:
-  https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf
 - Microchip, *MCP131X/2X Voltage Supervisor*:
   https://ww1.microchip.com/downloads/en/DeviceDoc/MCP131X-2X-Voltage-Supervisor-DS20001985E.pdf
-- Local peripheral details: `6502_MINIMAL_BRINGUP.md`,
-  `ATTINY_INPUT_ADAPTER_PLAN.md`, `RTC_PLAN.md`, and
-  `CURRENT_GAL_DECODE.md`.
+- Local peripheral details: `complete/6502_MINIMAL_BRINGUP.md`, `complete/ATTINY_INPUT_ADAPTER_PLAN.md`, `complete/RTC_PLAN.md`, and `complete/CURRENT_GAL_DECODE.md`.

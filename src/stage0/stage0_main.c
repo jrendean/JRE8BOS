@@ -20,6 +20,12 @@ static unsigned int stage0_sectors[BOOT_HANDOFF_MAX_SECTORS];
 #endif
 
 #if defined(_6502) && defined(JRE8BOS_STAGE0)
+#define STAGE0_6502_SYSTEM_LIMIT_ADDR 0xFE00
+
+#pragma bss-name(push, "HIGHBSS")
+static unsigned char stage0_6502_tail_buffer[512];
+#pragma bss-name(pop)
+
 static unsigned char stage0_console_ready;
 
 static void stage0_raw_putc_6502(char c) {
@@ -248,6 +254,35 @@ void stage0_main(void) {
 
     dest = (unsigned char*)stage0_handoff.load_addr;
     for (sector_idx = 0; sector_idx < stage0_handoff.sector_count; sector_idx++) {
+#if defined(_6502)
+        if ((unsigned int)dest + 512U > STAGE0_6502_SYSTEM_LIMIT_ADDR) {
+            unsigned int image_offset = (unsigned int)(sector_idx << 9);
+            unsigned int tail_bytes;
+            unsigned int i;
+
+            if (image_offset >= stage0_handoff.image_size) {
+                stage0_fail("size", 0);
+                return;
+            }
+            tail_bytes = (unsigned int)(stage0_handoff.image_size - image_offset);
+            if (tail_bytes > 512U ||
+                (unsigned int)dest + tail_bytes > STAGE0_6502_SYSTEM_LIMIT_ADDR) {
+                stage0_fail("size", 0);
+                return;
+            }
+            bd_status = stage0_read_sector(stage0_sectors[sector_idx],
+                                           stage0_6502_tail_buffer);
+            if (bd_status != BD_OK) {
+                stage0_fail("read", (unsigned char)bd_status);
+                return;
+            }
+            for (i = 0; i < tail_bytes; i++) {
+                dest[i] = stage0_6502_tail_buffer[i];
+            }
+            dest += tail_bytes;
+            continue;
+        }
+#endif
 #if defined(STAGE0_OVERLAP_COPY_ENABLED)
         if ((unsigned int)dest + 512U > STAGE0_SYSTEM_LIMIT_ADDR) {
             stage0_fail("size", 0);

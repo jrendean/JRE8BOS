@@ -1,6 +1,8 @@
 # 6502 Minimal Bring-Up: 16550, VERA, and 512 KiB MMU
 
-This is the active wiring target for the rebuilt 6502 breadboard. The first
+Status: complete and validated on the manufactured 6502 PCB.
+
+This was the wiring target for the rebuilt 6502 system. The first
 milestone contains the 65C02, ROM, 512 KiB SRAM, 6502 decode GAL, ATF1504AS MMU,
 16550 UART, and VERA with SD. The 8255 and ATtiny input controller are reserved
 but are not required for bring-up.

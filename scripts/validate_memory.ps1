@@ -163,6 +163,9 @@ function Validate-6502 {
     $systemLength = File-Length (Join-Path $dir "system.bin")
     $systemRoundedLength = (($systemLength + 511) -band (-bnot 511))
     Assert-Range-Before "6502 SYSTEM.BIN" $residentLoad $systemLength 0xFE00
+    $systemFullSectorLength = $systemLength - ($systemLength % 512)
+    Assert-Range-Before "6502 SYSTEM.BIN direct full-sector load" $residentLoad $systemFullSectorLength 0xFE00
+    Assert-Ok (($systemLength % 512) -ne 0 -or ($residentLoad + $systemRoundedLength) -le 0xFE00) "6502 SYSTEM.BIN has a full final sector crossing the `$FE00 I/O page"
     $residentLoadEnd = $residentLoad + $systemRoundedLength - 1
     foreach ($segmentName in @("STARTUP", "CODE", "RODATA", "DATA", "BSS", "HIGHBSS")) {
         if ($stageSegments.ContainsKey($segmentName)) {

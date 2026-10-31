@@ -1,9 +1,21 @@
-CL65 = cl65
-Z88DK = zcc
-AVR_GCC ?= avr-gcc
-AVR_OBJCOPY ?= avr-objcopy
-AVR_SIZE ?= avr-size
-AVRDUDE ?= avrdude
+ifeq ($(OS),Windows_NT)
+DEFAULT_TOOLROOT := C:/JRE8BOS-Tools
+TOOL_EXE := .exe
+POWERSHELL ?= C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+else
+DEFAULT_TOOLROOT := $(HOME)/.local/jre8bos-tools
+TOOL_EXE :=
+POWERSHELL ?= pwsh
+endif
+
+TOOLROOT ?= $(if $(JRE8BOS_TOOLROOT),$(subst \,/,$(JRE8BOS_TOOLROOT)),$(DEFAULT_TOOLROOT))
+CL65 ?= $(or $(wildcard $(TOOLROOT)/cc65/bin/cl65$(TOOL_EXE)),cl65)
+Z88DK ?= $(or $(wildcard $(TOOLROOT)/z88dk/bin/zcc$(TOOL_EXE)),zcc)
+AVR_GCC ?= $(or $(wildcard $(TOOLROOT)/avr8-gnu-toolchain/bin/avr-gcc$(TOOL_EXE)),avr-gcc)
+AVR_OBJCOPY ?= $(or $(wildcard $(TOOLROOT)/avr8-gnu-toolchain/bin/avr-objcopy$(TOOL_EXE)),avr-objcopy)
+AVR_SIZE ?= $(or $(wildcard $(TOOLROOT)/avr8-gnu-toolchain/bin/avr-size$(TOOL_EXE)),avr-size)
+AVRDUDE ?= $(or $(wildcard $(TOOLROOT)/avrdude/avrdude$(TOOL_EXE)),avrdude)
+MINIPRO ?= $(or $(wildcard $(TOOLROOT)/minipro/minipro$(TOOL_EXE)),minipro)
 ATTINY_MCU ?= attiny861a
 ATTINY_AVRDUDE_PART ?= t861
 ATTINY_AVRDUDE_PROGRAMMER ?= usbasp
@@ -12,7 +24,6 @@ ATTINY_FLASH_MAX ?= 8192
 ATTINY_IMAGE ?= input_adapter_$(ATTINY_MCU)
 ATTINY_INPUT_ADAPTER_SRCS = src/firmware/Input/input_adapter_attiny861.c \
 	src/firmware/Input/ps2_keymap_us.c
-POWERSHELL ?= C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
 PS = $(POWERSHELL) -NoProfile
 PS_SCRIPT = $(PS) -ExecutionPolicy Bypass -File
 CL65_OPT_FLAGS ?= -Os
@@ -44,7 +55,7 @@ BOOT_HANDOFF_PARAM_ADDR_Z80 ?= 0x8800
 BOOT_HANDOFF_SECTOR_LIST_ADDR_Z80 ?= 0x8810
 MEMORY_FULL_RAM_CONTROL_ADDR_6502 ?= 0xFE00
 MEMORY_HIGH_BSS_ADDR_SYS_6502 ?= 0x2600
-MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x0600
+MEMORY_HIGH_BSS_SIZE_SYS_6502 ?= 0x0700
 MEMORY_HIGH_BSS_ADDR_STAGE0_6502 ?= 0x2600
 MEMORY_HIGH_BSS_SIZE_STAGE0_6502 ?= 0x0600
 TRANSIENT_LOAD_ORG_Z80 ?= 11520
@@ -113,6 +124,7 @@ APP_SRCS_VERA = src/apps/vera.c src/apps/app_status.c src/apps/app_platform_bloc
 APP_SRCS_DEBUG = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c src/apps/app_run_program.c
 APP_SRCS_SD = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_SRCS_BANK = src/apps/app_platform_bank.c src/apps/bank.c
+APP_6502_SRCS_BANK = src/platform/6502/app/app_platform_bank_6502.s
 APP_SRCS_TYPE = src/apps/type.c src/apps/app_status.c
 APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
 APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c $(APP_FAT_INFO_SRCS) $(APP_FAT_LABEL_SRCS)
@@ -155,6 +167,8 @@ ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     CLEAN_OUT_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)','$(ROM6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROM6502)' | Out-Null"
     CLEAN_STRAY_6502_OBJECTS := $(PS) -Command "Get-ChildItem -Path 'src' -Recurse -Filter '*.o' -File -ErrorAction SilentlyContinue | Remove-Item -Force"
     CLEAN_OUT_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)','$(ROMZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROMZ80)' | Out-Null"
+    CLEAN_ALL := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTDIR)'; New-Item -ItemType Directory -Force -Path '$(OUTDIR)' | Out-Null"
+    REMOVE_Z80_LOAD := $(PS) -Command "Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)\testload__.ihx'"
     COPY_SD_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)','$(SD6502)\OS','$(SD6502)\UTILS','$(SD6502)\GAMES' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_OS_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\OS';) $(foreach com,$(APP_UTILS_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\UTILS';) $(foreach com,$(APP_GAME_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\GAMES';)"
     COPY_SD_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)','$(SDZ80)\OS','$(SDZ80)\UTILS','$(SDZ80)\GAMES' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_OS_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\OS';) $(foreach com,$(APP_UTILS_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\UTILS';) $(foreach com,$(APP_GAME_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\GAMES';)"
 else
@@ -165,6 +179,8 @@ else
     CLEAN_OUT_6502 := rm -rf $(OUT6502) $(ROM6502) && mkdir -p $(OUT6502) $(ROM6502)
     CLEAN_STRAY_6502_OBJECTS := find src -name '*.o' -type f -delete
     CLEAN_OUT_Z80 := rm -rf $(OUTZ80) $(ROMZ80) && mkdir -p $(OUTZ80) $(ROMZ80)
+    CLEAN_ALL := rm -rf $(OUTDIR) && mkdir -p $(OUTDIR)
+    REMOVE_Z80_LOAD := rm -f $(OUTZ80)/testload__.ihx
     COPY_SD_6502 := rm -rf $(SD6502) && mkdir -p $(SD6502)/OS $(SD6502)/UTILS $(SD6502)/GAMES && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_OS_COMS),$(OUT6502)/$(com)) $(SD6502)/OS/ && cp $(foreach com,$(APP_UTILS_COMS),$(OUT6502)/$(com)) $(SD6502)/UTILS/ && cp $(foreach com,$(APP_GAME_COMS),$(OUT6502)/$(com)) $(SD6502)/GAMES/
     COPY_SD_Z80 := rm -rf $(SDZ80) && mkdir -p $(SDZ80)/OS $(SDZ80)/UTILS $(SDZ80)/GAMES && cp $(OUTZ80)/stage0.bin $(SDZ80)/STAGE0.BIN && cp $(OUTZ80)/system.bin $(SDZ80)/SYSTEM.BIN && cp $(foreach com,$(APP_OS_COMS),$(OUTZ80)/$(com)) $(SDZ80)/OS/ && cp $(foreach com,$(APP_UTILS_COMS),$(OUTZ80)/$(com)) $(SDZ80)/UTILS/ && cp $(foreach com,$(APP_GAME_COMS),$(OUTZ80)/$(com)) $(SDZ80)/GAMES/
 endif
@@ -277,6 +293,7 @@ system_6502: directories
 		-I src/include \
 		src/platform/6502/sys/system_image_start.s \
 		src/platform/6502/sys/os_call_entry.s \
+		src/platform/6502/sys/memory_bank_6502.s \
 		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c \
 		src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \
@@ -448,12 +465,12 @@ attiny_input_adapter_program: attiny_input_adapter
 		-U flash:w:$(OUTATTINY)/$(ATTINY_IMAGE).hex:i
 
 z80_load: directories
-	del $(OUTZ80)\testload__.ihx
-	zcc +z80 --no-crt src/load/lcdtest.asm -m -o $(OUTZ80)\testload
-	z88dk-appmake +glue -b $(OUTZ80)\testload --ihex
+	$(REMOVE_Z80_LOAD)
+	$(Z88DK) +z80 --no-crt src/load/lcdtest.asm -m -o $(OUTZ80)\testload
+	$(dir $(Z88DK))z88dk-appmake +glue -b $(OUTZ80)\testload --ihex
 
 install:
-	minipro -p AT28C256 -w ./$(ROMZ80)/rom_burn.bin
+	$(MINIPRO) -p AT28C256 -w ./$(ROMZ80)/rom_burn.bin
 
 clean:
-	rm -rf $(OUTDIR)/*
+	$(CLEAN_ALL)

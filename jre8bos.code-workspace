@@ -7,7 +7,6 @@
   "settings": {
     "files.exclude": {
       "**/build": true
-    },
-    "C_Cpp.default.configurationProvider": "ms-vscode.makefile-tools"
+    }
   }
 }

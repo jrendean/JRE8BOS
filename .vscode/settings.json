@@ -5,5 +5,10 @@
   },
   "editor.tabSize": 4,
   "editor.insertSpaces": true,
-  "makefile.configureOnOpen": false
+  "makefile.configureOnOpen": false,
+  "terminal.integrated.env.windows": {
+    "JRE8BOS_TOOLROOT": "C:\\JRE8BOS-Tools",
+    "PATH": "C:\\JRE8BOS-Tools\\make\\bin;C:\\JRE8BOS-Tools\\cc65\\bin;C:\\JRE8BOS-Tools\\z88dk\\bin;C:\\JRE8BOS-Tools\\avr8-gnu-toolchain\\bin;C:\\JRE8BOS-Tools\\avrdude;C:\\JRE8BOS-Tools\\openocd\\bin;${env:PATH}",
+    "ZCCCFG": "C:\\JRE8BOS-Tools\\z88dk\\lib\\config"
+  }
 }

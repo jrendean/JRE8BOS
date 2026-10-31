@@ -468,11 +468,15 @@ Z80 apps are fixed-address `.COM` images:
 - The 6502 resident high system area is intentionally tight right now but no
   longer competes with ROM or transient apps.
 - The current 6502 resident file window is `$8100-$FDFF`, ending before the I/O
-  page. Resident BSS/workspace now lives at `$2600-$2BFF`, with `$2C00-$2CFF`
-  as a guard before the `$2D00-$7EFF` transient app window.
+  page. Ordinary resident BSS lives at `$0200-$0FFF`; high workspace occupies
+  `$2600-$2CFF` before the `$2D00-$7EFF` transient app window. Bank-switching
+  primitives and their bounce buffer remain outside `$4000-$7FFF`.
 - The 6502 stage-zero image is intentionally separate from `SYSTEM.BIN`, so
   resident growth is constrained by the real `$8100-$F8FF` system window rather
   than a temporary low-RAM load window.
+- If the final 6502 `SYSTEM.BIN` sector would extend into the `$FE00-$FEFF` I/O
+  page, stage zero reads that sector into `$2600` workspace and copies only the
+  file's valid tail bytes below `$FE00`.
 - The build validates that the 6502 ROM has at least 1024 bytes between current
   ROM RAM/BSS/data use and the stage-zero load/stack address, because the ROM FAT
   and SD path has a non-trivial C call chain.
@@ -494,7 +498,7 @@ Z80 apps are fixed-address `.COM` images:
   API. The 6502 compiles the same surface and awaits hardware wiring/validation.
   Full FAT-workspace relocation is optional filesystem work, not a missing
   banking feature. Future banked RAM work should update this document before
-  changing linker maps or GAL decode. `docs/wiring/CURRENT_GAL_DECODE.md` records the active
+  changing linker maps or GAL decode. `docs/wiring/complete/CURRENT_GAL_DECODE.md` records the active
   JRE6502/JREZ80 GAL sources and the current banking fit. Current `$2D00` app
   placement is a convenient flat-memory choice, not a final bank-select hardware
   decision.

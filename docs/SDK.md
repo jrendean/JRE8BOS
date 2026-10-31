@@ -1,7 +1,7 @@
 # JRE8BOS Application SDK
 
 This guide is the practical starting point for a JRE8BOS `.COM` application.
-It complements [ABI.md](../ABI.md), which remains the authoritative reference
+It complements [ABI.md](ABI.md), which remains the authoritative reference
 for vector layout, structures, limits, and ABI-version history.
 
 ## Targets And Build Output
@@ -102,9 +102,14 @@ retained state only when the event belongs to the requested SNES port.
 
 ## Banked Resources
 
-Banked RAM is data storage, not executable app memory. On validated Z80 hardware
-the app pool is 24 banks of 16 KiB each, `$08-$1F`; the same API builds on 6502
-and reports unsupported until its memory card is wired.
+Banked RAM is data storage, not executable app memory. On both platforms the app
+pool is 24 banks of 16 KiB each, `$08-$1F`. Both Z80 and the manufactured-PCB
+6502 system have hardware-validated banking backends.
+
+The 6502 `$4000-$7FFF` window overlaps transient code and the cc65 software
+stack. Apps must never map it directly and continue executing C. Resident object
+and file transfers use a fixed-RAM bounce buffer, while `BANK.COM` uses a short
+low-memory assembly primitive that restores flat memory before returning to C.
 
 Use the allocation/object API rather than raw bank selection:
 

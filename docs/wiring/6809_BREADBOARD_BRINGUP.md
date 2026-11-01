@@ -97,6 +97,14 @@ interrupt source only after RAM, stack initialization, and all top-of-memory
 vectors are known to work. The 16550 can later use `/IRQ`; reserve `/FIRQ` for a
 source that genuinely benefits from the shorter fast-interrupt path.
 
+The finished standalone PCB should route UART IRQ, ATtiny `READY`, level-shifted
+VERA IRQ, and optional RTC/expansion requests separately into its GAL/CPLD. The
+logic produces the combined active-low `/IRQ`; a board timer may drive `/FIRQ`
+through a separate mask/force path. Keep the existing 10 kOhm pull-ups and add
+test pads on all raw requests plus CPU `/IRQ`, `/FIRQ`, and `/NMI`. Full wiring
+and software constraints are in
+[INTERRUPT_ARCHITECTURE.md](../INTERRUPT_ARCHITECTURE.md#individual-mc68b09p-pcb-wiring).
+
 ## Clock
 
 ### Recommended external-oscillator wiring

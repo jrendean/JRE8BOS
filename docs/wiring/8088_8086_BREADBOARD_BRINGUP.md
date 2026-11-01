@@ -148,6 +148,12 @@ Bring up every device by polling:
 - Leave 16550 and VERA interrupt outputs disconnected or route them only to test points.
 
 Add interrupt priority and acknowledge logic only after polling is reliable.
+The finished standalone PCB includes a local 8259A-compatible PIC or equivalent
+CPLD, its data and register interface, the CPU interrupt-acknowledge connection,
+and separate inputs for every peripheral request. It does not rely on the future
+backplane for vector generation. See
+[INTERRUPT_ARCHITECTURE.md](../INTERRUPT_ARCHITECTURE.md#individual-80888086-pcb-wiring)
+for the 8088 and 8086 low-byte-lane differences and the complete signal list.
 
 ## 8088 Breadboard
 

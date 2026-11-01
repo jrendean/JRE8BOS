@@ -140,6 +140,12 @@ Bring up every device by polling:
 - Leave 16550 and VERA interrupt outputs disconnected or route them only to test points.
 
 Add interrupt priority and acknowledge logic only after polling is reliable.
+The finished standalone PCB includes a local CPLD that accepts each peripheral
+request separately, encodes `/IPL2-/IPL0`, detects the CPU-space interrupt-
+acknowledge cycle from `FC2-FC0` and `/AS`, and asserts `/VPA` for an autovector.
+It does not rely on the future backplane for this function. See
+[INTERRUPT_ARCHITECTURE.md](../INTERRUPT_ARCHITECTURE.md#individual-68000-pcb-wiring)
+for the required nets, pull-ups, and test points.
 
 ## 68000 Breadboard
 

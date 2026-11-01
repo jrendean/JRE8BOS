@@ -38,6 +38,7 @@ output/              generated binaries and staged SD-card trees
 - [ABI](docs/ABI.md): boot services, OS vectors, memory maps, and app contract.
 - [Memory layout](docs/MEMORY_LAYOUT.md): measured platform memory organization.
 - [SDK](docs/SDK.md): transient application development.
+- [Interrupt architecture](docs/INTERRUPT_ARCHITECTURE.md): proposed interrupt uses, hardware adaptation, CPU-specific limitations, and implementation order.
 - [Roadmap](docs/ROADMAP.md): active and future work.
 - [Boot smoke test](docs/BOOT_SMOKE_TEST.md): hardware boot validation.
 - [Wiring notes](docs/wiring/README.md): active plans and completed hardware documentation.

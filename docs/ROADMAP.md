@@ -1035,6 +1035,18 @@ Questions to settle:
 - Is 8088/8086 DOS compatibility an objective, or should JRE8BOS stay its own OS with DOS-like conventions?
 - For 68000, do we want to support native larger address spaces immediately, or start with a constrained 16-bit-friendly profile?
 
+## Interrupts
+
+Interrupts were deliberately deferred during polling-based bring-up. The
+cross-platform design, source priorities, vector prerequisites, and limitations
+for 65C02, Z80, MC68B09P, 8088, 8086, and 68000 are now documented in
+`INTERRUPT_ARCHITECTURE.md`.
+
+Do not enable CPU interrupts yet. The 65C02 first needs stable RAM vectors after
+ROM reclaim, and the Z80 needs resident IM 1 or IM 2 entry points. Interrupt
+implementation follows the current portability audit and should start with one
+forced diagnostic source, followed by UART RX and ATtiny `READY`.
+
 ## General Cleanup Items
 
 Todo:

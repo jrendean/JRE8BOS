@@ -293,6 +293,10 @@ The current 6502 and Z80 boards do not depend on IRQ signaling, but the modular
 bus should provide it from the start. Cards may ignore the interrupt lines, poll
 their devices, or use interrupts later without changing the connector.
 
+See [INTERRUPT_ARCHITECTURE.md](../INTERRUPT_ARCHITECTURE.md) for the common
+source allocation and the CPU-specific interrupt adapters, acknowledge cycles,
+vector requirements, and limitations.
+
 Bus ownership:
 - `BUSREQ_N`
 - `BUSACK_N`

@@ -525,6 +525,9 @@ Use these rules when changing the architecture:
   contracts.
 - [ROADMAP.md](ROADMAP.md): planned memory banking, device routing, VERA commands,
   CP/M/DOS alignment, and additional CPU ports.
+- [INTERRUPT_ARCHITECTURE.md](INTERRUPT_ARCHITECTURE.md): cross-platform interrupt
+  source allocation, CPU-specific vector/acknowledge constraints, and staged
+  implementation plan.
 - [wiring/complete/VERA_WIRING_PLAN.md](wiring/complete/VERA_WIRING_PLAN.md): VERA
   integration notes.
 - [wiring/complete/SD_SPI_WIRING_PLAN.md](wiring/complete/SD_SPI_WIRING_PLAN.md): SD/SPI

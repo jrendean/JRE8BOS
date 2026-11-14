@@ -416,6 +416,26 @@ The port must account for big-endian data, byte-lane strobes, and 32-bit native 
 
 The first ROM should be an assembly-only diagnostic. Add shared C drivers only after ROM proves RAM and repeatable serial output.
 
+## Compiler Options and Windows 11 Plan
+
+| Option | Host route | Evaluation role |
+|---|---|---|
+| [m68k-elf GCC + Binutils](https://github.com/ddraig68k/m68k-elf-toolchain) | Windows cross-toolchain package; WSL fallback | First bare-metal C evaluation choice |
+| [vbcc](http://www.compilers.de/vbcc.html) + [vasm](http://sun.hasenbraten.de/vasm/) + [vlink](http://sun.hasenbraten.de/vlink/) | Windows host packages; current downloads need verification | Main alternative, Motorola assembly syntax |
+
+Set GCC `-m68000 -ffreestanding -fno-builtin` explicitly, with custom startup
+and linker layout. Audit runtime helpers for original-68000 instructions.
+The available Windows GCC releases must be version-pinned and tested locally;
+package availability does not establish Windows 11 validation. vbcc likewise
+needs a custom bare-metal configuration, not the default Amiga/Atari runtime.
+
+GNU as or vasm can assemble first ROM diagnostics. EASy68K is an educational
+assembler/simulator, not a C compiler. Emit and inspect the linked map before
+splitting even/odd ROM bytes according to this plan's big-endian lane wiring.
+See [planned CPU toolchains](../PLANNED_CPU_TOOLCHAINS.md) for setup, sources,
+optional discovery scripts, ABI checks, and the port acceptance sequence.
+There is no `make 68000` system target yet.
+
 ## References
 
 - NXP/Freescale, *M68000 8-/16-/32-Bit Microprocessors User's Manual*:
@@ -423,3 +443,78 @@ The first ROM should be an assembly-only diagnostic. Add shared C drivers only a
 - Microchip, *MCP131X/2X Voltage Supervisor*:
   https://ww1.microchip.com/downloads/en/DeviceDoc/MCP131X-2X-Voltage-Supervisor-DS20001985E.pdf
 - Local peripheral details: `complete/6502_MINIMAL_BRINGUP.md`, `complete/ATTINY_INPUT_ADAPTER_PLAN.md`, `complete/RTC_PLAN.md`, and `complete/CURRENT_GAL_DECODE.md`.
+
+## Parts List and Quantities
+
+Baseline: one standalone 4 MHz 68000, fixed GAL map, polled peripherals, and
+two-byte-lane memory. Quantities are per machine. Optional replacements are
+listed separately. These planning quantities require final package, timing,
+and breadboard-layout checks before construction.
+
+| Core part | Qty | Notes |
+|---|---:|---|
+| MC68000, compatible 64-pin part | 1 | Speed grade qualified for chosen clock |
+| 4 MHz 5V oscillator | 1 | Initial CPU clock |
+| 74HCT04 | 1 provision | Clock buffer if oscillator drive needs it; verify CPU timing |
+| MCP1319M supervisor | 1 | 4.6V threshold, approximately 200ms |
+| SOT-23-5 breadboard adapter | 1 | Supervisor |
+| Normally-open reset button | 1 | /MR to GND |
+| 2N3904 | 2 | Separate /RESET and /HALT sinks |
+| 4.7k resistor | 11 | Two base, two reset/halt pull-up, seven inactive CPU-input pull-ups |
+| GAL22V10 | 1 | Decode, strobes, qualified DTACK; fit to validate |
+| 512K x 8 SRAM | 2 | 1 MiB, upper/lower lanes |
+| AT28C256 EEPROM | 2 | 64 KiB, even/odd image halves |
+
+Optional ideal upgrades: one ATF1504AS plus one package adapter replaces the
+GAL for overlay, interrupt encoding/autovector, and timeout/BERR logic; three
+74HCT244s buffer 23 address bits; two 74HCT245s buffer 16 data bits. Add one
+0.1uF capacitor per added supply pair. No address latches are needed.
+### Shared peripheral and construction set (add to the core)
+
+| Part | Qty per machine | Notes |
+|---|---:|---|
+| 16550-compatible UART | 1 | Console |
+| UART reference oscillator | 1 | Retain frequency used by firmware divisors |
+| 5V-compatible USB-to-TTL serial adapter | 1 | TX/RX/GND; verify logic levels, no RS-232 voltages |
+| 8255 PPI | 1 | LCD, input adapter, optional RTC |
+| ATtiny861A | 1 | Programmed input-adapter firmware |
+| 10k resistor | 1 | ATtiny reset pull-up |
+| 4.7k resistor | 4 | Two PS/2 clock/data pairs |
+| PS/2 mini-DIN socket | 2 | Keyboard and mouse |
+| SNES controller socket | 4 | Four adapter ports |
+| AVR ISP header, 2 x 3 | 1 | Programming access |
+| HD44780-compatible LCD module | 1 | Four-bit interface |
+| 10k contrast potentiometer | 1 | LCD contrast |
+| LCD backlight resistor | 1 provision | Value per module; omit if module includes limiting |
+| VERA module | 1 | Include module-specific clock and SD socket |
+| SD card | 1 | VERA storage path |
+| Dual-supply direction-controlled 8-bit translator | 1 | VERA data bus; exact part/timing TBD |
+| 8-channel 5V-tolerant 3.3V output buffer | 2 | Five addresses, three strobes, reset; spare channels |
+| 3.3V regulated supply module | 1 | Sized for selected VERA; omit if carrier includes it |
+| 0.1uF ceramic capacitor | 30 provision | One per IC supply pair, including oscillators/translators; increase for modules with extra pairs |
+| 10uF-47uF bulk capacitor | 6 provision | One per breadboard power entry; adjust to layout |
+| Solderless breadboard | 6 provision | More may be needed for wide memory bus |
+| Regulated 5V supply | 1 | Current rating after module load budget |
+| Power-entry connector and switch | 1 each | Main supply |
+| Jumper wire assortment | 1 set | Short bus and explicit ground links |
+| Test header strip | 1 set | Clock, reset, strobes, address/data, READY |
+| Package breakout adapter | 1 per non-DIP package | In addition to supervisor adapter above |
+
+
+### Optional RTC set
+
+| Part | Qty | Notes |
+|---|---:|---|
+| MCP7940N | 1 | Battery-backed I2C RTC |
+| 74LS07 | 1 | Open-collector SCL/SDA drive |
+| 32.768 kHz, 6pF-load crystal | 1 | RTC timebase |
+| 10pF and 8.2pF capacitor | 1 each | Crystal loads per RTC plan |
+| CR2032 and holder | 1 each | Backup supply |
+| 4.7k resistor | 2 | SDA/SCL pull-ups |
+| 10k resistor | 3 | Two drive inputs; third for optional MFP |
+| 0.1uF capacitor | 2 | RTC and buffer bypass |
+
+One EEPROM programmer, one suitable PLD programmer, one AVR ISP programmer,
+one multimeter, and one oscilloscope or logic analyzer serve the whole bench.
+External accessories: one keyboard, one mouse, one display/cable, and up to
+four SNES controllers.

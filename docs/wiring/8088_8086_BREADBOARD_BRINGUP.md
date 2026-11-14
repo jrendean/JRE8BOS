@@ -127,7 +127,8 @@ Use the two reset nets as follows:
 
 | Device | Reset connection |
 |---|---|
-| 8088/8086 `RESET` | `RESET_H` |
+| CP82C84A `/RES` | `RESET_N` |
+| 8088/8086 `RESET` | CP82C84A `RESET` (pin 10) |
 | GAL or MMU CPLD `RESET_N` | `RESET_N` |
 | 8255 `RESET` | `RESET_H` |
 | conventional 16550 `MR` | `RESET_H` |
@@ -163,12 +164,42 @@ For the AMD parts currently available, start with the `P8088-2` at 5MHz. It is
 the faster 8MHz speed grade and has more margin than the standard `D8088`. The
 `P` and `D` prefixes primarily distinguish molded-plastic and hermetic packages.
 
-An 82C84/8284 is convenient but not mandatory. For this particular
-`P8088-2-at-5MHz` build, a 5MHz oscillator with approximately 50% duty cycle
-meets the published minimum high- and low-pulse widths. Buffer a TTL-output
-oscillator through a 74HCT04 so the CPU clock receives a fast, near-5V swing.
-Do not use a 5MHz, 50% clock with the standard D8088; use a proper divide-by-three
-clock or reduce a square clock to approximately 2.5-3MHz.
+Use the now-available **CP82C84A** on each x86 board, with a 15 MHz 5V
+canned oscillator for a 5 MHz CPU clock. This supersedes the direct square
+clock and 74HCT04 arrangement. Start the 8086 at 5 MHz only if its speed grade
+supports it. One CP82C84A is needed per machine, two for simultaneous builds;
+the 15 MHz source must be obtained separately if not already available.
+
+### CP82C84A wiring (both machines)
+
+Use the 18-pin PDIP connections below:
+
+| Pin | Signal | Connection |
+|---:|---|---|
+| 18, 9 | VCC, GND | +5V, GND; 0.1uF across pins |
+| 14 | EFI | 15 MHz oscillator output |
+| 13 | F/C | +5V |
+| 17, 16 | X1, X2 | GND, unconnected respectively |
+| 1 | CSYNC | GND |
+| 8 | CLK | CPU CLK: 5 MHz, approximately one-third high |
+| 2, 12 | PCLK, OSC | Unconnected initially |
+| 11 | /RES | MCP1319M RESET_N |
+| 10 | RESET | CPU RESET |
+| 3, 4 | /AEN1, RDY1 | GND, +5V initially |
+| 7, 6 | /AEN2, RDY2 | +5V, GND respectively; disable second path |
+| 15 | /ASYNC | GND: two-stage READY synchronization |
+| 5 | READY | CPU READY |
+
+Peripheral reset stays on the supervisor outputs. Never join CP82C84A RESET
+and MCP1319M RESET_H. Later replace the RDY1 high strap with active-high
+decoder ready; account for synchronization latency when designing waits.
+Keep the CPU clock running during waits. Check clock, reset, and READY before
+the first ROM fetch.
+
+Alternatively use a 15 MHz parallel fundamental crystal with two load
+capacitors chosen for its load specification; strap F/C and EFI low. Populate
+only one source option. See the
+[Renesas datasheet](https://www.renesas.com/en/document/dst/82c84a-datasheet).
 
 Both AMD parts are dynamic NMOS CPUs. Keep the clock running and within the
 data-sheet period limits. Do not single-step them by stopping the clock; insert
@@ -179,7 +210,7 @@ READY wait states while the clock continues.
 - AMD P8088-2
 - MCP1319M, 4.6V threshold and approximately 200ms delay, on a SOT-23-5 adapter
 - normally-open reset pushbutton from MCP1319M `/MR` to GND
-- 5MHz canned oscillator and one 74HCT04 clock buffer
+- one CP82C84A and one 15 MHz 5V canned oscillator
 - two 74HCT573 address latches
 - one 74HCT245 data transceiver
 - one GAL22V10 fixed decoder
@@ -192,13 +223,13 @@ READY wait states while the clock continues.
 
 ```text
 MN/MX     -> +5V                         minimum mode
-READY     -> +5V                         no wait states initially
+READY     <- CP82C84A READY (pin 5)
 TEST      -> GND                         WAIT continues when TEST is low
 HOLD      -> GND
 INTR      -> 10k pulldown
 NMI       -> 10k pulldown
-CLK       <- buffered 5MHz oscillator
-RESET     <- MCP1319M RESET_H (pin 3)
+CLK       <- CP82C84A CLK (pin 8), 5 MHz
+RESET     <- CP82C84A RESET (pin 10)
 VCC       -> +5V
 both GND  -> GND
 ```
@@ -336,8 +367,8 @@ useful first stack is in low RAM, for example `SS=0000`, `SP=7FFE`.
   generates controlled wait states, records ROM/diagnostic state, and exposes
   spare decoded selects.
 - Buffer A8-A15 and the latched address bus with 74HCT244 devices.
-- Keep READY high by default, but synchronize any asynchronous wait request
-  before it reaches the CPU.
+- Keep CP82C84A RDY1 high initially; synchronize later wait requests through
+  this chip rather than driving CPU READY directly.
 - Add a timeout/fault LED for cycles that select no device.
 - Use software far-memory copies for RAM above 64KiB instead of recreating the
   current 16KiB hardware bank window. Add a compatibility window only if the
@@ -362,9 +393,7 @@ This is the opposite polarity and name order from the 8088 `IO/M` signal.
 - 8086 or 80C86 in minimum mode
 - MCP1319M, 4.6V threshold and approximately 200ms delay, on a SOT-23-5 adapter
 - normally-open reset pushbutton from MCP1319M `/MR` to GND
-- data-sheet-compliant CPU clock; an 82C84 is preferred for a full-speed NMOS
-  part, while a conservative square clock may be used only after its high/low
-  widths are checked against the exact speed grade
+- one CP82C84A and one 15 MHz 5V canned oscillator for initial 5 MHz operation
 - three 74HCT573 address/byte-enable latches
 - two 74HCT245 system-data transceivers
 - GAL22V10 for a coarse fixed map, or preferably ATF1504AS
@@ -378,17 +407,17 @@ Use the same initial policy as the 8088:
 
 ```text
 MN/MX -> +5V
-READY -> +5V
+READY <- CP82C84A READY (pin 5)
+CLK   <- CP82C84A CLK (pin 8), 5 MHz
 TEST  -> GND
 HOLD  -> GND
 INTR  -> 10k pulldown
 NMI   -> 10k pulldown
-RESET <- MCP1319M RESET_H (pin 3)
+RESET <- CP82C84A RESET (pin 10)
 ```
 
-An 80C86/8086 READY input is not internally synchronized. Tying it permanently
-high is safe for zero-wait bring-up; a later peripheral-generated READY path
-must be synchronized to the CPU clock.
+An 80C86/8086 READY input is not internally synchronized. Use the CP82C84A
+READY output even for zero-wait bring-up, with RDY1 held high initially.
 
 ### Address, byte enables, and data bus
 
@@ -510,8 +539,8 @@ in the low EEPROM and the next byte is in the high EEPROM.
 
 ### Ideal 8086 additions
 
-- Use an 82C84/8284 clock and READY synchronizer at the selected full clock
-  rate.
+- Retain the CP82C84A; increase the source frequency only after checking CPU,
+  memory, peripheral, and wait-state timing at the proposed rate.
 - Use an ATF1504AS for full 20-bit map decode, byte-lane selects, peripheral
   steering enables, wait states, and diagnostic outputs.
 - Buffer A16-A19 and all latched address groups before they fan out across
@@ -564,7 +593,7 @@ Neither CPU needs 6502/Z80-style hardware banking. Use native 20-bit addresses a
 
 ### 8088
 
-1. Fit CPU, MCP1319M, reset button, oscillator, HCT clock buffer, and both
+1. Fit CPU, MCP1319M, reset button, 15 MHz oscillator, CP82C84A, and both
    address latches.
 2. Confirm CLK amplitude and RESET timing before fitting memories.
 3. Confirm ALE pulses and latched `FFFF0` during the reset fetch.
@@ -599,6 +628,28 @@ The two ports can share most C sources, but their minimal peripheral addressing 
 
 First ROMs should be assembly-only diagnostics. Add shared C drivers only after ROM proves RAM and repeatable serial output.
 
+## Compiler Options and Windows 11 Plan
+
+| Option | Host route | Evaluation role |
+|---|---|---|
+| [Open Watcom v2](https://github.com/open-watcom/open-watcom-v2) | Native Windows host tools | First choice: wcc, wasm, wlink, wlib |
+| [IA-16 GCC](https://github.com/tkchia/gcc-ia16) | WSL/Ubuntu route | GNU alternative with far-pointer support |
+| Turbo C / Borland C | Historical DOS tools via DOSBox | Legacy option, not the preferred reproducible setup |
+
+Use **wcc**, not wcc386, with explicit `-0` for original 8088/8086 code.
+Start small-model experiments with `-ms`; settle segmentation and far-pointer
+ABI before porting the OS. Supply custom startup/link directives and runtime;
+DOS and PC BIOS services are unavailable on these standalone systems.
+[NASM](https://www.nasm.us/) is an additional assembler for first flat ROMs
+with `BITS 16` and `CPU 8086`; it is not a C compiler. Use compatible OMF
+objects when linking assembly with Watcom C.
+
+Both CPUs share compiler code generation; their platform I/O stride and byte
+lanes remain different. Ordinary desktop GCC `-m16` does not target an 8086.
+See [planned CPU toolchains](../PLANNED_CPU_TOOLCHAINS.md) for installation,
+discovery scripts, memory-model decisions, sources, and acceptance checks.
+There are no `make 8088` or `make 8086` system targets yet.
+
 ## References
 
 - AMD, *8088/8088-2 8-Bit HMOS Microprocessor*, in the 1983 AMD MOS
@@ -608,8 +659,89 @@ First ROMs should be assembly-only diagnostics. Add shared C drivers only after 
   https://www.renesas.com/document/dst/80c88-datasheet
 - Renesas, *80C86 Datasheet*:
   https://www.renesas.com/en/document/dst/80c86-datasheet
+
+  (PLCC) https://www.lcsc.com/datasheet/C3232732.pdf
 - Renesas, *82C84A Datasheet*:
   https://www.renesas.com/en/document/dst/82c84a-datasheet
 - Microchip, *MCP131X/2X Voltage Supervisor*:
   https://ww1.microchip.com/downloads/en/DeviceDoc/MCP131X-2X-Voltage-Supervisor-DS20001985E.pdf
 - Local peripheral details: `complete/6502_MINIMAL_BRINGUP.md`, `complete/ATTINY_INPUT_ADAPTER_PLAN.md`, `complete/RTC_PLAN.md`, and `complete/CURRENT_GAL_DECODE.md`.
+
+## Parts List and Quantities
+
+Quantities below are **per complete standalone machine**, not a combined
+shopping total. Fit the core first, then the shared peripheral set. The
+baseline uses a GAL decoder and polled I/O; optional replacements are separate.
+These are planning quantities, not a released PCB BOM. Package adapters,
+decoupling, breadboards, and wires must match the actual selected packages and
+layout. Existing modules may already contain some supporting parts.
+
+| Core part | 8088 qty | 8086 qty | Notes |
+|---|---:|---:|---|
+| CPU | 1 | 1 | P8088-2 / speed-qualified 8086 or 80C86 |
+| CP82C84A, 18-pin DIP | 1 | 1 | Now available; one per board |
+| 15 MHz 5V canned oscillator | 1 | 1 | EFI source; produces 5 MHz CPU clock |
+| MCP1319M supervisor | 1 | 1 | 4.6V threshold, approximately 200ms |
+| SOT-23-5 to breadboard adapter | 1 | 1 | Supervisor |
+| Normally-open reset pushbutton | 1 | 1 | /MR to GND |
+| 74HCT573 | 2 | 3 | Address/status latches |
+| 74HCT245 | 1 | 2 | Main data bus |
+| GAL22V10 | 1 | 1 | CPU-specific image, not current JRE8MMU |
+| 512K x 8 SRAM, 5V | 1 | 2 | 8086 pair maps first 512 KiB initially |
+| AT28C256 / 32K x 8 EEPROM | 1 | 2 | 8086 even/odd ROM images |
+| 10k resistor | 2 | 2 | INTR and NMI pulldowns |
+
+### Shared peripheral and construction set (add to either core)
+
+| Part | Qty per machine | Notes |
+|---|---:|---|
+| 16550-compatible UART | 1 | Console |
+| UART reference oscillator | 1 | Retain frequency used by firmware divisors |
+| 5V-compatible USB-to-TTL serial adapter | 1 | TX/RX/GND; verify logic levels, no RS-232 voltages |
+| 8255 PPI | 1 | LCD, input adapter, optional RTC |
+| ATtiny861A | 1 | Programmed input-adapter firmware |
+| 10k resistor | 1 | ATtiny reset pull-up |
+| 4.7k resistor | 4 | Two PS/2 clock/data pairs |
+| PS/2 mini-DIN socket | 2 | Keyboard and mouse |
+| SNES controller socket | 4 | Four adapter ports |
+| AVR ISP header, 2 x 3 | 1 | Programming access |
+| HD44780-compatible LCD module | 1 | Four-bit interface |
+| 10k contrast potentiometer | 1 | LCD contrast |
+| LCD backlight resistor | 1 provision | Value per module; omit if module includes limiting |
+| VERA module | 1 | Include module-specific clock and SD socket |
+| SD card | 1 | VERA storage path |
+| Dual-supply direction-controlled 8-bit translator | 1 | VERA data bus; exact part/timing TBD |
+| 8-channel 5V-tolerant 3.3V output buffer | 2 | Five addresses, three strobes, reset; spare channels |
+| 3.3V regulated supply module | 1 | Sized for selected VERA; omit if carrier includes it |
+| 0.1uF ceramic capacitor | 30 provision | One per IC supply pair, including oscillators/translators; increase for modules with extra pairs |
+| 10uF-47uF bulk capacitor | 6 provision | One per breadboard power entry; adjust to layout |
+| Solderless breadboard | 6 provision | More may be needed for wide memory bus |
+| Regulated 5V supply | 1 | Current rating after module load budget |
+| Power-entry connector and switch | 1 each | Main supply |
+| Jumper wire assortment | 1 set | Short bus and explicit ground links |
+| Test header strip | 1 set | Clock, reset, strobes, address/data, READY |
+| Package breakout adapter | 1 per non-DIP package | In addition to supervisor adapter above |
+
+### Optional additions and substitutions (per machine)
+
+| Part | Qty | Change to baseline |
+|---|---:|---|
+| ATF1504AS and package adapter | 1 each | Replace GAL, CPU-specific image; fit/timing still to validate |
+| 74HCT244 address buffers | 3 | Up to 20 address bits; optional bus buffering |
+| 74HCT245 peripheral steering | 2 | 8086 only, additional to its two main transceivers |
+| 8259A-compatible PIC | 1 | Finished interrupt-capable PCB unless implemented in CPLD |
+| MCP7940N | 1 | Optional RTC |
+| 74LS07 | 1 | RTC open-collector drive |
+| 32.768 kHz, 6pF-load crystal | 1 | RTC |
+| 10pF / 8.2pF capacitor | 1 each | RTC crystal loads |
+| CR2032 and holder | 1 each | RTC backup |
+| 4.7k resistor | 2 | RTC SDA/SCL pull-ups |
+| 10k resistor | 3 | RTC two drive-input pull-ups and optional MFP pull-up |
+| 0.1uF capacitor | 2 | RTC and LS07; add bypass for other optional ICs |
+| 15 MHz parallel fundamental crystal | 1 | Alternative to canned source, not additional |
+| Crystal load capacitor | 2 | Values selected for crystal load and stray capacitance |
+
+Bench equipment shared across machines: one EEPROM programmer, one suitable
+GAL/CPLD programmer, one AVR ISP programmer, one multimeter, and one
+oscilloscope or logic analyzer. Keyboard, mouse, display/cable, and up to four
+SNES controllers are external accessories, one of each except controllers.

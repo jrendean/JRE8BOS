@@ -362,22 +362,80 @@ and `$1F`.
 Leave VERA IRQ disconnected or at a test point until its software vector and
 electrical interface are implemented.
 
-## Suggested Parts
+## Parts List and Quantities
 
-- MC68B09P CPU
-- 8 MHz 5V oscillator, plus a 4 MHz fallback if available
-- MCP1319M 5V reset supervisor and reset pushbutton
-- AT28C256 EEPROM
-- two 62256 SRAMs for a simple 64 KiB build, or a suitable larger SRAM
-- GAL22V10 for the minimal decoder or ATF1504AS for the preferred decoder
-- 16550-compatible UART and its proven reference clock/interface
-- 8255 PPI devices as required by the existing peripheral arrangement
-- 74LS07 for open-collector I2C drive
-- proper VERA level translators
-- 0.1uF ceramic capacitor per IC and 10uF-47uF bulk capacitors
-- 4.7k-10k pull-up resistors
-- logic probe or oscilloscope and, ideally, a logic analyzer
+Baseline: one standalone MC68B09P with two 62256 SRAMs, AT28C256 ROM,
+ATF1504AS overlay/decode, polled UART, and the peripheral set below. Quantities
+are per machine. This fixes one of the memory/decoder alternatives for planning;
+PLD fitting and hardware timing remain unvalidated. Construction quantities
+are allowances; final adapters and bypass counts follow selected packages.
 
+| Core part | Qty | Notes |
+|---|---:|---|
+| MC68B09P | 1 | Internal clock-generation version, not 6809E |
+| 8 MHz 5V canned oscillator | 1 | 2 MHz E/Q bus |
+| MCP1319M supervisor | 1 | 5V threshold option, approximately 200ms |
+| SOT-23-5 breadboard adapter | 1 | Supervisor |
+| Normally-open reset button | 1 | /MR to GND |
+| 62256 SRAM | 2 | 64 KiB physical RAM |
+| AT28C256 EEPROM | 1 | 32 KiB boot overlay |
+| ATF1504AS and package adapter | 1 each | New 6809-specific logic |
+| 10k resistor | 7 | /NMI, /IRQ, /FIRQ, /DMA/BREQ, MRDY, /HALT, /RESET pull-ups |
+
+Optional core alternatives: one 4 MHz oscillator replaces the 8 MHz part for
+1 MHz bus operation; one GAL22V10 plus one 74HCT74 reset-cleared overlay latch
+replaces the CPLD for a reduced build, subject to equation fitting. A single
+512K x 8 SRAM can replace both 62256s with revised decode/banking. Do not add
+alternative memory parts to the baseline count.
+### Shared peripheral and construction set (add to the core)
+
+| Part | Qty per machine | Notes |
+|---|---:|---|
+| 16550-compatible UART | 1 | Console |
+| UART reference oscillator | 1 | Retain frequency used by firmware divisors |
+| 5V-compatible USB-to-TTL serial adapter | 1 | TX/RX/GND; verify logic levels, no RS-232 voltages |
+| 8255 PPI | 1 | LCD, input adapter, optional RTC |
+| ATtiny861A | 1 | Programmed input-adapter firmware |
+| 10k resistor | 1 | ATtiny reset pull-up |
+| 4.7k resistor | 4 | Two PS/2 clock/data pairs |
+| PS/2 mini-DIN socket | 2 | Keyboard and mouse |
+| SNES controller socket | 4 | Four adapter ports |
+| AVR ISP header, 2 x 3 | 1 | Programming access |
+| HD44780-compatible LCD module | 1 | Four-bit interface |
+| 10k contrast potentiometer | 1 | LCD contrast |
+| LCD backlight resistor | 1 provision | Value per module; omit if module includes limiting |
+| VERA module | 1 | Include module-specific clock and SD socket |
+| SD card | 1 | VERA storage path |
+| Dual-supply direction-controlled 8-bit translator | 1 | VERA data bus; exact part/timing TBD |
+| 8-channel 5V-tolerant 3.3V output buffer | 2 | Five addresses, three strobes, reset; spare channels |
+| 3.3V regulated supply module | 1 | Sized for selected VERA; omit if carrier includes it |
+| 0.1uF ceramic capacitor | 30 provision | One per IC supply pair, including oscillators/translators; increase for modules with extra pairs |
+| 10uF-47uF bulk capacitor | 6 provision | One per breadboard power entry; adjust to layout |
+| Solderless breadboard | 6 provision | More may be needed for wide memory bus |
+| Regulated 5V supply | 1 | Current rating after module load budget |
+| Power-entry connector and switch | 1 each | Main supply |
+| Jumper wire assortment | 1 set | Short bus and explicit ground links |
+| Test header strip | 1 set | Clock, reset, strobes, address/data, READY |
+| Package breakout adapter | 1 per non-DIP package | In addition to supervisor adapter above |
+
+
+### Optional RTC set
+
+| Part | Qty | Notes |
+|---|---:|---|
+| MCP7940N | 1 | Battery-backed I2C RTC |
+| 74LS07 | 1 | Open-collector SCL/SDA drive |
+| 32.768 kHz, 6pF-load crystal | 1 | RTC timebase |
+| 10pF and 8.2pF capacitor | 1 each | Crystal loads per RTC plan |
+| CR2032 and holder | 1 each | Backup supply |
+| 4.7k resistor | 2 | SDA/SCL pull-ups |
+| 10k resistor | 3 | Two drive inputs; third for optional MFP |
+| 0.1uF capacitor | 2 | RTC and buffer bypass |
+
+One EEPROM programmer, one suitable PLD programmer, one AVR ISP programmer,
+one multimeter, and one oscilloscope or logic analyzer serve the whole bench.
+External accessories: one keyboard, one mouse, one display/cable, and up to
+four SNES controllers.
 ## Bring-Up Tests
 
 ### 1. Power, reset, and clock
@@ -448,7 +506,7 @@ The port should include:
 - platform build and size-validation targets; and
 - hardware smoke tests equivalent to the current 6502/Z80 tests.
 
-CMOC is a candidate C compiler, not yet a committed choice. Before selecting a
+CMOC plus LWTOOLS is the first evaluation choice, not yet a committed OS toolchain. Before selecting a
 toolchain, compile representative FAT, shell, and app code and verify code size,
 custom linker placement, assembly interoperation, and a stable calling
 convention.
@@ -469,6 +527,24 @@ call-stub layout to be CPU-specific.
 - 6809 C compiler and app calling convention.
 - Whether `/IRQ` is dedicated to the UART or combined with future sources.
 - Physical breadboard grouping and test headers before wiring long buses.
+
+## Compiler Options and Windows 11 Plan
+
+| Option | Host route | Evaluation role |
+|---|---|---|
+| [CMOC](http://sarrazip.com/dev/cmoc.html) + [LWTOOLS](https://www.lwtools.ca/) | WSL2 recommended; Cygwin alternative | First C evaluation choice; CMOC is a C-like subset |
+| [GCC6809](https://github.com/jmatzen/gcc6809) | Source-build route, preferably WSL | Alternative; pin fork, version, and runtime |
+| [vbcc](http://www.compilers.de/vbcc.html), 6809 backend | Verify host package and target libraries | Further comparison candidate |
+
+Use LWASM alone for initial ROM diagnostics. LWTOOLS has Windows downloads;
+this does not establish that CMOC has an equivalent ready-made native package.
+Use CMOC's generic target rather than a CoCo ROM/library assumption. The first
+evaluation choice is provisional until FAT/shell code size, language support,
+startup, linker placement, and assembly ABI have been tested.
+
+See [planned CPU toolchains](../PLANNED_CPU_TOOLCHAINS.md) for Windows layout,
+WSL discovery commands, alternatives, sources, and the build acceptance checklist.
+There is no `make 6809` target yet.
 
 ## References
 

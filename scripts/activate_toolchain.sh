@@ -21,6 +21,17 @@ prepend_if_directory "$JRE8BOS_TOOLROOT/avr8-gnu-toolchain/bin"
 prepend_if_directory "$JRE8BOS_TOOLROOT/z88dk/bin"
 prepend_if_directory "$JRE8BOS_TOOLROOT/cc65/bin"
 prepend_if_directory "$JRE8BOS_TOOLROOT/make/bin"
+# Opt in; these CPU ports do not yet have firmware build targets.
+if [ "${JRE8BOS_INCLUDE_PLANNED:-0}" = 1 ]; then
+    prepend_if_directory "$JRE8BOS_TOOLROOT/cmoc/bin"
+    prepend_if_directory "$JRE8BOS_TOOLROOT/lwtools/bin"
+    prepend_if_directory "$JRE8BOS_TOOLROOT/m68k-elf/bin"
+    prepend_if_directory "$JRE8BOS_TOOLROOT/vbcc/bin"
+    if [ -d "$JRE8BOS_TOOLROOT/vbcc" ]; then
+        VBCC="$JRE8BOS_TOOLROOT/vbcc"
+        export VBCC
+    fi
+fi
 export PATH
 
 if [ -d "$JRE8BOS_TOOLROOT/z88dk/lib/config" ]; then
@@ -36,3 +47,12 @@ for command_name in make cl65 zcc avr-gcc avr-objcopy avr-size avrdude openocd m
         printf 'missing %-12s\n' "$command_name"
     fi
 done
+if [ "${JRE8BOS_INCLUDE_PLANNED:-0}" = 1 ]; then
+    for command_name in cmoc lwasm lwlink lwar m68k-elf-gcc m68k-elf-as m68k-elf-ld m68k-elf-objcopy m68k-elf-objdump vc vbccm68k vasmm68k_mot vlink; do
+        if command -v "$command_name" >/dev/null 2>&1; then
+            printf 'planned found   %-18s %s\n' "$command_name" "$(command -v "$command_name")"
+        else
+            printf 'planned missing %-18s\n' "$command_name"
+        fi
+    done
+fi

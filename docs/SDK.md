@@ -20,6 +20,10 @@ cc65 object files are created under `output/`, never at the repository root.
 `make clean_6502` also removes any stale source-tree `.o` files left by a manual
 direct compiler invocation.
 
+Planned 6809, 8088/8086, and 68000 ports are tracked in
+[Planned CPU Toolchains](PLANNED_CPU_TOOLCHAINS.md). Compiler discovery support
+does not add application targets or establish their binary ABI.
+
 ## App Shape
 
 Application source lives in `src/apps/`. Include `app_common.h` and implement

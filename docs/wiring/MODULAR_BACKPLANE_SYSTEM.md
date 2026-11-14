@@ -864,6 +864,14 @@ The 8088 card is simpler for an 8-bit shared bus. The 8086 card can use both
 byte lanes and should be treated as a separate variant if full 16-bit memory
 access matters.
 
+Use one now-available CP82C84A per x86 CPU card. Start with a 15 MHz
+5V EFI oscillator for a 5 MHz CPU clock; use its RESET and synchronized READY
+outputs for the CPU. Follow the full pin-level connections in
+[the standalone x86 plan](8088_8086_BREADBOARD_BRINGUP.md#cp82c84a-wiring-both-machines).
+The backplane reset feeds CP82C84A /RES. Adapt the backplane ready polarity
+to active-high RDY1; do not bypass the synchronizer or enable the unused
+second ready path. Check the CPU speed grade before selecting the clock rate.
+
 ### Responsibilities
 - Demultiplex address/data lines
 - Generate stable address bus with latches
@@ -874,12 +882,13 @@ access matters.
 ### Text Schematic
 ```text
 8088 AD0-AD7   <-> 8282/74HCT573 latch + 74HCT245 -> BP_A0-A7 / BP_D0-D7
-8088 A8-A19    -> address buffers -> BP_A8-BP_A19
+8088 A8-A15    -> address buffers -> BP_A8-BP_A15
+8088 A16/S3-A19/S6 -> ALE latch -> buffers -> BP_A16-BP_A19
 ALE            -> address latch enable
-M/IO_N         -> GAL -> BP_MEMREQ_N / BP_IOREQ_N
+8088 IO/M      -> GAL -> BP_MEMREQ_N / BP_IOREQ_N
 RD_N/WR_N      -> BP_RD_N / BP_WR_N
 GAL            -> BP_IOSEL0_N through BP_IOSEL7_N
-READY          <- BP_READY_N adapter
+READY          <- CP82C84A READY <- RDY1 <- BP_READY_N polarity adapter
 INTR/NMI       <- interrupt combiner
 BP_BE0_N       asserted for all cycles
 BP_BE1_N       deasserted for 8088
@@ -1164,6 +1173,14 @@ drive the data bus only during selected reads. Each CPU card must make its
 card CPU-neutral: it does not know whether the active CPU is a 6502, Z80, 8088,
 8086, or 68000.
 
+## Compiler Planning
+
+For the future CPU cards, evaluate CMOC/LWTOOLS for 6809, Open Watcom v2
+for 8088/8086, and m68k-elf GCC or vbcc for 68000. See
+[Windows 11 toolchain options and preparation](../PLANNED_CPU_TOOLCHAINS.md).
+Card bus adaptation does not supply a compiler runtime or OS/app ABI; those
+remain CPU-port work. Existing 65C02/Z80 toolchains stay in use.
+
 ## Recommended Next Step
 Choose either the 96-pin 16-bit-capable backplane or the 62-pin 8-bit-only
 backplane, then design these first:
@@ -1172,3 +1189,66 @@ backplane, then design these first:
 3. Console/utility I/O card with 16550, timer, GPIO, and optional SPI header
 
 After those work, add Z80 and 68000 CPU cards against the same bus contract.
+
+## Parts List and Quantities
+
+This is a planning BOM for **one backplane system with one installed CPU
+card**, one 16-bit memory card, and one console card. CPU-card variants are
+alternatives. The architecture has no released schematics, so programmable
+logic fitting, timing, connectors, and passive counts need schematic review.
+The standalone breadboard BOMs are separate builds; do not add their complete
+machine counts to these card counts.
+
+| Common assembly / part | Qty | Allocation |
+|---|---:|---|
+| Passive backplane PCB | 1 | Proposed 96-pin DIN variant |
+| 96-pin DIN backplane socket | 5 provision | CPU, memory, console, video, spare |
+| CPU-card PCB and mating DIN connector | 1 each | Choose one variant below |
+| Memory-card PCB and mating DIN connector | 1 each | Two-lane baseline |
+| Console-card PCB and mating DIN connector | 1 each | UART and GPIO |
+| Regulated 5V supply | 1 | Rating after complete load budget |
+| Power connector, power switch, fuse/holder | 1 each | Fuse rating after load budget |
+| MCP1319M supervisor | 1 | Backplane reset source |
+| Normally-open reset button | 1 | Supervisor /MR |
+| 512K x 8 SRAM | 2 | Low/high lane memory card |
+| 32K x 8 EEPROM | 2 | Low/high lane boot ROM |
+| Memory-card CPLD and package adapter | 1 each | ATF1504AS candidate; final pin/logic fit TBD |
+| 16550 UART | 1 | Console card |
+| UART reference oscillator | 1 | Match software divisor |
+| 8255 PPI | 2 | Console/utility GPIO allocation |
+| Console decode GAL/CPLD | 1 | CPU-neutral local selection |
+| 5V-compatible USB-to-TTL serial adapter | 1 | Serial console connection |
+| 0.1uF bypass capacitor | 40 provision | At least one per fitted IC power pair |
+| 10uF-47uF bulk capacitor | 6 provision | Backplane and each populated card |
+| 4.7k and 10k resistor | 20 each provision | Pull-ups, straps; assign after schematic |
+| Header/jumper assortment | 1 set | Configuration and test points |
+
+| CPU-card option | Qty per chosen card | Notes |
+|---|---:|---|
+| 65C02 or Z80 | 1 | Select one, with one speed-qualified clock source |
+| 8088 or 8086 | 1 | Select one; replaces 65C02/Z80 option |
+| CP82C84A | 1 | Required on either x86 variant; now available |
+| 15 MHz 5V oscillator | 1 | x86 EFI source, 5 MHz CPU clock |
+| 74HCT573 | 2 / 3 | 8088 / 8086 address/status latches |
+| 68000 | 1 | Alternative CPU, with one speed-qualified clock source |
+| 2N3904 | 2 | 68000 separate reset/halt sinks |
+| 4.7k resistor | 4 | 68000 reset-stage bases and pull-ups, additional |
+| CPU bus-control CPLD and adapter | 1 each | Part must fit CPU-specific strobes, waits, interrupts |
+| 74HCT244 | 3 provision | Up to 24 address bits |
+| 74HCT245 | 1 / 2 | 8-bit / 16-bit data path |
+| 8259A-compatible PIC | 1 optional | x86 if interrupt controller is not in CPLD |
+| Z80 CTC | 1 optional | Z80 timer/interrupt design |
+
+Optional video/input/RTC set: one video-card PCB and DIN connector, one VERA
+module, one SD card, one 3.3V supply module, one bidirectional 8-bit data
+translator, and two 8-channel control/address translation buffers. Add one
+ATtiny861A, one ISP header, two PS/2 sockets, four SNES sockets, four 4.7k
+PS/2 pull-ups, one 10k ATtiny reset pull-up, one LCD and one 10k contrast pot
+(backlight limiting per LCD). Optional RTC requires one MCP7940N, one 74LS07,
+one 32.768 kHz crystal, one 10pF and one 8.2pF capacitor, one CR2032 and holder,
+two 4.7k and three 10k pull-ups, and two 0.1uF bypass capacitors. Add bypass
+capacitors for every other optional IC power pair. Module-integrated parts
+should be deducted only after checking the selected carrier.
+
+Shared bench tools: one EEPROM programmer, one suitable PLD programmer, one
+AVR ISP programmer, one multimeter, and one oscilloscope or logic analyzer.

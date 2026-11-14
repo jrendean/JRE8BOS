@@ -84,6 +84,28 @@ macOS builds require PowerShell 7's `pwsh` command because the makefile uses the
 same validation, staging, and reporting scripts on every host. Python, Node.js,
 CMake, and Java are not required for normal repository builds.
 
+## Planned 6809, 8088/8086, and 68000 toolchains
+
+The first evaluation choices are CMOC + LWTOOLS for 6809 (WSL2/Cygwin),
+Open Watcom v2 for 8088/8086 (native Windows), and bare-metal m68k-elf GCC
+for 68000 (native Windows package or WSL). Alternatives include GCC6809,
+IA-16 GCC, and vbcc/vasm/vlink. These ports have no system build targets yet.
+
+[Planned CPU Toolchains on Windows 11](docs/PLANNED_CPU_TOOLCHAINS.md) compares
+options, links to project downloads/manuals, defines the optional tool-root
+layout, and lists the startup, linker, runtime, and ABI work still required.
+Add optional native tool folders to this terminal with:
+
+```powershell
+. .\scripts\activate_toolchain.ps1 -IncludePlanned
+.\scripts\check_planned_toolchains.ps1 -Target 808x
+# For CMOC installed inside an existing WSL distribution:
+.\scripts\check_planned_toolchains.ps1 -Target 6809 -WslDistribution Ubuntu
+```
+
+The opt-in discovery checks do not install tools or validate generated ROMs.
+Current 6502, Z80, and AVR build requirements remain as shown above.
+
 ## Portable command-line tools
 
 ### GNU Make

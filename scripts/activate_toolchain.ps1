@@ -1,5 +1,6 @@
 param(
-    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { "C:\JRE8BOS-Tools" })
+    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { "C:\JRE8BOS-Tools" }),
+    [switch]$IncludePlanned
 )
 
 $resolvedRoot = [IO.Path]::GetFullPath($ToolRoot)
@@ -14,6 +15,26 @@ $candidatePaths = @(
     (Join-Path $resolvedRoot "openocd\bin"),
     (Join-Path $resolvedRoot "minipro")
 )
+
+if ($IncludePlanned) {
+    $candidatePaths += @(
+        (Join-Path $resolvedRoot "cmoc\bin"),
+        (Join-Path $resolvedRoot "lwtools\bin"),
+        (Join-Path $resolvedRoot "watcom\binnt64"),
+        (Join-Path $resolvedRoot "watcom\binnt"),
+        (Join-Path $resolvedRoot "nasm"),
+        (Join-Path $resolvedRoot "m68k-elf\bin"),
+        (Join-Path $resolvedRoot "vbcc\bin")
+    )
+    $watcomRoot = Join-Path $resolvedRoot "watcom"
+    if (Test-Path -LiteralPath $watcomRoot -PathType Container) {
+        $env:WATCOM = $watcomRoot
+    }
+    $vbccRoot = Join-Path $resolvedRoot "vbcc"
+    if (Test-Path -LiteralPath $vbccRoot -PathType Container) {
+        $env:VBCC = $vbccRoot
+    }
+}
 
 $existingPaths = @($candidatePaths | Where-Object { Test-Path -LiteralPath $_ })
 $currentPaths = @($env:Path -split ';' | Where-Object { $_ })
@@ -65,3 +86,6 @@ Write-Host "JRE8BOS_TOOLROOT=$resolvedRoot"
 $results | Format-Table -AutoSize
 Write-Host "Dot-source this script so PATH changes remain in the current shell:"
 Write-Host "  . .\scripts\activate_toolchain.ps1"
+if ($IncludePlanned) {
+    & (Join-Path $PSScriptRoot "check_planned_toolchains.ps1")
+}

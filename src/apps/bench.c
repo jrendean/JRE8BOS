@@ -1,5 +1,6 @@
 #define APP_USES_COMMAND_KEYWORDS
 #include "app_common.h"
+#include "app_control.h"
 #include "app_status.h"
 #include "block_device.h"
 
@@ -83,6 +84,9 @@ static void bench_cmd_block(int argc, char* argv[]) {
 
     app_bench_marker_start();
     for (i = 0; i < count; i++) {
+        if (app_control_poll_abort()) {
+            break;
+        }
         status = block_device_read((unsigned int)(lba + i), bench_buffer);
         if (status != BD_OK) {
             break;
@@ -90,6 +94,11 @@ static void bench_cmd_block(int argc, char* argv[]) {
     }
     app_bench_marker_stop();
 
+    if (app_control_aborted()) {
+        app_puts("BENCH: aborted\n");
+        app_exit(1);
+        return;
+    }
     bench_print_result_header("block");
     app_put_dec16(i);
     app_puts(" sectors status ");
@@ -122,9 +131,11 @@ static void bench_cmd_file(int argc, char* argv[]) {
             break;
         }
         do {
+            if (app_control_poll_abort()) {
+                break;
+            }
             status = app_file_read(handle, bench_buffer, sizeof(bench_buffer), &bytes_read);
             if (status != FAT_OK) {
-                app_file_close(handle);
                 break;
             }
             total_bytes += bytes_read;
@@ -133,12 +144,17 @@ static void bench_cmd_file(int argc, char* argv[]) {
             }
         } while (bytes_read != 0);
         app_file_close(handle);
-        if (status != FAT_OK) {
+        if (status != FAT_OK || app_control_aborted()) {
             break;
         }
     }
     app_bench_marker_stop();
 
+    if (app_control_aborted()) {
+        app_puts("BENCH: aborted\n");
+        app_exit(1);
+        return;
+    }
     if (status != FAT_OK) {
         app_print_fat_error("BENCH", argv[2], status);
         app_exit(1);
@@ -189,6 +205,9 @@ static void bench_cmd_dir(int argc, char* argv[]) {
             break;
         }
         while (1) {
+            if (app_control_poll_abort()) {
+                break;
+            }
             status = app_dir_read(&info, &found);
             if (status != FAT_OK || !found) {
                 break;
@@ -196,12 +215,17 @@ static void bench_cmd_dir(int argc, char* argv[]) {
             entries++;
         }
         app_dir_close();
-        if (status != FAT_OK) {
+        if (status != FAT_OK || app_control_aborted()) {
             break;
         }
     }
     app_bench_marker_stop();
 
+    if (app_control_aborted()) {
+        app_puts("BENCH: aborted\n");
+        app_exit(1);
+        return;
+    }
     if (status != FAT_OK) {
         app_print_fat_error("BENCH", path, status);
         app_exit(1);
@@ -230,6 +254,9 @@ static void bench_cmd_math(int argc, char* argv[]) {
 
     app_bench_marker_start();
     for (i = 0; i < loops; i++) {
+        if ((i & 0xFFU) == 0 && app_control_poll_abort()) {
+            break;
+        }
         acc += (unsigned int)(cluster >> 8);
         acc += (unsigned int)((cluster & 0x00FFU) << 1);
         acc += (unsigned int)(skip >> 9);
@@ -239,6 +266,11 @@ static void bench_cmd_math(int argc, char* argv[]) {
     }
     app_bench_marker_stop();
 
+    if (app_control_aborted()) {
+        app_puts("BENCH: aborted\n");
+        app_exit(1);
+        return;
+    }
     bench_sink = acc;
     bench_print_result_header("math");
     app_put_dec16(loops);

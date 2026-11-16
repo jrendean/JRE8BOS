@@ -1,5 +1,6 @@
 #define APP_USES_COMMAND_KEYWORDS
 #include "app_common.h"
+#include "app_control.h"
 #include "app_platform_adapter_host.h"
 #include "driver_input_adapter.h"
 
@@ -69,6 +70,8 @@ static void input_print_message_type(unsigned char type) {
 static void input_print_char(unsigned char value) {
     if (value == '\r') {
         app_puts(" <CR>");
+    } else if (value == 3) {
+        app_puts(" <Ctrl-C>");
     } else if (value == '\b') {
         app_puts(" <BS>");
     } else if (value == 0x7F) {
@@ -225,8 +228,12 @@ static void input_watch(unsigned char count, unsigned char filter) {
 
     app_puts("INPUT watch\n");
     while (printed < count) {
-        if (app_platform_adapter_host_ready()) {
-            app_platform_adapter_host_read_message(&message);
+        if (app_input_poll(&message)) {
+            if (app_control_event_is_abort(&message)) {
+                input_print_message(&message);
+                app_puts("INPUT: aborted\n");
+                return;
+            }
             if (input_matches_filter(&message, filter)) {
                 input_print_message(&message);
                 printed++;
@@ -245,9 +252,26 @@ static void input_api_watch(unsigned char count) {
     while (printed < count) {
         if (app_input_poll(&message)) {
             input_print_message(&message);
+            if (app_control_event_is_abort(&message)) {
+                app_puts("INPUT: aborted\n");
+                return;
+            }
             printed++;
         } else {
             input_delay();
+        }
+    }
+}
+
+static void input_abort_watch(void) {
+    os_input_event_t event;
+
+    app_puts("INPUT abort: press Ctrl-C on serial or adapter keyboard\n");
+    for (;;) {
+        if (app_input_poll(&event) && app_control_event_is_abort(&event)) {
+            input_print_message(&event);
+            app_puts("INPUT: aborted\n");
+            return;
         }
     }
 }
@@ -258,6 +282,11 @@ void transient_main(void) {
     int argc = app_get_args(buffer, argv, APP_MAX_ARGS);
 
     app_platform_adapter_host_init();
+
+    if (argc == 2 && app_strcmp(argv[1], "abort") == 0) {
+        input_abort_watch();
+        return;
+    }
 
     if (argc == 1) {
         input_read_once();
@@ -324,5 +353,5 @@ void transient_main(void) {
         return;
     }
 
-    app_puts("Usage: input [lines|watch [count]|api [count]|chars [count]|snes [count]|mouse [count]]\n");
+    app_puts("Usage: input [abort|lines|watch [count]|api [count]|chars [count]|snes [count]|mouse [count]]\n");
 }

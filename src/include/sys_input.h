@@ -21,6 +21,6 @@ typedef struct {
 void sys_input_init(void);
 unsigned char sys_input_get_event_nonblocking(sys_input_event_t* event);
 void sys_input_get_event(sys_input_event_t* event);
-unsigned char sys_input_poll_adapter_event(input_adapter_message_t* event);
+unsigned char sys_input_poll_event(input_adapter_message_t* event);
 
 #endif

@@ -2,6 +2,11 @@
 
 ## Goal
 
+Status: first milestone accepted 2026-11-15 after user hardware testing of INPUT,
+BENCH and GAME. COPY/MOVE rollout is deferred to the next memory pass; see
+[MEMORY_REVIEW.md](MEMORY_REVIEW.md). Additional stress/latency coverage remains
+follow-up work, not a blocker to closing this implementation milestone.
+
 Make Ctrl-C request a clean cancellation from normal transient applications.
 The result should feel familiar to CP/M/DOS users without allowing a partially
 written file, selected bank window, or VERA display mode to be abandoned by an
@@ -9,7 +14,8 @@ asynchronous resident kill operation.
 
 ## Contract
 
-- The input adapter and UART provide Ctrl-C as character value `0x03`.
+- The input adapter and UART must deliver Ctrl-C as character value `0x03`.
+  Verify each path rather than assuming the app event API already merges them.
 - Ctrl-C is a request, not an interrupt that forcibly unwinds an app.
 - Apps check it at safe checkpoints and branch to their normal cleanup path.
 - Cleanup restores any direct VERA mode, hides/reclaims private sprites, closes
@@ -22,6 +28,7 @@ The first helper is app-linked, not a resident ABI vector:
 ```c
 unsigned char app_control_event_is_abort(const os_input_event_t* event);
 unsigned char app_control_poll_abort(void);
+unsigned char app_control_aborted(void);
 ```
 
 `app_control_event_is_abort()` lets interactive apps such as `EDIT.COM` and
@@ -30,22 +37,134 @@ busy, noninteractive command such as a copy or upload loop; it polls one queued
 event and returns nonzero only for Ctrl-C. Such commands may discard unrelated
 keystrokes while busy, which matches their current no-input behavior.
 
+Busy-loop polling latches the first consumed Ctrl-C. `app_control_aborted()`
+reads that latch without polling, and repeated polls after cancellation consume
+no more input. Both transient runtimes clear app BSS on launch, so the next app
+starts with a clear latch. The event predicate is pure: interactive apps branch
+directly to cleanup and do not set the busy-loop latch.
+
 Do not make the OS asynchronously terminate an app. The resident system cannot
 know whether the app has mapped graphics state, owns banked data, or is midway
 through a filesystem mutation. A cooperative contract is portable to 6502, Z80,
-and future 8088/8086 targets and adds no resident `SYSTEM.BIN` cost.
+and future CPU targets. The helpers are app-linked; any input-delivery correction
+inside the OS must be measured separately for resident size and ABI impact.
+
+## Input Delivery Prerequisite
+
+The original `0x002C` ABI polled adapter messages only. ABI `0x002D` routes
+`input_poll` through `sys_input_poll_event()`, sharing console UART decoding and
+read-ahead while returning raw adapter events. Alternating source preference
+prevents continuous traffic from starving the other source. Serial and adapter
+characters share device `0`; supported CSI arrows use the same navigation
+messages. No polling event echoes to the console.
+
+- [x] Define one OS-owned nonblocking route for app-visible serial characters
+  and adapter events, with fair polling and clear queue ownership. Prefer a
+  compatible correction to existing semantics if safe; document any ABI change.
+  Do not add direct UART register access to normal apps.
+- [ ] Extend Ctrl-C coverage for UART and translated ATtiny keyboard input on both CPUs,
+  including idle/busy loops, buffered characters, and transitions back to shell.
+- [x] Interactive loops inspect their already-polled events; abort helpers must
+  not steal mouse/key/controller events from another consumer. Define whether
+  cancellation remains latched until handled and clear it at app boundaries.
+- [x] Bound cancellation checks by checkpoint spacing and I/O-unit duration in
+  implemented apps; elapsed latency still needs hardware measurement.
+  Checkpoints must not interrupt a mapper transfer or leave FAT metadata halfway
+  through its required update. Publish partial-file outcomes; no rollback claim.
 
 ## Rollout
 
-1. Add the small app-local helper and a `UTILS/INPUT` diagnostic check for
-   translated Ctrl-C from serial and ATtiny keyboard input.
-2. Add safe checkpoints to long-running, noninteractive apps: file copy/move,
-   `BANK LOAD`, VERA file/resource uploads, and benchmark loops.
-3. Use the event form in `GAMES/GAME.COM` and `EDIT.COM`, whose loops already
-   poll input continuously.
-4. Specify each app's cleanup before inserting the first cancellation check.
-   For write operations, cancellation is checked only between bounded I/O units;
-   the first implementation does not promise transactional rollback.
+Implemented first slice:
+
+| Consumer | Checkpoint | Cancellation result |
+| --- | --- | --- |
+| `INPUT abort/api/watch/chars/snes/mouse` | Already-polled events, before filtering | Recognize either keyboard source and return; single raw read and line-state diagnostics remain hardware operations |
+| `GAMES/GAME` | Event loop and each at-most-512-byte read/upload | Close file, hide game sprite, restore snapshot and explicit text geometry/soft-white palette, clear screen; no banks allocated |
+| `app_resource_load_file` | Before each at-most-4-KiB read | Close handle, free this load's banks, return `APP_RESOURCE_ABORTED`, leave output ID unchanged |
+| `app_vera_upload_object` | Before each at-most-256-byte upload | Return false, latch abort, retain caller-owned resource; caller restores display/releases resource |
+| Allocated `BANK LOAD` | Before each at-most-4-KiB read | Close handle, free unregistered banks; no partial catalog object |
+| Raw-bank `BANK LOAD` | Before each at-most-4-KiB read | Close handle; partial raw bytes remain, reported explicitly |
+| `VERA load/resource upload` | Between file/read or 256-byte resource chunks | Close file where applicable; retain existing catalog object and partial VRAM bytes, reported explicitly |
+| `BENCH block/file/dir/math` | Each sector/read/entry; every 256 math iterations | Close active handle/directory, stop marker, report abort and exit nonzero |
+
+The game saves/restores VERA's display registers and palette on normal exit and
+abort because even partial palette uploads change console colors. This is not yet the general
+graphics-session library proposed for future apps.
+
+Demo 3 streams assets directly through a flat buffer with progress output. It
+no longer exercises the banked-resource loader; its 6502 hardware stall remains
+a separate investigation. Explicit text recovery follows the working VERA
+RESTORE sequence; palette entry 15 matches boot soft white `$BBB`.
+
+COPY/MOVE remain unchanged in this slice. A file-boundary polling prototype
+reduced 6502 `COPY.COM` stack margin to 382 bytes, below the required 512, so it
+was removed rather than weakening validation. First recover measured app space,
+then add cancellation with specified FAT-chain cleanup. Until then Ctrl-C does
+not stop COPY/MOVE. No FAT write routine was changed.
+
+Remaining rollout and design guidance:
+
+1. [x] Accept the first implementation after user hardware validation; retain
+   the extended coverage below for future regression/stress runs.
+2. [ ] Add opt-in checkpoints to large `TYPE`/`HEXDUMP` output and long VERA
+   animation/diagnostic loops. These need small loop/cleanup edits, not rewrites.
+   Document mode/sprite restoration for each diagnostic before adding checks.
+3. [ ] Recover measured COPY/MOVE app headroom, then define safe cancellation
+   boundaries and FAT-chain cleanup. Do not check mid-metadata update or claim
+   transactional rollback. Preserve the source until a move completes safely.
+4. [ ] Reuse the helper in future editor, complete-game, BASIC, and bounded PSG
+   loops. Specify resource/display/audio cleanup before inserting checkpoints.
+
+Ctrl-C is optional for every app and most valuable in long-running loops. Short
+LED/LCD/date/path/metadata commands need no rewrite just to poll it. Apps with
+their own event loops use the event predicate; they must not add a competing
+input consumer. Share helpers rather than replacing working app architecture.
+
+## Accepted Milestone And Follow-up Coverage
+
+User hardware testing confirms Ctrl-C delivery through serial/adapter input,
+BENCH cancellation and corrected LED behavior, and GAME load/play/exit with
+text-console recovery. The user accepted the completed milestone after the VERA
+verification fixes. Normal GAME works on both CPUs; `/verify` is also accepted.
+See [the VERA investigation](VERA_6502_MMIO_INVESTIGATION.md) for the retained
+compiler and transport evidence. Exact timing bounds and every stress/failure
+permutation have not been measured on both boards.
+
+Run `make test_control` with the Windows cc65/sim65 toolchain. It executes the
+actual portable input/control/resource/upload C code with deterministic fake
+devices under sim65, not a whole-board emulator. Tests cover all 256 adapter
+types, fairness, null input, UART Ctrl-C/CSI, console read-ahead, a broken adapter,
+false positives, latching, resource cleanup, and upload ownership. Full target
+builds and memory checks remain required.
+Additional cases exercise a full 38,400-byte/three-bank load, registration
+failure without publishing an ID, display-state restoration, and both CPU
+marker backends preserving unrelated UART bits and the original LED state.
+The actual game entry point is also tested with fake OS/VERA devices for Q,
+Ctrl-C during play/loading, default/root and explicit relative paths, read
+errors, truncated assets, closed handles, and restored console state.
+
+- [ ] On each physical CPU, run `UTILS/INPUT abort`, press serial Ctrl-C, repeat
+  with the adapter keyboard, then type a shell command. Repeat launches to
+  verify cancellation does not carry into the next app.
+- [ ] Repeat `INPUT chars/snes/mouse` with Ctrl-C from either source, including
+  idle controllers/mouse and simultaneous traffic.
+- [ ] Cancel `BENCH file <file> 1000` and block/dir/math loops. Verify markers
+  return to idle and subsequent file/directory commands work. Polling overhead
+  is now part of measured benchmark timing; compare like builds.
+- [ ] Cancel allocated/raw `BANK LOAD` and VERA loads/uploads with a large file.
+  Compare catalog/pool counts, inspect documented retained raw/VRAM bytes, and
+  verify subsequent SD access.
+- [ ] Cancel the game during loading and play; verify text colors, cursor,
+  normal typing, and bank counts. Recheck Q/Start exits too.
+  Use `GAMES/GAME` with the generated assets from the matching
+  staged SD tree; no external artwork is required.
+- [ ] Measure latency under input load and I/O stalls. No absolute wall-clock
+  guarantee applies while a lower-level I/O call is blocked: cancellation waits
+  for the next checkpoint. UART/adapter queue capacities still apply.
+
+Shell line-editor Ctrl-C, blanket cancellation for all utilities, transactional
+file rollback, and interrupt-driven termination are not implemented by this
+slice. Unconsumed ordinary input is not globally flushed on exit.
 
 ## Historical Reference
 

@@ -1,5 +1,6 @@
 #define APP_USES_COMMAND_KEYWORDS
 #include "app_common.h"
+#include "app_control.h"
 #include "app_platform_bank.h"
 
 #define BANK_WINDOW_BASE MEMORY_BANK_WINDOW_BASE
@@ -450,6 +451,11 @@ static unsigned char bank_load_file(const char* filename, unsigned char start_ba
 
     while (1) {
         bank = (unsigned char)(start_bank + (unsigned char)(total >> 14));
+        if (app_control_poll_abort()) {
+            app_file_close(handle);
+            app_puts("\nBANK LOAD: aborted (partial raw data retained)\n");
+            return 0;
+        }
         offset = (unsigned int)(total & 0x3FFF);
         chunk = (unsigned int)(BANK_WINDOW_SIZE - offset);
         if (chunk > BANK_LOAD_CHUNK_SIZE) {
@@ -518,6 +524,12 @@ static unsigned char bank_load_file_allocated(const char* filename) {
 
     while (1) {
         bank_index = (unsigned char)(total >> 14);
+        if (app_control_poll_abort()) {
+            app_file_close(handle);
+            bank_free_loaded_banks(banks, bank_count);
+            app_puts("\nBANK LOAD: aborted\n");
+            return 0;
+        }
         allocated_for_read = 0;
         while (bank_count <= bank_index) {
             unsigned char bank_status;

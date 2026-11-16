@@ -7,13 +7,26 @@
 #define APP_VERA_PALETTE_ADDR 0x1FA00UL
 #define APP_VERA_SPRITE_ATTR_ADDR 0x1FC00UL
 
+typedef struct {
+    unsigned char registers[11]; /* DCSEL 0: $09-$13, including scale/scroll. */
+    unsigned char palette[512];
+} app_vera_display_state_t;
+
+void app_vera_save_display(app_vera_display_state_t* state);
+void app_vera_restore_display(const app_vera_display_state_t* state);
+
 void app_vera_set_vram_addr(unsigned long address, unsigned char increment);
+/* Address each read explicitly; some host buses do not advance on DATA0 reads. */
+unsigned char app_vera_read_vram_byte(unsigned long address);
 void app_vera_write_vram(const unsigned char* data, unsigned int length);
 void app_vera_set_bitmap_mode(unsigned long address);
 void app_vera_set_text_mode(void);
 void app_vera_enable_sprites(void);
 void app_vera_sprite_set(unsigned char index, unsigned long image_addr,
                          unsigned int x, unsigned int y, unsigned char enabled);
+void app_vera_sprite_set_format(unsigned char index, unsigned long image_addr,
+                                unsigned int x, unsigned int y,
+                                unsigned char enabled, unsigned char size_palette);
 unsigned char app_vera_upload_object(unsigned char object_id, unsigned long address);
 
 #endif

@@ -6,7 +6,16 @@ This is a working todo list for larger system direction. The current shape is:
 - `SYSTEM.BIN` owns the shell, OS vectors, shared utilities, FAT access, and transient app dispatch.
 - `.COM` apps use the OS vector surface instead of linking repeated helper code.
 
-## Current Focus
+## Status And Documentation Policy
+
+Reviewed 2026-11-14. Completed milestones are indexed in
+[COMPLETED.md](COMPLETED.md). Keep current architecture, ABI, SDK, and hardware
+references at stable paths even when their implementation is complete. Use
+`docs/wiring/complete/` for existing wiring history; add a general archive only
+when a document is superseded and no longer serves as the current reference.
+Completed planning documents do not mean the planned software is implemented.
+
+## Completed Baseline And Validation Checkpoint
 
 Status as of the current filesystem/memory checkpoint:
 
@@ -17,7 +26,8 @@ Status as of the current filesystem/memory checkpoint:
   builds a raw sector list from its FAT chain, loads `STAGE0.BIN`, and jumps to
   it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into the resident load
   address, and jumps to it.
-- Current size report: 6502 `STAGE0.BIN` is 5538 bytes and runs at
+- Recorded size checkpoint (not remeasured for this documentation update): 6502
+  `STAGE0.BIN` is 5538 bytes and runs at
   `$1000-$25A1`, leaving 19038 bytes before the sector list at `$7000`. 6502
   stage-zero scratch/high-BSS is kept at `$2600-$2BFF` so the active loader
   cannot be overwritten by the resident sector load. 6502
@@ -54,8 +64,8 @@ Status as of the current filesystem/memory checkpoint:
   `LS` aliases to `DIR.COM`.
 - Z80 and 6502 VERA SD block reads and writes now use platform-specific assembly
   payload loops behind the portable driver API. The read loop is active in ROM,
-  stage zero, `SYSTEM.BIN`, and app-local SD users; the write loop is active in
-  `SYSTEM.BIN` and write-capable apps. Z80 hardware testing showed a large boot
+  stage zero, `SYSTEM.BIN`, and app-local SD users; write-capable apps link the
+  write loop locally. Z80 hardware testing showed a large boot
   and file-read speedup and a smaller but noticeable copy/write speedup. The
   6502 path builds and validates on the host and still needs hardware timing and
   correctness testing.
@@ -93,67 +103,44 @@ Current flat-memory refactor direction:
   The validated Z80 contract is a `$4000-$7FFF` 16 KiB window; 6502 hardware can
   use a different decode behind the same service surface.
 
-Near-term feature priorities:
+## Next Work, In Order
 
-The agreed platform sequence is:
-
-1. Finish using RTC date/time for every FAT create/update timestamp, with the
-   deterministic 1980 fallback when the clock is unavailable or invalid.
-2. Audit the completed 6502/Z80 OS, app ABI, serialized structures, drivers,
-   and build assumptions for portability.
-3. Bring up and port the MC68B09P, following
-   `docs/wiring/6809_BREADBOARD_BRINGUP.md`.
-4. Bring up and port the 8088, following
-   `docs/wiring/8088_8086_BREADBOARD_BRINGUP.md`.
-5. Return to the 68000 and 8086 after the first 16-bit port has exposed the
-   remaining ABI and toolchain issues.
-
-1. Completed: shell line editing provides backspace, left/right cursor movement,
-   and four session-only recall entries with up/down draft restoration. It is
-   UART-safe and uses the same events for serial CSI arrows and ATtiny arrows.
-2. Completed: the uniform ATtiny input transport has been hardware-tested on
-   both Z80 and 6502. Keyboard, SNES, and mouse messages use the same resident
-   input ABI; do not reintroduce direct PS/2 polling.
-3. Promote the app-local game helper from the reference `GAMES/GAME.COM` into
-   the baseline for future games. The current demo validates SD-to-banked-RAM-to-
-   VERA bitmap/palette/sprite loading and SNES/keyboard control on Z80.
-4. Build `EDIT.COM`, a compact DOS-EDIT-inspired full-screen text editor. Start
+1. [ ] Recover measured 6502 resident and COPY/MOVE headroom. Start with the
+   module and buffer-lifetime review in [MEMORY_REVIEW.md](MEMORY_REVIEW.md);
+   preserve the 512-byte app stack reserve and validate both CPUs. The first
+   cooperative Ctrl-C milestone and GAME verification are accepted on hardware;
+   see [COMPLETED.md](COMPLETED.md). COPY/MOVE cancellation follows memory recovery.
+2. [ ] Diagnose VERA PSG output and the newly built amplifier separately. The
+   current lack of confirmed sound does not establish whether software, VERA
+   output, wiring, or the amplifier is responsible. See the audio checklist below.
+3. [ ] Establish the shared app-linked input/VERA interface used by C games and
+   BASIC bindings, extending the existing headers rather than duplicating them.
+   Include graphics/audio cleanup, timing, and capability contracts.
+4. [ ] Audit the completed OS, app ABI, serialized structures, drivers, and build
+   assumptions for portability before starting another CPU port. Keep the
+   recovered memory reserve.
+5. [ ] Deliver complete games and a portable general-purpose BASIC in measured
+   stages; see [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md). These
+   runtime deliverables remain unimplemented; their design/backlog is written.
+6. [ ] Build `EDIT.COM`, a compact DOS-EDIT-inspired full-screen text editor. Start
    with one 8.3 text file, VERA text rendering, keyboard cursor/edit commands,
    session-only dirty-state handling, complete-file save, and a 64 KiB banked
    document limit. Keep it a transient app and use app-local FAT write code so
    it does not grow `SYSTEM.BIN`. Larger documents, multiple buffers, search,
    and DOS-compatible UI details are follow-on work.
-5. Add the shared transient-app Ctrl-C control policy documented in
-   `docs/CTRL_C_PLAN.md`: Ctrl-C requests a clean abort at defined
-   polling/checkpoint locations, while apps remain responsible for restoring
-   VERA state and releasing banked objects before returning. Do not attempt
-   asynchronous termination from the resident OS.
-6. Add an app-linked command-option helper. New or substantially revised apps
+7. [ ] Add an app-linked command-option helper. New or substantially revised apps
    should accept `-h`, `--help`, and `/?`, while retaining existing positional
    syntax for compatibility. Named options should be introduced only where they
    make a command clearer (for example `--path`, `--length`, `--force`), may be
    supplied in any order, and must not require a resident parser or a wholesale
    rewrite of stable utility commands.
-7. Completed: the common data-banking API is hardware-validated on both Z80 and
-   the manufactured-PCB 6502. Executable overlays and arbitrary program
-   placement remain separate loader work, not prerequisites for banked data.
-8. Hardware cleanup for ongoing tinkering: new boards and a backplane should
+8. [ ] Hardware cleanup for ongoing tinkering: new boards and a backplane should
    reduce wiring risk before software starts depending on more signals.
-9. Completed: battery-backed RTC. The MCP7940N buffered-I2C hardware, generic
-   bit-banged I2C layer, MCP7940N driver, oscillator/battery status handling,
-   independent date/time setting, MFP square-wave control, `DATE.COM`, and
-   `UTILS/I2C.COM` diagnostics are implemented and hardware-validated. No
-   resident periodic interrupt service is needed. Alarm, calibration, and
-   power-fail timestamp presentation remain optional extensions.
-10. Completed: FAT creation and content-update paths use centralized validated
-   MCP7940N-to-FAT date/time packing. New entries receive creation, last-access,
-   and write fields; replace/append operations refresh write date/time. Missing,
-   unset, stopped, invalid, or unreadable RTC hardware falls back to
-   `1980-01-01 00:00` without failing the filesystem operation. Compact
-   platform-specific register readers keep this out of the nearly full resident
-   system while validation and packing remain shared C.
-11. Active next step: perform the portability audit described in the platform
-   sequence above before starting the MC68B09P implementation.
+
+The CPU-port order remains MC68B09P, then 8088, then 68000/8086 after the first
+16-bit port exposes remaining ABI/toolchain issues. RTC-backed FAT timestamps,
+shell editing, uniform adapter input, and data banking on both current CPUs are
+completed baseline work, not prerequisites still waiting to be implemented.
 
 Paused filesystem work to resume after memory/layout stabilization:
 
@@ -170,8 +157,8 @@ Paused filesystem work to resume after memory/layout stabilization:
   command. The current VERA SD backend does not provide reliable card-change
   detection, so automatic media-change handling is deferred unless future
   hardware or a backend exposes a clear signal. Directory listings print FAT
-  write timestamps; new entries still use fixed placeholders pending the active
-  RTC-to-FAT timestamp integration.
+  write timestamps; creation/update paths use validated RTC values with the
+  deterministic 1980 fallback when the RTC is unavailable or invalid.
 - Still deferred: long filenames, automatic media-change detection, random
   in-place file modification, and generic partial
   overwrite/truncate APIs. `EDIT.COM` can initially save by rewriting its whole
@@ -195,6 +182,72 @@ Immediate memory/layout questions:
   should those addresses be moved/abstracted as part of the memory ABI?
 - Should memory size reports and map checks become mandatory build output before
   more resident FAT features are added?
+
+### Measured Budget Review After Ctrl-C
+
+2026-11-15 release checkpoint, including VERA backend hardening; both CPU memory checks pass:
+
+| Budget | Before | After | Remaining room |
+| --- | --- | --- | --- |
+| 6502 resident image | 31,919 bytes | 31,992 bytes | 8 bytes before `$FE00` |
+| Z80 resident image | 26,501 bytes | 26,564 bytes | 3,132 raw / 3,072 sector-rounded bytes before `$F800` |
+| 6502 COPY stack/guard margin | 591 bytes | 577 bytes | 65 bytes above required 512-byte minimum |
+| 6502 MOVE stack/guard margin | 556 bytes | 542 bytes | 30 bytes above required 512-byte minimum |
+
+COPY/MOVE have no cancellation changes. Their later 14-byte margin reduction is
+from the app-local VERA transport fix. The discarded
+polling prototype failed the stack gate; it is not staged for use on either CPU.
+Stage-zero image sizes are unchanged. App size includes more than disk code:
+budget BSS, transfer buffers, worst-case stack, and guard margin as well.
+
+- [x] Record the focused module/size baseline in [MEMORY_REVIEW.md](MEMORY_REVIEW.md).
+- [ ] Implement measured reductions before any further resident addition.
+  Measure duplicate input/path/format logic, actually linked features, compiler
+  output, and stack/buffer lifetime; set a minimum reserve based on the next
+  planned feature slices rather than spending every recovered byte.
+- [ ] Recover COPY/MOVE room without reducing the stack guard. Evaluate shared
+  app-linked parsing/cleanup and existing FAT/buffer duplication first. Validate
+  source preservation, overwrite semantics, and FAT cleanup before adding
+  cancellation inside a file. Keep failures/partial outcomes explicit.
+- [ ] Keep control helpers, game media services, the editor, and BASIC app-linked
+  unless a measured multi-app saving justifies resident growth. Measure full
+  representative slices early; moving a library to resident memory is not free.
+- [ ] If compiled feature slices still exceed executable space, design overlays
+  or a new executable/loader contract as a deliberate project. Data banking alone
+  cannot solve code growth, and a new emulator folder has no effect on guest RAM.
+- [ ] Prefer small measured refactorings with both-CPU validation over a broad
+  rewrite. Revisit the architectural choices only when those measurements show
+  the current resident/transient split cannot meet the next workload.
+
+## BASIC, Complete Games, And Whole-System Emulation
+
+These are planned projects, not implemented features. Detailed tasks, proposed
+source locations, acceptance criteria, and unanswered questions are in
+[BASIC, game, and emulator delivery plan](SOFTWARE_DELIVERY_PLAN.md).
+
+- [x] Write the initial BASIC, complete-game, and emulator implementation plans,
+  including proposed file layout, acceptance gates, dependencies, and questions.
+- [ ] A: Deliver a portable, general-purpose `BASIC.COM` with a documented language
+  feature profile and JRE8BOS LED, LCD, VERA, input, storage, and RTC
+  extensions. Start with a measured portable-C interpreter prototype; banked
+  data does not solve executable-size limits. No specific MS/GW/QBasic dialect
+  or version is required. See [BASIC plan](BASIC_PLAN.md).
+- [ ] B: Ship an original, complete Breakout-style game using keyboard, mouse,
+  and SNES input, with all assets included in the build. Extend the existing
+  app-local game helpers; follow with a falling-block game if desired. See
+  [complete game plan](GAME_PLAN.md).
+- [ ] C: Build a desktop whole-system emulator with serial, VERA, and front-panel
+  views, booting real ROM/SD images. Cover 65C02 and Z80 first, then MC68B09P,
+  8088, 8086, and 68000 as their board profiles are defined. Keep bus-cycle
+  accuracy as an explicit, measured acceptance requirement for every CPU and
+  peripheral. See [emulator plan](EMULATOR_PLAN.md).
+- [ ] Establish shared graphics-session ownership, input actions, capability
+  reporting, and frame/timing contracts without silently growing the resident
+  system. Track implementation and size evidence in the detailed plans.
+
+Keep the existing portability audit and CPU bring-up order. These projects can
+advance in small independent milestones; a fully cycle-accurate emulator is
+not a prerequisite for BASIC or the first game.
 
 ## Resident System Growth Options
 
@@ -267,15 +320,10 @@ The `BANK.COM` raw mapping/direct-load split saved 275 bytes in the Z80 resident
 image and restored a full 512-byte sector-rounded load margin. The allocator's
 object-ownership lookup now uses a bitmap rather than scanning the catalog.
 
-The next substantial optional resident reduction is the FAT file-write suite.
-The Z80 link map places its VERA SD write, block write, FAT write-common,
-file-replace, and zero-length-create code across roughly 5 KiB of resident code.
-The number is an approximate span, not an exact independently removable total:
-the routines share FAT read/path helpers with the core filesystem.
-
-The append operation has moved to `ECHO.COM`; resident `TOUCH.COM` retains only
-the narrow zero-length create operation it needs. Keep the remaining resident
-write support only where another resident feature requires it. VERA text, SD
+Completed since the earlier size checkpoint: FAT mutations, including create,
+replace, and append, link into their respective apps. The old roughly 5 KiB
+resident write-suite span is historical, not another pending saving.
+`TOUCH.COM` owns its create path and `ECHO.COM` owns replace/append. VERA text, SD
 reads, FAT read/path traversal, app loading, console/input, and banking
 allocation/object access remain resident-core functionality.
 
@@ -298,8 +346,8 @@ testing; it was removed. Further workspace relocation is optional filesystem
 performance work, not a prerequisite for the validated allocator, object, and
 direct file-to-bank loader contract. It must preserve the existing
 sequential/direct VERA-to-bank read speed and be introduced as a smaller,
-independently testable backend. The 6502 keeps flat storage until its memory
-CPLD is wired.
+  independently testable backend. The 6502 retains flat filesystem workspace;
+  its data-banking CPLD/backend is already hardware-validated.
 
 ABI `0x0028` moves safe direct file-to-app-bank loading into the resident OS as
 the C `mem_bank_file_read` vector. `BANK.COM` no longer selects the mapper for
@@ -308,7 +356,8 @@ costs 172 bytes in Z80 `SYSTEM.BIN` (leaving 419 raw bytes but no sector-rounded
 margin) and 200 bytes in the 6502 image, while reducing Z80 `BANK.COM` by 109
 bytes. It preserves the existing direct VERA SD payload transfer. Any Z80
 assembly used below this vector remains a private backend; 6502 uses the same C
-surface and currently returns unsupported until banking hardware is present.
+surface; the manufactured-PCB backend is now hardware-validated. The size
+figures in this paragraph describe the earlier ABI introduction checkpoint.
 
 ABI `0x0029` removes resident append-file support. ABI `0x002A` then removes
 resident replacement-file support, and ABI `0x002B` removes the final resident
@@ -347,7 +396,7 @@ Optional future phases:
      because its source buffer is in transient BSS inside the bank window.
    The C API stays unchanged. A Z80 assembly transfer backend is allowed only
    behind these routes when the measured C implementation cannot fit or retain
-   direct-transfer speed; 6502 starts with its C backend when wired.
+   direct-transfer speed; 6502 already has its validated data-banking backend.
 4. Add tagged FAT and directory sector caches, invalidate them on `media refresh`
    and relevant writes, and measure actual SD-read reductions on hardware.
 5. Add internal sequential read/write helpers that use the 13.5 KiB staging
@@ -401,10 +450,10 @@ programs. Banked RAM can eventually hold:
 - larger applications
 - memory test/diagnostic regions
 
-The first data-banking layer is now complete on Z80: allocation, safe ownership,
+The first data-banking layer is complete on Z80 and manufactured-PCB 6502: allocation, safe ownership,
 direct file loading, object reads, and hardware diagnostics are resident OS
-services. It is deliberately for data, not code execution. The remaining 6502
-task is hardware validation of that same API.
+services. It is deliberately for data, not code execution. Both backends are
+hardware-validated; mutable object writes and executable overlays remain open.
 
 `UTILS/VERA.COM` now validates the first resource-facing use of that layer:
 `BANK LOAD <file>` streams disk data into an allocated catalog object, then
@@ -538,10 +587,10 @@ Recommended order after staged-boot hardware testing:
    build gates, and compiler size flags active for both platforms.
 4. Revisit option 3 only as a deliberate overlay/module design, not as a quick
    filesystem split.
-5. Add banked RAM APIs and diagnostics after the flat post-ROM-reclaim model is
-   reliable on both platforms.
-6. Resume paused FAT files/paths, errors/status, and disk metadata work once the
-   staged boot contract is common.
+5. Completed: banked RAM APIs and diagnostics are hardware-validated on both
+   platforms; preserve their ownership and bounded-transfer contracts.
+6. FAT paths, mutation commands, metadata, and RTC timestamps are implemented.
+   Continue only the explicitly deferred filesystem/error-reporting work.
 
 The guiding rule: first make the boot contract common, then remove platform-only
 staging branches, keep binary sizes visible and gated, and only then depend on
@@ -554,15 +603,13 @@ Current state:
 - The 6502 memory map is currently under pressure: the loaded system image is
   close enough to `$8000` that both the ROM loader's C stack and the system's own
   early C stack need an explicit, verified home.
-- Both current systems have 512 KiB SRAM installed. Z80 uses it through the
-  validated 16 KiB bank window; 6502 currently uses only the CPU-visible 64 KiB
-  until its CPLD wiring is built.
+- Both current systems have 512 KiB SRAM installed and validated 16 KiB bank
+  windows through their memory-management CPLDs.
 - VERA SD is the current block backend; GPIO SD/SPI is no longer part of ROM or
   system builds.
-- `BANK.COM` is the validated Z80 banking diagnostic and direct file-to-bank
+- `BANK.COM` is the validated banking diagnostic and direct file-to-bank
   loader. It owns raw mapping tests, while the resident OS owns allocation,
-  object lifetime, and object reads. The same command builds on 6502 but reports
-  that its backend is unsupported.
+  object lifetime, and object reads on both current CPU platforms.
 
 Todo:
 - Keep the validated 6502 and Z80 `STAGE0.BIN` plus sector-list `SYSTEM.BIN`
@@ -577,18 +624,17 @@ Todo:
   SD reads cannot write through the `$FE00-$FEFF` I/O page.
 - Current build validation checks the ROM RAM/BSS/data end against the
   stage-zero load/ROM stack address and requires at least 1024 bytes of margin.
-- Decide whether the 6502 system startup should disable ROM in assembly before
-  calling C, allowing the system C stack and resident high memory state to move
-  above `$8000`.
+- Completed: 6502 stage zero reclaims ROM before entering the resident system.
+  Keep its stack and image-overlap checks intact during future layout changes.
 - Keep stage zero tiny by passing it prepared boot metadata from ROM instead of
   linking FAT parsing into it.
 - 6502 ordinary resident BSS is in fixed low RAM at `$0200-$0FFF`; filesystem
   workspace and bank-transfer state use `$2600-$2CFF`. Both stay outside the
   `$4000-$7FFF` bank window and transient app code.
 - Completed on Z80: add RAM bank switching for the extra SRAM address lines.
-- 6502 CPLD/GAL software support is complete; run the full `BANK TEST`, object,
-  and file-loading checks on the wired machine to re-validate it.
-- Define a bank-select hardware path. Current decision for the wired JRE6502 and
+- Completed: 6502 CPLD/GAL integration, `BANK TEST`, object, and file-loading
+  paths are hardware-validated. Repeat those checks after mapper changes.
+- Implemented bank-select hardware path for the wired JRE6502 and
   JREZ80 prototypes: use the active GALs for decode/strobe generation only, and
   put bank state plus 16 KiB window selection in one ATF1504AS-class
   memory-management CPLD if possible. The current plan is documented in
@@ -606,13 +652,11 @@ Recommended next milestone:
 2. Completed: validate Z80's stage-zero/sector-list `SYSTEM.BIN` model on hardware.
 3. Remove any remaining staging code paths that only existed because 6502 and Z80
    booted differently.
-4. Define the memory-control ABI and data model without changing app loading yet.
-5. Add platform hooks for querying total RAM, fixed RAM, banked window size, and
-   current bank state.
-6. Pick one common first banked window shape for both platforms, then expose
-   platform-specific details behind OS calls.
-7. Enable the diagnostic command/app backend so it can select banks, fill/test
-   banked RAM, and copy data between fixed RAM and a banked window.
+4. Completed: memory information and bank allocation/catalog APIs exist without
+   changing fixed `.COM` loading. Extend them only for demonstrated needs.
+5. Completed: memory/region/bank queries and `MEM.COM` reporting exist.
+6. Completed: both current CPUs use a 16 KiB data window behind OS services.
+7. Completed: `BANK.COM` diagnostics and both CPU backends are validated.
 8. Only after the bank hardware and diagnostics are stable, teach the transient
    loader about larger or bank-assisted programs.
 
@@ -651,27 +695,33 @@ Questions to settle:
 ## Console/Input/Output Routing
 
 Todo:
-- Completed: console input is mirrored from the serial UART and the uniform
-  ATtiny adapter keyboard path. Direct CPU-side PS/2 polling remains retired.
+- Completed: console line input accepts serial UART and the uniform ATtiny
+  keyboard path. ABI `0x002D` adds serial character/navigation delivery to app events.
+  Direct CPU-side PS/2 polling remains retired.
 - Completed: shell input supports backspace, left/right cursor movement, and
   four in-RAM up/down command-recall entries. The VERA editor cursor is a static
   underline sprite which overlays, rather than replaces, the character beneath
   it. SD persistence and Home/End/Delete remain deliberately deferred.
-- Keep normal console output mirrored to serial and VERA. Apps use the OS
-  console API and do not choose a target device.
+- Keep shell/text-mode console output mirrored to serial and VERA by default.
+  VERA-focused apps own their graphical UI; serial can be optional debugging
+  or a documented control channel rather than a copy of the graphical screen.
 - Optional later work: probe boot-time devices and report what was found.
 
 Implementation thoughts:
-- Keep the console router as the single policy boundary: UART and adapter feed
-  one input event path, while `console_putc` mirrors to UART and VERA text.
-- Do not add console selection/status vectors while mirrored I/O is the intended
-  product behavior; this preserves resident space and keeps apps device-agnostic.
+- Keep the OS as the console policy boundary: unify app-visible UART/adapter
+  events, preserve shell text mirroring, and define VERA graphics ownership.
+- Add a measured graphics-session/debug-output policy that prevents serial
+  diagnostics from modifying VERA while an app owns the screen. Normal app
+  console/input calls stay device-agnostic; do not grow a general routing ABI
+  unless actual use requires it.
 - `UTILS\VERA` may use direct VERA calls for graphics diagnostics only; it is not
   a normal console-output route.
 - Keep command recall modest, such as 8 or 16 entries, and measure resident size
   before increasing history depth.
 - Current behavior: `SYSTEM.BIN` mirrors normal console output to serial and
-  VERA, and accepts both UART and adapter keyboard input.
+  VERA, and console line input accepts UART and adapter keyboard characters.
+  Since ABI `0x002D`, `input_poll` also merges serial characters/navigation and
+  console read-ahead with adapter events; hardware validation remains open.
 - Keep ROM and `SYSTEM.BIN` console behavior aligned where their smaller ROM
   feature set permits it.
 - LCD detection likely needs either a safe HD44780 busy/status read with timeout or a platform capability override for write-only wiring.
@@ -685,6 +735,32 @@ Questions to settle:
 - Do we want ANSI escape handling in the VERA backend, or should shell/apps use explicit OS calls for color/cursor?
 
 ## VERA Hardware Commands
+
+### Audio Bring-Up: Open Diagnostic Task
+
+- [ ] Determine why the new VERA amplifier setup does not produce confirmed
+  sound. Leave software and circuit causes open until measurements isolate them.
+- [ ] Record VERA module/FPGA revision, board/CPU, command arguments, amplifier
+  schematic/parts/power/grounding, and where the signal is measured.
+- [ ] Audit `src/apps/vera.c` PSG address/increment selection, frequency encoding
+  and units, waveform/pulse width, left/right enables, volume/ranges, and stop
+  behavior against the installed VERA revision. The current `tone freq vol`
+  passes `freq` directly to the PSG register; establish/document whether the CLI
+  should accept raw register values or Hz, with checked conversions as needed.
+- [ ] Add a repeatable known-tone test with explicit channel/waveform/volume,
+  expected frequency/register bytes, bounded duration, Ctrl-C, and stop-all.
+  Test tone and noise separately; do not infer audible correctness from a
+  successful register write or command return.
+- [ ] Trace the signal in stages: PSG setup, VERA audio output before the
+  amplifier, amplifier input, amplifier output, and intended speaker/load.
+  Check the actual module's output type and intended amplifier interface before
+  judging coupling, bias, gain, or load suitability. Compare against a known
+  source/amplifier where available to isolate each half.
+- [ ] Re-test both CPU command paths, record results and any software/circuit
+  corrections, and publish a known-good audio procedure. Graphics/SD validation
+  does not establish PSG or analog audio validation.
+
+### Existing Commands And Further Graphics Work
 
 Current first pass:
 - `VERA.COM` now has an app-local diagnostic/demo surface for text, color,
@@ -740,7 +816,8 @@ Todo:
   and mouse adapter events; keep higher-level game policy app-local.
 
 Implementation thoughts:
-- Use the existing `snes.s` reference as the hardware template:
+- Historical direct-polling reference only; do not reintroduce this path into
+  apps. The ATtiny firmware now owns the hardware sequence:
   - latch the controller state
   - clock out three bytes per controller
   - read active-low data lines for up to two controllers
@@ -756,8 +833,9 @@ Implementation thoughts:
   names for either controller port.
 
 Questions to settle:
-- After the polling app works, should controller state be exposed through OS
-  vectors, a shared input abstraction, or remain app-local until a game needs it?
+- Controller state already uses `input_poll`. Extend shared app-linked headers
+  for keyboard/mouse state, actions, frame timing, VERA graphics/audio, and cleanup;
+  C games and BASIC bindings must use the same implementations.
 - Does ROM need any controller diagnostic hook, or is this strictly a system/app
   feature?
 
@@ -838,9 +916,9 @@ Current state:
   Keep the useful lower-level work as media/FAT primitives instead: trusted block
   capacity reporting, boot-sector generation, FAT/root/data-region
   initialization, and media refresh/identity handling.
-- FAT timestamps are displayed by `DIR.COM`. New entries currently use the fixed
-  placeholder timestamp `1980-01-01 00:00`; replacing it with validated RTC time
-  plus the same fallback is the active next filesystem task.
+- FAT timestamps are displayed by `DIR.COM`. Entry creation/content updates use
+  the completed RTC provider; `1980-01-01 00:00` remains the invalid/missing-clock
+  fallback rather than the normal timestamp.
 - Duplicate create/rename targets now use a distinct `exists` status instead of
   the generic `format` status.
 - Removing a non-empty directory reports `notempty`.
@@ -912,26 +990,25 @@ Possible next milestones:
    - Add reusable media-initialization primitives only when a safe non-boot
      target exists: trusted block capacity reporting, FAT boot-sector creation,
      FAT/root/data-region initialization, and media identity checks.
-   - The RTC/date-time milestone is complete. Next, add a shared RTC-to-FAT
-     timestamp provider with the existing 1980 fallback, then route every create,
-     replace, append, copy, move, touch, and directory mutation path through it.
+   - Completed: RTC/date-time and the shared RTC-to-FAT timestamp provider with
+     deterministic 1980 fallback are integrated into FAT mutation paths.
    - Design a native file-handle API after deeper path traversal and the current
      app-local write commands settle. Handles may shrink large write apps by
      moving common open/read/write/close state into the resident OS, but they
      will also grow `SYSTEM.BIN`, so measure before making the write path
      resident.
-Active next milestone:
+Completed filesystem milestone (remaining verification is regression work):
 
-4. RTC-backed FAT write timestamps:
-   - Add one shared provider that reads and validates MCP7940N date/time and
+4. Completed: RTC-backed FAT write timestamps:
+   - Shared provider reads and validates MCP7940N date/time and
      packs the FAT date/time fields, including FAT's two-second resolution.
    - Keep `1980-01-01 00:00` as the nonfatal fallback for absent, unset, stopped,
      invalid, or unreadable RTC state.
-   - Route all entry-creation and modification paths through the provider rather
+   - Entry-creation and content-update paths use the provider rather
      than duplicating RTC access in each command.
-   - Verify create, replace, append, touch, copy, move, directory creation, label,
+   - Regress create, replace, append, touch, copy, move, directory creation, label,
      and any metadata-update paths that intentionally change write timestamps.
-   - Confirm with `DIR.COM` and test across a main-power cycle with VBAT retaining
+   - Recheck with `DIR.COM` after relevant changes and across a main-power cycle with VBAT retaining
      the clock.
 
 5. Memory and process management:
@@ -953,10 +1030,10 @@ Active next milestone:
      only when a measured filesystem workload needs it.
    - Add larger/arbitrary program loading only after memory metadata is stable.
 6. Console and terminal:
-   - Add explicit console routing/status APIs.
-   - Select and prototype a uniform keyboard transport. The retired Z80 8255
-     PS/2 polling path is documented as a negative result, not the normal path
-     forward.
+   - Define graphics-session ownership and optional serial-only diagnostics;
+     keep text-mode mirroring as the shell default.
+   - Completed: uniform ATtiny keyboard transport on both hosts. The retired
+     CPU-side PS/2 polling path remains a negative result.
    - Completed Z80 validation: the ATtiny861A adapter carries one PS/2 keyboard,
      one PS/2 mouse, and four SNES ports through `UTILS\INPUT`.
    - First resident integration exists: the host read path is linked into
@@ -1007,8 +1084,8 @@ Implementation thoughts:
   - `platform/<cpu>/sys`
   - `platform/<cpu>/app`
 - Define the portable OS contract before adding more ports. The more stable the boot-services/OS/app ABI is, the less each CPU port has to rediscover.
-- MC68B09P is the next hardware/software port after the RTC timestamp work and
-  portability audit. Start with a flat 64 KiB memory system and reset-time ROM
+- MC68B09P remains the next CPU port after the immediate Ctrl-C/shared-service
+  foundations and portability audit. RTC timestamps are complete. Start with a flat 64 KiB memory system and reset-time ROM
   overlay, retain the `$FE00` memory-mapped I/O page, and reserve a
   `$4000-$7FFF` optional bank window so it can implement the common data-bank
   API. The detailed plan is in

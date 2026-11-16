@@ -40,6 +40,8 @@ output/              generated binaries and staged SD-card trees
 - [SDK](docs/SDK.md): transient application development.
 - [Interrupt architecture](docs/INTERRUPT_ARCHITECTURE.md): proposed interrupt uses, hardware adaptation, CPU-specific limitations, and implementation order.
 - [Roadmap](docs/ROADMAP.md): active and future work.
+- [Completed milestones](docs/COMPLETED.md): implemented baseline and document lifecycle.
+- [BASIC, game, and emulator plans](docs/SOFTWARE_DELIVERY_PLAN.md): delivery tasks, proposed file layout, dependencies, and design questions.
 - [Boot smoke test](docs/BOOT_SMOKE_TEST.md): hardware boot validation.
 - [Wiring notes](docs/wiring/README.md): active plans and completed hardware documentation.
 

@@ -1,0 +1,201 @@
+# Portable General-Purpose BASIC Plan
+
+Status: proposed. Tracked by [ROADMAP.md](ROADMAP.md); shared work and layout
+are in [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
+
+## Product And Compatibility Contract
+
+Deliver `OS/BASIC.COM`: interactive direct mode, editable programs,
+and `BASIC <file.bas>` execution. Use familiar BASIC constructs with documented
+JRE8BOS extensions. The same `.BAS` source
+must behave alike on 65C02, Z80, and future supported CPU ports, within declared
+resource/capability limits.
+
+No particular MS, GW-BASIC, or QBasic implementation/version is required.
+Prioritize usefulness, small-machine feasibility, and identical behavior across
+CPU ports. Publish a statement/function matrix: supported, partial, planned, or
+intentionally unsupported. Microsoft dialects are useful design references;
+exact historical floating point, tokenized files, and PC-specific behavior are
+optional compatibility projects rather than baseline requirements.
+
+QBasic is especially interesting as an editing and structured-programming
+influence. Plan toward readable unnumbered source, named procedures/functions,
+and structured control flow after the smallest interpreter fits. A compact
+numbered-line mode is an initial implementation option, not a permanent language
+restriction. Keep ASCII `.BAS` as the exchange format so `EDIT.COM` can create
+and edit programs without knowing interpreter-internal tokens.
+
+Use a portable C interpreter as the recommended starting point. Microsoft's
+[published GW-BASIC source](https://github.com/microsoft/GW-BASIC) is historical
+assembly source; it is useful as a behavioral reference, but using it directly
+would not produce the required common C implementation. Any imported code
+requires a recorded source revision and its notices. Compare a small existing
+C interpreter against a purpose-built engine using actual compiler size and
+compatibility measurements before committing.
+
+## Proposed Implementation And Files
+
+```text
+src/apps/basic/basic.c           transient_main, direct mode, options, lifecycle
+src/apps/basic/basic_lex.*       Tokenizer and stable internal token definitions
+src/apps/basic/basic_parse.*     Expressions, precedence, statement dispatch
+src/apps/basic/basic_exec.*      Program counter, bounded FOR/GOSUB/control stacks
+src/apps/basic/basic_program.*   Sorted numbered lines, editing, token storage
+src/apps/basic/basic_value.*     Numeric semantics, arrays, strings, conversion
+src/apps/basic/basic_store.*     Flat/banked storage through offsets and object APIs
+src/apps/basic/basic_files.*     ASCII load/save and later channel operations
+src/apps/basic/basic_devices.*   JRE8BOS extensions and capability/status handling
+src/apps/basic/basic_host.h      Console/files/storage/device callback boundary
+assets/basic/*.BAS               Original language and hardware examples
+tests/basic/                    Host runner, fixtures, compatibility expectations
+docs/BASIC_COMPATIBILITY.md      Proposed language/extension reference and matrix
+```
+
+Keep tokenizer, parser, execution, and values independent of hardware, OS vector
+addresses, and native pointer layout. Guest callbacks use `app_common.h`,
+resource/bank APIs, and existing app-local device drivers; host tests supply
+deterministic callbacks. Use bounded expression recursion or an explicit stack,
+and report line-numbered syntax/type/range/out-of-memory errors.
+
+Store program lines as length-delimited token records indexed by line number.
+Use fixed-width serialized fields and explicit byte order, with integer
+handles/offsets instead of pointers inside banked data. Copy bounded token
+chunks into flat workspace for execution. Keep hot variables, control stacks,
+and a token cache flat initially; put program text, large arrays, and cold
+strings in banked objects when justified. Array/string lifetime and bank
+allocation are explicit; changing a line must invalidate cached offsets.
+
+The current resource helper loads immutable file resources; editable BASIC
+programs need a writable store. The public bank ABI currently exposes object
+reads and file-to-bank loading, but no general object-write call. A banked
+mutable interpreter therefore needs a measured, bounds/ownership-checked write
+service before it can store edits, arrays, or strings there. Start with flat
+storage for the language prototype; do not bypass the ABI using raw mapping,
+especially on 6502 where the bank window overlaps app code and the C stack.
+
+- [ ] Specify and measure the smallest safe bank-write API, including transfer
+  buffers outside the mapped window, error/partial-write behavior, and object
+  ownership. If adopted, update `os.h`, both CPU call gates/stubs, ABI version,
+  `ABI.md`, SDK, and memory/size checks together; rebuild both platforms.
+- [ ] Prototype insertion/deletion, bounded compaction, string reclamation,
+  and partial-allocation failure recovery using the approved storage interface.
+
+## Memory And Numeric Feasibility Gate
+
+- [ ] Compile a minimal direct-mode interpreter on both compilers, including
+  numeric conversion and required runtime libraries. Record code, BSS, worst
+  stack use, remaining app space, and expression execution time.
+- [ ] Define numeric rules before advertising compatibility: 16-bit signed `%`,
+  proposed default single precision, optional `!`/`#` suffixes, division/integer division, MOD,
+  overflow, comparisons returning -1/0, coercion, rounding, and PRINT formatting.
+  Do not let host `int`, `long`, `float`, endianness, or libc choose behavior.
+- [ ] Measure a software numeric backend for consistent real-number behavior;
+  choose precision and supported types from actual memory/performance results.
+  Historical GW numeric representation is not required. Distinguish a minimal
+  integer-only prototype from the later real arithmetic needed for trajectories.
+- [ ] Reserve bounded workspace for strings, variables, arrays, parser stacks,
+  file buffers, and token cache. Test allocation failure and recursion limits.
+- [ ] Measure a full projected feature slice, not just an empty parser. If code
+  exceeds transient space, reduce the first profile or separately implement a
+  portable executable-overlay/loader design. Banked data cannot execute code
+  and does not by itself make a larger interpreter fit. Do not relocate OS regions or
+  assume overlays exist to get around this gate.
+
+## Language Delivery Tasks
+
+1. [ ] Freeze the compatibility matrix and reference fixtures. Cover whitespace,
+   case, comments, quoted colons, operator precedence, errors, and line numbers.
+2. [ ] Implement direct expressions, `PRINT`, optional `LET`, scalar variables,
+   `REM`, numbered-line insert/replace/delete, `LIST`, `NEW`, `RUN`, and `END`.
+3. [ ] Add `IF ... THEN ... ELSE`, `GOTO`, `GOSUB/RETURN`, `FOR/NEXT`, `STOP`,
+   `DATA/READ/RESTORE`, `INPUT`, and `INKEY$`. Define break and `CONT` semantics;
+   invalidate continuation after program edits.
+4. [ ] Add strings and arrays: `DIM`, `OPTION BASE`, subscripts, `LEN`, `MID$`,
+   `LEFT$`, `RIGHT$`, `CHR$`, `ASC`, `STR$`, `VAL`, and required math functions.
+   Specify implicit declarations, variable-name significance, and string limits.
+5. [ ] Implement ASCII `LOAD`/`SAVE` using OS read/path services and app-linked
+   FAT mutation code. Stage examples automatically. Preserve the current program
+   on a failed load and report failed saves. Measure the FAT write code cost.
+6. [ ] Extend the documented language profile where useful: structured loops,
+   named procedures/functions, optional line numbers, error handling,
+   formatted printing, file channels/EOF, and random-access records
+   where needed. Current OS random/in-place file writes are deferred; design
+   or explicitly defer those semantics instead of promising them for free.
+7. [ ] Add device extensions and graphical compatibility mappings, with help,
+   examples, argument validation, timeouts, and cleanup.
+8. [ ] Integrate the `EDIT.COM` workflow: edit ASCII source, save, return to the
+   shell, then run `BASIC file.bas`. Defer an integrated IDE until editor and
+   interpreter memory/lifecycle contracts are proven. A later Edit/Run shortcut
+   must save or preserve dirty source and use the supported app-launch contract;
+   do not assume two transient apps can coexist in the same memory window.
+
+## JRE8BOS Extension Surface
+
+The following spellings are proposals, not established APIs. Specify index bases,
+ranges, units, error numbers, and missing-device behavior before implementation.
+Keep familiar core statements recognizable; document extensions separately.
+
+| Area | Proposed BASIC surface | Implementation direction |
+| --- | --- | --- |
+| Capabilities | `SYSINFO$(...)`, `DEVICE(...)` | App-linked board descriptor plus safe probes; same schema on every CPU |
+| LEDs | `LED index,state` | Existing LED driver/platform adapter; preserve other UART MCR bits |
+| LCD | `LCD CLEAR`, `LCD LOCATE x,y`, `LCD PRINT expr` | Existing HD44780 driver with explicit geometry, bounded busy wait |
+| VERA graphics | `SCREEN`, `CLS`, `COLOR`, `LOCATE`, `PSET`, `LINE`, `CIRCLE` | Define consistent semantics over the shared app graphics API and selected VERA modes |
+| VERA assets | `BLOAD`, `SPRITE`, `PALETTE`, `TILE` | Shared app-linked upload/graphics code and explicit VRAM allocation |
+| VERA low level | `VPEEK(address)`, `VPOKE address,value` | Validated VRAM access independent of CPU MMIO/port addressing |
+| Audio | `SOUND`, later `PLAY` | Define translation to available VERA PSG/PCM; do not imply PC sound equivalence |
+| Input | `INKEY$`, `STICK`, `STRIG`, `MOUSE` extensions | OS events plus retained state; explicit SNES mapping and signed mouse deltas |
+| Storage/time | `LOAD`, `SAVE`, `FILES`, `DATE$`, `TIME$`, `RANDOMIZE` | FAT paths and app-local RTC access; fixed seed available for repeatable tests |
+
+Expose remaining board features, such as I2C, through a later documented device
+extension module if useful; keep invasive diagnostics out of the default API.
+Decide whether `PEEK/POKE` and `INP/OUT` address actual machine memory/ports or a
+portable logical device space. They cannot both mean native CPU access and
+guarantee identical program behavior across CPU maps. Prefer portable device
+commands for examples and clearly label any raw-access escape hatch.
+
+Commander X16 BASIC is useful inspiration for graphics extensions, but JRE8BOS
+does not inherit its ROM/KERNAL or addresses. Pin the installed VERA revision
+before mapping features; see the [VERA reference](https://github.com/X16Community/x16-docs/blob/master/X16%20Reference%20-%2009%20-%20VERA%20Programmer%27s%20Reference.md).
+
+## Shared C Services, BASIC Games, And Editing
+
+Use the same app-linked input, graphics, resource, timing, audio, and cleanup
+headers/implementations as C games. BASIC statements are bindings to those
+services, with validation and language-level error translation. Do not create
+a second VERA driver or a separate controller/mouse mapping for the interpreter.
+
+- [ ] Add an original artillery/trajectory example inspired by the style of
+  QBasic's Gorilla game: generated skyline/art, players, aiming/power input,
+  projectile motion, collision, turn changes, score, restart, and quit. This is
+  an acceptance target for BASIC graphics, real arithmetic, sound, input, and
+  responsive cancellation; it does not require running the original source
+  unchanged or importing its assets.
+- [ ] Verify BASIC and an equivalent small C program reach the same graphics
+  and input contracts on both CPUs. Text-mode BASIC can use normal console
+  services; graphical programs own VERA and may send serial diagnostics without
+  reproducing their graphical screen on the terminal.
+- [ ] Reuse editor concepts or modules only behind clean source-buffer/UI
+  boundaries. `EDIT.COM` remains a usable standalone text editor, not a required
+  resident BASIC IDE.
+
+## Acceptance And Remaining Questions
+
+- [ ] Run the same language fixtures on the host engine and both guest binaries;
+  use dialect references only for features intentionally given those semantics.
+- [ ] Ship examples for language flow, LED patterns, LCD status, graphics,
+  sprites, sound, mouse, and SNES. Avoid native addresses in portable examples.
+- [ ] Exercise maximum program size, edits during direct mode, OOM, malformed
+  files, missing devices, interrupted execution, and cleanup after errors.
+- [ ] Hardware-validate both current CPUs; future ports run the same suite when
+  their app runtime exists. A missing peripheral gives a defined error or
+  capability result rather than a hang.
+
+Questions: Which features are essential in the first portable language profile?
+When should unnumbered source and procedures arrive? What numeric precision,
+code size, and program-size budget is acceptable? Should a graphics error restore
+text immediately? What editor integration is practical under the transient
+memory model? Which raw hardware escape hatches are useful? Defaults: ASCII
+interchange, standalone Edit/Save/Run workflow, familiar BASIC syntax, portable
+device commands, explicit unsupported-feature errors, and cooperative Ctrl-C at
+statement and long-operation checkpoints. No historical dialect is mandatory.

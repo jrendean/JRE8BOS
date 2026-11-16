@@ -151,8 +151,11 @@ APP_SRCS_MEM = src/apps/mem.c
 APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_bench.c \
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
-APP_SRCS_GAME = src/apps/game.c src/apps/app_input.c src/apps/app_resource.c \
+APP_SRCS_GAME = src/apps/game.c src/apps/app_input.c \
 	src/apps/app_vera_gfx.c src/apps/app_platform_vera.c
+
+APP_CONTROL_APPS = INPUT GAME BANK VERA BENCH
+$(foreach app,$(APP_CONTROL_APPS),$(eval APP_SRCS_$(app) += src/apps/app_control.c))
 
 APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
 APP_Z80_FAST_SD_WRITE_APPS = ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB
@@ -208,6 +211,10 @@ z80_build: rom_z80 apps_z80
 size: size_6502 size_z80
 
 validate: validate_6502 validate_z80
+
+.PHONY: test_control
+test_control:
+	$(PS_SCRIPT) scripts/test_control.ps1 -ToolRoot "$(TOOLROOT)"
 
 size_6502:
 	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"

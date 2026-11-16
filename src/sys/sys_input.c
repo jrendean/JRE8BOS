@@ -14,11 +14,14 @@
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
+static unsigned char sys_input_get_console_event(sys_input_event_t* event);
+
 static sys_input_event_t sys_input_event_queue[SYS_INPUT_EVENT_QUEUE_SIZE];
 static unsigned char sys_input_event_head;
 static unsigned char sys_input_event_tail;
 static unsigned char sys_input_adapter_bad_count;
 static unsigned char sys_input_uart_state;
+static unsigned char sys_input_prefer_adapter;
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(pop)
@@ -29,6 +32,7 @@ void sys_input_init(void) {
     sys_input_event_tail = 0;
     sys_input_adapter_bad_count = 0;
     sys_input_uart_state = SYS_INPUT_UART_IDLE;
+    sys_input_prefer_adapter = 0;
     platform_input_adapter_init();
 }
 
@@ -56,31 +60,22 @@ static void sys_input_queue_push(sys_input_event_type_t type, char character) {
     sys_input_event_head = next;
 }
 
-static unsigned char sys_input_adapter_message_valid(const input_adapter_message_t* message) {
-    switch (message->type) {
-        case INPUT_ADAPTER_MSG_KEY_DOWN:
-        case INPUT_ADAPTER_MSG_KEY_UP:
-        case INPUT_ADAPTER_MSG_KEY_CHAR:
-        case INPUT_ADAPTER_MSG_KEY_NAV:
-        case INPUT_ADAPTER_MSG_SNES_STATE:
-        case INPUT_ADAPTER_MSG_MOUSE_MOVE:
-        case INPUT_ADAPTER_MSG_MOUSE_BTN:
-        case INPUT_ADAPTER_MSG_STATUS:
-            return 1;
-        default:
-            return 0;
-    }
+static unsigned char sys_input_adapter_message_valid(unsigned char type) {
+    /* Protocol groups: keyboard $10-$13, mouse $30-$31, plus SNES/status. */
+    return (unsigned char)((type & 0xFC) == INPUT_ADAPTER_MSG_KEY_DOWN ||
+        type == INPUT_ADAPTER_MSG_SNES_STATE ||
+        (type & 0xFE) == INPUT_ADAPTER_MSG_MOUSE_MOVE ||
+        type == INPUT_ADAPTER_MSG_STATUS);
 }
 
-unsigned char sys_input_poll_adapter_event(input_adapter_message_t* event) {
-    if (event == 0 || sys_input_adapter_bad_count >= SYS_INPUT_ADAPTER_BAD_LIMIT ||
+static unsigned char sys_input_poll_adapter_event(input_adapter_message_t* event) {
+    if (sys_input_adapter_bad_count >= SYS_INPUT_ADAPTER_BAD_LIMIT ||
         !platform_input_adapter_ready()) {
         return 0;
     }
 
     platform_input_adapter_read_message(event);
-    if (event->type == INPUT_ADAPTER_MSG_NONE ||
-        !sys_input_adapter_message_valid(event)) {
+    if (!sys_input_adapter_message_valid(event->type)) {
         sys_input_adapter_bad_count++;
         return 0;
     }
@@ -93,17 +88,8 @@ static void sys_input_drain_adapter(void) {
     input_adapter_message_t message;
     unsigned char polls = 16;
 
-    while (sys_input_adapter_bad_count < SYS_INPUT_ADAPTER_BAD_LIMIT &&
-           polls != 0 &&
-           platform_input_adapter_ready()) {
+    while (polls != 0 && sys_input_poll_adapter_event(&message)) {
         polls--;
-        platform_input_adapter_read_message(&message);
-        if (message.type == INPUT_ADAPTER_MSG_NONE ||
-            !sys_input_adapter_message_valid(&message)) {
-            sys_input_adapter_bad_count++;
-            continue;
-        }
-        sys_input_adapter_bad_count = 0;
         if (message.type == INPUT_ADAPTER_MSG_KEY_CHAR &&
             message.device == INPUT_ADAPTER_DEV_KEYBOARD) {
             char character = (char)message.value_lo;
@@ -123,6 +109,33 @@ static void sys_input_drain_adapter(void) {
                                  0);
         }
     }
+}
+
+unsigned char sys_input_poll_event(input_adapter_message_t* event) {
+    sys_input_event_t queued;
+
+    if (event == 0) {
+        return 0;
+    }
+    /* Alternate attempts so continuously ready sources both make progress. */
+    sys_input_prefer_adapter ^= 1;
+    if (sys_input_prefer_adapter && sys_input_poll_adapter_event(event)) {
+        return 1;
+    }
+    if (!sys_input_get_console_event(&queued)) {
+        return sys_input_poll_adapter_event(event);
+    }
+    event->type = INPUT_ADAPTER_MSG_KEY_CHAR;
+    event->device = INPUT_ADAPTER_DEV_KEYBOARD;
+    event->value_hi = 0;
+    /* Preserve characters/navigation read ahead by console_getline(). */
+    if (queued.type >= SYS_INPUT_EVENT_LEFT && queued.type <= SYS_INPUT_EVENT_DOWN) {
+        event->type = INPUT_ADAPTER_MSG_KEY_NAV;
+        event->value_lo = (unsigned char)(queued.type - SYS_INPUT_EVENT_LEFT + INPUT_ADAPTER_KEY_LEFT);
+    } else {
+        event->value_lo = (unsigned char)queued.character;
+    }
+    return 1;
 }
 
 static unsigned char sys_input_decode_uart_char(char character,
@@ -152,7 +165,8 @@ static unsigned char sys_input_decode_uart_char(char character,
         return 1;
     }
 
-    if (sys_input_uart_state == SYS_INPUT_UART_CSI) {
+    /* IDLE and ESCAPE returned above; the only remaining state is CSI. */
+    {
         sys_input_uart_state = SYS_INPUT_UART_IDLE;
         switch (character) {
             case 'A': event->type = SYS_INPUT_EVENT_UP; break;
@@ -169,16 +183,11 @@ static unsigned char sys_input_decode_uart_char(char character,
         return 1;
     }
 
-    sys_input_uart_state = SYS_INPUT_UART_IDLE;
-    return 0;
 }
 
-unsigned char sys_input_get_event_nonblocking(sys_input_event_t* event) {
+static unsigned char sys_input_get_console_event(sys_input_event_t* event) {
     char character;
 
-    if (event == 0) {
-        return 0;
-    }
     if (sys_input_queue_pop(event)) {
         return 1;
     }
@@ -188,6 +197,16 @@ unsigned char sys_input_get_event_nonblocking(sys_input_event_t* event) {
         return sys_input_decode_uart_char(character, event);
     }
 
+    return 0;
+}
+
+unsigned char sys_input_get_event_nonblocking(sys_input_event_t* event) {
+    if (event == 0) {
+        return 0;
+    }
+    if (sys_input_get_console_event(event)) {
+        return 1;
+    }
     sys_input_drain_adapter();
     return sys_input_queue_pop(event);
 }

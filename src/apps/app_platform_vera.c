@@ -17,8 +17,13 @@ unsigned char app_platform_vera_read_reg(unsigned char reg) {
 #define APP_VERA_BASE 0xFE60
 #define APP_MMIO8(address) (*((volatile unsigned char*)(address)))
 
+/* Keep the full address runtime-valued. cc65 otherwise emits STA $FE60,X;
+ * indexed-store bus reads can advance DATA0 before its intended write on
+ * affected 6502 variants. Match the resident driver's unindexed STA (ptr). */
+static volatile unsigned int app_vera_mmio_base = APP_VERA_BASE;
+
 void app_platform_vera_write_reg(unsigned char reg, unsigned char value) {
-    APP_MMIO8(APP_VERA_BASE + reg) = value;
+    APP_MMIO8(app_vera_mmio_base + reg) = value;
 }
 
 unsigned char app_platform_vera_read_reg(unsigned char reg) {

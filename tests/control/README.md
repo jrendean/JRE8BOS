@@ -1,0 +1,25 @@
+# Input, Cancellation And VERA Regression Checks
+
+Run `make test_control` from the repository root with the normal cc65 and z88dk
+toolchains installed. Generated binaries and RAM dumps live in
+`output/tests/control/`; nothing in this directory is linked into shipped images.
+
+- `control_test.c`: actual input routing and cancellation helpers, resource
+  ownership/cleanup and palette restoration, including stalled read increments.
+- `game_test.c`: the actual game entry point against fake files/input/VERA.
+  Covers cleanup, paths, truncated files, corruption, movement, input flooding,
+  address/counter faults, stalled reads, and read-only versus writable video bits.
+  Runs under both cc65/sim65 and the production Z80 compiler/z88dk-ticks.
+- `mmio_vera_test.c`: real generated 6502 backends, register addresses and values.
+  The runner also checks generated stores to prevent an indexed-MMIO regression.
+- `bench_marker_test.c`: preservation of unrelated UART bits and the initial LED
+  state for both platform implementations.
+
+These are retained regression tests, not temporary hardware probes or a whole-board
+emulator. Z80 port functions are C fakes; simulated RAM cannot validate physical
+VERA bus cycles, chip-select timing or CPU electrical behavior. Keep hardware smoke
+tests and normal memory-map validation alongside these checks.
+
+The field-bit case failed under the old optimized Z80 conditional-mask code and
+passes with the comparison mask table. The stalled-read case requires full game
+verification to succeed with explicit byte addresses; corruption must still fail.

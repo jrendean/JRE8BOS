@@ -395,10 +395,6 @@ static void os_fat_invalidate_media_cache(void) {
     fat_invalidate_media_info_cache();
 }
 
-static unsigned char os_input_poll(os_input_event_t* event) {
-    return sys_input_poll_adapter_event(event);
-}
-
 static unsigned char os_file_handle_is_valid(unsigned char handle) {
     return (unsigned char)(handle < OS_MAX_FILE_HANDLES && os_file_handles[handle].valid);
 }
@@ -762,7 +758,7 @@ void os_init(void) {
     os->mem_bank_object_release = memory_bank_object_release;
     os->mem_bank_object_read = memory_bank_object_read;
     os->mem_bank_file_read = os_file_read_bank;
-    os->input_poll = os_input_poll;
+    os->input_poll = sys_input_poll_event;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

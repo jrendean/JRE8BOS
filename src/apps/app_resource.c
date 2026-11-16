@@ -1,6 +1,13 @@
 #include "app_resource.h"
+#include "app_control.h"
 
 #define APP_RESOURCE_CHUNK_SIZE 0x1000u
+
+static unsigned char resource_bank_status;
+
+unsigned char app_resource_bank_status(void) {
+    return resource_bank_status;
+}
 
 app_resource_status_t app_resource_load_file(const char* filename,
                                              unsigned char* object_id) {
@@ -14,6 +21,9 @@ app_resource_status_t app_resource_load_file(const char* filename,
     unsigned int bytes_read;
     unsigned int total;
     unsigned char status;
+    unsigned char registered_id;
+
+    resource_bank_status = MEMORY_BANK_OK;
 
     if (app_file_open_read(filename, &handle) != FAT_OK) {
         return APP_RESOURCE_FILE_ERROR;
@@ -25,10 +35,19 @@ app_resource_status_t app_resource_load_file(const char* filename,
 
     for (;;) {
         unsigned char bank_index = (unsigned char)(total >> 14);
+        if (app_control_poll_abort()) {
+            status = APP_RESOURCE_ABORTED;
+            break;
+        }
         allocated_for_read = 0;
 
         while (bank_count <= bank_index) {
-            if (app_mem_bank_alloc(&bank) != MEMORY_BANK_OK) {
+            if (bank_count == MEMORY_BANK_OBJECT_MAX_BANKS) {
+                status = APP_RESOURCE_TOO_LARGE;
+                break;
+            }
+            resource_bank_status = app_mem_bank_alloc(&bank);
+            if (resource_bank_status != MEMORY_BANK_OK) {
                 status = APP_RESOURCE_BANK_ERROR;
                 break;
             }
@@ -67,10 +86,16 @@ app_resource_status_t app_resource_load_file(const char* filename,
 
     app_file_close(handle);
 
-    if (status == APP_RESOURCE_OK &&
-        app_mem_bank_object_register(filename, total, banks, bank_count,
-                                     object_id) != MEMORY_BANK_OK) {
-        status = APP_RESOURCE_CATALOG_ERROR;
+    if (status == APP_RESOURCE_OK) {
+        /* Failed registration may write zero: never publish an unowned ID. */
+        resource_bank_status = app_mem_bank_object_register(filename, total, banks,
+                                                           bank_count, &registered_id);
+        if (resource_bank_status == MEMORY_BANK_OK) {
+            *object_id = registered_id;
+        } else {
+            status = resource_bank_status == MEMORY_BANK_NO_FREE ?
+                APP_RESOURCE_CATALOG_FULL : APP_RESOURCE_CATALOG_ERROR;
+        }
     }
 
     if (status != APP_RESOURCE_OK) {
@@ -96,6 +121,10 @@ const char* app_resource_status_text(app_resource_status_t status) {
         return "bank allocation failed";
     case APP_RESOURCE_TOO_LARGE:
         return "file is larger than 64K";
+    case APP_RESOURCE_ABORTED:
+        return "aborted";
+    case APP_RESOURCE_CATALOG_FULL:
+        return "object catalog full (BANK LIST)";
     default:
         return "object catalog failed";
     }

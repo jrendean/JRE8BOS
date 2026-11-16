@@ -29,25 +29,44 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Treat PCB constraints as real constraints. Do not assume GAL pins, address
   lines, or memory-mapped I/O can move freely unless the user explicitly says the
   hardware can change.
+- Review generated instructions for side-effecting MMIO, not just C `volatile`
+  semantics. The 6502 app VERA/block backends deliberately retain runtime-valued
+  volatile base addresses to match the resident unindexed store form. Do not
+  fold them back into indexed absolute stores without reviewing bus behavior
+  and running the code-generation checks in `make test_control`. CPU dummy-read
+  behavior differs by variant; see
+  [the VERA investigation](VERA_6502_MMIO_INVESTIGATION.md) before claiming a cause.
 - Prefer conservative, testable steps. Build both targets after shared changes,
   and expect hardware validation to be the final truth.
+- Keep VERA's field-bit mask directly in the register comparison. The current
+  Z80 optimizer discarded the store for a conditional `actual &= 0x7F`;
+  `make test_control` reproduces that failure and guards the mask-table workaround.
+  DATA0 reads in app graphics helpers explicitly set each byte address because
+  the physical Z80 read path did not advance its counter. Keep those fixes while
+  investigating the bus cause; the demo and verification are hardware-accepted.
 
 ## Memory And Size
+
+- After the accepted Ctrl-C milestone, memory recovery is the next priority.
+  See [MEMORY_REVIEW.md](MEMORY_REVIEW.md) for the measured module/buffer baseline.
+  Preserve the 512-byte app stack gate and record actual savings on both CPUs.
 
 - `SYSTEM.BIN` is precious. Avoid adding resident OS vectors or shared resident
   helpers unless several commands/apps need them or the resident system itself
   needs them.
 - Prefer moving narrow features to `.COM` apps over growing the resident system.
   LCD, LED, debug/dump, raw block diagnostics, and raw bank diagnostics remain
-  app-local. The measured exception is resident FAT create/replace/append, which
-  keeps `TOUCH.COM` and `ECHO.COM` compact; do not move the larger FAT write
-  suite without a fresh size measurement.
+  app-local. FAT mutation paths, including `TOUCH.COM` and `ECHO.COM`, are now
+  app-linked; measure size before proposing any move back into the resident OS.
 - Keep richer VERA graphics/sprite/sound demos app-local in `VERA.COM` or
   dedicated demo apps unless several apps or the console path need the same
   helper resident.
-- Normal apps must use the OS console calls and remain unaware of the UART,
-  VERA, and ATtiny input devices. `UTILS\VERA` is the intentional diagnostic
-  exception for direct graphics hardware control.
+- Text-mode apps use OS console calls. Graphics apps and BASIC bindings use
+  shared app-linked VERA/input services with hardware transport underneath.
+  Shell output mirrors to serial/VERA by default; a graphical UI need not have
+  a serial equivalent. Plan serial-only diagnostics that cannot corrupt the
+  active VERA scene, and restore shell display policy on exit. Do not make apps
+  access UART registers to work around missing app-visible serial input.
 - The shell editor uses a static VERA underline in private sprite slot 1, with
   image data at `0x1C020`. It overlays the character under the edit point; do
   not expose or reuse that cursor state as an app API.
@@ -65,10 +84,9 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   resident file reads, plus a modest write-heavy command speedup. The 6502 path
   builds and validates on the host and still needs hardware timing/correctness
   testing.
-- Z80 data banking is hardware-validated. Keep normal apps on the allocator and
+- Z80 and manufactured-PCB 6502 data banking are hardware-validated. Keep normal apps on the allocator and
   catalog-object API; `BANK.COM` alone owns raw mapping and direct file-to-bank
-  diagnostics. The same ABI stays enabled on 6502 and returns unsupported until
-  its hardware backend exists.
+  diagnostics. Both platforms implement the same app-facing ABI.
 - Always measure compiler output. Changes that look smaller in C can grow on
   z88dk or cc65.
 - Keep 32-bit arithmetic out of resident code unless it is truly required.

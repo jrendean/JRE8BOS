@@ -380,15 +380,19 @@ The storage direction is:
 The current console implementation is shared in `src/console.c`. Platform code
 provides the low-level character input/output implementation.
 
-Current output/input paths include platform console support and VERA text support
-where available. Future work tracked in [ROADMAP.md](ROADMAP.md) includes making the
-console device routing more explicit:
+Shell/text-mode output currently mirrors to serial and VERA; console line input
+accepts UART and the implemented ATtiny keyboard transport. ABI `0x002D`
+extends `input_poll` to serial characters/navigation and console read-ahead as
+well as adapter events, alternating source preference. Cooperative cancellation
+is app-linked and opt-in; it does not force apps out of active I/O operations.
 
-- input from serial UART;
-- input from a future keyboard interface once selected;
-- output to serial console;
-- output to VERA text;
-- selectable or mirrored console routes.
+VERA-focused apps own their graphical display. Serial can take a secondary role
+for optional diagnostics/control; graphics, menus, and animations need no serial
+equivalent. Planned app-linked session helpers must preserve display ownership,
+provide diagnostics without VERA text writes, and restore normal shell policy
+on exit. Shared input/graphics/audio C services should serve both C games and
+BASIC bindings. These additions are tracked in [ROADMAP.md](ROADMAP.md) and
+[SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
 
 The intended model is for the system to own user-facing console policy while ROM
 keeps only the minimum console behavior needed for boot diagnostics.

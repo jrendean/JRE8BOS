@@ -68,8 +68,17 @@ direct platform registers or resident symbols:
 - Input: `app_input_poll`.
 - Banking: `app_mem_bank_*` object and allocation calls.
 
-Normal apps must treat input and console output as device-agnostic. The OS merges
-serial and ATtiny input and mirrors normal console output to serial and VERA.
+Normal apps use OS input and console services. Since ABI `0x002D`,
+`app_input_poll` accepts UART characters, supported serial CSI arrows, console
+read-ahead, and adapter events with alternating source preference. Serial and
+adapter characters use the same device-0 event format. Polling does not echo
+input. See [CTRL_C_PLAN.md](CTRL_C_PLAN.md) for cooperative cancellation.
+
+Shell/text-mode console output currently mirrors to serial and VERA. VERA-focused
+apps own their graphical UI; serial can serve optional debugging/control without
+mirroring graphics. The planned graphics-session and serial-only diagnostic
+policy must prevent debug text from corrupting VERA, then restore shell behavior
+on exit. That policy is not yet an implemented routing API.
 
 The reusable app-linked I2C master is declared in `src/include/i2c.h`. Platform
 adapters provide drive-low, release, sense, and delay callbacks, keeping the bus
@@ -105,6 +114,17 @@ between the Z80 hardware-validated backend and the future 6502 wiring.
 the standard SNES bit masks (`APP_SNES_UP`, `APP_SNES_A`, and so on) and
 `app_input_snes_state()`, which accepts an input event and updates a caller's
 retained state only when the event belongs to the requested SNES port.
+
+## Cooperative Ctrl-C
+
+For Ctrl-C, include `app_control.h` and link `app_control.c`. Interactive apps
+test `app_control_event_is_abort(&event)` on events they already polled and
+branch to cleanup. Busy commands call `app_control_poll_abort()` at safe
+checkpoints; it may discard one unrelated event per call and latches abort.
+`app_control_aborted()` inspects that latch without consuming input. Never mix
+busy polling with another active input consumer. Return only after releasing
+owned resources and restoring display/audio state. The current helpers do not
+cancel blocked I/O or interrupt FAT mutations.
 
 ## Banked Resources
 
@@ -155,7 +175,9 @@ space.
 Use the OS console calls for text-mode UI. A graphics app may use the platform
 VERA helpers after its own platform abstraction is established. The reusable
 app-local layer is `app_vera_gfx.h`: it uploads catalog objects to VRAM, sets
-the tested 320x240 4bpp bitmap mode, and configures 8x8 4bpp sprites. Its direct
+the tested 320x240 4bpp bitmap mode, and configures 4bpp sprites. The original
+`app_vera_sprite_set` retains 8x8/palette-0 behavior; its format variant accepts
+VERA's size/palette byte for larger sprites. Its direct
 register backend is isolated in `app_platform_vera.c` for Z80 port I/O and 6502
 MMIO. The diagnostic commands in `UTILS/VERA` remain the broad hardware test
 surface for sprites, palettes, tiles, bitmap setup, and VRAM transfer behavior.
@@ -168,21 +190,81 @@ slot 1 and image data at `$1C020` while the resident text console is active.
 
 ## Game Helper And Demo
 
-`GAMES/GAME.COM` is the working reference implementation. It loads a supplied
-320x240 4bpp raw bitmap, then its generated `GAMES/GAME.PAL` and
-`GAMES/GAME.SPR` assets, through SD to banked-RAM catalog objects and from there
-to VERA. It runs a movable sprite over the bitmap and releases all three objects
-when it exits.
+Shared app-linked headers and implementations are the intended foundation for
+both C games and BASIC bindings. Extend the existing input/VERA/resource headers
+with focused controls, timing, audio, and session cleanup services; see
+[delivery plan](SOFTWARE_DELIVERY_PLAN.md). A BASIC game should call the same
+services through language bindings rather than duplicate hardware drivers.
+
+`GAMES/GAME.COM` is a bitmap/sprite/input test, not a finished playable game.
+The banner identifies it as `GAME: bitmap/sprite/input demo`. It streams a 320x240
+4bpp bitmap (38,400 bytes), 16x16 sprite (128 bytes), and palette (64 bytes) through a
+512-byte flat buffer directly to VERA, validating sizes and closing each file
+on success/error/cancellation. A dot prints every 4 KiB. It allocates no banks
+or catalog objects. The banked-resource API remains available for assets that
+need to be retained/reused; BANK/VERA diagnostics test that separate path.
 
 ```text
 GAMES/GAME VBITMAP.BIN
 ```
 
+The build also supplies a complete procedural test background, so no external
+bitmap is needed for the demo or Ctrl-C tests:
+
+```text
+GAMES/GAME GAMES/VBITMAP.BIN
+```
+
+With the staged assets installed at the SD root, `GAMES/GAME` also works without
+arguments. From inside `GAMES`, run `GAME` or `GAME VBITMAP.BIN`. Companion
+palette/sprite files and the default bitmap use root-anchored `/GAMES/` paths;
+an explicitly supplied bitmap path follows the current directory normally.
+For example, from any directory use `A:\GAMES\GAME A:\GAMES\VBITMAP.BIN`.
+
 Controls are SNES port 1 D-pad to move and Start to exit; `W`, `A`, `S`, `D`
-and `Q` provide the same test path through keyboard input. `VBITMAP.BIN` is a
-user-provided 38,400-byte asset at the SD-card root. The build supplies the
-palette and sprite assets under `GAMES/` through
+and `Q` provide the same test path through keyboard input. Ctrl-C from serial
+or the adapter keyboard also exits through cleanup. A user-provided 38,400-byte
+bitmap can still be supplied explicitly. The build supplies a generated
+`GAMES/VBITMAP.BIN`, palette, and sprite through
 `scripts/generate_game_assets.ps1`.
+
+Demo 4 uses a larger white diamond with a black outline in sprite palette bank 1.
+The image at `$1C100-$1C17F` avoids the shell cursor's reserved `$1C020` image.
+Keyboard characters move four pixels per event; SNES held directions update
+each frame. Input draining is bounded to eight events per frame so queued
+keyboard/mouse/controller traffic cannot prevent sprite updates. The expected
+bitmap has ten columns of 32-pixel squares, seven full 32-pixel rows and a final
+16-pixel row; it is not several copies of one picture.
+
+Run `GAMES/GAME /verify` (or `GAME VBITMAP.BIN /verify` inside GAMES) to compare
+uploaded bytes against VRAM readback and check live bitmap/sprite state.
+Verification checks programmed addresses, upload counter advance, every asset
+byte, and live bitmap/sprite state. Reads explicitly program each byte address
+with increment disabled; palette snapshots use the same helper. This avoids the
+observed Z80 DATA0 read-increment problem. Register comparison masks the read-only
+field bit while still checking writable video bits. Verification is slower than
+normal loading. The retained evidence and unresolved bus cause are in
+[VERA_6502_MMIO_INVESTIGATION.md](VERA_6502_MMIO_INVESTIGATION.md).
+Mismatches report address or register ID, expected value, and actual value.
+Register failures print after text recovery; IDs `$80-$87` mean sprite attribute
+bytes 0-7. A successful Q/Ctrl-C exit prints
+`Verify: assets, mode and sprite readback OK`. This checks bus-visible data,
+not rendered pixels. Size/depth/palette fields follow the
+[VERA register reference](https://github.com/X16Community/x16-docs/blob/master/X16%20Reference%20-%2009%20-%20VERA%20Programmer%27s%20Reference.md).
+Use matching generated assets; required bitmap/sprite/palette sizes are
+38,400/128/64 bytes. Old or truncated assets deliberately fail validation.
+
+On exit, the demo restores the snapshot and explicitly reestablishes resident
+text mode: scale `$80/$40`, Layer 0 config `$60`, font at `$F000`, scroll zero,
+and the boot console's black/soft-white (`$BBB`) palette pair. It clears through
+the OS and prints `GAME: returned to text console`. It never uploads over font
+or text-map VRAM. `VERA RESTORE` also uses soft white instead of bright `$FFF`.
+
+Hardware acceptance: the user confirms normal GAME on both CPUs, `/verify` on
+6502, and successful Z80 verification after the field-bit comparison fix. Q and
+Ctrl-C return to the text console. The separate 6502 banked-loader stall and
+underlying Z80 read-increment cause are not repaired by GAME's flat streaming
+and explicit reads. Keep those follow-ups separate from the accepted demo.
 
 The demo uses original placeholder assets and mechanics. If an external
 open-source example is later used for inspiration, verify its license and

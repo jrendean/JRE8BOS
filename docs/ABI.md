@@ -110,7 +110,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x002C`
+- ABI version: `0x002D`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -239,6 +239,23 @@ adapter. `os_input_event_t` is the fixed four-byte adapter message: type, device
 value low, and value high. It exposes translated keyboard characters/navigation,
 raw keyboard events, SNES state changes, and mouse events without exposing the
 host bit-banging implementation.
+
+ABI `0x002D` extends `input_poll` to serial input and console read-ahead, without
+changing vector order or the four-byte event layout. UART characters use
+`KEY_CHAR`, device `0`, character in `value_lo`, and zero in `value_hi`.
+Supported serial CSI arrows translate to `KEY_NAV` with the existing navigation
+codes. Incomplete escape sequences may consume a byte and return no event;
+callers keep polling. Characters do not distinguish serial from adapter origin.
+
+Polling alternates adapter-first and console-first attempts to avoid starving
+either continuously ready source. Console read-ahead retains its FIFO order;
+there is no global timestamp order across devices. A null destination consumes
+no input. Polling does not invoke the line editor or echo characters.
+
+Ctrl-C is character `0x03`, not asynchronous termination. App-linked
+`app_control.*` provides event recognition and latched busy-loop polling; see
+[CTRL_C_PLAN.md](CTRL_C_PLAN.md) for rollout limits. Rebuild/deploy matching
+system and apps together for serial cancellation.
 
 ### Banked App Contract
 

@@ -4,8 +4,11 @@
 #define MMIO8(address) (*((volatile unsigned char*)(address)))
 #define VERA_BASE 0xFE60
 
+/* Prevent constant-base indexed stores to side-effecting VERA data ports. */
+static volatile unsigned int vera_mmio_base = VERA_BASE;
+
 void platform_vera_write_reg(unsigned char reg, unsigned char value) {
-    MMIO8(VERA_BASE + reg) = value;
+    MMIO8(vera_mmio_base + reg) = value;
 }
 
 unsigned char platform_vera_read_reg(unsigned char reg) {

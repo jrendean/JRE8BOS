@@ -6,7 +6,7 @@
 #include "memory_control.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x002C
+#define OS_ABI_VERSION 0x002D
 
 #define OS_PATH_MAX 32
 #define OS_INVALID_HANDLE 0xFF

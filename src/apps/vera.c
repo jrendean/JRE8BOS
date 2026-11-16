@@ -1,5 +1,6 @@
 #define APP_USES_COMMAND_KEYWORDS
 #include "app_common.h"
+#include "app_control.h"
 #include "app_status.h"
 #include "platform.h"
 
@@ -236,7 +237,8 @@ static void vera_set_layer0_text_mode(void) {
     platform_vera_write_reg(VERA_REG_L0_VSCROLL_L, 0x00);
     platform_vera_write_reg(VERA_REG_L0_VSCROLL_H, 0x00);
     vera_palette_set(0, 0, 0, 0);
-    vera_palette_set(15, 15, 15, 15);
+    /* Match the boot console's soft white ($BBB), not full-bright $FFF. */
+    vera_palette_set(15, 11, 11, 11);
 }
 
 static void vera_set_layer0_scroll(unsigned int x, unsigned int y) {
@@ -279,6 +281,11 @@ static unsigned char vera_load_file_to_vram(const char* filename, unsigned long 
     }
 
     do {
+        if (app_control_poll_abort()) {
+            app_file_close(handle);
+            app_puts("\nVERA: aborted (partial VRAM retained)\n");
+            return 0;
+        }
         status = app_file_read(handle, vera_load_buffer, sizeof(vera_load_buffer), &bytes_read);
         if (status != FAT_OK) {
             app_file_close(handle);
@@ -811,6 +818,10 @@ static unsigned char vera_resource_upload(const memory_bank_object_info_t* objec
     app_puts(object->name);
     app_puts(" ");
     while (offset < object->size) {
+        if (app_control_poll_abort()) {
+            app_puts("\nVERA: aborted (partial VRAM retained)\n");
+            return 0;
+        }
         chunk = (unsigned int)(object->size - offset);
         if (chunk > 256U) {
             chunk = 256U;

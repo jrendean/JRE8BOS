@@ -2,6 +2,15 @@
 #include "app_fat_write.h"
 #include "app_path.h"
 #include "app_status.h"
+#include "app_control.h"
+
+/* Poll only outside a complete file/overwrite/move operation. */
+static unsigned char copy_check_abort(void) {
+    if (app_control_aborted()) return 1;
+    if (!app_control_poll_abort()) return 0;
+    app_puts("COPY: aborted\n");
+    return 1;
+}
 
 static const char* copy_dest_dir_arg(const char* path) {
     path = app_path_strip_current_drive(path);
@@ -93,34 +102,41 @@ static unsigned char copy_resolve_dest_file(const char* src_path,
     return app_path_join(dst_path, dst_path_max, dst_dir, leaf);
 }
 
-static unsigned char copy_one_file(const char* src_path,
-                                   const char* dst_path,
-                                   unsigned char overwrite) {
+static unsigned char copy_file_to_path(const char* src_path,
+                                        const char* dst_path,
+                                        unsigned char overwrite) {
     fat_status_t status;
-    char resolved_dst_path[OS_PATH_MAX];
 
-    if (!copy_resolve_dest_file(src_path, dst_path, resolved_dst_path, sizeof(resolved_dst_path))) {
-        app_print_fat_error("COPY", dst_path, FAT_ERR_FORMAT);
-        return 0;
-    }
-
-    status = app_fat_copy_file_new(src_path, resolved_dst_path);
+    status = app_fat_copy_file_new(src_path, dst_path);
     if (status == FAT_ERR_EXISTS && overwrite) {
-        if (copy_same_arg(src_path, resolved_dst_path)) {
-            app_print_fat_error("COPY", resolved_dst_path, FAT_ERR_EXISTS);
+        if (copy_same_arg(src_path, dst_path)) {
+            app_print_fat_error("COPY", dst_path, FAT_ERR_EXISTS);
             return 0;
         }
-        if (!copy_delete_dest_for_overwrite(resolved_dst_path)) {
+        if (!copy_delete_dest_for_overwrite(dst_path)) {
             return 0;
         }
-        status = app_fat_copy_file_new(src_path, resolved_dst_path);
+        status = app_fat_copy_file_new(src_path, dst_path);
     }
     if (status != FAT_OK) {
-        app_print_fat_error("COPY", status == FAT_ERR_NOTFOUND ? src_path : resolved_dst_path, status);
+        app_print_fat_error("COPY", status == FAT_ERR_NOTFOUND ? src_path : dst_path, status);
         return 0;
     }
 
     return 1;
+}
+
+/* A wildcard batch already has a destination filename. Re-probing it through
+ * dir_open would invalidate the resident source directory iterator. */
+static unsigned char copy_one_file(const char* src_path,
+                                   const char* dst_path,
+                                   unsigned char overwrite) {
+    char resolved_dst_path[OS_PATH_MAX];
+    if (!copy_resolve_dest_file(src_path, dst_path, resolved_dst_path, sizeof(resolved_dst_path))) {
+        app_print_fat_error("COPY", dst_path, FAT_ERR_FORMAT);
+        return 0;
+    }
+    return copy_file_to_path(src_path, resolved_dst_path, overwrite);
 }
 
 static unsigned char copy_wildcard(const char* src_arg,
@@ -164,6 +180,7 @@ static unsigned char copy_wildcard(const char* src_arg,
     }
 
     while (1) {
+        if (copy_check_abort()) break;
         status = app_dir_read(&info, &found);
         if (status != FAT_OK) {
             app_dir_close();
@@ -183,7 +200,8 @@ static unsigned char copy_wildcard(const char* src_arg,
             continue;
         }
 
-        if (!copy_one_file(src_path, dst_path, overwrite)) {
+        if (copy_check_abort()) break;
+        if (!copy_file_to_path(src_path, dst_path, overwrite)) {
             failed = 1;
             continue;
         }
@@ -191,6 +209,7 @@ static unsigned char copy_wildcard(const char* src_arg,
     }
 
     app_dir_close();
+    if (app_control_aborted()) return 0;
     if (failed) {
         return 0;
     }
@@ -208,6 +227,7 @@ void transient_main(void) {
     const char* src_arg;
     const char* dst_arg;
     unsigned char overwrite = 0;
+    unsigned char success;
 
     if (argc == 3) {
         src_arg = argv[1];
@@ -231,19 +251,17 @@ void transient_main(void) {
         app_exit(1);
         return;
     }
-    if (app_has_wildcard(src_arg) || app_has_wildcard(dst_arg)) {
-        if (!copy_wildcard(src_arg, dst_arg, overwrite)) {
-            app_exit(1);
-            return;
-        }
-        app_exit_success();
-        return;
-    }
-
-    if (!copy_one_file(src_arg, dst_arg, overwrite)) {
+    if (copy_check_abort()) {
         app_exit(1);
         return;
     }
-
-    app_exit_success();
+    if (app_has_wildcard(src_arg) || app_has_wildcard(dst_arg)) {
+        success = copy_wildcard(src_arg, dst_arg, overwrite);
+    } else {
+        success = copy_one_file(src_arg, dst_arg, overwrite);
+    }
+    /* A queued Ctrl-C waits for the current file's overwrite/cleanup and, for
+     * MOVE, source deletion. Completed files remain committed. */
+    if (copy_check_abort()) success = 0;
+    app_exit(success ? 0 : 1);
 }

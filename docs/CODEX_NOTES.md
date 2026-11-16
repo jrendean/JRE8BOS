@@ -50,6 +50,21 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - After the accepted Ctrl-C milestone, memory recovery is the next priority.
   See [MEMORY_REVIEW.md](MEMORY_REVIEW.md) for the measured module/buffer baseline.
   Preserve the 512-byte app stack gate and record actual savings on both CPUs.
+- The first pass leaves 734 bytes of 6502 resident reserve. After file-boundary
+  Ctrl-C and iterator fixes, COPY/MOVE have 1,601/1,567 bytes before the stack
+  boundary (1,820/1,785 immediately after memory recovery). The user reports shorter hardware
+  smoke checks work on both CPUs. Keep that reserve while sizing the next changes.
+  `fat_legacy_lookup.c` is ROM-linked only; normal FAT paths
+  must not accidentally pull the old scan loops back into resident/apps.
+- COPY/MOVE poll only outside complete file operations. Never insert a poll
+  between overwrite deletion and retry or between MOVE copy and source deletion.
+  Wildcard batches use already-resolved destination filenames: another dir_open
+  invalidates the resident source cursor even when it fails. Keep the real-command
+  ordering/cursor regressions in `make test_control`.
+- `fat_copy.c` reuses mount scratch (`boot_sector`) only between mounts. Keep
+  `fat_buffer` separate while transfer data is live; cluster allocation uses it.
+  Preserve an I/O failure before cleanup calls, which overwrite fat_work_status.
+  Run `make test_fat` after touching these lifetimes, lookup linkage or copy cleanup.
 
 - `SYSTEM.BIN` is precious. Avoid adding resident OS vectors or shared resident
   helpers unless several commands/apps need them or the resident system itself

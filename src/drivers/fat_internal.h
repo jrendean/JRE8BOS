@@ -26,6 +26,7 @@ unsigned char fat_name_equals(const char* a, const char* b);
 const char* fat_path_separator(const char* path);
 unsigned char fat_copy_path_part(char* dst, unsigned int max_len, const char* start, const char* end);
 void fat_fill_dirent(const unsigned char* dir_entry_ptr, fat_dirent_t* entry);
+void fat_8_3_to_str(const unsigned char* entry, char* name);
 unsigned char fat_cluster_is_eof(unsigned int cluster);
 fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster);
 fat_status_t fat_find_in_location(unsigned char is_root,

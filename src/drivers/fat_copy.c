@@ -1,7 +1,10 @@
 #include "fat_internal.h"
 #include "os.h"
 
-static unsigned char fat_copy_buffer[512];
+/* App-local copy owns mount scratch between fat_init() calls. The final mount
+ * happens after the last source byte is written, before directory publication.
+ * Keep fat_buffer separate: cluster allocation uses it while data is live. */
+#define fat_copy_buffer boot_sector
 
 static fat_status_t fat_create_file_entry_path(const char* path,
                                                unsigned int start_cluster,
@@ -107,8 +110,10 @@ fat_status_t fat_copy_stream_new_path(const char* dst_path, unsigned char handle
 
         fat_work_status = block_device_write(cluster_sector + sector_idx, fat_copy_buffer);
         if (fat_work_status != BD_OK) {
+            /* Releasing the chain performs I/O and overwrites fat_work_status. */
+            status = fat_status_from_block_status(fat_work_status);
             fat_free_cluster_chain(first_cluster);
-            return fat_status_from_block_status(fat_work_status);
+            return status;
         }
         sector_idx++;
         file_size += (unsigned long)read_count;

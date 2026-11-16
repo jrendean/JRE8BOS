@@ -9,6 +9,10 @@ validation work stay in [ROADMAP.md](ROADMAP.md).
 - [x] Common SD-loaded stage zero, ROM reclaim, sector-list handoff, and resident
   boot on 65C02 and Z80, validated on hardware.
 - [x] Memory-map/size validation and documented boot smoke procedure.
+- [x] First FAT memory-recovery pass: ROM-only lookup linkage and shared mount/copy
+  scratch recover 726/649 resident bytes on 6502/Z80 and 512 bytes of COPY/MOVE
+  BSS each. Host suites pass; user reports shorter smoke tests work on both CPUs.
+  Full manual/fault coverage is not implied. See [MEMORY_REVIEW.md](MEMORY_REVIEW.md).
 - [x] Data banking, ownership/catalog APIs, `BANK.COM`, and file-to-bank loading
   on Z80 and manufactured-PCB 6502, validated on hardware. Banked executable
   overlays and a general mutable-object write API remain separate work.
@@ -31,7 +35,8 @@ validation work stay in [ROADMAP.md](ROADMAP.md).
 - [x] First [cooperative Ctrl-C milestone](CTRL_C_PLAN.md), accepted after
   hardware testing of input, benchmarks and GAME. ABI `0x002D` merges serial
   and adapter events; apps opt in through shared helpers and cleanup checkpoints.
-  COPY/MOVE cancellation awaits memory headroom; exhaustive stress/latency cases
+  COPY/MOVE file-boundary cancellation is now implemented with both compiler
+  suites passing and user hardware confirmation on both CPUs. Exhaustive stress/latency cases
   remain follow-up coverage. No asynchronous termination or FAT rollback.
 - [x] GAME bitmap/sprite/input demo and optional `/verify`, accepted on both CPUs.
   Includes console recovery, 6502 VERA store hardening, explicit-address reads,

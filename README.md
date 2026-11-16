@@ -20,6 +20,10 @@ make z80
 Build products are written under `output/`. Ready-to-copy SD-card trees are in
 `output/sd/6502` and `output/sd/z80`.
 
+Host checks: `make test_control` covers input/cancellation/VERA regressions;
+`make test_fat` covers FAT copy and memory-workspace regressions on both CPU
+compilers. `make size` reports resident room and the tightest 6502 app reserves.
+
 ## Repository Layout
 
 ```text

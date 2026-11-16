@@ -81,6 +81,8 @@ typedef struct {
 #endif
 
 fat_status_t fat_init(void);
+/* Root/single-directory compatibility lookups link fat_legacy_lookup.c.
+ * Normal OS/app paths use fat_find_path instead. */
 fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry);
 fat_status_t fat_find_path(const char* path, fat_dirent_t* entry);
 fat_status_t fat_find_file_in_dir(const char* dirname, const char* filename, fat_dirent_t* entry);

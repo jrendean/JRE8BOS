@@ -14,6 +14,14 @@ toolchains installed. Generated binaries and RAM dumps live in
   The runner also checks generated stores to prevent an indexed-MMIO regression.
 - `bench_marker_test.c`: preservation of unrelated UART bits and the initial LED
   state for both platform implementations.
+- `file_control_test.c`: real COPY/MOVE entry points and control helper against
+  fake OS/FAT operations, under both CPU compilers. Thirteen cases per command
+  cover pre-start cancellation, normal single/batch operation, queued requests
+  during a file or overwrite, directory scanning, unrelated input and failures.
+  Polling inside an overwrite or MOVE copy/delete unit fails the test. Fakes
+  invalidate directory cursors on every open to catch batch iterator regressions.
+  Existing destinations, completed outputs, untouched sources, directory closure,
+  one abort message and nonzero cancellation status are checked.
 
 These are retained regression tests, not temporary hardware probes or a whole-board
 emulator. Z80 port functions are C fakes; simulated RAM cannot validate physical

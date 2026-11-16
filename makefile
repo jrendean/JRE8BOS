@@ -154,7 +154,7 @@ APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drive
 APP_SRCS_GAME = src/apps/game.c src/apps/app_input.c \
 	src/apps/app_vera_gfx.c src/apps/app_platform_vera.c
 
-APP_CONTROL_APPS = INPUT GAME BANK VERA BENCH
+APP_CONTROL_APPS = INPUT GAME BANK VERA BENCH COPY MOVE
 $(foreach app,$(APP_CONTROL_APPS),$(eval APP_SRCS_$(app) += src/apps/app_control.c))
 
 APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
@@ -215,6 +215,10 @@ validate: validate_6502 validate_z80
 .PHONY: test_control
 test_control:
 	$(PS_SCRIPT) scripts/test_control.ps1 -ToolRoot "$(TOOLROOT)"
+
+.PHONY: test_fat
+test_fat:
+	$(PS_SCRIPT) scripts/test_fat.ps1 -ToolRoot "$(TOOLROOT)"
 
 size_6502:
 	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
@@ -281,7 +285,7 @@ rom_6502: directories
 		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
 		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
-		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c src/drivers/fat_legacy_lookup.c \
 		src/platform/6502/common/platform_6502.c \
 		$(MOS6502_VERA_SD_FAST_READ_SRC) \
 		src/platform/6502/rom/boot_services_vectors.s \
@@ -382,7 +386,7 @@ rom_z80: directories
 		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
 		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
-		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c \
+		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c src/drivers/fat_legacy_lookup.c \
 		src/platform/z80/rom/boot_services_vectors.asm \
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/rom/system_z80.asm \

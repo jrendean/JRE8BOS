@@ -3,9 +3,10 @@
 ## Goal
 
 Status: first milestone accepted 2026-11-15 after user hardware testing of INPUT,
-BENCH and GAME. COPY/MOVE rollout is deferred to the next memory pass; see
-[MEMORY_REVIEW.md](MEMORY_REVIEW.md). Additional stress/latency coverage remains
-follow-up work, not a blocker to closing this implementation milestone.
+BENCH and GAME. After memory recovery, COPY/MOVE file-boundary cancellation is
+implemented and host-validated on 2026-11-16; the user confirms it on both CPUs.
+See [MEMORY_REVIEW.md](MEMORY_REVIEW.md). Additional stress/latency coverage is
+follow-up work, not a blocker to closing the first milestone.
 
 Make Ctrl-C request a clean cancellation from normal transient applications.
 The result should feel familiar to CP/M/DOS users without allowing a partially
@@ -86,6 +87,7 @@ Implemented first slice:
 | Raw-bank `BANK LOAD` | Before each at-most-4-KiB read | Close handle; partial raw bytes remain, reported explicitly |
 | `VERA load/resource upload` | Between file/read or 256-byte resource chunks | Close file where applicable; retain existing catalog object and partial VRAM bytes, reported explicitly |
 | `BENCH block/file/dir/math` | Each sector/read/entry; every 256 math iterations | Close active handle/directory, stop marker, report abort and exit nonzero |
+| `COPY` / `MOVE` | Before dispatch, while scanning wildcard entries, before each selected file, and after the command completes | Finish the current file operation; close enumeration; print `COPY: aborted` / `MOVE: aborted` once and exit nonzero. Completed files remain; unstarted files are untouched |
 
 The game saves/restores VERA's display registers and palette on normal exit and
 abort because even partial palette uploads change console colors. This is not yet the general
@@ -96,11 +98,23 @@ no longer exercises the banked-resource loader; its 6502 hardware stall remains
 a separate investigation. Explicit text recovery follows the working VERA
 RESTORE sequence; palette entry 15 matches boot soft white `$BBB`.
 
-COPY/MOVE remain unchanged in this slice. A file-boundary polling prototype
-reduced 6502 `COPY.COM` stack margin to 382 bytes, below the required 512, so it
-was removed rather than weakening validation. First recover measured app space,
-then add cancellation with specified FAT-chain cleanup. Until then Ctrl-C does
-not stop COPY/MOVE. No FAT write routine was changed.
+The original COPY/MOVE polling prototype left only 382 bytes of COPY reserve
+and was removed. Following FAT memory recovery, the file-boundary implementation
+leaves 1,601/1,567 bytes for 6502 COPY/MOVE; the required guard remains 512.
+It adds no resident code or ABI change and does not poll inside FAT operations.
+
+Ctrl-C queued during a file waits until that operation returns. `/Y` destination
+deletion and its retry form one unit. MOVE also completes source deletion before
+checking cancellation. A single-file command can therefore finish its file and
+then report cancellation. Completed copies/moves remain committed; unfinished
+batches do not roll back earlier files. Existing I/O-error cleanup semantics remain.
+No cancellation latency is guaranteed while a file/I/O operation is blocked.
+
+Wildcard batches now use their already-resolved destination paths directly. The
+old per-file directory probe invalidated the resident source iterator and could
+stop a batch after its first file. Normal single-file destination-directory
+resolution is retained. Regression fakes model cursor invalidation on every open,
+including an unsuccessful open.
 
 Remaining rollout and design guidance:
 
@@ -109,9 +123,10 @@ Remaining rollout and design guidance:
 2. [ ] Add opt-in checkpoints to large `TYPE`/`HEXDUMP` output and long VERA
    animation/diagnostic loops. These need small loop/cleanup edits, not rewrites.
    Document mode/sprite restoration for each diagnostic before adding checks.
-3. [ ] Recover measured COPY/MOVE app headroom, then define safe cancellation
-   boundaries and FAT-chain cleanup. Do not check mid-metadata update or claim
-   transactional rollback. Preserve the source until a move completes safely.
+3. [x] Hardware-check COPY/MOVE file-boundary cancellation on both CPUs. The user
+   confirms the current file completes before abort is reported. Both compiler
+   regression suites pass. Mid-file cancellation
+   remains separate work requiring FAT-chain cleanup and source-preservation rules.
 4. [ ] Reuse the helper in future editor, complete-game, BASIC, and bounded PSG
    loops. Specify resource/display/audio cleanup before inserting checkpoints.
 

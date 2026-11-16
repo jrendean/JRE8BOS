@@ -55,6 +55,28 @@ function Report-ComFiles($dir) {
     }
 }
 
+function Report-6502-App-Reserve($dir) {
+    if (-not (Test-Path -LiteralPath $dir)) { return }
+    $rows = @()
+    foreach ($file in Get-ChildItem -LiteralPath $dir -Filter '*.COM' -File) {
+        $mapPath = Join-Path $dir ($file.BaseName + '.map')
+        if (-not (Test-Path -LiteralPath $mapPath)) { continue }
+        $imageEnd = 0
+        foreach ($line in Get-Content -LiteralPath $mapPath) {
+            if ($line -match '^(STARTUP|CODE|RODATA|DATA|BSS)\s+[0-9A-Fa-f]{6}\s+([0-9A-Fa-f]{6})\s+') {
+                $imageEnd = [Math]::Max($imageEnd, [Convert]::ToInt32($matches[2], 16))
+            }
+        }
+        if ($imageEnd -ne 0) {
+            $rows += [PSCustomObject]@{ Name = $file.Name; Reserve = 0x7F00 - $imageEnd - 1 }
+        }
+    }
+    Write-Host '  tightest app reserves (image + BSS to $7F00; minimum 512):'
+    foreach ($row in $rows | Sort-Object Reserve, Name | Select-Object -First 5) {
+        Write-Host ('    {0,-12} {1,6} bytes ({2} above minimum)' -f $row.Name, $row.Reserve, ($row.Reserve - 512))
+    }
+}
+
 function Report-6502 {
     $dir = Join-Path $OutDir "6502"
     $romDir = Join-Path (Join-Path $OutDir "rom") "6502"
@@ -81,6 +103,7 @@ function Report-6502 {
         Write-Host ("  before I/O   {0,6} bytes" -f $remaining)
     }
     Report-ComFiles $dir
+    Report-6502-App-Reserve $dir
 }
 
 function Report-Z80 {

@@ -26,16 +26,16 @@ Status as of the current filesystem/memory checkpoint:
   builds a raw sector list from its FAT chain, loads `STAGE0.BIN`, and jumps to
   it. Stage zero reclaims ROM, reads `SYSTEM.BIN` directly into the resident load
   address, and jumps to it.
-- Recorded size checkpoint (not remeasured for this documentation update): 6502
+- Measured host size checkpoint after the 2026-11-15 FAT refactor: 6502
   `STAGE0.BIN` is 5538 bytes and runs at
   `$1000-$25A1`, leaving 19038 bytes before the sector list at `$7000`. 6502
   stage-zero scratch/high-BSS is kept at `$2600-$2BFF` so the active loader
   cannot be overwritten by the resident sector load. 6502
-  resident `SYSTEM.BIN` is 31919 bytes and runs at `$8100-$FDAE`, leaving 81
+  resident `SYSTEM.BIN` is 31266 bytes and runs at `$8100-$FB21`, leaving 734
   bytes before the I/O page at `$FE00`. Z80 `STAGE0.BIN` is 4893 bytes and runs
   at `$E700-$FA1C`, with BSS at `$FC00` before the high-stage limit. Z80
-  resident `SYSTEM.BIN` loads at `$8400`, ends at `$EB84`, leaves 3195 raw
-  bytes before high state at `$F800`, and has 3072 bytes of sector-rounded
+  resident `SYSTEM.BIN` loads at `$8400`, ends at `$E93A`, leaves 3781 raw
+  bytes before high state at `$F800`, and has 3584 bytes of sector-rounded
   load room.
 - Boot smoke testing is documented in `BOOT_SMOKE_TEST.md`, and `make validate`
   performs static memory-map checks before hardware flashing.
@@ -105,11 +105,14 @@ Current flat-memory refactor direction:
 
 ## Next Work, In Order
 
-1. [ ] Recover measured 6502 resident and COPY/MOVE headroom. Start with the
-   module and buffer-lifetime review in [MEMORY_REVIEW.md](MEMORY_REVIEW.md);
-   preserve the 512-byte app stack reserve and validate both CPUs. The first
-   cooperative Ctrl-C milestone and GAME verification are accepted on hardware;
-   see [COMPLETED.md](COMPLETED.md). COPY/MOVE cancellation follows memory recovery.
+1. [x] Hardware-check COPY/MOVE file-boundary Ctrl-C on both CPUs. The user
+   confirms it and both compiler regression suites pass. The current file,
+   including overwrite/retry and MOVE source deletion, finishes before stopping.
+   Wildcard batches no longer invalidate their source cursor with destination
+   probes. 6502 COPY/MOVE reserves are 1,601/1,567 bytes; resident free space stays
+   734 bytes. The first memory pass is already smoke-tested on both CPUs; see
+   [MEMORY_REVIEW.md](MEMORY_REVIEW.md). Keep this check short; the longer manual
+   matrix remains optional.
 2. [ ] Diagnose VERA PSG output and the newly built amplifier separately. The
    current lack of confirmed sound does not establish whether software, VERA
    output, wiring, or the amplifier is responsible. See the audio checklist below.
@@ -185,27 +188,31 @@ Immediate memory/layout questions:
 
 ### Measured Budget Review After Ctrl-C
 
-2026-11-15 release checkpoint, including VERA backend hardening; both CPU memory checks pass:
+2026-11-15 FAT memory-recovery pass; release flags and guards unchanged:
 
-| Budget | Before | After | Remaining room |
+| Budget | Before refactor | After | Remaining room |
 | --- | --- | --- | --- |
-| 6502 resident image | 31,919 bytes | 31,992 bytes | 8 bytes before `$FE00` |
-| Z80 resident image | 26,501 bytes | 26,564 bytes | 3,132 raw / 3,072 sector-rounded bytes before `$F800` |
-| 6502 COPY stack/guard margin | 591 bytes | 577 bytes | 65 bytes above required 512-byte minimum |
-| 6502 MOVE stack/guard margin | 556 bytes | 542 bytes | 30 bytes above required 512-byte minimum |
+| 6502 resident image | 31,992 bytes | 31,266 bytes | 734 bytes before `$FE00` |
+| Z80 resident image | 26,564 bytes | 25,915 bytes | 3,781 raw / 3,584 sector-rounded bytes before `$F800` |
+| 6502 COPY stack/guard margin | 577 bytes | 1,820 bytes | 1,308 above required 512-byte minimum |
+| 6502 MOVE stack/guard margin | 542 bytes | 1,785 bytes | 1,273 above required 512-byte minimum |
 
-COPY/MOVE have no cancellation changes. Their later 14-byte margin reduction is
-from the app-local VERA transport fix. The discarded
-polling prototype failed the stack gate; it is not staged for use on either CPU.
-Stage-zero image sizes are unchanged. App size includes more than disk code:
-budget BSS, transfer buffers, worst-case stack, and guard margin as well.
+Legacy lookup loops are now ROM-linked only; COPY/MOVE reuse mount scratch as
+transfer storage. A write-error status is preserved before FAT-chain cleanup.
+Both full builds and 12 FAT scenarios per compiler pass. The user reports shorter
+hardware smoke tests pass on both CPUs. A subsequent Ctrl-C rollout now leaves
+1,601/1,567 bytes for COPY/MOVE, with resident sizes unchanged. File-boundary
+cancellation and wildcard iterator regressions pass on both compilers; the user
+confirms the new cancellation on both boards. Stage-zero images and
+non-FAT apps remain byte-identical. Full details and next steps are in
+[MEMORY_REVIEW.md](MEMORY_REVIEW.md).
 
 - [x] Record the focused module/size baseline in [MEMORY_REVIEW.md](MEMORY_REVIEW.md).
-- [ ] Implement measured reductions before any further resident addition.
+- [x] Implement the first measured reductions before any further resident addition.
   Measure duplicate input/path/format logic, actually linked features, compiler
   output, and stack/buffer lifetime; set a minimum reserve based on the next
   planned feature slices rather than spending every recovered byte.
-- [ ] Recover COPY/MOVE room without reducing the stack guard. Evaluate shared
+- [x] Recover COPY/MOVE room without reducing the stack guard. Evaluate shared
   app-linked parsing/cleanup and existing FAT/buffer duplication first. Validate
   source preservation, overwrite semantics, and FAT cleanup before adding
   cancellation inside a file. Keep failures/partial outcomes explicit.

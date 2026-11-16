@@ -24,6 +24,13 @@ Planned 6809, 8088/8086, and 68000 ports are tracked in
 [Planned CPU Toolchains](PLANNED_CPU_TOOLCHAINS.md). Compiler discovery support
 does not add application targets or establish their binary ABI.
 
+App-local FAT mutation builds use `fat_read.c` for mount/path/cluster helpers.
+Root/single-directory compatibility lookups (`fat_find_file` and
+`fat_find_file_in_dir`) live in `fat_legacy_lookup.c`, linked by ROM only in normal
+builds. A custom C consumer of those functions must link that module explicitly;
+normal app reads use resident file handles and `fat_find_path` internally. No
+resident ABI service was removed by this source split.
+
 ## App Shape
 
 Application source lives in `src/apps/`. Include `app_common.h` and implement
@@ -125,6 +132,13 @@ checkpoints; it may discard one unrelated event per call and latches abort.
 busy polling with another active input consumer. Return only after releasing
 owned resources and restoring display/audio state. The current helpers do not
 cancel blocked I/O or interrupt FAT mutations.
+
+COPY/MOVE check cancellation at file boundaries and while scanning wildcard
+entries. A request during a file waits for that operation to finish, including
+overwrite deletion/retry and MOVE's source deletion. Completed files remain;
+unstarted files are untouched. Even a single-file command may complete its file
+and then print `COPY: aborted` or `MOVE: aborted` and exit nonzero. There is no
+mid-file cancellation or rollback. Wildcard enumeration closes on cancellation.
 
 ## Banked Resources
 

@@ -115,7 +115,10 @@ Current flat-memory refactor direction:
    matrix remains optional.
 2. [ ] Diagnose VERA PSG output and the newly built amplifier separately. The
    current lack of confirmed sound does not establish whether software, VERA
-   output, wiring, or the amplifier is responsible. See the audio checklist below.
+   output, wiring, or the amplifier is responsible. The user reports VeraX and a
+   Sirius TL074 circuit apparently powered by +5 V/GND instead of its +/-12 V.
+   Software audit and bounded PSG tests are implemented; supply measurements and
+   scope/audio confirmation remain. See [VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md).
 3. [ ] Establish the shared app-linked input/VERA interface used by C games and
    BASIC bindings, extending the existing headers rather than duplicating them.
    Include graphics/audio cleanup, timing, and capability contracts.
@@ -747,17 +750,21 @@ Questions to settle:
 
 - [ ] Determine why the new VERA amplifier setup does not produce confirmed
   sound. Leave software and circuit causes open until measurements isolate them.
-- [ ] Record VERA module/FPGA revision, board/CPU, command arguments, amplifier
-  schematic/parts/power/grounding, and where the signal is measured.
-- [ ] Audit `src/apps/vera.c` PSG address/increment selection, frequency encoding
-  and units, waveform/pulse width, left/right enables, volume/ranges, and stop
-  behavior against the installed VERA revision. The current `tone freq vol`
-  passes `freq` directly to the PSG register; establish/document whether the CLI
-  should accept raw register values or Hz, with checked conversions as needed.
-- [ ] Add a repeatable known-tone test with explicit channel/waveform/volume,
-  expected frequency/register bytes, bounded duration, Ctrl-C, and stop-all.
-  Test tone and noise separately; do not infer audible correctness from a
-  successful register write or command return.
+- [ ] Finish the hardware record: VeraX and the supplied Sirius TL074ACN schematic
+  are identified; the reported +5 V/GND supply differs from that circuit's
+  +/-12 V rails. Meter readings, actual analog pins and FPGA version remain.
+  Multimeter, scope and powered speakers are available. See the bring-up guide.
+- [x] Audit the original/current documented PSG protocol and extract diagnostics
+  to app-linked `app_vera_psg.c`. Address, stereo routing and legacy raw-frequency
+  units are consistent with the reference; volume now rejects values above 63.
+  The new test uses raw 1181 (~440 Hz at 25 MHz), pulse width 63, volume 32.
+  Confirm the installed core with `PSG STATUS`; audible operation is still open.
+- [x] Implement a repeatable known-tone/noise test with stereo-side selection,
+  printed register bytes, a 120-frame nominal duration, Ctrl-C and stop-all on
+  every completion/error path. Missing sync has a finite poll limit. Seventeen
+  fake-device cases pass on each CPU compiler; IRQ enables/other flags are preserved.
+  Physical tone/noise and circuit checks remain below; VRAM mirror agreement is
+  not proof of the write-only PSG/DAC producing sound.
 - [ ] Trace the signal in stages: PSG setup, VERA audio output before the
   amplifier, amplifier input, amplifier output, and intended speaker/load.
   Check the actual module's output type and intended amplifier interface before

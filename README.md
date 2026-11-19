@@ -22,7 +22,8 @@ Build products are written under `output/`. Ready-to-copy SD-card trees are in
 
 Host checks: `make test_control` covers input/cancellation/VERA regressions;
 `make test_fat` covers FAT copy and memory-workspace regressions on both CPU
-compilers. `make size` reports resident room and the tightest 6502 app reserves.
+compilers. `make test_psg` checks audio diagnostic programming and cleanup on
+both compilers. `make size` reports resident room and the tightest 6502 app reserves.
 
 ## Repository Layout
 

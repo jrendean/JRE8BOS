@@ -124,7 +124,7 @@ APP_SRCS_HELP = src/apps/help.c
 APP_SRCS_HELLO = src/apps/hello.c
 APP_SRCS_LED = src/apps/led.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
 APP_SRCS_LCD = src/apps/lcd.c src/apps/app_platform_lcd.c src/drivers/driver_hd44780.c
-APP_SRCS_VERA = src/apps/vera.c src/apps/app_status.c src/apps/app_platform_block.c
+APP_SRCS_VERA = src/apps/vera.c src/apps/app_vera_psg.c src/apps/app_status.c src/apps/app_platform_block.c
 APP_SRCS_DEBUG = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c src/apps/app_run_program.c
 APP_SRCS_SD = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_SRCS_BANK = src/apps/app_platform_bank.c src/apps/bank.c
@@ -215,6 +215,10 @@ validate: validate_6502 validate_z80
 .PHONY: test_control
 test_control:
 	$(PS_SCRIPT) scripts/test_control.ps1 -ToolRoot "$(TOOLROOT)"
+
+.PHONY: test_psg
+test_psg:
+	$(PS_SCRIPT) scripts/test_psg.ps1 -ToolRoot "$(TOOLROOT)"
 
 .PHONY: test_fat
 test_fat:

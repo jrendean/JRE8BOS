@@ -1,6 +1,7 @@
 #define APP_USES_COMMAND_KEYWORDS
 #include "app_common.h"
 #include "app_control.h"
+#include "app_vera_psg.h"
 #include "app_status.h"
 #include "platform.h"
 
@@ -33,7 +34,6 @@
 #define VERA_TEXT_ROWS 30
 #define VERA_TEXT_STRIDE 256UL
 
-#define VERA_PSG_ADDR 0x1F9C0UL
 #define VERA_PALETTE_ADDR 0x1FA00UL
 #define VERA_SPRITE_ATTR_ADDR 0x1FC00UL
 #define VERA_DEMO_SPRITE_ADDR 0x1C000UL
@@ -98,7 +98,7 @@ static void vera_usage(void) {
     app_puts("  palette set index r,g,b | bars | load file\n");
     app_puts("  sprite show x,y [addr] | move x,y [addr] | hide | bounce\n");
     app_puts("  cursor line|box x,y | attr x,y color | read x,y | off\n");
-    app_puts("  psg tone freq vol | noise vol | stop\n");
+    app_puts("  psg test [pulse|noise] [both|left|right] | status | stop\n  psg tone rawfreq vol | noise vol (continuous)\n");
 }
 
 static unsigned char parse_u8_arg(const char* arg, unsigned char* value) {
@@ -1117,55 +1117,6 @@ static void vera_cmd_sprite(int argc, char* argv[]) {
     app_puts("ERR: unknown sprite command\n");
 }
 
-static void vera_psg_write(unsigned char channel, unsigned int freq, unsigned char volume, unsigned char waveform) {
-    unsigned long address = VERA_PSG_ADDR + ((unsigned long)channel * 4UL);
-
-    vera_set_vram_addr(address, VERA_ADDR_INC_1);
-    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)freq);
-    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)(freq >> 8));
-    platform_vera_write_reg(VERA_REG_DATA0, (unsigned char)(0xC0 | (volume & 0x3F)));
-    platform_vera_write_reg(VERA_REG_DATA0, waveform);
-}
-
-static void vera_psg_stop_all(void) {
-    unsigned char ch;
-
-    for (ch = 0; ch < 16; ch++) {
-        vera_psg_write(ch, 0, 0, 0);
-    }
-}
-
-static void vera_cmd_psg(int argc, char* argv[]) {
-    unsigned int freq;
-    unsigned char volume;
-
-    if (argc < 3) {
-        app_puts("Usage: vera psg tone freq vol | noise vol | stop\n");
-        return;
-    }
-    if (app_strcmp(argv[2], "tone") == 0) {
-        if (argc != 5 || !parse_u16_arg(argv[3], &freq) || !parse_u8_arg(argv[4], &volume)) {
-            app_puts("Usage: vera psg tone freq vol\n");
-            return;
-        }
-        vera_psg_write(0, freq, volume, 0x20);
-        return;
-    }
-    if (app_strcmp(argv[2], "noise") == 0) {
-        if (argc != 4 || !parse_u8_arg(argv[3], &volume)) {
-            app_puts("Usage: vera psg noise vol\n");
-            return;
-        }
-        vera_psg_write(0, 0x0800, volume, 0xC0);
-        return;
-    }
-    if (app_strcmp(argv[2], "stop") == 0) {
-        vera_psg_stop_all();
-        return;
-    }
-    app_puts("ERR: unknown psg command\n");
-}
-
 void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
@@ -1281,7 +1232,7 @@ void transient_main(void) {
         return;
     }
     if (app_strcmp(argv[1], "psg") == 0) {
-        vera_cmd_psg(argc, argv);
+        app_vera_psg_command(argc, argv);
         return;
     }
 

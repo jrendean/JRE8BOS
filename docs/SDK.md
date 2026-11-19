@@ -284,6 +284,21 @@ The demo uses original placeholder assets and mechanics. If an external
 open-source example is later used for inspiration, verify its license and
 preserve required notices before importing code or art.
 
+## VERA Audio Diagnostics
+
+`UTILS/VERA PSG TEST` runs a nominal two-second, channel-0 pulse test near 440 Hz
+(assuming a 25 MHz VERA clock), prints expected bytes and clears all PSG channels
+on completion, Ctrl-C, mirror mismatch or a missing-VSYNC poll timeout. Optional
+`TEST pulse|noise both|left|right` isolates waveform and routing. `PSG STATUS`
+reports supported version bytes and the channel-0 VRAM mirror; it does not verify
+the actual write-only sound engine or analog output.
+
+Legacy `PSG TONE rawfreq volume` and `PSG NOISE volume` remain continuous until
+`PSG STOP`. Frequency is a raw word, not Hz; volume must be 0-63. The module stays
+app-linked in `app_vera_psg.c`, with no resident growth. See
+[VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md) for the hardware report, supply
+correction, probe points and proposed TL074/LM324 line-buffer options.
+
 ## Firmware Sources
 
 Board-programmed sources are separate from host OS/application code:

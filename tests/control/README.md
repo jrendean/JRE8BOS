@@ -31,3 +31,10 @@ tests and normal memory-map validation alongside these checks.
 The field-bit case failed under the old optimized Z80 conditional-mask code and
 passes with the comparison mask table. The stalled-read case requires full game
 verification to succeed with explicit byte addresses; corruption must still fail.
+
+`make test_psg` separately runs `psg_test.c` under both CPU compilers. Seventeen
+cases per CPU cover the real audio command's pulse/noise bytes, output routing,
+continuous raw commands, validation, version/mirror reads and stop-all on normal
+completion, pre-start/in-test Ctrl-C, mirror faults and missing VSYNC. Fakes
+reject writes outside PSG space, IRQ-enable changes and unrelated status clears.
+These checks do not establish that the physical PSG/DAC/amplifier produces audio.

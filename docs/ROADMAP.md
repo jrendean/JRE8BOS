@@ -251,6 +251,34 @@ source locations, acceptance criteria, and unanswered questions are in
   8088, 8086, and 68000 as their board profiles are defined. Keep bus-cycle
   accuracy as an explicit, measured acceptance requirement for every CPU and
   peripheral. See [emulator plan](EMULATOR_PLAN.md).
+- [ ] Prioritize emulator slices while hardware is unavailable: 65C02 ROM/UART,
+  real SD-to-shell boot, Z80 parity, then three desktop windows with focused
+  PS/2 input, speaker audio, and four mapped SNES ports. Track new system
+  functionality in the emulator alongside each change; see the plan's ongoing
+  feature-parity rule and hardware-independent development sequence.
+- [x] Establish the top-level [emulator skeleton](../emulator/README.md):
+  independent C11 host build, profile-reporting CLI, transaction-level board
+  decode and MMU/banking foundation, regression fixtures, and accuracy matrix.
+  CPU execution, device timing, VERA/SPI/SD boot and desktop remain open;
+  follow the [ordered steps](../emulator/docs/IMPLEMENTATION.md).
+- [x] Add initial cycle-stepped W65C02S execution, rational clocks, deterministic
+  event ordering, exact-size ROM loading and CSV bus traces. Targeted CPU/runtime
+  regressions pass; unmodified ROM reaches its first UART write at `$FE23`.
+  Serial/SD boot, full CPU conformance and hardware timing verification remain
+  open; see the [accuracy matrix](../emulator/docs/ACCURACY.md).
+- [x] Bring the 65C02 emulator through unmodified ROM/STAGE0/SYSTEM boot to the
+  resident shell with timed UART, generated FAT image, VERA register/SPI/SD,
+  mode-0 GPIO and initial RTC/input/LCD models. DIR, DATE and BANK VERIFY pass
+  scripted acceptance checks. This is functional evidence; complete devices,
+  Windows desktop and timing verification remain open.
+- [x] Add pinned Z80 T-state execution sharing the same peripherals. Both
+  boards pass unmodified SD-to-shell, DIR/DATE/BANK VERIFY, deterministic image
+  and read-only base checks. Z80 prefix, WAIT/HALT, refresh and IM0/1/2/EI/NMI
+  fixtures pass. Full CPU conformance and physical timing remain open.
+- [ ] Resolve guest VERA SPI Slow Clock/Auto-TX constants against the installed
+  FPGA image. Original RTL and the X16 emulator disagree with current guest
+  constants; see [SPI review](VERA_SPI_REVIEW.md). Keep guest changes separate
+  from emulator bring-up and validate both CPUs on hardware after any fix.
 - [ ] Establish shared graphics-session ownership, input actions, capability
   reporting, and frame/timing contracts without silently growing the resident
   system. Track implementation and size evidence in the detailed plans.

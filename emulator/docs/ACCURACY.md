@@ -1,0 +1,112 @@
+# Accuracy matrix
+
+Initial checkpoint: 2026-11-23. No component has verified bus-cycle timing.
+Board-source revisions below are file-header revisions; upstream CPU hashes
+are recorded separately.
+The pinned W65C02S and Z80 cores are recorded in [third-party provenance](../third_party/chips/README.md).
+Profile part identity and clocks still need an
+authoritative hardware inventory. Tests do not establish physical-board parity.
+
+VERA module-specific source baseline: the user identified `jburks/vera-module`;
+its default `rev4-clean` commit `65bd5378df14f63354c74bbf189820299debd834`
+has matching FPGA-source/doc blob IDs to the original rev4 reference (101 files).
+The SPI register bits match the current emulator. This identifies a source
+baseline, not the flashed bitstream. See [SPI review](../../docs/VERA_SPI_REVIEW.md)
+for hashes, branch distinctions and remaining physical-module identification.
+The user also confirmed purchase from Wavicle's Tindie VERA listing. Supplemental
+seller advertising includes X16-enhanced features, so default-branch source
+identity is not firmware identity. Use `UTILS\VERA PSG STATUS` on the real
+system to capture supported version bytes; see the
+[purchase/hardware notes](../../docs/wiring/complete/VERA_WIRING_PLAN.md).
+
+Validation at this checkpoint: `emulator/build.ps1 -Test` passed natively on
+Windows using Visual Studio 2026 Professional, MSVC 19.51.36260.0 (x64), and
+Windows SDK 10.0.26100.0, with C11 and configured warnings treated as errors.
+The script discovers and initializes Visual Studio from normal PowerShell.
+`sh emulator/build.sh` also passed under Ubuntu/WSL with the installed `cc`.
+Both profile checks, invalid-profile rejection, board/MMU, CPU/runtime and device
+regressions passed. Runtime tests include rational clocks, deterministic event
+ordering, reset/vector reads, CMOS RMW/page-cross/bit-branch sequences, valid BCD,
+IRQ/NMI, WAI/STP, ROM length/error handling and CSV formatting. Full upstream
+opcode suites have not been run locally. There is no hardware trace evidence.
+All eight native CTest cases pass; the same unit tests pass with GCC under
+Ubuntu/WSL. UART/device fixtures cover framing deadlines, FIFO/IRQ/timeout/overrun,
+loopback, VERA ports/SPI, SD CRC and
+volatile overlays, RTC I2C/rollover and adapter transport. Real-guest smoke tests
+boot unmodified ROM/stage/system, run DIR/DATE/BANK VERIFY, compare two generated
+images and confirm the base image remains unchanged. Earlier cross-host startup
+traces matched before peripheral bring-up; no new cross-host parity claim yet.
+No guest source was changed or guest build required.
+
+| Component | Functional state | Timing implemented / verified | Evidence and gaps |
+| --- | --- | --- | --- |
+| W65C02S CPU | Pinned cycle-stepped core, adapter, targeted local fixtures | Whole-cycle sequencing only / no hardware verification | See `CPU_SELECTION.md` and `tests/test_runtime.c`. Full independent opcode suites, PHI2 phases, extra pins, physical reset and RDY/write fidelity remain open. |
+| 65C02 board decode | CPU-driven memory transactions and direct fixtures | No physical phases / no | `6502Decoder.PLD` rev 02; `tests/test_machine.c`. MMIO page, reset ROM, reclaim, slot decode; no PHI2/OE/WE phases, device-register aliases, waits, or open-bus voltage model. |
+| Z80 CPU/board decode | Pinned T-state core, memory/I/O adapter, real SD boot | T-state access strobes / no hardware verification | `Z80Decoder.PLD` rev 05; `tests/test_z80.c` covers prefixes/LDIR/DAA, high-byte I/O aliases, WAIT/HALT, M1/refresh, reset and IM0/1/2/EI/NMI. Acknowledge uses a separate callback; no accidental MMU writes. Full opcode suites, exact CPU variant/clock, physical bus phases, RESET and BUSREQ/BUSACK remain open. |
+| Common MMU/SRAM | Completed selected writes and physical address translation | No / no | `JRE8MMU.PLD` rev 10; all 32 banks, aliases, boundaries, set-only ROM disable, reset tested. No selected-write clock edges or propagation timing. RAM contents on power-up are a deterministic test policy. |
+| ROM/SD boot | Exact-size loader and unmodified ROM/STAGE0/SYSTEM reach shell | Functional loader path / no hardware verification | FAT is read by guest over SPI, not intercepted. DIR, DATE and BANK VERIFY run from staged image. Runtime artifact-hash manifest remains open. |
+| Virtual time | Rational-period clocks and deadline scheduler; CSV CPU bus traces | CPU cycles with nanosecond resolution / no hardware verification | Explicit frequency, deterministic deadline/priority/registration ordering; checked overflow/stale times. No device clock domains, physical half phases or measured clock ratios yet. |
+| 16550 UART | DLAB, FIFOs, IIR/IER/LSR/MSR/SCR, modem loopback, host RX/TX | Rational frame deadlines / no physical validation | Configurable 1.8432 MHz default is unconfirmed. FIFO threshold/timeout, THRE/TEMT, overrun, modem deltas and inspection tested. No physical serial-bit sampling/parity detection, BREAK waveform, DMA or variant-specific THRE delay. BREAK requests stop explicitly. Default board IRQ disconnected. |
+| 8255/LCD/LEDs | Mode 0/directions/BSR, two PPIs, initial LCD DDRAM/CGRAM/nibbles and UART MCR LED state | Initial LCD busy deadlines / no physical validation | PPI modes 1/2 reject explicitly. LCD display shifting, full read-data behavior, geometry, floating-bus policy and reset domains need more validation. No front-panel window yet. |
+| VERA video/audio/SPI | Register/VRAM ports, increments, composer/layer storage; SPI/SD boot | Conservative SPI byte deadlines / no physical validation | No rendering, raster IRQ or PSG/PCM sound. Audio accesses and nonzero IRQ enables stop explicitly. Scan-line count is a provisional 25 MHz/800x525 model. Reset/reconfiguration, fetch/arbitration, FX and installed-version identification remain gaps. See VERA_SPI_REVIEW.md. |
+| SD | SDv2/SDHC-style initialization, R1/R3/R7, CSD/CID, single reads/writes, multi-write framing, CRC, FAT image builder, volatile overlays | SPI deadlines and provisional 250 us programming busy / no physical validation | 512-byte sectors, images <=32 MiB, virtual capacity is a development profile. Multi-block reads, SDSC, command coverage, power/error injection, real capacity constraints and persistent overlays remain open. No X16 SD code imported. |
+| MCP7940N/I2C | Open-drain 8255/74LS07 lines, address/ACK/pointers/SRAM, BCD calendar, leap rollover, oscillator start/stop | Virtual second progression / no physical validation | DATE works through real guest I2C code. Initial calendar 2000-01-01; CPU reset preserves it. Alarm/calibration effects, MFP, coherent read latching, full register masks, battery/power-fail domains and persistence remain open. |
+| ATtiny/PS2/SNES | Initial host packet tier: LATCH/CLOCK/DATA/READY, 15-event usable queue | Logical pin edges only / no firmware timing | Packet shift/order/overflow tested. Host PS/2 and four SNES mappings, firmware key translation, sampling/debounce/timeout and actual AVR execution remain open. |
+| IRQ/reset domains | MMU reset plus core reset sequence/IRQ/NMI inputs | Targeted CPU fixtures / no | No physical reset pulse/half-phase fidelity, board IRQ routing, battery or SD/VERA reset models. |
+| Desktop/replay/snapshots | Unimplemented | No / no | Device interface is provisional. Three windows, host input/audio, recording and complete serialized state pending. |
+| Future CPU boards | Unimplemented | No / no | 6809, 8088, 8086, 68000 require defined board profiles and equivalent gates. |
+
+## Historical startup checkpoint before peripheral implementation
+
+Input: `output/rom/6502/rom_burn.bin`, 32,768 bytes; SHA-256
+`33c1d86c1732b949853ae6579bc170b7abfeb6ce50b0bc75cff8ef2aa19bb970`
+(measured with the host hash tool; runtime hashing is not implemented yet).
+At an explicitly configured 1 MHz, execution reads reset vector `$8029`, runs
+startup and reaches a write of `$80` to `$FE23` (UART LCR) at cycle 20,737,
+virtual time 20,737,000 ns, PC `$C66F`. It stops with `unimplemented`, as required.
+No guest image was patched. This demonstrates ROM startup execution, not
+successful serial/SD boot or physical-board accuracy. Captures are generated
+under `output/emulator/posix/`; the ROM may change after future guest builds.
+Two runs produced identical CSV bytes (SHA-256
+`bd128fca151c6f73d0f9fa3ad7503788af96c21dc1e26a48683782b4deb41b16`).
+Native Windows traces under `output/emulator/msvc/` reproduce those events;
+their text-mode CRLF line endings differ from the POSIX capture's LF bytes.
+
+## SD-to-shell checkpoint
+
+| Staged artifact | SHA-256 |
+| --- | --- |
+| `STAGE0.BIN` | `b7c382dd1bed132cd22256a3cb847fdded93a062e4a0638b9bce67816312a412` |
+| `SYSTEM.BIN` | `d30f776690dd86c9248905384776ac086eafd886edceb2515ccac636f558a27c` |
+
+The same ROM plus the existing staged `STAGE0.BIN` and 31,266-byte `SYSTEM.BIN`
+boot at a configured 1 MHz using a generated 16 MiB FAT16 image. The shell
+appears within the 50-million-cycle run; 148 sectors have been read. `smoke_boot.ps1`
+also runs DIR, DATE (initial calendar 2000-01-01) and BANK VERIFY (app banks
+08-1F). Its artifacts include serial captures and two byte-identical disk images
+under `output/emulator/smoke/<run-id>/`. The read-only base hash is unchanged.
+This proves a functional software path, not full board/device accuracy.
+
+## Z80 SD-to-shell checkpoint
+
+| Z80 staged artifact | SHA-256 |
+| --- | --- |
+| `rom_burn.bin` (32,768 bytes) | `086ead72f433285c99bebd052238b3764ee0e77ae7f10cf8c1f5ea2b9cf58c96` |
+| `STAGE0.BIN` | `89628b48e03e650c0a0c4ce9260786fb390c648cb7a311e0e2a828c3e862aa00` |
+| `SYSTEM.BIN` (25,915 bytes) | `e8ec24ab0c4ac6ccae116b334c979cc898dc12d2d95ef74f9a6b143da70e9bab` |
+
+At a configured 4 MHz, unmodified Z80 boot loads SYSTEM at 8400 and reaches
+`A:\>` within 100 million T-states. `smoke_boot.ps1 -Machine all` passes shell,
+DIR, DATE and BANK VERIFY (08-1F) on both boards. The Z80 cases run 160 million
+T-states with input at 20 virtual seconds; the 65C02 uses 80 million cycles and
+input at 40 seconds. Both deterministic-image and base-preservation checks pass.
+Native captures are under `output/emulator/smoke/d5ac489f48b74ec993ca692160ed8458/`.
+These are configured simulation clocks, not measured installed oscillators.
+
+CSV now appends a hexadecimal `signals` field for M1/refresh/acknowledge/HALT/
+stall/reset. Earlier trace hashes apply to the historical schema only. Upstream
+Z80 output represents access strobes; idle/refresh rows do not dispatch devices.
+
+Before claiming timing accuracy, record exact board/CPU/FPGA identity, clock
+domains, source and firmware hashes, bus granularity, wait states, independent
+vector results and hardware capture references. Unknowns remain open entries.

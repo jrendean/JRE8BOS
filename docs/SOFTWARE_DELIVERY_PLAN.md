@@ -4,6 +4,15 @@ Date: 2026-11-14. Status: proposal and actionable backlog; no runtime features
 are implemented by these documents. Unchecked tasks remain open. Paths marked
 proposed describe future files, not files already present.
 
+Emulator checkpoint, 2026-11-23: the top-level [host skeleton](../emulator/README.md)
+now exists with a C11 build, board/MMU foundation, tests and accuracy tracking.
+The W65C02S and Z80 runners boot unchanged ROM/stage/system through VERA SPI/SD
+to the resident shell. Timed UART and initial GPIO/LCD/RTC/input-transport models
+are present; DIR, DATE and BANK VERIFY pass scripted acceptance tests. Complete
+devices, rendering/audio and the desktop remain open. Follow its
+[ordered implementation steps](../emulator/docs/IMPLEMENTATION.md); only
+VERA-related X16 code is proposed for reuse, subject to version/license audits.
+
 The objective is three usable deliverables: a BASIC programming environment,
 a complete game with shipped assets, and an emulator of the actual JRE8BOS
 boards. They should exercise the same OS and peripheral contracts on every

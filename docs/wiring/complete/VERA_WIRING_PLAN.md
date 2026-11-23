@@ -5,6 +5,53 @@ Project: JRE8BOS
 Status: active wiring/decode reference for the current VERA-backed boot and
 console path
 
+## Purchased Module And References
+
+Purchase source confirmed by the user on 2026-11-23:
+[Wavicle's VERA 8-bit Video Card on Tindie](https://www.tindie.com/products/wavicle/vera-8-bit-video-card/).
+The module's source repository identified by the user is
+[jburks/vera-module](https://github.com/jburks/vera-module).
+Record the actual PCB revision and installed firmware separately; neither a
+store listing nor a repository's default branch identifies the shipped image.
+
+Tindie returned gateway errors during review. Supplemental seller information
+was available on [Wavicle's Lectronz product listing](https://lectronz.com/products/vera-8-bit-video-card),
+reviewed 2026-11-23. That listing advertises X16 firmware enhancements, graphics
+helpers (line/polygon/affine/fill/multiply), 5V sync outputs, ESD protection,
+an external-SD connector and a digital A/V expansion connector. It describes
+16-voice PSG and stereo PCM; ADPCM is listed as future work. These are seller
+claims for the advertised product, not verification of the unit purchased.
+The digital connector is intended for a future daughterboard, not proof of
+built-in HDMI output. Its 5V sync claim does not establish CPU-bus voltage levels.
+
+This enhanced feature list means the old `rev4-clean` source is a provisional
+baseline. Newer X16-derived firmware must remain in emulator scope. The
+[SPI/source review](../../VERA_SPI_REVIEW.md) records pinned sources and the
+guest driver's suspected SPI bit mismatch.
+
+## Check Firmware On The Physical System
+
+Run the existing diagnostic from the JRE8BOS shell on either CPU:
+
+```text
+UTILS\VERA PSG STATUS
+```
+
+It selects version bank DCSEL 63 with CTRL `$7E`, reads offsets `$09-$0C`,
+restores the saved CTRL selection, and reports version bytes if the first byte
+is `$56` (`V`). The remaining three bytes are major/minor/build in hexadecimal.
+Example `56 30 00 01` means **48.0.1**; this is illustrative, not an expected
+version assigned to this board. The command then reads the channel-0 VRAM
+mirror; it does not start or alter PSG tones. It changes the VRAM address-port
+selection for those mirror reads, so use it from the shell, not during an app.
+See [app_vera_psg.c](../../../src/apps/app_vera_psg.c) and the
+[VERA version-register reference](https://github.com/X16Community/x16-docs/blob/master/X16%20Reference%20-%2009%20-%20VERA%20Programmer%27s%20Reference.md).
+
+Older cores may print `VERA version register unavailable on this core`; that
+does not identify a specific version or mean the module is faulty. Record the
+full output, CPU board, PCB silkscreen revision and any known firmware history
+when hardware access returns. No firmware flashing is needed for this check.
+
 ## Scope
 This plan defines a practical wiring target for attaching a VERA (Video Embedded Retro Adapter) module to both supported JRE8BOS systems:
 - 6502 build
@@ -13,7 +60,8 @@ This plan defines a practical wiring target for attaching a VERA (Video Embedded
 It aligns with the current software defaults in the codebase:
 - 6502 VERA MMIO base: `0xFE60` in `src/platform/6502/common/platform_6502.c`
 - Z80 VERA I/O base: `0x60` in `src/platform/z80/common/platform_z80.c`
-- VERA register offsets used by driver: `0x00` through `0x2E` in `src/drivers/driver_vera_text.c`
+- Current module register window: offsets `0x00` through `0x1F`, selected by A0-A4.
+  Text registers are in `src/drivers/driver_vera_text.c`; SPI is at `0x1E/0x1F`.
 
 ## Assumptions
 - VERA is externally clocked per module design and provides VGA output.
@@ -28,25 +76,27 @@ The current text driver writes these VERA registers:
 - `0x02` ADDR_H
 - `0x03` DATA0
 - `0x05` CTRL
-- `0x28` DC_BORDER
-- `0x29` DC_HSCALE
-- `0x2A` DC_VSCALE
-- `0x2B` DC_VIDEO
-- `0x2C` L0_CONFIG
-- `0x2D` L0_MAPBASE
-- `0x2E` L0_TILEBASE
+- `0x09` DC_VIDEO (DCSEL 0)
+- `0x0A` DC_HSCALE (DCSEL 0)
+- `0x0B` DC_VSCALE (DCSEL 0)
+- `0x0C` DC_BORDER (DCSEL 0)
+- `0x0D` L0_CONFIG
+- `0x0E` L0_MAPBASE
+- `0x0F` L0_TILEBASE
+- `0x12/0x13` L0_VSCROLL
 
-Address decode therefore must support at least base + `0x2E`.
+The active decode covers all 32 offsets, including SPI at base + `0x1E/0x1F`.
+Earlier `+0x28..+0x2E` notes were obsolete and did not match current software.
 
 ## 6502 Wiring Plan (Memory-Mapped)
 ### Addressing and decode
 - Map VERA at CPU address base `0xFE60`.
-- Decode a window that includes `0xFE60..0xFE8F` (or any equivalent containing `+0x2E`).
-- Use `A0..A5` to select VERA internal register offsets.
+- Active decode window: `0xFE60..0xFE7F`.
+- Use `A0..A4` to select VERA internal register offsets.
 
 ### Bus connections
 - CPU `D0..D7` <-> VERA `D0..D7`
-- CPU `A0..A5` -> VERA register select/address pins
+- CPU `A0..A4` -> VERA register select/address pins
 - Address decoder output -> VERA chip select
 - CPU `R/W` and bus phase/timing signal (for valid write strobe) -> VERA control inputs
 - System reset -> VERA reset
@@ -64,12 +114,12 @@ Address decode therefore must support at least base + `0x2E`.
 ## Z80 Wiring Plan (I/O-Mapped)
 ### Port decode
 - Map VERA base I/O port to `0x60`.
-- Decode an I/O window that includes `0x60..0x8F` (or equivalent containing `+0x2E`).
-- Use `A0..A5` for VERA register offset select.
+- Active I/O decode window: `0x60..0x7F`; upper-port aliases follow the CPU GAL.
+- Use `A0..A4` for VERA register offset select.
 
 ### Bus/control connections
 - Z80 `D0..D7` <-> VERA `D0..D7`
-- Z80 `A0..A5` -> VERA register select/address pins
+- Z80 `A0..A4` -> VERA register select/address pins
 - I/O decode (`IORQ` + address) -> VERA chip select
 - `WR` (and optionally `RD`) -> VERA control strobes
 - System reset -> VERA reset

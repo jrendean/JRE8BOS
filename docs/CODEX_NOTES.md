@@ -239,6 +239,23 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## Documentation
 
+- VERA SPI follow-up: original rev4 RTL uses Slow Clock `$02` and Auto-TX `$04`;
+  the user-identified module repository `jburks/vera-module` agrees at pinned
+  `rev4-clean` commit `65bd5378df14f63354c74bbf189820299debd834`. Use that
+  module-specific baseline until the actual flashed image can be identified;
+  current guest driver defines `$10` and `$20`. This is a suspected guest bug
+  or undocumented FPGA-version difference, not proof of a distinct hardware
+  contract. Do not make the emulator reproduce a possible driver bug silently.
+  See [VERA_SPI_REVIEW.md](VERA_SPI_REVIEW.md); confirm installed FPGA identity
+  and validate explicit/Auto-TX SD access on both CPUs before guest changes.
+
+- Whenever new functionality is added to the system, account for it in the
+  emulator in the same change or a linked, explicit emulator backlog item.
+  Update affected board/device models, accuracy gaps, UI, replay/snapshot state,
+  and regression coverage as needed. Guest-only features should run unchanged
+  and gain an acceptance workload. Record pending hardware validation; never
+  silently omit a system feature. See [EMULATOR_PLAN.md](EMULATOR_PLAN.md).
+
 - Keep `ABI.md`, `MEMORY_LAYOUT.md`, and `ROADMAP.md` aligned with measured
   builds after memory map, ABI, loader, or command-set changes.
 - After each major code change, finish the host build/size check first, then

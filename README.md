@@ -33,6 +33,7 @@ docs/                architecture, ABI, SDK, roadmap, tests, and hardware notes
 docs/wiring/         active wiring and future CPU bring-up plans
 docs/wiring/complete completed, validated, retired, or superseded wiring notes
 scripts/             build, validation, reporting, and asset-generation tools
+emulator/            host emulator, W65C02S/Z80 ROM runners, tests, accuracy tracking
 output/              generated binaries and staged SD-card trees
 ```
 
@@ -47,6 +48,7 @@ output/              generated binaries and staged SD-card trees
 - [Roadmap](docs/ROADMAP.md): active and future work.
 - [Completed milestones](docs/COMPLETED.md): implemented baseline and document lifecycle.
 - [BASIC, game, and emulator plans](docs/SOFTWARE_DELIVERY_PLAN.md): delivery tasks, proposed file layout, dependencies, and design questions.
+- [Emulator](emulator/README.md): host build, ROM execution, current limitations, and ordered implementation steps.
 - [Boot smoke test](docs/BOOT_SMOKE_TEST.md): hardware boot validation.
 - [Wiring notes](docs/wiring/README.md): active plans and completed hardware documentation.
 

@@ -1,0 +1,49 @@
+#include "../src/frontend/desktop/settings.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define CHECK(c) do { if(!(c)){fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c);exit(1);} } while(0)
+int main(int argc,char **argv)
+{
+    desktop_settings a,b; char root[1024],file[1024],base[MAX_PATH]; unsigned i;
+    if(argc==6 && !strcmp(argv[1],"--build-image")) {
+        FILE *image; long length;
+        snprintf(file,sizeof file,"%s.ini",argv[3]); desktop_settings_load(&a,argv[2],file);
+        snprintf(a.cpu[0].image,sizeof a.cpu[0].image,"%s",argv[3]);
+        snprintf(a.cpu[0].stage0,sizeof a.cpu[0].stage0,"%s",argv[4]);
+        snprintf(a.cpu[0].system,sizeof a.cpu[0].system,"%s",argv[5]);
+        CHECK(desktop_build_image(NULL,&a,&a.cpu[0]));
+        image=fopen(argv[3],"rb"); CHECK(image && fseek(image,0,SEEK_END)==0);
+        length=ftell(image); CHECK(fclose(image)==0 && length==16*1024*1024);
+        puts("PASS: native settings builder invokes PowerShell with selected stage files"); return 0;
+    }
+    GetCurrentDirectoryA(sizeof root,root);
+    CHECK(GetTempFileNameA(root,"cfg",0,base));
+    CHECK(DeleteFileA(base)); snprintf(file,sizeof file,"%s settings.ini",base);
+    desktop_settings_load(&a,root,file);
+    CHECK(a.selected==0 && a.cpu[0].mhz==10 && a.cpu[1].mhz==10);
+    CHECK(!a.cpu[0].serial && !a.cpu[1].serial);
+    for(i=0;i<DESKTOP_SPEED_COUNT;++i) CHECK(desktop_speed_valid(desktop_speeds[i]));
+    CHECK(!desktop_speed_valid(0) && !desktop_speed_valid(3) && !desktop_speed_valid(11));
+    a.selected=1; a.cpu[0].mhz=8; a.cpu[1].mhz=20; a.cpu[0].serial=true;
+    a.cpu[0].turbo=true; a.cpu[1].muted=true; a.cpu[1].keyboard_port=4;
+    snprintf(a.cpu[0].rom,sizeof a.cpu[0].rom,"%s\\custom rom.bin",root);
+    snprintf(a.cpu[1].stage0,sizeof a.cpu[1].stage0,"%s\\selected stage zero.bin",root);
+    CHECK(desktop_settings_save(&a)); desktop_settings_load(&b,root,file);
+    CHECK(b.selected==1 && b.cpu[0].mhz==8 && b.cpu[1].mhz==20);
+    CHECK(b.cpu[0].serial && !b.cpu[1].serial && b.cpu[0].turbo && b.cpu[1].muted && b.cpu[1].keyboard_port==4);
+    CHECK(!strcmp(b.cpu[0].rom,a.cpu[0].rom) && !strcmp(b.cpu[1].stage0,a.cpu[1].stage0));
+    CHECK(strcmp(b.cpu[0].stage0,b.cpu[1].stage0));
+    b.cpu[0].mhz=12; CHECK(desktop_settings_save(&b)); desktop_settings_load(&a,root,file);
+    CHECK(a.cpu[0].mhz==12 && a.cpu[1].mhz==20 && a.selected==1);
+    CHECK(WritePrivateProfileStringA("6502","MHz","invalid",file));
+    CHECK(WritePrivateProfileStringA("z80","MHz","7",file));
+    CHECK(WritePrivateProfileStringA("z80","KeyboardPort","99",file));
+    CHECK(WritePrivateProfileStringA("6502","ROM","relative rom.bin",file));
+    desktop_settings_load(&a,root,file);
+    CHECK(a.cpu[0].mhz==10 && a.cpu[1].mhz==10 && a.cpu[1].keyboard_port==0);
+    snprintf(base,sizeof base,"%s\\relative rom.bin",root); CHECK(!strcmp(a.cpu[0].rom,base));
+    CHECK(DeleteFileA(file));
+    puts("PASS: per-CPU settings persistence, 10 MHz/hidden serial defaults, supported clocks, paths with spaces and invalid-value recovery");
+    return 0;
+}

@@ -91,4 +91,8 @@ volatile write overlays. Multi-block reads, SDSC addressing, full card command
 coverage, realistic capacity constraints and measured busy timing remain gaps.
 No X16 source has been imported. Compare each component by supported behavior
 and independent tests before deciding whether importing/adapting it reduces
-the remaining work. Rendering and PSG/PCM remain strong reuse candidates.
+the remaining work. Initial independent snapshot rendering and sample-level
+PSG/PCM are now implemented. Audio volume tables/rules are translated from the
+pinned module RTL with MIT notices in `emulator/third_party/vera-reference/`.
+An X16 renderer/audio import remains an option if its accuracy and maintained
+coverage justify replacing these models after the installed firmware is known.

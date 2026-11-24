@@ -1,0 +1,88 @@
+#include "jre8emu/video.h"
+#include <string.h>
+
+static unsigned byte(const emu_vera *v,unsigned address)
+{ return v->vram[address&0x1ffffu]; }
+static unsigned packed(const emu_vera *v,unsigned base,unsigned pixel,unsigned bpp)
+{
+    unsigned bit=pixel*bpp;
+    return (byte(v,base+bit/8)>>(8-bpp-bit%8))&((1u<<bpp)-1);
+}
+static unsigned palette_offset(unsigned color,unsigned offset)
+{ return color && color<16?color+16*offset:color; }
+static unsigned layer(const emu_vera *v,unsigned index,unsigned x,unsigned y)
+{
+    const uint8_t *r=v->regs+13+index*7;
+    unsigned config=r[0],bpp=1u<<(config&3),base=(unsigned)(r[2]&0xfc)<<9;
+    unsigned color,attr,tile,tx,ty,w,h,mapw,maph,entry;
+    if(config&4) {
+        w=(r[2]&1)?640:320;
+        color=packed(v,base,y*w+x,bpp);
+        return palette_offset(color,r[4]&15);
+    }
+    w=(r[2]&1)?16:8; h=(r[2]&2)?16:8;
+    mapw=32u<<((config>>4)&3); maph=32u<<(config>>6);
+    x=(x+r[3]+((unsigned)(r[4]&15)<<8))%(mapw*w);
+    y=(y+r[5]+((unsigned)(r[6]&15)<<8))%(maph*h);
+    entry=((unsigned)r[1]<<9)+2*((y/h)*mapw+x/w);
+    tile=byte(v,entry); attr=byte(v,entry+1); tx=x%w; ty=y%h;
+    if(bpp==1) {
+        color=packed(v,base+tile*w*h/8,ty*w+tx,1);
+        return (config&8)?(color?attr:0):(color?(attr&15):(attr>>4));
+    }
+    tile|=(attr&3)<<8;
+    if(attr&4) tx=w-1-tx;
+    if(attr&8) ty=h-1-ty;
+    color=packed(v,base+tile*w*h*bpp/8,ty*w+tx,bpp);
+    return palette_offset(color,attr>>4);
+}
+static void sprites(const emu_vera *v,unsigned y,uint16_t *line)
+{
+    unsigned i,x;
+    memset(line,0,EMU_VIDEO_WIDTH*sizeof *line);
+    for(i=0;i<128;++i) {
+        unsigned at=0x1fc00+i*8,a=byte(v,at+6),size=byte(v,at+7),depth=(a>>2)&3;
+        unsigned sx=byte(v,at+2)+((byte(v,at+3)&3)<<8);
+        unsigned sy=byte(v,at+4)+((byte(v,at+5)&3)<<8);
+        unsigned w=8u<<((size>>4)&3),h=8u<<(size>>6),dy=(y-sy)&1023;
+        unsigned mode=byte(v,at+1),bpp=(mode&128)?8:4;
+        unsigned base=(byte(v,at)|((mode&15)<<8))<<5;
+        if(!depth || dy>=h) continue;
+        if(a&2) dy=h-1-dy;
+        for(x=0;x<w;++x) {
+            unsigned dx=(sx+x)&1023,color;
+            if(dx>=EMU_VIDEO_WIDTH || line[dx]) continue;
+            color=packed(v,base,dy*w+((a&1)?w-1-x:x),bpp);
+            if(color) line[dx]=(uint16_t)((depth<<8)|palette_offset(color,size&15));
+        }
+    }
+}
+void emu_vera_render(const emu_vera *v,uint32_t *pixels)
+{
+    uint32_t palette[256]; uint16_t sprite_line[EMU_VIDEO_WIDTH];
+    unsigned x,y,i,video=v->composer[0][0];
+    unsigned left=v->composer[1][0]*4,right=v->composer[1][1]*4;
+    unsigned top=v->composer[1][2]*2,bottom=v->composer[1][3]*2;
+    for(i=0;i<256;++i) {
+        unsigned gb=byte(v,0x1fa00+i*2),r=byte(v,0x1fa01+i*2)&15;
+        palette[i]=(r*17<<16)|((gb>>4)*17<<8)|(gb&15)*17;
+    }
+    for(y=0;y<EMU_VIDEO_HEIGHT;++y) {
+        unsigned py=y>=top?(y-top)*v->composer[0][2]/128:0;
+        if(video&64) sprites(v,py,sprite_line);
+        for(x=0;x<EMU_VIDEO_WIDTH;++x) {
+            unsigned color=v->composer[0][3],p,px;
+            if(!(video&3)) { pixels[y*EMU_VIDEO_WIDTH+x]=0; continue; }
+            if(x>=left && x<right && y>=top && y<bottom) {
+                px=(x-left)*v->composer[0][1]/128; color=0;
+                p=(video&64) && px<EMU_VIDEO_WIDTH?sprite_line[px]:0;
+                if((p>>8)==1) color=p&255;
+                if(video&16) { i=layer(v,0,px,py); if(i) color=i; }
+                if((p>>8)==2) color=p&255;
+                if(video&32) { i=layer(v,1,px,py); if(i) color=i; }
+                if((p>>8)==3) color=p&255;
+            }
+            pixels[y*EMU_VIDEO_WIDTH+x]=palette[color];
+        }
+    }
+}

@@ -98,7 +98,7 @@ static void test_board(const char *name)
         CHECK(emu_board_decode(board, true, EMU_MEMORY, 0xffff, EMU_READ)
               == EMU_TARGET_RAM);
     }
-    access = (emu_bus_access){ m->now, board->id == EMU_6502 ? 0xfe7bu : 0x7bu,
+    access = (emu_bus_access){ m->now, board->id == EMU_6502 ? 0xfe7du : 0x7du,
                               ctl_space, EMU_READ, 0x55 };
     CHECK(emu_machine_access(m, &access) == EMU_UNIMPLEMENTED);
     CHECK(access.data == 0x55); /* No invented VERA response. */

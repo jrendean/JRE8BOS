@@ -6,7 +6,9 @@ Devices advance in virtual time before CPU sampling, including during WAI/STP;
 debugger inspection does not change them. See the accuracy matrix for each
 model's incomplete features and timing assumptions.
 
-Shared models serve every board profile. Next: full VERA rendering/audio, RTC
+Shared models serve every board profile. Functional snapshot VERA rendering and
+sample-level PSG/PCM now work headlessly and in the desktop. Next: VERA raster,
+fetch and audio pipeline fidelity, RTC
 alarms/calibration/power domains, full LCD behavior and AVR/PS2/SNES execution.
 VERA integration must expose device-time advancement, register access, IRQ,
 SPI attachment, frame output, and audio output independently of host windows.

@@ -3,6 +3,7 @@
 
 # build folder
 output/
+emulator/settings.local.ini
 
 # kicad lock files
 ~*.lck

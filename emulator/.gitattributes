@@ -2,3 +2,4 @@
 third_party/chips/w65c02.h -text
 third_party/chips/z80.h -text
 third_party/chips/LICENSE -text
+third_party/vera-reference/LICENSE -text

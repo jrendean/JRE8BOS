@@ -5,7 +5,7 @@ emu_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 build_root="$emu_root/../output/emulator/posix"
 mkdir -p "$build_root"
 cd "$build_root"
-for frontend in headless tests runtime uart devices z80; do
+for frontend in headless tests runtime uart devices z80 presentation; do
     if [ "$frontend" = headless ]; then
         entry="$emu_root/src/frontend/headless/main.c"
         target=jre8emu
@@ -21,9 +21,12 @@ for frontend in headless tests runtime uart devices z80; do
     elif [ "$frontend" = devices ]; then
         entry="$emu_root/tests/test_devices.c"
         target=jre8emu_device_tests
-    else
+    elif [ "$frontend" = z80 ]; then
         entry="$emu_root/tests/test_z80.c"
         target=jre8emu_z80_tests
+    else
+        entry="$emu_root/tests/test_presentation.c"
+        target=jre8emu_presentation_tests
     fi
     "${CC:-cc}" -std=c11 -Wall -Wextra -Wpedantic -Werror \
         -I"$emu_root/include" "$emu_root/src/core/machine.c" \
@@ -31,6 +34,8 @@ for frontend in headless tests runtime uart devices z80; do
         "$emu_root/src/devices/uart.c" \
         "$emu_root/src/devices/vera.c" "$emu_root/src/devices/sd.c" \
         "$emu_root/src/devices/gpio.c" "$emu_root/src/devices/rtc.c" \
+        "$emu_root/src/devices/video.c" "$emu_root/src/core/host_input.c" \
+        "$emu_root/src/devices/audio.c" \
         "$emu_root/src/core/scheduler.c" "$emu_root/src/core/runner.c" \
         "$emu_root/src/core/rom.c" \
         "$emu_root/src/cpu/w65c02.c" \
@@ -42,6 +47,7 @@ done
 ./jre8emu_uart_tests
 ./jre8emu_device_tests
 ./jre8emu_z80_tests
+./jre8emu_presentation_tests
 ./jre8emu --machine 6502
 ./jre8emu --machine z80
 if ./jre8emu --machine invalid; then

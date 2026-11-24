@@ -4,8 +4,9 @@ Initial checkpoint: 2026-11-23. No component has verified bus-cycle timing.
 Board-source revisions below are file-header revisions; upstream CPU hashes
 are recorded separately.
 The pinned W65C02S and Z80 cores are recorded in [third-party provenance](../third_party/chips/README.md).
-Profile part identity and clocks still need an
-authoritative hardware inventory. Tests do not establish physical-board parity.
+The user confirms both physical CPUs run at 10 MHz; the desktop defaults to
+that frequency for both profiles. Exact part identity and measured clock-domain
+relationships still need a hardware inventory. Tests do not establish board parity.
 
 VERA module-specific source baseline: the user identified `jburks/vera-module`;
 its default `rev4-clean` commit `65bd5378df14f63354c74bbf189820299debd834`
@@ -29,7 +30,7 @@ regressions passed. Runtime tests include rational clocks, deterministic event
 ordering, reset/vector reads, CMOS RMW/page-cross/bit-branch sequences, valid BCD,
 IRQ/NMI, WAI/STP, ROM length/error handling and CSV formatting. Full upstream
 opcode suites have not been run locally. There is no hardware trace evidence.
-All eight native CTest cases pass; the same unit tests pass with GCC under
+All ten native Windows CTest cases pass; the portable unit tests pass with GCC under
 Ubuntu/WSL. UART/device fixtures cover framing deadlines, FIFO/IRQ/timeout/overrun,
 loopback, VERA ports/SPI, SD CRC and
 volatile overlays, RTC I2C/rollover and adapter transport. Real-guest smoke tests
@@ -47,13 +48,13 @@ No guest source was changed or guest build required.
 | ROM/SD boot | Exact-size loader and unmodified ROM/STAGE0/SYSTEM reach shell | Functional loader path / no hardware verification | FAT is read by guest over SPI, not intercepted. DIR, DATE and BANK VERIFY run from staged image. Runtime artifact-hash manifest remains open. |
 | Virtual time | Rational-period clocks and deadline scheduler; CSV CPU bus traces | CPU cycles with nanosecond resolution / no hardware verification | Explicit frequency, deterministic deadline/priority/registration ordering; checked overflow/stale times. No device clock domains, physical half phases or measured clock ratios yet. |
 | 16550 UART | DLAB, FIFOs, IIR/IER/LSR/MSR/SCR, modem loopback, host RX/TX | Rational frame deadlines / no physical validation | Configurable 1.8432 MHz default is unconfirmed. FIFO threshold/timeout, THRE/TEMT, overrun, modem deltas and inspection tested. No physical serial-bit sampling/parity detection, BREAK waveform, DMA or variant-specific THRE delay. BREAK requests stop explicitly. Default board IRQ disconnected. |
-| 8255/LCD/LEDs | Mode 0/directions/BSR, two PPIs, initial LCD DDRAM/CGRAM/nibbles and UART MCR LED state | Initial LCD busy deadlines / no physical validation | PPI modes 1/2 reject explicitly. LCD display shifting, full read-data behavior, geometry, floating-bus policy and reset domains need more validation. No front-panel window yet. |
-| VERA video/audio/SPI | Register/VRAM ports, increments, composer/layer storage; SPI/SD boot | Conservative SPI byte deadlines / no physical validation | No rendering, raster IRQ or PSG/PCM sound. Audio accesses and nonzero IRQ enables stop explicitly. Scan-line count is a provisional 25 MHz/800x525 model. Reset/reconfiguration, fetch/arbitration, FX and installed-version identification remain gaps. See VERA_SPI_REVIEW.md. |
+| 8255/LCD/LEDs | Mode 0/directions/BSR, two PPIs, initial LCD DDRAM/CGRAM/nibbles and UART MCR LEDs; live panel | Initial LCD busy deadlines / no physical validation | PPI modes 1/2 reject explicitly. LCD view uses provisional 20x4 offsets and CGRAM pixels. Display shifting, full read-data behavior, cursor/blink, actual geometry, floating-bus policy and reset domains need more validation. |
+| VERA video/audio/SPI | Register/VRAM ports; snapshot text/tiles/bitmaps/sprites; sample-level PSG/PCM; SPI/SD boot | Conservative SPI byte deadlines; audio 25MHz/512 / no physical validation | Renderer fixtures cover packing, palette offsets, flips, scale/crop/transparency and sprite priority. PSG phase/routing/volume, PCM rate/FIFO/formats and headless advancement tested. No raster IRQ/collision/fetch model; nonzero IRQ enables stop explicitly. Noise sampling phase, pipeline/partial-frame FIFO timing, analog/interlace/filtering, reset/reconfiguration, FX and installed version remain gaps. References/notices in third_party/vera-reference. |
 | SD | SDv2/SDHC-style initialization, R1/R3/R7, CSD/CID, single reads/writes, multi-write framing, CRC, FAT image builder, volatile overlays | SPI deadlines and provisional 250 us programming busy / no physical validation | 512-byte sectors, images <=32 MiB, virtual capacity is a development profile. Multi-block reads, SDSC, command coverage, power/error injection, real capacity constraints and persistent overlays remain open. No X16 SD code imported. |
 | MCP7940N/I2C | Open-drain 8255/74LS07 lines, address/ACK/pointers/SRAM, BCD calendar, leap rollover, oscillator start/stop | Virtual second progression / no physical validation | DATE works through real guest I2C code. Initial calendar 2000-01-01; CPU reset preserves it. Alarm/calibration effects, MFP, coherent read latching, full register masks, battery/power-fail domains and persistence remain open. |
-| ATtiny/PS2/SNES | Initial host packet tier: LATCH/CLOCK/DATA/READY, 15-event usable queue | Logical pin edges only / no firmware timing | Packet shift/order/overflow tested. Host PS/2 and four SNES mappings, firmware key translation, sampling/debounce/timeout and actual AVR execution remain open. |
+| ATtiny/PS2/SNES | Host packet tier, US set-2 translation, relative mouse, four SNES states; focused Win32 input | Logical pin edges; host gamepad poll about 33ms / no firmware timing | Desktop keyboard DIR works on both guests through GPIO. Packet translation/overflow/backpressure/focus releases tested. Four XInput slots and one selectable keyboard controller port; no physical hotplug test or custom bindings yet. Actual PS/2 wires, AVR execution, firmware timing/debounce/timeout and extended keyboard coverage remain open. |
 | IRQ/reset domains | MMU reset plus core reset sequence/IRQ/NMI inputs | Targeted CPU fixtures / no | No physical reset pulse/half-phase fidelity, board IRQ routing, battery or SD/VERA reset models. |
-| Desktop/replay/snapshots | Unimplemented | No / no | Device interface is provisional. Three windows, host input/audio, recording and complete serialized state pending. |
+| Desktop/replay/snapshots | Native Win32 three-window desktop, ANSI serial screen, panel, focused input and WinMM speakers | Wall-paced or turbo worker / no physical validation | Both boards pass window paint, serial DIR and adapter DIR; BMP previews saved. Controls include pause/reset/speed/mute. Simple 48kHz resampling, bounded host audio queue; mute/turbo do not stop guest audio. Physical sound/gamepad/disconnect checks, full terminal/resize/scrollback, device recovery, recording and complete serialized state pending. |
 | Future CPU boards | Unimplemented | No / no | 6809, 8088, 8086, 68000 require defined board profiles and equivalent gates. |
 
 ## Historical startup checkpoint before peripheral implementation
@@ -106,6 +107,26 @@ These are configured simulation clocks, not measured installed oscillators.
 CSV now appends a hexadecimal `signals` field for M1/refresh/acknowledge/HALT/
 stall/reset. Earlier trace hashes apply to the historical schema only. Upstream
 Z80 output represents access strobes; idle/refresh rows do not dispatch devices.
+
+## Native desktop checkpoint
+
+`tests/smoke_desktop.ps1` passes on both boards with the unchanged staged guest
+artifacts above: all three windows paint, serial-window DIR and VERA-window
+adapter keyboard DIR complete, VERA output contains a nonuniform frame, and
+base images remain unchanged. Reports/BMP previews are under
+`output/emulator/desktop-smoke/4902cfb55a8d409b97ab9fc05fc28ee9/`.
+`tests/test_presentation.c` supplies independent pixel/packet/sample expectations
+for the functional renderer, host adapter translation and audio model. Native
+MSVC/CMake and GCC unit checks pass. No audible speaker or physical controller
+confirmation has been performed by the agent. Guest code remains unchanged.
+
+Per-CPU settings checkpoint: 10 MHz defaults, the eight requested clock choices,
+hidden-by-default optional serial, ROM/SD/STAGE0/SYSTEM/staged-folder selectors,
+and CPU-dropdown restart are implemented. Settings tests cover persistence,
+independent profiles, invalid values and paths with spaces. Desktop smoke tests
+exercise CPU switching and restoration, failed ROM rollback, live clock changes
+and serial hide/close behavior, with isolated INI files. Image tests verify
+selected stage files keep the guest names and preserve existing images.
 
 Before claiming timing accuracy, record exact board/CPU/FPGA identity, clock
 domains, source and firmware hashes, bus granularity, wait states, independent

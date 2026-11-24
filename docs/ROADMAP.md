@@ -269,12 +269,16 @@ source locations, acceptance criteria, and unanswered questions are in
 - [x] Bring the 65C02 emulator through unmodified ROM/STAGE0/SYSTEM boot to the
   resident shell with timed UART, generated FAT image, VERA register/SPI/SD,
   mode-0 GPIO and initial RTC/input/LCD models. DIR, DATE and BANK VERIFY pass
-  scripted acceptance checks. This is functional evidence; complete devices,
-  Windows desktop and timing verification remain open.
+  scripted acceptance checks. Complete devices and timing verification remain
+  open; the initial Windows desktop is available.
 - [x] Add pinned Z80 T-state execution sharing the same peripherals. Both
   boards pass unmodified SD-to-shell, DIR/DATE/BANK VERIFY, deterministic image
   and read-only base checks. Z80 prefix, WAIT/HALT, refresh and IM0/1/2/EI/NMI
   fixtures pass. Full CPU conformance and physical timing remain open.
+- [x] Add native Windows VERA/serial/panel windows, initial snapshot rendering,
+  sample-level PSG/PCM speaker output and focused adapter keyboard/mouse/SNES
+  input. Both boards pass desktop boot and DIR through both input paths.
+  Raster/FPGA timing, advanced devices and physical host input/audio checks stay open.
 - [ ] Resolve guest VERA SPI Slow Clock/Auto-TX constants against the installed
   FPGA image. Original RTL and the X16 emulator disagree with current guest
   constants; see [SPI review](VERA_SPI_REVIEW.md). Keep guest changes separate

@@ -5,6 +5,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## Core Direction
 
+- Both current CPU boards run at 10 MHz (user-confirmed). Default emulator
+  profiles to 10 MHz and keep clock, ROM/SD/stage paths and desktop preferences
+  separate per CPU. CPU changes restart the emulated system; serial is optional.
+
 - Keep 6502 and Z80 behavior aligned at the OS and app level. Platform-specific
   code is fine for startup, linker maps, CPU trampolines, and hardware access,
   but avoid separate user-visible features or divergent command semantics.

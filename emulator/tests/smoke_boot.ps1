@@ -13,7 +13,7 @@ $rom=Join-Path $repoRoot "output/rom/$board/rom_burn.bin"
 $source=Join-Path $repoRoot "output/sd/$board"
 $frequency='1000000'; $cycles='80000000'; $start='40000'
 if($board -eq 'z80') { $frequency='4000000'; $cycles='160000000'; $start='20000' }
-$image=Join-Path $runRoot 'boot.img'
+$image=Join-Path $runRoot 'sdcard.img'
 $repeat=Join-Path $runRoot 'repeat.img'
 $imageBuilder=Join-Path $repoRoot 'scripts/create_sd_image.ps1'
 & $imageBuilder -Source $source -Destination $image | Out-Null

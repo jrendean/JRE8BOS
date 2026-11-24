@@ -79,6 +79,18 @@ Studio C++ workload update; WSL is an optional portability-test environment.
    PSG/PCM speaker output, PS/2 keyboard/mouse routed by VERA focus, and four
    host-gamepad/keyboard SNES ports. Acceptance: focus/disconnect release tests,
    diagnostics and existing game using unchanged guest binaries on both boards.
+   Checkpoint: native Win32 three-window desktop, live serial input/ANSI screen,
+   LEDs/LCD view, pause/reset/speed/mute, snapshot text/tile/bitmap/sprite rendering,
+   sample-level PSG/PCM and WinMM speaker output implemented. Focused US keyboard,
+   mouse and four XInput/one selectable keyboard SNES port use adapter packets.
+   Both boards pass desktop boot plus DIR through serial and adapter keyboard.
+   Renderer/input/audio fixtures pass. Interactive gamepad/speaker checks,
+   raster IRQ/collisions/fetch timing, noise phase, full LCD/RTC, actual AVR/PS2
+   execution and installed VERA compatibility remain open.
+   Settings checkpoint: both profiles default to the user-confirmed 10 MHz,
+   offer 1/2/4/8/10/12/16/20 MHz, persist all machine/window/input/file preferences
+   separately, and restart on CPU selection. Serial is optional/hidden by default.
+   ROM/SD/stage pickers and explicit new-image building preserve real SD boot.
 9. **Debugging, replay and accuracy closure.** Add side-effect-free debugger,
    versioned complete snapshots, input replay and state/frame/audio hashes.
    Compare CPU/device traces against independent vectors now and physical

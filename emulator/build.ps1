@@ -46,7 +46,10 @@ $sources = @(
     (Join-Path $emuRoot 'src/devices/vera.c'),
     (Join-Path $emuRoot 'src/devices/sd.c'),
     (Join-Path $emuRoot 'src/devices/gpio.c'),
-    (Join-Path $emuRoot 'src/devices/rtc.c')
+    (Join-Path $emuRoot 'src/devices/rtc.c'),
+    (Join-Path $emuRoot 'src/devices/video.c'),
+    (Join-Path $emuRoot 'src/devices/audio.c'),
+    (Join-Path $emuRoot 'src/core/host_input.c')
 )
 Push-Location $buildRoot
 try {
@@ -54,7 +57,14 @@ try {
     & cl.exe @flags @sources (Join-Path $emuRoot 'src/frontend/headless/main.c') '/Fe:jre8emu.exe'
     if ($LASTEXITCODE -ne 0) { throw 'Emulator compilation failed.' }
     Write-Host "Built native Windows emulator: $buildRoot/jre8emu.exe"
+    & cl.exe @flags '/O2' @sources (Join-Path $emuRoot 'src/frontend/desktop/main.c') (Join-Path $emuRoot 'src/frontend/desktop/audio_win32.c') (Join-Path $emuRoot 'src/frontend/desktop/settings.c') '/Fe:jre8emu-desktop.exe' '/link' 'user32.lib' 'gdi32.lib' 'winmm.lib' 'comdlg32.lib' '/SUBSYSTEM:WINDOWS' '/ENTRY:mainCRTStartup'
+    if ($LASTEXITCODE -ne 0) { throw 'Desktop compilation failed.' }
+    Write-Host "Built native Windows desktop: $buildRoot/jre8emu-desktop.exe"
     if ($Test) {
+        & cl.exe @flags (Join-Path $emuRoot 'src/frontend/desktop/settings.c') (Join-Path $emuRoot 'tests/test_settings_win32.c') '/Fe:jre8emu_settings_tests.exe' '/link' 'user32.lib' 'comdlg32.lib'
+        if ($LASTEXITCODE -ne 0) { throw 'Settings test compilation failed.' }
+        & './jre8emu_settings_tests.exe'
+        if ($LASTEXITCODE -ne 0) { throw 'Settings tests failed.' }
         & cl.exe @flags @sources (Join-Path $emuRoot 'tests/test_machine.c') '/Fe:jre8emu_tests.exe'
         if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }
         & './jre8emu_tests.exe'
@@ -75,6 +85,10 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Z80 test compilation failed.' }
         & './jre8emu_z80_tests.exe'
         if ($LASTEXITCODE -ne 0) { throw 'Z80 tests failed.' }
+        & cl.exe @flags @sources (Join-Path $emuRoot 'tests/test_presentation.c') '/Fe:jre8emu_presentation_tests.exe'
+        if ($LASTEXITCODE -ne 0) { throw 'Presentation test compilation failed.' }
+        & './jre8emu_presentation_tests.exe'
+        if ($LASTEXITCODE -ne 0) { throw 'Presentation tests failed.' }
         foreach ($profile in @('6502', 'z80')) {
             & './jre8emu.exe' --machine $profile
             if ($LASTEXITCODE -ne 0) { throw "Profile check failed: $profile" }

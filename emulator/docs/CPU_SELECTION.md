@@ -19,8 +19,9 @@ file-system interception, or OS call interception.
 rational period accumulator. Fractional edges round down to the nearest base
 tick without accumulating drift. Equal-deadline device callbacks run by lower
 priority number, then registration order; CPU priority is 100. Future pin/line
-events should precede CPU sampling. Clock rates must be supplied explicitly
-until board oscillators are inventoried. Frequencies above the base tick rate
+events should precede CPU sampling. The user confirms both boards run at 10 MHz;
+the desktop defaults to this and offers per-CPU clock overrides. The headless
+runner still requires an explicit frequency. Frequencies above the base tick rate
 are rejected. This is not yet a physical multi-clock/half-phase board model.
 
 Local tests cover reset-vector/stack reads, CMOS INC's read/read/write sequence,

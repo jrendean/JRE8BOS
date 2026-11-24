@@ -9,7 +9,8 @@ now exists with a C11 build, board/MMU foundation, tests and accuracy tracking.
 The W65C02S and Z80 runners boot unchanged ROM/stage/system through VERA SPI/SD
 to the resident shell. Timed UART and initial GPIO/LCD/RTC/input-transport models
 are present; DIR, DATE and BANK VERIFY pass scripted acceptance tests. Complete
-devices, rendering/audio and the desktop remain open. Follow its
+devices and timing remain open. Native three-window desktop, snapshot rendering,
+PSG/PCM output and focused input have initial implementations. Follow its
 [ordered implementation steps](../emulator/docs/IMPLEMENTATION.md); only
 VERA-related X16 code is proposed for reuse, subject to version/license audits.
 

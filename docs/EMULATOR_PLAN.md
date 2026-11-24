@@ -1,8 +1,12 @@
 # Whole-System Emulator Plan
 
 Status: initial 65C02 and Z80 serial/SD-to-shell boot implemented, with functional UART,
-VERA register/SPI/SD, GPIO, LCD/input transport and RTC/I2C models. Full timing,
-rendering/audio, desktop and remaining devices/features are still open.
+VERA register/SPI/SD, GPIO, LCD/input transport and RTC/I2C models, snapshot
+video, sample-level audio and a native three-window desktop. Full timing,
+installed-module compatibility and remaining device features stay open.
+Both CPUs default to the user-confirmed 10 MHz. Clock/window/input/ROM/SD/stage
+preferences persist per CPU; CPU selection restarts the emulated system and
+serial is hidden unless enabled. See the emulator README for settings controls.
 The goal is an emulator of JRE8BOS hardware, booting unmodified
 guest ROM, `STAGE0.BIN`, `SYSTEM.BIN`, and `.COM` programs from an SD image.
 See [delivery overview](SOFTWARE_DELIVERY_PLAN.md) for sequencing.

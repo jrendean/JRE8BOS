@@ -3,10 +3,16 @@
 
 void emu_vera_reset(emu_vera *v)
 {
+    emu_audio_output output=v->audio.output;
+    void *context=v->audio.output_context;
+    emu_audio_init(&v->audio,v->now);
+    v->audio.output=output; v->audio.output_context=context;
     memset(v->address,0,sizeof v->address);
     memset(v->address_high,0,sizeof v->address_high);
     memset(v->regs,0,sizeof v->regs);
     memset(v->composer,0,sizeof v->composer);
+    v->composer[0][1]=128; v->composer[0][2]=128;
+    v->composer[1][1]=160; v->composer[1][3]=240;
     memset(v->vram,0,sizeof v->vram);
     v->ctrl=0; v->spi_ctrl=0; v->spi_received=0xff; v->spi_sending=0xff;
     v->spi_busy=false; v->spi_deadline=0;
@@ -21,6 +27,8 @@ void emu_vera_init(emu_vera *v)
 emu_result emu_vera_advance(emu_vera *v,emu_tick until)
 {
     if(until<v->now) return EMU_BAD_TIME;
+    { emu_result result=emu_audio_advance(&v->audio,until,v->vram+0x1f9c0);
+      if(result!=EMU_OK) return result; }
     if(v->spi_busy && v->spi_deadline<=until) {
         v->spi_received=emu_sd_transfer(&v->card,v->spi_sending,v->spi_deadline);
         v->spi_busy=false;
@@ -55,14 +63,15 @@ emu_result emu_vera_peek(const emu_vera *v,uint8_t reg,uint8_t *data)
     case 1: *data=(uint8_t)(v->address[port]>>8); break;
     case 2: *data=(uint8_t)((v->address_high[port]&0xf8u)|((v->address[port]>>16)&1u)); break;
     case 3: case 4:
-        if(v->address[reg-3]>=0x1f9c0 && v->address[reg-3]<0x1fa00) return EMU_UNIMPLEMENTED;
         *data=v->vram[v->address[reg-3]]; break;
     case 5: *data=v->ctrl; break;
     case 6: case 7: *data=v->regs[reg]; break;
     case 8: *data=(uint8_t)((v->now/32000)%525); break;
     case 9: case 10: case 11: case 12:
         *data=v->composer[(v->ctrl>>1)&1u][reg-9]; break;
-    case 0x1b: case 0x1c: case 0x1d: return EMU_UNIMPLEMENTED;
+    case 0x1b: *data=emu_audio_status(&v->audio); break;
+    case 0x1c: *data=v->audio.rate; break;
+    case 0x1d: return EMU_UNIMPLEMENTED; /* Write-only FIFO has no defined readback policy yet. */
     case 0x1e: *data=v->spi_received; break;
     case 0x1f: *data=(uint8_t)(v->spi_ctrl|(v->spi_busy?0x80u:0u)); break;
     default: *data=v->regs[reg]; break;
@@ -90,7 +99,6 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
         v->address_high[port]=*data&0xf9; break;
     case 3: case 4:
         port=reg-3;
-        if(v->address[port]>=0x1f9c0 && v->address[port]<0x1fa00) return EMU_UNIMPLEMENTED;
         v->vram[v->address[port]]=*data;
         if(v->address[port]>=0x1fa00 && v->address[port]<0x1fc00 && (v->address[port]&1))
             v->vram[v->address[port]]&=15;
@@ -106,7 +114,9 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
     case 7: v->regs[7]&=(uint8_t)~(*data&15); break;
     case 9: case 10: case 11: case 12:
         v->composer[(v->ctrl>>1)&1u][reg-9]=*data; break;
-    case 0x1b: case 0x1c: case 0x1d: return EMU_UNIMPLEMENTED;
+    case 0x1b: emu_audio_control(&v->audio,*data); break;
+    case 0x1c: v->audio.rate=*data; break;
+    case 0x1d: emu_audio_write(&v->audio,*data); break;
     case 0x1e: return spi_start(v,*data);
     case 0x1f:
         if(!v->spi_busy) {

@@ -33,7 +33,7 @@ docs/                architecture, ABI, SDK, roadmap, tests, and hardware notes
 docs/wiring/         active wiring and future CPU bring-up plans
 docs/wiring/complete completed, validated, retired, or superseded wiring notes
 scripts/             build, validation, reporting, and asset-generation tools
-emulator/            host emulator, W65C02S/Z80 ROM runners, tests, accuracy tracking
+emulator/            Windows desktop/headless emulator, shared models, tests
 output/              generated binaries and staged SD-card trees
 ```
 

@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$Source,
-    [Parameter(Mandatory=$true)][string]$Destination
+    [Parameter(Mandatory=$true)][string]$Destination,
+    [string]$Stage0,
+    [string]$System
 )
 # Deterministic 16 MiB FAT16 superfloppy. Guest traverses the real on-disk FAT.
 $ErrorActionPreference='Stop'
@@ -43,6 +45,16 @@ function ReadNode([IO.FileSystemInfo]$entry) {
     return $node
 }
 $root=[pscustomobject]@{Children=@(Get-ChildItem -LiteralPath $sourceRoot | Sort-Object Name | ForEach-Object { ReadNode $_ }); Cluster=0}
+foreach($override in @(@('STAGE0.BIN',$Stage0),@('SYSTEM.BIN',$System))) {
+    if($override[1]) {
+        $entry=Get-Item -LiteralPath $override[1]
+        if($entry.PSIsContainer) { throw "Expected a stage file: $($entry.FullName)" }
+        $node=[pscustomobject]@{Name=$override[0]; Short=(ShortName $override[0]); Path=$entry.FullName;
+            Directory=$false; Children=@(); Size=$entry.Length; Cluster=0; Clusters=0; Parent=$null}
+        $root.Children=@($root.Children | Where-Object { $_.Short -ne $node.Short })+@($node)
+    }
+}
+$root.Children=@($root.Children | Sort-Object Name)
 if($root.Children.Count -gt 511) { throw 'Root directory exceeds 511 entries plus volume label.' }
 $nodes=New-Object 'System.Collections.Generic.List[object]'
 function Collect($node) {

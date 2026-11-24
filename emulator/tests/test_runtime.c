@@ -194,11 +194,11 @@ static void test_fault_and_stop(void)
     emu_runner r;
     emu_cpu_state state;
     trace_log log = {0};
-    m->rom[0] = 0xad; m->rom[1] = 0x7b; m->rom[2] = 0xfe; /* LDA unimplemented audio control. */
+    m->rom[0] = 0xad; m->rom[1] = 0x7d; m->rom[2] = 0xfe; /* LDA write-only audio FIFO: read policy unimplemented. */
     CHECK(emu_runner_init(&r, m, 1000000) == EMU_OK);
     r.trace = capture; r.trace_context = &log;
     CHECK(emu_runner_cycles(&r, 50) == EMU_UNIMPLEMENTED);
-    CHECK(r.last.bus.address == 0xfe7b && r.faulted && log.count == 10);
+    CHECK(r.last.bus.address == 0xfe7d && r.faulted && log.count == 10);
     CHECK(log.results[9] == EMU_UNIMPLEMENTED);
     CHECK(emu_runner_cycles(&r, 1) == EMU_INVALID);
     emu_runner_destroy(&r);

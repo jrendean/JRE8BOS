@@ -1,0 +1,131 @@
+#include "jre8emu/video.h"
+#include "jre8emu/host_input.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define CHECK(c) do { if(!(c)){fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c);exit(1);} } while(0)
+static void color(emu_vera *v,unsigned index,unsigned rgb)
+{
+    v->vram[0x1fa00+index*2]=(uint8_t)rgb;
+    v->vram[0x1fa01+index*2]=(uint8_t)(rgb>>8);
+}
+static void test_video(void)
+{
+    emu_vera *v=malloc(sizeof *v),*before=malloc(sizeof *v);
+    uint32_t *pixels=malloc(640*480*sizeof *pixels);
+    CHECK(v && before && pixels); emu_vera_init(v);
+    color(v,0,0); color(v,1,0xf00); color(v,2,0x0f0); color(v,3,0x00f);
+    v->composer[0][0]=0x11;
+    v->regs[13]=0; v->regs[14]=0; v->regs[15]=0x20; /* font at 4000, 32x32 map */
+    v->vram[0]=1; v->vram[1]=0x21; v->vram[0x4008]=0x80;
+    memcpy(before,v,sizeof *v); emu_vera_render(v,pixels);
+    CHECK(pixels[0]==0xff0000 && pixels[1]==0x00ff00 && pixels[640]==0x00ff00);
+    CHECK(memcmp(before,v,sizeof *v)==0); /* Inspection cannot mutate ports or device state. */
+    v->composer[0][1]=64; emu_vera_render(v,pixels);
+    CHECK(pixels[0]==0xff0000 && pixels[1]==0xff0000 && pixels[2]==0x00ff00);
+    v->composer[0][1]=128; v->composer[1][0]=1; v->composer[0][3]=3;
+    emu_vera_render(v,pixels); CHECK(pixels[0]==0x0000ff && pixels[4]==0xff0000);
+    v->composer[1][0]=0;
+    v->regs[13]=0x08; color(v,0x21,0xfff); emu_vera_render(v,pixels);
+    CHECK(pixels[0]==0xffffff && pixels[1]==0);
+    /* Packed 2bpp tile and horizontal/vertical flip, palette offset. */
+    v->regs[13]=1; v->vram[0]=0; v->vram[1]=0x10; v->vram[0x4000]=0x40;
+    color(v,17,0xf00); emu_vera_render(v,pixels); CHECK(pixels[0]==0xff0000 && pixels[1]==0);
+    v->vram[1]=0x1c; emu_vera_render(v,pixels); CHECK(pixels[7*640+7]==0xff0000 && pixels[0]==0);
+    /* Bitmap data ignores tile map and scroll positions. */
+    v->regs[13]=6; v->regs[17]=1; v->vram[0x4000]=0x10;
+    emu_vera_render(v,pixels); CHECK(pixels[0]==0xff0000 && pixels[1]==0);
+    /* Eight-bit pixels >=16 do not receive palette offset. */
+    v->regs[13]=7; v->vram[0x4000]=0x21;
+    emu_vera_render(v,pixels); CHECK(pixels[0]==0xffffff);
+    /* Two overlapping sprites: lower index wins before layer depth composition. */
+    v->composer[0][0]=0x41;
+    v->vram[0x1fc00]=0x80; v->vram[0x1fc06]=12; v->vram[0x1000]=0x20;
+    v->vram[0x1fc08]=0x81; v->vram[0x1fc0e]=12; v->vram[0x1020]=0x30;
+    emu_vera_render(v,pixels); CHECK(pixels[0]==0x00ff00);
+    v->vram[0x1fc06]=13; emu_vera_render(v,pixels); CHECK(pixels[7]==0x00ff00);
+    v->composer[0][0]=0x51; v->vram[0x1fc06]=4;
+    emu_vera_render(v,pixels); CHECK(pixels[0]==0xffffff); /* layer in front */
+    v->vram[0x1fc06]=12; emu_vera_render(v,pixels); CHECK(pixels[0]==0x00ff00);
+    v->composer[0][0]=0; emu_vera_render(v,pixels); CHECK(pixels[0]==0);
+    emu_sd_close(&v->card); free(pixels); free(before); free(v);
+}
+static uint32_t pop(emu_host_input *in)
+{
+    uint32_t packet; CHECK(in->count); packet=in->packets[in->head];
+    in->head=(in->head+1)%EMU_HOST_INPUT_CAPACITY; --in->count; return packet;
+}
+static void test_input(void)
+{
+    emu_host_input in={0}; emu_gpio g; unsigned i;
+    CHECK(emu_host_key(&in,0x1c,false,true)==EMU_OK && pop(&in)==0x00610012);
+    CHECK(emu_host_key(&in,0x1c,false,false)==EMU_OK && !in.count);
+    CHECK(emu_host_key(&in,0x12,false,true)==EMU_OK);
+    CHECK(emu_host_key(&in,0x1c,false,true)==EMU_OK && pop(&in)==0x00410012);
+    CHECK(emu_host_key(&in,0x1c,false,false)==EMU_OK);
+    CHECK(emu_host_key(&in,0x12,false,false)==EMU_OK);
+    CHECK(emu_host_key(&in,0x14,false,true)==EMU_OK);
+    CHECK(emu_host_key(&in,0x21,false,true)==EMU_OK && pop(&in)==0x00030012);
+    emu_host_release(&in); CHECK(!in.held[0x14]);
+    CHECK(emu_host_key(&in,0x6b,true,true)==EMU_OK && pop(&in)==0x00010013);
+    CHECK(emu_host_key(&in,0x6b,true,false)==EMU_OK && pop(&in)==0x016b0011);
+    CHECK(emu_host_mouse(&in,130,-1,1)==EMU_OK);
+    CHECK(pop(&in)==0x00010531 && pop(&in)==0xff7f0530 && pop(&in)==0x00030530);
+    CHECK(emu_host_snes(&in,3,0x0811)==EMU_OK && pop(&in)==0x08110420);
+    emu_host_release(&in); CHECK(pop(&in)==0x00000531 && pop(&in)==0x00000420);
+    CHECK(emu_host_snes(&in,4,0)==EMU_INVALID);
+    for(i=0;i<EMU_HOST_INPUT_CAPACITY;++i) CHECK(emu_host_key(&in,5,false,true)==EMU_OK);
+    CHECK(emu_host_key(&in,5,false,true)==EMU_OVERFLOW && in.overflow==1);
+    emu_host_release(&in); CHECK(in.count==1 && pop(&in)==0x00050011);
+    emu_gpio_init(&g);
+    for(i=0;i<20;++i) CHECK(emu_host_key(&in,0x1c,false,true)==EMU_OK);
+    emu_host_input_drain(&in,&g); CHECK(g.input_count==15 && in.count==5);
+    CHECK(g.input[0]==0x00610012); /* little-endian host packet, not a UART shortcut */
+}
+typedef struct { int16_t samples[32][2]; unsigned count; } audio_log;
+static void record_audio(void *context,int16_t left,int16_t right)
+{
+    audio_log *log=context; CHECK(log->count<32);
+    log->samples[log->count][0]=left; log->samples[log->count++][1]=right;
+}
+static void test_audio(void)
+{
+    emu_audio a,b; audio_log log={0}; uint8_t psg[64]={0}; unsigned i;
+    emu_audio_init(&a,0); a.output=record_audio; a.output_context=&log;
+    psg[1]=128; psg[2]=127; psg[3]=63; /* pulse, period 4 samples, left only */
+    CHECK(emu_audio_advance(&a,20479,psg)==EMU_OK && log.count==0);
+    CHECK(emu_audio_advance(&a,81920,psg)==EMU_OK && log.count==4);
+    CHECK(log.samples[0][0]==1022 && log.samples[1][0]==1022);
+    CHECK(log.samples[2][0]==-1024 && log.samples[3][0]==-1024 && log.samples[0][1]==0);
+    CHECK(a.phase[0]==0 && a.samples==4);
+    psg[2]=0; CHECK(emu_audio_advance(&a,102400,psg)==EMU_OK && a.phase[0]==0 && log.samples[4][0]==0);
+    memset(psg,0,sizeof psg); emu_audio_init(&a,0); memset(&log,0,sizeof log);
+    a.output=record_audio; a.output_context=&log;
+    CHECK(emu_audio_status(&a)==64);
+    for(i=0;i<4097;++i) emu_audio_write(&a,0x40);
+    CHECK(a.count==4096 && emu_audio_status(&a)==128);
+    emu_audio_control(&a,0x8f); CHECK(a.count==0 && emu_audio_status(&a)==0x4f);
+    emu_audio_write(&a,0x40); emu_audio_write(&a,0xc0); a.rate=64;
+    CHECK(emu_audio_advance(&a,81920,psg)==EMU_OK);
+    CHECK(log.samples[0][0]==0 && log.samples[1][0]==8192 && log.samples[1][1]==8192);
+    CHECK(log.samples[2][0]==8192 && log.samples[3][0]==-8192 && a.count==0);
+    emu_audio_init(&a,0); memset(&log,0,sizeof log); a.output=record_audio; a.output_context=&log;
+    emu_audio_control(&a,0x3f); a.rate=128;
+    emu_audio_write(&a,0); emu_audio_write(&a,0x40); emu_audio_write(&a,0); emu_audio_write(&a,0xc0);
+    CHECK(emu_audio_advance(&a,20480,psg)==EMU_OK);
+    CHECK(log.samples[0][0]==8192 && log.samples[0][1]==-8192);
+    emu_audio_write(&a,1); /* partial stereo frame is discarded, not underflowed */
+    CHECK(emu_audio_advance(&a,40960,psg)==EMU_OK && a.count==0 && log.samples[1][0]==0);
+    emu_audio_init(&a,0); emu_audio_init(&b,0);
+    psg[0]=0xff; psg[1]=0xff; psg[2]=0xff; psg[3]=0xff;
+    CHECK(emu_audio_advance(&a,204800,psg)==EMU_OK);
+    for(i=1;i<=10;++i) CHECK(emu_audio_advance(&b,i*20480,psg)==EMU_OK);
+    CHECK(a.lfsr==b.lfsr && a.samples==b.samples && a.phase[0]==b.phase[0] && a.noise[0]==b.noise[0]);
+}
+int main(void)
+{
+    test_video(); test_input(); test_audio();
+    puts("PASS: VERA text/tiles/bitmap/palette/scale/crop/sprite priority; adapter keys/mouse/four SNES/focus release/backpressure");
+    puts("PASS: PSG phase/routing/volume and PCM rate/FIFO/mono/stereo/signed samples; headless audio progression");
+    return 0;
+}

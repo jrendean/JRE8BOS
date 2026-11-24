@@ -10,9 +10,95 @@ bounded headless execution with CSV bus traces, strict 32 KiB ROM loading,
 inspection without side effects. Both CPUs boot unmodified ROM/stage/system
 from a generated FAT image to the shell, with serial input/output. Models include
 UART, VERA register/VRAM/SPI, SD, mode-0 8255s, basic LCD, RTC/I2C, and an input
-adapter packet transport. Desktop, VERA rendering/audio and
-the remaining device features are not complete. SRAM initialization is zeroed.
-CPU frequency must be supplied; installed clocks/open-bus behavior are unknown.
+adapter packet transport. A native Win32 desktop presents VERA, serial and
+the system panel. Functional VERA text/tiles/bitmaps/sprites, PSG/PCM sound and
+focused adapter input are implemented; device/timing gaps remain below. SRAM
+initialization is zeroed. Both physical CPU boards run at 10 MHz, as confirmed
+by the user; open-bus behavior and measured timing remain unverified.
+
+## Run the Windows desktop
+
+From the repository root in PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File emulator/run.ps1
+# Or explicitly choose a board:
+powershell -NoProfile -ExecutionPolicy Bypass -File emulator/run.ps1 -Machine z80
+```
+
+The launcher builds a missing executable and creates a missing default SD image
+from the existing `output/sd/<machine>` staging tree. It preserves existing
+images. Use `-Build` to rebuild, `-Turbo` for faster boot, or `-Rom`, `-SdImage`
+and `-CpuHz` to choose inputs. No additional Visual Studio workload is needed.
+Both CPU profiles default to **10 MHz**. The panel's frequency dropdown offers
+**1, 2, 4, 8, 10, 12, 16 and 20 MHz**; changing it preserves the running guest.
+Turbo controls wall-clock pacing separately from the selected CPU frequency.
+
+**CPU** selects W65C02S or Z80 and starts a fresh emulated system with that
+CPU's saved settings. RAM/devices restart and the previous session's volatile
+disk writes are discarded. A ROM/image load failure keeps the current session.
+The **Serial** checkbox shows/hides the optional terminal; it is hidden by
+default. Closing the serial window hides it while the UART continues running.
+
+**Settings...** selects the ROM, SD image, STAGE0 file, SYSTEM file and staged SD
+folder (apps/assets). Stage binaries remain files on the emulated SD card.
+Use **Build new SD image...** after changing STAGE0/SYSTEM or the staged folder,
+then **Apply and restart**. The builder accepts arbitrary host filenames and
+stores them as `STAGE0.BIN`/`SYSTEM.BIN`; existing images and source files are
+preserved. Selecting another existing SD image uses its existing contents.
+
+Frequency, serial visibility, ROM/SD/stage paths, turbo, mute and keyboard SNES
+port are saved **per CPU** in `emulator/settings.local.ini` (ignored by Git).
+The last selected CPU is restored when no `-Machine` override is supplied.
+`-Rom`, `-SdImage`, `-CpuHz` and `-Turbo` override the selected profile and are
+saved for it. `-Settings FILE` uses an alternate settings file. Relative paths
+entered in Settings resolve against the repository root.
+
+Two windows open by default, with an optional third:
+
+- **VERA:** the guest's VRAM and registers generate the picture. Click this
+  window for US PS/2-style keyboard translation and relative mouse input through
+  the modeled ATtiny host packets. Focus loss releases held input. This is not
+  yet an electrical PS/2 or AVR firmware simulation.
+- **Serial (optional):** type directly into the UART; Ctrl+V pastes ASCII clipboard text.
+  The terminal supports a basic 80x30 screen and common ANSI cursor/clear codes.
+  No local echo is added. Paste/input beyond the 4096-byte host queue is rejected
+  with a beep; a fast paste can still overrun the modeled 16-byte hardware FIFO.
+- **System panel:** live UART MCR LEDs, 20x4 provisional LCD view including
+  CGRAM glyphs, CPU/bank/SD state, pause/resume, reset, speed and mute controls.
+  Reset restarts the board models while preserving RAM/RTC and the volatile SD
+  overlay; physical reset domains remain provisional. Closing VERA or the panel
+  ends the session and discards volatile SD writes.
+
+Four XInput controllers map to SNES ports 1-4 while VERA has focus. XInput A/B/X/Y
+map by physical position to SNES B/A/Y/X; shoulders map L/R, Back maps Select,
+Start maps Start, and D-pad/left stick map directions. Disconnect sends a release
+on the next poll. The panel can assign keyboard controller mode to any one of
+the four ports: arrows, Z=B, X=A, A=Y, S=X, Q=L, W=R, Enter=Start,
+right Shift=Select. These keys are consumed by controller mode; choose
+**Keyboard: PS/2** for normal typing. General HID/DirectInput and custom bindings
+remain open. Mouse wheel/extra buttons and pointer locking are not implemented.
+
+PSG/PCM audio goes to the Windows default playback device. Turbo is muted;
+pause/mute/host underruns never alter guest audio state. Switch to **Speed: 1x**
+to hear sound. The panel reports an unavailable audio device without stopping
+the guest. Host output is 48 kHz stereo with simple resampling; noise phase,
+FPGA pipeline latency, filtering and installed-module parity remain open.
+
+Desktop acceptance (requires staged guest artifacts and opens test windows):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File emulator/tests/smoke_desktop.ps1
+```
+
+This boots both boards, sends `DIR` through serial and adapter keyboard paths,
+checks a nonuniform VERA frame and read-only image preservation, and saves
+serial reports plus window BMP previews under `output/emulator/desktop-smoke/`.
+These functional checks do not replace physical controller/speaker testing.
+They also exercise CPU changes, failed-load rollback, per-CPU clocks/serial,
+live speed changes and window hiding, using isolated test settings. Run
+`emulator/tests/test_sd_image.ps1` for stage-file override/image-preservation
+checks; native `-Test` and CTest include settings persistence/default tests.
 
 ## Build and check
 
@@ -58,8 +144,8 @@ src/machines/           CPU-local decoder profiles
 src/cpu/                W65C02S/Z80 adapters behind a shared interface
 src/devices/            MMU, UART, VERA/SPI/SD, GPIO/LCD/adapter, RTC/I2C
 src/frontend/headless/  Profile reporting and bounded ROM execution
-src/frontend/desktop/   Three-window frontend (planned)
-third_party/            Pinned W65C02S/Z80 cores, license and provenance
+src/frontend/desktop/   Native Win32 windows, focused input, WinMM speaker output
+third_party/            Pinned CPU cores and VERA reference notices/provenance
 tests/                  Core/device regressions and unmodified-guest boot smoke test
 docs/                   Delivery sequence and accuracy evidence
 ```
@@ -74,19 +160,19 @@ be accounted for in the emulator in the same change or a linked backlog item.
 From the repository root after building:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_sd_image.ps1 -Source output/sd/6502 -Destination output/images/6502/boot.img
-.\output\emulator\msvc\jre8emu.exe --machine 6502 --rom output\rom\6502\rom_burn.bin --cpu-hz 1000000 --cycles 50000000 --sd-image output\images\6502\boot.img
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_sd_image.ps1 -Source output/sd/6502 -Destination output/images/6502/sdcard.img
+.\output\emulator\msvc\jre8emu.exe --machine 6502 --rom output\rom\6502\rom_burn.bin --cpu-hz 1000000 --cycles 50000000 --sd-image output\images\6502\sdcard.img
 ```
 
 For Z80, build its image and use its own ROM and clock setting:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_sd_image.ps1 -Source output/sd/z80 -Destination output/images/z80/boot.img
-.\output\emulator\msvc\jre8emu.exe --machine z80 --rom output\rom\z80\rom_burn.bin --cpu-hz 4000000 --cycles 100000000 --sd-image output\images\z80\boot.img
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_sd_image.ps1 -Source output/sd/z80 -Destination output/images/z80/sdcard.img
+.\output\emulator\msvc\jre8emu.exe --machine z80 --rom output\rom\z80\rom_burn.bin --cpu-hz 4000000 --cycles 100000000 --sd-image output\images\z80\sdcard.img
 ```
 
 Run the image-generation command before the first boot: the emulator does not
-create `boot.img` automatically. The `--sd-image` path must name an existing
+create `sdcard.img` automatically. The `--sd-image` path must name an existing
 image (for example, use `boot-a.img` if that is the image you created). Paths
 are relative to the current working directory; run these examples at the
 repository root. A file-open error reports the path and operating-system reason;
@@ -108,7 +194,7 @@ interactive desktop terminal. For scripted serial input:
 
 ```powershell
 [IO.File]::WriteAllBytes((Join-Path $PWD 'output\emulator\msvc\commands.bin'),[Text.Encoding]::ASCII.GetBytes("DIR`r"))
-.\output\emulator\msvc\jre8emu.exe --machine 6502 --rom output\rom\6502\rom_burn.bin --cpu-hz 1000000 --cycles 80000000 --sd-image output\images\6502\boot.img --serial-in output\emulator\msvc\commands.bin --serial-start-ms 40000
+.\output\emulator\msvc\jre8emu.exe --machine 6502 --rom output\rom\6502\rom_burn.bin --cpu-hz 1000000 --cycles 80000000 --sd-image output\images\6502\sdcard.img --serial-in output\emulator\msvc\commands.bin --serial-start-ms 40000
 ```
 
 Input goes through UART framing deadlines. Start time defaults to 1,000 virtual

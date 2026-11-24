@@ -2,6 +2,7 @@
 #define JRE8EMU_VERA_H
 
 #include "sd.h"
+#include "audio.h"
 typedef struct {
     emu_tick now, spi_deadline;
     uint32_t address[2];
@@ -10,6 +11,7 @@ typedef struct {
     uint8_t spi_ctrl, spi_received, spi_sending;
     bool spi_busy;
     emu_sd card;
+    emu_audio audio;
 } emu_vera;
 
 void emu_vera_init(emu_vera *vera);

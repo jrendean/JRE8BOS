@@ -279,6 +279,10 @@ source locations, acceptance criteria, and unanswered questions are in
   sample-level PSG/PCM speaker output and focused adapter keyboard/mouse/SNES
   input. Both boards pass desktop boot and DIR through both input paths.
   Raster/FPGA timing, advanced devices and physical host input/audio checks stay open.
+- [x] Add polling VERA VGA VSYNC/LINE/collision/AFLOW status and run unchanged
+  VERA/GAME diagnostics at 10 MHz on both CPUs. CPU interrupt wires remain
+  disconnected. Buffer desktop paints and refresh only changed live panel
+  content, excluding settings controls. Exact FPGA fetch/pixel timing stays open.
 - [ ] Resolve guest VERA SPI Slow Clock/Auto-TX constants against the installed
   FPGA image. Original RTL and the X16 emulator disagree with current guest
   constants; see [SPI review](VERA_SPI_REVIEW.md). Keep guest changes separate

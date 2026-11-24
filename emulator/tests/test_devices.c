@@ -29,7 +29,7 @@ static void test_vera(void)
     CHECK(vera_read(v,0x1e)==0xff && v->spi_busy && v->spi_deadline==26400);
     CHECK(emu_vera_advance(v,26400)==EMU_OK);
     CHECK(emu_vera_advance(v,1)==EMU_BAD_TIME);
-    data=1; CHECK(emu_vera_access(v,6,EMU_WRITE,&data)==EMU_UNIMPLEMENTED);
+    data=1; CHECK(emu_vera_access(v,6,EMU_WRITE,&data)==EMU_OK && !emu_vera_irq(v));
     emu_sd_close(&v->card); free(v);
 }
 static uint8_t transfer(emu_sd *s,uint8_t value,emu_tick *tick)

@@ -24,7 +24,7 @@ void emu_audio_init(emu_audio *a,emu_tick now)
     }
 }
 uint8_t emu_audio_status(const emu_audio *a)
-{ return (uint8_t)(a->control|(a->count==4096?128:0)|(a->count==0?64:0)); }
+{ return (uint8_t)(a->control|(a->count==4095?128:0)|(a->count==0?64:0)); }
 void emu_audio_control(emu_audio *a,uint8_t value)
 {
     a->control=value&63;
@@ -32,7 +32,7 @@ void emu_audio_control(emu_audio *a,uint8_t value)
 }
 void emu_audio_write(emu_audio *a,uint8_t value)
 {
-    if(a->count<4096) { a->fifo[(a->head+a->count)&4095]=value; ++a->count; }
+    if(a->count<4095) { a->fifo[(a->head+a->count)&4095]=value; ++a->count; }
 }
 static unsigned take(emu_audio *a)
 {

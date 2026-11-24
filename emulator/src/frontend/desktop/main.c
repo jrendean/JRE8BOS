@@ -11,13 +11,22 @@
 #include "jre8emu/runner.h"
 #include "jre8emu/rom.h"
 #include "jre8emu/video.h"
+#include "jre8emu/lcd.h"
 #include "jre8emu/host_input.h"
 #include "audio_win32.h"
 #include "settings.h"
 
 enum { VIDEO, SERIAL, PANEL, WINDOW_COUNT, CMD_PAUSE=100, CMD_RESET, CMD_TURBO, CMD_PAD, CMD_MUTE,
-       CMD_CPU,CMD_SPEED,CMD_SERIAL,CMD_SETTINGS };
+       CMD_CPU,CMD_SPEED,CMD_SERIAL,CMD_SETTINGS,CMD_INFO };
+enum { PANEL_LIVE_TOP=164,PANEL_LIVE_HEIGHT=504,PANEL_COMPACT_HEIGHT=154,PANEL_WIDTH=520 };
 typedef DWORD (WINAPI *get_gamepad_fn)(DWORD,XINPUT_STATE *);
+typedef struct { HDC dc; HBITMAP bitmap; HGDIOBJ original; int width,height; } window_buffer;
+typedef struct {
+    uint16_t pc,sp;
+    uint64_t time_bucket,hz,sd_reads,sd_writes,input_overflow,audio_dropped;
+    unsigned pending,audio_error,fault,address;
+    uint8_t bank,flags,leds,lcd_display,lcd_address,lcd_cgram_mode,ddram[128],cgram[64];
+} panel_sample;
 typedef struct {
     CRITICAL_SECTION lock;
     HANDLE worker;
@@ -28,7 +37,7 @@ typedef struct {
     desktop_settings settings;
     unsigned active,session_generation;
     HWND windows[WINDOW_COUNT],pause_button,turbo_button,pad_select;
-    HWND cpu_select,speed_select,serial_toggle,mute_toggle;
+    HWND cpu_select,speed_select,serial_toggle,mute_toggle,info_toggle;
     HFONT font;
     HMODULE xinput;
     get_gamepad_fn get_gamepad;
@@ -44,10 +53,18 @@ typedef struct {
     unsigned row,col,escape,params[4],param,raw_count;
     uint32_t frame[EMU_VIDEO_WIDTH*EMU_VIDEO_HEIGHT];
     unsigned paints[WINDOW_COUNT];
+    window_buffer buffers[WINDOW_COUNT];
+    panel_sample last_panel;
+    ULONGLONG panel_deadline;
+    bool panel_sample_valid;
+    bool arranging,updating_scroll;
+    int info_scroll;
     const char *report;
 } desktop;
 static desktop app;
 static void sync_controls(void);
+static void arrange_windows(bool fit_video);
+static void update_info_scrollbar(void);
 static void save_settings(void)
 {
     if(!app.smoke && !desktop_settings_save(&app.settings))
@@ -185,6 +202,7 @@ static bool start_profile(unsigned cpu,const desktop_profile *p,char *error,size
     machine->uart.output=terminal_byte; machine->vera.audio.output=audio_sample;
     win_audio_clear(&app.audio); clear_terminal(); memset(app.raw,0,sizeof app.raw);
     app.raw_count=0; app.escape=0; app.dirty=true; ++app.session_generation;
+    app.info_scroll=0; app.panel_sample_valid=false;
     return true;
 failed:
     emu_machine_destroy(machine); free(machine); free(runner); return false;
@@ -199,17 +217,106 @@ static void sync_controls(void)
     SendMessageA(app.mute_toggle,BM_SETCHECK,p->muted?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageA(app.pad_select,CB_SETCURSEL,p->keyboard_port,0);
     SetWindowTextA(app.pause_button,app.paused?"Resume":"Pause");
-    SetWindowTextA(app.turbo_button,app.turbo?"Speed: turbo":"Speed: 1x");
-    ShowWindow(app.windows[SERIAL],p->serial?SW_SHOWNOACTIVATE:SW_HIDE);
+    SetWindowTextA(app.turbo_button,app.turbo?"Turbo (muted)":"Real time");
+    SetWindowTextA(app.info_toggle,p->show_info?"- Hide information":"+ Show information");
+    if(!p->serial) ShowWindow(app.windows[SERIAL],SW_HIDE);
+    arrange_windows(true);
+    if(p->serial) ShowWindow(app.windows[SERIAL],SW_SHOWNOACTIVATE);
     InvalidateRect(app.windows[PANEL],NULL,FALSE); InvalidateRect(app.windows[VIDEO],NULL,FALSE);
+}
+static BOOL CALLBACK control_font(HWND child,LPARAM font)
+{ SendMessageA(child,WM_SETFONT,(WPARAM)font,FALSE); return TRUE; }
+static void update_info_scrollbar(void)
+{
+    RECT client; SCROLLINFO scroll;
+    if(!app.windows[PANEL] || app.updating_scroll) return;
+    app.updating_scroll=true; GetClientRect(app.windows[PANEL],&client);
+    memset(&scroll,0,sizeof scroll); scroll.cbSize=sizeof scroll; scroll.fMask=SIF_RANGE|SIF_PAGE|SIF_POS;
+    if(app.settings.cpu[app.active].show_info) {
+        int page=client.bottom-PANEL_LIVE_TOP;
+        scroll.nMax=PANEL_LIVE_HEIGHT-1; scroll.nPage=(UINT)(page>0?page:1);
+        scroll.nPos=app.info_scroll;
+    } else { scroll.nPage=1; app.info_scroll=0; }
+    SetScrollInfo(app.windows[PANEL],SB_VERT,&scroll,TRUE);
+    scroll.fMask=SIF_POS; GetScrollInfo(app.windows[PANEL],SB_VERT,&scroll); app.info_scroll=scroll.nPos;
+    app.updating_scroll=false;
+}
+static void arrange_windows(bool fit_video)
+{
+    MONITORINFO monitor; RECT video,frame={0,0,0,0},work;
+    const desktop_profile *p=&app.settings.cpu[app.active];
+    int border_w,border_h,x,y,video_w,video_h,panel_h,bottom,width,available_h;
+    const int gap=12,margin=12,serial_h=300;
+    if(!app.windows[VIDEO] || !app.windows[PANEL] || !app.windows[SERIAL] || app.arranging) return;
+    app.arranging=true;
+    memset(&monitor,0,sizeof monitor); monitor.cbSize=sizeof monitor;
+    GetMonitorInfoA(MonitorFromWindow(app.windows[VIDEO],MONITOR_DEFAULTTONEAREST),&monitor); work=monitor.rcWork;
+    AdjustWindowRectEx(&frame,WS_OVERLAPPEDWINDOW,FALSE,0);
+    border_w=frame.right-frame.left; border_h=frame.bottom-frame.top;
+    GetWindowRect(app.windows[VIDEO],&video);
+    available_h=work.bottom-work.top-2*margin-(p->serial?serial_h+gap:0);
+    if(fit_video) {
+        int client_w=EMU_VIDEO_WIDTH*2,client_h;
+        int max_w=work.right-work.left-2*margin-gap-PANEL_WIDTH-border_w;
+        int max_h=available_h-border_h;
+        if(max_w<240) max_w=240;
+        if(max_h<180) max_h=180;
+        if(client_w>max_w) client_w=max_w;
+        if(client_w>max_h*4/3) client_w=max_h*4/3;
+        client_h=client_w*3/4;
+        video_w=client_w+border_w; video_h=client_h+border_h;
+        x=work.left+margin; y=work.top+margin;
+    } else { video_w=video.right-video.left; video_h=video.bottom-video.top; x=video.left; y=video.top; }
+    panel_h=(p->show_info?PANEL_LIVE_TOP+PANEL_LIVE_HEIGHT:PANEL_COMPACT_HEIGHT)+border_h;
+    if(panel_h>available_h) panel_h=available_h;
+    if(panel_h<PANEL_COMPACT_HEIGHT+border_h) panel_h=PANEL_COMPACT_HEIGHT+border_h;
+    SetWindowPos(app.windows[VIDEO],NULL,x,y,video_w,video_h,SWP_NOZORDER|SWP_NOACTIVATE);
+    SetWindowPos(app.windows[PANEL],NULL,x+video_w+gap,y,PANEL_WIDTH,panel_h,SWP_NOZORDER|SWP_NOACTIVATE);
+    bottom=y+(video_h>panel_h?video_h:panel_h)+gap; width=video_w+gap+PANEL_WIDTH;
+    SetWindowPos(app.windows[SERIAL],NULL,x,bottom,width,serial_h,SWP_NOZORDER|SWP_NOACTIVATE);
+    update_info_scrollbar(); app.arranging=false;
+}
+static void scroll_information(int amount,bool absolute)
+{
+    RECT dirty;
+    app.info_scroll=absolute?amount:app.info_scroll+amount;
+    update_info_scrollbar(); GetClientRect(app.windows[PANEL],&dirty); dirty.top=PANEL_LIVE_TOP;
+    InvalidateRect(app.windows[PANEL],&dirty,FALSE);
 }
 static void text(HDC dc,int x,int y,const char *value)
 { TextOutA(dc,x,y,value,(int)strlen(value)); }
+/* Called with the machine lock held. Live counters update at most five times
+ * per second; paused/unchanged panels need no timer-driven paint at all. */
+static void refresh_panel(void)
+{
+    panel_sample sample; ULONGLONG now=GetTickCount64(); RECT dirty;
+    emu_cpu_state cpu;
+    if(!app.settings.cpu[app.active].show_info || now<app.panel_deadline || !IsWindowVisible(app.windows[PANEL]) ||
+       IsIconic(app.windows[PANEL]) || !IsWindowEnabled(app.windows[PANEL])) return;
+    app.panel_deadline=now+200;
+    memset(&sample,0,sizeof sample); cpu=emu_cpu_inspect(app.runner->cpu); sample.pc=cpu.pc; sample.sp=cpu.sp;
+    sample.time_bucket=app.machine->now/UINT64_C(200000000); sample.hz=app.hz;
+    sample.sd_reads=app.machine->vera.card.reads; sample.sd_writes=app.machine->vera.card.writes;
+    sample.input_overflow=app.input.overflow; sample.pending=app.input.count;
+    sample.audio_dropped=app.audio.dropped; sample.audio_error=app.audio.error;
+    sample.fault=app.fault; sample.address=app.runner->last.bus.address;
+    sample.bank=app.machine->mmu.bank; sample.leds=app.machine->uart.mcr&12;
+    sample.flags=(uint8_t)((app.machine->mmu.rom_disabled?1:0)|(app.machine->mmu.bank_enabled?2:0)|
+        (app.paused?4:0)|(app.turbo?8:0)|(app.audio.muted?16:0));
+    sample.lcd_display=app.machine->gpio.lcd_display;
+    sample.lcd_address=app.machine->gpio.lcd_address;
+    sample.lcd_cgram_mode=(uint8_t)app.machine->gpio.lcd_cgram_mode;
+    memcpy(sample.ddram,app.machine->gpio.lcd_ddram,sizeof sample.ddram);
+    memcpy(sample.cgram,app.machine->gpio.lcd_cgram,sizeof sample.cgram);
+    if(app.panel_sample_valid && !memcmp(&sample,&app.last_panel,sizeof sample)) return;
+    app.last_panel=sample; app.panel_sample_valid=true;
+    GetClientRect(app.windows[PANEL],&dirty); dirty.top=PANEL_LIVE_TOP;
+    InvalidateRect(app.windows[PANEL],&dirty,FALSE);
+}
 static void paint_panel(HDC dc)
 {
     char line[256]; unsigned i,j; emu_cpu_state state=emu_cpu_inspect(app.runner->cpu);
-    static const unsigned rows[]={0,0x40,0x14,0x54};
-    SetBkMode(dc,TRANSPARENT); SetTextColor(dc,RGB(224,230,238));
+    SetBkMode(dc,TRANSPARENT); SetTextColor(dc,GetSysColor(COLOR_BTNTEXT));
     snprintf(line,sizeof line,"%s  PC %04X  SP %04X  %s",app.machine->board->cpu,
         state.pc,state.sp,app.fault!=EMU_OK?emu_result_name(app.fault):app.paused?"Paused":"Running");
     text(dc,16,62,line);
@@ -223,44 +330,45 @@ static void paint_panel(HDC dc)
         HGDIOBJ old=SelectObject(dc,brush); Ellipse(dc,16+(int)i*130,145,38+(int)i*130,167);
         SelectObject(dc,old); DeleteObject(brush); text(dc,48+(int)i*130,147,i?"LED 2":"LED 1");
     }
-    text(dc,16,185,"LCD 20 x 4 (geometry provisional)");
-    { RECT area={16,210,402,304}; HBRUSH b=CreateSolidBrush(RGB(25,48,34)); FillRect(dc,&area,b); DeleteObject(b); }
-    SetTextColor(dc,RGB(172,232,140));
-    for(i=0;i<4;++i) for(j=0;j<20;++j) {
-        unsigned ch=app.machine->gpio.lcd_ddram[rows[i]+j]; char c=(char)(ch<32?'?':ch);
-        if(!(app.machine->gpio.lcd_display&4)) c=' ';
-        if(ch<16 && (app.machine->gpio.lcd_display&4)) {
-            unsigned gx,gy; HBRUSH dot=CreateSolidBrush(RGB(172,232,140));
-            for(gy=0;gy<8;++gy) for(gx=0;gx<5;++gx)
-                if(app.machine->gpio.lcd_cgram[(ch&7)*8+gy]&(16u>>gx)) {
-                    RECT pixel={24+(LONG)j*18+(LONG)gx*2,216+(LONG)i*20+(LONG)gy*2,
-                        26+(LONG)j*18+(LONG)gx*2,218+(LONG)i*20+(LONG)gy*2};
-                    FillRect(dc,&pixel,dot);
-                }
-            DeleteObject(dot);
-        } else TextOutA(dc,24+(int)j*18,216+(int)i*20,&c,1);
+    text(dc,16,185,"HD44780 LCD - 20 x 4");
+    {
+        RECT bezel={16,210,460,342},glass={23,217,453,335};
+        HBRUSH edge=CreateSolidBrush(RGB(48,55,45)),backlight=CreateSolidBrush(RGB(170,190,74));
+        HBRUSH on=CreateSolidBrush(RGB(36,53,26)),off=CreateSolidBrush(RGB(158,178,69));
+        FillRect(dc,&bezel,edge); DrawEdge(dc,&bezel,EDGE_SUNKEN,BF_RECT);
+        FillRect(dc,&glass,backlight);
+        for(i=0;i<4;++i) for(j=0;j<20;++j) {
+            uint8_t dots[8]; unsigned x,y;
+            emu_lcd_cell(&app.machine->gpio,j,i,dots);
+            for(y=0;y<8;++y) for(x=0;x<5;++x) {
+                LONG left=29+(LONG)j*21+(LONG)x*3,top=222+(LONG)i*28+(LONG)y*3;
+                RECT pixel={left,top,left+2,top+2};
+                FillRect(dc,&pixel,(dots[y]&(16u>>x))?on:off);
+            }
+        }
+        DeleteObject(edge); DeleteObject(backlight); DeleteObject(on); DeleteObject(off);
     }
-    SetTextColor(dc,RGB(224,230,238));
     snprintf(line,sizeof line,"SD reads %" PRIu64 " | writes %" PRIu64 " (volatile)",
-        app.machine->vera.card.reads,app.machine->vera.card.writes); text(dc,16,322,line);
-    snprintf(line,sizeof line,"Input pending %u | overflow %" PRIu64,app.input.count,app.input.overflow); text(dc,16,346,line);
-    text(dc,16,374,"VERA focus: keyboard/mouse + 4 XInput pads");
-    text(dc,16,398,"Keyboard pad: arrows, Z/X, A/S, Q/W");
-    text(dc,16,422,"Enter = Start; right Shift = Select");
-    text(dc,16,450,"Serial focus: type or Ctrl+V to paste");
+        app.machine->vera.card.reads,app.machine->vera.card.writes); text(dc,16,358,line);
+    snprintf(line,sizeof line,"Input pending %u | overflow %" PRIu64,app.input.count,app.input.overflow); text(dc,16,382,line);
+    text(dc,16,410,"VERA focus: keyboard/mouse + 4 XInput pads");
+    text(dc,16,434,"Keyboard pad: arrows, Z/X, A/S, Q/W");
+    text(dc,16,458,"Enter = Start; right Shift = Select");
+    text(dc,16,486,"Serial focus: type or Ctrl+V to paste");
     snprintf(line,sizeof line,"Audio: %s | dropped %" PRIu64,
         app.audio.error!=MMSYSERR_NOERROR?"unavailable":app.audio.muted?"muted":app.turbo?"muted in turbo":"speakers",
-        app.audio.dropped); text(dc,16,474,line);
+        app.audio.dropped); text(dc,16,510,line);
     if(app.fault!=EMU_OK) {
         snprintf(line,sizeof line,"Stopped at %04" PRIX32 ": %s",app.runner->last.bus.address,emu_result_name(app.fault));
-        SetTextColor(dc,RGB(255,166,96)); text(dc,16,502,line);
+        SetTextColor(dc,RGB(160,45,20)); text(dc,16,538,line);
     }
 }
 static void draw_window(HWND window,unsigned kind,HDC dc)
 {
     RECT area;
     GetClientRect(window,&area);
-    { HBRUSH b=CreateSolidBrush(kind==SERIAL?RGB(9,15,22):RGB(22,29,39)); FillRect(dc,&area,b); DeleteObject(b); }
+    if(kind==PANEL) FillRect(dc,&area,GetSysColorBrush(COLOR_BTNFACE));
+    else { HBRUSH b=CreateSolidBrush(kind==SERIAL?RGB(9,15,22):RGB(22,29,39)); FillRect(dc,&area,b); DeleteObject(b); }
     SelectObject(dc,app.font);
     EnterCriticalSection(&app.lock);
     if(kind==VIDEO) {
@@ -274,17 +382,57 @@ static void draw_window(HWND window,unsigned kind,HDC dc)
         left=(width-draw_w)/2; top=(height-draw_h)/2; SetStretchBltMode(dc,COLORONCOLOR);
         StretchDIBits(dc,left,top,draw_w,draw_h,0,0,640,480,app.frame,&info,DIB_RGB_COLORS,SRCCOPY);
     } else if(kind==SERIAL) {
-        unsigned row; SetBkColor(dc,RGB(9,15,22)); SetTextColor(dc,RGB(201,221,225));
-        for(row=0;row<30;++row) TextOutA(dc,10,8+(int)row*18,app.cells[row],80);
+        unsigned row,rows=(unsigned)(area.bottom>16?(area.bottom-16)/18:1),first;
+        if(!rows) rows=1;
+        if(rows>30) rows=30;
+        first=app.row>=rows?app.row-rows+1:0;
+        SetBkColor(dc,RGB(9,15,22)); SetTextColor(dc,RGB(201,221,225));
+        for(row=0;row<rows && row+first<30;++row) TextOutA(dc,10,8+(int)row*18,app.cells[row+first],80);
         if(GetFocus()==window) {
-            RECT cursor={10+(LONG)app.col*9,24+(LONG)app.row*18,19+(LONG)app.col*9,26+(LONG)app.row*18};
+            RECT cursor={10+(LONG)app.col*9,24+(LONG)(app.row-first)*18,19+(LONG)app.col*9,26+(LONG)(app.row-first)*18};
             FillRect(dc,&cursor,(HBRUSH)GetStockObject(WHITE_BRUSH));
         }
-    } else {
-        int saved=SaveDC(dc); SetViewportOrgEx(dc,0,44,NULL); paint_panel(dc); RestoreDC(dc,saved);
+    } else if(app.settings.cpu[app.active].show_info) {
+        int saved=SaveDC(dc);
+        IntersectClipRect(dc,0,PANEL_LIVE_TOP,area.right,area.bottom);
+        SetViewportOrgEx(dc,0,PANEL_LIVE_TOP-62-app.info_scroll,NULL); paint_panel(dc); RestoreDC(dc,saved);
     }
     ++app.paints[kind];
     LeaveCriticalSection(&app.lock);
+}
+static void release_buffer(window_buffer *buffer)
+{
+    if(buffer->dc) {
+        SelectObject(buffer->dc,buffer->original);
+        DeleteObject(buffer->bitmap); DeleteDC(buffer->dc);
+    }
+    memset(buffer,0,sizeof *buffer);
+}
+static void paint_buffered(HWND window,unsigned kind)
+{
+    PAINTSTRUCT ps; RECT area; HDC dc=BeginPaint(window,&ps);
+    window_buffer *buffer=&app.buffers[kind];
+    GetClientRect(window,&area);
+    if(area.right>0 && area.bottom>0) {
+        if(!buffer->dc || buffer->width!=area.right || buffer->height!=area.bottom) {
+            release_buffer(buffer); buffer->dc=CreateCompatibleDC(dc);
+            buffer->bitmap=CreateCompatibleBitmap(dc,area.right,area.bottom);
+            if(buffer->dc && buffer->bitmap) {
+                buffer->original=SelectObject(buffer->dc,buffer->bitmap);
+                buffer->width=area.right; buffer->height=area.bottom;
+            } else {
+                if(buffer->bitmap) DeleteObject(buffer->bitmap);
+                if(buffer->dc) DeleteDC(buffer->dc);
+                memset(buffer,0,sizeof *buffer);
+            }
+        }
+        if(buffer->dc) {
+            draw_window(window,kind,buffer->dc);
+            BitBlt(dc,ps.rcPaint.left,ps.rcPaint.top,ps.rcPaint.right-ps.rcPaint.left,
+                ps.rcPaint.bottom-ps.rcPaint.top,buffer->dc,ps.rcPaint.left,ps.rcPaint.top,SRCCOPY);
+        } else draw_window(window,kind,dc);
+    }
+    EndPaint(window,&ps);
 }
 static bool save_preview(HWND window,unsigned kind,const char *suffix)
 {
@@ -422,6 +570,20 @@ static void finish_smoke(void)
     success=save_preview(app.windows[VIDEO],VIDEO,"vera") && success;
     success=save_preview(app.windows[SERIAL],SERIAL,"serial") && success;
     success=save_preview(app.windows[PANEL],PANEL,"panel") && success;
+    {
+        /* Explicit visual fixture, separate from the real guest screenshots. */
+        emu_gpio backup=app.machine->gpio;
+        static const unsigned rows[]={0,0x40,0x14,0x54};
+        static const char *labels[]={"HD44780 20x4 display","Hello, JRE8BOS!","0123456789 abcdefghij","Custom glyph: "};
+        memset(app.machine->gpio.lcd_ddram,' ',128);
+        for(i=0;i<4;++i) memcpy(app.machine->gpio.lcd_ddram+rows[i],labels[i],strlen(labels[i]));
+        { static const uint8_t heart[8]={0,10,31,31,14,4,0,0};
+          memcpy(app.machine->gpio.lcd_cgram,heart,8); app.machine->gpio.lcd_ddram[0x54+14]=0; }
+        app.machine->gpio.lcd_display=6; app.machine->gpio.lcd_address=0x54+16;
+        app.machine->gpio.lcd_cgram_mode=false;
+        success=save_preview(app.windows[PANEL],PANEL,"lcd-fixture") && success;
+        app.machine->gpio=backup;
+    }
     file=fopen(app.report,"wx");
     if(file) {
         fprintf(file,"%s: three windows painted; SD boot, UART DIR and adapter keyboard DIR; nonuniform VERA frame\n",success?"PASS":"FAIL");
@@ -442,10 +604,42 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
     }
     switch(message) {
     case WM_ERASEBKGND:return 1;
-    case WM_PAINT: {
-        PAINTSTRUCT ps; HDC dc=BeginPaint(window,&ps);
-        draw_window(window,kind,dc); EndPaint(window,&ps); return 0;
-    }
+    case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:
+        if(kind==PANEL) {
+            SetBkColor((HDC)wparam,GetSysColor(COLOR_BTNFACE));
+            SetTextColor((HDC)wparam,GetSysColor(COLOR_BTNTEXT));
+            SetBkMode((HDC)wparam,TRANSPARENT);
+            return (LRESULT)(INT_PTR)GetSysColorBrush(COLOR_BTNFACE);
+        }
+        break;
+    case WM_PAINT:paint_buffered(window,kind);return 0;
+    case WM_SIZE:
+        if(kind==PANEL && app.info_toggle) update_info_scrollbar();
+        InvalidateRect(window,NULL,FALSE);return 0;
+    case WM_EXITSIZEMOVE:
+        if(kind==VIDEO) arrange_windows(false);
+        return 0;
+    case WM_VSCROLL:
+        if(kind==PANEL && app.settings.cpu[app.active].show_info) {
+            SCROLLINFO scroll; memset(&scroll,0,sizeof scroll); scroll.cbSize=sizeof scroll; scroll.fMask=SIF_ALL;
+            GetScrollInfo(window,SB_VERT,&scroll);
+            switch(LOWORD(wparam)) {
+            case SB_LINEUP:scroll_information(-20,false);break;
+            case SB_LINEDOWN:scroll_information(20,false);break;
+            case SB_PAGEUP:scroll_information(-(int)scroll.nPage,false);break;
+            case SB_PAGEDOWN:scroll_information((int)scroll.nPage,false);break;
+            case SB_THUMBTRACK:case SB_THUMBPOSITION:scroll_information(scroll.nTrackPos,true);break;
+            case SB_TOP:scroll_information(0,true);break;
+            case SB_BOTTOM:scroll_information(PANEL_LIVE_HEIGHT,true);break;
+            }
+            return 0;
+        }
+        break;
+    case WM_MOUSEWHEEL:
+        if(kind==PANEL && app.settings.cpu[app.active].show_info) {
+            scroll_information(-GET_WHEEL_DELTA_WPARAM(wparam)/WHEEL_DELTA*60,false); return 0;
+        }
+        break;
     case WM_TIMER:
         EnterCriticalSection(&app.lock);
         poll_gamepads();
@@ -475,10 +669,14 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         }
         if(app.smoke && (app.fault!=EMU_OK || app.runner->cycles>=
             (app.machine->board->id==EMU_6502?UINT64_C(80000000):UINT64_C(160000000)))) finish_smoke();
-        if(app.dirty) { InvalidateRect(app.windows[SERIAL],NULL,FALSE); app.dirty=false; }
+        if(app.dirty) {
+            if(IsWindowVisible(app.windows[SERIAL]) && !IsIconic(app.windows[SERIAL])) InvalidateRect(app.windows[SERIAL],NULL,FALSE);
+            app.dirty=false;
+        }
+        refresh_panel();
+        if(!app.paused && app.fault==EMU_OK && IsWindowVisible(app.windows[VIDEO]) && !IsIconic(app.windows[VIDEO]))
+            InvalidateRect(app.windows[VIDEO],NULL,FALSE);
         LeaveCriticalSection(&app.lock);
-        InvalidateRect(app.windows[VIDEO],NULL,FALSE);
-        InvalidateRect(app.windows[PANEL],NULL,FALSE);
         return 0;
     case WM_COMMAND:
         if(LOWORD(wparam)==CMD_CPU && HIWORD(wparam)==CBN_SELCHANGE) {
@@ -509,7 +707,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         }
         EnterCriticalSection(&app.lock);
         if(LOWORD(wparam)==CMD_PAUSE) { app.paused=!app.paused; win_audio_clear(&app.audio); SetWindowTextA(app.pause_button,app.paused?"Resume":"Pause"); }
-        if(LOWORD(wparam)==CMD_TURBO) { app.turbo=!app.turbo; app.settings.cpu[app.active].turbo=app.turbo; win_audio_clear(&app.audio); SetWindowTextA(app.turbo_button,app.turbo?"Speed: turbo":"Speed: 1x"); save_settings(); }
+        if(LOWORD(wparam)==CMD_TURBO) { app.turbo=!app.turbo; app.settings.cpu[app.active].turbo=app.turbo; win_audio_clear(&app.audio); SetWindowTextA(app.turbo_button,app.turbo?"Turbo (muted)":"Real time"); save_settings(); }
         if(LOWORD(wparam)==CMD_MUTE) { app.audio.muted=!app.audio.muted; app.settings.cpu[app.active].muted=app.audio.muted; win_audio_clear(&app.audio); save_settings(); }
         if(LOWORD(wparam)==CMD_RESET) reset_machine();
         if(LOWORD(wparam)==CMD_PAD && HIWORD(wparam)==CBN_SELCHANGE) {
@@ -520,6 +718,12 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         if(LOWORD(wparam)==CMD_SERIAL) {
             app.settings.cpu[app.active].serial=!app.settings.cpu[app.active].serial;
             sync_controls(); save_settings();
+        }
+        if(LOWORD(wparam)==CMD_INFO) {
+            desktop_profile *p=&app.settings.cpu[app.active]; p->show_info=!p->show_info;
+            SetWindowTextA(app.info_toggle,p->show_info?"- Hide information":"+ Show information");
+            app.panel_sample_valid=false; app.info_scroll=0; arrange_windows(false);
+            InvalidateRect(app.windows[PANEL],NULL,FALSE); save_settings();
         }
         if(LOWORD(wparam)==CMD_SPEED && HIWORD(wparam)==CBN_SELCHANGE) {
             unsigned index=(unsigned)SendMessageA(app.speed_select,CB_GETCURSEL,0,0);
@@ -677,7 +881,7 @@ int main(int argc,char **argv)
         if(i==PANEL) { x+=1430; w=510; h=650; }
         if(x+w>work.right) x=work.right-w;
         if(y+h>work.bottom) y=work.bottom-h;
-        app.windows[i]=CreateWindowExA(0,wc.lpszClassName,titles[i],WS_OVERLAPPEDWINDOW,
+        app.windows[i]=CreateWindowExA(0,wc.lpszClassName,titles[i],WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN|(i==PANEL?WS_VSCROLL:0),
             x,y,w,h,NULL,NULL,instance,(void *)(INT_PTR)i);
         if(!app.windows[i]) { snprintf(error,sizeof error,"Window creation failed."); goto failure; }
     }
@@ -685,16 +889,16 @@ int main(int argc,char **argv)
         app.windows[PANEL],(HMENU)(INT_PTR)CMD_PAUSE,instance,NULL);
     CreateWindowA("BUTTON","Reset",WS_VISIBLE|WS_CHILD|WS_TABSTOP,104,14,80,30,
         app.windows[PANEL],(HMENU)(INT_PTR)CMD_RESET,instance,NULL);
-    app.turbo_button=CreateWindowA("BUTTON",app.turbo?"Speed: turbo":"Speed: 1x",WS_VISIBLE|WS_CHILD|WS_TABSTOP,192,14,112,30,
+    app.turbo_button=CreateWindowA("BUTTON",app.turbo?"Turbo (muted)":"Real time",WS_VISIBLE|WS_CHILD|WS_TABSTOP,192,14,125,30,
         app.windows[PANEL],(HMENU)(INT_PTR)CMD_TURBO,instance,NULL);
-    app.pad_select=CreateWindowA("COMBOBOX","",WS_VISIBLE|WS_CHILD|CBS_DROPDOWNLIST,314,16,163,180,
+    app.pad_select=CreateWindowA("COMBOBOX","",WS_VISIBLE|WS_CHILD|CBS_DROPDOWNLIST,328,16,149,180,
         app.windows[PANEL],(HMENU)(INT_PTR)CMD_PAD,instance,NULL);
     { const char *choices[]={"Keyboard: PS/2","Keyboard: SNES 1","Keyboard: SNES 2","Keyboard: SNES 3","Keyboard: SNES 4"};
       for(i=0;i<5;++i) SendMessageA(app.pad_select,CB_ADDSTRING,0,(LPARAM)choices[i]); }
     SendMessageA(app.pad_select,CB_SETCURSEL,0,0);
-    app.mute_toggle=CreateWindowA("BUTTON","Mute",WS_VISIBLE|WS_CHILD|BS_AUTOCHECKBOX,410,512,65,24,
+    app.mute_toggle=CreateWindowA("BUTTON","Mute",WS_VISIBLE|WS_CHILD|BS_AUTOCHECKBOX,200,96,75,26,
         app.windows[PANEL],(HMENU)(INT_PTR)CMD_MUTE,instance,NULL);
-    CreateWindowA("STATIC","CPU",WS_VISIBLE|WS_CHILD,16,60,35,20,app.windows[PANEL],NULL,instance,NULL);
+    CreateWindowA("STATIC","CPU",WS_VISIBLE|WS_CHILD,16,61,30,20,app.windows[PANEL],NULL,instance,NULL);
     app.cpu_select=CreateWindowA("COMBOBOX","",WS_VISIBLE|WS_CHILD|CBS_DROPDOWNLIST,54,56,110,140,
         app.windows[PANEL],(HMENU)(INT_PTR)CMD_CPU,instance,NULL);
     SendMessageA(app.cpu_select,CB_ADDSTRING,0,(LPARAM)"W65C02S"); SendMessageA(app.cpu_select,CB_ADDSTRING,0,(LPARAM)"Z80");
@@ -707,6 +911,12 @@ int main(int argc,char **argv)
         app.windows[PANEL],(HMENU)(INT_PTR)CMD_SERIAL,instance,NULL);
     CreateWindowA("BUTTON","Settings",WS_VISIBLE|WS_CHILD|WS_TABSTOP,380,54,97,28,
         app.windows[PANEL],(HMENU)(INT_PTR)CMD_SETTINGS,instance,NULL);
+    app.info_toggle=CreateWindowA("BUTTON","- Hide information",WS_VISIBLE|WS_CHILD|WS_TABSTOP,16,94,168,28,
+        app.windows[PANEL],(HMENU)(INT_PTR)CMD_INFO,instance,NULL);
+    CreateWindowA("STATIC","MHz = CPU clock",WS_VISIBLE|WS_CHILD,286,100,191,20,app.windows[PANEL],NULL,instance,NULL);
+    CreateWindowA("STATIC","Real time: selected MHz. Turbo: as fast as the PC allows.",WS_VISIBLE|WS_CHILD,
+        16,130,461,20,app.windows[PANEL],NULL,instance,NULL);
+    EnumChildWindows(app.windows[PANEL],control_font,(LPARAM)GetStockObject(DEFAULT_GUI_FONT));
     sync_controls();
     if(app.smoke) {
         unsigned original=app.active,other=1-app.active;
@@ -715,23 +925,46 @@ int main(int argc,char **argv)
         if(app.hz!=20000000 || app.runner->cycles!=0) { snprintf(error,sizeof error,"Speed control failed."); goto failure; }
         SendMessageA(app.windows[PANEL],WM_COMMAND,CMD_SERIAL,0);
         if(app.settings.cpu[original].serial || IsWindowVisible(app.windows[SERIAL])) { snprintf(error,sizeof error,"Serial hide failed."); goto failure; }
+        { RECT client,video,panel,decoration={0,0,0,0}; MONITORINFO monitor;
+          memset(&monitor,0,sizeof monitor); monitor.cbSize=sizeof monitor;
+          GetMonitorInfoA(MonitorFromWindow(app.windows[VIDEO],MONITOR_DEFAULTTONEAREST),&monitor);
+          GetClientRect(app.windows[VIDEO],&client); GetWindowRect(app.windows[VIDEO],&video); GetWindowRect(app.windows[PANEL],&panel);
+          AdjustWindowRectEx(&decoration,WS_OVERLAPPEDWINDOW,FALSE,0);
+          if(panel.left!=video.right+12 || panel.top!=video.top || client.right>1280 || client.bottom>960) {
+              snprintf(error,sizeof error,"VERA/panel layout is not side-by-side at up to 2x scale."); goto failure;
+          }
+          if(monitor.rcWork.right-monitor.rcWork.left>=1280+decoration.right-decoration.left+12+PANEL_WIDTH+24 &&
+             monitor.rcWork.bottom-monitor.rcWork.top>=960+decoration.bottom-decoration.top+24 &&
+             (client.right!=1280 || client.bottom!=960)) {
+              snprintf(error,sizeof error,"VERA did not use 2x framebuffer size with sufficient space."); goto failure;
+          } }
         SendMessageA(app.windows[PANEL],WM_COMMAND,CMD_SERIAL,0);
         SendMessageA(app.windows[SERIAL],WM_CLOSE,0,0);
         if(app.quit || app.settings.cpu[original].serial) { snprintf(error,sizeof error,"Closing serial must hide it."); goto failure; }
         SendMessageA(app.windows[PANEL],WM_COMMAND,CMD_SERIAL,0);
+        { RECT video,panel,serial_rect,client;
+          GetWindowRect(app.windows[VIDEO],&video); GetWindowRect(app.windows[PANEL],&panel); GetWindowRect(app.windows[SERIAL],&serial_rect);
+          if(serial_rect.left!=video.left || serial_rect.top<video.bottom || serial_rect.top<panel.bottom ||
+             serial_rect.bottom-serial_rect.top!=300) {
+              snprintf(error,sizeof error,"Serial is not half height and below both windows."); goto failure;
+          }
+          SendMessageA(app.windows[PANEL],WM_COMMAND,CMD_INFO,0); GetClientRect(app.windows[PANEL],&client);
+          if(app.settings.cpu[original].show_info || client.bottom!=PANEL_COMPACT_HEIGHT) {
+              snprintf(error,sizeof error,"Information section did not collapse."); goto failure;
+          } }
         if(app.test_switch) {
             char saved_rom[DESKTOP_PATH_CAPACITY];
             app.machine->ram[0x2000]=0xa5;
             SendMessageA(app.cpu_select,CB_SETCURSEL,other,0);
             SendMessageA(app.windows[PANEL],WM_COMMAND,MAKEWPARAM(CMD_CPU,CBN_SELCHANGE),0);
-            if(app.active!=other || app.hz!=10000000 || app.machine->ram[0x2000] || app.runner->cycles) {
+            if(app.active!=other || app.hz!=10000000 || app.machine->ram[0x2000] || app.runner->cycles || !app.settings.cpu[other].show_info) {
                 snprintf(error,sizeof error,"CPU switch did not start a fresh 10 MHz session."); goto failure;
             }
             SendMessageA(app.speed_select,CB_SETCURSEL,3,0);
             SendMessageA(app.windows[PANEL],WM_COMMAND,MAKEWPARAM(CMD_SPEED,CBN_SELCHANGE),0);
             SendMessageA(app.cpu_select,CB_SETCURSEL,original,0);
             SendMessageA(app.windows[PANEL],WM_COMMAND,MAKEWPARAM(CMD_CPU,CBN_SELCHANGE),0);
-            if(app.active!=original || app.hz!=20000000 || !app.settings.cpu[original].serial || app.settings.cpu[other].mhz!=8) {
+            if(app.active!=original || app.hz!=20000000 || !app.settings.cpu[original].serial || app.settings.cpu[other].mhz!=8 || app.settings.cpu[original].show_info) {
                 snprintf(error,sizeof error,"Per-CPU clock/serial settings were not restored."); goto failure;
             }
             snprintf(saved_rom,sizeof saved_rom,"%s",app.settings.cpu[other].rom);
@@ -741,6 +974,7 @@ int main(int argc,char **argv)
             snprintf(app.settings.cpu[other].rom,sizeof app.settings.cpu[other].rom,"%s",saved_rom);
             if(app.active!=original || app.hz!=20000000) { snprintf(error,sizeof error,"Failed switch replaced the running session."); goto failure; }
         }
+        SendMessageA(app.windows[PANEL],WM_COMMAND,CMD_INFO,0);
         SendMessageA(app.speed_select,CB_SETCURSEL,4,0);
         SendMessageA(app.windows[PANEL],WM_COMMAND,MAKEWPARAM(CMD_SPEED,CBN_SELCHANGE),0);
         SendMessageA(app.windows[PANEL],WM_COMMAND,CMD_PAUSE,0);
@@ -763,6 +997,27 @@ int main(int argc,char **argv)
         if(i!=SERIAL || app.settings.cpu[app.active].serial) ShowWindow(app.windows[i],app.smoke?SW_SHOWNOACTIVATE:SW_SHOW);
         UpdateWindow(app.windows[i]);
     }
+    if(app.smoke) {
+        unsigned paints;
+        app.paused=true; app.panel_deadline=0;
+        SendMessageA(app.windows[PANEL],WM_TIMER,1,0); UpdateWindow(app.windows[PANEL]);
+        paints=app.paints[PANEL];
+        for(i=0;i<8;++i) {
+            app.panel_deadline=0; SendMessageA(app.windows[PANEL],WM_TIMER,1,0); UpdateWindow(app.windows[PANEL]);
+        }
+        if(app.paints[PANEL]!=paints || !(GetWindowLongPtrA(app.windows[PANEL],GWL_STYLE)&WS_CLIPCHILDREN)) {
+            snprintf(error,sizeof error,"Unchanged paused panel was repainted or controls are not clipped."); goto failure;
+        }
+        /* Running updates must invalidate only the live panel area. */
+        { RECT dirty;
+          ++app.machine->vera.card.reads; app.panel_deadline=0;
+          SendMessageA(app.windows[PANEL],WM_TIMER,1,0);
+          if(!GetUpdateRect(app.windows[PANEL],&dirty,FALSE) || dirty.top<PANEL_LIVE_TOP) {
+              snprintf(error,sizeof error,"Panel refresh touched the settings controls."); goto failure;
+          }
+          --app.machine->vera.card.reads; UpdateWindow(app.windows[PANEL]); }
+        app.paused=false; app.panel_sample_valid=false;
+    }
     if(!app.smoke) { SetFocus(app.windows[VIDEO]); save_settings(); }
     if(!SetTimer(app.windows[PANEL],1,33,NULL)) { snprintf(error,sizeof error,"Desktop timer creation failed."); goto failure; }
     have_period=timeBeginPeriod(1)==TIMERR_NOERROR;
@@ -781,6 +1036,7 @@ cleanup:
         WaitForSingleObject(app.worker,INFINITE); CloseHandle(app.worker);
     }
     for(i=0;i<WINDOW_COUNT;++i) if(app.windows[i]) DestroyWindow(app.windows[i]);
+    for(i=0;i<WINDOW_COUNT;++i) release_buffer(&app.buffers[i]);
     if(app.font) DeleteObject(app.font);
     win_audio_close(&app.audio);
     if(app.xinput) FreeLibrary(app.xinput);

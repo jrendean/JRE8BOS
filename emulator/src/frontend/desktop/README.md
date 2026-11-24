@@ -28,6 +28,34 @@ poll four gamepads, drain host audio and repaint. A full worker yield prevents
 turbo mode from starving UI input. Real-time pacing caps catch-up debt; slow
 hosts slow virtual time. The timer resolution request is balanced on exit.
 
+WM_PAINT draws into a retained bitmap and blits a completed image. Top-level
+windows and the file-settings dialog clip child controls. Live panel data is
+sampled at most every 200ms; only changed live content below the controls is
+invalidated. Unchanged paused panels and hidden/minimized views are skipped.
+The modal settings dialog has no periodic invalidation. Smoke fixtures check
+that paused panels remain unpainted and changed counters do not invalidate the
+settings controls. Resize recreates the buffer; cleanup releases its GDI objects.
+
+The default group layout requests 1280x960 VERA client pixels (2x), puts the
+520px panel to the right, and optional 300px-tall serial below both. It fits to
+the nearest monitor work area. VERA move/resize completion aligns the group;
+serial visibility and CPU changes recompute its initial fit. Serial paints a
+cursor-following subset of the logical 80x30 terminal rather than clipping off
+the prompt. The panel's native controls use COLOR_BTNFACE and the default GUI
+font. Live information shares that background and is independently collapsible (ShowInformation per CPU)
+and scrolls when needed. Collapsed/hidden live information is not sampled for
+timer paints. Real time/Turbo controls host pacing, independently of guest MHz.
+
+The HD44780 view follows the guest driver's 20x4 row layout. A recessed bezel,
+green backlight, faint inactive dots and dark active 5x8 dots replace host-font
+characters. The side-effect-free LCD helper supplies printable ASCII, CGRAM
+aliases, display-off, underline cursor and nominal 270 kHz virtual-time blink.
+Extended CGROM characters use a missing-glyph marker until the installed ROM
+variant is identified (0xFF is a filled cell). Exact oscillator phase is not
+modeled. The helper never advances time or changes busy/address state.
+Cursor and blink presentation follow the Hitachi
+[HD44780U datasheet, Display On/Off Control](https://cdn-shop.adafruit.com/datasheets/HD44780.pdf).
+
 VERA rendering is a side-effect-free register/VRAM snapshot; minimizing or
 occluding windows does not stop emulation, audio generation or SPI. Host sound
 uses six 20ms stereo buffers and a bounded queue. Mute/turbo discard playback

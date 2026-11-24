@@ -85,12 +85,24 @@ Studio C++ workload update; WSL is an optional portability-test environment.
    mouse and four XInput/one selectable keyboard SNES port use adapter packets.
    Both boards pass desktop boot plus DIR through serial and adapter keyboard.
    Renderer/input/audio fixtures pass. Interactive gamepad/speaker checks,
-   raster IRQ/collisions/fetch timing, noise phase, full LCD/RTC, actual AVR/PS2
+   physical raster/fetch timing, noise phase, full LCD/RTC, actual AVR/PS2
    execution and installed VERA compatibility remain open.
    Settings checkpoint: both profiles default to the user-confirmed 10 MHz,
    offer 1/2/4/8/10/12/16/20 MHz, persist all machine/window/input/file preferences
    separately, and restart on CPU selection. Serial is optional/hidden by default.
    ROM/SD/stage pickers and explicit new-image building preserve real SD boot.
+   VERA follow-up: rev4 VGA line/blank/status timing, collision masks, AFLOW and
+   reserved CTRL-bit behavior now work headlessly. Both 10 MHz boards run VERA
+   diagnostics and GAME /verify, including PSG frame waits/routing, graphics,
+   adapter movement and text restoration. Physical IRQ wires remain disconnected.
+   UI paints are buffered; live panel updates are throttled and skip unchanged
+   paused state without invalidating settings controls.
+   LCD presentation checkpoint: a side-effect-free 5x8 dot renderer now follows
+   the guest's 20x4 offsets, with CGRAM aliases, display-off, underline cursor
+   and virtual-time blink. The information area uses the native panel background.
+   Printable ASCII is representative; installed CGROM/geometry still need
+   confirmation. Next device work is LCD shift/read-data semantics and RTC
+   alarm, oscillator and battery/power behavior, with unchanged guest diagnostics.
 9. **Debugging, replay and accuracy closure.** Add side-effect-free debugger,
    versioned complete snapshots, input replay and state/frame/audio hashes.
    Compare CPU/device traces against independent vectors now and physical

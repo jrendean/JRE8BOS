@@ -1,3 +1,5 @@
+/* Sprite priority/collision rules follow VERA rev4 RTL (c) 2022 Frank van den
+ * Hoef, MIT. See third_party/vera-reference for the pinned source and notice. */
 #include "jre8emu/video.h"
 #include <string.h>
 
@@ -36,9 +38,10 @@ static unsigned layer(const emu_vera *v,unsigned index,unsigned x,unsigned y)
     color=packed(v,base+tile*w*h*bpp/8,ty*w+tx,bpp);
     return palette_offset(color,attr>>4);
 }
-static void sprites(const emu_vera *v,unsigned y,uint16_t *line)
+uint8_t emu_vera_sprite_line(const emu_vera *v,unsigned y,uint16_t *line)
 {
     unsigned i,x;
+    uint8_t collisions=0;
     memset(line,0,EMU_VIDEO_WIDTH*sizeof *line);
     for(i=0;i<128;++i) {
         unsigned at=0x1fc00+i*8,a=byte(v,at+6),size=byte(v,at+7),depth=(a>>2)&3;
@@ -51,11 +54,17 @@ static void sprites(const emu_vera *v,unsigned y,uint16_t *line)
         if(a&2) dy=h-1-dy;
         for(x=0;x<w;++x) {
             unsigned dx=(sx+x)&1023,color;
-            if(dx>=EMU_VIDEO_WIDTH || line[dx]) continue;
+            if(dx>=EMU_VIDEO_WIDTH) continue;
             color=packed(v,base,dy*w+((a&1)?w-1-x:x),bpp);
-            if(color) line[dx]=(uint16_t)((depth<<8)|palette_offset(color,size&15));
+            if(!color) continue;
+            collisions|=(uint8_t)((line[dx]>>12)&(a>>4));
+            /* Rev4 RTL prefers higher Z, then lower sprite index for equal Z.
+             * Only winning pixels write the accumulated collision mask. */
+            if(!line[dx] || depth>((line[dx]>>8)&3u))
+                line[dx]=(uint16_t)(((line[dx]&0xf000)|((a&0xf0)<<8))|(depth<<8)|palette_offset(color,size&15));
         }
     }
+    return collisions;
 }
 void emu_vera_render(const emu_vera *v,uint32_t *pixels)
 {
@@ -69,18 +78,18 @@ void emu_vera_render(const emu_vera *v,uint32_t *pixels)
     }
     for(y=0;y<EMU_VIDEO_HEIGHT;++y) {
         unsigned py=y>=top?(y-top)*v->composer[0][2]/128:0;
-        if(video&64) sprites(v,py,sprite_line);
+        if(video&64) (void)emu_vera_sprite_line(v,py,sprite_line);
         for(x=0;x<EMU_VIDEO_WIDTH;++x) {
             unsigned color=v->composer[0][3],p,px;
             if(!(video&3)) { pixels[y*EMU_VIDEO_WIDTH+x]=0; continue; }
             if(x>=left && x<right && y>=top && y<bottom) {
                 px=(x-left)*v->composer[0][1]/128; color=0;
                 p=(video&64) && px<EMU_VIDEO_WIDTH?sprite_line[px]:0;
-                if((p>>8)==1) color=p&255;
+                if(((p>>8)&3)==1) color=p&255;
                 if(video&16) { i=layer(v,0,px,py); if(i) color=i; }
-                if((p>>8)==2) color=p&255;
+                if(((p>>8)&3)==2) color=p&255;
                 if(video&32) { i=layer(v,1,px,py); if(i) color=i; }
-                if((p>>8)==3) color=p&255;
+                if(((p>>8)&3)==3) color=p&255;
             }
             pixels[y*EMU_VIDEO_WIDTH+x]=palette[color];
         }

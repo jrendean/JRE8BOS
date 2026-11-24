@@ -23,15 +23,18 @@ int main(int argc,char **argv)
     desktop_settings_load(&a,root,file);
     CHECK(a.selected==0 && a.cpu[0].mhz==10 && a.cpu[1].mhz==10);
     CHECK(!a.cpu[0].serial && !a.cpu[1].serial);
+    CHECK(a.cpu[0].show_info && a.cpu[1].show_info);
     for(i=0;i<DESKTOP_SPEED_COUNT;++i) CHECK(desktop_speed_valid(desktop_speeds[i]));
     CHECK(!desktop_speed_valid(0) && !desktop_speed_valid(3) && !desktop_speed_valid(11));
     a.selected=1; a.cpu[0].mhz=8; a.cpu[1].mhz=20; a.cpu[0].serial=true;
     a.cpu[0].turbo=true; a.cpu[1].muted=true; a.cpu[1].keyboard_port=4;
+    a.cpu[1].show_info=false;
     snprintf(a.cpu[0].rom,sizeof a.cpu[0].rom,"%s\\custom rom.bin",root);
     snprintf(a.cpu[1].stage0,sizeof a.cpu[1].stage0,"%s\\selected stage zero.bin",root);
     CHECK(desktop_settings_save(&a)); desktop_settings_load(&b,root,file);
     CHECK(b.selected==1 && b.cpu[0].mhz==8 && b.cpu[1].mhz==20);
     CHECK(b.cpu[0].serial && !b.cpu[1].serial && b.cpu[0].turbo && b.cpu[1].muted && b.cpu[1].keyboard_port==4);
+    CHECK(b.cpu[0].show_info && !b.cpu[1].show_info);
     CHECK(!strcmp(b.cpu[0].rom,a.cpu[0].rom) && !strcmp(b.cpu[1].stage0,a.cpu[1].stage0));
     CHECK(strcmp(b.cpu[0].stage0,b.cpu[1].stage0));
     b.cpu[0].mhz=12; CHECK(desktop_settings_save(&b)); desktop_settings_load(&a,root,file);

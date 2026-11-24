@@ -1,4 +1,7 @@
+/* Rev4 register/raster rules derived from VERA RTL (c) 2022 Frank van den Hoef,
+ * MIT; reference revision and notice in third_party/vera-reference. */
 #include "jre8emu/vera.h"
+#include "jre8emu/video.h"
 #include <string.h>
 
 void emu_vera_reset(emu_vera *v)
@@ -16,6 +19,10 @@ void emu_vera_reset(emu_vera *v)
     memset(v->vram,0,sizeof v->vram);
     v->ctrl=0; v->spi_ctrl=0; v->spi_received=0xff; v->spi_sending=0xff;
     v->spi_busy=false; v->spi_deadline=0;
+    v->raster_next=v->now+32000; v->line_irq_at=0; v->frames=0;
+    v->raster_line=v->composer_line=v->composer_previous=v->render_y=0;
+    v->collision_frame=v->collisions=0; v->render_started=false;
+    v->sprite_attrs_dirty=true; v->collision_armed=false;
     emu_sd_select(&v->card,false);
 }
 
@@ -24,11 +31,71 @@ void emu_vera_init(emu_vera *v)
     memset(v,0,sizeof *v); emu_sd_init(&v->card); emu_vera_reset(v);
 }
 
+static void render_collisions(emu_vera *v)
+{
+    unsigned i,seen=0;
+    if(v->sprite_attrs_dirty) {
+        v->collision_armed=false;
+        for(i=0;i<128;++i) {
+            unsigned a=v->vram[0x1fc06+i*8],mask=a>>4;
+            if(!(a&12)) continue;
+            if(mask&seen) v->collision_armed=true;
+            seen|=mask;
+        }
+        v->sprite_attrs_dirty=false;
+    }
+    if(v->collision_armed) {
+        uint16_t line[EMU_VIDEO_WIDTH];
+        v->collision_frame|=emu_vera_sprite_line(v,v->render_y>>7,line);
+    }
+}
+static emu_result raster_edge(emu_vera *v)
+{
+    unsigned previous=v->composer_line;
+    unsigned irqline=v->regs[8]|((v->regs[6]&128u)<<1);
+    unsigned start=v->composer[1][2]*2,stop=v->composer[1][3]*2;
+    /* 25 MHz, 800 clocks/line, 525 lines/field. composer starts the next
+     * render frame one scanline early (physical end of line 523). Follow its
+     * independent counter and 40ns registered LINE -> ISR delay from rev4 RTL. */
+    v->composer_previous=(uint16_t)previous;
+    v->composer_line=(uint16_t)(v->raster_line==523?0:previous+1);
+    if(previous==irqline) {
+        if(UINT64_MAX-v->raster_next<40) return EMU_OVERFLOW;
+        v->line_irq_at=v->raster_next+40;
+    }
+    if(!v->render_started && v->composer_line>=start) {
+        v->render_started=true; v->render_y=0; render_collisions(v);
+    } else if((v->render_y>>7)<480 && previous>=start && previous<stop) {
+        v->render_y=(uint16_t)(v->render_y+v->composer[0][2]); render_collisions(v);
+    }
+    if(v->raster_line==479) {
+        ++v->frames; v->regs[7]|=1;
+        v->collisions=v->collision_frame; v->collision_frame=0;
+        if(v->collisions) v->regs[7]|=4;
+    }
+    if(v->raster_line==523) v->render_started=false;
+    v->raster_line=(uint16_t)((v->raster_line+1)%525);
+    if(UINT64_MAX-v->raster_next<32000) return EMU_OVERFLOW;
+    v->raster_next+=32000;
+    return EMU_OK;
+}
+bool emu_vera_irq(const emu_vera *v)
+{
+    unsigned status=(v->regs[7]&7u)|(v->audio.count<1024?8u:0u);
+    return (status&v->regs[6]&15u)!=0;
+}
 emu_result emu_vera_advance(emu_vera *v,emu_tick until)
 {
     if(until<v->now) return EMU_BAD_TIME;
     { emu_result result=emu_audio_advance(&v->audio,until,v->vram+0x1f9c0);
       if(result!=EMU_OK) return result; }
+    while(v->raster_next<=until || (v->line_irq_at && v->line_irq_at<=until)) {
+        if(v->line_irq_at && v->line_irq_at<=until && v->line_irq_at<v->raster_next) {
+            v->regs[7]|=2; v->line_irq_at=0;
+        } else {
+            emu_result result=raster_edge(v); if(result!=EMU_OK) return result;
+        }
+    }
     if(v->spi_busy && v->spi_deadline<=until) {
         v->spi_received=emu_sd_transfer(&v->card,v->spi_sending,v->spi_deadline);
         v->spi_busy=false;
@@ -65,8 +132,12 @@ emu_result emu_vera_peek(const emu_vera *v,uint8_t reg,uint8_t *data)
     case 3: case 4:
         *data=v->vram[v->address[reg-3]]; break;
     case 5: *data=v->ctrl; break;
-    case 6: case 7: *data=v->regs[reg]; break;
-    case 8: *data=(uint8_t)((v->now/32000)%525); break;
+    case 6: case 8: {
+        unsigned scan=(v->composer_previous&512)?511:(v->composer_line&511);
+        *data=reg==6?(uint8_t)((v->regs[6]&0x8f)|((scan&256)>>2)):(uint8_t)scan;
+        break;
+    }
+    case 7: *data=(uint8_t)((v->regs[7]&7)|(v->audio.count<1024?8:0)|(v->collisions<<4)); break;
     case 9: case 10: case 11: case 12:
         *data=v->composer[(v->ctrl>>1)&1u][reg-9]; break;
     case 0x1b: *data=emu_audio_status(&v->audio); break;
@@ -100,20 +171,23 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
     case 3: case 4:
         port=reg-3;
         v->vram[v->address[port]]=*data;
+        if(v->address[port]>=0x1fc00) v->sprite_attrs_dirty=true;
         if(v->address[port]>=0x1fa00 && v->address[port]<0x1fc00 && (v->address[port]&1))
             v->vram[v->address[port]]&=15;
         increment(v,port); break;
     case 5:
         if(*data&0x80) emu_vera_reset(v);
-        else if(*data&0x7c) return EMU_UNIMPLEMENTED; /* FX register banks not silently aliased. */
-        else v->ctrl=*data&3;
+        else v->ctrl=*data&3; /* Rev4 has one DCSEL bit; reserved bits are ignored. */
         break;
     case 6:
-        if(*data&15) return EMU_UNIMPLEMENTED; /* Raster/audio IRQ generation still pending. */
-        v->regs[reg]=*data; break;
-    case 7: v->regs[7]&=(uint8_t)~(*data&15); break;
+        v->regs[reg]=*data&0x8f; break;
+    case 7: v->regs[7]&=(uint8_t)~(*data&7); break;
     case 9: case 10: case 11: case 12:
-        v->composer[(v->ctrl>>1)&1u][reg-9]=*data; break;
+        if(reg==9 && !(v->ctrl&2)) {
+            if((*data&3)>1) return EMU_UNIMPLEMENTED; /* Composite/interlace clocks are not VGA. */
+            v->composer[0][0]=*data&0x77;
+        } else v->composer[(v->ctrl>>1)&1u][reg-9]=*data;
+        break;
     case 0x1b: emu_audio_control(&v->audio,*data); break;
     case 0x1c: v->audio.rate=*data; break;
     case 0x1d: emu_audio_write(&v->audio,*data); break;

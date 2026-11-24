@@ -9,6 +9,7 @@ static emu_result cpu_event(void *context, emu_tick tick)
     emu_cpu_inputs inputs = r->inputs;
     if (result != EMU_OK) return result;
     inputs.irq = inputs.irq || (r->machine->uart_irq_connected && emu_uart_irq(&r->machine->uart));
+    inputs.irq = inputs.irq || (r->machine->vera_irq_connected && emu_vera_irq(&r->machine->vera));
     r->last = emu_cpu_tick(r->cpu, tick, inputs);
     ++r->cycles;
     if (r->last.signals & EMU_CPU_INT_ACK) {

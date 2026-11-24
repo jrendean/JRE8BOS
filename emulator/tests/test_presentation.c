@@ -1,4 +1,5 @@
 #include "jre8emu/video.h"
+#include "jre8emu/lcd.h"
 #include "jre8emu/host_input.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,12 +39,13 @@ static void test_video(void)
     /* Eight-bit pixels >=16 do not receive palette offset. */
     v->regs[13]=7; v->vram[0x4000]=0x21;
     emu_vera_render(v,pixels); CHECK(pixels[0]==0xffffff);
-    /* Two overlapping sprites: lower index wins before layer depth composition. */
+    /* Equal-depth overlapping sprites: lower index wins. */
     v->composer[0][0]=0x41;
     v->vram[0x1fc00]=0x80; v->vram[0x1fc06]=12; v->vram[0x1000]=0x20;
     v->vram[0x1fc08]=0x81; v->vram[0x1fc0e]=12; v->vram[0x1020]=0x30;
     emu_vera_render(v,pixels); CHECK(pixels[0]==0x00ff00);
     v->vram[0x1fc06]=13; emu_vera_render(v,pixels); CHECK(pixels[7]==0x00ff00);
+    v->vram[0x1fc0e]=0; /* Disable the second sprite for layer-depth checks. */
     v->composer[0][0]=0x51; v->vram[0x1fc06]=4;
     emu_vera_render(v,pixels); CHECK(pixels[0]==0xffffff); /* layer in front */
     v->vram[0x1fc06]=12; emu_vera_render(v,pixels); CHECK(pixels[0]==0x00ff00);
@@ -103,7 +105,7 @@ static void test_audio(void)
     a.output=record_audio; a.output_context=&log;
     CHECK(emu_audio_status(&a)==64);
     for(i=0;i<4097;++i) emu_audio_write(&a,0x40);
-    CHECK(a.count==4096 && emu_audio_status(&a)==128);
+    CHECK(a.count==4095 && emu_audio_status(&a)==128);
     emu_audio_control(&a,0x8f); CHECK(a.count==0 && emu_audio_status(&a)==0x4f);
     emu_audio_write(&a,0x40); emu_audio_write(&a,0xc0); a.rate=64;
     CHECK(emu_audio_advance(&a,81920,psg)==EMU_OK);
@@ -122,9 +124,35 @@ static void test_audio(void)
     for(i=1;i<=10;++i) CHECK(emu_audio_advance(&b,i*20480,psg)==EMU_OK);
     CHECK(a.lfsr==b.lfsr && a.samples==b.samples && a.phase[0]==b.phase[0] && a.noise[0]==b.noise[0]);
 }
+static void test_lcd(void)
+{
+    emu_gpio g,before; uint8_t dots[8]; unsigned i;
+    emu_gpio_init(&g); g.lcd_display=4; g.lcd_ddram[0]='A';
+    before=g; emu_lcd_cell(&g,0,0,dots);
+    CHECK(dots[0]==14 && dots[1]==17 && dots[4]==31 && dots[7]==0);
+    CHECK(!memcmp(&g,&before,sizeof g));
+    g.lcd_ddram[0x54+19]=9; g.lcd_cgram[8]=17; g.lcd_cgram[15]=4;
+    emu_lcd_cell(&g,19,3,dots); CHECK(dots[0]==17 && dots[7]==4);
+    g.lcd_ddram[0x54+19]=1; emu_lcd_cell(&g,19,3,dots); CHECK(dots[0]==17 && dots[7]==4);
+    g.lcd_display=6; emu_lcd_cell(&g,0,0,dots); CHECK(dots[7]==31);
+    g.lcd_address=0x54+19; emu_lcd_cell(&g,0,0,dots); CHECK(dots[7]==0);
+    emu_lcd_cell(&g,19,3,dots); CHECK(dots[7]==31);
+    g.lcd_cgram_mode=true; emu_lcd_cell(&g,19,3,dots); CHECK(dots[7]==4);
+    g.lcd_cgram_mode=false; g.lcd_display=5; g.now=379259258;
+    emu_lcd_cell(&g,19,3,dots); CHECK(dots[0]==17);
+    g.now=379259259; emu_lcd_cell(&g,19,3,dots);
+    for(i=0;i<8;++i) CHECK(dots[i]==31);
+    g.now=758518518; emu_lcd_cell(&g,19,3,dots); CHECK(dots[0]==17);
+    g.lcd_display=3; emu_lcd_cell(&g,19,3,dots);
+    for(i=0;i<8;++i) CHECK(dots[i]==0);
+    g.lcd_display=4; emu_lcd_cell(&g,20,0,dots);
+    for(i=0;i<8;++i) CHECK(dots[i]==0);
+    emu_lcd_cell(&g,0,4,dots); for(i=0;i<8;++i) CHECK(dots[i]==0);
+    puts("PASS: LCD dot rows, 20x4 addressing, CGRAM aliases, cursor, virtual-time blink and display-off");
+}
 int main(void)
 {
-    test_video(); test_input(); test_audio();
+    test_video(); test_input(); test_audio(); test_lcd();
     puts("PASS: VERA text/tiles/bitmap/palette/scale/crop/sprite priority; adapter keys/mouse/four SNES/focus release/backpressure");
     puts("PASS: PSG phase/routing/volume and PCM rate/FIFO/mono/stereo/signed samples; headless audio progression");
     return 0;

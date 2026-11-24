@@ -5,6 +5,11 @@
 #include "audio.h"
 typedef struct {
     emu_tick now, spi_deadline;
+    emu_tick raster_next, line_irq_at;
+    uint64_t frames;
+    uint16_t raster_line, composer_line, composer_previous, render_y;
+    uint8_t collision_frame, collisions;
+    bool render_started, sprite_attrs_dirty, collision_armed;
     uint32_t address[2];
     uint8_t address_high[2], ctrl, regs[32], composer[2][4];
     uint8_t vram[0x20000];
@@ -19,5 +24,6 @@ void emu_vera_reset(emu_vera *vera);
 emu_result emu_vera_advance(emu_vera *vera, emu_tick until);
 emu_result emu_vera_access(emu_vera *vera, uint8_t reg, emu_direction direction, uint8_t *data);
 emu_result emu_vera_peek(const emu_vera *vera, uint8_t reg, uint8_t *data);
+bool emu_vera_irq(const emu_vera *vera);
 
 #endif

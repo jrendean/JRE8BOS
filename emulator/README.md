@@ -33,6 +33,10 @@ and `-CpuHz` to choose inputs. No additional Visual Studio workload is needed.
 Both CPU profiles default to **10 MHz**. The panel's frequency dropdown offers
 **1, 2, 4, 8, 10, 12, 16 and 20 MHz**; changing it preserves the running guest.
 Turbo controls wall-clock pacing separately from the selected CPU frequency.
+The pacing button is labeled **Real time / Turbo (muted)**. At 10 MHz, Real
+time targets ten million CPU clocks per real second; Turbo keeps the same
+virtual CPU/device clock relationships but runs as fast as the PC permits.
+Slow hosts can fall behind the real-time target. Turbo playback remains muted.
 
 **CPU** selects W65C02S or Z80 and starts a fresh emulated system with that
 CPU's saved settings. RAM/devices restart and the previous session's volatile
@@ -47,8 +51,9 @@ then **Apply and restart**. The builder accepts arbitrary host filenames and
 stores them as `STAGE0.BIN`/`SYSTEM.BIN`; existing images and source files are
 preserved. Selecting another existing SD image uses its existing contents.
 
-Frequency, serial visibility, ROM/SD/stage paths, turbo, mute and keyboard SNES
-port are saved **per CPU** in `emulator/settings.local.ini` (ignored by Git).
+Frequency, serial visibility, ROM/SD/stage paths, turbo, mute, keyboard SNES
+port and information visibility are saved **per CPU** in
+`emulator/settings.local.ini` (ignored by Git).
 The last selected CPU is restored when no `-Machine` override is supplied.
 `-Rom`, `-SdImage`, `-CpuHz` and `-Turbo` override the selected profile and are
 saved for it. `-Settings FILE` uses an alternate settings file. Relative paths
@@ -56,19 +61,35 @@ entered in Settings resolve against the repository root.
 
 Two windows open by default, with an optional third:
 
+The VERA window requests a **2x framebuffer view (1280x960 client pixels)**.
+The panel sits immediately to its right; optional serial spans below the pair
+at half its previous height (300 pixels including its frame). The initial
+layout fits down to the monitor work area when necessary, especially with
+serial visible. Resizing/moving VERA repositions the other two windows beside
+and below it when the drag ends. The picture keeps its 4:3 aspect ratio.
+
 - **VERA:** the guest's VRAM and registers generate the picture. Click this
   window for US PS/2-style keyboard translation and relative mouse input through
   the modeled ATtiny host packets. Focus loss releases held input. This is not
   yet an electrical PS/2 or AVR firmware simulation.
 - **Serial (optional):** type directly into the UART; Ctrl+V pastes ASCII clipboard text.
   The terminal supports a basic 80x30 screen and common ANSI cursor/clear codes.
+  Its shorter view follows the cursor so the latest output and prompt stay visible.
   No local echo is added. Paste/input beyond the 4096-byte host queue is rejected
   with a beep; a fast paste can still overrun the modeled 16-byte hardware FIFO.
-- **System panel:** live UART MCR LEDs, 20x4 provisional LCD view including
-  CGRAM glyphs, CPU/bank/SD state, pause/resume, reset, speed and mute controls.
+- **System panel:** live UART MCR LEDs, HD44780-style 20x4 LCD with a green
+  backlight, bezel and individual 5x8 dots, CGRAM glyphs, underline cursor and
+  virtual-time blinking; CPU/bank/SD state, pause/resume, reset, speed and mute.
+  Geometry follows the guest driver; exact module/CGROM variant is unconfirmed.
   Reset restarts the board models while preserving RAM/RTC and the volatile SD
   overlay; physical reset domains remain provisional. Closing VERA or the panel
   ends the session and discards volatile SD writes.
+
+**Hide information / Show information** collapses just the live information
+area, leaving all controls available. The preference is per CPU. Expanded
+information can scroll when the monitor cannot fit its full height. Native
+labels, checkboxes, buttons and live information share the system control
+background. The LCD keeps its own backlit surface; serial/video retain theirs.
 
 Four XInput controllers map to SNES ports 1-4 while VERA has focus. XInput A/B/X/Y
 map by physical position to SNES B/A/Y/X; shoulders map L/R, Back maps Select,
@@ -80,7 +101,7 @@ right Shift=Select. These keys are consumed by controller mode; choose
 remain open. Mouse wheel/extra buttons and pointer locking are not implemented.
 
 PSG/PCM audio goes to the Windows default playback device. Turbo is muted;
-pause/mute/host underruns never alter guest audio state. Switch to **Speed: 1x**
+pause/mute/host underruns never alter guest audio state. Switch to **Real time**
 to hear sound. The panel reports an unavailable audio device without stopping
 the guest. Host output is 48 kHz stereo with simple resampling; noise phase,
 FPGA pipeline latency, filtering and installed-module parity remain open.
@@ -95,10 +116,46 @@ This boots both boards, sends `DIR` through serial and adapter keyboard paths,
 checks a nonuniform VERA frame and read-only image preservation, and saves
 serial reports plus window BMP previews under `output/emulator/desktop-smoke/`.
 These functional checks do not replace physical controller/speaker testing.
+Live panel updates are buffered and limited to five per second, leave the
+settings controls alone, and skip unchanged paused states. The separate file
+settings dialog is not periodically invalidated. VERA frames and serial output
+also use buffered paints; hidden/minimized views do not generate timer paints.
 They also exercise CPU changes, failed-load rollback, per-CPU clocks/serial,
 live speed changes and window hiding, using isolated test settings. Run
 `emulator/tests/test_sd_image.ps1` for stage-file override/image-preservation
 checks; native `-Test` and CTest include settings persistence/default tests.
+
+## VERA timing and app acceptance
+
+VERA runs a headless 25 MHz VGA timeline (800 clocks x 525 lines), with sticky
+VSYNC/LINE/sprite-collision flags, write-one-to-clear acknowledgement and live
+audio-FIFO-low status. The current physical systems have **no interrupts wired**;
+the default profiles leave UART and VERA CPU IRQ inputs disconnected. Apps poll
+the flags normally. CPU interrupt-delivery fixtures explicitly connect a test
+wire and do not alter the profiles.
+
+The selected rev4 source ignores reserved CTRL bits, so newer-core version
+probes report unavailable rather than inventing a firmware version. Sprite
+priority follows that RTL: higher Z wins, then lower index at equal Z. The
+4 KiB audio FIFO has 4095 usable bytes because its ring reserves one slot.
+Composite/interlaced mode writes stop as unimplemented; FPGA fetch arbitration,
+sprite render-time limits, sub-line effects and installed-module parity remain open.
+
+After building, run unchanged guest VERA diagnostics and the existing game:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File emulator/tests/smoke_vera.ps1
+```
+
+Both boards run at 10 MHz through ROM/STAGE0/SYSTEM and FAT/SPI. The suite tests
+VERA status/version probing, 120-frame PSG pulse/noise tests and left/right
+routing, bitmap bars/checker, tile scrolling, sprites, viewport controls and
+`GAMES\GAME /verify`. It checks game assets in VRAM, adapter keyboard/SNES
+movement and exit, and restoration to text. Commands use paced UART typing;
+the real modeled FIFO is not bypassed. Artifacts under `output/emulator/vera-apps/`
+include serial logs, BMP frames, 48 kHz stereo WAV recordings and guest hashes.
+Base SD images remain read-only. Audible/physical output confirmation remains
+separate from these software checks.
 
 ## Build and check
 

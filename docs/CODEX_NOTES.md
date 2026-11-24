@@ -5,9 +5,21 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## Core Direction
 
+- The LCD controller is HD44780 (user-confirmed). Render character dot matrices
+  and CGRAM on an LCD surface; keep surrounding information on the native panel
+  background. The guest currently uses 20x4 addressing; confirm the physical
+  module's geometry and CGROM variant before claiming an exact visual match.
+
 - Both current CPU boards run at 10 MHz (user-confirmed). Default emulator
   profiles to 10 MHz and keep clock, ROM/SD/stage paths and desktop preferences
   separate per CPU. CPU changes restart the emulated system; serial is optional.
+- Desktop defaults: VERA requests 2x framebuffer size, panel to its right,
+  optional half-height serial below the pair. Fit the layout to the work area.
+  Keep information collapsible per CPU and native control backgrounds consistent.
+- The current physical systems have no interrupts wired (user-confirmed).
+  Keep CPU IRQ inputs disconnected in shipped emulator profiles. Devices still
+  update pollable status flags such as VERA VSYNC; CPU interrupt routing belongs
+  only in explicitly connected test fixtures or a future documented hardware revision.
 
 - Keep 6502 and Z80 behavior aligned at the OS and app level. Platform-specific
   code is fine for startup, linker maps, CPU trampolines, and hardware access,

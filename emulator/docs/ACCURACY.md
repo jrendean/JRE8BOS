@@ -30,7 +30,7 @@ regressions passed. Runtime tests include rational clocks, deterministic event
 ordering, reset/vector reads, CMOS RMW/page-cross/bit-branch sequences, valid BCD,
 IRQ/NMI, WAI/STP, ROM length/error handling and CSV formatting. Full upstream
 opcode suites have not been run locally. There is no hardware trace evidence.
-All ten native Windows CTest cases pass; the portable unit tests pass with GCC under
+All eleven native Windows CTest cases pass; the portable unit tests pass with GCC under
 Ubuntu/WSL. UART/device fixtures cover framing deadlines, FIFO/IRQ/timeout/overrun,
 loopback, VERA ports/SPI, SD CRC and
 volatile overlays, RTC I2C/rollover and adapter transport. Real-guest smoke tests
@@ -48,13 +48,13 @@ No guest source was changed or guest build required.
 | ROM/SD boot | Exact-size loader and unmodified ROM/STAGE0/SYSTEM reach shell | Functional loader path / no hardware verification | FAT is read by guest over SPI, not intercepted. DIR, DATE and BANK VERIFY run from staged image. Runtime artifact-hash manifest remains open. |
 | Virtual time | Rational-period clocks and deadline scheduler; CSV CPU bus traces | CPU cycles with nanosecond resolution / no hardware verification | Explicit frequency, deterministic deadline/priority/registration ordering; checked overflow/stale times. No device clock domains, physical half phases or measured clock ratios yet. |
 | 16550 UART | DLAB, FIFOs, IIR/IER/LSR/MSR/SCR, modem loopback, host RX/TX | Rational frame deadlines / no physical validation | Configurable 1.8432 MHz default is unconfirmed. FIFO threshold/timeout, THRE/TEMT, overrun, modem deltas and inspection tested. No physical serial-bit sampling/parity detection, BREAK waveform, DMA or variant-specific THRE delay. BREAK requests stop explicitly. Default board IRQ disconnected. |
-| 8255/LCD/LEDs | Mode 0/directions/BSR, two PPIs, initial LCD DDRAM/CGRAM/nibbles and UART MCR LEDs; live panel | Initial LCD busy deadlines / no physical validation | PPI modes 1/2 reject explicitly. LCD view uses provisional 20x4 offsets and CGRAM pixels. Display shifting, full read-data behavior, cursor/blink, actual geometry, floating-bus policy and reset domains need more validation. |
-| VERA video/audio/SPI | Register/VRAM ports; snapshot text/tiles/bitmaps/sprites; sample-level PSG/PCM; SPI/SD boot | Conservative SPI byte deadlines; audio 25MHz/512 / no physical validation | Renderer fixtures cover packing, palette offsets, flips, scale/crop/transparency and sprite priority. PSG phase/routing/volume, PCM rate/FIFO/formats and headless advancement tested. No raster IRQ/collision/fetch model; nonzero IRQ enables stop explicitly. Noise sampling phase, pipeline/partial-frame FIFO timing, analog/interlace/filtering, reset/reconfiguration, FX and installed version remain gaps. References/notices in third_party/vera-reference. |
+| 8255/LCD/LEDs | Mode 0/directions/BSR, two PPIs, initial LCD DDRAM/CGRAM/nibbles and UART MCR LEDs; HD44780-style dot display, display-off, cursor/blink | Initial LCD busy deadlines; blink uses virtual time and a nominal 270 kHz oscillator / no physical validation | PPI modes 1/2 reject explicitly. LCD view follows guest 20x4 offsets, uses representative printable ASCII and CGRAM pixels; extended CGROM is unresolved except filled 0xFF. Display shifting, full read-data behavior, 5x10 mode, installed geometry/CGROM variant, oscillator phase, floating-bus policy and reset domains need more validation. |
+| VERA video/audio/SPI | Register/VRAM ports; snapshot graphics; PSG/PCM; headless VGA VSYNC/LINE/AFLOW/collision status; SPI/SD boot | 25MHz VGA line/blank timeline, registered LINE status; audio 25MHz/512; provisional SPI / no physical validation | Polling PSG frame tests pass with IEN zero. W1C low 3 bits, live AFLOW below 1024 bytes, 4095-byte FIFO capacity, composer scanline readback and rev4 reserved CTRL bits tested. Higher-Z sprite priority/equal-Z index priority and masked pixel collisions follow pinned RTL. No physical VRAM fetch arbitration, 798-clock sprite budget, pixel-level effects, exact audio pipeline/noise phase or reset/reconfiguration model. Composite/interlace writes reject; current-field/FX/installed version remain gaps. |
 | SD | SDv2/SDHC-style initialization, R1/R3/R7, CSD/CID, single reads/writes, multi-write framing, CRC, FAT image builder, volatile overlays | SPI deadlines and provisional 250 us programming busy / no physical validation | 512-byte sectors, images <=32 MiB, virtual capacity is a development profile. Multi-block reads, SDSC, command coverage, power/error injection, real capacity constraints and persistent overlays remain open. No X16 SD code imported. |
 | MCP7940N/I2C | Open-drain 8255/74LS07 lines, address/ACK/pointers/SRAM, BCD calendar, leap rollover, oscillator start/stop | Virtual second progression / no physical validation | DATE works through real guest I2C code. Initial calendar 2000-01-01; CPU reset preserves it. Alarm/calibration effects, MFP, coherent read latching, full register masks, battery/power-fail domains and persistence remain open. |
 | ATtiny/PS2/SNES | Host packet tier, US set-2 translation, relative mouse, four SNES states; focused Win32 input | Logical pin edges; host gamepad poll about 33ms / no firmware timing | Desktop keyboard DIR works on both guests through GPIO. Packet translation/overflow/backpressure/focus releases tested. Four XInput slots and one selectable keyboard controller port; no physical hotplug test or custom bindings yet. Actual PS/2 wires, AVR execution, firmware timing/debounce/timeout and extended keyboard coverage remain open. |
-| IRQ/reset domains | MMU reset plus core reset sequence/IRQ/NMI inputs | Targeted CPU fixtures / no | No physical reset pulse/half-phase fidelity, board IRQ routing, battery or SD/VERA reset models. |
-| Desktop/replay/snapshots | Native Win32 three-window desktop, ANSI serial screen, panel, focused input and WinMM speakers | Wall-paced or turbo worker / no physical validation | Both boards pass window paint, serial DIR and adapter DIR; BMP previews saved. Controls include pause/reset/speed/mute. Simple 48kHz resampling, bounded host audio queue; mute/turbo do not stop guest audio. Physical sound/gamepad/disconnect checks, full terminal/resize/scrollback, device recovery, recording and complete serialized state pending. |
+| IRQ/reset domains | Current physical profiles have no interrupt wires; device flags still run | Explicitly connected test fixtures only / no physical validation | User confirms no hardware interrupts wired. UART/VERA routing defaults false. Tests deliberately connect VERA to exercise 65C02 IRQ/WAI and Z80 IM1/acknowledge/clear; shipped profiles remain polling-only. Physical reset/half phases and battery/SD/VERA reset domains remain gaps. |
+| Desktop/replay/snapshots | Native Win32 desktop, optional serial, panel, focused input and WinMM speakers | Buffered paints, 5Hz changed-only live panel; independent worker / no physical validation | Both boards pass paint, serial/adapter DIR, settings switching and refresh fixtures. Timer invalidation excludes settings controls; paused unchanged panels do not repaint. Hidden/minimized views skip timer paints. Host audio resamples to 48kHz with bounded queue; mute/turbo preserve device state. Physical sound/gamepad checks, full terminal/scrollback, device recovery, recording and complete snapshots remain open. |
 | Future CPU boards | Unimplemented | No / no | 6809, 8088, 8086, 68000 require defined board profiles and equivalent gates. |
 
 ## Historical startup checkpoint before peripheral implementation
@@ -127,6 +127,45 @@ independent profiles, invalid values and paths with spaces. Desktop smoke tests
 exercise CPU switching and restoration, failed ROM rollback, live clock changes
 and serial hide/close behavior, with isolated INI files. Image tests verify
 selected stage files keep the guest names and preserve existing images.
+
+Desktop layout follow-up: VERA requests 1280x960 client pixels (2x), with the
+panel alongside and optional 300px-high serial below both. Layout fits the
+monitor work area; the shorter serial viewport follows its cursor. Native
+checkboxes/labels use the same system background/font as other controls. Live
+information collapses independently and its visibility persists per CPU;
+expanded information can scroll on small screens. Smoke fixtures verify 2x
+when space allows, panel/serial placement, compact information height and
+restoration across CPU changes. The pacing button is now Real time/Turbo
+(muted), independent of the emulated MHz selection.
+
+## VERA polling/apps checkpoint
+
+`tests/test_vera_timing.c` covers first and repeated VGA blank events, composer
+counter lookahead/saturation, LINE compare/readback and the 40ns register delay,
+W1C/AFLOW behavior, collision masks/priority and explicit test-only IRQ delivery.
+Host rendering does not generate or acknowledge these events. Physical profiles
+keep both CPU IRQ wires disconnected, matching the user-confirmed wiring.
+
+At 10 MHz, unchanged VERA.COM passes status/version probing, 120-frame pulse
+and noise tests (including left/right routing and all-channel stop), bitmap
+bars/checker, tile demo/scroll, sprite show/move/hide and inset/full viewport
+checks on both boards. GAME /verify loads all three asset files from FAT/SPI,
+matches their VRAM bytes to the staged assets, responds to adapter keyboard and
+SNES movement/Start, restores text and reports successful verification. Serial,
+BMP, resampled WAV and guest-artifact hashes are saved by `tests/smoke_vera.ps1`
+under `output/emulator/vera-apps/<run-id>/`. Base-image preservation is checked.
+The harness types commands at a human pace; full-speed UART paste overrun is a
+separate real-FIFO limitation. Guest code and staged binaries are unchanged.
+The current native run under `output/emulator/vera-apps/d145845f489d4c0684ffe41479687859/`
+produces identical initial GAME BMP files on both CPUs (SHA-256
+`052fff706dd4e0818b7db4c6c04294c1bc325b3feab3e432ef356f0adc9340d8`).
+The desktop regression under `output/emulator/desktop-smoke/fdded16c83354ae1b4232108e5c09260/`
+passes the paused-panel and control-region invalidation checks on both CPUs.
+
+Remaining accuracy limits include the source-revision versus flashed-module
+identity, pixel-fetch/VRAM contention, sprite renderer time limits and analog/
+interlaced output. Snapshot graphics and these functional app passes do not
+establish full FPGA cycle accuracy or audible speaker equivalence.
 
 Before claiming timing accuracy, record exact board/CPU/FPGA identity, clock
 domains, source and firmware hashes, bus granularity, wait states, independent

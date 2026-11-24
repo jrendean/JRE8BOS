@@ -32,6 +32,7 @@ void desktop_settings_load(desktop_settings *s,const char *root,const char *file
         p->mhz=GetPrivateProfileIntA(section,"MHz",10,s->file);
         if(!desktop_speed_valid(p->mhz)) p->mhz=10;
         p->serial=GetPrivateProfileIntA(section,"ShowSerial",0,s->file)!=0;
+        p->show_info=GetPrivateProfileIntA(section,"ShowInformation",1,s->file)!=0;
         p->turbo=GetPrivateProfileIntA(section,"Turbo",0,s->file)!=0;
         p->muted=GetPrivateProfileIntA(section,"Muted",0,s->file)!=0;
         p->keyboard_port=GetPrivateProfileIntA(section,"KeyboardPort",0,s->file);
@@ -62,6 +63,7 @@ bool desktop_settings_save(const desktop_settings *s)
         const desktop_profile *p=&s->cpu[i]; const char *section=desktop_cpu_names[i];
         ok=put_number(temp,section,"MHz",p->mhz)&&ok;
         ok=put_number(temp,section,"ShowSerial",p->serial)&&ok;
+        ok=put_number(temp,section,"ShowInformation",p->show_info)&&ok;
         ok=put_number(temp,section,"Turbo",p->turbo)&&ok;
         ok=put_number(temp,section,"Muted",p->muted)&&ok;
         ok=put_number(temp,section,"KeyboardPort",p->keyboard_port)&&ok;
@@ -137,6 +139,10 @@ static LRESULT CALLBACK settings_proc(HWND window,UINT message,WPARAM wp,LPARAM 
     settings_dialog *d=(settings_dialog *)GetWindowLongPtrA(window,GWLP_USERDATA);
     if(message==WM_NCCREATE) { SetWindowLongPtrA(window,GWLP_USERDATA,(LONG_PTR)((CREATESTRUCTA *)lp)->lpCreateParams); return TRUE; }
     if(message==WM_CLOSE) { d->done=true; return 0; }
+    if(message==WM_CTLCOLORSTATIC || message==WM_CTLCOLORBTN) {
+        SetTextColor((HDC)wp,GetSysColor(COLOR_BTNTEXT)); SetBkColor((HDC)wp,GetSysColor(COLOR_BTNFACE));
+        return (LRESULT)(INT_PTR)GetSysColorBrush(COLOR_BTNFACE);
+    }
     if(message==WM_COMMAND) {
         unsigned id=LOWORD(wp);
         if(id==IDCANCEL) d->done=true;
@@ -165,6 +171,8 @@ static LRESULT CALLBACK settings_proc(HWND window,UINT message,WPARAM wp,LPARAM 
     }
     return DefWindowProcA(window,message,wp,lp);
 }
+static BOOL CALLBACK settings_font(HWND child,LPARAM font)
+{ SendMessageA(child,WM_SETFONT,(WPARAM)font,FALSE); return TRUE; }
 bool desktop_settings_dialog(HWND owner,const desktop_settings *s,unsigned cpu,desktop_profile *draft)
 {
     settings_dialog d; WNDCLASSA cls; HWND window; MSG message; unsigned i; char title[80];
@@ -175,7 +183,7 @@ bool desktop_settings_dialog(HWND owner,const desktop_settings *s,unsigned cpu,d
     cls.hCursor=LoadCursor(NULL,IDC_ARROW); cls.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1); cls.lpszClassName="JRE8BOSSettings";
     RegisterClassA(&cls);
     snprintf(title,sizeof title,"JRE8BOS settings | %s",desktop_cpu_names[cpu]);
-    window=CreateWindowExA(WS_EX_DLGMODALFRAME,cls.lpszClassName,title,WS_CAPTION|WS_SYSMENU,
+    window=CreateWindowExA(WS_EX_DLGMODALFRAME,cls.lpszClassName,title,WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN,
         CW_USEDEFAULT,CW_USEDEFAULT,750,500,owner,NULL,cls.hInstance,&d);
     if(!window) return false;
     for(i=0;i<5;++i) {
@@ -198,6 +206,7 @@ bool desktop_settings_dialog(HWND owner,const desktop_settings *s,unsigned cpu,d
     CreateWindowA("BUTTON","Build new SD image...",WS_VISIBLE|WS_CHILD|WS_TABSTOP,14,412,200,30,window,(HMENU)(INT_PTR)BUILD_IMAGE,cls.hInstance,NULL);
     CreateWindowA("BUTTON","Apply and restart",WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_DEFPUSHBUTTON,430,412,170,30,window,(HMENU)(INT_PTR)IDOK,cls.hInstance,NULL);
     CreateWindowA("BUTTON","Cancel",WS_VISIBLE|WS_CHILD|WS_TABSTOP,614,412,108,30,window,(HMENU)(INT_PTR)IDCANCEL,cls.hInstance,NULL);
+    EnumChildWindows(window,settings_font,(LPARAM)GetStockObject(DEFAULT_GUI_FONT));
     EnableWindow(owner,FALSE); ShowWindow(window,SW_SHOW);
     while(!d.done) {
         int result=GetMessageA(&message,NULL,0,0);

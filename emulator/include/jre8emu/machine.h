@@ -15,6 +15,7 @@ typedef struct {
     emu_vera vera;
     emu_gpio gpio;
     bool uart_irq_connected; /* Polling-board default: UART IRQ is disconnected. */
+    bool vera_irq_connected; /* Current wiring: unused. Device flags still run. */
     uint8_t ram[EMU_RAM_SIZE];
     uint8_t rom[EMU_ROM_SIZE];
 } emu_machine;

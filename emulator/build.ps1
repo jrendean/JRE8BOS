@@ -48,6 +48,7 @@ $sources = @(
     (Join-Path $emuRoot 'src/devices/gpio.c'),
     (Join-Path $emuRoot 'src/devices/rtc.c'),
     (Join-Path $emuRoot 'src/devices/video.c'),
+    (Join-Path $emuRoot 'src/devices/lcd.c'),
     (Join-Path $emuRoot 'src/devices/audio.c'),
     (Join-Path $emuRoot 'src/core/host_input.c')
 )
@@ -60,8 +61,10 @@ try {
     & cl.exe @flags '/O2' @sources (Join-Path $emuRoot 'src/frontend/desktop/main.c') (Join-Path $emuRoot 'src/frontend/desktop/audio_win32.c') (Join-Path $emuRoot 'src/frontend/desktop/settings.c') '/Fe:jre8emu-desktop.exe' '/link' 'user32.lib' 'gdi32.lib' 'winmm.lib' 'comdlg32.lib' '/SUBSYSTEM:WINDOWS' '/ENTRY:mainCRTStartup'
     if ($LASTEXITCODE -ne 0) { throw 'Desktop compilation failed.' }
     Write-Host "Built native Windows desktop: $buildRoot/jre8emu-desktop.exe"
+    & cl.exe @flags '/O2' @sources (Join-Path $emuRoot 'tests/test_vera_apps.c') '/Fe:jre8emu_app_tests.exe'
+    if ($LASTEXITCODE -ne 0) { throw 'VERA app harness compilation failed.' }
     if ($Test) {
-        & cl.exe @flags (Join-Path $emuRoot 'src/frontend/desktop/settings.c') (Join-Path $emuRoot 'tests/test_settings_win32.c') '/Fe:jre8emu_settings_tests.exe' '/link' 'user32.lib' 'comdlg32.lib'
+        & cl.exe @flags (Join-Path $emuRoot 'src/frontend/desktop/settings.c') (Join-Path $emuRoot 'tests/test_settings_win32.c') '/Fe:jre8emu_settings_tests.exe' '/link' 'user32.lib' 'comdlg32.lib' 'gdi32.lib'
         if ($LASTEXITCODE -ne 0) { throw 'Settings test compilation failed.' }
         & './jre8emu_settings_tests.exe'
         if ($LASTEXITCODE -ne 0) { throw 'Settings tests failed.' }
@@ -95,6 +98,10 @@ try {
         }
         & './jre8emu.exe' --machine invalid
         if ($LASTEXITCODE -ne 2) { throw 'Unknown profile was not rejected.' }
+        & cl.exe @flags @sources (Join-Path $emuRoot 'tests/test_vera_timing.c') '/Fe:jre8emu_vera_timing_tests.exe'
+        if ($LASTEXITCODE -ne 0) { throw 'VERA timing test compilation failed.' }
+        & './jre8emu_vera_timing_tests.exe'
+        if ($LASTEXITCODE -ne 0) { throw 'VERA timing tests failed.' }
         Write-Host 'All native Windows emulator checks passed.'
     }
 } finally {

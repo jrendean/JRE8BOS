@@ -110,7 +110,8 @@ int main(int argc, char **argv)
         puts("W65C02S/Z80 adapters, functional decode/MMU, scheduler and trace runner available.\n"
              "Timed UART, VERA VRAM/SPI/SD, GPIO and basic RTC/LCD/input transport available.\n"
              "Windows desktop, snapshot video and sample-level PSG/PCM are available.\n"
-             "Advanced RTC, raster/FPGA timing and adapter firmware execution remain incomplete.");
+             "VGA VSYNC/raster/collision status runs headlessly; physical CPU IRQ wires stay disconnected.\n"
+             "Advanced RTC, pixel fetch/FPGA timing and adapter firmware execution remain incomplete.");
         free_machine(machine); return 0;
     }
     result = emu_rom_load(machine, rom);

@@ -9,7 +9,7 @@ extern const unsigned desktop_speeds[DESKTOP_SPEED_COUNT];
 extern const char *const desktop_cpu_names[DESKTOP_CPU_COUNT];
 typedef struct {
     unsigned mhz,keyboard_port;
-    bool serial,turbo,muted;
+    bool serial,turbo,muted,show_info;
     char rom[DESKTOP_PATH_CAPACITY],image[DESKTOP_PATH_CAPACITY];
     char stage0[DESKTOP_PATH_CAPACITY],system[DESKTOP_PATH_CAPACITY],staged[DESKTOP_PATH_CAPACITY];
 } desktop_profile;

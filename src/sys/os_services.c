@@ -759,6 +759,7 @@ void os_init(void) {
     os->mem_bank_object_read = memory_bank_object_read;
     os->mem_bank_file_read = os_file_read_bank;
     os->input_poll = sys_input_poll_event;
+    os->mem_bank_object_write = memory_bank_object_write;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

@@ -160,6 +160,14 @@ Use the allocation/object API rather than raw bank selection:
    bank window.
 4. Release the complete object with `app_mem_bank_object_release`.
 
+ABI `0x002E` adds `app_mem_bank_object_write(id, offset, source, length,
+&written)` for mutable objects. Writes require the whole byte range to fit;
+they are not clipped at EOF. Source spans must stay outside `$4000-$7FFF`
+and must not wrap. Supply non-null source/count pointers even for length zero;
+check both status and exact count. Partial failures can leave completed chunks
+changed. Use a second object and commit by swapping ids when an operation needs
+transactional semantics, as BASIC does. See [ABI.md](ABI.md) for the full contract.
+
 Do not retain bank-window pointers, execute from a bank, or rely on a selected
 bank after an OS call. The OS maps only long enough for a bounded transfer and
 then restores flat memory.

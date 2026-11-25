@@ -74,8 +74,9 @@ If boot fails, ROM remains in a minimal diagnostic monitor. ROM commands current
 
 Current system images reclaim the boot ROM address range as RAM in stage zero on
 both supported platforms, before the resident system is entered. The extra
-512 KiB SRAM installed on current Z80 hardware is exposed through the initial
-banked-memory ABI; 6502 banking still awaits hardware validation.
+512 KiB SRAM installed on both current boards is exposed through the banked-
+memory ABI. The banking backends are hardware-validated; the `0x002E` object-
+write service is newly guest-tested and still awaits hardware acceptance.
 
 ## Boot Services ABI
 
@@ -113,7 +114,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x002D`
+- ABI version: `0x002E`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -174,6 +175,7 @@ The OS vector order is part of the ABI:
 50. `mem_bank_object_read`
 51. `mem_bank_file_read`
 52. `input_poll`
+53. `mem_bank_object_write`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
 part of OS ABI `0x001D`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
@@ -262,10 +264,29 @@ system and apps together for serial cancellation.
 
 ### Banked App Contract
 
+ABI `0x002E` appends `mem_bank_object_write(object_id, offset, buffer, length,
+bytes_written)` after `input_poll`, preserving the existing table prefix. It
+writes only a live catalog object's allocated banks. All sizes/offsets/counts
+are unsigned 16-bit bytes. Non-null buffer and count pointers are required,
+even for zero-length writes; the count is initialized to zero. The entire
+requested range must fit the object's size and bank list: writes are rejected
+rather than clipped. A zero-length write at the object end succeeds. Nonempty
+source spans must not overlap `$4000-$7FFF` or wrap the 16-bit address space.
+Failures return the existing bank status (`BAD_RANGE`, `NOT_FOUND`, backend
+status); after a transfer failure the count reports completed chunks. This is
+a bounded copy, not an atomic multi-bank transaction. Flat mapping is restored
+before returning. The catalog is global, without per-process access control;
+apps must operate only on objects they own or intentionally share.
+
+Both current CPU backends implement this service. The 6502 uses the existing
+16-byte resident bounce/assembly helper (its patched write operand is corrected
+in this change); Z80 copies while resident code/stack remain outside the window.
+The new write path is emulator-tested; physical-hardware acceptance is pending.
+
 Banked RAM is a resident-OS-managed data store, not a second directly addressable
-heap for transient apps. The Z80 backend exposes 24 app banks (`$08-$1F`) of
-16 KiB each: 384 KiB in total. The 6502 builds the same API and reports
-`unsupported` until its memory CPLD wiring is validated.
+heap for transient apps. Both current backends expose 24 app banks (`$08-$1F`)
+of 16 KiB each: 384 KiB in total. The original banking backends are hardware-
+validated; the new bounded-write path still needs hardware acceptance.
 
 An app that needs banked data should use this lifecycle:
 
@@ -758,7 +779,7 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
   reliable signal or cheap probe.
 - The BDOS call gate exposes only a small subset of OS services; richer app services are intentionally routed through `app_common.h` to the RAM OS vector table.
 - The banked memory ABI provides a resident app-bank allocator, ownership-safe
-  volatile object catalog, object block reads, and safe file-to-app-bank reads.
+  volatile object catalog, object block reads/writes, and safe file-to-app-bank reads.
   `BANK.COM` retains only raw diagnostics. The ABI does not define executable
   bank overlays or persistent banked-object metadata.
 - Z80 OS bank `$04` holds the boot/mount sector only while resident FAT
@@ -767,7 +788,7 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
   software state; keeping them there avoids enough paging code to preserve the
   tight Z80 `SYSTEM.BIN` budget.
 - The additional SRAM beyond the CPU-visible 64 KiB is currently exposed as
-  banked RAM on Z80 and not yet exposed on 6502. `BANK.COM` can load, list,
+  banked RAM on both current platforms. `BANK.COM` can load, list,
   dump, and release file data in the app bank pool through the volatile resident
   catalog, but there is not yet persistent banked-object metadata.
 - The active JRE6502/JREZ80 GALs are CPU-local decode GALs, not complete

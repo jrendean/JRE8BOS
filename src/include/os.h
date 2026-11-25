@@ -6,7 +6,7 @@
 #include "memory_control.h"
 #include "transient.h"
 
-#define OS_ABI_VERSION 0x002D
+#define OS_ABI_VERSION 0x002E
 
 #define OS_PATH_MAX 32
 #define OS_INVALID_HANDLE 0xFF
@@ -139,6 +139,11 @@ typedef struct {
                                        unsigned int max_bytes,
                                        unsigned int* bytes_read);
     unsigned char (*input_poll)(os_input_event_t* event);
+    unsigned char (*mem_bank_object_write)(unsigned char object_id,
+                                           unsigned int offset,
+                                           const unsigned char* buffer,
+                                           unsigned int length,
+                                           unsigned int* bytes_written);
 } os_vector_table_t;
 
 #define os ((os_vector_table_t*)OS_VECTOR_ADDR)

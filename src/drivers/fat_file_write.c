@@ -1,5 +1,10 @@
 #include "fat_internal.h"
 
+#if defined(FAT_FILE_STREAM)
+static fat_file_source_fn source_read;
+static void* source_context;
+#endif
+
 fat_status_t fat_write_data_to_new_chain(const unsigned char* data,
                                          unsigned int length,
                                          unsigned int* first_cluster) {
@@ -57,6 +62,15 @@ fat_status_t fat_write_data_to_new_chain(const unsigned char* data,
                 copy_count = 512U;
             }
 
+#if defined(FAT_FILE_STREAM)
+            if(source_read) {
+                status=source_read(source_context,data_idx,fat_buffer,copy_count);
+                if(status!=FAT_OK) {
+                    fat_free_cluster_chain(*first_cluster); *first_cluster=0;
+                    return status;
+                }
+            } else
+#endif
             for (i = 0; i < copy_count; i++) {
                 fat_buffer[i] = data[data_idx + i];
             }
@@ -81,6 +95,18 @@ fat_status_t fat_write_data_to_new_chain(const unsigned char* data,
 
     return FAT_OK;
 }
+
+#if defined(FAT_FILE_STREAM)
+fat_status_t fat_write_file_replace_source_path(const char* path,fat_file_source_fn read,
+    void* context,unsigned int length) {
+    fat_status_t status; unsigned char marker=0;
+    if(!read) return FAT_ERR_NOTFOUND;
+    source_read=read; source_context=context;
+    status=fat_write_file_replace_path(path,&marker,length);
+    source_read=0; source_context=0;
+    return status;
+}
+#endif
 
 static fat_status_t fat_write_file_new_in_location(unsigned char parent_is_root,
                                                    unsigned int parent_cluster,

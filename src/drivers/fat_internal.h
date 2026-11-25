@@ -5,7 +5,11 @@
 #include "block_device.h"
 #include "fat_timestamp.h"
 
-#if defined(JRE8BOS_SYSTEM) && defined(_Z80)
+#if defined(FAT_MUTATION_ONLY)
+/* Mount has finished before mutation data becomes live; this profile has no
+ * file reader/iterator retaining a second work sector across the mount. */
+#define boot_sector fat_buffer
+#elif defined(JRE8BOS_SYSTEM) && defined(_Z80)
 #define boot_sector ((unsigned char*)0x4000)
 #else
 extern unsigned char boot_sector[512];

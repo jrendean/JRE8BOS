@@ -9,7 +9,7 @@ Microsoft BASIC, QBasic, GW-BASIC, or Commander X16 dialect compatibility.
 The [feature matrix](BASIC_COMPATIBILITY.md) separates working, partial and
 planned functionality. The [delivery plan](BASIC_PLAN.md) describes the larger
 language target. In particular, **floating point, string variables,
-arrays, FOR/NEXT and VERA commands are not implemented**.
+arrays and VERA commands are not implemented**.
 
 ## Contents
 
@@ -51,6 +51,13 @@ statement sequence. Interactive exit returns status 0 even if an earlier input
 produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
+Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
+`0x002E` or later). Older systems report `BASIC requires OS ABI 002E`.
+Startup reserves two 32 KiB bank objects: one active program and one staging
+copy. This requires four free app banks and two free catalog slots. Allocation
+failure reports Program full and returns status 1; partial allocations are
+released. BYE, file-mode completion and fatal overlay recovery release both
+objects. Other pre-existing bank objects are retained.
 SD staging refreshes the corresponding managed emulator image automatically;
 `emulator/run.ps1` also checks for manual staging edits before launch. Reopen
 an existing emulator session to use a refreshed image. See the
@@ -164,6 +171,14 @@ without LET and numbered-line editing are also supported syntax.
 | PRINT | `PRINT [item { ; item | , item }...] [; | ,]` | Direct execution or stored program |
 | REM | `REM [comment]` | Direct execution or stored program |
 | GOTO | `GOTO line-number` | Stored program; a direct jump reports Unsupported |
+| GOSUB | `GOSUB line-number` | Stored program; calls a subroutine |
+| RETURN | `RETURN` | Stored program; returns from the latest GOSUB |
+| FOR, TO, STEP | `FOR variable=start TO limit [STEP increment]` | Stored program; bounded integer loop |
+| NEXT | `NEXT [variable]` | Stored program; advances the innermost loop |
+| INPUT | `INPUT ["prompt";] variable` | Direct execution or stored program; one signed integer per input line |
+| DATA | `DATA integer-literal {, integer-literal}...` | Stored declarations scanned by READ; direct use is a no-op |
+| READ | `READ variable {, variable}...` | Direct execution or stored program |
+| RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
 | IF, THEN | `IF expression THEN line-number` | Stored program; a taken direct jump reports Unsupported |
 | END | `END` | Direct execution or stored program; stops statement execution |
 | STOP | `STOP` | Same current behavior as END |
@@ -238,8 +253,8 @@ LOAD; no extension is added. SAVE is direct-only and does not append.
 Program text, numeric variables and LED state remain unchanged. Syntax errors
 report Syntax error. Missing directories, protected/read-only targets, media
 and capacity failures report File error. Directory, hidden and system targets
-are denied by the shared writer. The runtime filenames BASIC.COM, BASIC.OVL
-and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
+are denied by the shared writer. The runtime filenames BASIC.COM, BASIC.OVL,
+BASICIO.OVL and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
 
 The writer builds a new FAT chain before switching an existing directory entry
 to it, then releases the old chain. Tested data-write and directory-update
@@ -249,7 +264,7 @@ removal, or a failure freeing an old chain may require filesystem recovery.
 An error does not promise that disk contents are unchanged; the in-memory
 program remains available for another SAVE attempt.
 
-Install OS/BASIC.COM, OS/BASIC.OVL and OS/FWRITE.OVL from the same CPU build.
+Install OS/BASIC.COM, OS/BASIC.OVL, OS/BASICIO.OVL and OS/FWRITE.OVL from the same CPU build.
 The frontend temporarily swaps code modules to fit the app window. A missing,
 incompatible or corrupt writer reports File error and reloads the engine so
 the program can still run. If the engine itself cannot be loaded/reloaded,
@@ -329,6 +344,80 @@ Later statements on the originating line do not execute. A missing target
 reports `? Missing line in n`, with the originating line number. Direct-mode
 GOTO reports Unsupported; it does not start or resume the stored program.
 
+### GOSUB and RETURN
+
+```basic
+10 A=1:GOSUB 100:PRINT A:END
+100 A=A+1
+110 RETURN
+```
+
+This prints `2`. GOSUB accepts an existing literal line number 1..32767,
+like GOTO. It saves the position immediately after the call: the next statement
+after a colon on the same line, or the following physical line. RETURN takes
+no arguments and resumes that saved position. Calls may nest or recurse to
+eight levels. Variables are global A..Z; calls do not create local variables,
+parameters or return values. Use a variable to pass or return a value.
+
+A missing target reports Missing line at the GOSUB line. RETURN without a
+pending call reports RETURN without GOSUB. A ninth pending call reports Control
+stack full. Valid direct-mode GOSUB/RETURN report Unsupported; they do not run
+or resume a program. Extra arguments or trailing text produce Syntax error.
+
+RETURN discards unfinished FOR loops started inside that call and preserves
+the caller's loops. NEXT in a subroutine cannot advance a caller's loop. END,
+STOP and reaching the end of the source terminate the whole program, including
+when inside a subroutine; they do not imply RETURN. Each RUN, error or Ctrl-C
+termination discards all control frames. CONT is not implemented.
+
+### FOR ... TO ... STEP and NEXT
+
+```basic
+10 FOR I=1 TO 3
+20 PRINT I
+30 NEXT I
+40 FOR J=3 TO 1 STEP -1:PRINT J:NEXT
+50 END
+```
+
+This prints `1`, `2`, `3`, `3`, `2`, `1`, on separate lines. The loop variable
+is one numeric letter A..Z. Start, limit and optional increment are integer
+expressions in -32768..32767. The default STEP is 1; STEP 0 gives Range/depth
+error. The three expressions are evaluated once, left to right, before the
+start value is assigned. Subsequent changes to variables used in the limit or
+step expressions do not change the captured limit/increment.
+
+Positive steps execute while the loop variable is at most the limit; negative
+steps execute while it is at least the limit. A start outside that interval
+assigns the start value, skips the body and resumes immediately after the
+matching NEXT, including a following colon statement. The skip recognizes
+nested FOR/NEXT and ignores quoted text and REM comments; it does not execute
+or grammar-check skipped statements. A missing or mismatched closing NEXT for
+that skipped loop gives FOR/NEXT error at the originating FOR line.
+
+NEXT adds the captured step to the variable's current value, then tests the
+limit. If still inside the interval, execution resumes immediately after FOR.
+Otherwise the loop closes and execution continues after NEXT. The variable
+retains the value that ended the loop. Assigning the variable in the body is
+allowed and changes the value used by the next increment. Addition is checked:
+`FOR I=32767 TO 32767:NEXT I` gives Range/depth error at NEXT because 32768
+cannot be represented, even though it would have ended the loop.
+
+NEXT with no variable selects the innermost active loop in the current call.
+An explicit variable must match that loop. NEXT without such a loop, a wrong
+variable, or reusing an already active loop variable gives FOR/NEXT error.
+This also forbids reusing a caller's active variable in a subroutine. There are
+eight active loop frames across all calls; attempting another FOR at that
+depth gives Control stack full. A skipped body does not allocate nested frames.
+`NEXT I,J`, `EXIT FOR` and direct-mode loops are unavailable; valid direct FOR
+or NEXT reports Unsupported. Use one NEXT per loop.
+
+GOTO and IF jumps retain control frames; jumping out of a loop does not close
+it. Keep loops balanced, or terminate the whole run with END/STOP. RETURN
+unwinds loops local to its call. Reaching the source end also ends the run,
+rather than diagnosing every missing NEXT. Statement errors and Ctrl-C clear
+both stacks and return to Ready; variables and completed output remain.
+
 ### IF ... THEN
 
 ```basic
@@ -368,6 +457,81 @@ variables and device state. In file-execution mode, return to the shell with
 success. In direct mode, stop the current statement sequence. There is no
 continuation state: CONT is not implemented, and RUN restarts from the first
 line with zeroed variables.
+
+### INPUT
+
+```basic
+10 INPUT "FIRST";A
+20 INPUT B
+30 PRINT A+B
+```
+
+INPUT accepts one numeric variable A..Z, optionally preceded by a quoted prompt
+and semicolon. It works in direct mode, interactive RUN and `BASIC file.bas`.
+The prompt text is printed literally, followed by `? `; without a custom prompt
+only `? ` is printed. A colon in the prompt is ordinary text. Prompt escapes,
+INPUT lists, INPUT file channels and LINE INPUT are not implemented.
+
+Enter one decimal integer in -32768..32767. An optional `+` or `-` must touch
+the first digit; surrounding spaces/tabs are allowed. Empty lines, expressions
+such as `1+2`, multiple comma-separated values, fractions and out-of-range
+numbers are invalid. BASIC prints `? Redo from start`, repeats the prompt and
+waits again. The variable changes only after a valid complete line.
+
+Input is echoed. Backspace/Delete erase the preceding buffered character;
+Ctrl-U clears the line. Arrow/history editing is unavailable. CR or LF submits
+the line; a pending LF following a CR is ignored by the next INPUT. At most 79
+characters are buffered. Typing beyond that limit marks the whole line invalid
+until Enter or Ctrl-U, even if subsequent backspaces shorten it. Ctrl-C cancels
+INPUT with Break at the INPUT line and retains the old variable value; active
+loop/call stacks are discarded as for any run error. Other polled input events
+may be consumed. Wait for the prompt before entering a value.
+
+Syntax is validated before prompting. Missing input support on an embedding
+host gives Unsupported. INPUT uses the normal keyboard/serial event path,
+without interrupts. A missing/corrupt I/O module gives File error; failure to
+restore the engine is fatal as documented under the overlay contract.
+
+### DATA, READ and RESTORE
+
+```basic
+10 READ A,B:PRINT A;",";B
+20 RESTORE 100:READ C:PRINT C
+30 END
+100 DATA 3,-2,7,10
+```
+
+This prints `3,-2` and `3`. DATA holds a comma-separated list of decimal integer
+literals, each in -32768..32767, with optional adjacent sign and surrounding
+spaces/tabs. Expressions, variables, quoted strings, fractions and empty fields
+are unavailable. A declaration can follow another statement after a colon;
+REM comments and quoted text elsewhere do not introduce DATA. Executing DATA
+has no side effect. Its values are validated when READ reaches them, so unused
+malformed DATA is not necessarily diagnosed by RUN or LOAD.
+
+READ scans stored source in increasing line/statement order, independently of
+execution flow. DATA after END or in uncalled/skipped code is still available.
+READ accepts one or more single-letter destinations. It validates the entire
+destination list before consuming data, then consumes and assigns left to right.
+Repeated destinations are allowed. A later failure retains earlier assignments
+and consumed values; READ is not transactional. Missing/exhausted values give
+Out of DATA, and a selected malformed/out-of-range value gives Bad DATA at the
+READ line. A trailing comma is an empty next field, diagnosed if READ reaches
+it. Failed numeric parsing does not advance beyond the bad field.
+
+RESTORE without an argument resets scanning to the start of the program.
+`RESTORE line-number` starts at an existing literal line 1..32767; READ then
+uses the first DATA at or after that line, even if the line itself has no DATA.
+An expression is not accepted. Invalid numeric range gives Range/depth error;
+a missing line gives Missing line and preserves the old DATA position.
+
+RUN, NEW, successful LOAD and successful edits reset the DATA position. Failed
+edits/LOAD preserve it. RETURN, END/STOP, execution errors and direct statements
+otherwise retain the position; another RUN resets it. SAVE retains the live
+position across module switches but serializes only ASCII source. Direct READ
+uses the stored program's DATA; direct DATA does not add a declaration. Reading
+an empty program gives Out of DATA. Bank-read failures give File error and a
+Ctrl-C checkpoint during scanning gives Break.
 
 ### LED: JRE8BOS extension
 
@@ -411,8 +575,8 @@ The final LF is optional; when absent, LOAD appends one and it must still fit
 the total source limit. An empty file is valid.
 
 LOAD validates record structure and capacity, not every statement's syntax.
-For example, `10 INPUT A` can load, but fails with a syntax error when RUN
-reaches it because INPUT is not implemented. Successful loading replaces the
+For example, `10 DIM A(3)` can load, but fails with a syntax error when RUN
+reaches it because arrays are not implemented. Successful loading replaces the
 whole program; there is no MERGE, partial import or automatic RUN.
 
 Managed emulator images are refreshed from `output/sd/<cpu>` by the build
@@ -430,12 +594,17 @@ shell with status 1. The displayed messages are:
 | --- | --- |
 | Syntax error | Invalid statement, missing operator/delimiter, unsupported keyword, bad LOAD record ordering/format |
 | Range/depth error | Numeric overflow, invalid interactive line/jump number, LED argument range, excessive expression nesting |
-| Program full | Stored program or file line exceeds capacity; no room to add final LF |
+| Program full | Stored program or file line exceeds capacity; no room to add final LF; unavailable startup banks/catalog slots |
 | Division by zero | `/` has a zero divisor |
 | Missing line | A taken jump targets a line absent from the program |
 | Break | Ctrl-C received at a statement checkpoint |
 | File error | Failed open/read/write, invalid source bytes, missing path, disk/directory full, denied/protected target, invalid writer module, or oversized input file |
-| Unsupported | A taken direct-mode jump or a missing device callback in an embedding host |
+| Unsupported | Direct-mode jump, GOSUB/RETURN or FOR/NEXT; a missing device callback in an embedding host |
+| FOR/NEXT error | NEXT has no loop in the current call, wrong/reused active variable, or skipped FOR has no matching NEXT |
+| RETURN without GOSUB | RETURN has no pending call |
+| Control stack full | More than eight active FOR loops or eight pending GOSUB calls |
+| Out of DATA | READ reaches the end of available stored DATA |
+| Bad DATA | READ selects an invalid, empty or out-of-range DATA item |
 
 Some LOAD record-validation failures, including invalid line numbers, are
 reported as Syntax error rather than the error used for interactive editing.
@@ -445,22 +614,29 @@ state are implemented.
 
 | Resource | Current limit |
 | --- | --- |
-| Program source | 511 bytes total, including stored LF terminators; separate trailing NUL uses byte 512 |
+| Program source | 32,767 bytes total, including stored LF terminators, in a 32 KiB bank object |
 | Input/source line | 79 bytes, including line number, spaces and text; LF excluded |
 | File-command filename literal | 1..79 bytes internally, additionally constrained by the input line and OS path rules |
 | Numeric variables | 26, A..Z |
 | Numeric range | -32768..32767 |
 | Line numbers | 1..32767 |
 | Expression depth | Four nested atom evaluations: up to three surrounding parentheses around a simple value |
+| Active FOR loops | Eight total across all calls; each uses a different variable |
+| Pending GOSUB calls | Eight; recursive calls count toward the same limit |
+| INPUT response | One signed decimal integer; at most 79 buffered characters |
 
 For example, `PRINT (((1)))` fits the depth limit; `PRINT ((((1))))` exceeds
 it. The console editor itself limits interactive input to 79 bytes; oversized
 input is not a way to bypass the program limit. CRLF file bytes are normalized
-before counting stored source. A full 511-byte file without a final LF cannot
+before counting stored source. A full 32,767-byte file without a final LF cannot
 load because the added LF would exceed capacity.
 
 Edits that exceed capacity and failed LOAD operations preserve the previous
-program. Execution is not transactional: already printed text, completed
+program. Edits and LOAD build the spare bank object, then swap it with the
+active object after success. SAVE streams the active object through bounded
+buffers; no flat 32 KiB copy is needed. NEW keeps both allocations for reuse;
+leaving BASIC releases them. A bank-transfer failure reports File error.
+Execution is not transactional: already printed text, completed
 assignments and LED changes remain after an error. In the current interpreter,
 a statement can also perform work before detecting invalid trailing syntax;
 correct the source rather than relying on erroneous statements having no effect.
@@ -543,15 +719,38 @@ statement. Closing the emulator discards the copy until persistent emulator
 storage is implemented; exiting/restarting BASIC inside the same emulator
 session leaves the saved file available.
 
+### Larger programs
+
+The staged [TABLE.BAS](../assets/basic/TABLE.BAS) exceeds the original 511-byte
+limit and prints integers 1..12 with their squares and cubes. Run
+`BASIC BASIC\TABLE.BAS`, or LOAD it at Ready and SAVE a copy to exercise the
+banked source store. No new language keywords are needed for larger programs.
+
+### Nested loops and subroutines
+
+The staged [FLOW.BAS](../assets/basic/FLOW.BAS) uses nested positive/negative
+loops, GOSUB/RETURN and a zero-iteration loop. Run `BASIC BASIC\FLOW.BAS`.
+It prints `TOTAL=36`, `SUBROUTINE RETURNED`, and `FLOW COMPLETE`. It must not
+print `SKIP FAILED`. LOAD/SAVE preserve the ordinary ASCII syntax and do not
+serialize live control stacks.
+
+### Input and stored data
+
+[INPUT.BAS](../assets/basic/INPUT.BAS) asks for two integers and prints their
+checked sum. [DATA.BAS](../assets/basic/DATA.BAS) sums four stored values, then
+uses RESTORE to reread the first two. Run `BASIC BASIC\INPUT.BAS` or
+`BASIC BASIC\DATA.BAS`. The DATA example prints `DATA SUM=18` and
+`FIRST=3, SECOND=-2`. The INPUT sum must also fit the signed integer range.
+
 ## Planned features
 
 These spellings are targets/proposals, not currently accepted syntax:
 
 | Area | Planned or proposed surface |
 | --- | --- |
-| Larger program storage | Writable banked source storage; file channels and broader recovery behavior |
-| Loops and subroutines | FOR/NEXT, GOSUB/RETURN, richer IF/ELSE, structured loops/procedures |
-| Input and data | INPUT, INKEY$, DATA/READ/RESTORE |
+| Further storage work | Banked arrays/strings, file channels and broader recovery behavior |
+| Further control flow | Richer IF/ELSE, structured loops/procedures, continuation semantics |
+| Further input | INKEY$, INPUT lists/channels and LINE INPUT |
 | Values | Real numbers, strings, arrays/DIM, OPTION BASE, math and string functions |
 | Console/graphics | SCREEN, CLS, COLOR, LOCATE, PSET, LINE, CIRCLE |
 | VERA resources and access | BLOAD, SPRITE, PALETTE, TILE, VPEEK/VPOKE |

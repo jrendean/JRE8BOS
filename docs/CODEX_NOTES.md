@@ -10,8 +10,9 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   in the same change. Include contexts, arguments/ranges/units, side effects,
   errors and limits; distinguish planned features from working guest support.
 - BASIC now uses a fixed frontend and app-local engine/FAT-writer overlays.
-  Keep source/variables outside the shared window and switch code only after
-  the engine returns. Deploy BASIC.COM/BASIC.OVL/FWRITE.OVL together; preserve
+  Keep source in bank objects and variables/transfer buffers below `$4000`;
+  switch code only after
+  the engine returns. Deploy BASIC.COM/BASIC.OVL/BASICIO.OVL/FWRITE.OVL together; preserve
   the per-region build/CRC checks and 512-byte stack gate. See APP_OVERLAYS.md.
 
 - Any update to `output/sd/<cpu>` must also refresh its managed emulator image
@@ -91,6 +92,22 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   smoke checks work on both CPUs. Keep that reserve while sizing the next changes.
   `fat_legacy_lookup.c` is ROM-linked only; normal FAT paths
   must not accidentally pull the old scan loops back into resident/apps.
+- ABI `0x002E` banked BASIC uses 415 bytes of that resident reserve: current
+  6502 SYSTEM.BIN is 31,681 bytes, leaving 319 before `$FE00`; Z80 is 26,369.
+  Keep the bounded object-write API, strict buffer/range checks, version-4
+  overlay package and 512-byte stack gate together. The 6502 bank helper must
+  patch the STA destination, not its preceding LDA source. Guest cross-bank
+  readback guards this correctness fix; hardware acceptance remains pending.
+- BASIC FOR/NEXT and GOSUB/RETURN keep eight loop frames and eight call frames
+  in fixed state, using logical source offsets/columns. Preserve same-line
+  continuation, checked NEXT arithmetic, zero-trip lexical skipping and RETURN
+  cleanup of callee loops. The package's version-4 context must match the engine;
+  these language features add no resident vectors or code.
+- INPUT/READ/RESTORE yield a request before switching to BASICIO.OVL. Always
+  restore BASIC.OVL and call resume, even on I/O errors, so pending RUN state
+  closes correctly. The I/O module must use its own bank-read adapter; engine
+  callback code is overwritten. Keep statement text, next-line offset, control
+  stacks and DATA cursor fixed. Reset DATA only at the documented boundaries.
 - COPY/MOVE poll only outside complete file operations. Never insert a poll
   between overwrite deletion and retry or between MOVE copy and source deletion.
   Wildcard batches use already-resolved destination filenames: another dir_open

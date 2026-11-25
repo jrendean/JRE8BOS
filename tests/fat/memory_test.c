@@ -152,6 +152,40 @@ static void verify_file(const char* path, unsigned int size) {
     }
     assert(fat_read_file_bytes(&found, offset, check_buffer, 512, &count) == FAT_OK && count == 0);
 }
+static unsigned int source_calls;
+static fat_status_t stream_source(void* context,unsigned int offset,unsigned char* data,unsigned int length) {
+    unsigned int i;
+    assert(context==&source_calls && length && length<=512);
+    ++source_calls;
+    if(mode==24 && offset>=512) return FAT_ERR_DENIED;
+    for(i=0;i<length;++i) data[i]=pattern(offset+i);
+    return FAT_OK;
+}
+static void run_stream(void) {
+    fat_dirent_t found; fat_status_t status;
+    unsigned int length=mode==25?0:1000;
+    fixture(); assert(fat_init()==FAT_OK);
+    if(mode!=22) {
+        entry(&disk[3][64],"STREAM.BAS",FAT_ATTR_ARCHIVE,11,3);
+        set_cluster(11,0xFFFF); memcpy(disk[data_lba(11)],"old",3);
+    }
+    memcpy(initial_fat,disk[1],512);
+    status=fat_write_file_replace_source_path("STREAM.BAS",stream_source,&source_calls,length);
+    if(mode==24) {
+        assert(status==FAT_ERR_DENIED && source_calls==2);
+        assert(!memcmp(initial_fat,disk[1],512) && !memcmp(disk[1],disk[2],512));
+        assert(fat_find_path("STREAM.BAS",&found)==FAT_OK && found.start_cluster==11 && found.file_size==3);
+        assert(!memcmp(disk[data_lba(11)],"old",3));
+    } else {
+        assert(status==FAT_OK && source_calls==(length?2:0));
+        verify_file("STREAM.BAS",length);
+        if(!length) assert(fat_find_path("STREAM.BAS",&found)==FAT_OK && found.start_cluster==0);
+    }
+    /* Callback state must be cleared after either success or failure. */
+    assert(fat_write_file_replace_path("PLAIN.BAS",(const unsigned char*)"abc",3)==FAT_OK);
+    assert(fat_find_path("PLAIN.BAS",&found)==FAT_OK);
+    assert(fat_read_file_bytes(&found,0,check_buffer,3,&length)==FAT_OK && length==3 && !memcmp(check_buffer,"abc",3));
+}
 static void run_write(void) {
     fat_dirent_t found; fat_status_t status; unsigned int i,count,free_cluster=4;
     const unsigned char* data=(const unsigned char*)"10 PRINT 42\n20 END\n";
@@ -198,6 +232,7 @@ static void run(void) {
     unsigned int cluster, next, i;
     const char* src = mode == NESTED ? "DIR/NEST.BIN" : "SOURCE.BIN";
     const char* dst = mode == NESTED ? "DIR/DEST.BIN" : "DEST.BIN";
+    if(mode>=22) { run_stream(); return; }
     if(mode>=12) { run_write(); return; }
     fixture();
     assert(fat_init() == FAT_OK);
@@ -274,7 +309,7 @@ int main(int argc, char** argv) {
     assert(argc == 2);
     mode = (unsigned char)(argv[1][0] - '0');
     if (argv[1][1]) mode = (unsigned char)(mode*10+(argv[1][1]-'0'));
-    assert(mode <= 21);
+    assert(mode <= 25);
     run();
     puts("FAT mount/copy/lookup checks passed");
     return 0;

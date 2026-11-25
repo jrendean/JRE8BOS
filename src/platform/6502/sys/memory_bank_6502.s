@@ -38,12 +38,13 @@ _memory_bank_6502_write_asm:
         lda     _memory_bank_6502_control
         sta     MEMCTL
         ldy     #$00
-write_byte:
+write_loop:
         lda     _memory_bank_6502_buffer,y
+write_byte:
         sta     $FFFF,y
         iny
         cpy     _memory_bank_6502_count
-        bne     write_byte
+        bne     write_loop
 
 restore_flat:
         lda     #FLAT

@@ -50,6 +50,7 @@
 #define app_mem_bank_object_get os->mem_bank_object_get
 #define app_mem_bank_object_release os->mem_bank_object_release
 #define app_mem_bank_object_read os->mem_bank_object_read
+#define app_mem_bank_object_write os->mem_bank_object_write
 #define app_mem_bank_file_read os->mem_bank_file_read
 #define app_fat_invalidate_media_cache os->fat_invalidate_media_cache
 #define app_input_poll os->input_poll

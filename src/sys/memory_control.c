@@ -69,7 +69,6 @@ static unsigned char memory_bank_control_value(unsigned char bank) {
                            (unsigned char)(bank << 1));
 }
 
-#if defined(_Z80)
 static unsigned char memory_bank_buffer_outside_window(const unsigned char* buffer,
                                                         unsigned int length) {
     unsigned int address = (unsigned int)buffer;
@@ -77,6 +76,7 @@ static unsigned char memory_bank_buffer_outside_window(const unsigned char* buff
     if (length == 0) {
         return 1;
     }
+    if((unsigned int)(length-1)>(unsigned int)(0xFFFFU-address)) return 0;
     if (address >= MEMORY_BANK_WINDOW_BASE && address < 0x8000U) {
         return 0;
     }
@@ -87,7 +87,6 @@ static unsigned char memory_bank_buffer_outside_window(const unsigned char* buff
 
     return 1;
 }
-#endif
 
 static unsigned char memory_bank_validate_app_bank(unsigned char bank) {
     if (bank >= MEMORY_BANK_TOTAL_BANKS) {
@@ -368,6 +367,22 @@ unsigned char memory_bank_write_raw(unsigned char bank,
         count = (unsigned int)(count + chunk);
     }
     return MEMORY_BANK_OK;
+#elif defined(_Z80) && MEMORY_BANK_HAS_BACKEND
+    unsigned int count;
+    unsigned char status;
+    volatile unsigned char* target;
+    if(buffer==0 || offset>=MEMORY_BANK_WINDOW_SIZE ||
+       length>MEMORY_BANK_WINDOW_SIZE-offset || !memory_bank_buffer_outside_window(buffer,length))
+        return MEMORY_BANK_BAD_RANGE;
+    status=memory_bank_validate_app_bank(bank);
+    if(status!=MEMORY_BANK_OK) return status;
+    if(length) {
+        memory_bank_select_raw(bank);
+        target=(volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE+offset);
+        for(count=0;count<length;++count) target[count]=buffer[count];
+        memory_bank_flat();
+    }
+    return MEMORY_BANK_OK;
 #else
     (void)bank;
     (void)offset;
@@ -577,16 +592,17 @@ unsigned char memory_bank_object_release(unsigned char object_id) {
 #endif
 }
 
-unsigned char memory_bank_object_read(unsigned char object_id,
+static unsigned char memory_bank_object_transfer(unsigned char object_id,
                                       unsigned int offset,
                                       unsigned char* buffer,
                                       unsigned int length,
-                                      unsigned int* bytes_read) {
+                                      unsigned int* bytes_read,unsigned char writing) {
 #if defined(JRE8BOS_STAGE0) || !MEMORY_BANK_HAS_BACKEND
     (void)object_id;
     (void)offset;
     (void)buffer;
     (void)length;
+    (void)writing;
     if (bytes_read != 0) {
         *bytes_read = 0;
     }
@@ -612,6 +628,12 @@ unsigned char memory_bank_object_read(unsigned char object_id,
     if (offset > object->size) {
         return MEMORY_BANK_BAD_RANGE;
     }
+    /* Validate the entire write before touching any bank. Legacy reads still
+     * clip at object EOF; writes must never silently truncate an edit. */
+    if(writing && (length>object->size-offset ||
+       !memory_bank_buffer_outside_window(buffer,length) ||
+       (length && ((unsigned int)(offset+length-1)>>14)>=object->bank_count)))
+        return MEMORY_BANK_BAD_RANGE;
     if (length > (unsigned int)(object->size - offset)) {
         length = (unsigned int)(object->size - offset);
     }
@@ -631,7 +653,10 @@ unsigned char memory_bank_object_read(unsigned char object_id,
             chunk = (unsigned int)(length - count);
         }
 
-        status = memory_bank_read_raw(object->banks[bank_index],
+        if(writing) {
+            status=memory_bank_write_raw(object->banks[bank_index],bank_offset,&buffer[count],chunk);
+            chunk_read=chunk;
+        } else status = memory_bank_read_raw(object->banks[bank_index],
                                       bank_offset,
                                       &buffer[count],
                                       chunk,
@@ -649,4 +674,13 @@ unsigned char memory_bank_object_read(unsigned char object_id,
     *bytes_read = count;
     return MEMORY_BANK_OK;
 #endif
+}
+
+unsigned char memory_bank_object_read(unsigned char id,unsigned int offset,
+    unsigned char* buffer,unsigned int length,unsigned int* count) {
+    return memory_bank_object_transfer(id,offset,buffer,length,count,0);
+}
+unsigned char memory_bank_object_write(unsigned char id,unsigned int offset,
+    const unsigned char* buffer,unsigned int length,unsigned int* count) {
+    return memory_bank_object_transfer(id,offset,(unsigned char*)buffer,length,count,1);
 }

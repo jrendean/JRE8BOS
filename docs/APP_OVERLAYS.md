@@ -1,9 +1,10 @@
 # App-local executable overlays
 
 BASIC and the existing FAT writer do not fit together in the current transient
-window. A fixed frontend retains program/variables while interpreter and writer
-code take turns occupying the same RAM. This adds no resident vectors or raw
-bank mapping and does not change SYSTEM.BIN or the OS ABI. The reusable loader
+window. A fixed frontend retains program/variables while interpreter, I/O and writer
+code take turns occupying the same RAM. Source now lives in two bank objects
+using OS ABI `0x002E` bounded writes/reads; variables and transfer buffers stay
+fixed. Applications never map banks directly. The reusable loader
 is `src/apps/app_overlay.c`; entry tables are ordinary C interfaces.
 
 ## Package and layout
@@ -12,8 +13,9 @@ Deploy these matching CPU-specific artifacts together under `OS`:
 
 | File | Contents |
 | --- | --- |
-| BASIC.COM | Fixed frontend, loader, OS callbacks, source, variables, input and pending filename buffers |
-| BASIC.OVL | Shared C interpreter and numeric runtime |
+| BASIC.COM | Fixed frontend, loader, streaming source callback, variables, input and transfer buffers |
+| BASIC.OVL | Shared C interpreter, bank/file adapter and numeric runtime |
+| BASICIO.OVL | INPUT editor, integer DATA scanner and RESTORE; own bounded bank-read adapter |
 | FWRITE.OVL | Shared app-local FAT create/replace API, VERA SD transport and RTC timestamps |
 
 Modules use absolute OS paths, independently of the current directory. Other
@@ -22,7 +24,8 @@ These native-code modules are not portable `.BAS` source.
 
 | Region, both current CPUs | Owner |
 | --- | --- |
-| `$2D00-$41FF` | Fixed frontend code/data and persistent BSS |
+| `$2D00-$3FFF` | Fixed frontend code/data and persistent BSS, entirely outside the bank window |
+| `$4000-$41FF` | Unused gap before the overlay |
 | `$4200-$7CFF` | One overlay, including its transient BSS |
 | `$7D00-$7EFF` | Minimum 512-byte application stack reserve before `$7F00` |
 
@@ -34,23 +37,40 @@ runtime layout. The loader zeros the declared BSS on each module load.
 
 Current measurements (2026-11-25), excluding the 20-byte disk header:
 
-| CPU | Fixed image / BSS | Engine payload / BSS | Writer payload / BSS | Highest overlay end, exclusive |
-| --- | --- | --- | --- | --- |
-| 6502 | 3,859 / 1,259 bytes | 10,215 / 0 bytes | 13,620 / 1,067 bytes | `$7B5F` |
-| Z80 | 2,609 / 1,259 bytes | 7,608 / 2 bytes | 12,083 / 1,071 bytes | `$7562` |
+| CPU | Fixed image / BSS | Engine payload / BSS | I/O payload / BSS | Writer payload / BSS | Highest overlay end, exclusive |
+| --- | --- | --- | --- | --- | --- |
+| 6502 | 4,274 / 518 bytes | 14,313 / 512 bytes | 4,626 / 80 bytes | 13,839 / 559 bytes | `$7BE9` |
+| Z80 | 2,950 / 518 bytes | 13,353 / 514 bytes | 3,710 / 80 bytes | 12,242 / 563 bytes | `$782B` |
 
-Both pass the 512-byte gate. 6502 leaves 929 bytes before `$7F00`; Z80 leaves
-2,462. The fixed frontend also stays below `$4200`. Future banked BASIC data
-must still obey the OS buffer restrictions: the 6502 bank window overlaps part
-of this address space, so do not map raw banks while executing these images or
-assume every fixed-state buffer is outside that window.
+Both pass the 512-byte gate. 6502 leaves 791 bytes before `$7F00`; Z80 leaves
+1,749. Fixed frontend ends are `$3FB8` / `$3A8C`, below `$4000` on both CPUs.
+The build and memory validator enforce this stricter buffer boundary. The
+bank window overlaps engine/writer code and the 6502 C stack; only resident
+bounded services may select a bank, restoring flat mapping before app execution.
+The engine reads files one sector at a time into its private 512-byte BSS buffer,
+avoiding repeated FAT traversal for each 64-byte bank transfer. The sector is
+accessed only after flat mapping returns and is discarded on overlay switches.
 
 ## Switching and failure recovery
+
+INPUT, READ and RESTORE yield from the engine before any module switch. The
+fixed frontend loads BASICIO, calls it, reloads the engine, then calls its
+resume entry. Current statement text/cursor, logical PC, next-line offset,
+loop/call stacks and DATA position stay in fixed context. BASICIO has its own
+80-byte workspace and bank-read routine; it never calls an overwritten engine
+callback. Console, key polling and cancellation callbacks stay fixed. This
+also applies to file-mode execution. Every I/O statement currently reloads
+the module/engine from SD; keep the matching files available during execution.
+This is a capacity solution, not a timing optimization.
+
+Missing/corrupt/wrong-version I/O reports File error after engine restoration,
+retaining the program. A fatal engine restoration failure releases the bank
+objects through fixed OS calls and exits without returning through invalid code.
 
 No switch occurs while the interpreter is on the call stack. Its SAVE callback
 validates the request and copies the filename into fixed storage. After
 `basic_submit()` returns to fixed code, the frontend loads FWRITE, calls its
-replacement entry with the fixed source buffer, and reloads BASIC. A queued
+replacement entry with a source callback/context/length, and reloads BASIC. A queued
 write is skipped if parsing/callback validation already failed.
 
 After an attempted writer load, including a corrupt or partly read one, fixed
@@ -58,13 +78,15 @@ code reloads BASIC before calling its API. Writer failure reports File error
 while retaining source and variables. If BASIC cannot be loaded initially or
 restored, fixed code prints `BASIC: cannot load OS\BASIC.OVL` and returns app
 status 1 to the shell. It never returns through overwritten interpreter code.
-Leaving the session loses unsaved in-memory source.
+Leaving the session loses unsaved in-memory source and releases both objects.
+Fatal engine restoration also releases them using fixed OS calls, without
+calling overwritten engine code.
 
-BASIC.COM, BASIC.OVL and FWRITE.OVL basenames are protected from SAVE, regardless
+BASIC.COM, BASIC.OVL, BASICIO.OVL and FWRITE.OVL basenames are protected from SAVE, regardless
 of case/directory. Persistent state must stay outside the overlay. Program-mode
-SAVE would need a continuation design preserving this call-stack boundary.
+SAVE remains unsupported; a future implementation must use the yield boundary.
 
-## Private module format, version 1
+## Private module format, version 4
 
 A 20-byte header precedes exactly the declared payload. Words are unsigned
 16-bit little-endian fields, decoded explicitly:
@@ -72,9 +94,9 @@ A 20-byte header precedes exactly the declared payload. Words are unsigned
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII `J8OV` |
-| 4 | Format/C-interface version, 1 |
+| 4 | Format/C-interface version, 4 |
 | 5 | CPU: 1 = current 65C02, 2 = current Z80 |
-| 6 | Role: 1 = BASIC, 2 = replacement writer |
+| 6 | Role: 1 = BASIC, 2 = replacement writer, 3 = BASIC I/O |
 | 7 | Reserved, zero |
 | 8..9 | Load address, currently `$4200` |
 | 10..11 | Nonzero payload length |
@@ -90,11 +112,25 @@ bounds, exact read sizes, EOF and CRC before calling the API. C function pointer
 are private to a matching compiler/CPU build, not a portable data-file ABI.
 Bump the version for incompatible table/loader changes. Future profiles need
 explicit memory layouts, CPU IDs and equivalent checks.
+Version 2 introduced the banked host/context and streaming writer. Version 3
+adds bounded loop/call stacks and logical statement positions to the context.
+Version 4 adds the engine resume entry, key callback and persistent DATA/request
+state. Versions 1..3 are rejected; deploy all four matching files together.
+There is no new resident ABI or resident size increase for these language features.
 
 ## Writer and validation
 
 `FAT_MUTATION_ONLY` excludes unused read-file/listing entry points and iterator
-state from the same shared FAT source. The normal profile is unchanged. APPEND
+state from the same shared FAT source. Its mount scratch aliases the work
+sector: mounting has finished before source bytes are staged, and no read-file
+state survives. The normal resident/COPY profile retains separate buffers.
+`FAT_FILE_STREAM` adds a non-reentrant synchronous source callback with logical
+offset, destination and exact byte count (at most 512). It must fill the entire
+request or return an error, and must not call FAT itself. BASIC reads banks
+through its fixed 64-byte bounce buffer, then copies into the writer sector
+after flat mapping is restored. Callback failure frees the new chain before
+directory commit, retaining the old file; legacy buffer-based calls remain
+available and callback state clears after every attempt. APPEND
 has a separate app adapter; ECHO still links both adapters, while replacement-
 only users avoid APPEND. Empty files are supported. Cleanup preserves the
 original data-write error, and the wrapper invalidates resident media caches
@@ -109,5 +145,10 @@ validation checks packaged overlay headers/CRC too. `scripts/test_basic.ps1
 -Guest` exercises real ROM/OS/VERA-SD SAVE/LOAD, shorter/empty replacement,
 failed paths, protected runtime files and source/variable preservation on both
 10 MHz CPUs. `tests/basic/smoke.ps1 -Faults` also checks missing/corrupt/truncated
-engines and missing/corrupt/wrong-CPU writers. Existing emulator models remain
+engines, missing/corrupt/wrong-CPU writers and version-3 module rejection.
+Existing emulator models remain
 unchanged; SD writes still use its volatile overlay.
+Acceptance also covers source beyond 16 KiB, streamed SAVE/reload, transactional
+edits and failed LOAD, repeated sessions and the public bank-write bounds.
+`-IoOnly` covers INPUT retry/Ctrl-C, file-mode execution, cross-bank DATA and
+RESTORE, plus I/O module absence/corruption/CPU/version/truncation recovery.

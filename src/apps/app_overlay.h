@@ -7,5 +7,6 @@
 #define APP_OVERLAY_LIMIT 0x7D00U
 #define APP_OVERLAY_BASIC 1
 #define APP_OVERLAY_FWRITE 2
+#define APP_OVERLAY_BASICIO 3
 void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size);
 #endif

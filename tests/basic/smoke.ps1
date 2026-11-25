@@ -1,20 +1,22 @@
-param([string]$Executable,[switch]$Faults)
+param([string]$Executable,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if(!$Executable) { $Executable=Join-Path $repoRoot 'output/tests/basic/basic-guest.exe' }
 $runRoot=Join-Path $repoRoot ('output/tests/basic/smoke/'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
-foreach($board in @('6502','z80')) {
-    $cases=if($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','engine-missing','engine-corrupt','engine-truncated')}else{@('normal')}
+foreach($board in $Machine) {
+    $cases=if($IoOnly){@('io','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}else{@('normal')}
     foreach($case in $cases) {
     $staged=Join-Path $runRoot "$board-$case"
     New-Item -ItemType Directory -Path $staged | Out-Null
     Copy-Item -Path (Join-Path $repoRoot "output/sd/$board/*") -Destination $staged -Recurse
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/BASIC.COM") -Destination (Join-Path $staged 'OS/BASIC.COM')
+    Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/system.bin") -Destination (Join-Path $staged 'SYSTEM.BIN')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
-    Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/BASIC.OVL"),(Join-Path $repoRoot "output/$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
-    if($case -ne 'normal') {
-        $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}else{'BASIC.OVL'}
+    Copy-Item -LiteralPath (Join-Path $repoRoot "output/tests/basic/$board-bank.COM") -Destination (Join-Path $staged 'OS/BNKTEST.COM')
+    Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/BASIC.OVL"),(Join-Path $repoRoot "output/$board/BASICIO.OVL"),(Join-Path $repoRoot "output/$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
+    if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-')) {
+        $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}else{'BASIC.OVL'}
         $modulePath=Join-Path $staged "OS/$module"
         if($case.EndsWith('-missing')) { Remove-Item -LiteralPath $modulePath }
         else {
@@ -22,11 +24,35 @@ foreach($board in @('6502','z80')) {
             if($case.EndsWith('-corrupt')) { $bytes[$bytes.Length-1]=$bytes[$bytes.Length-1] -bxor 1 }
             elseif($case.EndsWith('-wrongcpu')) { $bytes[5]=if($board -eq '6502'){2}else{1} }
             elseif($case.EndsWith('-truncated')) { $bytes=[byte[]]$bytes[0..40] }
+            elseif($case.EndsWith('-oldversion')) { $bytes[4]=3 }
             [IO.File]::WriteAllBytes($modulePath,$bytes)
         }
     }
     Copy-Item -LiteralPath (Join-Path $repoRoot 'assets/basic/COUNT.BAS') -Destination $staged
+    Copy-Item -Path (Join-Path $repoRoot 'assets/basic/*.BAS') -Destination (Join-Path $staged 'BASIC') -Force
+    $flowPrefix="10 A=0:FOR I=1 TO 2:GOSUB 30000:NEXT I`n20 PRINT A:END`n"
+    $flowPadding=''; $flowLine=100
+    while($flowPadding.Length -lt 16400) { $flowPadding+="$flowLine REM "+('X'*58)+"`n"; $flowLine+=10 }
+    [IO.File]::WriteAllText((Join-Path $staged 'FLOWBANK.BAS'),$flowPrefix+$flowPadding+"30000 FOR J=1 TO 2:A=A+I:NEXT J:RETURN`n",[Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $staged 'FLOWZERO.BAS'),"10 FOR I=2 TO 1`n"+$flowPadding+"30000 NEXT I:PRINT 88:END`n",[Text.Encoding]::ASCII)
     [IO.File]::WriteAllText((Join-Path $staged 'BAD.BAS'),"20 END`n10 PRINT 9`n",[Text.Encoding]::ASCII)
+    $large=''; $lineNumber=10
+    while($large.Length -lt 20000) {
+        $large+="$lineNumber REM "+('X'*58)+"`n"; $lineNumber+=10
+    }
+    $large+="10000 PRINT `"BANKED PROGRAM OK`"`n10010 END`n"
+    [IO.File]::WriteAllText((Join-Path $staged 'LARGE.BAS'),$large,[Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $staged 'LATEBAD.BAS'),$large+"1 END`n",[Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $staged 'TOOBIG.BAS'),('X'*32768),[Text.Encoding]::ASCII)
+    $maximum=''; $number=1
+    while($maximum.Length -lt 32767) {
+        $width=[Math]::Min(64,32767-$maximum.Length)
+        $record=if($width -eq 63){"$number PRINT 321"}else{"$number REM"}
+        $maximum+=$record.PadRight($width-1)+"`n"; ++$number
+    }
+    [IO.File]::WriteAllText((Join-Path $staged 'MAX.BAS'),$maximum,[Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $staged 'OVERMAX.BAS'),$maximum+"32767 END`n",[Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $staged 'IOBANK.BAS'),"10 READ A,B:PRINT A;B:RESTORE 30000:READ C:PRINT C:END`n"+$flowPadding+"30000 DATA -32768,32767`n",[Text.Encoding]::ASCII)
     $image=Join-Path $runRoot "$board-$case.img"
     & (Join-Path $repoRoot 'scripts/create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
     $before=(Get-FileHash -LiteralPath $image).Hash

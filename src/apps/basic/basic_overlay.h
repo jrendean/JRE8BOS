@@ -6,5 +6,6 @@ typedef struct {
     unsigned char (*submit)(basic*,const char*);
     unsigned char (*load)(basic*,const char*);
     void (*report)(basic*);
+    unsigned char (*resume)(basic*);
 } basic_overlay_api;
 #endif

@@ -41,7 +41,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         $bss=Address $text '__BSS_head'; $bssSize=(Address $text '__BSS_UNINITIALIZED_head')-$bss
     }
     $bytes=[IO.File]::ReadAllBytes($binary)
-    $base=if($fixedImage){0x2D00}else{0x4200}; $limit=if($fixedImage){0x4200}else{0x7D00}
+    $base=if($fixedImage){0x2D00}else{0x4200}; $limit=if($fixedImage){0x4000}else{0x7D00}
     if($Machine -eq 'z80') {
         if((Address $text '__tail') -gt $bss+$bssSize) { throw "$name has an initialized section after BSS; declare it before BSS in the private linker layout" }
         # z80asm includes contiguous zero BSS in a raw binary. It is initialized
@@ -52,13 +52,14 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
     }
     if($bytes.Length+$base -gt $limit -or $bss+$bssSize -gt $limit) { throw "$name exceeds its private memory region (end $($bss+$bssSize), limit $limit)" }
     if($fixedImage) {
+        if($bss+$bssSize -gt 0x4000) { throw 'BASIC transfer buffers overlap the mapped bank window' }
         Copy-Item -LiteralPath $binary -Destination (Join-Path $out 'BASIC.COM')
         Copy-Item -LiteralPath $map -Destination (Join-Path $out 'BASIC.map')
     } else {
         $entry=Address $text '_app_overlay_api'
         if($entry -lt $base -or $entry -ge $base+$bytes.Length) { throw 'Overlay API outside image' }
-        $kind=if($name -eq 'BASIC'){1}else{2}; $cpu=if($Machine -eq '6502'){1}else{2}
-        $header=[byte[]](74,56,79,86,1,$cpu,$kind,0,0,0,0,0,0,0,0,0,0,0,0,0)
+        $kind=if($name -eq 'BASIC'){1}elseif($name -eq 'BASICIO'){3}else{2}; $cpu=if($Machine -eq '6502'){1}else{2}
+        $header=[byte[]](74,56,79,86,4,$cpu,$kind,0,0,0,0,0,0,0,0,0,0,0,0,0)
         $fields=@($base,$bytes.Length,$entry,$bss,$bssSize)
         for($i=0;$i -lt $fields.Count;$i++) { $header[8+$i*2]=[byte]($fields[$i] -band 255); $header[9+$i*2]=[byte](($fields[$i] -shr 8) -band 255) }
         $crc=0xFFFF
@@ -78,10 +79,11 @@ $syscall=if($Machine -eq '6502'){'src/platform/6502/app/app_syscall.s'}else{'src
 $startup=if($Machine -eq '6502'){'src/platform/6502/app/transient_start.s'}else{'src/platform/z80/app/transient_start.asm'}
 $io=if($Machine -eq 'z80'){@('src/platform/z80/common/io_z80.asm')}else{@()}
 Build 'stub' (@($startup,$syscall,'src/apps/basic/basic_app.c','src/apps/app_overlay.c','src/apps/app_platform_led.c','src/drivers/driver_led_bank.c')+$io) @() $true
-Build 'BASIC' @('src/apps/basic/basic.c','src/apps/basic/basic_overlay.c') @() $false
+Build 'BASIC' @('src/apps/basic/basic.c','src/apps/basic/basic_guest.c','src/apps/basic/basic_store.c','src/apps/basic/basic_overlay.c') @() $false
+Build 'BASICIO' @('src/apps/basic/basic_io.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c') @() $false
 $rtc=if($Machine -eq '6502'){'src/platform/6502/app/rtc_timestamp_6502.s'}else{'src/platform/z80/app/rtc_timestamp_z80.asm'}
 $read=if($Machine -eq '6502'){'src/platform/6502/common/vera_sd_read_6502.s'}else{'src/platform/z80/common/vera_sd_read_z80.asm'}
 $write=if($Machine -eq '6502'){'src/platform/6502/common/vera_sd_write_6502.s'}else{'src/platform/z80/common/vera_sd_write_z80.asm'}
 Build 'FWRITE' (@('src/apps/app_file_overlay.c','src/apps/app_fat_file_write.c','src/apps/app_platform_block.c',
     'src/drivers/driver_vera_sd.c','src/drivers/driver_vera_sd_write.c','src/drivers/block_device.c','src/drivers/block_device_write.c',
-    'src/drivers/fat_read.c','src/drivers/fat_write_common.c','src/drivers/fat_timestamp.c','src/drivers/fat_file_write.c',$rtc,$read,$write)+$io) @('-DFAT_MUTATION_ONLY') $false
+    'src/drivers/fat_read.c','src/drivers/fat_write_common.c','src/drivers/fat_timestamp.c','src/drivers/fat_file_write.c',$rtc,$read,$write)+$io) @('-DFAT_MUTATION_ONLY','-DFAT_FILE_STREAM') $false

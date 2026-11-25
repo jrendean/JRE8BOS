@@ -21,41 +21,51 @@ small existing C engine before committing to the long-term implementation.
 | Expressions | Parentheses, unary sign, `+ - * /`; division truncates toward zero; comparisons `= <> < <= > >=` return -1/0 |
 | Output | `PRINT` numeric expressions and quoted literals; semicolon concatenates/suppresses final newline; comma inserts one space |
 | Flow | `REM`, colon-separated statements, `GOTO line`, `IF expr THEN line`, `END`, `STOP`; direct-mode jumps report unsupported |
+| Loops | `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
+| Subroutines | `GOSUB line`, `RETURN`; same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
+| Interactive input | `INPUT A`, `INPUT "prompt";A`; one signed decimal integer, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation |
+| Program data | Integer `DATA` lists, `READ A[,B...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
 | SAVE | Guest ASCII create/replace, including empty programs, using a shared app-local FAT writer overlay; program/variables retained |
 | Devices | `LED index,state`: indices 1..2, state 0/1; existing shared LED driver preserves UART MCR bits |
 | Cancellation | Ctrl-C at statement boundaries through the existing OS input-event API; unrelated events are consumed while running |
-| Limits | 511 source bytes including newlines, at most 79 bytes per numbered line, nesting limit 4 atom levels; fixed workspace, no malloc |
+| Limits | 32,767 source bytes including newlines; at most 79 bytes per numbered line; nesting limit 4 atom levels; no malloc |
 | Errors | Syntax, range/depth, program full, division by zero, missing line, break, file error, unsupported; running errors include line number |
 
 LOAD validates source records, not the grammar of every stored statement.
 Statement syntax errors are reported when executed. Runtime errors return to
-Ready. Strings are PRINT literals only. Numbered source is the initial format,
+Ready. Strings are PRINT/INPUT prompt literals only. Numbered source is the initial format,
 not a permanent restriction on the final language. Host callback tests exercise
 SAVE behavior; guest acceptance also exercises actual VERA SPI/SD writes.
 
 ## Required later slices
 
-The current three-file package and per-region measurements are documented in
+The current four-file package and per-region measurements are documented in
 [APP_OVERLAYS.md](APP_OVERLAYS.md). Both CPUs pass the 512-byte layout gate;
-worst-case stack use still needs measurement. The 511-byte source limit is
-unchanged; executable overlays solve code capacity rather than data capacity.
+worst-case stack use still needs measurement. Source now uses two 32 KiB bank
+objects (active/staging), requiring four free app banks and two catalog slots.
+Edits and LOAD commit by swapping stores after success; SAVE streams the active
+store through fixed buffers. Both objects are released when BASIC exits.
+This requires OS ABI `0x002E` and matching version-4 overlays. Loop/call stacks
+use logical offsets and columns, including across banks; neither is persisted
+by SAVE. Direct FOR/NEXT and GOSUB/RETURN are Unsupported. Stack exhaustion,
+loop mismatch, stray RETURN and checked NEXT overflow have documented errors.
 
 - SAVE code-size gate is resolved by app-local overlays. The original monolithic
   link exceeded the 6502 region; a fixed frontend now retains program/variables
   while engine and writer share a bounded code window. See
   [APP_OVERLAYS.md](APP_OVERLAYS.md) for layout, header and build gates.
-  Larger source storage and measured worst-case stack use remain open.
+  Measured worst-case stack use remains open.
 - Compare candidate C interpreters using both compilers and the same fixtures;
   measure numeric runtime, code, BSS and worst-case stack before promotion.
-- FOR/NEXT, GOSUB/RETURN, INPUT, INKEY$, DATA/READ/RESTORE, arrays, strings,
+- INKEY$, richer INPUT/file channels, arrays, strings,
   real arithmetic, math functions, structured source and procedures.
 - Real arithmetic is needed by the trajectory-game goal; this prototype's
   integer division is not the proposed final default `/` behavior.
 - App-linked VERA graphics/sprites/resources/audio, LCD, SNES/mouse and RTC
   bindings; capability/error schemas, timeouts, cleanup and text restoration.
-- Banked mutable program/array/string storage through an ownership-checked
-  common ABI; raw bank mapping is not an application storage shortcut.
+- Extend the working bounded banked source store to arrays/strings as needed;
+  raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure
   recovery. Existing FAT replacement is not promised to be power-fail atomic.
 - Broader cancellation/input coverage, stack high-water/timing measurements, full

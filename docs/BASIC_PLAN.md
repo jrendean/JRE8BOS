@@ -81,20 +81,20 @@ and a token cache flat initially; put program text, large arrays, and cold
 strings in banked objects when justified. Array/string lifetime and bank
 allocation are explicit; changing a line must invalidate cached offsets.
 
-The current resource helper loads immutable file resources; editable BASIC
-programs need a writable store. The public bank ABI currently exposes object
-reads and file-to-bank loading, but no general object-write call. A banked
-mutable interpreter therefore needs a measured, bounds/ownership-checked write
-service before it can store edits, arrays, or strings there. Start with flat
-storage for the language prototype; do not bypass the ABI using raw mapping,
-especially on 6502 where the bank window overlaps app code and the C stack.
+The initial flat prototype has been replaced by a bounded banked source store.
+ABI `0x002E` adds `mem_bank_object_write`; BASIC uses logical offsets and fixed
+64-byte transfer buffers. Active and staging objects hold 32 KiB each, with
+32,767 usable source bytes. Edits/LOAD swap stores only after success; SAVE
+streams the active object. Do not bypass the ABI using raw mapping, especially
+on 6502 where the bank window overlaps app code and the C stack.
 
-- [ ] Specify and measure the smallest safe bank-write API, including transfer
+- [x] Specify and measure the smallest safe bank-write API, including transfer
   buffers outside the mapped window, error/partial-write behavior, and object
   ownership. If adopted, update `os.h`, both CPU call gates/stubs, ABI version,
   `ABI.md`, SDK, and memory/size checks together; rebuild both platforms.
-- [ ] Prototype insertion/deletion, bounded compaction, string reclamation,
-  and partial-allocation failure recovery using the approved storage interface.
+- [x] Implement transactional insertion/replacement/deletion and partial-
+  allocation failure recovery through the bounded storage interface.
+- [ ] Add string reclamation when strings are implemented.
 
 ## Memory And Numeric Feasibility Gate
 
@@ -123,10 +123,11 @@ especially on 6502 where the bank window overlaps app code and the C stack.
 
 1. [ ] Freeze the compatibility matrix and reference fixtures. Cover whitespace,
    case, comments, quoted colons, operator precedence, errors, and line numbers.
-2. [ ] Implement direct expressions, `PRINT`, optional `LET`, scalar variables,
+2. [x] Implement direct expressions, `PRINT`, optional `LET`, scalar variables,
    `REM`, numbered-line insert/replace/delete, `LIST`, `NEW`, `RUN`, and `END`.
-3. [ ] Add `IF ... THEN ... ELSE`, `GOTO`, `GOSUB/RETURN`, `FOR/NEXT`, `STOP`,
-   `DATA/READ/RESTORE`, `INPUT`, and `INKEY$`. Define break and `CONT` semantics;
+3. [ ] Complete richer `IF ... THEN ... ELSE` and `INKEY$`. GOTO, GOSUB/RETURN,
+   bounded FOR/NEXT, STOP, integer INPUT and DATA/READ/RESTORE are implemented.
+   Define further break and `CONT` semantics;
    invalidate continuation after program edits.
 4. [ ] Add strings and arrays: `DIM`, `OPTION BASE`, subscripts, `LEN`, `MID$`,
    `LEFT$`, `RIGHT$`, `CHR$`, `ASC`, `STR$`, `VAL`, and required math functions.

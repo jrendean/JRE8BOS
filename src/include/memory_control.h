@@ -71,6 +71,10 @@ unsigned char memory_bank_object_read(unsigned char object_id,
                                       unsigned char* buffer,
                                       unsigned int length,
                                       unsigned int* bytes_read);
+/* Strict bounded write to banks already owned by a catalog object. Transfer
+ * buffers must be outside the mapped window; no bank selection is exposed. */
+unsigned char memory_bank_object_write(unsigned char object_id,unsigned int offset,
+    const unsigned char* buffer,unsigned int length,unsigned int* bytes_written);
 unsigned char memory_bank_write_raw(unsigned char bank,
                                     unsigned int offset,
                                     const unsigned char* buffer,

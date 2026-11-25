@@ -113,8 +113,16 @@ software. The hardware-dependent tasks below remain open while hardware is away.
 BASIC now has working guest ASCII SAVE/LOAD on both CPUs, including replacement
 and empty programs. A fixed frontend plus app-local overlays solves the writer
 code-size limit without resident growth; see [APP_OVERLAYS.md](APP_OVERLAYS.md).
-The next BASIC implementation priority is larger writable program storage
-(current source limit: 511 bytes), followed by language and device expansion.
+Larger writable program storage now supports 32,767 source bytes through two
+32 KiB bank objects, atomic staged edits/LOAD and streamed SAVE. ABI `0x002E`
+adds the bounded object write; 6502 resident reserve is now 319 bytes. Both
+CPU guest tests cover cross-bank transfers; hardware acceptance remains open.
+Bounded FOR/NEXT and GOSUB/RETURN now work on both guest CPUs, with same-line
+continuations and banked positions.
+Integer INPUT and DATA/READ/RESTORE now work on both guest CPUs through a
+separate app-local I/O module; deploy the four-file version-4 package together.
+Next BASIC work is strings/arrays and remaining input/language features,
+followed by the documented device bindings and stack/timing measurements.
 
 1. [x] Hardware-check COPY/MOVE file-boundary Ctrl-C on both CPUs. The user
    confirms it and both compiler regression suites pass. The current file,

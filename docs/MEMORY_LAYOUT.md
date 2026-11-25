@@ -174,9 +174,9 @@ $0000 | zero page            |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 31266 bytes (2026-11-15 FAT memory refactor)
-- loaded range: `$8100-$FB21`
-- free space before I/O page: 734 bytes
+- `SYSTEM.BIN`: 31681 bytes (2026-11-25 bounded bank-object write API)
+- loaded range: `$8100-$FCC0`
+- free space before I/O page: 319 bytes
 
 The resident system still calls the ROM-reclaim service during startup, but stage
 zero has already reclaimed ROM before loading it. This keeps startup idempotent
@@ -195,11 +195,20 @@ This low app region is intentionally below the resident system so apps no longer
 overwrite the high resident OS.
 
 BASIC is packaged as a fixed frontend plus app-local executable overlays on
-both CPUs. Its frontend/code/BSS stays in `$2D00-$41FF`; BASIC.OVL and FWRITE.OVL
+both CPUs. Its frontend/code/BSS stays in `$2D00-$3FFF`; BASIC.OVL and FWRITE.OVL
 share `$4200-$7CFF`, with the required 512-byte reserve below `$7F00`.
 The Z80 BASIC frontend uses contiguous private BSS rather than the ordinary
 `$7800` app BSS placement. These are app-private allocations inside the existing
-transient region; resident layout and ABI are unchanged. See
+transient region. ABI `0x002E` adds bounded object writes; BASIC keeps active
+and staging source in two 32 KiB objects (four banks, two catalog slots), with
+32,767 usable source bytes. Fixed 64-byte transfer buffers remain below `$4000`.
+Version-4 BASIC keeps eight loop frames and eight return frames in fixed BSS;
+they contain logical offsets/columns, not pointers into banked source. Fixed
+BSS is now 518 bytes on each CPU, including the DATA cursor and I/O request;
+measured frontend ends are `$3FB8` / `$3A8C`. INPUT and DATA handling live in
+`BASICIO.OVL` in the same overlay window. Engine yields return to fixed code
+before switching and resume afterward. The 512-byte minimum stack gate remains.
+The 6502 resident grows 415 bytes; Z80 SYSTEM.BIN is 26,369 bytes. See
 [APP_OVERLAYS.md](APP_OVERLAYS.md) for measured ends, format and build gates.
 
 ## Z80
@@ -362,11 +371,11 @@ $0000 | RAM                  |
 
 Current measured resident size:
 
-- `SYSTEM.BIN`: 25915 bytes (2026-11-15 FAT memory refactor)
-- loaded range: `$8400-$E93A`
-- free space before high runtime/state reserve: 3781 bytes
-- sector-rounded free space before high runtime/state reserve: 3584 bytes
-- current resident tail buffered over old stage-zero memory during boot: 1024 bytes
+- `SYSTEM.BIN`: 26369 bytes (2026-11-25 bounded bank-object write API)
+- loaded range: `$8400-$EB00`
+- free space before high runtime/state reserve: 3327 bytes
+- sector-rounded free space before high runtime/state reserve: 3072 bytes
+- current resident tail buffered over old stage-zero memory during boot: 1536 bytes
 
 The Z80 and 6502 VERA SD block paths use platform-specific assembly for the
 512-byte read/write payload loops behind the portable block driver interface.
@@ -395,6 +404,9 @@ banked storage through the allocator/object API and read it through bounded
 object reads. Raw mapping stays inside `BANK.COM`, because a normal transient
 `.COM` can have code or read-only data in `$4000-$7FFF` and would corrupt its
 own execution path if the window stayed enabled.
+ABI `0x002E` also provides bounded object writes from buffers outside the window;
+mutable clients need no raw map call. Both current CPU banking backends are
+hardware-established; this new write service still needs hardware acceptance.
 
 Both `ECHO > FILE` and `ECHO >> FILE` are application-local. `ECHO.COM` links
 the replacement, append, and FAT/SD-write implementation, so `SYSTEM.BIN` does

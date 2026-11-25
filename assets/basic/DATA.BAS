@@ -1,0 +1,12 @@
+10 REM DATA is available even when it appears after END.
+20 A=0
+30 FOR I=1 TO 4
+40 READ B
+50 A=A+B
+60 NEXT I
+70 PRINT "DATA SUM=";A
+80 RESTORE 200
+90 READ B,C
+100 PRINT "FIRST=";B;", SECOND=";C
+110 END
+200 DATA 3,-2,7,10

@@ -1,0 +1,11 @@
+#ifndef APP_OVERLAY_H
+#define APP_OVERLAY_H
+/* Private app-local modules, not a new resident OS ABI. Both current ports
+ * reserve $4200-$7CFF for one overlay and leave $7D00-$7EFF for the stack gate.
+ * Header fields are explicit little-endian bytes; callable tables are C. */
+#define APP_OVERLAY_BASE 0x4200U
+#define APP_OVERLAY_LIMIT 0x7D00U
+#define APP_OVERLAY_BASIC 1
+#define APP_OVERLAY_FWRITE 2
+void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size);
+#endif

@@ -204,6 +204,13 @@ slot 1 and image data at `$1C020` while the resident text console is active.
 
 ## Game Helper And Demo
 
+BASIC's working ASCII SAVE path uses the shared app-local file writer through
+a private executable overlay. Apps with similar code pressure can reuse that
+C interface after reserving its bounded window; this is not a resident loader
+or a new OS service. See [APP_OVERLAYS.md](APP_OVERLAYS.md) for packaging,
+calling/lifetime restrictions and memory validation. BASIC syntax and file
+behavior are documented in [BASIC_REFERENCE.md](BASIC_REFERENCE.md).
+
 Shared app-linked headers and implementations are the intended foundation for
 both C games and BASIC bindings. Extend the existing input/VERA/resource headers
 with focused controls, timing, audio, and session cleanup services; see

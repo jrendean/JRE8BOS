@@ -14,6 +14,7 @@ unsigned char fat_buffer[512];
 fat_params_t fat_params;
 block_device_status_t fat_work_status;
 unsigned int fat_volume_lba;
+#if !defined(FAT_MUTATION_ONLY)
 static unsigned int fat_dir_cursor_sector;
 static unsigned int fat_dir_cursor_entry;
 static unsigned int fat_dir_cursor_root_sectors;
@@ -21,6 +22,7 @@ static unsigned int fat_dir_cursor_cluster;
 static unsigned int fat_dir_cursor_sector_in_cluster;
 static unsigned char fat_dir_cursor_is_root;
 static unsigned char fat_dir_cursor_valid;
+#endif
 #if defined(DEBUGOUTPUT)
 static fat_diag_t fat_diag;
 #endif
@@ -625,6 +627,7 @@ fat_status_t fat_init(void) {
     return FAT_OK;
 }
 
+#if !defined(FAT_MUTATION_ONLY)
 fat_status_t fat_find_path(const char* path, fat_dirent_t* entry) {
     char filename[FAT_MAX_FILENAME];
     unsigned char parent_is_root;
@@ -791,6 +794,7 @@ fat_status_t fat_dir_read_next(fat_dirent_t* entry, unsigned char* found) {
     return FAT_OK;
 }
 
+#endif
 unsigned char fat_cluster_is_eof(unsigned int cluster) {
     return (unsigned char)(cluster < 2 || cluster >= 0xFFF8);
 }
@@ -811,6 +815,7 @@ fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster) 
     return FAT_OK;
 }
 
+#if !defined(FAT_MUTATION_ONLY)
 fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
     unsigned int cluster;
     unsigned int cluster_sector;
@@ -962,3 +967,4 @@ fat_status_t fat_build_sector_list(fat_dirent_t* entry, unsigned int* sectors, u
     return FAT_OK;
 }
 #endif
+#endif /* !FAT_MUTATION_ONLY */

@@ -8,11 +8,11 @@ shared C integer prototype lives in `src/apps/basic/`, builds as `OS/BASIC.COM`
 on both current CPUs, and is documented in [BASIC_COMPATIBILITY.md](BASIC_COMPATIBILITY.md).
 It is a feasibility candidate, not a frozen language/engine choice. Direct mode,
 numbered editing, control flow, ASCII LOAD and LED bindings are the initial slice.
-SAVE has a tested core callback but is explicitly unsupported in the guest:
-linking the existing app-local FAT writer exceeds the 6502 app window by 6,248
-bytes. Resolve that code/storage gate before claiming a usable load/save profile
-or adding the much larger real-number/string/graphics surface. Preserve the
-512-byte app stack gate, current resident layout and all public C interfaces.
+SAVE now uses a shared app-local FAT overlay, resolving the original monolithic
+link overflow without growing SYSTEM.BIN. Source and variables remain in the
+fixed frontend while code is swapped. See [APP_OVERLAYS.md](APP_OVERLAYS.md).
+Larger source storage and the real-number/string/graphics surface remain open.
+Preserve the 512-byte app stack gate, resident layout and public C interfaces.
 
 ## Product And Compatibility Contract
 
@@ -113,9 +113,11 @@ especially on 6502 where the bank window overlaps app code and the C stack.
   file buffers, and token cache. Test allocation failure and recursion limits.
 - [ ] Measure a full projected feature slice, not just an empty parser. If code
   exceeds transient space, reduce the first profile or separately implement a
-  portable executable-overlay/loader design. Banked data cannot execute code
-  and does not by itself make a larger interpreter fit. Do not relocate OS regions or
-  assume overlays exist to get around this gate.
+  portable executable-overlay/loader design. App-local overlays now exist for
+  the engine and FAT writer; retain their measured per-region gates as features
+  grow. Banked data cannot execute code and does not by itself make a larger
+  interpreter fit. Do not relocate OS regions or assume resident overlay
+  services exist to get around this gate.
 
 ## Language Delivery Tasks
 
@@ -129,7 +131,7 @@ especially on 6502 where the bank window overlaps app code and the C stack.
 4. [ ] Add strings and arrays: `DIM`, `OPTION BASE`, subscripts, `LEN`, `MID$`,
    `LEFT$`, `RIGHT$`, `CHR$`, `ASC`, `STR$`, `VAL`, and required math functions.
    Specify implicit declarations, variable-name significance, and string limits.
-5. [ ] Implement ASCII `LOAD`/`SAVE` using OS read/path services and app-linked
+5. [x] Implement ASCII `LOAD`/`SAVE` using OS read/path services and app-linked
    FAT mutation code. Stage examples automatically. Preserve the current program
    on a failed load and report failed saves. Measure the FAT write code cost.
 6. [ ] Extend the documented language profile where useful: structured loops,

@@ -11,6 +11,7 @@ fat_status_t fat_write_data_to_new_chain(const unsigned char* data,
     unsigned int data_idx = 0;
     unsigned int copy_count;
     unsigned int i;
+    block_device_status_t failed_io;
 
     if (first_cluster == 0 || data == 0) {
         return FAT_ERR_NOTFOUND;
@@ -65,9 +66,10 @@ fat_status_t fat_write_data_to_new_chain(const unsigned char* data,
 
             fat_work_status = block_device_write(cluster_sector + sector_idx, fat_buffer);
             if (fat_work_status != BD_OK) {
+                failed_io = fat_work_status;
                 fat_free_cluster_chain(*first_cluster);
                 *first_cluster = 0;
-                return fat_status_from_block_status(fat_work_status);
+                return fat_status_from_block_status(failed_io);
             }
 
             data_idx += copy_count;
@@ -158,7 +160,7 @@ fat_status_t fat_write_file_new_path(const char* path, const unsigned char* data
     fat_dirent_t existing;
     fat_status_t status;
 
-    if (path == 0 || path[0] == '\0' || data == 0 || length == 0) {
+    if (path == 0 || path[0] == '\0' || data == 0) {
         return FAT_ERR_NOTFOUND;
     }
 
@@ -187,7 +189,7 @@ fat_status_t fat_write_file_replace_path(const char* path, const unsigned char* 
     unsigned int old_cluster;
     unsigned int new_cluster = 0;
 
-    if (path == 0 || path[0] == '\0' || data == 0 || length == 0) {
+    if (path == 0 || path[0] == '\0' || data == 0) {
         return FAT_ERR_NOTFOUND;
     }
 

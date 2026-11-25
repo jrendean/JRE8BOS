@@ -8,7 +8,7 @@ Microsoft BASIC, QBasic, GW-BASIC, or Commander X16 dialect compatibility.
 
 The [feature matrix](BASIC_COMPATIBILITY.md) separates working, partial and
 planned functionality. The [delivery plan](BASIC_PLAN.md) describes the larger
-language target. In particular, **guest SAVE, floating point, string variables,
+language target. In particular, **floating point, string variables,
 arrays, FOR/NEXT and VERA commands are not implemented**.
 
 ## Contents
@@ -159,7 +159,7 @@ without LET and numbered-line editing are also supported syntax.
 | LIST | `LIST` | Standalone direct command |
 | RUN | `RUN` | Standalone direct command |
 | LOAD | `LOAD "path"` | Standalone direct command |
-| SAVE | `SAVE "path"` | Recognized standalone direct command; unavailable in guest build |
+| SAVE | `SAVE "path"` | Standalone direct command; creates/replaces an ASCII program file |
 | LET | `[LET] A=expression` | Direct execution or stored program |
 | PRINT | `PRINT [item { ; item | , item }...] [; | ,]` | Direct execution or stored program |
 | REM | `REM [comment]` | Direct execution or stored program |
@@ -228,15 +228,37 @@ An empty file successfully loads an empty program. See the exact
 SAVE "BASIC\MYPROG.BAS"
 ```
 
-**Recognized, but unavailable in the current guest build.** A correctly formed
-SAVE command reports `? Unsupported` and writes no file. The program stays in
-memory. Invalid filename/command syntax still reports a syntax error.
+Writes the whole stored program as ASCII with LF line endings, including its
+numbered lines and original stored text. It creates a missing file or replaces
+an existing regular writable file without confirmation. Saving after NEW
+creates a zero-length file, or truncates an existing file to zero length.
+The filename is a nonempty double-quoted literal with the same path rules as
+LOAD; no extension is added. SAVE is direct-only and does not append.
 
-The portable engine has a SAVE callback and in-memory round-trip tests.
-`BASIC_FAT_SAVE` is an isolated link-size experiment, not a supported build
-profile: linking the existing app-local writer does not fit the 6502 app
-window. No guest overwrite, append, recovery or power-loss guarantee is
-available yet. The larger language plan still requires working guest SAVE.
+Program text, numeric variables and LED state remain unchanged. Syntax errors
+report Syntax error. Missing directories, protected/read-only targets, media
+and capacity failures report File error. Directory, hidden and system targets
+are denied by the shared writer. The runtime filenames BASIC.COM, BASIC.OVL
+and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
+
+The writer builds a new FAT chain before switching an existing directory entry
+to it, then releases the old chain. Tested data-write and directory-update
+failures preserve the prior file when those writes did not commit. This is
+not a power-fail-atomic transaction: partial sector/mirrored-FAT writes, media
+removal, or a failure freeing an old chain may require filesystem recovery.
+An error does not promise that disk contents are unchanged; the in-memory
+program remains available for another SAVE attempt.
+
+Install OS/BASIC.COM, OS/BASIC.OVL and OS/FWRITE.OVL from the same CPU build.
+The frontend temporarily swaps code modules to fit the app window. A missing,
+incompatible or corrupt writer reports File error and reloads the engine so
+the program can still run. If the engine itself cannot be loaded/reloaded,
+BASIC prints `BASIC: cannot load OS\BASIC.OVL` and exits with status 1.
+
+In the current emulator, guest writes use the session's volatile SD overlay.
+SAVE followed by LOAD works during that session, but closing the emulator
+discards those writes. Persistent emulator SD storage is still deferred; on
+physical hardware SAVE writes the actual card.
 
 ### BYE
 
@@ -394,8 +416,9 @@ reaches it because INPUT is not implemented. Successful loading replaces the
 whole program; there is no MERGE, partial import or automatic RUN.
 
 Managed emulator images are refreshed from `output/sd/<cpu>` by the build
-workflow. This host staging mechanism does not provide a BASIC SAVE command
-or expose host filesystem operations to the guest.
+workflow. BASIC SAVE uses the guest FAT/SD path, independently of that staging
+mechanism; it does not expose host filesystem operations. Emulator writes last
+only for the current emulator session until persistent SD overlays are added.
 
 ## Errors and limits
 
@@ -411,8 +434,8 @@ shell with status 1. The displayed messages are:
 | Division by zero | `/` has a zero divisor |
 | Missing line | A taken jump targets a line absent from the program |
 | Break | Ctrl-C received at a statement checkpoint |
-| File error | File open/read failure, invalid file bytes, or input exceeding the guest read buffer |
-| Unsupported | Guest SAVE, a taken direct-mode jump, or a missing device callback |
+| File error | Failed open/read/write, invalid source bytes, missing path, disk/directory full, denied/protected target, invalid writer module, or oversized input file |
+| Unsupported | A taken direct-mode jump or a missing device callback in an embedding host |
 
 Some LOAD record-validation failures, including invalid line numbers, are
 reported as Syntax error rather than the error used for interactive editing.
@@ -443,51 +466,6 @@ a statement can also perform work before detecting invalid trailing syntax;
 correct the source rather than relying on erroneous statements having no effect.
 There is no autosave, persistent variable store or recovery of a discarded
 interactive session.
-
-## Examples
-
-### Counting loop
-
-```basic
-10 REM Count from one to five
-20 A=1
-30 PRINT "COUNT ";A
-40 A=A+1
-50 IF A<=5 THEN 30
-60 END
-```
-
-Run with RUN after entering the lines, or load the staged
-`BASIC\COUNT.BAS` example. Output is COUNT 1 through COUNT 5 on separate lines.
-
-### Portable board LEDs
-
-```basic
-10 LED 1,1
-20 LED 2,0
-30 PRINT "LED 1 ON; LED 2 OFF"
-40 END
-```
-
-The staged `BASIC\LEDS.BAS` demonstrates the same device operation. To switch
-both LEDs off afterward, enter `LED 1,0:LED 2,0` at Ready.
-
-### Editing and inspecting a program
-
-```text
-30 PRINT A
-10 A=2
-20 A=A*7
-LIST
-RUN
-20 A=A*8
-RUN
-20
-RUN
-```
-
-LIST shows lines 10, 20 and 30 in that order. The three RUN commands print
-14, 16 and 2 respectively. The bare `20` deletes the multiplication line.
 
 ## Examples
 
@@ -545,13 +523,33 @@ then reports those settings. To clear them afterward in interactive mode:
 LED 1,0:LED 2,0
 ```
 
+### SAVE and reload a program
+
+The staged [PERSIST.BAS](../assets/basic/PERSIST.BAS) provides a small file
+round-trip example. Enter these commands at Ready:
+
+```basic
+LOAD "BASIC\PERSIST.BAS"
+RUN
+SAVE "BASIC\COPY.BAS"
+NEW
+LOAD "BASIC\COPY.BAS"
+RUN
+```
+
+Both RUN commands print `BASIC FILE ROUND TRIP` and `ANSWER=42`. SAVE is a
+direct command, so the `.BAS` file itself does not contain an executable SAVE
+statement. Closing the emulator discards the copy until persistent emulator
+storage is implemented; exiting/restarting BASIC inside the same emulator
+session leaves the saved file available.
+
 ## Planned features
 
 These spellings are targets/proposals, not currently accepted syntax:
 
 | Area | Planned or proposed surface |
 | --- | --- |
-| Complete program persistence | Working guest SAVE, larger source storage and defined replacement/failure behavior |
+| Larger program storage | Writable banked source storage; file channels and broader recovery behavior |
 | Loops and subroutines | FOR/NEXT, GOSUB/RETURN, richer IF/ELSE, structured loops/procedures |
 | Input and data | INPUT, INKEY$, DATA/READ/RESTORE |
 | Values | Real numbers, strings, arrays/DIM, OPTION BASE, math and string functions |

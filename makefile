@@ -77,7 +77,7 @@ APP_FAT_TIMESTAMP_SRCS = src/drivers/fat_timestamp.c
 APP_FAT_TIMESTAMP_APPS = LABEL TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_6502_SRCS_$(app) += src/platform/6502/app/rtc_timestamp_6502.s))
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_Z80_SRCS_$(app) += src/platform/z80/app/rtc_timestamp_z80.asm))
-APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_platform_block.c \
+APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_fat_file_append.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) \
@@ -122,7 +122,7 @@ APP_FAT_ATTR_SRCS = src/apps/app_fat_attr.c src/apps/app_platform_block.c \
 
 APP_SRCS_HELP = src/apps/help.c
 APP_SRCS_HELLO = src/apps/hello.c
-APP_SRCS_BASIC = src/apps/basic/basic.c src/apps/basic/basic_app.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
+# BASIC has a fixed frontend and separate engine/FAT overlays; see build_basic.ps1.
 APP_SRCS_LED = src/apps/led.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
 APP_SRCS_LCD = src/apps/lcd.c src/apps/app_platform_lcd.c src/drivers/driver_hd44780.c
 APP_SRCS_VERA = src/apps/vera.c src/apps/app_vera_psg.c src/apps/app_status.c src/apps/app_platform_block.c
@@ -357,6 +357,7 @@ stage0_6502: directories
 
 apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/FWRITE.OVL' -Destination '$(SD6502)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SD6502)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS' -Destination '$(SD6502)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine 6502 -OutputRoot $(OUTDIR)
@@ -379,7 +380,10 @@ app_6502_$(1): system_6502
 		-o $(OUT6502)/$(1).COM
 endef
 
-$(foreach app,$(APP_NAMES),$(eval $(call APP_6502_RULE,$(app))))
+$(foreach app,$(filter-out BASIC,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
+
+app_6502_BASIC: system_6502
+	$(PS_SCRIPT) scripts/build_basic.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 rom_z80: directories
 	$(Z88DK) +z80 --no-crt \
@@ -450,6 +454,7 @@ stage0_z80: directories
 
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/FWRITE.OVL' -Destination '$(SDZ80)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SDZ80)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS' -Destination '$(SDZ80)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine z80 -OutputRoot $(OUTDIR)
@@ -471,7 +476,10 @@ app_z80_$(1): system_z80
 		-m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 endef
 
-$(foreach app,$(APP_NAMES),$(eval $(call APP_Z80_RULE,$(app))))
+$(foreach app,$(filter-out BASIC,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
+
+app_z80_BASIC: system_z80
+	$(PS_SCRIPT) scripts/build_basic.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 attiny_input_adapter: directories
 	$(AVR_GCC) -mmcu=$(ATTINY_MCU) $(ATTINY_CFLAGS) \

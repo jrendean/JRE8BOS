@@ -194,6 +194,14 @@ for now.
 This low app region is intentionally below the resident system so apps no longer
 overwrite the high resident OS.
 
+BASIC is packaged as a fixed frontend plus app-local executable overlays on
+both CPUs. Its frontend/code/BSS stays in `$2D00-$41FF`; BASIC.OVL and FWRITE.OVL
+share `$4200-$7CFF`, with the required 512-byte reserve below `$7F00`.
+The Z80 BASIC frontend uses contiguous private BSS rather than the ordinary
+`$7800` app BSS placement. These are app-private allocations inside the existing
+transient region; resident layout and ABI are unchanged. See
+[APP_OVERLAYS.md](APP_OVERLAYS.md) for measured ends, format and build gates.
+
 ## Z80
 
 Current Z80 boot artifacts:

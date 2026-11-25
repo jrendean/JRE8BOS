@@ -9,7 +9,7 @@ $compiler = Join-Path $ToolRoot 'cc65/bin/cl65.exe'
 $simulator = Join-Path $ToolRoot 'cc65/bin/sim65.exe'
 $sources = @('tests/fat/memory_test.c', 'src/drivers/fat_read.c',
     'src/drivers/fat_legacy_lookup.c',
-    'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c',
+    'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c', 'src/drivers/fat_file_write.c',
     'src/drivers/fat_delete.c', 'src/apps/app_fat_copy.c', 'src/apps/app_fat_del.c')
 $objects = @()
 foreach ($source in $sources) {
@@ -23,8 +23,10 @@ $binary = Join-Path $testOutput 'fat_test'
 if ($LASTEXITCODE -ne 0) { throw 'FAT test link failed' }
 $scenarios = @('multi-cluster', 'empty', 'partial', 'nested', 'partition',
     'overwrite', 'disk-full', 'source-read-failure', 'data-write-failure',
-    'remount-failure', 'directory-full', 'legacy-lookup')
-foreach ($mode in 0..11) {
+    'remount-failure', 'directory-full', 'legacy-lookup', 'write-new', 'write-replace',
+    'write-empty-new', 'write-empty-replace', 'write-data-failure', 'write-full',
+    'write-readonly', 'write-directory-failure', 'write-nested', 'write-read-failure')
+foreach ($mode in 0..21) {
     Write-Host "6502 FAT scenario: $($scenarios[$mode])"
     & $simulator $binary "$mode"
     if ($LASTEXITCODE -ne 0) { throw "6502 FAT scenario failed: $($scenarios[$mode])" }
@@ -50,7 +52,7 @@ $finished = Get-TestAddress '_fat_test_finished'
 if ((Get-TestAddress '__BSS_UNINITIALIZED_head') -gt 0x7F00) { throw 'FAT test BSS overlaps stack reserve' }
 $program = [IO.File]::ReadAllBytes($z80Binary)
 if ($program.Length -gt (0xF000 - 0x8400)) { throw 'FAT test code overlaps scenario byte' }
-foreach ($mode in 0..11) {
+foreach ($mode in 0..21) {
     $memory = New-Object byte[] 65536
     [Array]::Copy($program, 0, $memory, 0x8400, $program.Length)
     $memory[0xF000] = [byte]$mode

@@ -9,6 +9,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   `docs/BASIC_REFERENCE.md`, `docs/BASIC_COMPATIBILITY.md` and relevant examples
   in the same change. Include contexts, arguments/ranges/units, side effects,
   errors and limits; distinguish planned features from working guest support.
+- BASIC now uses a fixed frontend and app-local engine/FAT-writer overlays.
+  Keep source/variables outside the shared window and switch code only after
+  the engine returns. Deploy BASIC.COM/BASIC.OVL/FWRITE.OVL together; preserve
+  the per-region build/CRC checks and 512-byte stack gate. See APP_OVERLAYS.md.
 
 - Any update to `output/sd/<cpu>` must also refresh its managed emulator image
   `output/images/<cpu>/sdcard.img` using `scripts/update_emulator_sd.ps1`.
@@ -292,5 +296,6 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - After each major code change, finish the host build/size check first, then
   update the docs while hardware testing is happening so the measured state does
   not drift out of date.
-- Document paused ideas instead of deleting the context. Banking, deeper paths,
-  overlays, and compatibility shims are future work, not forgotten work.
+- Document paused ideas instead of deleting the context. Extended banking,
+  deeper paths, resident overlay services and compatibility shims remain future
+  work; BASIC's private app-local overlays already exist in APP_OVERLAYS.md.

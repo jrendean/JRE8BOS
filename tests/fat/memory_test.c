@@ -20,6 +20,7 @@ static unsigned char disk[SECTORS][512], initial_fat[512], check_buffer[512];
 static unsigned char mode, volume, read_failed, write_failed;
 static unsigned char opened, closed, invalidated, mount_reads;
 static unsigned int source_offset, source_size;
+static unsigned int fail_read_lba=0xFFFF,fail_write_lba=0xFFFF;
 static fat_dirent_t source_entry;
 static const unsigned int source_clusters[] = { 3, 5, 7, 9 };
 
@@ -95,6 +96,7 @@ unsigned char block_device_set_backend(block_device_backend_t backend) {
 block_device_status_t block_device_init(void) { return BD_OK; }
 block_device_status_t block_device_read(unsigned int lba, unsigned char* data) {
     assert(lba < SECTORS);
+    if(lba==fail_read_lba) { fail_read_lba=0xFFFF; return BD_ERR_IO; }
     if (lba == 0) {
         mount_reads++;
         if (mode == REMOUNT_FAILURE && mount_reads == 2) return BD_ERR_IO;
@@ -104,6 +106,7 @@ block_device_status_t block_device_read(unsigned int lba, unsigned char* data) {
 }
 block_device_status_t block_device_write(unsigned int lba, const unsigned char* data) {
     assert(lba < SECTORS);
+    if(lba==fail_write_lba) { fail_write_lba=0xFFFF; return BD_ERR_IO; }
     if (mode == WRITE_FAILURE && !write_failed && lba >= volume + 5 && lba != data_lba(2)) {
         write_failed = 1;
         return BD_ERR_IO;
@@ -149,12 +152,53 @@ static void verify_file(const char* path, unsigned int size) {
     }
     assert(fat_read_file_bytes(&found, offset, check_buffer, 512, &count) == FAT_OK && count == 0);
 }
+static void run_write(void) {
+    fat_dirent_t found; fat_status_t status; unsigned int i,count,free_cluster=4;
+    const unsigned char* data=(const unsigned char*)"10 PRINT 42\n20 END\n";
+    const char* path=mode==20?"DIR/SAVED.BAS":"SAVED.BAS";
+    unsigned int length=(unsigned int)strlen((const char*)data);
+    fixture(); assert(fat_init()==FAT_OK);
+    if(mode==13 || mode==15 || mode==16 || mode==18 || mode==19) {
+        entry(&disk[3][64],"SAVED.BAS",mode==18?FAT_ATTR_READ_ONLY:FAT_ATTR_ARCHIVE,11,3);
+        set_cluster(11,0xFFFF); memcpy(disk[data_lba(11)],"old",3);
+    }
+    if(mode==14 || mode==15) length=0;
+    if(mode==17) for(i=2;i<256;++i) set_cluster(i,0xFFFF);
+    memcpy(initial_fat,disk[1],512);
+    if(mode==16) {
+        while(read_u16_le(disk[1]+free_cluster*2)) ++free_cluster;
+        fail_write_lba=data_lba(free_cluster);
+    }
+    if(mode==19) fail_write_lba=3;
+    if(mode==21) fail_read_lba=3;
+    status=fat_write_file_replace_path(path,data,length);
+    if(mode==16 || mode==17 || mode==18 || mode==19 || mode==21) {
+        assert(status!=FAT_OK);
+        if(mode==16 || mode==19 || mode==21) assert(status==FAT_ERR_READ);
+        if(mode==18) assert(status==FAT_ERR_DENIED);
+        assert(!memcmp(initial_fat,disk[1],512)); assert(!memcmp(disk[1],disk[2],512));
+        if(mode==16 || mode==18 || mode==19) {
+            assert(fat_find_path(path,&found)==FAT_OK && found.start_cluster==11 && found.file_size==3);
+            assert(!memcmp(disk[data_lba(11)],"old",3));
+        }
+    } else {
+        assert(status==FAT_OK); assert(fat_find_path(path,&found)==FAT_OK && found.file_size==length);
+        if(!length) assert(found.start_cluster==0);
+        else {
+            assert(fat_read_file_bytes(&found,0,check_buffer,sizeof check_buffer,&count)==FAT_OK);
+            assert(count==length && !memcmp(check_buffer,data,length));
+        }
+        if(mode==13 || mode==15) assert(read_u16_le(disk[1]+22)==0);
+        assert(!memcmp(disk[1],disk[2],512));
+    }
+}
 static void run(void) {
     fat_status_t status;
     fat_dirent_t found;
     unsigned int cluster, next, i;
     const char* src = mode == NESTED ? "DIR/NEST.BIN" : "SOURCE.BIN";
     const char* dst = mode == NESTED ? "DIR/DEST.BIN" : "DEST.BIN";
+    if(mode>=12) { run_write(); return; }
     fixture();
     assert(fat_init() == FAT_OK);
     mount_reads = 0;
@@ -229,8 +273,8 @@ void system_main(void) {
 int main(int argc, char** argv) {
     assert(argc == 2);
     mode = (unsigned char)(argv[1][0] - '0');
-    if (argv[1][1]) mode = 10 + (unsigned char)(argv[1][1] - '0');
-    assert(mode <= LOOKUP);
+    if (argv[1][1]) mode = (unsigned char)(mode*10+(argv[1][1]-'0'));
+    assert(mode <= 21);
     run();
     puts("FAT mount/copy/lookup checks passed");
     return 0;

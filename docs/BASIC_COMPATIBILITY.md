@@ -22,7 +22,7 @@ small existing C engine before committing to the long-term implementation.
 | Output | `PRINT` numeric expressions and quoted literals; semicolon concatenates/suppresses final newline; comma inserts one space |
 | Flow | `REM`, colon-separated statements, `GOTO line`, `IF expr THEN line`, `END`, `STOP`; direct-mode jumps report unsupported |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
-| SAVE | Core callback and round-trip fixtures exist; guest command explicitly reports Unsupported; app-local FAT writer does not fit yet |
+| SAVE | Guest ASCII create/replace, including empty programs, using a shared app-local FAT writer overlay; program/variables retained |
 | Devices | `LED index,state`: indices 1..2, state 0/1; existing shared LED driver preserves UART MCR bits |
 | Cancellation | Ctrl-C at statement boundaries through the existing OS input-event API; unrelated events are consumed while running |
 | Limits | 511 source bytes including newlines, at most 79 bytes per numbered line, nesting limit 4 atom levels; fixed workspace, no malloc |
@@ -32,21 +32,20 @@ LOAD validates source records, not the grammar of every stored statement.
 Statement syntax errors are reported when executed. Runtime errors return to
 Ready. Strings are PRINT literals only. Numbered source is the initial format,
 not a permanent restriction on the final language. Host callback tests exercise
-SAVE behavior without suggesting that guest disk writes already work.
+SAVE behavior; guest acceptance also exercises actual VERA SPI/SD writes.
 
 ## Required later slices
 
-Initial native build checkpoint (2026-11-25): 6502 BASIC.COM is 11,436 bytes,
-BSS is 1,177 bytes, and 8,379 bytes remain between BSS and `$7F00`. Z80
-BASIC.COM is 8,656 bytes; BSS ends at `$7C9B`, leaving 613 bytes before `$7F00`
-(the 512-byte validation gate passes). These are layout reserves, not measured
-worst-case stack usage. The fixed Z80 BSS layout is already a growth constraint.
+The current three-file package and per-region measurements are documented in
+[APP_OVERLAYS.md](APP_OVERLAYS.md). Both CPUs pass the 512-byte layout gate;
+worst-case stack use still needs measurement. The 511-byte source limit is
+unchanged; executable overlays solve code capacity rather than data capacity.
 
-- Storage/loader feasibility for guest SAVE and a larger language: current
-  6502 full-FAT SAVE link experiment exceeds the app RAM region by 6,248 bytes
-  in CODE alone, before completing the link. Preserve resident memory reserves.
-  Compare a smaller shared writer, a measured small OS service used by several
-  apps, or portable executable overlays. Do not add a BASIC-only resident API.
+- SAVE code-size gate is resolved by app-local overlays. The original monolithic
+  link exceeded the 6502 region; a fixed frontend now retains program/variables
+  while engine and writer share a bounded code window. See
+  [APP_OVERLAYS.md](APP_OVERLAYS.md) for layout, header and build gates.
+  Larger source storage and measured worst-case stack use remain open.
 - Compare candidate C interpreters using both compilers and the same fixtures;
   measure numeric runtime, code, BSS and worst-case stack before promotion.
 - FOR/NEXT, GOSUB/RETURN, INPUT, INKEY$, DATA/READ/RESTORE, arrays, strings,
@@ -57,8 +56,8 @@ worst-case stack usage. The fixed Z80 BSS layout is already a growth constraint.
   bindings; capability/error schemas, timeouts, cleanup and text restoration.
 - Banked mutable program/array/string storage through an ownership-checked
   common ABI; raw bank mapping is not an application storage shortcut.
-- SAVE failure/overwrite/recovery semantics, directory listing and later file
-  channels. Existing FAT replacement is not promised to be power-fail atomic.
+- Directory listing, later file channels and broader media/power-failure
+  recovery. Existing FAT replacement is not promised to be power-fail atomic.
 - Broader cancellation/input coverage, stack high-water/timing measurements, full
   language conformance, actual hardware checks and future-port acceptance.
 

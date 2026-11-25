@@ -32,7 +32,11 @@ the [implementation plan](IMPLEMENTATION.md) retains the delivery sequence.
    and battery/power-fail domains, persistence; test against installed hardware.
 3. SD: persistent write overlays with explicit save/discard policy and base-image
    identity checks; multi-block reads, SDSC, capacity/CSD consistency, commands,
-   CRC/error/power cases. Current writes disappear when the session closes.
+   CRC/error/power cases. Current writes disappear when the session closes,
+   including BASIC SAVE files. BASIC now tests real SAVE/LOAD, shorter/empty
+   replacement and overlay recovery against the existing emulator models;
+   this guest acceptance does not resume device feature work. See
+   [the BASIC checks](../../tests/basic/README.md).
 4. Installed VERA compatibility: obtain hardware firmware/version observations
    using `UTILS\VERA PSG STATUS`; reconcile module firmware/FX and SPI control
    bit definitions against the pinned rev4 reference. Preserve guest hardware

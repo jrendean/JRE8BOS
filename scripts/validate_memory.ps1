@@ -88,6 +88,29 @@ function Validate-App-Sizes($dir, $maxBytes) {
     }
 }
 
+function Validate-App-Overlays($dir,[int]$cpu) {
+    foreach($role in @(@('BASIC.OVL',1,8),@('FWRITE.OVL',2,2))) {
+        $path=Join-Path $dir $role[0]
+        Assert-Ok (Test-Path -LiteralPath $path) "Missing app overlay: $path"
+        $data=[IO.File]::ReadAllBytes($path)
+        Assert-Ok ($data.Length -ge 20) "Truncated overlay header: $path"
+        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq 1 -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
+        $words=@(); foreach($at in @(8,10,12,14,16,18)) { $words+=([int]$data[$at]+256*[int]$data[$at+1]) }
+        $base=$words[0]; $size=$words[1]; $api=$words[2]; $bss=$words[3]; $bssSize=$words[4]
+        Assert-Ok ($base -eq 0x4200 -and $size -gt 0 -and $data.Length -eq $size+20 -and $base+$size -le 0x7D00) "Invalid overlay payload bounds: $path"
+        Assert-Ok ($api -ge $base -and $api+$role[2] -le $base+$size -and $bss -ge $base+$size -and $bss+$bssSize -le 0x7D00) "Invalid overlay API/BSS/stack bounds: $path"
+        $crc=0xFFFF
+        for($i=0;$i -lt $data.Length;$i++) {
+            if($i -eq 18 -or $i -eq 19) { continue }
+            $crc=$crc -bxor ([int]$data[$i] -shl 8)
+            for($bit=0;$bit -lt 8;$bit++) {
+                $mask=if($crc -band 0x8000){0x1021}else{0}
+                $crc=(($crc -shl 1) -bxor $mask) -band 0xFFFF
+            }
+        }
+        Assert-Ok ($crc -eq $words[5]) "Overlay CRC mismatch: $path"
+    }
+}
 function Validate-6502-App-Maps($dir) {
     $expected = @($AppComs -split '\s+' | Where-Object { $_ })
     $stackTop = 0x7F00
@@ -109,6 +132,10 @@ function Validate-6502-App-Maps($dir) {
         }
         $stackMargin = $stackTop - $imageEnd - 1
         Assert-Ok ($stackMargin -ge $minStackMargin) ("6502 {0} leaves only {1} bytes before app stack/guard `$7F00; minimum is {2}" -f $name, $stackMargin, $minStackMargin)
+        if($name -eq 'BASIC.COM') {
+            Assert-Ok ($imageEnd -lt 0x4200) 'BASIC fixed frontend overlaps its code window'
+            Validate-App-Overlays $dir 1
+        }
     }
 }
 
@@ -122,7 +149,12 @@ function Validate-Z80-App-Maps($dir) {
         $tail = Require-Symbol $symbols "__tail" $mapPath
         $bss = Require-Symbol $symbols "__BSS_head" $mapPath
         Assert-Ok ($head -eq 0x2D00) ("Z80 {0} image starts at `${1:X4}, expected `$2D00" -f $name, $head)
-        Assert-Ok ($bss -eq 0x7800) ("Z80 {0} BSS starts at `${1:X4}, expected `$7800" -f $name, $bss)
+        if($name -eq 'BASIC.COM') {
+            Assert-Ok ($bss -ge $head -and $tail -le 0x4200) 'BASIC fixed frontend overlaps its code window'
+            Validate-App-Overlays $dir 2
+        } else {
+            Assert-Ok ($bss -eq 0x7800) ("Z80 {0} BSS starts at `${1:X4}, expected `$7800" -f $name, $bss)
+        }
         Assert-Ok ($tail -le 0x8000) ("Z80 {0} image tail `${1:X4} crosses transient window top `$8000" -f $name, $tail)
         if ($name -eq "BANK.COM") {
             if ($symbols.ContainsKey("__BSS_size")) {

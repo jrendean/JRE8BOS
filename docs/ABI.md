@@ -17,6 +17,8 @@ This document describes the ABI and memory layout that exists today. It is descr
     `PWD.COM`, `DIR.COM`, `DATE.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
     `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, and the
     initial integer-profile `BASIC.COM` (see [BASIC_COMPATIBILITY.md](BASIC_COMPATIBILITY.md))
+  - BASIC's app-local executable modules: `OS/BASIC.OVL` and `OS/FWRITE.OVL`;
+    deploy with the matching BASIC.COM. See [APP_OVERLAYS.md](APP_OVERLAYS.md).
   - Stable diagnostics and utilities: `UTILS/HELLO.COM`, `UTILS/LED.COM`,
     `UTILS/LCD.COM`, `UTILS/VERA.COM`, `UTILS/DEBUG.COM`, `UTILS/SD.COM`,
     `UTILS/BANK.COM`, `UTILS/HEXDUMP.COM`, `UTILS/MEM.COM`, `UTILS/BENCH.COM`,
@@ -296,8 +298,9 @@ The current catalog holds four objects with up to four banks each, so one object
 is limited to 64 KiB and all state is lost on reboot. `BANK.COM` owns the
 platform-specific direct file-to-bank loader; regular apps use the object API.
 Apps must not execute from a mapped bank, retain pointers into the bank window,
-or rely on a persistent bank selection. Executable overlays, relocation, and
-persistent catalog metadata are a separate future loader design.
+or rely on a persistent bank selection. Resident executable-overlay services,
+relocation and persistent catalog metadata remain future work. BASIC uses
+private [app-local overlays](APP_OVERLAYS.md) without changing this resident ABI.
 
 The resident system installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 

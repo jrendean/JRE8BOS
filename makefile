@@ -65,7 +65,7 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB
+APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC
 APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH INPUT I2C
 APP_GAME_NAMES = GAME
 APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_GAME_NAMES)
@@ -122,6 +122,7 @@ APP_FAT_ATTR_SRCS = src/apps/app_fat_attr.c src/apps/app_platform_block.c \
 
 APP_SRCS_HELP = src/apps/help.c
 APP_SRCS_HELLO = src/apps/hello.c
+APP_SRCS_BASIC = src/apps/basic/basic.c src/apps/basic/basic_app.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
 APP_SRCS_LED = src/apps/led.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
 APP_SRCS_LCD = src/apps/lcd.c src/apps/app_platform_lcd.c src/drivers/driver_hd44780.c
 APP_SRCS_VERA = src/apps/vera.c src/apps/app_vera_psg.c src/apps/app_status.c src/apps/app_platform_block.c
@@ -212,7 +213,10 @@ size: size_6502 size_z80
 
 validate: validate_6502 validate_z80
 
-.PHONY: test_control
+.PHONY: test_control test_basic
+test_basic:
+	$(PS_SCRIPT) scripts/test_basic.ps1 -ToolRoot "$(TOOLROOT)"
+
 test_control:
 	$(PS_SCRIPT) scripts/test_control.ps1 -ToolRoot "$(TOOLROOT)"
 
@@ -354,6 +358,8 @@ stage0_6502: directories
 apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
+	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SD6502)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS' -Destination '$(SD6502)/BASIC' -Force"
+	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine 6502 -OutputRoot $(OUTDIR)
 	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 define APP_6502_RULE
@@ -445,6 +451,8 @@ stage0_z80: directories
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
+	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SDZ80)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS' -Destination '$(SDZ80)/BASIC' -Force"
+	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine z80 -OutputRoot $(OUTDIR)
 	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 define APP_Z80_RULE

@@ -1,9 +1,25 @@
 # Portable General-Purpose BASIC Plan
 
-Status: proposed. Tracked by [ROADMAP.md](ROADMAP.md); shared work and layout
+Status: active feasibility work as of 2026-11-25. Tracked by [ROADMAP.md](ROADMAP.md); shared work and layout
 are in [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
 
+Emulator feature development is [paused](../emulator/docs/PAUSED.md). The first
+shared C integer prototype lives in `src/apps/basic/`, builds as `OS/BASIC.COM`
+on both current CPUs, and is documented in [BASIC_COMPATIBILITY.md](BASIC_COMPATIBILITY.md).
+It is a feasibility candidate, not a frozen language/engine choice. Direct mode,
+numbered editing, control flow, ASCII LOAD and LED bindings are the initial slice.
+SAVE has a tested core callback but is explicitly unsupported in the guest:
+linking the existing app-local FAT writer exceeds the 6502 app window by 6,248
+bytes. Resolve that code/storage gate before claiming a usable load/save profile
+or adding the much larger real-number/string/graphics surface. Preserve the
+512-byte app stack gate, current resident layout and all public C interfaces.
+
 ## Product And Compatibility Contract
+
+The current shipped syntax and behavior are documented in
+[BASIC_REFERENCE.md](BASIC_REFERENCE.md). Update that reference, the feature
+matrix and relevant examples whenever functionality changes; proposals below
+do not establish working syntax until implemented and verified.
 
 Deliver `OS/BASIC.COM`: interactive direct mode, editable programs,
 and `BASIC <file.bas>` execution. Use familiar BASIC constructs with documented

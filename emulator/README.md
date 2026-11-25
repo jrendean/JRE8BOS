@@ -1,5 +1,17 @@
 # JRE8BOS host emulator
 
+Development paused on 2026-11-25 while work moves to portable BASIC. The
+[checkpoint and resume backlog](docs/PAUSED.md) records remaining work.
+Existing builds remain usable for guest software testing.
+
+SD staging automatically refreshes the managed `output/images/<cpu>/sdcard.img`
+for each CPU. `run.ps1` also checks both staged folders before launching, covering
+manual file changes. `scripts/update_emulator_sd.ps1 -Machine 6502|z80|all` can
+refresh them directly. Content hashes detect edits, additions and removals;
+unchanged images are skipped. Generation/replacement failures preserve the old
+image. Close any session holding an image open before refreshing it, then launch
+a new session to use the new files. Custom image paths remain separately managed.
+
 This is a C11 emulator under development with headless SD-to-shell boot on both boards. It lives beside
 `src/`; guest OS, drivers, and firmware stay in their existing paths. Host
 builds do not need cc65, z88dk, SDL, network downloads, or guest source linkage.

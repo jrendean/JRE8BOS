@@ -19,11 +19,21 @@ make z80
 
 Build products are written under `output/`. Ready-to-copy SD-card trees are in
 `output/sd/6502` and `output/sd/z80`.
+After staging, each CPU's emulator `output/images/<cpu>/sdcard.img` is refreshed
+automatically. `emulator/run.ps1` also checks for manual staging edits before
+launching. To refresh directly, run `scripts/update_emulator_sd.ps1`; unchanged
+images are skipped. Close sessions using an image before rebuilding it.
 
 Host checks: `make test_control` covers input/cancellation/VERA regressions;
 `make test_fat` covers FAT copy and memory-workspace regressions on both CPU
 compilers. `make test_psg` checks audio diagnostic programming and cleanup on
 both compilers. `make size` reports resident room and the tightest 6502 app reserves.
+
+Portable BASIC is now in its first integer prototype stage. See its
+[build/run instructions](src/apps/basic/README.md) and
+[implemented/planned language profile](docs/BASIC_COMPATIBILITY.md).
+`make test_basic` runs the shared engine fixtures. Emulator feature work is
+[paused with a resume backlog](emulator/docs/PAUSED.md).
 
 ## Repository Layout
 
@@ -38,6 +48,9 @@ output/              generated binaries and staged SD-card trees
 ```
 
 ## Documentation
+
+- [BASIC language reference](docs/BASIC_REFERENCE.md): complete current keywords,
+  syntax, numeric rules, JRE8BOS commands, file behavior, errors and examples.
 
 - [Getting started](GETTING_STARTED.md): required toolchains, unified Windows tool folder, VS Code, builds, and programming tools.
 - [Architecture](docs/ARCHITECTURE.md): system structure and source layout.

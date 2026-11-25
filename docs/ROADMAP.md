@@ -105,6 +105,11 @@ Current flat-memory refactor direction:
 
 ## Next Work, In Order
 
+2026-11-25 priority update: pause further emulator feature work at the
+[documented checkpoint](../emulator/docs/PAUSED.md) and begin the portable
+[BASIC workstream](BASIC_PLAN.md). Existing emulator builds can validate guest
+software. The hardware-dependent tasks below remain open while hardware is away.
+
 1. [x] Hardware-check COPY/MOVE file-boundary Ctrl-C on both CPUs. The user
    confirms it and both compiler regression suites pass. The current file,
    including overwrite/retry and MOVE source deletion, finishes before stopping.

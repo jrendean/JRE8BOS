@@ -1,5 +1,8 @@
 # BASIC, Complete Games, And Whole-System Emulation
 
+2026-11-25: BASIC is the active workstream. Emulator feature work is paused;
+see its [checkpoint and resume backlog](../emulator/docs/PAUSED.md).
+
 Date: 2026-11-14. Status: proposal and actionable backlog; no runtime features
 are implemented by these documents. Unchecked tasks remain open. Paths marked
 proposed describe future files, not files already present.

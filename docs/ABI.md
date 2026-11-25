@@ -15,7 +15,8 @@ This document describes the ABI and memory layout that exists today. It is descr
 - Transient apps:
   - Shell commands under `OS/`: `HELP.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`,
     `PWD.COM`, `DIR.COM`, `DATE.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
-    `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, and `ATTRIB.COM`
+    `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, and the
+    initial integer-profile `BASIC.COM` (see [BASIC_COMPATIBILITY.md](BASIC_COMPATIBILITY.md))
   - Stable diagnostics and utilities: `UTILS/HELLO.COM`, `UTILS/LED.COM`,
     `UTILS/LCD.COM`, `UTILS/VERA.COM`, `UTILS/DEBUG.COM`, `UTILS/SD.COM`,
     `UTILS/BANK.COM`, `UTILS/HEXDUMP.COM`, `UTILS/MEM.COM`, `UTILS/BENCH.COM`,

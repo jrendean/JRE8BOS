@@ -5,6 +5,21 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## Core Direction
 
+- Every BASIC feature, keyword, syntax or semantic change must update
+  `docs/BASIC_REFERENCE.md`, `docs/BASIC_COMPATIBILITY.md` and relevant examples
+  in the same change. Include contexts, arguments/ranges/units, side effects,
+  errors and limits; distinguish planned features from working guest support.
+
+- Any update to `output/sd/<cpu>` must also refresh its managed emulator image
+  `output/images/<cpu>/sdcard.img` using `scripts/update_emulator_sd.ps1`.
+  Normal staging and the PowerShell emulator launcher do this automatically;
+  invoke the updater after manual/scripted staging changes too. Preserve the
+  previous image if generation or replacement fails; do not stop user sessions.
+
+- As of 2026-11-25, emulator feature work is paused at `emulator/docs/PAUSED.md`.
+  Prioritize portable BASIC and its JRE8BOS/file bindings. The existing emulator
+  may run guest acceptance tests; do not resume device work incidentally.
+
 - The LCD controller is HD44780 (user-confirmed). Render character dot matrices
   and CGRAM on an LCD surface; keep surrounding information on the native panel
   background. The guest currently uses 20x4 addressing; confirm the physical

@@ -1,0 +1,5 @@
+10 REM JRE8BOS LED numbering is 1 and 2
+20 LED 1,1
+30 LED 2,0
+40 PRINT "LED 1 ON; LED 2 OFF"
+50 END

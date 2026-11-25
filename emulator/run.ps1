@@ -10,6 +10,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
+& (Join-Path $repoRoot 'scripts/update_emulator_sd.ps1')
 $executable=Join-Path $repoRoot 'output/emulator/msvc/jre8emu-desktop.exe'
 if($Build -or !(Test-Path -LiteralPath $executable)) { & (Join-Path $PSScriptRoot 'build.ps1') }
 $arguments=@()

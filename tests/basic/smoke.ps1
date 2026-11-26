@@ -1,11 +1,11 @@
-param([string]$Executable,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
+param([string]$Executable,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if(!$Executable) { $Executable=Join-Path $repoRoot 'output/tests/basic/basic-guest.exe' }
 $runRoot=Join-Path $repoRoot ('output/tests/basic/smoke/'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
 foreach($board in $Machine) {
-    $cases=if($IoOnly){@('io','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}else{@('normal')}
+    $cases=if($Benchmark){@('benchmark')}elseif($ArraysOnly){@('arrays')}elseif($IoOnly){@('io','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}elseif($Full){@('normal')}else{@('smoke')}
     foreach($case in $cases) {
     $staged=Join-Path $runRoot "$board-$case"
     New-Item -ItemType Directory -Path $staged | Out-Null
@@ -24,7 +24,7 @@ foreach($board in $Machine) {
             if($case.EndsWith('-corrupt')) { $bytes[$bytes.Length-1]=$bytes[$bytes.Length-1] -bxor 1 }
             elseif($case.EndsWith('-wrongcpu')) { $bytes[5]=if($board -eq '6502'){2}else{1} }
             elseif($case.EndsWith('-truncated')) { $bytes=[byte[]]$bytes[0..40] }
-            elseif($case.EndsWith('-oldversion')) { $bytes[4]=3 }
+            elseif($case.EndsWith('-oldversion')) { $bytes[4]=4 }
             [IO.File]::WriteAllBytes($modulePath,$bytes)
         }
     }
@@ -56,8 +56,13 @@ foreach($board in $Machine) {
     $image=Join-Path $runRoot "$board-$case.img"
     & (Join-Path $repoRoot 'scripts/create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
     $before=(Get-FileHash -LiteralPath $image).Hash
+    Write-Host "RUN: $board BASIC $case (unthrottled, simulated 10 MHz)"
+    $caseTimer=[Diagnostics.Stopwatch]::StartNew()
     & $Executable $board (Join-Path $repoRoot "output/rom/$board/rom_burn.bin") $image $case
-    if($LASTEXITCODE -ne 0) { throw "BASIC guest smoke failed: $board; $runRoot" }
+    $caseExit=$LASTEXITCODE
+    $caseTimer.Stop()
+    Write-Host ("TIMING {0} {1}: {2:N2} seconds" -f $board,$case,$caseTimer.Elapsed.TotalSeconds)
+    if($caseExit -ne 0) { throw "BASIC guest smoke failed: $board; $runRoot" }
     if((Get-FileHash -LiteralPath $image).Hash -ne $before) { throw 'Base image was modified' }
     }
 }

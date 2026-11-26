@@ -9,7 +9,9 @@
 
 static basic interpreter;
 static char input[BASIC_LINE_BYTES];
-static char pending_save[BASIC_LINE_BYTES];
+/* SAVE has finished parsing before this buffer is reused as its filename. */
+#define pending_save input
+static unsigned char save_pending;
 static const basic_overlay_api* engine;
 
 
@@ -40,7 +42,7 @@ static unsigned char save(const char *name,unsigned char store,unsigned int leng
     if(!strcmp(pending_save,"BASIC.COM") || !strcmp(pending_save,"BASIC.OVL") || !strcmp(pending_save,"FWRITE.OVL") || !strcmp(pending_save,"BASICIO.OVL")) {
         pending_save[0]=0; return 0;
     }
-    strcpy(pending_save,name); return 1;
+    strcpy(pending_save,name); save_pending=1; return 1;
 }
 static unsigned char led(unsigned int index,unsigned int on)
 { platform_led_set((unsigned char)index,(unsigned char)on); return 1; }
@@ -58,9 +60,10 @@ static fat_status_t source_read(void* context,unsigned int offset,unsigned char*
     return FAT_OK;
 }
 static void cleanup(void) {
+    if(interpreter.array_store!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.array_store);
     if(interpreter.active!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.active);
     if(interpreter.spare!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.spare);
-    interpreter.active=interpreter.spare=BASIC_NO_STORE;
+    interpreter.active=interpreter.spare=interpreter.array_store=BASIC_NO_STORE;
 }
 
 static unsigned char load_engine(void) {
@@ -70,7 +73,7 @@ static unsigned char load_engine(void) {
 }
 static unsigned char submit(const char* text) {
     const app_file_overlay_api* writer; const basic_io_api* io; fat_status_t status;
-    pending_save[0]=0; (void)engine->submit(&interpreter,text);
+    save_pending=0; (void)engine->submit(&interpreter,text);
     while(interpreter.request && !interpreter.error) {
         io=(const basic_io_api*)app_overlay_load("\\OS\\BASICIO.OVL",APP_OVERLAY_BASICIO,sizeof *io);
         if(io) io->execute(&interpreter);
@@ -78,7 +81,7 @@ static unsigned char submit(const char* text) {
         if(!load_engine()) return 0;
         (void)engine->resume(&interpreter);
     }
-    if(pending_save[0] && !interpreter.error) {
+    if(save_pending && !interpreter.error) {
         writer=(const app_file_overlay_api*)app_overlay_load("\\OS\\FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *writer);
         status=writer?writer->replace_source(pending_save,source_read,&interpreter,interpreter.used):FAT_ERR_READ;
         /* Always reload after an attempted overlay switch, including a partial

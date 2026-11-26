@@ -120,8 +120,12 @@ CPU guest tests cover cross-bank transfers; hardware acceptance remains open.
 Bounded FOR/NEXT and GOSUB/RETURN now work on both guest CPUs, with same-line
 continuations and banked positions.
 Integer INPUT and DATA/READ/RESTORE now work on both guest CPUs through a
-separate app-local I/O module; deploy the four-file version-4 package together.
-Next BASIC work is strings/arrays and remaining input/language features,
+separate app-local I/O module. Explicit one-dimensional integer arrays now
+use a lazy bank object, including INPUT/READ targets and cross-bank values;
+deploy the four-file version-5 package together. Headless guest tests already
+run at turbo; quick smoke and focused/full suites are documented in
+`tests/basic/README.md`.
+Next BASIC work is strings and remaining input/language features,
 followed by the documented device bindings and stack/timing measurements.
 
 1. [x] Hardware-check COPY/MOVE file-boundary Ctrl-C on both CPUs. The user

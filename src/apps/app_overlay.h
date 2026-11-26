@@ -4,6 +4,8 @@
  * reserve $4200-$7CFF for one overlay and leave $7D00-$7EFF for the stack gate.
  * Header fields are explicit little-endian bytes; callable tables are C. */
 #define APP_OVERLAY_BASE 0x4200U
+#define APP_OVERLAY_SCRATCH 0x4000U
+#define APP_OVERLAY_SCRATCH_BYTES 512U
 #define APP_OVERLAY_LIMIT 0x7D00U
 #define APP_OVERLAY_BASIC 1
 #define APP_OVERLAY_FWRITE 2

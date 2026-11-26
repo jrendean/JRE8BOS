@@ -11,7 +11,8 @@ numbered editing, control flow, ASCII LOAD and LED bindings are the initial slic
 SAVE now uses a shared app-local FAT overlay, resolving the original monolithic
 link overflow without growing SYSTEM.BIN. Source and variables remain in the
 fixed frontend while code is swapped. See [APP_OVERLAYS.md](APP_OVERLAYS.md).
-Larger source storage and the real-number/string/graphics surface remain open.
+Source now supports 32,767 bytes; one-dimensional banked integer arrays are
+implemented. Real-number/string/graphics work remains open.
 Preserve the 512-byte app stack gate, resident layout and public C interfaces.
 
 ## Product And Compatibility Contract
@@ -129,7 +130,8 @@ on 6502 where the bank window overlaps app code and the C stack.
    bounded FOR/NEXT, STOP, integer INPUT and DATA/READ/RESTORE are implemented.
    Define further break and `CONT` semantics;
    invalidate continuation after program edits.
-4. [ ] Add strings and arrays: `DIM`, `OPTION BASE`, subscripts, `LEN`, `MID$`,
+4. [ ] Extend values: explicit zero-based one-dimensional integer DIM/subscripts
+   are implemented. Add strings, multidimensional arrays, `OPTION BASE`, `LEN`, `MID$`,
    `LEFT$`, `RIGHT$`, `CHR$`, `ASC`, `STR$`, `VAL`, and required math functions.
    Specify implicit declarations, variable-name significance, and string limits.
 5. [x] Implement ASCII `LOAD`/`SAVE` using OS read/path services and app-linked

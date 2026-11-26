@@ -195,19 +195,23 @@ This low app region is intentionally below the resident system so apps no longer
 overwrite the high resident OS.
 
 BASIC is packaged as a fixed frontend plus app-local executable overlays on
-both CPUs. Its frontend/code/BSS stays in `$2D00-$3FFF`; BASIC.OVL and FWRITE.OVL
+both CPUs. Its frontend/code/BSS stays in `$2D00-$3FFF`; BASIC.OVL, BASICIO.OVL and FWRITE.OVL
 share `$4200-$7CFF`, with the required 512-byte reserve below `$7F00`.
 The Z80 BASIC frontend uses contiguous private BSS rather than the ordinary
 `$7800` app BSS placement. These are app-private allocations inside the existing
 transient region. ABI `0x002E` adds bounded object writes; BASIC keeps active
 and staging source in two 32 KiB objects (four banks, two catalog slots), with
 32,767 usable source bytes. Fixed 64-byte transfer buffers remain below `$4000`.
-Version-4 BASIC keeps eight loop frames and eight return frames in fixed BSS;
+Version-5 BASIC keeps eight loop frames and eight return frames in fixed BSS;
 they contain logical offsets/columns, not pointers into banked source. Fixed
-BSS is now 518 bytes on each CPU, including the DATA cursor and I/O request;
-measured frontend ends are `$3FB8` / `$3A8C`. INPUT and DATA handling live in
+BSS is now 494 bytes on each CPU, including DATA/request state and array
+metadata; measured frontend ends are `$3F7A` / `$3A4D`. LOAD uses the reserved
+flat-only 512-byte scratch at `$4000-$41FF`. DIM lazily allocates a third 32 KiB
+object (two banks and one catalog slot) for integer arrays. INPUT/DATA, DIM,
+PRINT and LED handling live in
 `BASICIO.OVL` in the same overlay window. Engine yields return to fixed code
-before switching and resume afterward. The 512-byte minimum stack gate remains.
+before switching and resume afterward. All bank transfers bounce through fixed RAM.
+The 512-byte minimum stack gate remains.
 The 6502 resident grows 415 bytes; Z80 SYSTEM.BIN is 26,369 bytes. See
 [APP_OVERLAYS.md](APP_OVERLAYS.md) for measured ends, format and build gates.
 

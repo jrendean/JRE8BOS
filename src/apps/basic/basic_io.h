@@ -5,4 +5,7 @@ typedef unsigned char (*basic_source_read)(basic*,unsigned char,unsigned int,cha
 typedef struct { void (*execute)(basic*); } basic_io_api;
 void basic_io_execute(basic*,basic_source_read);
 unsigned char basic_store_read(basic*,unsigned char,unsigned int,char*,unsigned int);
+unsigned char basic_store_write(basic*,unsigned char,unsigned int,const char*,unsigned int);
+unsigned char basic_store_create(const char*,unsigned int,unsigned char*);
+void basic_store_release(unsigned char);
 #endif

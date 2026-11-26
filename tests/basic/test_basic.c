@@ -1,29 +1,30 @@
 #include "basic.h"
 #include "basic_io.h"
+#include "app_overlay_crc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #define CHECK(c) do { if(!(c)) { printf("FAIL line %u: %s\n",(unsigned int)__LINE__,#c); exit(1); } } while(0)
 static basic b;
-static char output[2048],disk[BASIC_PROGRAM_BYTES+80],stores[2][BASIC_PROGRAM_BYTES];
-static unsigned char allocated[2],fail_read,fail_write,fail_create;
-static unsigned int used,steps,led_index,led_on;
+static char output[2048],disk[BASIC_PROGRAM_BYTES+80],stores[3][BASIC_PROGRAM_BYTES];
+static unsigned char allocated[3],fail_read,fail_write,fail_create;
+static unsigned int used,steps,led_index,led_on,cancel_limit=1000;
 static void put(char c) { CHECK(used+1<sizeof output); output[used++]=c; output[used]=0; }
-static unsigned char cancel(void) { return (unsigned char)(++steps>1000); }
+static unsigned char cancel(void) { return (unsigned char)(++steps>cancel_limit); }
 static unsigned char create(const char* name,unsigned int capacity,unsigned char* id) {
     unsigned char i; (void)name; CHECK(capacity==BASIC_PROGRAM_BYTES);
     if(fail_create && --fail_create==0) { *id=0; return 0; }
-    for(i=0;i<2;++i) if(!allocated[i]) { allocated[i]=1; *id=i; return 1; }
+    for(i=0;i<3;++i) if(!allocated[i]) { allocated[i]=1; *id=i; return 1; }
     *id=0; return 0;
 }
-static void release(unsigned char id) { CHECK(id<2 && allocated[id]); allocated[id]=0; }
+static void release(unsigned char id) { CHECK(id<3 && allocated[id]); allocated[id]=0; }
 static unsigned char read_store(basic* state,unsigned char id,unsigned int at,char* dst,unsigned int n) {
-    (void)state; CHECK(id<2 && allocated[id] && at<=BASIC_PROGRAM_BYTES && n<=BASIC_PROGRAM_BYTES-at);
+    (void)state; CHECK(id<3 && allocated[id] && at<=BASIC_PROGRAM_BYTES && n<=BASIC_PROGRAM_BYTES-at);
     if(fail_read) { fail_read=0; return 0; }
     memcpy(dst,stores[id]+at,n); return 1;
 }
 static unsigned char write_store(basic* state,unsigned char id,unsigned int at,const char* src,unsigned int n) {
-    (void)state; CHECK(id<2 && allocated[id] && at<=BASIC_PROGRAM_BYTES && n<=BASIC_PROGRAM_BYTES-at);
+    (void)state; CHECK(id<3 && allocated[id] && at<=BASIC_PROGRAM_BYTES && n<=BASIC_PROGRAM_BYTES-at);
     if(fail_write) { fail_write=0; return 0; }
     memcpy(stores[id]+at,src,n); return 1;
 }
@@ -129,12 +130,73 @@ static void io_tests(void) {
     submit("LOAD \"TEST.BAS\"",0); submit("READ B",0); CHECK(b.variables[1]==9);
     submit("NEW",0); submit("READ B",BASIC_OUT_DATA); submit("RESTORE",0);
 }
+static void array_tests(void) {
+    char command[80]; unsigned int maximum=BASIC_ARRAY_BYTES/2-2;
+    submit("NEW",0);
+    submit("PRINT A(0)",BASIC_ARRAY); submit("A(0)=3",BASIC_ARRAY);
+    submit("DIM A(2)",0); submit("PRINT A(0);A(1);A(2)",0); CHECK(!strcmp(output,"000\n"));
+    submit("A=9:A(0)=-32768:A(2)=32767:PRINT A;A(0);A(2)",0);
+    CHECK(!strcmp(output,"9-3276832767\n"));
+    submit("DIM A(3)",BASIC_REDIM); submit("PRINT A(0)",0); CHECK(!strcmp(output,"-32768\n"));
+    submit("A(-1)=2",BASIC_SUBSCRIPT); submit("PRINT A(3)",BASIC_SUBSCRIPT);
+    submit("PRINT A(32767+1)",BASIC_RANGE); submit("PRINT A(1,2)",BASIC_SYNTAX);
+    submit("DIM B(-1)",BASIC_SUBSCRIPT); submit("DIM BB(2)",BASIC_SYNTAX);
+    submit("DIM B(1,2)",BASIC_SYNTAX); submit("DIM B",BASIC_SYNTAX);
+    submit("DIM B(2),C(B(0)+2)",0);
+    submit("A(1)=2:B(A(1))=17:C(1)=B(2)+3:PRINT C(1)",0); CHECK(!strcmp(output,"20\n"));
+    keys="bad\r42\r"; submit("I=1:INPUT A(I+1):PRINT A(2)",0); CHECK(strstr(output,"42\n"));
+    keys="\003"; submit("INPUT A(2)",BASIC_BREAK); submit("PRINT A(2)",0); CHECK(!strcmp(output,"42\n"));
+    fail_read=1; submit("A(1)=9",BASIC_IO); fail_write=1; submit("A(1)=9",BASIC_IO);
+    submit("PRINT A(1)",0); CHECK(!strcmp(output,"2\n"));
+    submit("30 REM EDIT",0); submit("SAVE \"TEST.BAS\"",0); submit("PRINT A(2)",0); CHECK(!strcmp(output,"42\n"));
+    submit("LOAD \"MISSING.BAS\"",BASIC_IO); submit("PRINT A(2)",0); CHECK(!strcmp(output,"42\n"));
+    submit("LOAD \"TEST.BAS\"",0); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
+    submit("DIM A(0)",0); submit("NEW",0); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
+    fail_create=1; submit("DIM A(1)",BASIC_MEMORY); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
+    fail_write=1; submit("DIM A(1)",BASIC_IO); CHECK(!b.arrays[0] && b.array_store==BASIC_NO_STORE && !allocated[2]);
+    cancel_limit=2; submit("DIM A(200)",BASIC_BREAK); cancel_limit=1000;
+    CHECK(!b.arrays[0] && b.array_store==BASIC_NO_STORE && !allocated[2]);
+    submit("DIM A(0):A(0)=8",0); fail_write=1; submit("DIM B(1)",BASIC_IO);
+    CHECK(!b.arrays[1]); submit("PRINT A(0)",0); CHECK(!strcmp(output,"8\n"));
+    submit("NEW",0); sprintf(command,"DIM A(%u)",maximum); submit(command,0);
+    sprintf(command,"A(%u)=-123:PRINT A(%u)",maximum,maximum); submit(command,0); CHECK(!strcmp(output,"-123\n"));
+    submit("DIM B(0)",BASIC_MEMORY); submit("NEW",0);
+    sprintf(command,"DIM A(%u)",maximum+1); submit(command,BASIC_MEMORY); CHECK(!allocated[2]);
+    flow_program("10 DIM A(2):I=0:READ I,A(I):PRINT I;A(0);A(1):END\n20 DATA 1,7\n",0,"170\n");
+    flow_program("10 DIM A(2):FOR I=0 TO 2:READ A(I):NEXT I\n20 PRINT A(0)+A(1)+A(2):END\n30 DATA 2,3,4\n",0,"9\n");
+    flow_program("10 DIM A(1):PRINT A(0)\n",0,"0\n"); submit("A(0)=9",0);
+    submit("RUN",0); CHECK(!strcmp(output,"0\n")); submit("NEW",0);
+}
+static unsigned int crc_reference(unsigned int value,unsigned char byte) {
+    unsigned char bit; unsigned short v=(unsigned short)(value^((unsigned int)byte<<8));
+    for(bit=0;bit<8;++bit) {
+        if(v&0x8000U) v=(unsigned short)((v<<1)^0x1021U);
+        else v=(unsigned short)(v<<1);
+    }
+    return v;
+}
+static void crc_tests(void) {
+    static const unsigned int seeds[]={0,1,0x1021U,0x7FFFU,0x8000U,0xFFFFU};
+    unsigned int i,j,fast=0xFFFFU,slow=0xFFFFU; const char* p="123456789";
+    while(*p) fast=app_overlay_crc16(fast,(unsigned char)*p++);
+    CHECK(fast==0x29B1U);
+    for(i=0;i<sizeof seeds/sizeof seeds[0];++i) for(j=0;j<256;++j)
+        CHECK(app_overlay_crc16(seeds[i],(unsigned char)j)==crc_reference(seeds[i],(unsigned char)j));
+    fast=0xFFFFU;
+    for(i=0;i<32768U;++i) {
+        unsigned char byte=(unsigned char)(i*13+(i>>8));
+        fast=app_overlay_crc16(fast,byte); slow=crc_reference(slow,byte);
+    }
+    CHECK(fast==slow);
+}
 int main(void)
 {
     char before[BASIC_PROGRAM_BYTES],line[80]; unsigned int i,at,n,prefix;
     basic_init(&b,&host);
+    crc_tests();
     flow_tests();
     io_tests();
+    array_tests();
     submit("pRiNt 2+3*4;(2+3)*4",0); CHECK(!strcmp(output,"1420\n"));
     submit("PRINT -32768;32767;(-7/2)",0); CHECK(!strcmp(output,"-3276832767-3\n"));
     submit("PRINT 32767+1",BASIC_RANGE); submit("PRINT -32768/-1",BASIC_RANGE);
@@ -182,8 +244,8 @@ int main(void)
     disk[at-1]='X'; disk[at]=0;
     submit("LOAD \"TEST.BAS\"",BASIC_FULL); CHECK(!strcmp(before,program()));
     puts("PASS: BASIC expressions, exact capacity, editing, transactional load/save, LED and break");
-    basic_destroy(&b); CHECK(!allocated[0] && !allocated[1]);
-    fail_create=2; basic_init(&b,&host); CHECK(b.error==BASIC_FULL && !allocated[0] && !allocated[1]);
+    basic_destroy(&b); CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[2]);
+    fail_create=2; basic_init(&b,&host); CHECK(b.error==BASIC_FULL && !allocated[0] && !allocated[1] && !allocated[2] && !allocated[2]);
     basic_destroy(&b);
     return 0;
 }

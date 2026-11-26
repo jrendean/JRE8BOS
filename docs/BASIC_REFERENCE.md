@@ -9,7 +9,7 @@ Microsoft BASIC, QBasic, GW-BASIC, or Commander X16 dialect compatibility.
 The [feature matrix](BASIC_COMPATIBILITY.md) separates working, partial and
 planned functionality. The [delivery plan](BASIC_PLAN.md) describes the larger
 language target. In particular, **floating point, string variables,
-arrays and VERA commands are not implemented**.
+multidimensional/string arrays and VERA commands are not implemented**.
 
 ## Contents
 
@@ -56,8 +56,9 @@ Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `FWRITE.OVL` and SYSTEM
 Startup reserves two 32 KiB bank objects: one active program and one staging
 copy. This requires four free app banks and two free catalog slots. Allocation
 failure reports Program full and returns status 1; partial allocations are
-released. BYE, file-mode completion and fatal overlay recovery release both
-objects. Other pre-existing bank objects are retained.
+released. DIM may reserve a third object for arrays (two more banks and one
+additional catalog slot; see DIM). BYE, file-mode completion and fatal overlay
+recovery release all owned objects. Other pre-existing bank objects are retained.
 SD staging refreshes the corresponding managed emulator image automatically;
 `emulator/run.ps1` also checks for manual staging edits before launch. Reopen
 an existing emulator session to use a refreshed image. See the
@@ -70,8 +71,9 @@ by `...` mean repetition. These notation characters are not typed literally.
 
 ```text
 numbered-line  := line-number [statement { : statement }...]
-assignment     := [LET] variable = expression
+assignment     := [LET] reference = expression
 variable       := one letter A through Z
+reference      := variable [ ( expression ) ]
 line-number    := decimal integer 1 through 32767
 ```
 
@@ -125,6 +127,13 @@ by every RUN. Direct assignments persist between input lines. Program edits,
 NEW, successful LOAD, END, STOP, break and errors do not clear variables.
 Starting another BASIC session creates fresh variables.
 
+There are also 26 independent integer array names, `A()` through `Z()`.
+`A` and `A(0)` are distinct values. Arrays require explicit DIM, use one
+zero-based subscript and start with zero-filled elements. Array references
+work in expressions, assignments, INPUT and READ. Subscripts are checked
+integer expressions and contribute to the existing expression-depth limit.
+See DIM below for bounds, memory and lifecycle rules.
+
 | Precedence, highest first | Syntax | Behavior |
 | --- | --- | --- |
 | Grouping | `(expression)` | Overrides ordinary precedence; nesting is bounded |
@@ -168,6 +177,7 @@ without LET and numbered-line editing are also supported syntax.
 | LOAD | `LOAD "path"` | Standalone direct command |
 | SAVE | `SAVE "path"` | Standalone direct command; creates/replaces an ASCII program file |
 | LET | `[LET] A=expression` | Direct execution or stored program |
+| DIM | `DIM A(upper-bound) [, B(upper-bound)...]` | Direct execution or stored program; explicit integer arrays |
 | PRINT | `PRINT [item { ; item | , item }...] [; | ,]` | Direct execution or stored program |
 | REM | `REM [comment]` | Direct execution or stored program |
 | GOTO | `GOTO line-number` | Stored program; a direct jump reports Unsupported |
@@ -175,9 +185,9 @@ without LET and numbered-line editing are also supported syntax.
 | RETURN | `RETURN` | Stored program; returns from the latest GOSUB |
 | FOR, TO, STEP | `FOR variable=start TO limit [STEP increment]` | Stored program; bounded integer loop |
 | NEXT | `NEXT [variable]` | Stored program; advances the innermost loop |
-| INPUT | `INPUT ["prompt";] variable` | Direct execution or stored program; one signed integer per input line |
+| INPUT | `INPUT ["prompt";] reference` | Direct execution or stored program; one signed integer per input line |
 | DATA | `DATA integer-literal {, integer-literal}...` | Stored declarations scanned by READ; direct use is a no-op |
-| READ | `READ variable {, variable}...` | Direct execution or stored program |
+| READ | `READ reference {, reference}...` | Direct execution or stored program |
 | RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
 | IF, THEN | `IF expression THEN line-number` | Stored program; a taken direct jump reports Unsupported |
 | END | `END` | Direct execution or stored program; stops statement execution |
@@ -294,8 +304,8 @@ LET A=10
 B=A*2+3
 ```
 
-Evaluates a numeric expression and assigns it to a single-letter variable.
-LET is optional. There are no multiple assignments, arrays, string values or
+Evaluates a numeric expression and assigns it to a single-letter scalar or dimensioned array element.
+LET is optional. There are no multiple assignments, whole-array assignments, string values or
 implicit string/number conversions. A failing expression does not assign its
 result. Previously completed statements remain effective after an error.
 
@@ -458,6 +468,51 @@ success. In direct mode, stop the current statement sequence. There is no
 continuation state: CONT is not implemented, and RUN restarts from the first
 line with zeroed variables.
 
+### DIM and array references
+
+```basic
+10 DIM A(10),B(2+1)
+20 FOR I=0 TO 10:A(I)=I*I:NEXT I
+30 PRINT A(0);",";A(10)
+```
+
+DIM takes one or more single-letter array names, each with one upper-bound
+integer expression in parentheses. `DIM A(10)` creates eleven elements indexed
+0..10; `DIM A(0)` creates one. Bounds are evaluated once, left to right, when
+each declaration executes. Every new element is zero. The scalar with the
+same letter is unaffected. No implicit DIM, multidimensional arrays, OPTION
+BASE, ERASE, REDIM, string arrays or whole-array assignments are implemented.
+
+An already dimensioned name gives Array already dimensioned and preserves its
+contents. Negative bounds give Subscript out of range. The shared array pool
+has 32,768 bytes: each declaration uses a two-byte bound header plus two bytes
+per element. A single array can have upper bound at most 16,382 (16,383
+elements). A larger bound, insufficient remaining pool space or failed pool
+allocation gives Out of memory. DIM declarations commit individually; earlier
+declarations survive a later failure. Cancellation/transfer failure while
+initializing one declaration does not publish that array. A newly allocated
+pool is released if its first declaration fails.
+
+The first DIM lazily reserves one catalog object and two app banks. Together
+with the source/staging stores, that uses six app banks and three catalog slots.
+Later DIM declarations share the same pool. Unavailable banks/catalog slots
+are reported as Out of memory; pre-existing objects are retained.
+
+`A(index)` requires DIM and an integer index in 0..its declared upper bound.
+An undeclared name gives Array not dimensioned; an out-of-bounds index gives
+Subscript out of range. Arithmetic errors inside a bound/index retain their
+normal error. Indices can use variables and other array values, subject to
+the expression-depth limit. Assignment evaluates its target index once before
+the right-hand expression. FOR counters remain scalar letters, although loop
+bounds and STEP expressions can read array elements.
+
+RUN, NEW, successful LOAD and leaving BASIC release all arrays. A program must
+execute its DIM declarations on each RUN. Failed LOAD, direct assignments,
+program edits, SAVE, END/STOP, break and errors retain existing arrays and
+completed element assignments. SAVE serializes program text, not array values;
+direct-mode DIM is not saved as a source declaration. Bank-transfer failures
+give File error. No array operation exposes a bank-window pointer.
+
 ### INPUT
 
 ```basic
@@ -466,7 +521,7 @@ line with zeroed variables.
 30 PRINT A+B
 ```
 
-INPUT accepts one numeric variable A..Z, optionally preceded by a quoted prompt
+INPUT accepts one scalar or array-element reference, optionally preceded by a quoted prompt
 and semicolon. It works in direct mode, interactive RUN and `BASIC file.bas`.
 The prompt text is printed literally, followed by `? `; without a custom prompt
 only `? ` is printed. A colon in the prompt is ordinary text. Prompt escapes,
@@ -491,6 +546,8 @@ Syntax is validated before prompting. Missing input support on an embedding
 host gives Unsupported. INPUT uses the normal keyboard/serial event path,
 without interrupts. A missing/corrupt I/O module gives File error; failure to
 restore the engine is fatal as documented under the overlay contract.
+An array index is evaluated and checked once before the prompt, including
+before any retry. Cancellation retains the old element value.
 
 ### DATA, READ and RESTORE
 
@@ -511,10 +568,13 @@ malformed DATA is not necessarily diagnosed by RUN or LOAD.
 
 READ scans stored source in increasing line/statement order, independently of
 execution flow. DATA after END or in uncalled/skipped code is still available.
-READ accepts one or more single-letter destinations. It validates the entire
+READ accepts one or more scalar/array-element destinations. It resolves and validates the entire
 destination list before consuming data, then consumes and assigns left to right.
 Repeated destinations are allowed. A later failure retains earlier assignments
-and consumed values; READ is not transactional. Missing/exhausted values give
+and consumed values; READ is not transactional. All array indices are captured
+before assigning the first value: `READ I,A(I)` uses the entry value of I for
+the array destination, even if READ subsequently changes scalar I.
+Missing/exhausted values give
 Out of DATA, and a selected malformed/out-of-range value gives Bad DATA at the
 READ line. A trailing comma is an empty next field, diagnosed if READ reaches
 it. Failed numeric parsing does not advance beyond the bad field.
@@ -575,8 +635,8 @@ The final LF is optional; when absent, LOAD appends one and it must still fit
 the total source limit. An empty file is valid.
 
 LOAD validates record structure and capacity, not every statement's syntax.
-For example, `10 DIM A(3)` can load, but fails with a syntax error when RUN
-reaches it because arrays are not implemented. Successful loading replaces the
+For example, `10 WHILE A<3` can load, but fails with a syntax error when RUN
+reaches it because WHILE is not implemented. Successful loading replaces the
 whole program; there is no MERGE, partial import or automatic RUN.
 
 Managed emulator images are refreshed from `output/sd/<cpu>` by the build
@@ -605,6 +665,10 @@ shell with status 1. The displayed messages are:
 | Control stack full | More than eight active FOR loops or eight pending GOSUB calls |
 | Out of DATA | READ reaches the end of available stored DATA |
 | Bad DATA | READ selects an invalid, empty or out-of-range DATA item |
+| Array not dimensioned | An array reference has no executed DIM declaration |
+| Subscript out of range | A negative DIM bound or an index outside 0..the declared bound |
+| Array already dimensioned | A second DIM for the same array in the current run/session |
+| Out of memory | Insufficient array pool, app banks or catalog slots |
 
 Some LOAD record-validation failures, including invalid line numbers, are
 reported as Syntax error rather than the error used for interactive editing.
@@ -624,6 +688,7 @@ state are implemented.
 | Active FOR loops | Eight total across all calls; each uses a different variable |
 | Pending GOSUB calls | Eight; recursive calls count toward the same limit |
 | INPUT response | One signed decimal integer; at most 79 buffered characters |
+| Integer arrays | 26 names; one shared 32 KiB pool; maximum single upper bound 16,382 |
 
 For example, `PRINT (((1)))` fits the depth limit; `PRINT ((((1))))` exceeds
 it. The console editor itself limits interactive input to 79 bytes; oversized
@@ -742,16 +807,23 @@ uses RESTORE to reread the first two. Run `BASIC BASIC\INPUT.BAS` or
 `BASIC BASIC\DATA.BAS`. The DATA example prints `DATA SUM=18` and
 `FIRST=3, SECOND=-2`. The INPUT sum must also fit the signed integer range.
 
+### Integer arrays
+
+[ARRAYS.BAS](../assets/basic/ARRAYS.BAS) fills an array using READ and sums it
+with FOR/NEXT. Run `BASIC BASIC\ARRAYS.BAS`. It prints `ARRAY SUM=21`,
+`ENDS=1,6` and `SCALAR A=99`. SAVE stores source only; live array contents are
+not serialized, and RUN starts with no dimensioned arrays.
+
 ## Planned features
 
 These spellings are targets/proposals, not currently accepted syntax:
 
 | Area | Planned or proposed surface |
 | --- | --- |
-| Further storage work | Banked arrays/strings, file channels and broader recovery behavior |
+| Further storage work | Banked strings, file channels and broader recovery behavior |
 | Further control flow | Richer IF/ELSE, structured loops/procedures, continuation semantics |
 | Further input | INKEY$, INPUT lists/channels and LINE INPUT |
-| Values | Real numbers, strings, arrays/DIM, OPTION BASE, math and string functions |
+| Values | Real numbers, strings, multidimensional/string arrays, OPTION BASE, math and string functions |
 | Console/graphics | SCREEN, CLS, COLOR, LOCATE, PSET, LINE, CIRCLE |
 | VERA resources and access | BLOAD, SPRITE, PALETTE, TILE, VPEEK/VPOKE |
 | Sound | SOUND, later PLAY |

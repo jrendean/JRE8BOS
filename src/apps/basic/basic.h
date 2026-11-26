@@ -10,6 +10,9 @@
 #define BASIC_NO_STORE 255
 #define BASIC_FOR_DEPTH 8
 #define BASIC_CALL_DEPTH 8
+#define BASIC_ARRAY_BYTES BASIC_PROGRAM_BYTES
+#define BASIC_SCALAR_OFFSET 0xFFFFU
+typedef struct { unsigned char variable; unsigned int offset; } basic_target;
 typedef struct { unsigned int row; unsigned char column; } basic_position;
 typedef struct {
     basic_position resume;
@@ -22,7 +25,8 @@ typedef struct basic basic;
  * pointers. Read/write callbacks succeed only for the complete request. LOAD
  * normalizes into the supplied staging store and returns its byte length.
  * A failed create must release partial allocations; release owns the store's
- * banks. Callbacks remain at stable addresses across matching overlay reloads. */
+ * banks. Each active overlay must rebind its storage callbacks before use;
+ * callback code in the replaced overlay is no longer callable. */
 typedef struct {
     void (*putc)(char c);
     unsigned char (*cancel)(void);
@@ -50,11 +54,15 @@ struct basic {
     basic_call_frame calls[BASIC_CALL_DEPTH];
     basic_position data;
     unsigned char data_active,request,input_cr;
+    unsigned int arrays[26],array_used;
+    unsigned char array_store;
 };
 enum { BASIC_OK,BASIC_SYNTAX,BASIC_RANGE,BASIC_FULL,BASIC_DIVZERO,
        BASIC_MISSING_LINE,BASIC_BREAK,BASIC_IO,BASIC_UNSUPPORTED,
-       BASIC_LOOP,BASIC_RETURN,BASIC_STACK,BASIC_OUT_DATA,BASIC_BAD_DATA };
-enum { BASIC_REQUEST_NONE,BASIC_REQUEST_INPUT,BASIC_REQUEST_READ,BASIC_REQUEST_RESTORE };
+       BASIC_LOOP,BASIC_RETURN,BASIC_STACK,BASIC_OUT_DATA,BASIC_BAD_DATA,
+       BASIC_ARRAY,BASIC_SUBSCRIPT,BASIC_REDIM,BASIC_MEMORY };
+enum { BASIC_REQUEST_NONE,BASIC_REQUEST_INPUT,BASIC_REQUEST_READ,BASIC_REQUEST_RESTORE,
+       BASIC_REQUEST_DIM,BASIC_REQUEST_PRINT,BASIC_REQUEST_LED };
 void basic_init(basic *b,const basic_host *host);
 void basic_destroy(basic *b);
 unsigned char basic_submit(basic *b,const char *text);

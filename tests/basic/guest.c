@@ -4,14 +4,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 static emu_machine *machine;
 static emu_runner runner;
 static char serial[131072];
 static unsigned int used;
+static int profile;
 #define CHECK(c) do { if(!(c)) { fprintf(stderr,"FAIL %u: %s\n%s\n",__LINE__,#c,serial); exit(1); } } while(0)
 static void output(void *context,emu_tick tick,uint8_t data)
 { (void)context; (void)tick; CHECK(used+1<sizeof serial); serial[used++]=(char)data; }
 static void cycles(uint64_t n) { CHECK(emu_runner_cycles(&runner,n)==EMU_OK); }
+static void send_byte(uint8_t byte) {
+    uint64_t start=runner.cycles;
+    CHECK(emu_uart_queue_input(&machine->uart,&byte,1,machine->now)==EMU_OK);
+    while(machine->uart.input_count || machine->uart.rx_busy || machine->uart.rx_count) {
+        CHECK(runner.cycles-start<UINT64_C(100000000)); cycles(1000);
+    }
+}
 static void wait(unsigned int offset,const char *text)
 {
     uint64_t start=runner.cycles;
@@ -21,20 +30,25 @@ static void wait(unsigned int offset,const char *text)
         fprintf(stderr,"Timeout after %llu cycles at PC %04X, bank %u enabled %u\n",
             (unsigned long long)(runner.cycles-start),state.pc,machine->mmu.bank,machine->mmu.bank_enabled);
     }
-    CHECK(strstr(serial+offset,text)); cycles(500000);
+    CHECK(strstr(serial+offset,text));
+    while(machine->uart.tx_busy || machine->uart.tx_count) cycles(1000);
 }
 static unsigned int command(const char *text,const char *prompt)
 {
-    unsigned int offset=used,i;
+    unsigned int offset=used,i; uint64_t started=runner.cycles,reads=machine->vera.card.reads; clock_t host_start=clock();
     for(i=0;text[i];++i) {
-        CHECK(emu_uart_queue_input(&machine->uart,(const uint8_t *)text+i,1,machine->now)==EMU_OK);
-        cycles(200000);
+        send_byte((uint8_t)text[i]);
     }
-    wait(offset,prompt); return offset;
+    wait(offset,prompt);
+    if(profile) { printf("STEP %.*s: cycles=%llu sd_reads=%llu host_s=%.3f\n",(int)strcspn(text,"\r\n"),text,
+        (unsigned long long)(runner.cycles-started),(unsigned long long)(machine->vera.card.reads-reads),
+        (double)(clock()-host_start)/CLOCKS_PER_SEC); fflush(stdout); }
+    return offset;
 }
 int main(int argc,char **argv)
 {
     unsigned int offset; const char* test=argc==5?argv[4]:"normal";
+    profile=getenv("JRE8BOS_BASIC_TIMING")!=NULL || !strcmp(test,"benchmark");
     CHECK(argc==4 || argc==5); machine=malloc(sizeof *machine); CHECK(machine);
     CHECK(emu_board_find(argv[1])); emu_machine_init(machine,emu_board_find(argv[1]));
     CHECK(emu_rom_load(machine,argv[2])==EMU_OK);
@@ -48,11 +62,23 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"benchmark")) {
+        offset=command("PRINT 1\r","Ready"); CHECK(strstr(serial+offset,"1\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"smoke")) {
+        command("10 A=2\r","Ready"); command("20 PRINT A*3\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"6\r\n"));
+        offset=command("SAVE \"QUICK.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("NEW\r","Ready"); command("LOAD \"QUICK.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"6\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strncmp(test,"io-",3)) {
         command("NEW\r","Ready"); command("10 READ A:PRINT A:END\r","Ready"); command("20 DATA 7\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error"));
         offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"20 DATA 7"));
-        offset=command("PRINT 9\r","Ready"); CHECK(strstr(serial+offset,"9\r\n"));
+        offset=command("A=9\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"io")) {
@@ -69,6 +95,28 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"DATA SUM=18") && strstr(serial+offset,"FIRST=3, SECOND=-2"));
         offset=command("BASIC IOBANK.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"-3276832767") && !strstr(serial+offset,"? "));
+        goto finished;
+    }
+    if(!strcmp(test,"arrays")) {
+        command("LOAD \"BASIC\\ARRAYS.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"ARRAY SUM=21") &&
+            strstr(serial+offset,"ENDS=1,6") && strstr(serial+offset,"SCALAR A=99"));
+        command("INPUT \"LAST\";A(5)\r","LAST? "); command("9\r","Ready");
+        offset=command("SAVE \"ARRCOPY.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("PRINT A(5)\r","Ready"); CHECK(strstr(serial+offset,"9\r\n"));
+        command("NEW\r","Ready"); offset=command("PRINT A(0)\r","Ready"); CHECK(strstr(serial+offset,"Array not dimensioned"));
+        command("DIM B(16382)\r","Ready");
+        offset=command("B(8190)=-32768:B(8191)=32767:B(16382)=-123\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("PRINT B(0);B(8190);B(8191);B(16382)\r","Ready"); CHECK(strstr(serial+offset,"0-3276832767-123\r\n"));
+        offset=command("B(-1)=0\r","Ready"); CHECK(strstr(serial+offset,"Subscript out of range"));
+        offset=command("B(16383)=0\r","Ready"); CHECK(strstr(serial+offset,"Subscript out of range"));
+        offset=command("DIM B(0)\r","Ready"); CHECK(strstr(serial+offset,"Array already dimensioned"));
+        offset=command("DIM C(0)\r","Ready"); CHECK(strstr(serial+offset,"Out of memory"));
+        offset=command("PRINT B(16382)\r","Ready"); CHECK(strstr(serial+offset,"-123\r\n"));
+        command("BYE\r","A:\\>");
+        offset=command("BASIC ARRCOPY.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM=21"));
+        offset=command("BASIC BASIC\\ARRAYS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM=21"));
+        offset=command("BASIC BASIC\\ARRAYS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM=21"));
         goto finished;
     }
     if(!strncmp(test,"flow",4)) {

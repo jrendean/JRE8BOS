@@ -7,8 +7,8 @@ integer feasibility slice. See [the full language reference](../../../docs/BASIC
 and [delivery plan](../../../docs/BASIC_PLAN.md) for implemented versus planned work.
 
 Build with `make app_6502_BASIC app_z80_BASIC`. Deploy BASIC.COM, BASIC.OVL,
-BASICIO.OVL and FWRITE.OVL together under `OS`, with SYSTEM.BIN ABI `0x002E`
-or later; matching version-5 modules are required. Normal `apps_6502`/`apps_z80`
+BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL and FWRITE.OVL together under `OS`, with SYSTEM.BIN ABI `0x002E`
+or later; matching version-9 modules are required. Normal `apps_6502`/`apps_z80`
 staging copies that package and examples into `BASIC` on each SD tree.
 Staging automatically refreshes the managed emulator SD image. The PowerShell
 launcher also checks for manual staging edits; reopen an existing emulator
@@ -52,18 +52,61 @@ OS input-event API, including serial input. The profile is small:
 bounded expression nesting. FOR/NEXT supports captured bounds, signed STEP
 and zero-iteration skips; GOSUB/RETURN resumes after a colon or on the next
 line. There are eight active loops and eight pending calls. See FLOW.BAS for
-an example: `BASIC BASIC\FLOW.BAS`. Real numbers, strings, multidimensional
+an example: `BASIC BASIC\FLOW.BAS`. Real numbers, multidimensional
 arrays, richer loops, other devices and broader recovery remain scheduled work.
 
-INPUT accepts one signed decimal integer with optional prompt, retry and
+Numeric INPUT accepts one signed decimal integer with optional prompt, retry and
 Ctrl-C. DATA/READ/RESTORE scan integer declarations through logical bank
 positions. Try `BASIC BASIC\INPUT.BAS` and `BASIC BASIC\DATA.BAS`.
-The engine yields before BASICIO is loaded, then resumes with text, variables,
+The engine yields before BASICIO or BASICSTR is loaded, then resumes with text, variables,
 loop/call stacks and DATA position intact. Keep all module files on the SD card.
 
 `DIM A(5)` creates six zero-valued integers indexed 0..5; scalar A remains
 separate. Arrays work in expressions, assignments, INPUT and READ. Try
 `BASIC BASIC\ARRAYS.BAS`. RUN/NEW/successful LOAD clear arrays; SAVE writes
-only source. DIM, PRINT and LED also use the I/O overlay to preserve the
+only source. DIM uses BASICMEM and LED uses BASICIO; PRINT uses BASICSTR to preserve the
 6502 stack/layout gate. Each active overlay rebinds its storage callbacks.
 See [test commands and turbo behavior](../../../tests/basic/README.md#fast-checks-and-turbo).
+
+Strings A$..Z$ start empty and support optional LET, literal/variable assignment,
++ concatenation, parentheses and PRINT. Each value/intermediate is limited to
+255 bytes; there is no implicit numeric conversion. A$ is separate from A and
+A(). Try `BASIC BASIC\STRINGS.BAS`. First nonempty assignment reserves four more
+banks and one catalog slot. Slot reuse avoids fragmentation; failed assignment
+retains the old value. RUN/NEW/successful LOAD/exit clear strings. Source SAVE
+excludes live values. PRINT and array/string assignments use BASICSTR; scalar numeric
+assignments stay in the engine. String comparisons and arrays are implemented.
+
+String input is `INPUT A$` or `INPUT "NAME";A$`, in direct mode, RUN or file
+execution. It keeps the complete line (spaces, commas and quotes included),
+accepts an empty answer and supports Backspace/Delete, Ctrl-U and Ctrl-C.
+The 255-byte limit is checked without truncation; overlong input retries.
+Try `BASIC BASIC\INPUTSTR.BAS`. Numeric INPUT is unchanged. The performance
+backlog in [BASIC_PLAN.md](../../../docs/BASIC_PLAN.md#basic-execution-speed-todo)
+tracks repeated SD overlay loads and statement latency separately.
+
+Substring functions accept full string expressions and integer bounds:
+`LEFT$(A$,3)`, `RIGHT$(A$,3)`, `MID$(A$,4,2)` or `MID$(A$,4)` for the tail.
+MID$ positions start at 1; zero counts give empty strings, oversized counts
+clip, and negative counts/nonpositive MID$ starts give Range/depth error.
+Try `BASIC BASIC\STRFUNC.BAS`. LEN/ASC/VAL and CHR$/STR$ are also implemented. See [module/overlay design](../../../docs/APP_OVERLAYS.md) for the
+fixed context, bank objects, module contracts, switching and package validation.
+
+All eight listed scalar string functions are available. LEN/ASC/VAL return
+integers in assignments, IF/FOR, DIM and array/INPUT/READ indices; CHR$/STR$
+return strings. STR$ formats -32768..32767 without a leading blank; VAL reads
+a decimal prefix and checks overflow. CHR$ accepts 0..255 (including NUL),
+ASC rejects empty text, and LEN counts bytes. Numeric and string nesting share
+the same four-atom budget. Try `BASIC BASIC\STRALL.BAS` for the combined demo.
+
+The version-9 design prepares numeric functions in a transient fixed statement
+copy for the engine/I/O parser, preserving original source columns and saved
+ASCII text. BASICMEM parses direct LOAD/SAVE; engine code performs LOAD
+after restoration. FOR setup uses BASICIO and zero-trip scanning stays in the
+engine. LIST remains available from the engine even if BASICSTR is damaged.
+See APP_OVERLAYS.md for contracts and recovery rules.
+
+String support also includes unsigned byte comparisons, DIM A$(upper), INPUT
+to string elements, and MID$ assignment. Values retain the 255-byte limit; the
+shared pool holds 101 array elements. BASICMEM commits results after the
+string evaluator returns. See STREXT.BAS and the language reference.

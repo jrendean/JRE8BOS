@@ -1,5 +1,6 @@
 #define BASIC_VALUE_ALIASES
 #include "basic_value.h"
+#include "basic_string.h"
 #include <string.h>
 void spaces(basic *b) { while(*b->cursor==' ' || *b->cursor=='\t') ++b->cursor; }
 char upper(char c) { return c>='a' && c<='z'?(char)(c-'a'+'A'):c; }
@@ -17,17 +18,22 @@ int checked(basic *b,long n)
     return (int)n;
 }
 int expression(basic *b);
+#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 void basic_arrays_clear(basic* b) {
+    if(b->string_store!=BASIC_NO_STORE) b->host.release(b->string_store);
+    b->string_store=BASIC_NO_STORE;
     if(b->array_store!=BASIC_NO_STORE) b->host.release(b->array_store);
     b->array_store=BASIC_NO_STORE; b->array_used=0;
     memset(b->arrays,0,sizeof b->arrays);
 }
+#endif
 unsigned char basic_parse_target(basic* b,basic_target* target) {
     unsigned char bytes[2]; unsigned int base,limit; int index;
     spaces(b);
     if(!letter(*b->cursor)) { b->error=BASIC_SYNTAX; return 0; }
     target->variable=(unsigned char)(upper(*b->cursor++)-'A');
-    if(letter(*b->cursor) || (*b->cursor>='0' && *b->cursor<='9') || *b->cursor=='$') {
+    if(*b->cursor=='$') { b->error=BASIC_TYPE; return 0; }
+    if(letter(*b->cursor) || (*b->cursor>='0' && *b->cursor<='9')) {
         b->error=BASIC_SYNTAX; return 0;
     }
     spaces(b); target->offset=BASIC_SCALAR_OFFSET;
@@ -45,29 +51,53 @@ unsigned char basic_parse_target(basic* b,basic_target* target) {
     if((unsigned int)index>limit) { b->error=BASIC_SUBSCRIPT; return 0; }
     target->offset=base+2+(unsigned int)index*2; return 1;
 }
-int basic_value_get(basic* b,const basic_target* target) {
-    unsigned char bytes[2]; unsigned int value;
-    if(target->offset==BASIC_SCALAR_OFFSET) return b->variables[target->variable];
-    if(!b->host.read(b,b->array_store,target->offset,(char*)bytes,2)) { b->error=BASIC_IO; return 0; }
-    value=(unsigned int)bytes[0]|((unsigned int)bytes[1]<<8);
-    if(bytes[1]&128) return (int)(value&0x7FFFU)+(-32767-1);
+static int decode(const char* bytes) {
+    unsigned int value=(unsigned char)bytes[0]|((unsigned int)(unsigned char)bytes[1]<<8);
+    if((unsigned char)bytes[1]&128) return (int)(value&0x7FFFU)+(-32767-1);
     return (int)value;
 }
+int basic_value_get(basic* b,const basic_target* target) {
+    char bytes[2];
+    if(target->offset==BASIC_SCALAR_OFFSET) return b->variables[target->variable];
+    if(!b->host.read(b,b->array_store,target->offset,bytes,2)) { b->error=BASIC_IO; return 0; }
+    return decode(bytes);
+}
+#if !defined(BASIC_ENGINE) && !defined(BASIC_STRING_MODULE)
 void basic_value_set(basic* b,const basic_target* target,int value) {
     unsigned char bytes[2]; unsigned int encoded=(unsigned int)value;
     if(target->offset==BASIC_SCALAR_OFFSET) { b->variables[target->variable]=value; return; }
     bytes[0]=(unsigned char)encoded; bytes[1]=(unsigned char)(encoded>>8);
     if(!b->host.write(b,b->array_store,target->offset,(const char*)bytes,2)) b->error=BASIC_IO;
 }
+#endif
 static int atom(basic *b)
 {
     long n=0; int value=0; char c; unsigned char negative=0; basic_target target;
     spaces(b);
     if(b->depth>=BASIC_DEPTH) { b->error=BASIC_RANGE; return 0; }
-    ++b->depth; c=*b->cursor;
+    ++b->depth;
+#if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
+    if(b->depth>b->eval_peak) b->eval_peak=b->depth;
+#endif
+    c=*b->cursor;
     if(c=='+' || c=='-') { negative=(unsigned char)(c=='-'); ++b->cursor; spaces(b); }
     c=*b->cursor;
-    if(c>='0' && c<='9') {
+#if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
+    if(basic_string_start(b->cursor) && (c!='(' || basic_string_value(b)==2)) value=basic_string_compare(b);
+    else if(word(b,"LEN")) value=basic_string_number(b,1);
+    else if(word(b,"ASC")) value=basic_string_number(b,2);
+    else if(word(b,"VAL")) value=basic_string_number(b,3);
+    else
+#endif
+    if((unsigned char)c==BASIC_INLINE_NUMBER) {
+        if(b->depth>(unsigned char)b->cursor[3]) b->error=BASIC_RANGE;
+#if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
+        c=(char)(b->depth+BASIC_DEPTH-(unsigned char)b->cursor[3]);
+        if((unsigned char)c>b->eval_peak) b->eval_peak=(unsigned char)c;
+#endif
+        value=decode(b->cursor+1); b->cursor+=4;
+    }
+    else if(c>='0' && c<='9') {
         do {
             n=n*10+(*b->cursor++-'0');
             if(n>32768L) { b->error=BASIC_RANGE; break; }
@@ -78,7 +108,7 @@ static int atom(basic *b)
     } else if(c=='(') {
         ++b->cursor; value=expression(b); spaces(b);
         if(!b->error) { if(*b->cursor!=')') b->error=BASIC_SYNTAX; else ++b->cursor; }
-    } else b->error=BASIC_SYNTAX;
+    } else b->error=c=='"'?BASIC_TYPE:BASIC_SYNTAX;
     --b->depth; return negative?checked(b,-(long)value):value;
 }
 static int product(basic *b)
@@ -117,3 +147,28 @@ int expression(basic *b)
     if(op=='<') return (second=='='?a<=v:second=='>'?a!=v:a<v)?-1:0;
     return (second=='='?a>=v:a>v)?-1:0;
 }
+
+#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
+void basic_assignment(basic* b) {
+    int value; unsigned char variable; const char* p;
+    spaces(b); p=b->cursor;
+    if(word(b,"MID$")) { b->cursor=p; b->request=BASIC_REQUEST_ASSIGN; return; }
+    if(!letter(*p)) { b->error=BASIC_SYNTAX; return; }
+    variable=(unsigned char)(upper(*p++)-'A');
+    if(*p=='$') { b->request=BASIC_REQUEST_ASSIGN; return; }
+    while(*p==' ' || *p=='\t') ++p;
+    if(*p=='(') { b->request=BASIC_REQUEST_ASSIGN; return; }
+    if(*p!='=') { b->error=BASIC_SYNTAX; return; }
+    b->cursor=p+1; value=expression(b);
+    if(!b->error) b->variables[variable]=value;
+}
+#endif
+#if !defined(BASIC_ENGINE) && !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE)
+void basic_numeric_assign(basic* b) {
+    int value; basic_target target;
+    if(!basic_parse_target(b,&target)) return; spaces(b);
+    if(*b->cursor!='=') { b->error=BASIC_SYNTAX; return; }
+    ++b->cursor; value=expression(b);
+    if(!b->error) basic_value_set(b,&target,value);
+}
+#endif

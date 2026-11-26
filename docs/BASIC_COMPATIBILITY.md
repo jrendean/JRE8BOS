@@ -4,7 +4,7 @@ For complete current keyword syntax, execution rules, examples, errors and
 limits, see the [BASIC language reference](BASIC_REFERENCE.md). This matrix is
 the summary of implemented and remaining functionality.
 
-2026-11-25: first runnable C prototype, not a completed general-purpose BASIC.
+2026-11-26: first runnable C prototype, not a completed general-purpose BASIC.
 The [delivery plan](BASIC_PLAN.md) remains the target. No Microsoft dialect or
 tokenized-file compatibility is claimed. No external interpreter code imported.
 The purpose-built engine is a feasibility candidate; compare a pinned/licensed
@@ -19,12 +19,15 @@ small existing C engine before committing to the long-term implementation.
 | Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST`, `NEW`, `RUN` |
 | Numbers | Signed 16-bit checked integers; single-letter A..Z scalars; initially zero, reset on RUN |
 | Arrays | Explicit one-dimensional `DIM A(upper)`; zero-based inclusive bounds, zero-filled integer values, separate scalar/array names, one lazy 32 KiB pool |
-| Expressions | Parentheses, unary sign, `+ - * /`; division truncates toward zero; comparisons `= <> < <= > >=` return -1/0 |
-| Output | `PRINT` numeric expressions and quoted literals; semicolon concatenates/suppresses final newline; comma inserts one space |
+| Expressions | LEN/ASC/VAL in all numeric expression contexts; parentheses, unary sign, `+ - * /`; division truncates toward zero; comparisons `= <> < <= > >=` return -1/0 |
+| Strings | A$..Z$, initially empty; [LET] assignment, + concatenation, parentheses; 255-byte checked values; one lazy four-bank string pool, no implicit conversion |
+| String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
+| String functions | LEN/ASC/VAL return integers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
+| Output | `PRINT` numeric and string expressions; semicolon concatenates/suppresses final newline; comma inserts one space |
 | Flow | `REM`, colon-separated statements, `GOTO line`, `IF expr THEN line`, `END`, `STOP`; direct-mode jumps report unsupported |
 | Loops | `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
 | Subroutines | `GOSUB line`, `RETURN`; same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
-| Interactive input | `INPUT A`, `INPUT "prompt";A(2)`; one signed decimal integer, scalar/array target, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation |
+| Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal integer or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation |
 | Program data | Integer `DATA` lists, `READ A[,B(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
 | SAVE | Guest ASCII create/replace, including empty programs, using a shared app-local FAT writer overlay; program/variables retained |
@@ -35,13 +38,13 @@ small existing C engine before committing to the long-term implementation.
 
 LOAD validates source records, not the grammar of every stored statement.
 Statement syntax errors are reported when executed. Runtime errors return to
-Ready. Strings are PRINT/INPUT prompt literals only. Numbered source is the initial format,
+Ready. Strings support A$..Z$, literals, parentheses, + concatenation and INPUT; 255 bytes per value. Numbered source is the initial format,
 not a permanent restriction on the final language. Host callback tests exercise
 SAVE behavior; guest acceptance also exercises actual VERA SPI/SD writes.
 
 ## Required later slices
 
-The current four-file package and per-region measurements are documented in
+The current six-file package and per-region measurements are documented in
 [APP_OVERLAYS.md](APP_OVERLAYS.md). Both CPUs pass the 512-byte layout gate;
 worst-case stack use still needs measurement. Source now uses two 32 KiB bank
 objects (active/staging), requiring four free app banks and two catalog slots.
@@ -49,9 +52,12 @@ Edits and LOAD commit by swapping stores after success; SAVE streams the active
 store through fixed buffers. DIM lazily creates one additional 32 KiB array
 object, requiring two more free banks and one catalog slot. RUN/NEW/successful
 LOAD clear it; exit releases all objects. Scalar/array names are separate.
-SAVE stores source, never live array values. DIM, PRINT and LED share the
-I/O overlay with INPUT/READ/RESTORE; keep every matching module available.
-This requires OS ABI `0x002E` and matching version-5 overlays. Loop/call stacks
+String storage reserves four further banks and one catalog slot on its first nonempty
+assignment, making ten banks/four slots with arrays active. RUN/NEW/successful
+LOAD/exit clear strings; failed LOAD, edits, SAVE and runtime errors retain them.
+SAVE stores source, never live array/string values. DIM, PRINT, LED and
+array/string assignments yield. PRINT, string evaluation and numeric-value preparation use BASICSTR; DIM, file-command parsing, numeric array writes and string commits use BASICMEM; FOR, LED and INPUT/READ/RESTORE use BASICIO; keep every matching module available.
+This requires OS ABI `0x002E` and matching version-9 overlays. Loop/call stacks
 use logical offsets and columns, including across banks; neither is persisted
 by SAVE. Direct FOR/NEXT and GOSUB/RETURN are Unsupported. Stack exhaustion,
 loop mismatch, stray RETURN and checked NEXT overflow have documented errors.
@@ -63,13 +69,13 @@ loop mismatch, stray RETURN and checked NEXT overflow have documented errors.
   Measured worst-case stack use remains open.
 - Compare candidate C interpreters using both compilers and the same fixtures;
   measure numeric runtime, code, BSS and worst-case stack before promotion.
-- INKEY$, richer INPUT/file channels, multidimensional/string arrays, strings,
+- INKEY$, richer INPUT/file channels, multidimensional arrays,
   real arithmetic, math functions, structured source and procedures.
 - Real arithmetic is needed by the trajectory-game goal; this prototype's
   integer division is not the proposed final default `/` behavior.
 - App-linked VERA graphics/sprites/resources/audio, LCD, SNES/mouse and RTC
   bindings; capability/error schemas, timeouts, cleanup and text restoration.
-- Extend the working banked source/array stores to strings as needed;
+- Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure
   recovery. Existing FAT replacement is not promised to be power-fail atomic.
@@ -79,3 +85,9 @@ loop mismatch, stray RETURN and checked NEXT overflow have documented errors.
 Existing emulator models suffice for this prototype's console, file reads and
 LEDs. Any binding that exposes an unmodeled device feature must link a concrete
 item in the [paused emulator backlog](../emulator/docs/PAUSED.md).
+
+All eight named scalar string functions are implemented. VAL reads a signed
+integer prefix (zero without digits, range error on overflow); STR$ adds no
+leading blank. CHR$ covers bytes 0..255, ASC rejects empty strings, and LEN
+counts embedded NUL. This remains an integer profile, not floating-point VAL.
+String comparisons, one-dimensional string arrays and MID$ assignment are implemented. Larger values, multidimensional arrays and string READ/DATA remain outside this slice. See BASIC_REFERENCE.md for exact syntax, depth, lifecycle and examples.

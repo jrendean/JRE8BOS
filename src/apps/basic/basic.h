@@ -11,6 +11,12 @@
 #define BASIC_FOR_DEPTH 8
 #define BASIC_CALL_DEPTH 8
 #define BASIC_ARRAY_BYTES BASIC_PROGRAM_BYTES
+/* Scalars, array directory and fixed double records; values stay <=255. */
+#ifndef BASIC_STRING_BYTES
+#define BASIC_STRING_BYTES 65535U
+#endif
+#define BASIC_STRING_DIRECTORY 13338U
+#define BASIC_STRING_DATA 13468U
 #define BASIC_SCALAR_OFFSET 0xFFFFU
 typedef struct { unsigned char variable; unsigned int offset; } basic_target;
 typedef struct { unsigned int row; unsigned char column; } basic_position;
@@ -55,14 +61,20 @@ struct basic {
     basic_position data;
     unsigned char data_active,request,input_cr;
     unsigned int arrays[26],array_used;
-    unsigned char array_store;
+    unsigned char array_store,string_store,pending,eval_peak;
 };
 enum { BASIC_OK,BASIC_SYNTAX,BASIC_RANGE,BASIC_FULL,BASIC_DIVZERO,
        BASIC_MISSING_LINE,BASIC_BREAK,BASIC_IO,BASIC_UNSUPPORTED,
        BASIC_LOOP,BASIC_RETURN,BASIC_STACK,BASIC_OUT_DATA,BASIC_BAD_DATA,
-       BASIC_ARRAY,BASIC_SUBSCRIPT,BASIC_REDIM,BASIC_MEMORY };
+       BASIC_ARRAY,BASIC_SUBSCRIPT,BASIC_REDIM,BASIC_MEMORY,BASIC_TYPE,BASIC_STRING_LONG };
+/* PRINT range selects BASICSTR; COMMIT range selects BASICMEM; lower requests use BASICIO. */
 enum { BASIC_REQUEST_NONE,BASIC_REQUEST_INPUT,BASIC_REQUEST_READ,BASIC_REQUEST_RESTORE,
-       BASIC_REQUEST_DIM,BASIC_REQUEST_PRINT,BASIC_REQUEST_LED };
+       BASIC_REQUEST_DIM,BASIC_REQUEST_LED,BASIC_REQUEST_FOR,
+       BASIC_REQUEST_PRINT=16,BASIC_REQUEST_ASSIGN,BASIC_REQUEST_PREPARE,
+       BASIC_REQUEST_LIST,
+       BASIC_REQUEST_COMMIT=32,BASIC_REQUEST_DIMENSION,BASIC_REQUEST_LOAD,BASIC_REQUEST_SAVE,BASIC_REQUEST_NUMASSIGN };
+enum { BASIC_PENDING_NONE,BASIC_PENDING_PREPARE,BASIC_PENDING_LOAD,BASIC_PENDING_READY,BASIC_PENDING_SKIP=32 };
+#define BASIC_INLINE_NUMBER 1
 void basic_init(basic *b,const basic_host *host);
 void basic_destroy(basic *b);
 unsigned char basic_submit(basic *b,const char *text);

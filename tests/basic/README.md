@@ -8,17 +8,24 @@ make test_basic
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -Full
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -Benchmark
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -ConversionsOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -FunctionsOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -StringsOnly
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -ArraysOnly
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -FlowOnly
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -IoOnly
 ```
 
-The default fixtures compile the shared engine with cc65 and run on sim65.
+The default check compiles shared modules once with cc65, then runs nine sim65
+fixtures: general language/storage/CRC, flow/numeric I/O, string INPUT and
+all string functions. Keeping the fixture
+drivers separate fits each in the 64 KiB test machine without shrinking the
+production language limits. Native MSVC runs all drivers with full-size source.
 `-Guest` additionally runs identical fixtures with native MSVC, builds a small
 guest acceptance runner against the existing Release CMake emulator library
 `output/emulator/cmake-windows/jre8emu_core.lib`, and boots both 10 MHz boards
 with their existing ROM/OS. It requires Visual Studio C++/SDK and previously
-built SYSTEM.BIN ABI `0x002E` and matching BASIC.COM/BASIC.OVL/BASICIO.OVL/FWRITE.OVL packages.
+built SYSTEM.BIN ABI `0x002E` and matching BASIC.COM/BASIC.OVL/BASICIO.OVL/BASICSTR.OVL/FWRITE.OVL packages.
 See the emulator README for its existing CMake build;
 this test does not change emulator device implementations or enable interrupts.
 
@@ -34,8 +41,10 @@ address wrapping, object ownership and flat-map restoration. Large source
 fixtures cross 16 KiB and exercise replacement/deletion, streamed SAVE and
 late-invalid/oversize LOAD preservation. Repeated file-mode runs check cleanup.
 Native and full guest tests cover exactly 32,767 bytes, including streamed
-SAVE/reload and rejection of a larger file. Sim65 uses a 2 KiB mock store to
-fit the test machine, including the same exact-capacity and allocation failures.
+SAVE/reload and rejection of a larger file. Sim65 uses a 512-byte source/array mock store to
+fit its code plus a reduced 13,981-byte string store in 64 KiB; it still checks
+exact source capacity and allocation failures. Native/guest source capacity
+remains 32,767 bytes.
 Run `scripts/test_basic.ps1 -Guest -Faults` (or `tests/basic/smoke.ps1 -Faults`
 after building the harness) for missing,
 corrupt, truncated, wrong-CPU and old-version module checks. `-FlowOnly` runs
@@ -43,7 +52,7 @@ the new loop/subroutine guest cases: signed/nested loops, zero-trip bodies,
 same-line returns, stack/range errors, SAVE/reload and positions/skips beyond
 16 KiB. Core cases additionally check exact eight-frame limits, caller/callee
 loop boundaries, RETURN unwinding, malformed syntax and cancellation cleanup.
-`-IoOnly` tests live INPUT retry/range/Ctrl-C, file-mode input, DATA/RESTORE
+`-IoOnly` tests numeric/string INPUT, editing/retry/limits/Ctrl-C, file-mode input, DATA/RESTORE
 beyond 16 KiB and missing/corrupt/truncated/wrong-CPU/old-version I/O modules.
 Core fixtures also check backspace/Ctrl-U, overlong/empty input, CRLF, DATA
 literal bounds, partial READ, DATA reset/preservation and continuation through
@@ -61,7 +70,7 @@ Use real-time pacing only when testing desktop pacing, audio or human input.
 
 `-Guest` runs a short smoke test per CPU: bank API, boot, edit/RUN, SAVE/LOAD
 and exit. `-Full` selects the longer general regression; `-Faults` includes it
-plus damaged/missing module recovery. `-ArraysOnly`, `-FlowOnly` and `-IoOnly`
+plus damaged/missing module recovery. `-StringsOnly`, `-ArraysOnly`, `-FlowOnly` and `-IoOnly`
 select focused suites. `-Machine 6502` or `-Machine z80` narrows any run.
 Every guest case prints elapsed time. `-Benchmark` measures boot/module reload
 cycles, SD sector reads and host seconds; set `JRE8BOS_BASIC_TIMING=1` for the
@@ -82,3 +91,55 @@ Array acceptance covers DIM/zeroing, INPUT and READ targets, scalar separation,
 SAVE/reload, 16 KiB crossings, maximum bounds/pool exhaustion and repeated
 file-mode cleanup. Core cases additionally inject storage failures and
 cancellation, exercise lifecycle rules and READ target-index snapshots.
+
+`-StringsOnly` covers actual guest string assignment/concatenation/PRINT,
+255-byte values, failed overflow/type preservation, scalar/array separation,
+RUN/NEW reset, SAVE/LOAD and repeated file-mode cleanup on both CPUs. Core
+fixtures also cover empty reads without allocation, nested expressions,
+repeated slot reuse, allocation failure, each record/selector write failure,
+read failure, cancellation, failed LOAD/edit/SAVE preservation and destroy.
+
+String INPUT cases check literal spaces/quotes/commas, empty and 255-byte lines,
+256-byte retry, overflow recovery via Ctrl-U, CRLF across mixed input types,
+editing/cancellation, existing-value preservation on storage failures, first
+allocation failure, loop/subroutine continuation and file-mode execution.
+The guest cases preserve real UART timing and run unthrottled at simulated
+10 MHz. BASIC execution-speed work is tracked separately in BASIC_PLAN.md.
+
+`-FunctionsOnly` covers LEFT$/RIGHT$/MID$ through real guest execution, nesting,
+empty/clipped results, checked arguments, 255-byte intermediate boundaries,
+source SAVE/reload and protection of BASICSTR.OVL. It also tests missing,
+corrupt, truncated, wrong-CPU and version-7 string modules: error recovery must
+retain the program and leave scalar execution, LIST, DIM and INPUT usable.
+Core cases additionally inject read/write/cancellation failures, verify a long
+function argument inside a short outer concatenation and loop/subroutine use.
+The default fixtures use the same shared C parsers as both guest profiles.
+
+`-ConversionsOnly` focuses on LEN/ASC/VAL/CHR$/STR$: numeric assignments,
+IF/FOR, DIM/array/INPUT indices, NUL/high-byte values, prefix conversion,
+-32768/32767 overflow behavior, 255-byte inputs and nested concatenations.
+It checks identical direct/prepared depth limits and that LIST/SAVE retain
+ASCII function calls. `-FunctionsOnly` includes conversions, substring cases
+and string-module recovery. Four core drivers fit in sim65 with the full
+string object; native drivers exercise production source capacity.
+
+After building the harness, `tests/basic/smoke.ps1 -Case functions,str-missing
+-Machine z80` selects named cases without rebuilding or rerunning other suites.
+Each suite builds an isolated image from matching version-9 modules. Missing
+modules must preserve source and clean pending execution after restoration.
+
+Bounded string completion adds three small drivers: compare, mutation and
+strarray. They run with the ordinary script in sim65 and native MSVC; the
+simulator uses 13,981 bytes (one array element) so code, fixture and storage fit
+64 KiB. Native and guest builds use the full 65,535-byte pool / 101 elements.
+
+Run the full-capacity guest acceptance and new module recovery checks with:
+
+```powershell
+.\tests\basic\smoke.ps1 -Case extended-strings,mem-missing,mem-corrupt,mem-truncated,mem-wrongcpu,mem-oldversion
+```
+
+These checks exercise cross-bank string elements, overlapping MID$ assignment,
+unsigned binary comparisons, INPUT to elements, pool limits, SAVE protection,
+source round trips and engine/LIST recovery. STREXT.BAS is staged with examples.
+The targeted string-depth guest case checks shared nesting across LEN, string array indexes and STR$.

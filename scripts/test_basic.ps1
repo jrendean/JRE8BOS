@@ -1,21 +1,27 @@
-param([string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{'C:\JRE8BOS-Tools'}),[switch]$Guest,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
+param([string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{'C:\JRE8BOS-Tools'}),[switch]$Guest,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$StringsOnly,[switch]$FunctionsOnly,[switch]$ConversionsOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
 $testRoot=Join-Path $repoRoot 'output/tests/basic'
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 $compiler=Join-Path $ToolRoot 'cc65/bin/cl65.exe'
 $objects=@()
-foreach($source in @('src/apps/basic/basic.c','src/apps/basic/basic_value.c','src/apps/basic/basic_io.c','tests/basic/test_basic.c')) {
+foreach($source in @('src/apps/basic/basic.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_io.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_memory.c','src/apps/basic/basic_string_execute.c')) {
     $object=Join-Path $testRoot ([IO.Path]::GetFileNameWithoutExtension($source)+'.o')
-    & $compiler -t sim65c02 -Os -DBASIC_PROGRAM_BYTES=2048 -Isrc/apps/basic -Isrc/apps -c -o $object $source
+    & $compiler -t sim65c02 -Os -DBASIC_PROGRAM_BYTES=512 -DBASIC_STRING_BYTES=13981 -Isrc/apps/basic -Isrc/apps -c -o $object $source
     if($LASTEXITCODE -ne 0) { throw "BASIC compilation failed: $source" }
     $objects+=$object
 }
-$binary=Join-Path $testRoot 'basic-tests'
-& $compiler -t sim65c02 @objects -o $binary
-if($LASTEXITCODE -ne 0) { throw 'BASIC test link failed' }
-& (Join-Path $ToolRoot 'cc65/bin/sim65.exe') $binary
-if($LASTEXITCODE -ne 0) { throw 'BASIC tests failed' }
+foreach($fixture in @('basic','flow','input','functions','strings','arrays','compare','mutation','strarray')) {
+    $defines=@(if($fixture -eq 'compare'){'-DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'-DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'-DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'-DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'-DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'-DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){'-DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'flow'){'-DBASIC_FLOW_TESTS'})
+    $fixtureObject=Join-Path $testRoot "$fixture-fixture.o"
+    & $compiler -t sim65c02 -Os -DBASIC_PROGRAM_BYTES=512 -DBASIC_STRING_BYTES=13981 -Isrc/apps/basic -Isrc/apps @defines -c -o $fixtureObject tests/basic/test_basic.c
+    if($LASTEXITCODE -ne 0) { throw "BASIC fixture compilation failed: $fixture" }
+    $binary=Join-Path $testRoot "$fixture-tests"
+    & $compiler -t sim65c02 @objects $fixtureObject -o $binary
+    if($LASTEXITCODE -ne 0) { throw "BASIC test link failed: $fixture" }
+    & (Join-Path $ToolRoot 'cc65/bin/sim65.exe') $binary
+    if($LASTEXITCODE -ne 0) { throw "BASIC tests failed: $fixture" }
+}
 if($Guest) {
     foreach($board in $Machine) {
         $probe=Join-Path $testRoot "$board-bank.COM"
@@ -36,11 +42,15 @@ if($Guest) {
     $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
     Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
-    & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/basic /Isrc/apps src/apps/basic/basic.c src/apps/basic/basic_value.c src/apps/basic/basic_io.c tests/basic/test_basic.c "/Fo$testRoot/" "/Fe$testRoot/basic-native.exe"
-    if($LASTEXITCODE -ne 0) { throw 'Native BASIC fixture build failed' }
-    & (Join-Path $testRoot 'basic-native.exe')
-    if($LASTEXITCODE -ne 0) { throw 'Native BASIC fixtures failed' }
+    foreach($fixture in @('basic','flow','input','functions','strings','arrays','compare','mutation','strarray')) {
+        $defines=@(if($fixture -eq 'compare'){'/DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'/DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'/DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'/DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'/DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'/DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){'/DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'flow'){'/DBASIC_FLOW_TESTS'})
+        $native=Join-Path $testRoot "$fixture-native.exe"
+        & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/basic /Isrc/apps @defines src/apps/basic/basic.c src/apps/basic/basic_prepare.c src/apps/basic/basic_value.c src/apps/basic/basic_io.c src/apps/basic/basic_string.c src/apps/basic/basic_string_store.c src/apps/basic/basic_string_target.c src/apps/basic/basic_string_mail.c src/apps/basic/basic_memory.c src/apps/basic/basic_string_execute.c tests/basic/test_basic.c "/Fo$testRoot/" "/Fe$native"
+        if($LASTEXITCODE -ne 0) { throw "Native BASIC fixture build failed: $fixture" }
+        & $native
+        if($LASTEXITCODE -ne 0) { throw "Native BASIC fixtures failed: $fixture" }
+    }
     & cl /nologo /MD /O2 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Iemulator/include tests/basic/guest.c $library "/Fo$testRoot/" "/Fe$testRoot/basic-guest.exe"
     if($LASTEXITCODE -ne 0) { throw 'BASIC guest harness build failed' }
-    & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -Executable (Join-Path $testRoot 'basic-guest.exe') -Faults:$Faults -FlowOnly:$FlowOnly -IoOnly:$IoOnly -ArraysOnly:$ArraysOnly -Full:$Full -Benchmark:$Benchmark -Machine $Machine
+    & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -Executable (Join-Path $testRoot 'basic-guest.exe') -Faults:$Faults -FlowOnly:$FlowOnly -IoOnly:$IoOnly -ArraysOnly:$ArraysOnly -StringsOnly:$StringsOnly -FunctionsOnly:$FunctionsOnly -ConversionsOnly:$ConversionsOnly -Full:$Full -Benchmark:$Benchmark -Machine $Machine
 }

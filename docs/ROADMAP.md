@@ -122,10 +122,19 @@ continuations and banked positions.
 Integer INPUT and DATA/READ/RESTORE now work on both guest CPUs through a
 separate app-local I/O module. Explicit one-dimensional integer arrays now
 use a lazy bank object, including INPUT/READ targets and cross-bank values;
-deploy the four-file version-5 package together. Headless guest tests already
+deploy the six-file version-9 package together. Headless guest tests already
 run at turbo; quick smoke and focused/full suites are documented in
 `tests/basic/README.md`.
-Next BASIC work is strings and remaining input/language features,
+Scalar strings A$..Z$ now support assignment, checked concatenation and PRINT,
+using a lazy bank object with slot reuse and failure-preserving commits.
+BASIC execution speed is a tracked TODO in BASIC_PLAN.md: reduce repeated SD
+overlay loading and measure statement latency on both 10 MHz CPUs.
+String INPUT now accepts whole lines with editing, 255-byte validation and
+failure-preserving storage. LEFT$/RIGHT$/MID$ now run in a separate BASICSTR
+module with a documented contract and unchanged resident ABI. LEN/ASC/VAL and
+CHR$/STR$ now complete the eight listed scalar string functions, including
+numeric use across conditions, loops and array indices. Next is string
+comparisons/arrays and remaining language features,
 followed by the documented device bindings and stack/timing measurements.
 
 1. [x] Hardware-check COPY/MOVE file-boundary Ctrl-C on both CPUs. The user

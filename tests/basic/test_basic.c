@@ -1,32 +1,41 @@
 #include "basic.h"
 #include "basic_io.h"
+#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS)
 #include "app_overlay_crc.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #define CHECK(c) do { if(!(c)) { printf("FAIL line %u: %s\n",(unsigned int)__LINE__,#c); exit(1); } } while(0)
 static basic b;
-static char output[2048],disk[BASIC_PROGRAM_BYTES+80],stores[3][BASIC_PROGRAM_BYTES];
-static unsigned char allocated[3],fail_read,fail_write,fail_create;
+#ifdef BASIC_INPUT_TESTS
+static char output[2048];
+#else
+static char output[1024];
+#endif
+static char disk[BASIC_PROGRAM_BYTES+80],stores[3][BASIC_PROGRAM_BYTES];
+static char string_memory[BASIC_STRING_BYTES];
+static unsigned char allocated[4],fail_read,fail_write,fail_create;
 static unsigned int used,steps,led_index,led_on,cancel_limit=1000;
 static void put(char c) { CHECK(used+1<sizeof output); output[used++]=c; output[used]=0; }
 static unsigned char cancel(void) { return (unsigned char)(++steps>cancel_limit); }
 static unsigned char create(const char* name,unsigned int capacity,unsigned char* id) {
-    unsigned char i; (void)name; CHECK(capacity==BASIC_PROGRAM_BYTES);
+    unsigned char i; CHECK(capacity==BASIC_PROGRAM_BYTES || capacity==BASIC_STRING_BYTES);
     if(fail_create && --fail_create==0) { *id=0; return 0; }
+    if(!strcmp(name,"BASIC-ST")) { CHECK(!allocated[3]); allocated[3]=1; *id=3; return 1; }
     for(i=0;i<3;++i) if(!allocated[i]) { allocated[i]=1; *id=i; return 1; }
     *id=0; return 0;
 }
-static void release(unsigned char id) { CHECK(id<3 && allocated[id]); allocated[id]=0; }
+static void release(unsigned char id) { CHECK(id<4 && allocated[id]); allocated[id]=0; }
 static unsigned char read_store(basic* state,unsigned char id,unsigned int at,char* dst,unsigned int n) {
-    (void)state; CHECK(id<3 && allocated[id] && at<=BASIC_PROGRAM_BYTES && n<=BASIC_PROGRAM_BYTES-at);
+    (void)state; CHECK(id<4 && allocated[id]); CHECK(at<=(id==3?BASIC_STRING_BYTES:BASIC_PROGRAM_BYTES) && n<=(id==3?BASIC_STRING_BYTES:BASIC_PROGRAM_BYTES)-at);
     if(fail_read) { fail_read=0; return 0; }
-    memcpy(dst,stores[id]+at,n); return 1;
+    memcpy(dst,(id==3?string_memory:stores[id])+at,n); return 1;
 }
 static unsigned char write_store(basic* state,unsigned char id,unsigned int at,const char* src,unsigned int n) {
-    (void)state; CHECK(id<3 && allocated[id] && at<=BASIC_PROGRAM_BYTES && n<=BASIC_PROGRAM_BYTES-at);
-    if(fail_write) { fail_write=0; return 0; }
-    memcpy(stores[id]+at,src,n); return 1;
+    (void)state; CHECK(id<4 && allocated[id]); CHECK(at<=(id==3?BASIC_STRING_BYTES:BASIC_PROGRAM_BYTES) && n<=(id==3?BASIC_STRING_BYTES:BASIC_PROGRAM_BYTES)-at);
+    if(fail_write && --fail_write==0) return 0;
+    memcpy((id==3?string_memory:stores[id])+at,src,n); return 1;
 }
 static unsigned char load(basic* state,const char* name,unsigned char id,unsigned int* length) {
     unsigned int n=(unsigned int)strlen(disk); (void)state;
@@ -37,20 +46,123 @@ static unsigned char save(const char* name,unsigned char id,unsigned int size) {
     if(strcmp(name,"TEST.BAS") || size>=sizeof disk) return 0;
     memcpy(disk,stores[id],size); disk[size]=0; return 1;
 }
+#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS)
 static const char* program(void) { stores[b.active][b.used]=0; return stores[b.active]; }
+#endif
 static unsigned char led(unsigned int index,unsigned int on) { led_index=index; led_on=on; return 1; }
 static const char* keys;
 static int key(void) { CHECK(keys && *keys); return (unsigned char)*keys++; }
 static const basic_host host={put,cancel,load,save,led,create,release,read_store,write_store,key};
 static void submit(const char *s,unsigned char error)
 { unsigned char result; used=steps=0; output[0]=0; result=basic_submit(&b,s);
-  while(b.request && !b.error) { basic_io_execute(&b,read_store); result=basic_resume(&b); }
+  while(b.request && !b.error) { basic_io_execute(&b,read_store); if(!b.request || b.error) result=basic_resume(&b); }
   if(result!=error) printf("Input: %s; result %u, expected %u\n",s,(unsigned int)result,(unsigned int)error);
   CHECK(result==error); }
+#if defined(BASIC_INPUT_TESTS) || defined(BASIC_FUNCTION_TESTS) || defined(BASIC_FLOW_TESTS) || defined(BASIC_STRING_TESTS) || defined(BASIC_ARRAY_TESTS) || defined(BASIC_COMPARE_TESTS)
 static void flow_program(const char* text,unsigned char error,const char* expected) {
     strcpy(disk,text); submit("LOAD \"TEST.BAS\"",0); submit("RUN",error);
     CHECK(!strcmp(output,expected)); CHECK(!b.running && !b.for_count && !b.call_count);
 }
+#endif
+#ifdef BASIC_ARRAY_TESTS
+static void array_tests(void) {
+    char command[80]; unsigned int maximum=BASIC_ARRAY_BYTES/2-2;
+    submit("NEW",0);
+    submit("PRINT A(0)",BASIC_ARRAY); submit("A(0)=3",BASIC_ARRAY);
+    submit("DIM A(2)",0); submit("PRINT A(0);A(1);A(2)",0); CHECK(!strcmp(output,"000\n"));
+    submit("A=9:A(0)=-32768:A(2)=32767:PRINT A;A(0);A(2)",0);
+    CHECK(!strcmp(output,"9-3276832767\n"));
+    submit("DIM A(3)",BASIC_REDIM); submit("PRINT A(0)",0); CHECK(!strcmp(output,"-32768\n"));
+    submit("A(-1)=2",BASIC_SUBSCRIPT); submit("PRINT A(3)",BASIC_SUBSCRIPT);
+    submit("PRINT A(32767+1)",BASIC_RANGE); submit("PRINT A(1,2)",BASIC_SYNTAX);
+    submit("DIM B(-1)",BASIC_SUBSCRIPT); submit("DIM BB(2)",BASIC_SYNTAX);
+    submit("DIM B(1,2)",BASIC_SYNTAX); submit("DIM B",BASIC_SYNTAX);
+    submit("DIM B(2),C(B(0)+2)",0);
+    submit("A(1)=2:B(A(1))=17:C(1)=B(2)+3:PRINT C(1)",0); CHECK(!strcmp(output,"20\n"));
+    keys="bad\r42\r"; submit("I=1:INPUT A(I+1):PRINT A(2)",0); CHECK(strstr(output,"42\n"));
+    keys="\003"; submit("INPUT A(2)",BASIC_BREAK); submit("PRINT A(2)",0); CHECK(!strcmp(output,"42\n"));
+    fail_read=1; submit("A(1)=9",BASIC_IO); fail_write=1; submit("A(1)=9",BASIC_IO);
+    submit("PRINT A(1)",0); CHECK(!strcmp(output,"2\n"));
+    submit("30 REM EDIT",0); submit("SAVE \"TEST.BAS\"",0); submit("PRINT A(2)",0); CHECK(!strcmp(output,"42\n"));
+    submit("LOAD \"MISSING.BAS\"",BASIC_IO); submit("PRINT A(2)",0); CHECK(!strcmp(output,"42\n"));
+    submit("LOAD \"TEST.BAS\"",0); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
+    submit("DIM A(0)",0); submit("NEW",0); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
+    fail_create=1; submit("DIM A(1)",BASIC_MEMORY); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
+    fail_write=1; submit("DIM A(1)",BASIC_IO); CHECK(!b.arrays[0] && b.array_store==BASIC_NO_STORE && !allocated[2]);
+    cancel_limit=2; submit("DIM A(200)",BASIC_BREAK); cancel_limit=1000;
+    CHECK(!b.arrays[0] && b.array_store==BASIC_NO_STORE && !allocated[2]);
+    submit("DIM A(0):A(0)=8",0); fail_write=1; submit("DIM B(1)",BASIC_IO);
+    CHECK(!b.arrays[1]); submit("PRINT A(0)",0); CHECK(!strcmp(output,"8\n"));
+    submit("NEW",0); sprintf(command,"DIM A(%u)",maximum); submit(command,0);
+    sprintf(command,"A(%u)=-123:PRINT A(%u)",maximum,maximum); submit(command,0); CHECK(!strcmp(output,"-123\n"));
+    submit("DIM B(0)",BASIC_MEMORY); submit("NEW",0);
+    sprintf(command,"DIM A(%u)",maximum+1); submit(command,BASIC_MEMORY); CHECK(!allocated[2]);
+    flow_program("10 DIM A(2):I=0:READ I,A(I):PRINT I;A(0);A(1):END\n20 DATA 1,7\n",0,"170\n");
+    flow_program("10 DIM A(2):FOR I=0 TO 2:READ A(I):NEXT I\n20 PRINT A(0)+A(1)+A(2):END\n30 DATA 2,3,4\n",0,"9\n");
+    flow_program("10 DIM A(1):PRINT A(0)\n",0,"0\n"); submit("A(0)=9",0);
+    submit("RUN",0); CHECK(!strcmp(output,"0\n")); submit("NEW",0);
+}
+#endif
+#if defined(BASIC_STRING_TESTS)
+static void string_tests(void) {
+    char saved[260]; unsigned int i;
+    submit("NEW",0);
+    submit("PRINT A$;Z$",0); CHECK(!strcmp(output,"\n") && b.string_store==BASIC_NO_STORE);
+    submit("A$=\"\"",0); CHECK(b.string_store==BASIC_NO_STORE);
+    submit("a$=\"Hello\":LET B$=A$+\" world\":PRINT B$",0); CHECK(!strcmp(output,"Hello world\n"));
+    submit("A=7:DIM A(0):A(0)=8:PRINT A;A(0);A$",0); CHECK(!strcmp(output,"78Hello\n"));
+    submit("Z$=(A$+(\"!\")):PRINT Z$;\":\";B$,A",0); CHECK(!strcmp(output,"Hello!:Hello world 7\n"));
+    submit("A$=A$+A$:PRINT A$",0); CHECK(!strcmp(output,"HelloHello\n"));
+    submit("B$=\"x:y\":PRINT B$;:PRINT \"!\"+\"?\"",0); CHECK(!strcmp(output,"x:y!?\n"));
+    submit("PRINT (\"a\"+\"b\"),2*(3+4)",0); CHECK(!strcmp(output,"ab 14\n"));
+    submit("PRINT Z$;",0); CHECK(!strcmp(output,"Hello!"));
+    submit("A$=12",BASIC_TYPE); submit("A=\"abc\"",BASIC_TYPE); submit("A=A$",BASIC_TYPE);
+    submit("A$=\"x\"+1",BASIC_TYPE); submit("A$=A$+A",BASIC_TYPE);
+    submit("A$=\"bad",BASIC_SYNTAX); submit("A$=(\"x\"",BASIC_SYNTAX);
+    submit("A$=\"x\" trailing",BASIC_SYNTAX); submit("A$=((((\"x\"))))",BASIC_RANGE);
+    submit("A$(0)=\"x\"",BASIC_ARRAY);
+    submit("READ A$",BASIC_TYPE);
+    submit("PRINT A$",0); CHECK(!strcmp(output,"HelloHello\n"));
+    submit("C$=\"abcdefghijklmnop\"",0);
+    for(i=0;i<3;++i) submit("C$=C$+C$",0);
+    submit("C$=C$+C$",BASIC_STRING_LONG); submit("PRINT C$",0); CHECK(strlen(output)==129);
+    submit("D$=C$+C$",BASIC_STRING_LONG);
+    submit("D$=C$+C$",BASIC_STRING_LONG);
+    submit("E$=C$+\"abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz\"",0);
+    submit("E$=E$+\"abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz\"",0);
+    submit("E$=E$+\"abcdefghijklmnopqrstuvw\"",0);
+    submit("PRINT E$",0); CHECK(strlen(output)==256); strcpy(saved,output);
+    submit("E$=E$+\"x\"",BASIC_STRING_LONG); submit("PRINT E$",0); CHECK(!strcmp(output,saved));
+    for(i=0;i<40;++i) { submit("Z$=\"reuse\":Z$=Z$+\"!\"",0); }
+    submit("PRINT Z$",0); CHECK(!strcmp(output,"reuse!\n"));
+    for(i=1;i<=3;++i) { fail_write=(unsigned char)i; submit("A$=\"replacement\"",BASIC_IO); submit("PRINT A$",0); CHECK(!strcmp(output,"HelloHello\n")); }
+    fail_read=1; submit("PRINT A$",BASIC_IO);
+    submit("30 REM EDIT",0); submit("SAVE \"TEST.BAS\"",0); submit("LOAD \"MISSING.BAS\"",BASIC_IO);
+    submit("PRINT A$",0); CHECK(!strcmp(output,"HelloHello\n"));
+    submit("LOAD \"TEST.BAS\"",0); CHECK(b.string_store==BASIC_NO_STORE && !allocated[3]);
+    fail_create=1; submit("A$=\"x\"",BASIC_MEMORY); CHECK(!allocated[3]);
+    fail_write=1; submit("A$=\"x\"",BASIC_IO); CHECK(!allocated[3] && b.string_store==BASIC_NO_STORE);
+    cancel_limit=1; submit("A$=\"x\"",BASIC_BREAK); cancel_limit=1000; CHECK(!allocated[3]);
+    flow_program("10 A$=A$+\"hello\":FOR I=1 TO 2:GOSUB 100:NEXT I\n20 PRINT A$:END\n100 A$=A$+\"!\":RETURN\n",0,"hello!!\n");
+    submit("RUN",0); CHECK(!strcmp(output,"hello!!\n"));
+    submit("A$=\"retained\":STOP",0); submit("PRINT A$",0); CHECK(!strcmp(output,"retained\n"));
+    submit("NEW",0); CHECK(!allocated[3]);
+    submit("A$=\"cleanup\"",0); basic_destroy(&b); CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]); basic_init(&b,&host);
+}
+#endif
+#ifdef BASIC_ARRAY_TESTS
+int main(void) {
+    basic_init(&b,&host); array_tests(); basic_destroy(&b);
+    puts("PASS: BASIC numeric arrays"); return 0;
+}
+#endif
+#ifdef BASIC_STRING_TESTS
+int main(void) {
+    basic_init(&b,&host); string_tests(); basic_destroy(&b);
+    puts("PASS: BASIC string storage and expressions"); return 0;
+}
+#endif
+#ifdef BASIC_FLOW_TESTS
 static void flow_tests(void) {
     submit("FOR I=1 TO 3",BASIC_UNSUPPORTED); submit("NEXT",BASIC_UNSUPPORTED);
     submit("GOSUB 10",BASIC_UNSUPPORTED); submit("RETURN",BASIC_UNSUPPORTED);
@@ -130,43 +242,128 @@ static void io_tests(void) {
     submit("LOAD \"TEST.BAS\"",0); submit("READ B",0); CHECK(b.variables[1]==9);
     submit("NEW",0); submit("READ B",BASIC_OUT_DATA); submit("RESTORE",0);
 }
-static void array_tests(void) {
-    char command[80]; unsigned int maximum=BASIC_ARRAY_BYTES/2-2;
-    submit("NEW",0);
-    submit("PRINT A(0)",BASIC_ARRAY); submit("A(0)=3",BASIC_ARRAY);
-    submit("DIM A(2)",0); submit("PRINT A(0);A(1);A(2)",0); CHECK(!strcmp(output,"000\n"));
-    submit("A=9:A(0)=-32768:A(2)=32767:PRINT A;A(0);A(2)",0);
-    CHECK(!strcmp(output,"9-3276832767\n"));
-    submit("DIM A(3)",BASIC_REDIM); submit("PRINT A(0)",0); CHECK(!strcmp(output,"-32768\n"));
-    submit("A(-1)=2",BASIC_SUBSCRIPT); submit("PRINT A(3)",BASIC_SUBSCRIPT);
-    submit("PRINT A(32767+1)",BASIC_RANGE); submit("PRINT A(1,2)",BASIC_SYNTAX);
-    submit("DIM B(-1)",BASIC_SUBSCRIPT); submit("DIM BB(2)",BASIC_SYNTAX);
-    submit("DIM B(1,2)",BASIC_SYNTAX); submit("DIM B",BASIC_SYNTAX);
-    submit("DIM B(2),C(B(0)+2)",0);
-    submit("A(1)=2:B(A(1))=17:C(1)=B(2)+3:PRINT C(1)",0); CHECK(!strcmp(output,"20\n"));
-    keys="bad\r42\r"; submit("I=1:INPUT A(I+1):PRINT A(2)",0); CHECK(strstr(output,"42\n"));
-    keys="\003"; submit("INPUT A(2)",BASIC_BREAK); submit("PRINT A(2)",0); CHECK(!strcmp(output,"42\n"));
-    fail_read=1; submit("A(1)=9",BASIC_IO); fail_write=1; submit("A(1)=9",BASIC_IO);
-    submit("PRINT A(1)",0); CHECK(!strcmp(output,"2\n"));
-    submit("30 REM EDIT",0); submit("SAVE \"TEST.BAS\"",0); submit("PRINT A(2)",0); CHECK(!strcmp(output,"42\n"));
-    submit("LOAD \"MISSING.BAS\"",BASIC_IO); submit("PRINT A(2)",0); CHECK(!strcmp(output,"42\n"));
-    submit("LOAD \"TEST.BAS\"",0); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
-    submit("DIM A(0)",0); submit("NEW",0); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
-    fail_create=1; submit("DIM A(1)",BASIC_MEMORY); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
-    fail_write=1; submit("DIM A(1)",BASIC_IO); CHECK(!b.arrays[0] && b.array_store==BASIC_NO_STORE && !allocated[2]);
-    cancel_limit=2; submit("DIM A(200)",BASIC_BREAK); cancel_limit=1000;
-    CHECK(!b.arrays[0] && b.array_store==BASIC_NO_STORE && !allocated[2]);
-    submit("DIM A(0):A(0)=8",0); fail_write=1; submit("DIM B(1)",BASIC_IO);
-    CHECK(!b.arrays[1]); submit("PRINT A(0)",0); CHECK(!strcmp(output,"8\n"));
-    submit("NEW",0); sprintf(command,"DIM A(%u)",maximum); submit(command,0);
-    sprintf(command,"A(%u)=-123:PRINT A(%u)",maximum,maximum); submit(command,0); CHECK(!strcmp(output,"-123\n"));
-    submit("DIM B(0)",BASIC_MEMORY); submit("NEW",0);
-    sprintf(command,"DIM A(%u)",maximum+1); submit(command,BASIC_MEMORY); CHECK(!allocated[2]);
-    flow_program("10 DIM A(2):I=0:READ I,A(I):PRINT I;A(0);A(1):END\n20 DATA 1,7\n",0,"170\n");
-    flow_program("10 DIM A(2):FOR I=0 TO 2:READ A(I):NEXT I\n20 PRINT A(0)+A(1)+A(2):END\n30 DATA 2,3,4\n",0,"9\n");
-    flow_program("10 DIM A(1):PRINT A(0)\n",0,"0\n"); submit("A(0)=9",0);
-    submit("RUN",0); CHECK(!strcmp(output,"0\n")); submit("NEW",0);
+int main(void) {
+    basic_init(&b,&host); flow_tests(); io_tests(); basic_destroy(&b);
+    CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]);
+    puts("PASS: BASIC control flow, numeric INPUT and DATA/READ/RESTORE"); return 0;
 }
+#endif
+#ifdef BASIC_INPUT_TESTS
+static void string_input_tests(void) {
+    static char text[270]; unsigned int i; const char* untouched="unused";
+    submit("NEW",0);
+    keys="\r"; submit("INPUT A$",0); CHECK(!strcmp(output,"? \n") && !allocated[3]);
+    keys="  Hello, \"World\": +1  \r"; submit("INPUT \"NAME\";A$",0);
+    submit("PRINT A$",0); CHECK(!strcmp(output,"  Hello, \"World\": +1  \n"));
+    keys="ab\bC\177D\t!\r"; submit("INPUT A$",0); submit("PRINT A$",0); CHECK(!strcmp(output,"aD\t!\n"));
+    keys="discard\025kept\r"; submit("INPUT A$",0); submit("PRINT A$",0); CHECK(!strcmp(output,"kept\n"));
+    keys="changed\003"; submit("INPUT A$",BASIC_BREAK); submit("PRINT A$",0); CHECK(!strcmp(output,"kept\n"));
+    keys=untouched; submit("INPUT A$,B$",BASIC_SYNTAX); CHECK(keys==untouched);
+    submit("INPUT A$(0)",BASIC_ARRAY); CHECK(keys==untouched);
+    submit("INPUT \"X\",A$",BASIC_SYNTAX); CHECK(keys==untouched);
+    b.host.key=0; submit("INPUT A$",BASIC_UNSUPPORTED); b.host.key=key;
+    for(i=0;i<255;++i) text[i]='x'; strcpy(text+255,"\r"); keys=text;
+    submit("INPUT A$",0); submit("PRINT A$",0); CHECK(strlen(output)==256 && output[254]=='x');
+    text[255]='x'; strcpy(text+256,"\ryes\r"); keys=text;
+    submit("INPUT A$",0); CHECK(strstr(output,"Redo from start")); submit("PRINT A$",0); CHECK(!strcmp(output,"yes\n"));
+    strcpy(text+256,"\025ok\r"); keys=text; submit("INPUT A$",0); CHECK(!strstr(output,"Redo from start"));
+    submit("PRINT A$",0); CHECK(!strcmp(output,"ok\n"));
+    for(i=1;i<=3;++i) { keys="replacement\r"; fail_write=(unsigned char)i; submit("INPUT A$",BASIC_IO); submit("PRINT A$",0); CHECK(!strcmp(output,"ok\n")); }
+    submit("NEW",0); keys="new\r"; fail_create=1; submit("INPUT A$",BASIC_MEMORY); CHECK(!allocated[3]);
+    keys="new\r"; fail_write=1; submit("INPUT A$",BASIC_IO); CHECK(!allocated[3]);
+    keys="one\r\n2\r\nthree\n";
+    flow_program("10 INPUT A$:INPUT I:INPUT B$:PRINT A$;I;B$:END\n",0,"? one\n? 2\n? three\none2three\n");
+    keys="a\rb\r";
+    flow_program("10 FOR I=1 TO 2:GOSUB 100:NEXT I:PRINT B$:END\n100 INPUT A$:B$=B$+A$:RETURN\n",0,"? a\n? b\nab\n");
+    keys="\003"; flow_program("10 FOR I=1 TO 2:INPUT A$:NEXT I\n",BASIC_BREAK,"? \n"); CHECK(!b.running && !b.for_count && !b.call_count);
+    submit("NEW",0);
+}
+int main(void) {
+    basic_init(&b,&host);
+    string_input_tests();
+    basic_destroy(&b);
+    CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]);
+    puts("PASS: BASIC string INPUT editing, limits, storage failures and continuation");
+    return 0;
+}
+#endif
+#ifdef BASIC_FUNCTION_TESTS
+static void function_tests(void) {
+    unsigned int i;
+    submit("NEW",0);
+    submit("A$=\"abcdef\":PRINT LEFT$(A$,2);RIGHT$(A$,2);MID$(A$,2,3)",0); CHECK(!strcmp(output,"abefbcd\n"));
+    submit("PRINT MID$(A$,3);MID$(A$,7);LEFT$(A$,0);RIGHT$(A$,0)",0); CHECK(!strcmp(output,"cdef\n"));
+    submit("PRINT LEFT$(A$,32767);RIGHT$(A$,32767);MID$(A$,1,32767)",0); CHECK(!strcmp(output,"abcdefabcdefabcdef\n"));
+    submit("PRINT LEFT$(\"\",2);RIGHT$(\"\",2);MID$(\"\",1);MID$(A$,32767)",0); CHECK(!strcmp(output,"\n"));
+    submit("PRINT MID$(\"ab\"+\"cd\",2,2);LEFT$(RIGHT$(A$,4),2)",0); CHECK(!strcmp(output,"bccd\n"));
+    submit("PRINT RIGHT$(LEFT$(A$,4),2);MID$(MID$(A$,2),2,2)",0); CHECK(!strcmp(output,"cdcd\n"));
+    submit("I=2:DIM N(0):N(0)=3:PRINT MID$(A$,I,N(0));LEFT$(A$,1+2)",0); CHECK(!strcmp(output,"bcdabc\n"));
+    submit("B$=LEFT$(A$,2)+\":\"+RIGHT$(A$,2):PRINT B$",0); CHECK(!strcmp(output,"ab:ef\n"));
+    submit("PRINT LEFT$(A$,-1)",BASIC_RANGE); submit("PRINT RIGHT$(A$,-1)",BASIC_RANGE);
+    submit("PRINT MID$(A$,0)",BASIC_RANGE); submit("PRINT MID$(A$,1,-1)",BASIC_RANGE);
+    submit("PRINT LEFT$(A$,1/0)",BASIC_DIVZERO); submit("PRINT LEFT$(A$,A$)",BASIC_TYPE);
+    submit("PRINT LEFT$(1,1)",BASIC_TYPE); submit("PRINT LEFT$(A$)",BASIC_SYNTAX);
+    submit("PRINT LEFT$(A$,1,2)",BASIC_SYNTAX); submit("PRINT MID$(A$,1,)",BASIC_SYNTAX);
+    submit("B$=MID$(A$,0)",BASIC_RANGE); submit("PRINT B$",0); CHECK(!strcmp(output,"ab:ef\n"));
+    submit("C$=\"abcdefghijklmnop\"",0); for(i=0;i<3;++i) submit("C$=C$+C$",0);
+    submit("D$=C$+LEFT$(C$,127)",0); submit("PRINT D$",0); CHECK(strlen(output)==256);
+    submit("E$=C$+LEFT$(D$,1):PRINT E$",0); CHECK(strlen(output)==130);
+    submit("PRINT MID$(D$,64,4);MID$(D$,128,4);RIGHT$(D$,1)",0); CHECK(!strcmp(output,"pabcpabco\n"));
+    submit("E$=LEFT$(D$+D$,1)",BASIC_STRING_LONG); submit("PRINT E$",0); CHECK(strlen(output)==130);
+    submit("PRINT LEFT$(LEFT$(LEFT$(D$,2),2),2)",0); CHECK(!strcmp(output,"ab\n"));
+    submit("PRINT LEFT$(LEFT$(LEFT$(LEFT$(D$,2),2),2),2)",BASIC_RANGE);
+    fail_read=1; submit("B$=LEFT$(A$,1)",BASIC_IO); fail_write=1; submit("B$=LEFT$(A$,1)",BASIC_IO);
+    cancel_limit=1; submit("B$=LEFT$(A$,1)",BASIC_BREAK); cancel_limit=1000;
+    submit("PRINT B$",0); CHECK(!strcmp(output,"ab:ef\n"));
+    flow_program("10 A$=\"abcd\":FOR I=1 TO 2:GOSUB 100:NEXT I:PRINT B$:END\n100 B$=B$+MID$(A$,I,1):RETURN\n",0,"ab\n");
+    submit("NEW",0);
+}
+static void conversion_tests(void) {
+    unsigned int i;
+    submit("NEW",0);
+    submit("PRINT LEN(\"\");LEN(\"ab\"+\"cd\");ASC(\"ABC\")",0); CHECK(!strcmp(output,"0465\n"));
+    submit("PRINT ASC(CHR$(0));ASC(CHR$(255));LEN(CHR$(0)+\"x\")",0); CHECK(!strcmp(output,"02552\n"));
+    submit("PRINT STR$(-32768);\",\";STR$(32767);\",\";STR$(0)",0); CHECK(!strcmp(output,"-32768,32767,0\n"));
+    submit("PRINT VAL(\"  -32768tail\");VAL(\"+32767\");VAL(\"bad\");VAL(\"\")",0); CHECK(!strcmp(output,"-327683276700\n"));
+    submit("PRINT VAL(\"1.5\");VAL(\"1E2\");VAL(\"+ 12\");VAL(\"12 34\")",0); CHECK(!strcmp(output,"11012\n"));
+    submit("A$=\"-32768\":N=VAL(A$):PRINT N;LEN(A$)",0); CHECK(!strcmp(output,"-327686\n"));
+    submit("N=((LEN(A$)))",0); CHECK(b.variables[13]==6);
+    submit("N=(((LEN(A$))))",BASIC_RANGE); submit("N=VAL(A$)",0);
+    submit("N=-VAL(A$)",BASIC_RANGE); CHECK(b.variables[13]==-32768L);
+    submit("N=-VAL(\"-12\")*2:PRINT N",0); CHECK(!strcmp(output,"24\n"));
+    submit("PRINT \"X\"+STR$(VAL(A$))+\"Y\"",0); CHECK(!strcmp(output,"X-32768Y\n"));
+    submit("A$=STR$(LEN(A$)):PRINT A$",0); CHECK(!strcmp(output,"6\n"));
+    submit("PRINT LEN(LEFT$(\"abcd\",2));ASC(RIGHT$(\"xy\",1));VAL(STR$(-7))",0); CHECK(!strcmp(output,"2121-7\n"));
+    submit("PRINT CHR$(-1)",BASIC_RANGE); submit("PRINT CHR$(256)",BASIC_RANGE);
+    submit("PRINT ASC(\"\")",BASIC_RANGE); submit("PRINT VAL(\"32768\")",BASIC_RANGE);
+    submit("PRINT VAL(\"-32769\")",BASIC_RANGE); submit("PRINT LEN(3)",BASIC_TYPE);
+    submit("PRINT STR$(\"x\")",BASIC_TYPE); submit("PRINT CHR$(\"x\")",BASIC_TYPE);
+    submit("PRINT LEN(\"x\",1)",BASIC_SYNTAX); submit("PRINT VAL(\"7\"",BASIC_SYNTAX);
+    submit("PRINT LEN(STR$(LEN(STR$(1))))",BASIC_RANGE);
+    submit("C$=\" \"",0); for(i=0;i<7;++i) submit("C$=C$+C$",0);
+    submit("C$=C$+LEFT$(C$,127):PRINT LEN(C$);VAL(C$)",0); CHECK(!strcmp(output,"2550\n"));
+    submit("C$=LEFT$(C$,250)+\"32767\":N=VAL(C$):PRINT N",0); CHECK(!strcmp(output,"32767\n"));
+    submit("C$=LEFT$(C$,249)+\"-32768\":PRINT VAL(C$)",0); CHECK(!strcmp(output,"-32768\n"));
+    submit("A$=\"abcd\":DIM Q(LEN(A$)):Q(LEN(A$))=ASC(\"Z\")",0);
+    keys="9\r"; submit("INPUT Q(LEN(A$)-1):PRINT Q(3)",0); CHECK(strstr(output,"9\n"));
+    submit("PRINT Q(LEN(A$));LEFT$(A$,LEN(A$)-2);MID$(A$,VAL(\"2\"))",0); CHECK(!strcmp(output,"90abbcd\n"));
+    flow_program("10 A$=\"abc\":S=0:FOR I=LEN(\"\") TO LEN(A$)-1\n20 S=S+ASC(MID$(A$,I+1,1)):NEXT I\n30 IF S=VAL(\"294\") THEN 50\n40 PRINT 0:END\n50 GOSUB 100:PRINT S:END\n100 S=S+LEN(A$):RETURN\n",0,"297\n");
+    submit("LIST",0); CHECK(strstr(output,"LEN(A$)") && !memchr(output,BASIC_INLINE_NUMBER,used));
+    submit("SAVE \"TEST.BAS\"",0); CHECK(strstr(disk,"ASC(MID$") && !strchr(disk,BASIC_INLINE_NUMBER));
+    submit("LOAD \"TEST.BAS\"",0); submit("RUN",0); CHECK(!strcmp(output,"297\n"));
+    flow_program("10 FOR I=LEN(\"xx\") TO VAL(\"1\"):N=VAL(\"32768\"):NEXT I\n20 PRINT 5\n",0,"5\n");
+    flow_program("10 A$=\"x\":N=LEN(A$):A$=\"long\":PRINT N;LEN(A$)\n",0,"14\n");
+    flow_program("10 FOR I=1 TO 2:N=VAL(\"32768\"):NEXT I\n",BASIC_RANGE,"");
+    CHECK(!b.running && !b.for_count && !b.call_count && !b.pending);
+    submit("NEW",0);
+}
+int main(void) {
+    basic_init(&b,&host); function_tests(); conversion_tests(); basic_destroy(&b);
+    CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]);
+    puts("PASS: BASIC substring functions, nesting, boundaries and failure preservation"); return 0;
+}
+#endif
+#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS)
 static unsigned int crc_reference(unsigned int value,unsigned char byte) {
     unsigned char bit; unsigned short v=(unsigned short)(value^((unsigned int)byte<<8));
     for(bit=0;bit<8;++bit) {
@@ -194,9 +391,9 @@ int main(void)
     char before[BASIC_PROGRAM_BYTES],line[80]; unsigned int i,at,n,prefix;
     basic_init(&b,&host);
     crc_tests();
-    flow_tests();
-    io_tests();
-    array_tests();
+
+
+
     submit("pRiNt 2+3*4;(2+3)*4",0); CHECK(!strcmp(output,"1420\n"));
     submit("PRINT -32768;32767;(-7/2)",0); CHECK(!strcmp(output,"-3276832767-3\n"));
     submit("PRINT 32767+1",BASIC_RANGE); submit("PRINT -32768/-1",BASIC_RANGE);
@@ -244,8 +441,20 @@ int main(void)
     disk[at-1]='X'; disk[at]=0;
     submit("LOAD \"TEST.BAS\"",BASIC_FULL); CHECK(!strcmp(before,program()));
     puts("PASS: BASIC expressions, exact capacity, editing, transactional load/save, LED and break");
-    basic_destroy(&b); CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[2]);
-    fail_create=2; basic_init(&b,&host); CHECK(b.error==BASIC_FULL && !allocated[0] && !allocated[1] && !allocated[2] && !allocated[2]);
+    basic_destroy(&b); CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]);
+    fail_create=2; basic_init(&b,&host); CHECK(b.error==BASIC_FULL && !allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]);
     basic_destroy(&b);
     return 0;
 }
+
+#endif
+
+#ifdef BASIC_COMPARE_TESTS
+#include "compare.inc"
+#endif
+#ifdef BASIC_MUTATION_TESTS
+#include "mutation.inc"
+#endif
+#ifdef BASIC_STRARRAY_TESTS
+#include "strarray.inc"
+#endif

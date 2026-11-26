@@ -194,26 +194,22 @@ for now.
 This low app region is intentionally below the resident system so apps no longer
 overwrite the high resident OS.
 
-BASIC is packaged as a fixed frontend plus app-local executable overlays on
-both CPUs. Its frontend/code/BSS stays in `$2D00-$3FFF`; BASIC.OVL, BASICIO.OVL and FWRITE.OVL
-share `$4200-$7CFF`, with the required 512-byte reserve below `$7F00`.
-The Z80 BASIC frontend uses contiguous private BSS rather than the ordinary
-`$7800` app BSS placement. These are app-private allocations inside the existing
-transient region. ABI `0x002E` adds bounded object writes; BASIC keeps active
-and staging source in two 32 KiB objects (four banks, two catalog slots), with
-32,767 usable source bytes. Fixed 64-byte transfer buffers remain below `$4000`.
-Version-5 BASIC keeps eight loop frames and eight return frames in fixed BSS;
-they contain logical offsets/columns, not pointers into banked source. Fixed
-BSS is now 494 bytes on each CPU, including DATA/request state and array
-metadata; measured frontend ends are `$3F7A` / `$3A4D`. LOAD uses the reserved
-flat-only 512-byte scratch at `$4000-$41FF`. DIM lazily allocates a third 32 KiB
-object (two banks and one catalog slot) for integer arrays. INPUT/DATA, DIM,
-PRINT and LED handling live in
-`BASICIO.OVL` in the same overlay window. Engine yields return to fixed code
-before switching and resume afterward. All bank transfers bounce through fixed RAM.
-The 512-byte minimum stack gate remains.
-The 6502 resident grows 415 bytes; Z80 SYSTEM.BIN is 26,369 bytes. See
-[APP_OVERLAYS.md](APP_OVERLAYS.md) for measured ends, format and build gates.
+BASIC has a fixed frontend/context below `$4000`, a flat-only 512-byte scratch
+at `$4000-$41FF`, and one code overlay at `$4200-$7CFF`. The `$7D00-$7EFF`
+512-byte stack gate remains. Version-9 packages contain BASIC.COM, BASIC.OVL,
+BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL and FWRITE.OVL. Fixed BSS remains
+497 bytes on both CPUs; measured frontend ends are `$3EB5` / `$39FF`.
+
+Two 32 KiB source objects consume four banks/two catalog slots. The optional
+numeric-array object consumes two more banks/one slot. The optional string
+object reserves 65,535 bytes (four banks/one slot): 26 scalar double records,
+a 130-byte array directory and space for 101 string-array elements in total.
+Each value remains limited to 255 bytes. Everything active uses ten banks and
+all four catalog slots. Flat scratch holds either LOAD's sector workspace or
+a resolved string-commit mailbox; these operations do not overlap. Every bank
+transfer uses fixed 64-byte bounce buffers. Modules switch only after returning
+to the fixed dispatcher, which follows chained requests before engine resume.
+See [APP_OVERLAYS.md](APP_OVERLAYS.md) for ownership, publication rules and ABI.
 
 ## Z80
 

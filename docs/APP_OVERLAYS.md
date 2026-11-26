@@ -1,165 +1,199 @@
-# App-local executable overlays
+# App-local BASIC overlays
 
-BASIC and the existing FAT writer do not fit together in the current transient
-window. A fixed frontend retains program/variables while interpreter, I/O and writer
-code take turns occupying the same RAM. Source now lives in two bank objects
-using OS ABI `0x002E` bounded writes/reads; variables and transfer buffers stay
-fixed. Applications never map banks directly. The reusable loader
-is `src/apps/app_overlay.c`; entry tables are ordinary C interfaces.
+BASIC uses portable C on both 65C02 and Z80. A fixed frontend retains state
+while code modules share one transient address range. This is an app-private
+format; the resident OS ABI remains 0x002E. No interrupts are required or wired.
 
-## Package and layout
+## Package and responsibilities
 
-Deploy these matching CPU-specific artifacts together under `OS`:
+Deploy these **six matching files** under OS; normal make targets stage them
+and regenerate the managed emulator sdcard.img. SAVE protects all six basenames,
+case-insensitively, including paths with a directory prefix.
 
-| File | Contents |
+| File | Responsibility |
 | --- | --- |
-| BASIC.COM | Fixed frontend, loader, streaming source callback, variables, input and transfer buffers |
-| BASIC.OVL | Shared C interpreter, bank/file adapter and numeric runtime |
-| BASICIO.OVL | DIM, PRINT, LED, INPUT editor, integer DATA scanner and RESTORE; own bounded storage adapters |
-| FWRITE.OVL | Shared app-local FAT create/replace API, VERA SD transport and RTC timestamps |
+| BASIC.COM | Fixed console/input, context, storage-transfer bounce buffers, module dispatcher, deferred SAVE, cleanup |
+| BASIC.OVL | Editing, RUN/control flow, numeric execution, LIST and source LOAD |
+| BASICIO.OVL | FOR setup, INPUT editor, DATA/READ/RESTORE and LED |
+| BASICSTR.OVL | String evaluation/functions/comparisons, PRINT, string target/RHS evaluation, numeric expression preparation |
+| BASICMEM.OVL | DIM, numeric array writes, atomic string commits/MID$ patching and direct file-command parsing/protection |
+| FWRITE.OVL | App-linked FAT file replacement, streaming source from a fixed callback |
 
-Modules use absolute OS paths, independently of the current directory. Other
-apps may use the same writer interface after reserving a compatible window.
-These native-code modules are not portable `.BAS` source.
+## Memory and ownership
 
-| Region, both current CPUs | Owner |
+| Range | Use |
 | --- | --- |
-| `$2D00-$3FFF` | Fixed frontend code/data and persistent BSS, entirely outside the bank window |
-| `$4000-$41FF` | 512-byte LOAD sector scratch, accessed only in flat mapping |
-| `$4200-$7CFF` | One overlay, including its transient BSS |
-| `$7D00-$7EFF` | Minimum 512-byte application stack reserve before `$7F00` |
+| $2D00-$3FFF | Fixed frontend and 497-byte context/input BSS; all bank-transfer buffers are here |
+| $4000-$41FF | Flat-only 512-byte scratch: LOAD sector workspace or string commit mailbox |
+| $4200-$7CFF | Exactly one loaded code overlay, including its private BSS |
+| $7D00-$7EFF | Required minimum 512-byte stack reserve, C stack top $7F00 |
 
-The build rejects code/BSS crossing these boundaries. The reserve is a layout
-gate, not measured worst-case stack usage. CPU/OS startup still owns the actual
-stacks. Z80's private linker layout puts runtime `code_l` helpers before BSS
-and removes zero BSS from the payload. 6502 images share the same cc65 zero-page
-runtime layout. The loader zeros the declared BSS on each module load.
+The scratch mailbox contains a resolved selector/record address, RHS length,
+MID$ start/count/mode and 256 RHS bytes. It holds no pointers into a discarded
+module. It is smaller than 512 bytes on guest and native layouts. LOAD and a
+pending string commit never own this scratch simultaneously. It remains flat
+RAM across code loads. Resident bank services restore flat mapping before any
+module accesses it; every actual bank transfer still bounces through b->io in
+fixed RAM. Never hand a pointer into $4000-$7FFF directly to bank services.
 
-Current measurements (2026-11-25), excluding the 20-byte disk header:
+Source uses two 32 KiB bank objects (four physical banks, two catalog slots),
+with at most 32,767 source bytes. Edits and LOAD build staging source and swap
+handles only after success. SAVE streams active source without reconstructing
+it in transient RAM. Numeric arrays reserve another 32 KiB object (two banks,
+one slot) lazily. Strings reserve a 65,535-byte object (four banks, one slot)
+on the first nonempty assignment or string DIM. With everything active BASIC
+uses ten app banks and all four catalog slots. Allocation failures are reported;
+no extra object is required per string array. RUN/NEW/successful LOAD/exit
+release arrays and strings. Failed LOAD, edits, SAVE, END/STOP and errors retain
+them. Numeric scalars retain their existing independent lifecycle.
 
-| CPU | Fixed image / BSS | Engine payload / BSS | I/O payload / BSS | Writer payload / BSS | Highest overlay end, exclusive |
-| --- | --- | --- | --- | --- | --- |
-| 6502 | 4,236 / 494 bytes | 15,025 / 0 bytes | 11,174 / 200 bytes | 13,839 / 559 bytes | `$7CB1` |
-| Z80 | 2,911 / 494 bytes | 13,758 / 2 bytes | 9,531 / 202 bytes | 12,242 / 563 bytes | `$77C0` |
+## Yield, switch and resume
 
-Both pass the 512-byte gate. 6502 leaves 591 bytes before `$7F00`; Z80 leaves
-1,856. Fixed frontend ends are `$3F7A` / `$3A4D`, below `$4000` on both CPUs.
-The build and memory validator enforce this stricter buffer boundary. The
-bank window overlaps engine/writer code and the 6502 C stack; only resident
-bounded services may select a bank, restoring flat mapping before app execution.
-The engine reads files one sector at a time into the reserved `$4000-$41FF` scratch,
-avoiding repeated FAT traversal for each 64-byte bank transfer. The sector is
-accessed only with flat mapping; copies into banks still bounce through fixed
-RAM. Scratch contents are transient and never part of persistent context.
+Engine API: init, submit, load, report, resume (five C pointers / 10 guest bytes).
+I/O, string and memory APIs: execute(basic*) (one C pointer / two guest bytes),
+with distinct checked module roles. Each module rebinds storage callbacks to its
+own adapter code on entry; an address in the previous overlay is no longer valid.
+Fixed console, input, LED and deferred-SAVE callbacks remain callable throughout.
 
-## Switching and failure recovery
+1. Engine returns a request with logical row/column, execution text and stacks
+   intact in fixed state. Eight FOR and eight GOSUB frames use logical offsets.
+2. Frontend loads the requested module only after engine code has returned.
+3. A module may return a further request: DIM goes from I/O to memory; string
+   assignment or accepted string INPUT stages the result and yields a commit.
+   The frontend follows that request directly, without resuming the engine
+   before the operation is complete.
+4. On completion or error the frontend restores the engine and resumes exactly
+   once. A module load failure also restores the engine before reporting error.
+   LIST remains in the engine so source can be inspected after another module fails.
+5. SAVE defers the writer switch until parsing has returned; the filename lives
+   in the fixed input buffer and source reads use the fixed transfer callback.
 
-DIM, PRINT, LED, INPUT, READ and RESTORE yield before any module switch. The
-fixed frontend loads BASICIO, calls it, reloads the engine, then calls its
-resume entry. Current statement text/cursor, logical PC, next-line offset,
-loop/call stacks and DATA position stay in fixed context. BASICIO has its own
-80-byte workspace and storage routines; it never calls an overwritten engine
-callback. Console, key polling and cancellation callbacks stay fixed. This
-also applies to file-mode execution. Every I/O statement currently reloads
-the module/engine from SD; keep the matching files available during execution.
-Each active module rebinds all four storage callbacks before use. Array metadata
-stays fixed; DIM lazily allocates a third 32 KiB object (two banks, one catalog
-slot), released on RUN, NEW, successful LOAD or exit. PRINT and LED also use
-BASICIO to keep the 6502 engine inside its existing region.
+Never switch overlays while their functions remain on the C stack. A failed
+engine restoration is fatal to that session; fixed cleanup releases every
+object directly through the OS rather than calling overwritten adapter code.
 
-The loader reads the complete bounded payload in one file request, avoiding
-repeated FAT-chain traversal for each caller-sized chunk. It computes the same
-CRC16 with a 32-byte nibble table. Exact length, EOF, header and CRC checks all
-remain mandatory; no resident filesystem or emulator timing change is involved.
+```mermaid
+flowchart LR
+    F[Fixed frontend] --> E[BASIC engine]
+    E -->|returns request| F
+    F --> I[BASICIO]
+    F --> S[BASICSTR]
+    I -->|DIM or accepted string input| F
+    S -->|evaluated string commit or numeric array write| F
+    F --> M[BASICMEM]
+    M -->|completed operation| F
+    F -->|deferred SAVE| W[FWRITE]
+```
 
-Missing/corrupt/wrong-version I/O reports File error after engine restoration,
-retaining the program. A fatal engine restoration failure releases the bank
-objects through fixed OS calls and exits without returning through invalid code.
+## Private module format, version 9
 
-No switch occurs while the interpreter is on the call stack. Its SAVE callback
-validates the request and copies the filename into the fixed input buffer,
-which is no longer needed after complete command parsing. After
-`basic_submit()` returns to fixed code, the frontend loads FWRITE, calls its
-replacement entry with a source callback/context/length, and reloads BASIC. A queued
-write is skipped if parsing/callback validation already failed.
-
-After an attempted writer load, including a corrupt or partly read one, fixed
-code reloads BASIC before calling its API. Writer failure reports File error
-while retaining source and variables. If BASIC cannot be loaded initially or
-restored, fixed code prints `BASIC: cannot load OS\BASIC.OVL` and returns app
-status 1 to the shell. It never returns through overwritten interpreter code.
-Leaving the session loses unsaved in-memory source and releases all owned objects.
-Fatal engine restoration also releases them using fixed OS calls, without
-calling overwritten engine code.
-
-BASIC.COM, BASIC.OVL, BASICIO.OVL and FWRITE.OVL basenames are protected from SAVE, regardless
-of case/directory. Persistent state must stay outside the overlay. Program-mode
-SAVE remains unsupported; a future implementation must use the yield boundary.
-
-## Private module format, version 5
-
-A 20-byte header precedes exactly the declared payload. Words are unsigned
-16-bit little-endian fields, decoded explicitly:
+All words are explicit little-endian unsigned 16-bit values. Header is 20 bytes.
 
 | Offset | Field |
 | --- | --- |
-| 0..3 | ASCII `J8OV` |
-| 4 | Format/C-interface version, 5 |
-| 5 | CPU: 1 = current 65C02, 2 = current Z80 |
-| 6 | Role: 1 = BASIC, 2 = replacement writer, 3 = BASIC I/O |
-| 7 | Reserved, zero |
-| 8..9 | Load address, currently `$4200` |
-| 10..11 | Nonzero payload length |
-| 12..13 | Absolute C API-table address within payload |
-| 14..15 | BSS start, at or after payload end |
-| 16..17 | BSS length, possibly zero |
-| 18..19 | CRC16 of header bytes 0..17 followed by payload |
+| 0..3 | ASCII J8OV |
+| 4 | Private version 9 |
+| 5 | CPU 1=6502, 2=Z80 |
+| 6 | Role 1=engine, 2=writer, 3=I/O, 4=string evaluator, 5=memory mutation |
+| 7 | Reserved zero |
+| 8 | Load base $4200 |
+| 10 | Payload length |
+| 12 | C API table address inside payload |
+| 14 | BSS start, at or after payload end |
+| 16 | BSS size |
+| 18 | CRC16 over header bytes 0..17 then payload |
 
-CRC: polynomial `$1021`, initial `$FFFF`, most-significant bit first, no
-reflection/final XOR. This detects accidental corruption, not untrusted native
-code. The loader checks magic, version, CPU, role, reserved byte, payload/API/BSS
-bounds, exact read sizes, EOF and CRC before calling the API. C function pointers
-are private to a matching compiler/CPU build, not a portable data-file ABI.
-Bump the version for incompatible table/loader changes. Future profiles need
-explicit memory layouts, CPU IDs and equivalent checks.
-Version 2 introduced the banked host/context and streaming writer. Version 3
-adds bounded loop/call stacks and logical statement positions to the context.
-Version 4 adds the engine resume entry, key callback and persistent DATA/request
-state. Version 5 adds persistent array metadata and further I/O requests.
-Versions 1..4 are rejected; deploy all four matching files together.
-There is no new resident ABI or resident size increase for these language features.
+Loader checks magic/version/CPU/role/reserved byte, payload and BSS bounds,
+API-table size/address, exact payload length and EOF, and CRC before publishing
+the API pointer. BSS is zeroed after validation. The CRC uses the shared nibble
+table. One bounded payload read avoids repeatedly traversing the FAT chain.
+Build and validate_memory.ps1 enforce each region and the unchanged stack gate.
+Version 9 adds the memory role, request chaining and scratch mailbox; version 8
+packages are rejected even where a particular module's C API is unchanged.
 
-## Writer and validation
+## Bounded string layout and atomic publication
 
-`FAT_MUTATION_ONLY` excludes unused read-file/listing entry points and iterator
-state from the same shared FAT source. Its mount scratch aliases the work
-sector: mounting has finished before source bytes are staged, and no read-file
-state survives. The normal resident/COPY profile retains separate buffers.
-`FAT_FILE_STREAM` adds a non-reentrant synchronous source callback with logical
-offset, destination and exact byte count (at most 512). It must fill the entire
-request or return an error, and must not call FAT itself. BASIC reads banks
-through its fixed 64-byte bounce buffer, then copies into the writer sector
-after flat mapping is restored. Callback failure frees the new chain before
-directory commit, retaining the old file; legacy buffer-based calls remain
-available and callback state clears after every attempt. APPEND
-has a separate app adapter; ECHO still links both adapters, while replacement-
-only users avoid APPEND. Empty files are supported. Cleanup preserves the
-original data-write error, and the wrapper invalidates resident media caches
-after an attempted mutation, including errors following a committed update.
+Values are binary length-prefixed strings, never C strings. Maximum length is
+255, including intermediate concatenations. CHR$(0) remains data. Scalar names
+are separate from numeric and string array names. The bank object contains:
 
-The writer constructs a new chain, updates the directory entry, then releases
-the prior chain. It is not a journal or power-fail-atomic transaction. Partial
-sector/FAT-copy writes or uncertain commits may require filesystem recovery.
+| Offset / size | Content |
+| --- | --- |
+| 0 / 26 bytes | Scalar selectors: 0=empty, 1/2=active record |
+| 26 / 13,312 bytes | Two 256-byte records for each of 26 scalar names |
+| 13,338 / 130 bytes | 26 string-array descriptors: valid byte, base LE word, upper bound LE word |
+| 13,468 / remainder | Array allocations: N selectors followed by N pairs of 256-byte records |
 
-`scripts/build_basic.ps1` builds and bounds-checks each region; normal memory
-validation checks packaged overlay headers/CRC too. `scripts/test_basic.ps1
--Guest -Full` exercises real ROM/OS/VERA-SD SAVE/LOAD, shorter/empty replacement,
-failed paths, protected runtime files and source/variable preservation on both
-10 MHz CPUs. `tests/basic/smoke.ps1 -Faults` also checks missing/corrupt/truncated
-engines, missing/corrupt/wrong-CPU writers and version-4 module rejection.
-Existing emulator models remain
-unchanged; SD writes still use its volatile overlay.
-Acceptance also covers source beyond 16 KiB, streamed SAVE/reload, transactional
-edits and failed LOAD, repeated sessions and the public bank-write bounds.
-`-IoOnly` covers INPUT retry/Ctrl-C, file-mode execution, cross-bank DATA and
-RESTORE, plus I/O module absence/corruption/CPU/version/truncation recovery.
+A record contains one byte of length and up to 255 data bytes. Each array
+reserves 513 bytes per element. The shared pool fits 101 elements total; the
+largest sole array has inclusive upper bound 100. Reads resolve one index and
+then its selector/record. DIM zeroes new selectors and writes descriptor metadata
+before publishing its one-byte valid marker. Its allocation end is derived from
+committed descriptors, so a failed DIM does not leak pool space. Existing valid
+arrays are never overwritten by a new allocation. No garbage collector is needed.
+
+Assignment evaluates a complete RHS in BASICSTR's 256-byte buffer, validates
+the statement ending, copies it into flat scratch and returns. BASICMEM writes
+the inactive record's bytes and length, then publishes one selector byte. A
+failed transfer before publication preserves the old value. INPUT uses the
+same staging/commit path after editing (79 characters numeric / 255 string).
+MID$ assignment snapshots the RHS before loading the old target, patches only
+the existing selected range, and uses the same atomic selector commit. It never
+extends a value, and self-overlap is safe. Inactive failed writes may remain but
+are unreachable and reused on the next assignment.
+
+Substring evaluation validates full arguments then reparses selected byte
+windows. Numeric conversion uses a small local window so nested calls cannot
+clobber an outer concatenation. String comparison reparses two 32-byte windows,
+compares unsigned bytes and then lengths. Shared four-level depth applies across
+numeric/string grouping, constructors, substring arguments and array indexes.
+The clipped-window helper deliberately compares byte operands after handling
+wide skip/count arguments: this avoids a previously observed SDCC word-reload
+miscompilation. Guest tests cover boundaries on both CPUs.
+
+## Numeric preparation
+
+LEN/ASC/VAL and string comparisons return integers in all expression contexts.
+To keep the engine and I/O links bounded, BASICSTR prepares these read-only values
+in the fixed current-statement copy. A four-byte private atom contains marker 1,
+signed little-endian result and remaining-depth budget. Unused source-span bytes
+become spaces, preserving logical columns. Stored source, LIST and SAVE contain
+no private atoms. A one-shot READY flag resumes statements even when a coarse
+engine detection found no numeric string operation to replace.
+
+Preparation occurs only when a statement is reached, so preceding assignments
+on a colon-separated line are visible. REM/DATA and zero-trip loop bodies are
+not evaluated. PRINT and string assignments evaluate directly in BASICSTR.
+Functions have no language-visible side effects. Error precedence in statements
+with multiple independent faults is unspecified. Direct LOAD/SAVE filename
+syntax is parsed in BASICMEM, with source LOAD then resumed in the engine.
+
+## Build, checks and remaining work
+
+Build using make app_6502_BASIC app_z80_BASIC or scripts/build_basic.ps1.
+The build emits private maps and headers, trims Z80 zero BSS out of payloads,
+and fails on a region overrun. Native MSVC tests and sim65 tests exercise shared
+C; sim65 uses smaller source/string capacities and separate fixture drivers to
+fit its 64 KiB address space. Native and real guest modules use full capacities.
+Guest tests use native Windows unthrottled emulation at simulated 10 MHz, with
+isolated SD images and IRQ disconnected. Missing, corrupt, truncated, wrong-CPU
+and old-version modules must recover without calling overwritten code.
+
+The 512-byte layout gate is enforced; measured worst-case stack high-water is
+still open. Repeated SD code loads remain a performance TODO in BASIC_PLAN.md;
+request chaining is correctness machinery, not a claim that interactive speed
+has been fixed. Wider strings, multidimensional arrays, string READ/DATA and
+additional language/device bindings remain separate work.
+Measured final image/BSS sizes (bytes), 2026-11-26:
+
+| Region | 6502 image / BSS | Z80 image / BSS |
+| --- | --- | --- |
+| Fixed frontend | 4,036 / 497 | 2,830 / 497 |
+| Engine | 14,891 / 0 | 13,673 / 2 |
+| I/O | 11,593 / 456 | 10,067 / 458 |
+| Strings | 14,562 / 256 | 12,816 / 258 |
+| Memory | 11,626 / 256 | 9,435 / 258 |
+| Writer | 13,839 / 559 | 12,242 / 563 |
+
+Resident images are unchanged: 6502 31,681 bytes (319 bytes remain in its
+reserved region), Z80 26,369 bytes. The guest format/role changes are app-local.

@@ -1,11 +1,11 @@
-param([string]$Executable,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
+param([string]$Executable,[Alias('Case')][string[]]$OnlyCase,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$StringsOnly,[switch]$FunctionsOnly,[switch]$ConversionsOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if(!$Executable) { $Executable=Join-Path $repoRoot 'output/tests/basic/basic-guest.exe' }
 $runRoot=Join-Path $repoRoot ('output/tests/basic/smoke/'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
 foreach($board in $Machine) {
-    $cases=if($Benchmark){@('benchmark')}elseif($ArraysOnly){@('arrays')}elseif($IoOnly){@('io','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}elseif($Full){@('normal')}else{@('smoke')}
+    $cases=if($OnlyCase){$OnlyCase}elseif($Benchmark){@('benchmark')}elseif($ArraysOnly){@('arrays')}elseif($StringsOnly){@('strings')}elseif($ConversionsOnly){@('conversions')}elseif($FunctionsOnly){@('conversions','functions','str-missing','str-corrupt','str-wrongcpu','str-truncated','str-oldversion')}elseif($IoOnly){@('io','string-input','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}elseif($Full){@('normal')}else{@('smoke')}
     foreach($case in $cases) {
     $staged=Join-Path $runRoot "$board-$case"
     New-Item -ItemType Directory -Path $staged | Out-Null
@@ -14,9 +14,9 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/system.bin") -Destination (Join-Path $staged 'SYSTEM.BIN')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/tests/basic/$board-bank.COM") -Destination (Join-Path $staged 'OS/BNKTEST.COM')
-    Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/BASIC.OVL"),(Join-Path $repoRoot "output/$board/BASICIO.OVL"),(Join-Path $repoRoot "output/$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
-    if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-')) {
-        $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}else{'BASIC.OVL'}
+    Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/BASIC.OVL"),(Join-Path $repoRoot "output/$board/BASICIO.OVL"),(Join-Path $repoRoot "output/$board/BASICSTR.OVL"),(Join-Path $repoRoot "output/$board/BASICMEM.OVL"),(Join-Path $repoRoot "output/$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
+    if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-')) {
+        $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}else{'BASIC.OVL'}
         $modulePath=Join-Path $staged "OS/$module"
         if($case.EndsWith('-missing')) { Remove-Item -LiteralPath $modulePath }
         else {
@@ -24,7 +24,7 @@ foreach($board in $Machine) {
             if($case.EndsWith('-corrupt')) { $bytes[$bytes.Length-1]=$bytes[$bytes.Length-1] -bxor 1 }
             elseif($case.EndsWith('-wrongcpu')) { $bytes[5]=if($board -eq '6502'){2}else{1} }
             elseif($case.EndsWith('-truncated')) { $bytes=[byte[]]$bytes[0..40] }
-            elseif($case.EndsWith('-oldversion')) { $bytes[4]=4 }
+            elseif($case.EndsWith('-oldversion')) { $bytes[4]=8 }
             [IO.File]::WriteAllBytes($modulePath,$bytes)
         }
     }

@@ -12,7 +12,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - BASIC now uses a fixed frontend and app-local engine/FAT-writer overlays.
   Keep source in bank objects and variables/transfer buffers below `$4000`;
   switch code only after
-  the engine returns. Deploy BASIC.COM/BASIC.OVL/BASICIO.OVL/FWRITE.OVL together; preserve
+  the engine returns. Deploy BASIC.COM/BASIC.OVL/BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/FWRITE.OVL together; preserve
   the per-region build/CRC checks and 512-byte stack gate. See APP_OVERLAYS.md.
 
 - Any update to `output/sd/<cpu>` must also refresh its managed emulator image
@@ -94,16 +94,17 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   must not accidentally pull the old scan loops back into resident/apps.
 - ABI `0x002E` banked BASIC uses 415 bytes of that resident reserve: current
   6502 SYSTEM.BIN is 31,681 bytes, leaving 319 before `$FE00`; Z80 is 26,369.
-  Keep the bounded object-write API, strict buffer/range checks, version-5
+  Keep the bounded object-write API, strict buffer/range checks, version-8
   overlay package and 512-byte stack gate together. The 6502 bank helper must
   patch the STA destination, not its preceding LDA source. Guest cross-bank
   readback guards this correctness fix; hardware acceptance remains pending.
 - BASIC FOR/NEXT and GOSUB/RETURN keep eight loop frames and eight call frames
   in fixed state, using logical source offsets/columns. Preserve same-line
   continuation, checked NEXT arithmetic, zero-trip lexical skipping and RETURN
-  cleanup of callee loops. The package's version-5 context must match the engine;
+  cleanup of callee loops. The package's version-8 context must match the engine;
   these language features add no resident vectors or code.
-- DIM/PRINT/LED/INPUT/READ/RESTORE yield before switching to BASICIO.OVL. Always
+- Yield before switching: BASICIO handles FOR setup/DIM/LED/INPUT/READ/RESTORE; BASICSTR
+  handles PRINT, assignments, numeric-function preparation and direct file commands. Always
   restore BASIC.OVL and call resume, even on I/O errors, so pending RUN state
   closes correctly. Each active module must rebind all storage callbacks; engine
   callback code is overwritten. Keep statement text, next-line offset, control
@@ -111,6 +112,30 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Arrays use a lazy 32 KiB object, separate scalar names and inclusive zero-based
   bounds. Preserve target-index snapshots for INPUT/READ and lifecycle/failure
   rules in BASIC_REFERENCE.md. Source remains ASCII; SAVE excludes live values.
+- Strings A$..Z$ use one lazy bank object, 255-byte values and two slots per
+  variable. Evaluate into transient BASICSTR workspace, write the inactive slot,
+  then commit the selector. Preserve prior values on error; clear on RUN/NEW/
+  successful LOAD/exit. Scalar numeric assignment stays in the engine; other
+  assignments yield. Deploy the complete matching version-8 package.
+  Keep string bounds checks as bounded sums (`used + count > 255U`); the Z80
+  optimizer emitted an incorrect literal comparison for `count > 255 - used`.
+  Actual guest acceptance must check the 255-to-256-byte transition.
+  String INPUT shares that transient buffer and commit routine; preserve raw
+  line bytes, 255-byte retry behavior, editing, CRLF handling and old values
+  on cancellation/failure. Numeric input retains its 79-byte limit.
+  Keep LEFT$/RIGHT$/MID$ evaluation within BASICSTR: validate arguments and
+  copy only the selected window, preserving depth and 255-byte intermediate
+  limits. Validate wide offsets/counts before byte comparisons in the slice
+  helper: the Z80 optimizer emitted a bad word comparison after subtraction.
+  LEN/ASC/VAL work throughout numeric expressions through fixed-statement
+  preparation; CHR$/STR$ return bytes/text in the string module.
+  Preserve inline marker/result/depth-budget bytes and equal-width padding.
+  Never write transient numeric atoms into banked source or SAVE output.
+  Resume a prepared statement without advancing its cursor; FOR zero-trip
+  requests scan only after engine restoration. LOAD filenames are consumed
+  before engine source validation reuses fixed text. LIST stays in the engine.
+  BASIC speed is a user-requested TODO in BASIC_PLAN.md; repeated SD module
+  loads dominate small array/string/PRINT loops. Track it explicitly.
 - Headless acceptance is already unthrottled at simulated 10 MHz. Prefer quick
   smoke/focused suites during development and explicit full/fault regression
   before delivery. Preserve UART/device timing and all overlay integrity checks;

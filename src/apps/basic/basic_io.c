@@ -1,5 +1,6 @@
 #include "basic_io.h"
 #include "basic_value.h"
+#include "basic_string.h"
 #include <string.h>
 
 /* This workspace belongs to BASICIO.OVL and is discarded at every switch.
@@ -16,31 +17,31 @@ static unsigned char keyword(const char** cursor,const char* text) {
     *cursor=p; return 1;
 }
 static void output(basic* b,const char* p) { while(*p) b->host.putc(*p++); }
-static void io_number(basic *b,int n)
-{
-    char digits[6]; unsigned int u,i=0;
-    if(n<0) { b->host.putc('-'); u=(unsigned int)(-(n+1)); ++u; } else u=(unsigned int)n;
-    do { digits[i++]=(char)('0'+u%10); u/=10; } while(u);
-    while(i) b->host.putc(digits[--i]);
-}
-static void print_statement(basic *b)
-{
-    unsigned char newline=1; basic_spaces(b);
-    while(*b->cursor && *b->cursor!=':') {
-        if(*b->cursor=='"') {
-            ++b->cursor;
-            while(*b->cursor && *b->cursor!='"') b->host.putc(*b->cursor++);
-            if(!*b->cursor) { b->error=BASIC_SYNTAX; return; }
-            ++b->cursor;
-        } else { int n=basic_expression(b); if(b->error) return; io_number(b,n); }
-        basic_spaces(b); newline=1;
-        if(*b->cursor!=',' && *b->cursor!=';') break;
-        if(*b->cursor==',') b->host.putc(' ');
-        ++b->cursor; basic_spaces(b); newline=0;
-    }
-    if(newline) b->host.putc('\n');
-}
 static unsigned char end(const char* p) { p=spaces(p); return (unsigned char)(!*p || *p==':'); }
+static void for_statement(basic* b) {
+    int start,limit,step=1; unsigned char variable,i; basic_for_frame* frame;
+    basic_spaces(b); variable=(unsigned char)(basic_upper(*b->cursor)-'A');
+    if(variable>=26) { b->error=BASIC_SYNTAX; return; }
+    ++b->cursor; basic_spaces(b);
+    if(*b->cursor!='=') { b->error=BASIC_SYNTAX; return; }
+    ++b->cursor; start=basic_expression(b);
+    if(b->error) return;
+    if(!basic_word(b,"TO")) { b->error=BASIC_SYNTAX; return; }
+    limit=basic_expression(b); if(b->error) return;
+    if(basic_word(b,"STEP")) step=basic_expression(b);
+    if(b->error) return;
+    basic_spaces(b); if(!end(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+    if(!step) { b->error=BASIC_RANGE; return; }
+    if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
+    for(i=0;i<b->for_count;++i) if(b->loops[i].variable==variable) { b->error=BASIC_LOOP; return; }
+    if(b->for_count==BASIC_FOR_DEPTH) { b->error=BASIC_STACK; return; }
+    b->variables[variable]=start;
+    if(step>0?start>limit:start<limit) { b->pending=(unsigned char)(BASIC_PENDING_SKIP+variable); return; }
+    frame=&b->loops[b->for_count++];
+    frame->resume.row=*b->cursor?b->pc.row:b->next_row;
+    frame->resume.column=*b->cursor?(unsigned char)(b->cursor-b->text+1):0;
+    frame->variable=variable; frame->limit=limit; frame->step=step; frame->call_depth=b->call_count;
+}
 static unsigned char integer(const char** cursor,int* value) {
     const char* p=spaces(*cursor); unsigned int n=0,d; unsigned char negative=0;
     if(*p=='+' || *p=='-') { negative=(unsigned char)(*p=='-'); ++p; }
@@ -54,8 +55,9 @@ static unsigned char integer(const char** cursor,int* value) {
     *cursor=spaces(p); return 1;
 }
 static void input(basic* b) {
-    const char* p=spaces(b->cursor); const char* prompt=0; unsigned char size=0,n,overflow;
-    basic_target target;
+    const char* p=spaces(b->cursor); const char* prompt=0; unsigned char size=0,overflow,string_variable=255;
+    unsigned int n,limit;
+    basic_target target; basic_string_target string_target;
     int key,value;
     if(*p=='"') {
         prompt=++p;
@@ -63,10 +65,15 @@ static void input(basic* b) {
         if(*p!='"') { b->error=BASIC_SYNTAX; return; }
         p=spaces(p+1); if(*p!=';') { b->error=BASIC_SYNTAX; return; } ++p;
     }
-    b->cursor=p; if(!basic_parse_target(b,&target)) return; p=spaces(b->cursor);
+    p=spaces(p); b->cursor=p;
+    if(letter(*p) && p[1]=='$') {
+        string_variable=0; if(!basic_string_target_parse(b,&string_target)) return;
+    } else if(!basic_parse_target(b,&target)) return;
+    p=spaces(b->cursor);
     if(!end(p)) { b->error=BASIC_SYNTAX; return; }
     b->cursor=spaces(p);
     if(!b->host.key) { b->error=BASIC_UNSUPPORTED; return; }
+    limit=string_variable==255?BASIC_LINE_BYTES-1:255U;
     for(;;) {
         for(n=0;n<size;++n) b->host.putc(prompt[n]);
         output(b,"? "); n=overflow=0;
@@ -80,11 +87,12 @@ static void input(basic* b) {
                 if(n) { --n; output(b,"\b \b"); }
                 if(key==21) { while(n) { --n; output(b,"\b \b"); } overflow=0; }
             } else if((key>=32 && key<=126) || key=='\t') {
-                if(n<BASIC_LINE_BYTES-1) { line[n++]=(char)key; b->host.putc((char)key); }
+                if(n<limit) { basic_string_buffer[n++]=(char)key; b->host.putc((char)key); }
                 else overflow=1;
             }
         }
-        b->host.putc('\n'); line[n]=0; p=line;
+        b->host.putc('\n'); basic_string_buffer[n]=0; p=basic_string_buffer;
+        if(!overflow && string_variable!=255) { basic_string_stage(b,&string_target,n,1,255,0); return; }
         if(!overflow && integer(&p,&value) && !*p) { basic_value_set(b,&target,value); return; }
         output(b,"? Redo from start\n");
     }
@@ -147,38 +155,6 @@ static void read_values(basic* b,basic_source_read read) {
         basic_value_set(b,&targets[i],value); if(b->error) return;
     }
 }
-static void dimension(basic* b) {
-    unsigned char variable,id,fresh,header[2]; unsigned int base,bytes,at,end_offset,n;
-    int bound;
-    for(;;) {
-        basic_spaces(b);
-        if(!letter(*b->cursor)) { b->error=BASIC_SYNTAX; return; }
-        variable=(unsigned char)(upper(*b->cursor++)-'A'); basic_spaces(b);
-        if(*b->cursor!='(') { b->error=BASIC_SYNTAX; return; }
-        ++b->cursor; bound=basic_expression(b); basic_spaces(b); if(b->error) return;
-        if(*b->cursor!=')') { b->error=BASIC_SYNTAX; return; }
-        ++b->cursor; basic_spaces(b);
-        if(!end(b->cursor) && *b->cursor!=',') { b->error=BASIC_SYNTAX; return; }
-        if(b->arrays[variable]) { b->error=BASIC_REDIM; return; }
-        if(bound<0) { b->error=BASIC_SUBSCRIPT; return; }
-        if((unsigned int)bound>BASIC_ARRAY_BYTES/2-2) { b->error=BASIC_MEMORY; return; }
-        bytes=((unsigned int)bound+2)*2; base=b->array_used;
-        if(bytes>BASIC_ARRAY_BYTES-base) { b->error=BASIC_MEMORY; return; }
-        fresh=(unsigned char)(b->array_store==BASIC_NO_STORE); id=b->array_store;
-        if(fresh && !b->host.create("BASIC-AR",BASIC_ARRAY_BYTES,&id)) { b->error=BASIC_MEMORY; return; }
-        end_offset=base+bytes; memset(b->io,0,sizeof b->io);
-        for(at=base+2;at<end_offset;at+=n) {
-            n=end_offset-at; if(n>BASIC_IO_BYTES) n=BASIC_IO_BYTES;
-            if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; break; }
-            if(!b->host.write(b,id,at,b->io,n)) { b->error=BASIC_IO; break; }
-        }
-        header[0]=(unsigned char)bound; header[1]=(unsigned char)((unsigned int)bound>>8);
-        if(!b->error && !b->host.write(b,id,base,(const char*)header,2)) b->error=BASIC_IO;
-        if(b->error) { if(fresh) b->host.release(id); return; }
-        b->array_store=id; b->array_used=end_offset; b->arrays[variable]=base+1;
-        if(*b->cursor!=',') return; ++b->cursor;
-    }
-}
 static void restore(basic* b,basic_source_read read) {
     const char* p=spaces(b->cursor); unsigned int target=0,row=0,next,n;
     if(!end(p)) {
@@ -215,9 +191,13 @@ void basic_io_execute(basic* b,basic_source_read read) {
     if(request==BASIC_REQUEST_INPUT) input(b);
     else if(request==BASIC_REQUEST_READ) read_values(b,read);
     else if(request==BASIC_REQUEST_RESTORE) restore(b,read);
-    else if(request==BASIC_REQUEST_DIM) dimension(b);
-    else if(request==BASIC_REQUEST_PRINT) print_statement(b);
+    else if(request==BASIC_REQUEST_DIM) { b->request=BASIC_REQUEST_DIMENSION; return; }
+    else if(request==BASIC_REQUEST_FOR) for_statement(b);
     else if(request==BASIC_REQUEST_LED) led_statement(b);
+#ifndef BASIC_IO_MODULE
+    else if(request>=BASIC_REQUEST_COMMIT) { b->request=request; basic_memory_execute(b); return; }
+    else if(request>=BASIC_REQUEST_PRINT) { b->request=request; basic_string_execute(b); return; }
+#endif
     else b->error=BASIC_UNSUPPORTED;
     if(!b->error && !end(b->cursor)) b->error=BASIC_SYNTAX;
 }

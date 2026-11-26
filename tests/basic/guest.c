@@ -97,6 +97,142 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"-3276832767") && !strstr(serial+offset,"? "));
         goto finished;
     }
+    if(!strncmp(test,"mem-",4)) {
+        command("10 DIM A$(0)\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error in 10"));
+        offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"10 DIM A$(0)"));
+        offset=command("A=9:PRINT A\r","Ready"); CHECK(strstr(serial+offset,"9\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"string-depth")) {
+        command("DIM A$(0):A$(0)=\"x\"\r","Ready");
+        offset=command("PRINT LEN(A$(0))\r","Ready"); CHECK(strstr(serial+offset,"1\r\n"));
+        offset=command("PRINT LEN(A$(LEN(STR$(0))))\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT A$(0)\r","Ready"); CHECK(strstr(serial+offset,"x\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }    if(!strcmp(test,"extended-strings")) {
+        offset=command("DIM A$(100),Q(1):A$=\"scalar\":A$(100)=\"abcdef\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("MID$(A$(100),2,4)=A$(100):PRINT A$;A$(100)\r","Ready"); CHECK(strstr(serial+offset,"scalaraabcdf\r\n"));
+        offset=command("N=(A$(100)=\"aabcdf\"):PRINT N;CHR$(255)>CHR$(0)\r","Ready"); CHECK(strstr(serial+offset,"-1-1\r\n"));
+        command("INPUT \"ARRAY\";A$(100)\r","ARRAY? "); command("kept\r","Ready");
+        offset=command("PRINT A$(100);LEN(A$(0));(\"a\")<(\"b\")\r","Ready"); CHECK(strstr(serial+offset,"kept0-1\r\n"));
+        offset=command("DIM B$(0)\r","Ready"); CHECK(strstr(serial+offset,"Out of memory"));
+        offset=command("A$(101)=\"bad\"\r","Ready"); CHECK(strstr(serial+offset,"Subscript out of range"));
+        offset=command("SAVE \"OS\\BASICMEM.OVL\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        command("NEW\r","Ready"); command("LOAD \"BASIC\\STREXT.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"STRINGS COMPLETE") && !strstr(serial+offset,"? "));
+        offset=command("SAVE \"EXTCOPY.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("NEW\r","Ready"); command("LOAD \"EXTCOPY.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"STRINGS COMPLETE"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"conversions")) {
+        command("LOAD \"BASIC\\STRALL.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"LEN=7") && strstr(serial+offset,"ASC=74") && strstr(serial+offset,"CHR=A") &&
+            strstr(serial+offset,"STR=-32768") && strstr(serial+offset,"VAL=-123") && strstr(serial+offset,"ARRAY=90") && strstr(serial+offset,"SUM=509") && strstr(serial+offset,"FUNCTIONS OK"));
+        offset=command("A$=\"-32768\":N=VAL(A$):PRINT N;LEN(A$)\r","Ready"); CHECK(strstr(serial+offset,"-327686\r\n"));
+        offset=command("N=((LEN(A$)))\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("N=(((LEN(A$))))\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        command("N=VAL(A$)\r","Ready");
+        offset=command("N=-VAL(A$)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT N;-VAL(\"-12\")*2\r","Ready"); CHECK(strstr(serial+offset,"-3276824\r\n"));
+        offset=command("PRINT ASC(CHR$(0));ASC(CHR$(255));LEN(CHR$(0)+\"x\")\r","Ready"); CHECK(strstr(serial+offset,"02552\r\n"));
+        offset=command("PRINT \"X\"+STR$(VAL(A$))+\"Y\"\r","Ready"); CHECK(strstr(serial+offset,"X-32768Y\r\n"));
+        offset=command("PRINT VAL(\"1.5\");VAL(\"bad\");VAL(\"\");STR$(32767)\r","Ready"); CHECK(strstr(serial+offset,"10032767\r\n"));
+        offset=command("PRINT ASC(\"\")\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT CHR$(256)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT VAL(\"32768\")\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        command("C$=\" \"\r","Ready");
+        command("C$=C$+C$:C$=C$+C$:C$=C$+C$:C$=C$+C$\r","Ready");
+        command("C$=C$+C$:C$=C$+C$:C$=C$+C$:C$=C$+LEFT$(C$,127)\r","Ready");
+        offset=command("PRINT LEN(C$);VAL(C$)\r","Ready"); CHECK(strstr(serial+offset,"2550\r\n"));
+        command("C$=LEFT$(C$,249)+\"-32768\"\r","Ready");
+        offset=command("N=VAL(C$):PRINT N\r","Ready"); CHECK(strstr(serial+offset,"-32768\r\n"));
+        command("INPUT Q(LEN(\"abc\"))\r","? "); command("9\r","Ready");
+        offset=command("PRINT Q(3)\r","Ready"); CHECK(strstr(serial+offset,"9\r\n"));
+        offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"ASC(MID$(A$") && !strchr(serial+offset,1));
+        offset=command("SAVE \"ALLCOPY.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("NEW\r","Ready"); command("LOAD \"ALLCOPY.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"FUNCTIONS OK"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strncmp(test,"str-",4)) {
+        command("10 A=2:PRINT A\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error in 10"));
+        offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"10 A=2:PRINT A"));
+        offset=command("A=9:DIM B(0)\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("INPUT C$\r","? "); offset=command("kept\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"functions")) {
+        command("LOAD \"BASIC\\STRFUNC.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"LEFT=JRE") && strstr(serial+offset,"RIGHT=BOS") &&
+            strstr(serial+offset,"MIDDLE=8B") && strstr(serial+offset,"TAIL=8BOS") && strstr(serial+offset,"NESTED=8B") && strstr(serial+offset,"JRE 8BOS"));
+        offset=command("PRINT LEFT$(A$,0);RIGHT$(A$,99);MID$(A$,99)\r","Ready"); CHECK(strstr(serial+offset,"JRE8BOS\r\n"));
+        offset=command("PRINT MID$(A$,0)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("B$=LEFT$(A$,-1)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT B$\r","Ready"); CHECK(strstr(serial+offset,"JRE 8BOS\r\n"));
+        command("C$=\"abcdefghijklmnop\":C$=C$+C$:C$=C$+C$:C$=C$+C$\r","Ready");
+        offset=command("D$=C$+LEFT$(C$,127)\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("PRINT MID$(D$,64,4);MID$(D$,128,4);RIGHT$(D$,1)\r","Ready"); CHECK(strstr(serial+offset,"pabcpabco\r\n"));
+        offset=command("PRINT LEFT$(D$+D$,1)\r","Ready"); CHECK(strstr(serial+offset,"String too long"));
+        offset=command("E$=C$+LEFT$(D$,1):PRINT RIGHT$(E$,2)\r","Ready"); CHECK(strstr(serial+offset,"pa\r\n"));
+        offset=command("PRINT LEFT$(LEFT$(LEFT$(D$,2),2),2)\r","Ready"); CHECK(strstr(serial+offset,"ab\r\n"));
+        offset=command("PRINT LEFT$(LEFT$(LEFT$(LEFT$(D$,2),2),2),2)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SAVE \"FNCOPY.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("SAVE \"OS\\BASICSTR.OVL\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        command("BYE\r","A:\\>");
+        offset=command("BASIC FNCOPY.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"NESTED=8B"));
+        goto finished;
+    }
+    if(!strcmp(test,"string-input")) {
+        char text[270]; unsigned int i;
+        command("INPUT \"NAME\";A$\r","NAME? "); command("  Ada, \"J\": hi  \r","Ready");
+        offset=command("PRINT \"[\";A$;\"]\"\r","Ready"); CHECK(strstr(serial+offset,"[  Ada, \"J\": hi  ]\r\n"));
+        command("INPUT A$\r","? "); command("junk\025ab\bc\177D\r","Ready");
+        offset=command("PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"aD\r\n"));
+        command("INPUT A$\r","? "); offset=command("changed\003","Ready"); CHECK(strstr(serial+offset,"Break"));
+        offset=command("PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"aD\r\n"));
+        for(i=0;i<255;++i) text[i]='x'; text[255]='\r'; text[256]=0;
+        command("INPUT A$\r","? "); command(text,"Ready");
+        offset=command("PRINT A$+\"x\"\r","Ready"); CHECK(strstr(serial+offset,"String too long"));
+        text[255]='x'; strcpy(text+256,"\rok\r");
+        command("INPUT A$\r","? "); offset=command(text,"Ready"); CHECK(strstr(serial+offset,"Redo from start"));
+        offset=command("PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"ok\r\n"));
+        command("INPUT A$\r","? "); command("\r","Ready");
+        offset=command("PRINT \"[\";A$;\"]\"\r","Ready"); CHECK(strstr(serial+offset,"[]\r\n"));
+        command("INPUT A$:INPUT N:INPUT B$:PRINT A$;N;B$\r","? ");
+        offset=command("one\r\n2\r\nthree\n","Ready"); CHECK(strstr(serial+offset,"one2three\r\n"));
+        command("BYE\r","A:\\>");
+        command("BASIC BASIC\\INPUTSTR.BAS\r","NAME? "); command("Grace\r","CITY? ");
+        offset=command("Zurich\r","A:\\>"); CHECK(strstr(serial+offset,"HELLO, Grace") && strstr(serial+offset,"CITY=Zurich"));
+        goto finished;
+    }
+    if(!strcmp(test,"strings")) {
+        command("LOAD \"BASIC\\STRINGS.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!") && strstr(serial+offset,"INDEPENDENT=7,8,JRE8BOS"));
+        command("A$=A$+\"!\":Z$=\"last\"\r","Ready");
+        offset=command("PRINT A$;Z$\r","Ready"); CHECK(strstr(serial+offset,"JRE8BOS!last\r\n"));
+        offset=command("SAVE \"STRCOPY.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("LOAD \"MISSING.BAS\"\r","Ready");
+        offset=command("PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"JRE8BOS!\r\n"));
+        command("A$=\"abcdefghijklmnop\":B$=A$+A$:C$=B$+B$:D$=C$+C$\r","Ready");
+        offset=command("E$=D$+C$+B$+A$+\"12345678\"+\"1234\"+\"12\"+\"1\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("PRINT E$\r","Ready"); CHECK(strstr(serial+offset,"123456781234121\r\n"));
+        offset=command("E$=E$+\"x\"\r","Ready"); CHECK(strstr(serial+offset,"String too long"));
+        offset=command("PRINT E$\r","Ready"); CHECK(strstr(serial+offset,"123456781234121\r\n"));
+        offset=command("A$=123\r","Ready"); CHECK(strstr(serial+offset,"Type mismatch"));
+        offset=command("A=\"bad\"\r","Ready"); CHECK(strstr(serial+offset,"Type mismatch"));
+        command("NEW\r","Ready");
+        offset=command("PRINT \"EMPTY=\";A$;Z$;\":END\"\r","Ready"); CHECK(strstr(serial+offset,"EMPTY=:END\r\n"));
+        command("LOAD \"STRCOPY.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
+        command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\STRINGS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
+        offset=command("BASIC BASIC\\STRINGS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
+        goto finished;
+    }
     if(!strcmp(test,"arrays")) {
         command("LOAD \"BASIC\\ARRAYS.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"ARRAY SUM=21") &&

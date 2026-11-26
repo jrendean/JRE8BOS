@@ -11,6 +11,8 @@ unsigned char basic_parse_target(basic*,basic_target*);
 int basic_value_get(basic*,const basic_target*);
 void basic_value_set(basic*,const basic_target*,int);
 void basic_arrays_clear(basic*);
+void basic_assignment(basic*);
+void basic_numeric_assign(basic*);
 #ifdef BASIC_VALUE_ALIASES
 #define spaces basic_spaces
 #define upper basic_upper

@@ -26,22 +26,7 @@ static int key(void)
 static unsigned char cancel(void) { return (unsigned char)(key()==3); }
 static unsigned char save(const char *name,unsigned char store,unsigned int length)
 {
-    const char* leaf=name; const char* p=name; unsigned int i; unsigned char c;
     (void)store; (void)length;
-    /* Defer I/O until basic_submit has returned: the engine code may then be
-     * replaced safely. Program/variables/filename remain in the fixed image. */
-    while(*p) { if(*p=='\\' || *p=='/' || *p==':') leaf=p+1; ++p; }
-    /* Read the source before calculating the destination. The Z80 optimizer
-     * miscompiled a conditional leaf[i] expression with both array addresses. */
-    for(i=0;*leaf && i<sizeof pending_save-1;++i) {
-        c=(unsigned char)*leaf++;
-        if(c>='a' && c<='z') c=(unsigned char)(c-'a'+'A');
-        pending_save[i]=(char)c;
-    }
-    pending_save[i]=0;
-    if(!strcmp(pending_save,"BASIC.COM") || !strcmp(pending_save,"BASIC.OVL") || !strcmp(pending_save,"FWRITE.OVL") || !strcmp(pending_save,"BASICIO.OVL")) {
-        pending_save[0]=0; return 0;
-    }
     strcpy(pending_save,name); save_pending=1; return 1;
 }
 static unsigned char led(unsigned int index,unsigned int on)
@@ -60,10 +45,11 @@ static fat_status_t source_read(void* context,unsigned int offset,unsigned char*
     return FAT_OK;
 }
 static void cleanup(void) {
+    if(interpreter.string_store!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.string_store);
     if(interpreter.array_store!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.array_store);
     if(interpreter.active!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.active);
     if(interpreter.spare!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.spare);
-    interpreter.active=interpreter.spare=interpreter.array_store=BASIC_NO_STORE;
+    interpreter.active=interpreter.spare=interpreter.array_store=interpreter.string_store=BASIC_NO_STORE;
 }
 
 static unsigned char load_engine(void) {
@@ -75,9 +61,14 @@ static unsigned char submit(const char* text) {
     const app_file_overlay_api* writer; const basic_io_api* io; fat_status_t status;
     save_pending=0; (void)engine->submit(&interpreter,text);
     while(interpreter.request && !interpreter.error) {
-        io=(const basic_io_api*)app_overlay_load("\\OS\\BASICIO.OVL",APP_OVERLAY_BASICIO,sizeof *io);
+        io=(const basic_io_api*)app_overlay_load(
+            interpreter.request>=BASIC_REQUEST_COMMIT?"\\OS\\BASICMEM.OVL":
+            interpreter.request>=BASIC_REQUEST_PRINT?"\\OS\\BASICSTR.OVL":"\\OS\\BASICIO.OVL",
+            interpreter.request>=BASIC_REQUEST_COMMIT?APP_OVERLAY_BASICMEM:
+            interpreter.request>=BASIC_REQUEST_PRINT?APP_OVERLAY_BASICSTR:APP_OVERLAY_BASICIO,sizeof *io);
         if(io) io->execute(&interpreter);
         else { interpreter.error=BASIC_IO; interpreter.request=0; }
+        if(interpreter.request && !interpreter.error) continue;
         if(!load_engine()) return 0;
         (void)engine->resume(&interpreter);
     }

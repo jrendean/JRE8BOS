@@ -1,6 +1,6 @@
 # Portable General-Purpose BASIC Plan
 
-Status: active feasibility work as of 2026-11-25. Tracked by [ROADMAP.md](ROADMAP.md); shared work and layout
+Status: active feasibility work as of 2026-11-26. Tracked by [ROADMAP.md](ROADMAP.md); shared work and layout
 are in [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
 
 Emulator feature development is [paused](../emulator/docs/PAUSED.md). The first
@@ -9,10 +9,13 @@ on both current CPUs, and is documented in [BASIC_COMPATIBILITY.md](BASIC_COMPAT
 It is a feasibility candidate, not a frozen language/engine choice. Direct mode,
 numbered editing, control flow, ASCII LOAD and LED bindings are the initial slice.
 SAVE now uses a shared app-local FAT overlay, resolving the original monolithic
-link overflow without growing SYSTEM.BIN. Source and variables remain in the
-fixed frontend while code is swapped. See [APP_OVERLAYS.md](APP_OVERLAYS.md).
+link overflow without growing SYSTEM.BIN. Execution state remains in the
+fixed frontend and source stays banked while code is swapped. See [APP_OVERLAYS.md](APP_OVERLAYS.md).
 Source now supports 32,767 bytes; one-dimensional banked integer arrays are
-implemented. Real-number/string/graphics work remains open.
+implemented. Bounded scalar strings now support assignment, concatenation,
+PRINT, INPUT and all eight listed scalar string functions. One-dimensional
+string arrays, comparisons and MID$ assignment are implemented too. Real
+arithmetic and graphics remain open.
 Preserve the 512-byte app stack gate, resident layout and public C interfaces.
 
 ## Product And Compatibility Contract
@@ -95,7 +98,9 @@ on 6502 where the bank window overlaps app code and the C stack.
   `ABI.md`, SDK, and memory/size checks together; rebuild both platforms.
 - [x] Implement transactional insertion/replacement/deletion and partial-
   allocation failure recovery through the bounded storage interface.
-- [ ] Add string reclamation when strings are implemented.
+- [x] Bound scalar strings with reusable double slots per variable; no heap
+  reclamation is needed for the current 255-byte scalar profile.
+- [ ] Design reclamation only if later dynamic storage or larger strings require it; current scalar/array records reuse bounded double slots.
 
 ## Memory And Numeric Feasibility Gate
 
@@ -130,9 +135,10 @@ on 6502 where the bank window overlaps app code and the C stack.
    bounded FOR/NEXT, STOP, integer INPUT and DATA/READ/RESTORE are implemented.
    Define further break and `CONT` semantics;
    invalidate continuation after program edits.
-4. [ ] Extend values: explicit zero-based one-dimensional integer DIM/subscripts
-   are implemented. Add strings, multidimensional arrays, `OPTION BASE`, `LEN`, `MID$`,
-   `LEFT$`, `RIGHT$`, `CHR$`, `ASC`, `STR$`, `VAL`, and required math functions.
+4. [ ] Extend values: integer DIM/subscripts and 255-byte scalar strings with
+   assignment/concatenation/PRINT/INPUT, LEN/ASC/VAL, CHR$/STR$ and LEFT$/RIGHT$/MID$
+   are implemented, together with comparisons, one-dimensional string arrays and MID$ assignment. Add multidimensional arrays,
+   `OPTION BASE` and required math functions.
    Specify implicit declarations, variable-name significance, and string limits.
 5. [x] Implement ASCII `LOAD`/`SAVE` using OS read/path services and app-linked
    FAT mutation code. Stage examples automatically. Preserve the current program
@@ -220,3 +226,35 @@ memory model? Which raw hardware escape hatches are useful? Defaults: ASCII
 interchange, standalone Edit/Save/Run workflow, familiar BASIC syntax, portable
 device commands, explicit unsupported-feature errors, and cooperative Ctrl-C at
 statement and long-operation checkpoints. No historical dialect is mandatory.
+
+## BASIC execution speed TODO
+
+- [ ] Improve interactive and program execution speed on both 10 MHz CPUs.
+  User reports that recent array/string examples are very slow, including in
+  the emulator. Measure hardware/guest command latency and cycles separately
+  from wall-clock turbo pacing. Use scalar loops, array writes, string loops,
+  INPUT/PRINT and repeated statements as reproducible workloads.
+- [ ] Reduce repeated BASICIO/BASICSTR/BASICMEM/engine SD loading. Current yields reload multiple
+  overlays for every PRINT, array/string assignment and I/O statement, so even
+  small loops perform repeated FAT/SD reads and CRC scans. Measure load counts,
+  SD reads, parsing and bank-copy costs before choosing a design (e.g. batching
+  work within a loaded module, validated module caching or another code split).
+- [ ] Publish before/after timings for both CPUs and keep a small regression
+  benchmark. Preserve shared C semantics, module integrity checks, no wired
+  interrupts and the 512-byte stack gate. Turbo alone does not fix guest work.
+  Discuss measured assembly proposals with the user before introducing any.
+
+## Completed bounded string slice (2026-11-26)
+
+- [x] Retain 255-byte strings (user decision); all eight named functions.
+- [x] Unsigned byte comparisons in numeric expression contexts.
+- [x] One-dimensional string arrays with checked indexes and INPUT targets.
+- [x] Atomic, overlapping-safe MID$ assignment for scalars and elements.
+- [x] BASICMEM overlay and shared scratch handoff; deploy format 9 together.
+- [ ] Next priority: the execution-speed TODO above, then richer IF/INKEY$ and the real arithmetic required by the trajectory example. Multidimensional arrays and string READ/DATA are separate future work.
+
+The STREXT.BAS guest run measured approximately 994 million 6502 cycles and
+1,080 million Z80 cycles, with 3,628 / 3,236 SD sector reads respectively
+(about 99 / 108 simulated seconds at 10 MHz). This is a baseline for the
+speed work, not a speed improvement. Host wall times vary with contention and
+host suspension; use guest cycles/SD reads for comparisons.

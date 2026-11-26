@@ -1,15 +1,14 @@
 # JRE8BOS BASIC language reference
 
 Reference for the **current integer prototype**, reviewed against
-`src/apps/basic/basic.c`, `basic.h`, and `basic_app.c` on 2026-11-25. The shared
+`src/apps/basic/basic.c`, `basic.h`, and `basic_app.c` on 2026-11-26. The shared
 engine builds for 65C02 and Z80. Future CPU ports must supply the same app
 interfaces and pass the same acceptance checks. This is not a claim of
 Microsoft BASIC, QBasic, GW-BASIC, or Commander X16 dialect compatibility.
 
 The [feature matrix](BASIC_COMPATIBILITY.md) separates working, partial and
 planned functionality. The [delivery plan](BASIC_PLAN.md) describes the larger
-language target. In particular, **floating point, string variables,
-multidimensional/string arrays and VERA commands are not implemented**.
+language target. In particular, **floating point, multidimensional arrays and VERA commands are not implemented**.
 
 ## Contents
 
@@ -17,6 +16,7 @@ multidimensional/string arrays and VERA commands are not implemented**.
 - [Source syntax and execution](#source-syntax-and-execution)
 - [Numbers, variables and expressions](#numbers-variables-and-expressions)
 - [Keyword index](#keyword-index)
+- [String functions](#string-functions)
 - [Program and session commands](#program-and-session-commands)
 - [Executable statements](#executable-statements)
 - [Files and LOAD format](#files-and-load-format)
@@ -51,13 +51,14 @@ statement sequence. Interactive exit returns status 0 even if an earlier input
 produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
-Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later). Older systems report `BASIC requires OS ABI 002E`.
+Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
+`0x002E` or later), with matching version-9 modules. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 32 KiB bank objects: one active program and one staging
 copy. This requires four free app banks and two free catalog slots. Allocation
 failure reports Program full and returns status 1; partial allocations are
 released. DIM may reserve a third object for arrays (two more banks and one
-additional catalog slot; see DIM). BYE, file-mode completion and fatal overlay
+additional catalog slot; see DIM); string assignment may reserve a fourth
+object (four banks/one slot; see strings). BYE, file-mode completion and fatal overlay
 recovery release all owned objects. Other pre-existing bank objects are retained.
 SD staging refreshes the corresponding managed emulator image automatically;
 `emulator/run.ps1` also checks for manual staging edits before launch. Reopen
@@ -71,9 +72,10 @@ by `...` mean repetition. These notation characters are not typed literally.
 
 ```text
 numbered-line  := line-number [statement { : statement }...]
-assignment     := [LET] reference = expression
+assignment     := [LET] reference = numeric-expression | [LET] string-variable = string-expression
 variable       := one letter A through Z
-reference      := variable [ ( expression ) ]
+reference      := variable [ ( numeric-expression ) ]
+string-variable := variable $
 line-number    := decimal integer 1 through 32767
 ```
 
@@ -83,7 +85,7 @@ Use a space between a keyword and an identifier or number: `PRINT A`, not
 `PRINTA`; `GOTO 20`, not `GOTO20`. Whitespace before the statement after a line
 number is optional, though examples include it for readability.
 
-Use `:` between executable statements. A colon inside a quoted PRINT literal
+Use `:` between executable statements. A colon inside any quoted string literal
 is ordinary text. `REM` consumes the rest of its physical line, including any
 colons. Do not put empty statements between colons; a trailing colon is accepted.
 There are no continuation lines, statement labels, apostrophe comments, escape
@@ -101,7 +103,7 @@ that line; deleting a nonexistent line does nothing. Editing checks storage
 and line-number limits, but does not validate the statement grammar. Statement
 errors are reported when execution reaches the affected line.
 
-`RUN` starts at the lowest line number and clears all numeric variables first.
+`RUN` starts at the lowest line number, clears numeric scalars and releases all arrays and string values first.
 Execution continues in numeric line order unless a jump, stop, break or error
 changes it. Reaching the end of the stored program finishes normally. An empty
 program does nothing. After interactive execution, BASIC displays `Ready`.
@@ -121,8 +123,8 @@ notation, hexadecimal/binary prefixes, numeric suffixes or Boolean literals.
 Use `-32768` to express the minimum value. Positive `32768` is out of range.
 
 There are 26 numeric variables, `A` through `Z`, with no declaration required.
-`a` and `A` name the same variable. Names such as `AA`, `A1` and `A$` are not
-supported. All variables start at zero when BASIC starts and are reset to zero
+`a` and `A` name the same variable. Names such as `AA` and `A1` are not
+supported. A$ is a separate string variable, described below. Numeric scalars start at zero when BASIC starts and are reset to zero
 by every RUN. Direct assignments persist between input lines. Program edits,
 NEW, successful LOAD, END, STOP, break and errors do not clear variables.
 Starting another BASIC session creates fresh variables.
@@ -133,6 +135,250 @@ zero-based subscript and start with zero-filled elements. Array references
 work in expressions, assignments, INPUT and READ. Subscripts are checked
 integer expressions and contribute to the existing expression-depth limit.
 See DIM below for bounds, memory and lifecycle rules.
+
+### String variables and expressions
+
+```basic
+A$="Hello"
+LET B$=A$+", "+("JRE8BOS"+"!")
+PRINT B$
+A$=A$+" again"
+```
+
+A$ through Z$ are 26 case-insensitive string names, independent of numeric A..Z
+and integer arrays A()..Z(). No declaration is required; every string starts
+empty. `$` must immediately follow its single letter. AA$, A1$ and string READ/DATA are not implemented. String arrays require explicit DIM; comparisons are described below. The eight current
+string-related functions are LEN, ASC, VAL, CHR$, STR$, LEFT$, RIGHT$ and MID$.
+INPUT accepts numeric or string targets; READ still requires numeric targets. LOAD/SAVE still require
+literal filenames; string expressions are not accepted as filenames or prompts.
+
+A string expression contains quoted literals, string variables, CHR$/STR$/LEFT$/RIGHT$/MID$
+calls and parenthesized string expressions joined by `+`, evaluated left to right. The existing depth
+limit applies: four atom levels, including the innermost operand. There are no
+implicit numeric/string conversions; `A$=1`, `PRINT A$+1`, `A="text"` and numeric
+use of a string without a comparison gives Type mismatch. Other unsupported operators or malformed names
+can give Syntax error. Use PRINT separators to mix numeric and string output:
+`PRINT A$;A`, rather than adding the different types.
+
+Each value and intermediate expression is limited to **255 bytes**. Exceeding
+that gives String too long; values are never silently truncated. Source still
+has the 79-byte line limit, so build longer values by repeated concatenation.
+Literals have the same ASCII/quote rules as PRINT: no embedded-quote escape,
+Unicode or multiline syntax. Runtime values may contain any byte (including
+NUL) generated by CHR$; source files and interactive input retain their ASCII rules. `""` is empty. Literal spaces,
+colons, commas and semicolons belong to the string.
+
+Assignment works in direct mode and stored programs, with optional LET. The
+whole expression and statement ending must be valid before the destination
+changes. `A$=A$+A$` reads the old value throughout evaluation. Overflow, type,
+syntax, allocation, cancellation or transfer errors preserve the prior value;
+previous completed statements remain effective. PRINT evaluates each string
+item before output, but cannot retract earlier items on a later error.
+
+The first nonempty assignment or string DIM lazily reserves one 65,535-byte
+bank object (four physical banks and one catalog slot). With both source
+stores and numeric arrays active, BASIC uses ten banks and all four catalog
+slots. Missing capacity gives Out of memory. Scalar slots occupy 13,338 bytes,
+followed by a 130-byte string-array directory. Array elements share the remaining
+space: each reserves one selector byte and two 256-byte length-prefixed records.
+The pool fits **101 array elements total** across all string arrays (including
+index zero); a sole `DIM A$(100)` fills that capacity. Strings remain limited to
+255 bytes each. Reassignments reuse their two slots and publish a one-byte
+selector only after writing the inactive record. No garbage collection is needed.
+
+RUN, NEW, successful LOAD and exit release the string object and restore all
+string names to empty. Failed LOAD, source edits, SAVE, END/STOP, break and
+runtime errors retain strings. SAVE serializes source only, never live values.
+A fresh RUN must execute the assignments that build its strings. String and
+array assignments evaluate through BASICSTR and commit through BASICMEM; keep all matching package files available.
+
+### String comparisons
+
+`=`, `<>`, `<`, `<=`, `>` and `>=` compare full string expressions. Comparison
+is case-sensitive, lexicographic by **unsigned byte value**, including embedded
+NUL. Equal prefixes sort the shorter value first; empty strings compare equal.
+Results are integers: -1 for true and 0 for false. They work in PRINT, IF and
+integer-expression positions, including bounds and indexes. Mixed string/number
+operands give Type mismatch; there is no implicit conversion. Parenthesize a
+comparison when using its result in arithmetic. Comparisons and their operands
+share the existing four-level expression-depth limit.
+
+```basic
+A$="abc":B$="ab"+"c"
+PRINT A$=B$;"A"<"a";CHR$(255)>CHR$(0)
+N=(A$=B$)+2
+IF A$=B$ THEN 100
+```
+
+### String arrays
+
+`DIM A$(upper)` declares zero-based, inclusive, initially empty elements.
+The bound and subscript are checked integer expressions. `A`, `A()`, `A$`
+and `A$()` are four independent names. String elements work everywhere a
+string value or assignable string target is allowed: functions, comparisons,
+concatenation, assignment, INPUT and MID$ assignment. READ remains numeric.
+Declarations may mix numeric and string arrays, for example `DIM A(2),B$(2)`.
+Negative bounds/indexes give Subscript out of range; undeclared arrays give
+Array not dimensioned; redeclaration gives Array already dimensioned. Exhausting
+the shared 101-element pool gives Out of memory. Earlier declarations in a DIM
+list remain if a later declaration fails. RUN/NEW/successful LOAD/exit release
+all arrays; edits, SAVE, failed LOAD and runtime errors retain them.
+
+```basic
+DIM A$(2)
+A$(0)="first":A$(2)=A$(0)+"!"
+INPUT "NAME";A$(1)
+PRINT LEN(A$(1));A$(2)="first!"
+```
+
+### MID$ assignment
+
+`[LET] MID$(target,start[,count])=text` replaces bytes of an existing scalar
+or array element. The target must be an assignable string reference, not a
+literal or function result. Start is one-based (1..32767); count is 0..32767.
+Both accept integer expressions. Omitted count means the RHS byte length.
+The actual replacement is limited by count, RHS length and bytes remaining in
+the destination. It never inserts, extends or pads. A start beyond the end,
+zero count, empty RHS or empty destination leaves the value unchanged. Invalid
+start/count gives Range/depth error. The index is resolved once and the RHS
+is captured before modifying the old value, so overlap is safe. Parsing,
+evaluation, storage and cancellation errors preserve the old destination.
+
+```basic
+A$="abcdef"
+MID$(A$,2,4)=A$
+PRINT A$
+REM prints aabcdf
+MID$(A$,2)="XY"
+REM now aXYcdf, still six bytes
+```
+
+### String functions
+
+Names are case-insensitive. String results work in PRINT, assignments,
+concatenations and nested calls. Numeric results work everywhere the language
+accepts an integer expression: scalar/array assignments, PRINT, IF conditions,
+FOR bounds/STEP, DIM bounds, array indices (including INPUT/READ targets), LED
+arguments and other function arguments. Literal-only positions, such as GOTO/
+GOSUB/RESTORE line numbers and LOAD/SAVE filenames, keep their existing rules.
+
+The complete current function inventory is:
+
+| Function | Syntax | Result |
+| --- | --- | --- |
+| LEN | `LEN(text)` | Integer byte length, 0..255 |
+| ASC | `ASC(text)` | Integer value of the first byte, 0..255; empty text is an error |
+| VAL | `VAL(text)` | Checked signed-decimal integer prefix; zero if no initial digits |
+| CHR$ | `CHR$(number)` | One byte for an integer 0..255 |
+| STR$ | `STR$(number)` | Signed decimal text for a checked 16-bit integer |
+| LEFT$ | `LEFT$(text,count)` | Up to count bytes from the beginning |
+| RIGHT$ | `RIGHT$(text,count)` | Up to count bytes from the end |
+| MID$ | `MID$(text,start[,count])` | Up to count bytes from a one-based start; omitted count means the remainder |
+
+`text` is a full string expression; `number` is an integer expression.
+For LEFT$/RIGHT$/MID$, `start` and `count` are checked signed
+16-bit integer expressions; scalars and numeric arrays work. Counts must be
+nonnegative. MID$ start must be at least 1; it is deliberately one-based,
+unlike the zero-based numeric arrays. Negative counts and start values less
+than 1 give Range/depth error. Arithmetic/division/subscript/storage errors in
+arguments keep their normal errors. Extra/missing arguments or parentheses
+give Syntax error; numeric text or string-valued numeric arguments are invalid.
+
+A zero count returns empty. Counts greater than the remaining length are
+clipped; MID$ starting beyond the end returns empty. Empty input stays empty
+for valid arguments. These functions use byte positions, not Unicode character
+positions, and preserve the selected bytes exactly. They do not modify their
+input or allocate another bank object just to evaluate a function. A destination
+assignment uses the existing string-store commit rules.
+
+```basic
+A$="JRE8BOS"
+PRINT LEFT$(A$,3)
+PRINT RIGHT$(A$,3)
+PRINT MID$(A$,4,2)
+PRINT MID$(A$,4)
+PRINT RIGHT$(LEFT$(A$,5),2)
+B$=LEFT$(A$,3)+" "+MID$(A$,4)
+```
+
+The five PRINTs output `JRE`, `BOS`, `8B`, `8BOS` and `8B`; B$ becomes
+`JRE 8BOS`. `LEFT$(A$,0)`, `MID$(A$,99)` and `MID$(A$,1,0)` return empty.
+MID$ is a function only: `MID$(A$,1)=...` is not an assignment form.
+
+One four-level atom limit covers numeric and string expressions, grouping,
+function calls and their arguments. Three substring calls around a variable
+fit; four exceed the limit. `N=((LEN(A$)))` fits but `N=(((LEN(A$))))` exceeds
+the limit. `LEN(STR$(LEN("abc")))` fits; adding another STR$ around its
+innermost literal exceeds the limit. Preparation preserves this same budget.
+The 255-byte
+limit applies to the complete argument expression and every intermediate,
+even if the requested slice is small or empty. Thus LEFT$(A$+A$,1) still gives
+String too long if A$+A$ exceeds 255 bytes. A long argument inside a shorter
+outer concatenation is valid when every actual intermediate result fits.
+
+Arguments may be reparsed internally to copy only the selected range. Evaluation
+is read-only, with cancellation checks; failed assignment retains the old value.
+String comparisons, string arrays and MID$ assignment are implemented as documented above.
+There are no implicit conversions; use VAL or STR$ explicitly.
+
+#### Length, byte values and conversions
+
+LEN counts bytes, including embedded NUL and control bytes; LEN("") is 0.
+ASC returns the first byte as an unsigned integer; extra bytes are ignored.
+ASC("") reports Range/depth error. CHR$ accepts 0..255 inclusive; values outside
+that range report Range/depth error. It always returns a one-byte string,
+including CHR$(0). Thus ASC(CHR$(255)) is 255 and LEN(CHR$(0)) is 1.
+These are byte operations, not Unicode/code-point conversions. PRINT emits the
+bytes unchanged; control bytes can affect the console rather than show glyphs.
+
+STR$ converts a checked integer -32768..32767 to ordinary decimal digits,
+including a minus for negatives. It adds no leading blank or plus sign:
+STR$(12) is "12", STR$(-32768) is "-32768", and STR$(0) is "0". The result has
+at most six bytes. Numeric expressions are evaluated before conversion, so
+STR$(32767+1) gives the normal arithmetic range error. Numeric/string arguments
+are not implicitly coerced (e.g. STR$("12") and LEN(12) are invalid).
+
+VAL skips leading ASCII spaces/tabs, accepts one optional + or - immediately
+followed by decimal digits, and stops at the first nondigit. It returns 0 if
+there is no digit prefix, including empty text, an isolated sign or "bad".
+The parsed prefix must fit -32768..32767; overflow reports Range/depth error
+instead of wrapping or saturating. Leading zeroes do not cause overflow.
+Trailing text is ignored: VAL("  -12tail") is -12 and VAL("12 34") is 12.
+This is the current integer profile: VAL("1.5") and VAL("1E2") both return 1;
+fractional/exponent syntax is not converted to real numbers. VAL("+ 12") is 0.
+An embedded NUL is a nondigit, so VAL("12"+CHR$(0)+"3") is 12.
+
+All arguments are read-only; an error or cancellation retains the destination's
+prior value. Functions do not reserve a value bank solely to return temporary
+text. Assigning a nonempty result uses the existing lazy string object and
+transactional slot commit. VAL handles the full 255-byte input, including digit
+prefixes after long runs of leading spaces, without overwriting an outer
+concatenation result.
+
+```basic
+A$="JRE8BOS"
+N=LEN(A$)
+PRINT N;",";ASC(A$)
+PRINT CHR$(65);STR$(-32768)
+PRINT VAL("  -123tail")
+DIM Q(N)
+Q(LEN(A$))=ASC("Z")
+FOR I=1 TO LEN(A$):PRINT MID$(A$,I,1);:NEXT I
+```
+
+Only positions that accept numeric expressions gain numeric functions; GOTO,
+GOSUB and RESTORE line numbers and LOAD/SAVE filenames retain their literal-only
+syntax. When a statement contains several errors, which error is reported first
+is unspecified.
+
+Numeric-function results are prepared transiently when the engine or I/O module
+needs them. This does not change the saved source, logical columns or current
+values. Each statement is prepared when it is reached, so an earlier assignment
+on the same line is visible. Functions inside REM, DATA declarations or skipped
+zero-trip loop bodies are not executed by this preparation. Module loading
+still contributes to latency; see the BASIC execution-speed TODO.
+
+### Numeric operators
 
 | Precedence, highest first | Syntax | Behavior |
 | --- | --- | --- |
@@ -148,9 +394,10 @@ an error. Arithmetic overflow is an error rather than wrapping; this includes
 the final mathematical result would fit: `30000+30000-30000` fails.
 
 Chained comparisons such as `A<B<C` are not supported; use a nested condition
-or explicit parentheses where appropriate. There are no functions, exponent
-operator, integer-division backslash, MOD, AND, OR, NOT or short-circuit Boolean
-operators in this profile. A condition treats zero as false and every nonzero
+or explicit parentheses where appropriate. LEN, ASC and VAL are the current
+numeric-result functions. Exponentiation, integer-division backslash, MOD,
+AND, OR, NOT and short-circuit Boolean
+operators are not implemented in this profile. A condition treats zero as false and every nonzero
 integer as true.
 
 ```basic
@@ -176,7 +423,7 @@ without LET and numbered-line editing are also supported syntax.
 | RUN | `RUN` | Standalone direct command |
 | LOAD | `LOAD "path"` | Standalone direct command |
 | SAVE | `SAVE "path"` | Standalone direct command; creates/replaces an ASCII program file |
-| LET | `[LET] A=expression` | Direct execution or stored program |
+| LET | `[LET] A=numeric-expression` or `[LET] A$=string-expression` | Direct execution or stored program |
 | DIM | `DIM A(upper-bound) [, B(upper-bound)...]` | Direct execution or stored program; explicit integer arrays |
 | PRINT | `PRINT [item { ; item | , item }...] [; | ,]` | Direct execution or stored program |
 | REM | `REM [comment]` | Direct execution or stored program |
@@ -185,7 +432,7 @@ without LET and numbered-line editing are also supported syntax.
 | RETURN | `RETURN` | Stored program; returns from the latest GOSUB |
 | FOR, TO, STEP | `FOR variable=start TO limit [STEP increment]` | Stored program; bounded integer loop |
 | NEXT | `NEXT [variable]` | Stored program; advances the innermost loop |
-| INPUT | `INPUT ["prompt";] reference` | Direct execution or stored program; one signed integer per input line |
+| INPUT | `INPUT ["prompt";] reference` or `INPUT ["prompt";] A$` | Direct execution or stored program; one integer or whole string per line |
 | DATA | `DATA integer-literal {, integer-literal}...` | Stored declarations scanned by READ; direct use is a no-op |
 | READ | `READ reference {, reference}...` | Direct execution or stored program |
 | RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
@@ -207,7 +454,8 @@ NEW
 ```
 
 Deletes the entire stored program immediately, without confirmation. Numeric
-variables and LED state remain unchanged. RUN subsequently clears variables.
+scalars and LED state remain unchanged. Arrays and string values are released.
+RUN subsequently clears numeric scalars too.
 
 ### LIST
 
@@ -264,7 +512,7 @@ Program text, numeric variables and LED state remain unchanged. Syntax errors
 report Syntax error. Missing directories, protected/read-only targets, media
 and capacity failures report File error. Directory, hidden and system targets
 are denied by the shared writer. The runtime filenames BASIC.COM, BASIC.OVL,
-BASICIO.OVL and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
+BASICIO.OVL, BASICSTR.OVL and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
 
 The writer builds a new FAT chain before switching an existing directory entry
 to it, then releases the old chain. Tested data-write and directory-update
@@ -274,7 +522,7 @@ removal, or a failure freeing an old chain may require filesystem recovery.
 An error does not promise that disk contents are unchanged; the in-memory
 program remains available for another SAVE attempt.
 
-Install OS/BASIC.COM, OS/BASIC.OVL, OS/BASICIO.OVL and OS/FWRITE.OVL from the same CPU build.
+Install OS/BASIC.COM, OS/BASIC.OVL, OS/BASICIO.OVL, OS/BASICSTR.OVL and OS/FWRITE.OVL from the same CPU build.
 The frontend temporarily swaps code modules to fit the app window. A missing,
 incompatible or corrupt writer reports File error and reloads the engine so
 the program can still run. If the engine itself cannot be loaded/reloaded,
@@ -305,8 +553,9 @@ B=A*2+3
 ```
 
 Evaluates a numeric expression and assigns it to a single-letter scalar or dimensioned array element.
-LET is optional. There are no multiple assignments, whole-array assignments, string values or
-implicit string/number conversions. A failing expression does not assign its
+LET is optional. There are no multiple assignments, whole-array assignments or
+implicit string/number conversions. String targets use `[LET] A$=string-expression`
+with the rules in the string section above. A failing expression does not assign its
 result. Previously completed statements remain effective after an error.
 
 ### PRINT
@@ -319,17 +568,19 @@ PRINT 1,2,3
 PRINT "WAITING";
 ```
 
-Each item is a numeric expression or a double-quoted text literal. Plain PRINT
+Each item is a numeric expression or a string expression (literal, A$..Z$,
+parentheses and + concatenation). Plain PRINT
 outputs a newline. A semicolon separates items without inserting anything;
 a comma inserts exactly one space, not a fixed-width tab zone. A trailing
 semicolon or comma suppresses the final newline; a trailing comma still
 inserts its space. Without a trailing separator, PRINT ends with a newline.
 
 Quoted text supports ordinary printable ASCII, including colons, commas and
-semicolons. There is no embedded-quote escape, doubled-quote syntax, string
-concatenation operator or string expression. A backslash is printed literally:
+semicolons. There is no embedded-quote escape or doubled-quote syntax.
+A backslash is printed literally:
 `PRINT "A\B"` prints `A\B`. An unterminated literal is a syntax error. PRINT can
-already have output earlier items/text before discovering an error; output
+already have output earlier items before discovering an error; a string item
+is evaluated completely before its bytes are printed. Output
 is not rolled back. `?` is not an abbreviation for PRINT.
 
 ### REM
@@ -481,7 +732,7 @@ integer expression in parentheses. `DIM A(10)` creates eleven elements indexed
 0..10; `DIM A(0)` creates one. Bounds are evaluated once, left to right, when
 each declaration executes. Every new element is zero. The scalar with the
 same letter is unaffected. No implicit DIM, multidimensional arrays, OPTION
-BASE, ERASE, REDIM, string arrays or whole-array assignments are implemented.
+BASE, ERASE, REDIM or whole-array assignments are implemented. String DIM uses the separate pool described under String arrays.
 
 An already dimensioned name gives Array already dimensioned and preserves its
 contents. Negative bounds give Subscript out of range. The shared array pool
@@ -521,26 +772,44 @@ give File error. No array operation exposes a bank-window pointer.
 30 PRINT A+B
 ```
 
-INPUT accepts one scalar or array-element reference, optionally preceded by a quoted prompt
+INPUT accepts one numeric scalar, numeric array element or string variable A$..Z$,
+optionally preceded by a quoted prompt
 and semicolon. It works in direct mode, interactive RUN and `BASIC file.bas`.
 The prompt text is printed literally, followed by `? `; without a custom prompt
 only `? ` is printed. A colon in the prompt is ordinary text. Prompt escapes,
 INPUT lists, INPUT file channels and LINE INPUT are not implemented.
 
-Enter one decimal integer in -32768..32767. An optional `+` or `-` must touch
+For a numeric target, enter one decimal integer in -32768..32767. An optional `+` or `-` must touch
 the first digit; surrounding spaces/tabs are allowed. Empty lines, expressions
 such as `1+2`, multiple comma-separated values, fractions and out-of-range
 numbers are invalid. BASIC prints `? Redo from start`, repeats the prompt and
 waits again. The variable changes only after a valid complete line.
 
-Input is echoed. Backspace/Delete erase the preceding buffered character;
-Ctrl-U clears the line. Arrow/history editing is unavailable. CR or LF submits
-the line; a pending LF following a CR is ignored by the next INPUT. At most 79
-characters are buffered. Typing beyond that limit marks the whole line invalid
-until Enter or Ctrl-U, even if subsequent backspaces shorten it. Ctrl-C cancels
-INPUT with Break at the INPUT line and retains the old variable value; active
-loop/call stacks are discarded as for any run error. Other polled input events
-may be consumed. Wait for the prompt before entering a value.
+For a string target, the entire entered line becomes the value, up to 255
+bytes. Empty input is valid and stores an empty string. Spaces (including
+leading/trailing ones), tabs, commas, quotes, colons and punctuation are
+preserved literally. Quotes are not stripped and commas do not split fields;
+there is no expression evaluation or numeric conversion of the entered text.
+For example, entering `  Ada, "J"  ` into `INPUT A$` stores those exact bytes.
+
+Input is echoed. Backspace/Delete erase the preceding buffered byte; Ctrl-U
+clears the line. Arrow/history editing is unavailable. CR or LF submits the
+line; a pending LF following a CR is ignored by the next INPUT, including when
+switching between numeric and string targets. Numeric input buffers at most
+79 bytes; string input buffers at most 255. Typing beyond the applicable
+limit marks the whole line invalid until Enter or Ctrl-U, even if subsequent
+backspaces shorten it. Enter then prints `? Redo from start` and repeats the
+prompt, preserving the old value. Ctrl-U clears the overflow condition so
+editing may restart without submitting. Input accepts printable ASCII bytes
+and tabs; other control bytes are ignored except these editing/submission keys.
+
+Ctrl-C cancels INPUT with Break at the INPUT line and retains the old value;
+active loop/call stacks are discarded as for any run error. Other polled input
+events may be consumed. Wait for the prompt before entering a value. String
+storage is committed only after a complete accepted line, using the same
+inactive-slot/selector mechanism as string assignment. Allocation failure
+reports Out of memory; storage transfer failure reports File error; both
+preserve an existing value. A first empty string input needs no allocation.
 
 Syntax is validated before prompting. Missing input support on an embedding
 host gives Unsupported. INPUT uses the normal keyboard/serial event path,
@@ -668,7 +937,9 @@ shell with status 1. The displayed messages are:
 | Array not dimensioned | An array reference has no executed DIM declaration |
 | Subscript out of range | A negative DIM bound or an index outside 0..the declared bound |
 | Array already dimensioned | A second DIM for the same array in the current run/session |
-| Out of memory | Insufficient array pool, app banks or catalog slots |
+| Out of memory | Insufficient array pool, app banks or catalog slots, including string-store allocation |
+| Type mismatch | String used in a numeric expression or READ, or numeric operand in a string expression |
+| String too long | A string expression or intermediate concatenation exceeds 255 bytes |
 
 Some LOAD record-validation failures, including invalid line numbers, are
 reported as Syntax error rather than the error used for interactive editing.
@@ -687,8 +958,9 @@ state are implemented.
 | Expression depth | Four nested atom evaluations: up to three surrounding parentheses around a simple value |
 | Active FOR loops | Eight total across all calls; each uses a different variable |
 | Pending GOSUB calls | Eight; recursive calls count toward the same limit |
-| INPUT response | One signed decimal integer; at most 79 buffered characters |
+| INPUT response | One signed decimal integer (79 characters) or string (255 bytes) |
 | Integer arrays | 26 names; one shared 32 KiB pool; maximum single upper bound 16,382 |
+| String values | 26 scalars plus DIM string arrays; 255 bytes per value; 65,535-byte object occupying four banks; 101 array elements total |
 
 For example, `PRINT (((1)))` fits the depth limit; `PRINT ((((1))))` exceeds
 it. The console editor itself limits interactive input to 79 bytes; oversized
@@ -807,6 +1079,11 @@ uses RESTORE to reread the first two. Run `BASIC BASIC\INPUT.BAS` or
 `BASIC BASIC\DATA.BAS`. The DATA example prints `DATA SUM=18` and
 `FIRST=3, SECOND=-2`. The INPUT sum must also fit the signed integer range.
 
+[INPUTSTR.BAS](../assets/basic/INPUTSTR.BAS) asks for a name and city as text.
+Run `BASIC BASIC\INPUTSTR.BAS`; entering `Grace` and `Zurich` prints
+`HELLO, Grace` and `CITY=Zurich`. Quotes, commas and leading/trailing spaces
+in either answer are retained as entered.
+
 ### Integer arrays
 
 [ARRAYS.BAS](../assets/basic/ARRAYS.BAS) fills an array using READ and sums it
@@ -814,16 +1091,38 @@ with FOR/NEXT. Run `BASIC BASIC\ARRAYS.BAS`. It prints `ARRAY SUM=21`,
 `ENDS=1,6` and `SCALAR A=99`. SAVE stores source only; live array contents are
 not serialized, and RUN starts with no dimensioned arrays.
 
+### Strings
+
+[STRINGS.BAS](../assets/basic/STRINGS.BAS) builds a greeting in a loop and
+shows that A, A(0) and A$ are independent. Run `BASIC BASIC\STRINGS.BAS`.
+It prints `Hello, JRE8BOS!!!` and `INDEPENDENT=7,8,JRE8BOS`. Repeated RUNs
+produce the same output because string values reset before execution.
+
+### Substring functions
+
+[STRFUNC.BAS](../assets/basic/STRFUNC.BAS) demonstrates all three functions,
+including nesting and concatenation. Run `BASIC BASIC\STRFUNC.BAS`. It prints
+`LEFT=JRE`, `RIGHT=BOS`, `MIDDLE=8B`, `TAIL=8BOS`, `NESTED=8B` and `JRE 8BOS`.
+The same source supports LOAD/SAVE and repeated execution on both CPUs.
+
+### All string-related functions
+
+[STRALL.BAS](../assets/basic/STRALL.BAS) combines the substring and conversion
+functions, including numeric results in assignments, DIM/array indices, FOR and
+IF. Run `BASIC BASIC\STRALL.BAS`. It prints LEN=7, ASC=74, CHR=A, STR=-32768,
+VAL=-123, ARRAY=90, SUM=509 and FUNCTIONS OK. SAVE/LOAD preserve the function
+calls as ordinary ASCII source.
+
 ## Planned features
 
 These spellings are targets/proposals, not currently accepted syntax:
 
 | Area | Planned or proposed surface |
 | --- | --- |
-| Further storage work | Banked strings, file channels and broader recovery behavior |
+| Further storage work | Larger/dynamic string storage, file channels and broader recovery behavior |
 | Further control flow | Richer IF/ELSE, structured loops/procedures, continuation semantics |
 | Further input | INKEY$, INPUT lists/channels and LINE INPUT |
-| Values | Real numbers, strings, multidimensional/string arrays, OPTION BASE, math and string functions |
+| Values | Real numbers, multidimensional arrays, OPTION BASE, math functions |
 | Console/graphics | SCREEN, CLS, COLOR, LOCATE, PSET, LINE, CIRCLE |
 | VERA resources and access | BLOAD, SPRITE, PALETTE, TILE, VPEEK/VPOKE |
 | Sound | SOUND, later PLAY |
@@ -851,3 +1150,5 @@ add meaningful cases for changed semantics. Hardware extensions reuse shared
 app services and must have emulator coverage or a linked item in the
 [paused emulator backlog](../emulator/docs/PAUSED.md). Keep build/run examples,
 staged `.BAS` files and this reference aligned as the language grows.
+
+[STREXT.BAS](../assets/basic/STREXT.BAS) demonstrates comparisons, string arrays, binary bytes and MID$ assignment: run BASIC BASIC\STREXT.BAS and expect STRINGS COMPLETE. These features retain the 255-byte per-value limit.

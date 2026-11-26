@@ -1,0 +1,7 @@
+10 A$="JRE8BOS"
+20 B$="Hello, "+A$
+30 FOR I=1 TO 3:B$=B$+"!":NEXT I
+40 PRINT B$
+50 A=7:DIM A(0):A(0)=8
+60 PRINT "INDEPENDENT=";A;",";A(0);",";A$
+70 END

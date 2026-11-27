@@ -52,7 +52,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with matching version-9 modules. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with matching version-10 modules. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 32 KiB bank objects: one active program and one staging
 copy. This requires four free app banks and two free catalog slots. Allocation
 failure reports Program full and returns status 1; partial allocations are
@@ -1152,3 +1152,10 @@ app services and must have emulator coverage or a linked item in the
 staged `.BAS` files and this reference aligned as the language grows.
 
 [STREXT.BAS](../assets/basic/STREXT.BAS) demonstrates comparisons, string arrays, binary bytes and MID$ assignment: run BASIC BASIC\STREXT.BAS and expect STRINGS COMPLETE. These features retain the 255-byte per-value limit.
+
+The version-10 performance pass reuses inactive source workspace as an engine
+snapshot during a command, reducing repeated SD loads. It reserves no extra
+banks/catalog slots and changes no language/value/source limits. The snapshot
+is invalidated before edits and LOAD can reuse staging; failed LOAD still keeps
+the active program. DIM and numeric array writes avoid forwarding overlays.
+LED still uses the same shared hardware driver, now bound inside BASICIO.

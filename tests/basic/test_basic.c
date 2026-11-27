@@ -10,6 +10,8 @@
 static basic b;
 #ifdef BASIC_INPUT_TESTS
 static char output[2048];
+#elif defined(BASIC_FUNCTION_TESTS)
+static char output[768];
 #else
 static char output[1024];
 #endif

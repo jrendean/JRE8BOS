@@ -9,12 +9,23 @@ unsigned char basic_needs_prepare(basic* b) {
     const char* saved=b->cursor; const char* p; unsigned char skip;
     if(b->pending==BASIC_PENDING_READY) { b->pending=0; return 0; }
     skip=(unsigned char)(basic_word(b,"REM") || basic_word(b,"DATA") || basic_word(b,"PRINT"));
+    b->cursor=saved;
+    p=saved;
+    /* These statements already evaluate every operand in BASICSTR. */
+    if((basic_letter(*p) && p[1]=='$') || basic_word(b,"MID$")) skip=1;
     b->cursor=saved; if(skip) return 0;
-    for(p=saved;*p && *p!=':';++p) {
+    /* INPUT prompts and destination names are not numeric expressions. */
+    if(basic_word(b,"INPUT")) {
+        basic_spaces(b); p=b->cursor;
+        if(*p=='"') { ++p; while(*p && *p!='"') ++p; if(*p) ++p; }
+        while(*p && *p!='(' && *p!=':') ++p;
+    } else p=saved;
+    b->cursor=saved;
+    for(;*p && *p!=':';++p) {
         if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=3; continue; }
         if(*p=='$' || *p=='"') return 1;
-        if(basic_letter(*p) && basic_letter(p[1]) && basic_letter(p[2])) {
-            p+=2; while(basic_letter(p[1])) ++p;
+        if(basic_letter(*p) && basic_letter(p[1])) {
+            ++p; while(basic_letter(p[1])) ++p;
             if(p[1]=='(') return 1;
         }
     }

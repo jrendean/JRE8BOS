@@ -11,7 +11,7 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
     status=app_file_read(handle,header,sizeof header,&got);
     if(status!=FAT_OK || got!=sizeof header) { app_file_close(handle); return 0; }
     size=word(header+10); entry=word(header+12); bss=word(header+14); bss_size=word(header+16);
-    if(memcmp(header,"J8OV",4) || header[4]!=9 ||
+    if(memcmp(header,"J8OV",4) || header[4]!=10 ||
 #if defined(_6502)
        header[5]!=1 ||
 #elif defined(_Z80)
@@ -22,6 +22,9 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
        header[6]!=kind || header[7] || word(header+8)!=APP_OVERLAY_BASE || !size ||
        size>APP_OVERLAY_LIMIT-APP_OVERLAY_BASE || entry<APP_OVERLAY_BASE ||
        api_size>size || entry-APP_OVERLAY_BASE>size-api_size ||
+#ifdef BASIC_ENGINE_BYTES
+       (kind==APP_OVERLAY_BASIC && (size!=BASIC_ENGINE_BYTES || bss!=BASIC_ENGINE_BSS || bss_size!=BASIC_ENGINE_BSS_BYTES)) ||
+#endif
        bss<APP_OVERLAY_BASE+size || bss>APP_OVERLAY_LIMIT || bss_size>APP_OVERLAY_LIMIT-bss) {
         app_file_close(handle); return 0;
     }

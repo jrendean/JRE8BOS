@@ -1,5 +1,11 @@
 #include "basic_io.h"
 #include "basic_string.h"
+#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_MEMORY_MODULE)
+#include "platform.h"
+static unsigned char led(unsigned int index,unsigned int on) {
+    platform_led_set((unsigned char)index,(unsigned char)on); return 1;
+}
+#endif
 static void execute(basic* b) {
     b->host.create=basic_store_create; b->host.release=basic_store_release;
     b->host.read=basic_store_read; b->host.write=basic_store_write;
@@ -8,6 +14,7 @@ static void execute(basic* b) {
 #elif defined(BASIC_STRING_MODULE)
     basic_string_execute(b);
 #else
+    if(b->request==BASIC_REQUEST_LED) { platform_led_init(); b->host.led=led; }
     basic_io_execute(b,basic_store_read);
 #endif
 }

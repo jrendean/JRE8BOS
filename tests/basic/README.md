@@ -125,7 +125,7 @@ string object; native drivers exercise production source capacity.
 
 After building the harness, `tests/basic/smoke.ps1 -Case functions,str-missing
 -Machine z80` selects named cases without rebuilding or rerunning other suites.
-Each suite builds an isolated image from matching version-9 modules. Missing
+Each suite builds an isolated image from matching version-10 modules. Missing
 modules must preserve source and clean pending execution after restoration.
 
 Bounded string completion adds three small drivers: compare, mutation and
@@ -143,3 +143,34 @@ These checks exercise cross-bank string elements, overlapping MID$ assignment,
 unsigned binary comparisons, INPUT to elements, pool limits, SAVE protection,
 source round trips and engine/LIST recovery. STREXT.BAS is staged with examples.
 The targeted string-depth guest case checks shared nesting across LEN, string array indexes and STR$.
+
+### Cycle attribution and overlay benchmark
+
+After building the native guest harness with scripts/test_basic.ps1 -Guest:
+
+```powershell
+.\scripts\profile_basic.ps1 -Label current
+```
+
+The five asserted workloads cover scalar arithmetic, numeric array writes,
+string mutation, LEN preparation and repeated PRINT. Logs and a CSV are written
+to output/tests/basic/performance. BasicRoot may point to a saved package with
+both CPUs' BASIC files and basic-build/*.map files. Profiles use those same
+binaries/maps, isolated SD images, unthrottled simulation at 10 MHz and no IRQ.
+Save a baseline package before rebuilding; do not overwrite it with new outputs.
+
+The host trace hook counts cycles in checked SD overlay loading (including
+nested FAT/CRC work), bank read/write adapters, expression/value parser scopes,
+engine snapshot transfers, and everything else. Nested calls are counted once
+in the innermost bucket. Remaining cycles include statement dispatch, lexical
+checks, console/shell work and source editing. Counts must sum to command cycles
+and all tracked calls must have returned at each prompt. Code identity uses
+immutable payload prefixes checked unique across the package; initialized
+runtime data such as cc65 jmpvec can change during execution. Nothing is added
+to guest console output or the emulator's device models. Host timing varies
+with load/suspension; simulated cycles, SD sector reads and loader call counts
+are the comparison metrics.
+
+For a frontend-only iteration after a complete matching engine build,
+scripts/build_basic.ps1 -Machine 6502 -FrontendOnly rebuilds the fixed image
+from the existing engine map/payload. Use a complete build after engine changes.

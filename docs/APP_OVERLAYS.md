@@ -23,7 +23,7 @@ case-insensitively, including paths with a directory prefix.
 
 | Range | Use |
 | --- | --- |
-| $2D00-$3FFF | Fixed frontend and 497-byte context/input BSS; all bank-transfer buffers are here |
+| $2D00-$3FFF | Fixed frontend and 682-byte fixed BSS (context, input, cache transfer buffer); all bank-transfer buffers are here |
 | $4000-$41FF | Flat-only 512-byte scratch: LOAD sector workspace or string commit mailbox |
 | $4200-$7CFF | Exactly one loaded code overlay, including its private BSS |
 | $7D00-$7EFF | Required minimum 512-byte stack reserve, C stack top $7F00 |
@@ -33,7 +33,7 @@ MID$ start/count/mode and 256 RHS bytes. It holds no pointers into a discarded
 module. It is smaller than 512 bytes on guest and native layouts. LOAD and a
 pending string commit never own this scratch simultaneously. It remains flat
 RAM across code loads. Resident bank services restore flat mapping before any
-module accesses it; every actual bank transfer still bounces through b->io in
+module accesses it; source/value bank transfers bounce through b->io in
 fixed RAM. Never hand a pointer into $4000-$7FFF directly to bank services.
 
 Source uses two 32 KiB bank objects (four physical banks, two catalog slots),
@@ -53,16 +53,18 @@ Engine API: init, submit, load, report, resume (five C pointers / 10 guest bytes
 I/O, string and memory APIs: execute(basic*) (one C pointer / two guest bytes),
 with distinct checked module roles. Each module rebinds storage callbacks to its
 own adapter code on entry; an address in the previous overlay is no longer valid.
-Fixed console, input, LED and deferred-SAVE callbacks remain callable throughout.
+Fixed console, input and deferred-SAVE callbacks remain callable throughout.
+BASICIO binds its LED callback and initializes the shared LED driver from
+current hardware state when handling LED.
 
 1. Engine returns a request with logical row/column, execution text and stacks
    intact in fixed state. Eight FOR and eight GOSUB frames use logical offsets.
 2. Frontend loads the requested module only after engine code has returned.
-3. A module may return a further request: DIM goes from I/O to memory; string
+3. A module may return a further request: DIM goes from I/O to memory for the legacy private request; normal DIM and numeric array assignments now select BASICMEM directly. String
    assignment or accepted string INPUT stages the result and yields a commit.
    The frontend follows that request directly, without resuming the engine
    before the operation is complete.
-4. On completion or error the frontend restores the engine and resumes exactly
+4. On completion or error the frontend restores the engine (normally from its command-local RAM snapshot) and resumes exactly
    once. A module load failure also restores the engine before reporting error.
    LIST remains in the engine so source can be inspected after another module fails.
 5. SAVE defers the writer switch until parsing has returned; the filename lives
@@ -85,14 +87,14 @@ flowchart LR
     F -->|deferred SAVE| W[FWRITE]
 ```
 
-## Private module format, version 9
+## Private module format, version 10
 
 All words are explicit little-endian unsigned 16-bit values. Header is 20 bytes.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | Private version 9 |
+| 4 | Private version 10 |
 | 5 | CPU 1=6502, 2=Z80 |
 | 6 | Role 1=engine, 2=writer, 3=I/O, 4=string evaluator, 5=memory mutation |
 | 7 | Reserved zero |
@@ -108,7 +110,7 @@ API-table size/address, exact payload length and EOF, and CRC before publishing
 the API pointer. BSS is zeroed after validation. The CRC uses the shared nibble
 table. One bounded payload read avoids repeatedly traversing the FAT chain.
 Build and validate_memory.ps1 enforce each region and the unchanged stack gate.
-Version 9 adds the memory role, request chaining and scratch mailbox; version 8
+Version 9 added the memory role, request chaining and scratch mailbox. Version 10 moves LED callback ownership into BASICIO and binds the frontend to the engine layout used for its command-local snapshot; older
 packages are rejected even where a particular module's C API is unchanged.
 
 ## Bounded string layout and atomic publication
@@ -180,7 +182,7 @@ isolated SD images and IRQ disconnected. Missing, corrupt, truncated, wrong-CPU
 and old-version modules must recover without calling overwritten code.
 
 The 512-byte layout gate is enforced; measured worst-case stack high-water is
-still open. Repeated SD code loads remain a performance TODO in BASIC_PLAN.md;
+still open. Further SD code-load reductions remain tracked in BASIC_PLAN.md; the command-local engine snapshot below already reduces repeated engine loads;
 request chaining is correctness machinery, not a claim that interactive speed
 has been fixed. Wider strings, multidimensional arrays, string READ/DATA and
 additional language/device bindings remain separate work.
@@ -188,12 +190,61 @@ Measured final image/BSS sizes (bytes), 2026-11-26:
 
 | Region | 6502 image / BSS | Z80 image / BSS |
 | --- | --- | --- |
-| Fixed frontend | 4,036 / 497 | 2,830 / 497 |
-| Engine | 14,891 / 0 | 13,673 / 2 |
-| I/O | 11,593 / 456 | 10,067 / 458 |
+| Fixed frontend | 4,108 / 682 | 2,904 / 682 |
+| Engine | 15,097 / 0 | 13,840 / 2 |
+| I/O | 11,985 / 464 | 10,414 / 466 |
 | Strings | 14,562 / 256 | 12,816 / 258 |
 | Memory | 11,626 / 256 | 9,435 / 258 |
 | Writer | 13,839 / 559 | 12,242 / 563 |
 
 Resident images are unchanged: 6502 31,681 bytes (319 bytes remain in its
 reserved region), Z80 26,369 bytes. The guest format/role changes are app-local.
+## Command-local engine snapshot (performance pass)
+
+The fixed frontend snapshots the validated BASIC.OVL payload into the inactive
+source object before the first code switch of a command. Restores use bounded
+OS object reads and a dedicated 192-byte fixed transfer buffer, then clear
+engine BSS. The software still switches only from fixed code after the previous
+module returned. No bank-window pointer is passed to OS services. No extra
+bank or catalog slot is reserved, and source/value capacities are unchanged.
+The inactive source object is working space, not an undo/history copy.
+
+The snapshot is invalidated before every submit (including edits, NEW and RUN),
+and before resuming LOAD, which overwrites and may swap the staging object.
+The snapshot is also discarded after a failed cache transfer; restoration then
+uses the checked SD loader. Missing/corrupt module recovery still restores an
+engine before reporting errors. Snapshot failure does not become a program error
+when the validated SD fallback succeeds. Active source and values are never
+used as cache space. SAVE reads active source only; all module names remain
+protected from SAVE.
+
+Build BASIC.OVL first, then compile the frontend with its payload/BSS bounds.
+The SD loader verifies those engine bounds in addition to its normal header,
+CRC, CPU, role and EOF checks. An engine restore never relies on source staging
+contents after LOAD. Code and initialized runtime scratch (including cc65's
+indirect-call jump vector) are snapshotted; engine BSS is reset as on disk loads.
+The snapshot is limited to the current command and does not promise that SD
+modules are cached across edits or later interactive commands.
+
+Normal DIM and numeric array writes route straight to BASICMEM. Bare string
+assignments and MID$ assignment skip the no-op numeric preparation request.
+INPUT's literal prompt and destination name are excluded from the numeric
+preparation scan; string-dependent expressions inside an index still prepare.
+BASICIO owns LED driver workspace/callbacks, preserving MCR bits through the
+same shared driver. This frees fixed space for the transfer buffer.
+
+Current regions (code/payload + BSS, before the unchanged stack gate):
+
+| Module | 6502 end | Z80 end |
+| --- | --- | --- |
+| Fixed frontend (682 BSS bytes) | $3FB6 | $3B02 |
+| Engine | $7CF9 | $7812 |
+| I/O | $72A1 | $6C80 |
+| Strings | $7BE2 | $7512 |
+| Memory mutation | $706A | $67DD |
+| Writer | $7A3E | $7405 |
+
+The 6502 engine has seven bytes before its code limit; future additions require
+space recovery or a deliberate module redesign. The stack reserve is still
+512 bytes; measured worst-case stack depth remains separate work. The resident
+OS, public ABI 0x002E and disconnected IRQ configuration are unchanged.

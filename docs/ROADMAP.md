@@ -122,7 +122,7 @@ continuations and banked positions.
 Integer INPUT and DATA/READ/RESTORE now work on both guest CPUs through a
 separate app-local I/O module. Explicit one-dimensional integer arrays now
 use a lazy bank object, including INPUT/READ targets and cross-bank values;
-deploy the six-file version-9 package together. Headless guest tests already
+deploy the six-file version-10 package together. Headless guest tests already
 run at turbo; quick smoke and focused/full suites are documented in
 `tests/basic/README.md`.
 Scalar strings A$..Z$ now support assignment, checked concatenation and PRINT,

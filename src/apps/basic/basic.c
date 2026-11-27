@@ -89,7 +89,7 @@ static void statement(basic *b)
     else if(word(b,"INPUT")) b->request=BASIC_REQUEST_INPUT;
     else if(word(b,"READ")) b->request=BASIC_REQUEST_READ;
     else if(word(b,"RESTORE")) b->request=BASIC_REQUEST_RESTORE;
-    else if(word(b,"DIM")) b->request=BASIC_REQUEST_DIM;
+    else if(word(b,"DIM")) b->request=BASIC_REQUEST_DIMENSION;
     else if(word(b,"DATA")) skip_statement(b);
     else if(word(b,"IF")) {
         value=expression(b);

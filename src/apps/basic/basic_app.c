@@ -11,7 +11,9 @@ static basic interpreter;
 static char input[BASIC_LINE_BYTES];
 /* SAVE has finished parsing before this buffer is reused as its filename. */
 #define pending_save input
-static unsigned char save_pending;
+static unsigned char save_pending,engine_cached;
+/* Dedicated fixed transfer space; live input/text must survive the switch. */
+static unsigned char engine_buffer[192];
 static const basic_overlay_api* engine;
 
 
@@ -29,9 +31,7 @@ static unsigned char save(const char *name,unsigned char store,unsigned int leng
     (void)store; (void)length;
     strcpy(pending_save,name); save_pending=1; return 1;
 }
-static unsigned char led(unsigned int index,unsigned int on)
-{ platform_led_set((unsigned char)index,(unsigned char)on); return 1; }
-static const basic_host host={console_output,cancel,0,save,led,0,0,0,0,key};
+static const basic_host host={console_output,cancel,0,save,0,0,0,0,0,key};
 
 static fat_status_t source_read(void* context,unsigned int offset,unsigned char* buffer,unsigned int length) {
     basic* b=(basic*)context; unsigned int chunk,got;
@@ -52,14 +52,41 @@ static void cleanup(void) {
     interpreter.active=interpreter.spare=interpreter.array_store=interpreter.string_store=BASIC_NO_STORE;
 }
 
+/* Inactive source is scratch between editing/LOAD operations. Keep a validated
+ * engine payload there for this command; no new banks or catalog slots. Fixed
+ * code and bounce buffers stay visible while the resident bank service maps. */
+unsigned char basic_engine_transfer(unsigned char saving) {
+    unsigned int at=0,n,done; unsigned char status;
+    while(at<BASIC_ENGINE_BYTES) {
+        n=BASIC_ENGINE_BYTES-at; if(n>sizeof engine_buffer) n=sizeof engine_buffer;
+        if(saving) {
+            memcpy(engine_buffer,(const void*)(APP_OVERLAY_BASE+at),n);
+            status=app_mem_bank_object_write(interpreter.spare,at,(const unsigned char*)engine_buffer,n,&done);
+        } else {
+            status=app_mem_bank_object_read(interpreter.spare,at,(unsigned char*)engine_buffer,n,&done);
+            if(status==MEMORY_BANK_OK && done==n) memcpy((void*)(APP_OVERLAY_BASE+at),engine_buffer,n);
+        }
+        if(status!=MEMORY_BANK_OK || done!=n) return 0;
+        at+=n;
+    }
+    return 1;
+}
 static unsigned char load_engine(void) {
+    if(engine_cached && basic_engine_transfer(0)) {
+#if BASIC_ENGINE_BSS_BYTES
+        memset((void*)BASIC_ENGINE_BSS,0,BASIC_ENGINE_BSS_BYTES);
+#endif
+        return 1;
+    }
+    engine_cached=0;
     engine=(const basic_overlay_api*)app_overlay_load("\\OS\\BASIC.OVL",APP_OVERLAY_BASIC,sizeof *engine);
     if(!engine) app_puts("BASIC: cannot load OS\\BASIC.OVL\n");
     return (unsigned char)(engine!=0);
 }
 static unsigned char submit(const char* text) {
     const app_file_overlay_api* writer; const basic_io_api* io; fat_status_t status;
-    save_pending=0; (void)engine->submit(&interpreter,text);
+    save_pending=engine_cached=0; (void)engine->submit(&interpreter,text);
+    if(interpreter.request && !interpreter.error) engine_cached=basic_engine_transfer(1);
     while(interpreter.request && !interpreter.error) {
         io=(const basic_io_api*)app_overlay_load(
             interpreter.request>=BASIC_REQUEST_COMMIT?"\\OS\\BASICMEM.OVL":
@@ -70,6 +97,7 @@ static unsigned char submit(const char* text) {
         else { interpreter.error=BASIC_IO; interpreter.request=0; }
         if(interpreter.request && !interpreter.error) continue;
         if(!load_engine()) return 0;
+        if(interpreter.pending==BASIC_PENDING_LOAD) engine_cached=0;
         (void)engine->resume(&interpreter);
     }
     if(save_pending && !interpreter.error) {
@@ -89,7 +117,7 @@ void transient_main(void)
     int argc=app_get_args(arguments,argv,APP_MAX_ARGS);
     if(app_get_version()<0x002E) { app_puts("BASIC requires OS ABI 002E\n"); app_exit(1); return; }
     if(!load_engine()) { app_exit(1); return; }
-    engine->init(&interpreter,&host); platform_led_init();
+    engine->init(&interpreter,&host);
     if(interpreter.error) { engine->report(&interpreter); cleanup(); app_exit(1); return; }
     if(argc>2) { app_puts("Usage: BASIC [file.bas]\n"); cleanup(); app_exit(1); return; }
     if(argc==2) {

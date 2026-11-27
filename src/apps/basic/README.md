@@ -8,7 +8,7 @@ and [delivery plan](../../../docs/BASIC_PLAN.md) for implemented versus planned 
 
 Build with `make app_6502_BASIC app_z80_BASIC`. Deploy BASIC.COM, BASIC.OVL,
 BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL and FWRITE.OVL together under `OS`, with SYSTEM.BIN ABI `0x002E`
-or later; matching version-9 modules are required. Normal `apps_6502`/`apps_z80`
+or later; matching version-10 modules are required. Normal `apps_6502`/`apps_z80`
 staging copies that package and examples into `BASIC` on each SD tree.
 Staging automatically refreshes the managed emulator SD image. The PowerShell
 launcher also checks for manual staging edits; reopen an existing emulator
@@ -99,7 +99,7 @@ a decimal prefix and checks overflow. CHR$ accepts 0..255 (including NUL),
 ASC rejects empty text, and LEN counts bytes. Numeric and string nesting share
 the same four-atom budget. Try `BASIC BASIC\STRALL.BAS` for the combined demo.
 
-The version-9 design prepares numeric functions in a transient fixed statement
+The version-10 design prepares numeric functions in a transient fixed statement
 copy for the engine/I/O parser, preserving original source columns and saved
 ASCII text. BASICMEM parses direct LOAD/SAVE; engine code performs LOAD
 after restoration. FOR setup uses BASICIO and zero-trip scanning stays in the
@@ -110,3 +110,10 @@ String support also includes unsigned byte comparisons, DIM A$(upper), INPUT
 to string elements, and MID$ assignment. Values retain the 255-byte limit; the
 shared pool holds 101 array elements. BASICMEM commits results after the
 string evaluator returns. See STREXT.BAS and the language reference.
+Performance pass: the fixed frontend restores a command-local engine snapshot
+from inactive source workspace using a fixed 192-byte transfer buffer. Edits
+and LOAD invalidate it; transfer failure falls back to the checked SD loader.
+DIM/numeric array writes route directly and bare string/MID$ assignments avoid
+no-op preparation. No extra bank/catalog slot is consumed. BASICIO owns LED
+binding through the same shared driver. Run scripts/profile_basic.ps1 for
+asserted before/after workloads; the delivery plan records the measured gains.

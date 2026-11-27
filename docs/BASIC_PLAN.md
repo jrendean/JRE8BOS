@@ -229,29 +229,70 @@ statement and long-operation checkpoints. No historical dialect is mandatory.
 
 ## BASIC execution speed TODO
 
-- [ ] Improve interactive and program execution speed on both 10 MHz CPUs.
-  User reports that recent array/string examples are very slow, including in
-  the emulator. Measure hardware/guest command latency and cycles separately
-  from wall-clock turbo pacing. Use scalar loops, array writes, string loops,
-  INPUT/PRINT and repeated statements as reproducible workloads.
-- [ ] Reduce repeated BASICIO/BASICSTR/BASICMEM/engine SD loading. Current yields reload multiple
-  overlays for every PRINT, array/string assignment and I/O statement, so even
-  small loops perform repeated FAT/SD reads and CRC scans. Measure load counts,
-  SD reads, parsing and bank-copy costs before choosing a design (e.g. batching
-  work within a loaded module, validated module caching or another code split).
-- [ ] Publish before/after timings for both CPUs and keep a small regression
-  benchmark. Preserve shared C semantics, module integrity checks, no wired
-  interrupts and the 512-byte stack gate. Turbo alone does not fix guest work.
-  Discuss measured assembly proposals with the user before introducing any.
+- [x] Profile simulated cycles, SD sector reads and overlay-load counts on both
+  10 MHz CPUs. Separate checked SD loading, expression/value evaluation, bank
+  adapters, engine-snapshot transfers and remaining work through the existing
+  host trace API; guest output and device models are unchanged.
+- [x] Reduce redundant module loads: route DIM/numeric array writes directly,
+  skip no-op string preparation and ignore INPUT prompts/destination names in
+  numeric preparation. Restore engine code from a validated command-local
+  snapshot in inactive source workspace, with SD fallback on transfer failure.
+- [x] Publish before/after measurements and retain five checked workloads in
+  scripts/profile_basic.ps1, including a machine-readable CSV and raw logs.
+- [ ] Further reduce BASICSTR/BASICIO/BASICMEM reads, for example by batching
+  work inside a loaded module or a carefully budgeted additional code cache.
+  Engine snapshot copying is also measurable; the 192-byte fixed transfer buffer
+  reduces its bank-service overhead without consuming more banks/catalog slots.
+- [ ] Measure on physical hardware and measure worst-case stack high-water.
+  Preserve shared C semantics, source/value capacities, CRC/header checks,
+  disconnected IRQ, resident/public ABI layout and the 512-byte stack gate.
+  Any measured assembly proposal still requires the user's approval first.
 
+### Performance pass measurements, 2026-11-26
+
+Original version-9 packages were snapshotted before editing. The same five
+asserted workloads ran against original and version-10 packages in isolated
+SD images, unthrottled at simulated 10 MHz. This is emulated time, not measured
+hardware wall time. Before optimization, checked SD loading accounted for
+approximately 96–99.8% of each workload's cycles; parsing, value-bank transfers
+and remaining dispatch/console work were much smaller. The change targets that
+measured cost rather than changing arithmetic semantics or emulator pacing.
+| CPU | Workload | Before (simulated s) | After (simulated s) | Speedup | SD reads before / after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 6502 | scalar | 6.552 | 4.788 | 1.37x | 232 / 110 |
+| 6502 | array | 29.337 | 13.832 | 2.12x | 1070 / 350 |
+| 6502 | string | 38.332 | 18.592 | 2.06x | 1400 / 542 |
+| 6502 | functions | 16.389 | 11.124 | 1.47x | 598 / 290 |
+| 6502 | print | 10.097 | 7.117 | 1.42x | 366 / 180 |
+| z80 | scalar | 7.225 | 4.555 | 1.59x | 208 / 98 |
+| z80 | array | 31.550 | 12.695 | 2.49x | 946 / 298 |
+| z80 | string | 41.541 | 18.111 | 2.29x | 1248 / 474 |
+| z80 | functions | 17.999 | 10.699 | 1.68x | 538 / 260 |
+| z80 | print | 11.116 | 6.846 | 1.62x | 330 / 162 |
+
+Each cycle is charged once: nested bank adapters override expression scopes;
+SD loading includes its nested FAT/SD/CRC work; snapshot transfers are separate
+from ordinary value/source bank access. Remaining cycles include statement
+lexing/dispatch, source editing and console/shell work. The profiler checks
+scope balance at prompts and that its exclusive buckets sum to command cycles.
+Raw data is in output/tests/basic/performance/{baseline,optimized}.csv and
+per-CPU logs. Host wall times can include contention or suspension and are not
+used for the speedup ratios. See tests/basic/README.md for reproduction.
+
+Version 10 uses the existing inactive source object for the engine snapshot;
+no additional app banks or catalog slots are reserved. Invalidate before every
+submit and before source LOAD overwrites/swaps staging. A 192-byte fixed bounce
+buffer stays below $4000, with SD fallback and normal BSS reset on restore.
+LED binding now belongs to BASICIO, using the same shared driver; that frees
+fixed space for the transfer buffer. Full matched packages must be deployed.
 ## Completed bounded string slice (2026-11-26)
 
 - [x] Retain 255-byte strings (user decision); all eight named functions.
 - [x] Unsigned byte comparisons in numeric expression contexts.
 - [x] One-dimensional string arrays with checked indexes and INPUT targets.
 - [x] Atomic, overlapping-safe MID$ assignment for scalars and elements.
-- [x] BASICMEM overlay and shared scratch handoff; deploy format 9 together.
-- [ ] Next priority: the execution-speed TODO above, then richer IF/INKEY$ and the real arithmetic required by the trajectory example. Multidimensional arrays and string READ/DATA are separate future work.
+- [x] BASICMEM overlay and shared scratch handoff; initially format 9, now deploy the matching format-10 package.
+- [ ] The first execution-speed pass above is complete. Remaining speed work, richer IF/INKEY$ and the real arithmetic required by the trajectory example. Multidimensional arrays and string READ/DATA are separate future work.
 
 The STREXT.BAS guest run measured approximately 994 million 6502 cycles and
 1,080 million Z80 cycles, with 3,628 / 3,236 SD sector reads respectively

@@ -57,7 +57,7 @@ assignment, making ten banks/four slots with arrays active. RUN/NEW/successful
 LOAD/exit clear strings; failed LOAD, edits, SAVE and runtime errors retain them.
 SAVE stores source, never live array/string values. DIM, PRINT, LED and
 array/string assignments yield. PRINT, string evaluation and numeric-value preparation use BASICSTR; DIM, file-command parsing, numeric array writes and string commits use BASICMEM; FOR, LED and INPUT/READ/RESTORE use BASICIO; keep every matching module available.
-This requires OS ABI `0x002E` and matching version-9 overlays. Loop/call stacks
+This requires OS ABI `0x002E` and matching version-10 overlays. Loop/call stacks
 use logical offsets and columns, including across banks; neither is persisted
 by SAVE. Direct FOR/NEXT and GOSUB/RETURN are Unsupported. Stack exhaustion,
 loop mismatch, stray RETURN and checked NEXT overflow have documented errors.
@@ -91,3 +91,10 @@ integer prefix (zero without digits, range error on overflow); STR$ adds no
 leading blank. CHR$ covers bytes 0..255, ASC rejects empty strings, and LEN
 counts embedded NUL. This remains an integer profile, not floating-point VAL.
 String comparisons, one-dimensional string arrays and MID$ assignment are implemented. Larger values, multidimensional arrays and string READ/DATA remain outside this slice. See BASIC_REFERENCE.md for exact syntax, depth, lifecycle and examples.
+
+Version 10 reduces code-loading overhead through direct DIM/array routing,
+no-op preparation avoidance and command-local engine snapshots in inactive
+source workspace. It uses no extra bank/catalog slot and preserves source,
+array and string limits. Performance numbers and remaining work are recorded
+in BASIC_PLAN.md. Deploy the complete matching package; engine layout bounds
+are compiled into its frontend. BASICIO binds the shared LED driver callback.

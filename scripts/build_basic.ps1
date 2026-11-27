@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][ValidateSet('6502','z80')][string]$Machine,[string]$OutDir='output',
+param([Parameter(Mandatory=$true)][ValidateSet('6502','z80')][string]$Machine,[string]$OutDir='output',[switch]$FrontendOnly,
       [string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{'C:\JRE8BOS-Tools'}))
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
@@ -59,7 +59,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         $entry=Address $text '_app_overlay_api'
         if($entry -lt $base -or $entry -ge $base+$bytes.Length) { throw 'Overlay API outside image' }
         $kind=if($name -eq 'BASIC'){1}elseif($name -eq 'BASICIO'){3}elseif($name -eq 'BASICSTR'){4}elseif($name -eq 'BASICMEM'){5}else{2}; $cpu=if($Machine -eq '6502'){1}else{2}
-        $header=[byte[]](74,56,79,86,9,$cpu,$kind,0,0,0,0,0,0,0,0,0,0,0,0,0)
+        $header=[byte[]](74,56,79,86,10,$cpu,$kind,0,0,0,0,0,0,0,0,0,0,0,0,0)
         $fields=@($base,$bytes.Length,$entry,$bss,$bssSize)
         for($i=0;$i -lt $fields.Count;$i++) { $header[8+$i*2]=[byte]($fields[$i] -band 255); $header[9+$i*2]=[byte](($fields[$i] -shr 8) -band 255) }
         $crc=0xFFFF
@@ -78,9 +78,14 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
 $syscall=if($Machine -eq '6502'){'src/platform/6502/app/app_syscall.s'}else{'src/platform/z80/app/app_syscall.asm'}
 $startup=if($Machine -eq '6502'){'src/platform/6502/app/transient_start.s'}else{'src/platform/z80/app/transient_start.asm'}
 $io=if($Machine -eq 'z80'){@('src/platform/z80/common/io_z80.asm')}else{@()}
-Build 'stub' (@($startup,$syscall,'src/apps/basic/basic_app.c','src/apps/app_overlay.c','src/apps/app_platform_led.c','src/drivers/driver_led_bank.c')+$io) @() $true
-Build 'BASIC' @('src/apps/basic/basic.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_guest.c','src/apps/basic/basic_store.c','src/apps/basic/basic_overlay.c') @('-DBASIC_ENGINE') $false
-Build 'BASICIO' @('src/apps/basic/basic_io.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c') @('-DBASIC_IO_MODULE') $false
+if(!$FrontendOnly) { Build 'BASIC' @('src/apps/basic/basic.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_guest.c','src/apps/basic/basic_store.c','src/apps/basic/basic_overlay.c') @('-DBASIC_ENGINE') $false }
+$engineMap=Get-Content (Join-Path $work 'BASIC.map') -Raw
+$engineBytes=([IO.File]::ReadAllBytes((Join-Path $work 'BASIC.bin'))).Length
+$engineBss=Address $engineMap $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
+$engineBssBytes=if($Machine -eq '6502'){Address $engineMap '__BSS_SIZE__'}else{(Address $engineMap '__BSS_UNINITIALIZED_head')-$engineBss}
+Build 'stub' (@($startup,$syscall,'src/apps/basic/basic_app.c','src/apps/app_overlay.c')+$io) @("-DBASIC_ENGINE_BYTES=$engineBytes","-DBASIC_ENGINE_BSS=$engineBss","-DBASIC_ENGINE_BSS_BYTES=$engineBssBytes") $true
+if($FrontendOnly) { return }
+Build 'BASICIO' (@('src/apps/basic/basic_io.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c','src/apps/app_platform_led.c','src/drivers/driver_led_bank.c')+$io) @('-DBASIC_IO_MODULE') $false
 Build 'BASICSTR' @('src/apps/basic/basic_prepare.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_string_execute.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c') @('-DBASIC_STRING_MODULE') $false
 Build 'BASICMEM' @('src/apps/basic/basic_memory.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c') @('-DBASIC_MEMORY_MODULE') $false
 $rtc=if($Machine -eq '6502'){'src/platform/6502/app/rtc_timestamp_6502.s'}else{'src/platform/z80/app/rtc_timestamp_z80.asm'}

@@ -196,9 +196,9 @@ overwrite the high resident OS.
 
 BASIC has a fixed frontend/context below `$4000`, a flat-only 512-byte scratch
 at `$4000-$41FF`, and one code overlay at `$4200-$7CFF`. The `$7D00-$7EFF`
-512-byte stack gate remains. Version-9 packages contain BASIC.COM, BASIC.OVL,
+512-byte stack gate remains. Version-10 packages contain BASIC.COM, BASIC.OVL,
 BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL and FWRITE.OVL. Fixed BSS remains
-497 bytes on both CPUs; measured frontend ends are `$3EB5` / `$39FF`.
+682 bytes on both CPUs (including the 192-byte engine transfer buffer); measured frontend ends are `$3FB6` / `$3B02`.
 
 Two 32 KiB source objects consume four banks/two catalog slots. The optional
 numeric-array object consumes two more banks/one slot. The optional string
@@ -206,8 +206,9 @@ object reserves 65,535 bytes (four banks/one slot): 26 scalar double records,
 a 130-byte array directory and space for 101 string-array elements in total.
 Each value remains limited to 255 bytes. Everything active uses ten banks and
 all four catalog slots. Flat scratch holds either LOAD's sector workspace or
-a resolved string-commit mailbox; these operations do not overlap. Every bank
-transfer uses fixed 64-byte bounce buffers. Modules switch only after returning
+a resolved string-commit mailbox; these operations do not overlap. Source/value bank
+transfers use fixed 64-byte bounce buffers; engine snapshots use a separate
+192-byte fixed buffer. Modules switch only after returning
 to the fixed dispatcher, which follows chained requests before engine resume.
 See [APP_OVERLAYS.md](APP_OVERLAYS.md) for ownership, publication rules and ABI.
 
@@ -522,3 +523,5 @@ Z80 apps are fixed-address `.COM` images:
   JRE6502/JREZ80 GAL sources and the current banking fit. Current `$2D00` app
   placement is a convenient flat-memory choice, not a final bank-select hardware
   decision.
+
+BASIC's command-local engine snapshot reuses the inactive source object. It is invalidated before submit and source LOAD; active source and all capacities are unchanged. See APP_OVERLAYS.md for fallback and ownership.

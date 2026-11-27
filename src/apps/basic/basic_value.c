@@ -157,7 +157,7 @@ void basic_assignment(basic* b) {
     variable=(unsigned char)(upper(*p++)-'A');
     if(*p=='$') { b->request=BASIC_REQUEST_ASSIGN; return; }
     while(*p==' ' || *p=='\t') ++p;
-    if(*p=='(') { b->request=BASIC_REQUEST_ASSIGN; return; }
+    if(*p=='(') { b->request=BASIC_REQUEST_NUMASSIGN; return; }
     if(*p!='=') { b->error=BASIC_SYNTAX; return; }
     b->cursor=p+1; value=expression(b);
     if(!b->error) b->variables[variable]=value;

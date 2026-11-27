@@ -13,6 +13,7 @@ static int profile;
 #define CHECK(c) do { if(!(c)) { fprintf(stderr,"FAIL %u: %s\n%s\n",__LINE__,#c,serial); exit(1); } } while(0)
 static void output(void *context,emu_tick tick,uint8_t data)
 { (void)context; (void)tick; CHECK(used+1<sizeof serial); serial[used++]=(char)data; }
+#include "profile.h"
 static void cycles(uint64_t n) { CHECK(emu_runner_cycles(&runner,n)==EMU_OK); }
 static void send_byte(uint8_t byte) {
     uint64_t start=runner.cycles;
@@ -35,7 +36,11 @@ static void wait(unsigned int offset,const char *text)
 }
 static unsigned int command(const char *text,const char *prompt)
 {
+    uint64_t attribution[PROF_KINDS],calls[PROF_KINDS];
     unsigned int offset=used,i; uint64_t started=runner.cycles,reads=machine->vera.card.reads; clock_t host_start=clock();
+    if(prof_enabled && !strcmp(text,"BASIC\r")) runner.trace=prof_trace;
+    if(prof_enabled && !strcmp(text,"BASIC\r")) { prof_depth=prof_role=prof_sync=0; runner.trace=prof_trace; }
+    memcpy(attribution,prof_cycles,sizeof attribution); memcpy(calls,prof_calls,sizeof calls);
     for(i=0;text[i];++i) {
         send_byte((uint8_t)text[i]);
     }
@@ -43,6 +48,7 @@ static unsigned int command(const char *text,const char *prompt)
     if(profile) { printf("STEP %.*s: cycles=%llu sd_reads=%llu host_s=%.3f\n",(int)strcspn(text,"\r\n"),text,
         (unsigned long long)(runner.cycles-started),(unsigned long long)(machine->vera.card.reads-reads),
         (double)(clock()-host_start)/CLOCKS_PER_SEC); fflush(stdout); }
+    prof_report(attribution,calls);
     return offset;
 }
 int main(int argc,char **argv)
@@ -55,6 +61,7 @@ int main(int argc,char **argv)
     CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
     CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK); machine->uart.output=output;
     CHECK(!machine->vera_irq_connected && !machine->uart_irq_connected);
+    basic_profile_init(argv[1]);
     wait(0,"A:\\>");
     offset=command("BNKTEST\r","A:\\>"); CHECK(strstr(serial+offset,"PASS BANK WRITE") && !machine->mmu.bank_enabled);
     if(!strncmp(test,"engine-",7)) {
@@ -62,6 +69,24 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"performance")) {
+        puts("WORKLOAD scalar");
+        command("10 S=0:FOR I=1 TO 20:S=S+I:NEXT I:PRINT S\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"210\r\n"));
+        command("NEW\r","Ready"); puts("WORKLOAD array");
+        command("10 DIM A(3):FOR I=0 TO 3:A(I)=I+1:NEXT I:PRINT A(3)\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"4\r\n"));
+        command("NEW\r","Ready"); puts("WORKLOAD string");
+        command("10 FOR I=1 TO 3:A$=A$+\"x\":NEXT I\r","Ready");
+        command("20 MID$(A$,2,1)=\"Y\":PRINT A$\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"xYx\r\n"));
+        command("NEW\r","Ready"); puts("WORKLOAD functions");
+        command("10 FOR I=1 TO 3:N=LEN(\"abc\"):NEXT I:PRINT N\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"3\r\n"));
+        command("NEW\r","Ready"); puts("WORKLOAD print");
+        offset=command("PRINT 1:PRINT 2:PRINT 3\r","Ready"); CHECK(strstr(serial+offset,"1\r\n2\r\n3\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"benchmark")) {
         offset=command("PRINT 1\r","Ready"); CHECK(strstr(serial+offset,"1\r\n"));
         command("BYE\r","A:\\>"); goto finished;
@@ -110,7 +135,8 @@ int main(int argc,char **argv)
         offset=command("PRINT LEN(A$(LEN(STR$(0))))\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("PRINT A$(0)\r","Ready"); CHECK(strstr(serial+offset,"x\r\n"));
         command("BYE\r","A:\\>"); goto finished;
-    }    if(!strcmp(test,"extended-strings")) {
+    }
+    if(!strcmp(test,"extended-strings")) {
         offset=command("DIM A$(100),Q(1):A$=\"scalar\":A$(100)=\"abcdef\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         offset=command("MID$(A$(100),2,4)=A$(100):PRINT A$;A$(100)\r","Ready"); CHECK(strstr(serial+offset,"scalaraabcdf\r\n"));
         offset=command("N=(A$(100)=\"aabcdf\"):PRINT N;CHR$(255)>CHR$(0)\r","Ready"); CHECK(strstr(serial+offset,"-1-1\r\n"));

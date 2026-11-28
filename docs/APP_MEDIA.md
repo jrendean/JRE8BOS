@@ -6,6 +6,10 @@ it needs. GAME uses capabilities, retained input, session cleanup and frame
 polling. BASIC and EDIT can bind the same services in later feature slices.
 No new OS vectors, loader regions or CPU interrupt wires are introduced.
 
+The next input slice routes GAME movement through the shared action mapper.
+It adds a reusable bounded coordinate helper and explicit input-loss reporting;
+mouse motion/wheel now exercise the same state interface as keyboard and SNES.
+
 ## Capabilities
 
 `app_capabilities_default()` returns declarations for the current 6502/Z80
@@ -31,9 +35,10 @@ deltas/edges/character impulses, retaining held keys/buttons/controllers.
 `known_ports` means a state was observed, not confirmed controller presence.
 
 `app_input_actions` supplies WASD/arrows/SNES directional actions, confirm,
-pause and quit. Characters/navigation provide one-step fallback impulses;
-serial has no key release. Confirm/pause/quit character requests latch across
-the step so a subsequent character cannot erase them. Apps still choose their
+pause and quit. Directional raw presses and character/navigation impulses latch
+across the step, so a short down/up pair or later unrelated character cannot
+erase a tap. Held keys continue on subsequent steps; serial has no key release.
+Confirm/pause/quit character requests also latch across the step. Apps still choose their
 own menu mappings, device arbitration and mouse coordinates.
 
 Firmware now emits raw down/up for printable keys and arrows in addition to
@@ -43,15 +48,41 @@ device 0, low `0x01`, high 0 clears retained state. Relative events cannot be
 recovered; apps should pause/release controls after host-reported input loss or
 disconnect by calling reset. Older firmware cannot report this condition.
 
+`input_lost` is set for the remainder of the current step when device-0 loss
+status clears retained state; frame reset clears the flag. Unrelated status
+messages do not reset controls. Consumers may pause or discard the remainder
+of their event budget on loss (GAME defers it to the next step).
+
+`app_input_move_axis(position,delta,maximum)` clamps a coordinate to the range
+0..maximum, handling signed 16-bit deltas including -32768 without signed
+overflow or unsigned wrap. An out-of-range starting coordinate is clamped
+before applying the delta. It is usable by game sprites and editor pointers.
+
+GAME's demonstration policy is four pixels per step for shared digital
+directions, with raw held WASD/arrows/SNES plus serial character/navigation
+impulses. Multiple same-direction character messages in one step collapse to
+one movement impulse; text consumers still dispatch every original event.
+If the step contains mouse motion or wheel deltas, pointer input owns movement
+for that step. Mouse X moves horizontally, PS/2 Y is inverted for screen
+coordinates and each positive wheel unit moves down four pixels (negative up).
+Wheel scaling uses repeated bounded additions rather than overflowing a narrow
+integer multiplication. Q/Escape/Select quit; Start retains its existing demo
+exit meaning. This is not a universal device-arbitration rule for future apps.
+
 ## Frame polling
 
 `app_frame_wait(budget, checkpoint)` returns OK, TIMEOUT or ABORTED. It clears
 only VSYNC's W1C bit, reads status at most `budget` times and never changes IEN.
 Budget is polls, not milliseconds. A noninteractive caller may pass its abort
-checkpoint; interactive apps pass null and retain their own event ownership.
-GAME uses polling when it advances and its previous bounded demo delay on
-timeout. A finished game must choose a measured timeout/fallback policy rather
-than treating that demo delay as a guaranteed simulation clock.
+checkpoint. An interactive app may pass its own event dispatcher, preserving
+one event consumer; it must not use an abort-only helper that discards events.
+GAME begins its input step before waiting and services input in the checkpoint,
+with at most eight events and 4,096 status polls per step. It updates the sprite
+as soon as the wait finishes, without a second event-drain batch. A slow adapter
+read can itself span VSYNC; queued mouse motion then appears in intermediate
+sprite updates rather than waiting for eight expensive reads. Timeout advances
+one demo step without the former extra busy delay. This is a bounded fallback,
+not a measured real-time clock for a finished game.
 
 ## Graphics ownership and cleanup
 
@@ -85,6 +116,23 @@ mutes the channel before updating raw frequency/waveform, then applies volume.
 PCM, sequencing/music and hardware audio acceptance remain separate work.
 
 ## Sources and checks
+
+Physical feedback, 2026-11-28: user reports GAME controls work overall on both
+6502 and Z80. Mouse movement is somewhat choppy; single keyboard presses respond
+better on 6502 than Z80. Functional acceptance is recorded with responsiveness
+follow-ups in WORK_STATUS.md; no timing cause has been established.
+
+The subsequent software follow-up preserves short directional taps and polls
+input during the frame wait, removing post-wait batching and the extra timeout
+delay. Both-compiler regressions cover down/up/unrelated-character bursts,
+events and Ctrl-C during a wait, missing VSYNC and slow adapter reads spanning
+VSYNC. User reports the revised build seems better, 2026-11-28, and accepts
+the current milestone with further responsiveness tuning deferred.
+
+Additional both-compiler cases cover complete GAME mouse/wheel paths, pointer
+bounds, raw down+character pairing, held-key release, input loss and wrong-device
+characters. Guest acceptance injects the same events through the real OS event
+route; emulator device implementation remains unchanged.
 
 Link the matching `app_input_state.c`, `app_capabilities.c`, `app_frame.c`,
 `app_graphics_session.c`, `app_vera_audio.c` and existing VERA/control helpers.

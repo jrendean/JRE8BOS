@@ -94,7 +94,9 @@ $gameBinary = Join-Path $testOutput 'game_test'
 if ($LASTEXITCODE -ne 0) { throw 'Game test link failed' }
 foreach ($scenario in @('q', 'ctrl-c', 'loading', 'relative', 'read-error', 'short-file',
     'verify', 'movement', 'mismatch', 'mode-mismatch', 'sprite-mismatch', 'flood',
-    'counter-mismatch', 'address-mismatch', 'read-counter-stall', 'field-bit', 'video-mismatch')) {
+    'counter-mismatch', 'address-mismatch', 'read-counter-stall', 'field-bit', 'video-mismatch',
+    'mouse', 'wheel', 'held-key', 'input-loss', 'wrong-device', 'pointer-bounds',
+    'short-tap', 'wait-mouse', 'wait-abort', 'wait-timeout', 'slow-mouse')) {
     Write-Host "Game scenario: $scenario"
     & $simulator $gameBinary $scenario
     if ($LASTEXITCODE -ne 0) { throw "Game test failed: $scenario" }
@@ -123,7 +125,7 @@ $stopAddress = (Get-Z80TestAddress '_game_test_stop').ToString('X')
 $failureAddress = Get-Z80TestAddress '_game_test_failure'
 $finishedAddress = Get-Z80TestAddress '_game_test_finished'
 $program = [IO.File]::ReadAllBytes($z80Binary)
-foreach ($scenario in 0..16) {
+foreach ($scenario in 0..27) {
     $memory = New-Object byte[] 65536
     [Array]::Copy($program, 0, $memory, 0x2D00, $program.Length)
     $memory[0xF000] = [byte]$scenario

@@ -29,7 +29,7 @@ typedef struct {
     unsigned int snes[4], pressed[4], released[4];
     int mouse_x, mouse_y, wheel; /* Accumulated relative deltas, saturated. */
     unsigned char buttons, buttons_pressed, buttons_released, known_ports;
-    unsigned char character, navigation, commands;
+    unsigned char character, navigation, commands, input_lost;
 } app_input_state_t;
 
 void app_input_reset(app_input_state_t* state);
@@ -39,8 +39,11 @@ void app_input_apply(app_input_state_t* state, const os_input_event_t* event);
 unsigned char app_input_key_down(const app_input_state_t* state,
     unsigned char scan, unsigned char extended);
 /* Default actions: WASD/arrows, space/enter, P, Q/Escape; SNES edges for menus.
- * Character/navigation messages supply one-frame serial fallback impulses. */
+ * Directional presses/character/navigation impulses latch for the current step,
+ * including a down/up pair drained together; held keys continue next step. */
 unsigned char app_input_actions(const app_input_state_t* state, unsigned char port);
+/* Add a signed 16-bit delta and clamp to 0..maximum, without signed overflow. */
+unsigned int app_input_move_axis(unsigned int position, int delta, unsigned int maximum);
 
 /* Returns nonzero when event is a state update for the requested SNES port. */
 unsigned char app_input_snes_state(const os_input_event_t* event,

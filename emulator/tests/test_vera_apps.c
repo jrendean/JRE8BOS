@@ -101,15 +101,23 @@ static void adapter(uint8_t type,uint8_t device,uint8_t lo,uint8_t hi)
 { CHECK(emu_gpio_queue_input(&machine->gpio,type|((uint32_t)device<<8)|((uint32_t)lo<<16)|((uint32_t)hi<<24))==EMU_OK); }
 static unsigned sprite_x(void)
 { return machine->vera.vram[0x1fc02]|((machine->vera.vram[0x1fc03]&3u)<<8); }
+static unsigned sprite_y(void)
+{ return machine->vera.vram[0x1fc04]|((machine->vera.vram[0x1fc05]&3u)<<8); }
 static void wait_sprite(unsigned x)
 {
     uint64_t start=runner.cycles;
     while(sprite_x()!=x && runner.cycles-start<UINT64_C(5000000)) cycles(10000);
     CHECK(sprite_x()==x);
 }
+static void wait_position(unsigned x,unsigned y)
+{
+    uint64_t start=runner.cycles;
+    while((sprite_x()!=x || sprite_y()!=y) && runner.cycles-start<UINT64_C(5000000)) cycles(10000);
+    CHECK(sprite_x()==x && sprite_y()==y);
+}
 int main(int argc,char **argv)
 {
-    char path[2048]; unsigned offset,i; uint64_t frames_before,start;
+    char path[2048]; unsigned offset,i,before_x,before_y; uint64_t frames_before,start;
     const emu_board *board;
     setvbuf(stdout,NULL,_IONBF,0);
     if(argc!=6) { fputs("Usage: app-tests CPU ROM SDIMAGE STAGED_FOLDER OUTPUT_PREFIX\n",stderr); return 2; }
@@ -167,13 +175,38 @@ int main(int argc,char **argv)
     adapter(0x20,1,128,0); start=runner.cycles;
     while(sprite_x()<160 && runner.cycles-start<UINT64_C(5000000)) cycles(10000);
     CHECK(sprite_x()>=160); adapter(0x20,1,0,0); cycles(50000); frame("game-snes");
+    /* These are guest input acceptance cases, not new emulator device models. */
+    cycles(5000000); before_x=sprite_x(); before_y=sprite_y();
+    adapter(0x30,5,20,10); wait_position(before_x+20,before_y-10); frame("game-mouse");
+    /* A queued slow transport must show intermediate motion, rather than
+     * withholding the sprite until the entire batch has been read. */
+    before_x=sprite_x(); before_y=sprite_y();
+    for(i=0;i<4;++i) adapter(0x30,5,1,0);
+    wait_position(before_x+1,before_y); CHECK(machine->gpio.input_count>=2);
+    wait_position(before_x+4,before_y); frame("game-mouse-burst");
+    before_x=sprite_x(); before_y=sprite_y();
+    adapter(0x32,5,1,0); wait_position(before_x,before_y+4);
+    adapter(0x32,5,255,0); wait_position(before_x,before_y); frame("game-wheel");
+    adapter(0x10,0,0x23,0); adapter(0x12,0,'d',0); start=runner.cycles;
+    while(sprite_x()<before_x+12 && runner.cycles-start<UINT64_C(5000000)) cycles(10000);
+    CHECK(sprite_x()>=before_x+12); adapter(0x11,0,0x23,0); cycles(5000000);
+    before_x=sprite_x(); cycles(5000000); CHECK(sprite_x()==before_x); frame("game-key-release");
+    adapter(0x10,0,0x74,1); start=runner.cycles;
+    while(sprite_x()==before_x && runner.cycles-start<UINT64_C(5000000)) cycles(10000);
+    CHECK(sprite_x()>before_x); adapter(0x7f,0,1,0); cycles(5000000);
+    before_x=sprite_x(); cycles(5000000); CHECK(sprite_x()==before_x); frame("game-input-loss");
+    adapter(0x10,0,0x74,1); adapter(0x11,0,0x74,1); adapter(0x12,0,'x',0);
+    start=runner.cycles;
+    while(sprite_x()==before_x && runner.cycles-start<UINT64_C(5000000)) cycles(10000);
+    CHECK(sprite_x()>before_x); cycles(5000000); before_x=sprite_x();
+    cycles(5000000); CHECK(sprite_x()==before_x); frame("game-short-tap");
     /* The Z80 resident clear redraws the entire 128x64 text map through port
      * functions before printing its exit result. Allow the same bound used for
      * VERA RESTORE rather than treating one second as a hardware deadline. */
     adapter(0x20,1,8,0); wait_text(offset,"Verify: assets, mode and sprite readback OK",UINT64_C(300000000));
     wait_text(offset,"A:\\>",UINT64_C(300000000)); cycles(250000);
     CHECK(strstr(serial+offset,"GAME: returned to text console") && machine->vera.regs[13]==0x60);
-    frame("restored"); printf("PASS: GAME /verify assets, bitmap/sprite display, adapter keyboard + SNES movement/exit, text restore\n");
+    frame("restored"); printf("PASS: GAME /verify assets/display, shared input, mouse burst cadence, short taps, release/loss recovery and text restore\n");
     CHECK(fclose(capture)==0); emu_runner_destroy(&runner); emu_machine_destroy(machine); free(machine);
     return 0;
 }

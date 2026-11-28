@@ -23,6 +23,97 @@ static unsigned char opens, closes, reads, exited, key_sent, cleared, mode;
 static unsigned char recent_data[512], sprite_attr[8], input_step, moved;
 static unsigned char verify_failed, verify_passed;
 static unsigned char read_diagnostics;
+static unsigned char active_frames, emitted_frame, pair_pending;
+static unsigned char wait_active;
+static unsigned int frame_polls, total_frame_polls;
+
+static unsigned char scripted_input(os_input_event_t* event) {
+    unsigned char phase = active_frames;
+    event->type = INPUT_ADAPTER_MSG_KEY_CHAR;
+    event->device = 0; event->value_lo = 'q'; event->value_hi = 0;
+    if (pair_pending) {
+        if (pair_pending == 2) {
+            pair_pending = 3;
+            event->type = INPUT_ADAPTER_MSG_KEY_UP; event->value_lo = 0x74; event->value_hi = 1;
+        } else {
+            event->value_lo = pair_pending == 3 ? 'x' : 'd'; pair_pending = 0;
+        }
+        return 1;
+    }
+    if (emitted_frame == phase) return 0;
+    if (mode >= 24 && mode <= 26 && phase == 1 && (!wait_active || frame_polls != 1)) return 0;
+    if (mode == 27) {
+        if (input_step == 3) { key_sent = 1; return 1; }
+        ++input_step;
+        event->type = INPUT_ADAPTER_MSG_MOUSE_MOVE; event->device = 5;
+        event->value_lo = 1;
+        /* A complete VSYNC interval elapsed during this slow adapter read. */
+        registers[7] |= 1;
+        return 1;
+    }
+    emitted_frame = phase;
+    if (mode == 17 && phase <= 3) {
+        event->type = INPUT_ADAPTER_MSG_MOUSE_MOVE; event->device = 5;
+        event->value_lo = phase == 1 ? 20 : phase == 2 ? 128 : 127;
+        event->value_hi = phase == 1 ? 10 : phase == 2 ? 128 : 127;
+    } else if (mode == 18 && phase <= 4) {
+        event->type = INPUT_ADAPTER_MSG_MOUSE_WHEEL; event->device = 5;
+        event->value_lo = phase == 1 ? 1 : phase == 2 ? 255 : phase == 3 ? 127 : 128;
+    } else if (mode == 19 && phase <= 3) {
+        if (phase == 2) return 0;
+        event->type = phase == 1 ? INPUT_ADAPTER_MSG_KEY_DOWN : INPUT_ADAPTER_MSG_KEY_UP;
+        event->value_lo = 0x23;
+        if (phase == 1) pair_pending = 1;
+    } else if (mode == 20 && phase <= 2) {
+        event->type = phase == 1 ? INPUT_ADAPTER_MSG_KEY_DOWN : INPUT_ADAPTER_MSG_STATUS;
+        event->value_lo = phase == 1 ? 0x74 : INPUT_ADAPTER_STATUS_INPUT_LOST;
+        event->value_hi = phase == 1 ? 1 : 0;
+    } else if (mode == 21 && phase == 1) {
+        event->device = 5; /* Wrong-device Q must not exit. */
+    } else if (mode == 22 && phase <= 5) {
+        event->type = INPUT_ADAPTER_MSG_MOUSE_MOVE; event->device = 5;
+        event->value_lo = phase <= 2 ? 127 : 128;
+        event->value_hi = phase == 1 ? 127 : phase == 3 || phase == 4 ? 128 : 0;
+    } else if (mode == 23 && phase <= 2) {
+        if (phase == 2) return 0;
+        event->type = INPUT_ADAPTER_MSG_KEY_DOWN; event->value_lo = 0x74; event->value_hi = 1;
+        pair_pending = 2;
+    } else if (mode == 24 && phase == 1) {
+        event->type = INPUT_ADAPTER_MSG_MOUSE_MOVE; event->device = 5;
+        event->value_lo = 20; event->value_hi = 10;
+    } else if (mode == 25 && phase == 1) {
+        event->value_lo = 3; key_sent = 1;
+    } else if (mode == 26 && phase == 1) {
+        return 0; /* Force a complete bounded wait with no VSYNC. */
+    } else key_sent = 1;
+    return 1;
+}
+
+static void check_input_frame(void) {
+    unsigned int x = (unsigned int)sprite_attr[2] | ((unsigned int)sprite_attr[3] << 8);
+    unsigned int y = (unsigned int)sprite_attr[4] | ((unsigned int)sprite_attr[5] << 8);
+    unsigned char phase;
+    ++active_frames;
+    if (mode < 17 || active_frames == 1) return;
+    phase = (unsigned char)(active_frames-1);
+    if (mode == 17) {
+        assert(x == (phase == 1 ? 172 : phase == 2 ? 44 : 171));
+        assert(y == (phase == 1 ? 102 : phase == 2 ? 224 : 97));
+    } else if (mode == 18) {
+        assert(x == 152 && y == (phase == 1 ? 116 : phase == 2 ? 112 : phase == 3 ? 224 : 0));
+    } else if (mode == 19) assert(x == (phase == 1 ? 156 : 160) && y == 112);
+    else if (mode == 20) assert(x == 156 && y == 112);
+    else if (mode == 21) assert(x == 152 && y == 112);
+    else if (mode == 22) {
+        assert(x == (phase == 1 ? 279 : phase == 2 ? 304 : phase == 3 ? 176 : phase == 4 ? 48 : 0));
+        assert(y == (phase <= 2 ? 0 : phase == 3 ? 128 : 224));
+    } else if (mode == 23) assert(x == 156 && y == 112);
+    else if (mode == 24) {
+        assert(x == 172 && y == 102 && total_frame_polls == 3);
+    } else if (mode == 26) {
+        assert(x == 152 && y == 112 && total_frame_polls == 4096u);
+    } else if (mode == 27) assert(x == 152 + phase && y == 112 && input_step == phase);
+}
 
 void bdos_console_putc(char value) { (void)value; }
 void bdos_console_puts(const char* text) {
@@ -77,21 +168,27 @@ static void clear_console(void) {
 }
 static unsigned char poll_input(os_input_event_t* event) {
     if (key_sent || (mode == 2 ? reads < 3 : closes != 3)) return 0;
+    if (mode >= 17) return scripted_input(event);
     event->type = INPUT_ADAPTER_MSG_KEY_CHAR;
     event->device = 0;
     event->value_lo = mode == 0 ? 'q' : 3;
     event->value_hi = 0;
     if (mode == 11 && !moved) { event->value_lo = 'd'; return 1; }
-    if (mode == 7 && input_step < 6) {
-        input_step++;
-        if ((input_step & 1) == 0) return 0;
-        event->value_lo = input_step == 5 ? 'w' : 'd';
+    if (mode == 7 && active_frames <= 3) {
+        if (emitted_frame == active_frames) return 0;
+        emitted_frame = active_frames;
+        event->value_lo = active_frames == 3 ? 'w' : 'd';
         return 1;
     }
     key_sent = 1;
     return 1;
 }
 void app_platform_vera_write_reg(unsigned char reg, unsigned char value) {
+    if (reg == 7) {
+        assert(value == 1);
+        registers[7] &= 0xFE; frame_polls = 0; wait_active = 1;
+        return;
+    }
     registers[reg] = value;
     if (reg == 0) vram_address = (vram_address & 0x1FF00UL) | value;
     if (reg == 1) vram_address = (vram_address & 0x100FFUL) | ((unsigned long)value << 8);
@@ -110,6 +207,7 @@ void app_platform_vera_write_reg(unsigned char reg, unsigned char value) {
         if (vram_address >= 0x1FC00UL && vram_address < 0x1FC08UL) {
             sprite_attr[(unsigned char)vram_address & 7] = value;
             if (vram_address == 0x1FC07UL && sprite_attr[6] != 0) {
+                check_input_frame();
                 assert(value == 0x51 && sprite_attr[0] == 8 && sprite_attr[1] == 14);
                 if (sprite_attr[2] == 160 && sprite_attr[4] == 108) moved = 1;
                 if (mode == 11 && sprite_attr[2] == 184 && sprite_attr[4] == 112) moved = 1;
@@ -122,6 +220,13 @@ void app_platform_vera_write_reg(unsigned char reg, unsigned char value) {
 }
 unsigned char app_platform_vera_read_reg(unsigned char reg) {
     unsigned char value;
+    if (reg == 7) {
+        ++frame_polls; ++total_frame_polls;
+        if (!(mode == 26 && active_frames == 1) && frame_polls >= (mode >= 24 ? 3u : 4u)) {
+            registers[7] |= 1; wait_active = 0;
+        }
+        return registers[7];
+    }
     if (reg == 0) return (unsigned char)vram_address;
     if (reg == 1) {
         if (mode == 13 && vram_address == 0x10000UL) return 1;
@@ -183,7 +288,18 @@ int main(int argc, char** argv) {
     else if (strcmp(argv[1], "address-mismatch") == 0) mode = 13;
     else if (strcmp(argv[1], "read-counter-stall") == 0) mode = 14;
     else if (strcmp(argv[1], "field-bit") == 0) mode = 15;
-    else { assert(strcmp(argv[1], "video-mismatch") == 0); mode = 16; }
+    else if (strcmp(argv[1], "video-mismatch") == 0) mode = 16;
+    else if (strcmp(argv[1], "mouse") == 0) mode = 17;
+    else if (strcmp(argv[1], "wheel") == 0) mode = 18;
+    else if (strcmp(argv[1], "held-key") == 0) mode = 19;
+    else if (strcmp(argv[1], "input-loss") == 0) mode = 20;
+    else if (strcmp(argv[1], "wrong-device") == 0) mode = 21;
+    else if (strcmp(argv[1], "pointer-bounds") == 0) mode = 22;
+    else if (strcmp(argv[1], "short-tap") == 0) mode = 23;
+    else if (strcmp(argv[1], "wait-mouse") == 0) mode = 24;
+    else if (strcmp(argv[1], "wait-abort") == 0) mode = 25;
+    else if (strcmp(argv[1], "wait-timeout") == 0) mode = 26;
+    else { assert(strcmp(argv[1], "slow-mouse") == 0); mode = 27; }
 #endif
     registers[9] = 0x11;
     registers[10] = 0x80;
@@ -213,6 +329,11 @@ int main(int argc, char** argv) {
     if (mode == 9 || mode == 10 || mode == 16) assert(verify_failed && !verify_passed);
     if (mode == 11) assert(moved && verify_passed);
     if (mode == 8) assert(read_diagnostics == 1);
+    if (mode >= 17) {
+        assert(key_sent && verify_passed && !verify_failed);
+        assert(active_frames == (mode == 17 || mode == 19 || mode == 27 ? 4 : mode == 18 ? 5 : mode == 20 || mode == 23 ? 3 : mode == 21 || mode == 24 || mode == 26 ? 2 : mode == 25 ? 1 : 6));
+        if (mode == 25) assert(total_frame_polls == 1);
+    }
 #ifdef GAME_Z80_TEST
     game_test_finished = 1;
     game_test_stop();

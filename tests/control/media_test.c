@@ -57,6 +57,21 @@ static void input_checks(void) {
     assert(app_input_actions(&input,0)&APP_ACTION_LEFT);
     app_input_begin_frame(&input); assert(app_input_actions(&input,0)&APP_ACTION_LEFT);
     event(INPUT_ADAPTER_MSG_KEY_UP,0,0x6B,1); assert(!app_input_actions(&input,0));
+    event(INPUT_ADAPTER_MSG_KEY_DOWN,0,0x74,1);
+    event(INPUT_ADAPTER_MSG_KEY_UP,0,0x74,1);
+    assert(!app_input_key_down(&input,0x74,1));
+    assert(app_input_actions(&input,0)&APP_ACTION_RIGHT);
+    app_input_begin_frame(&input); assert(!app_input_actions(&input,0));
+    event(INPUT_ADAPTER_MSG_KEY_DOWN,0,0x1D,0);
+    event(INPUT_ADAPTER_MSG_KEY_CHAR,0,'w',0);
+    event(INPUT_ADAPTER_MSG_KEY_UP,0,0x1D,0);
+    event(INPUT_ADAPTER_MSG_KEY_CHAR,0,'x',0);
+    assert(app_input_actions(&input,0)==APP_ACTION_UP);
+    app_input_begin_frame(&input); assert(!app_input_actions(&input,0));
+    event(INPUT_ADAPTER_MSG_KEY_NAV,0,INPUT_ADAPTER_KEY_LEFT,0);
+    event(INPUT_ADAPTER_MSG_KEY_NAV,0,0xFF,0);
+    assert(app_input_actions(&input,0)==APP_ACTION_LEFT);
+    app_input_begin_frame(&input); assert(!app_input_actions(&input,0));
     event(INPUT_ADAPTER_MSG_KEY_CHAR,0,'q',0); event(INPUT_ADAPTER_MSG_KEY_CHAR,0,'x',0);
     assert(app_input_actions(&input,0)&APP_ACTION_QUIT);
     event(INPUT_ADAPTER_MSG_SNES_STATE,4,0x10,1);
@@ -73,10 +88,22 @@ static void input_checks(void) {
     event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,5,4,1); assert(input.wheel==-1);
     event(INPUT_ADAPTER_MSG_MOUSE_BTN,5,3,0); event(INPUT_ADAPTER_MSG_MOUSE_BTN,5,1,0);
     assert(input.buttons==1 && input.buttons_pressed==3 && input.buttons_released==2);
+    event(INPUT_ADAPTER_MSG_STATUS,5,INPUT_ADAPTER_STATUS_INPUT_LOST,0);
+    assert(input.buttons==1 && input.known_ports==8 && !input.input_lost);
     event(INPUT_ADAPTER_MSG_STATUS,0,INPUT_ADAPTER_STATUS_INPUT_LOST,0);
-    assert(!input.buttons && !input.known_ports && !input.snes[3]);
+    assert(!input.buttons && !input.known_ports && !input.snes[3] && input.input_lost);
+    app_input_begin_frame(&input); assert(!input.input_lost);
     app_input_apply(&input,0);
     assert(!app_input_snes_state(0,1,&input.snes[0]));
+    assert(app_input_move_axis(152,20,304)==172);
+    assert(app_input_move_axis(172,-128,304)==44);
+    assert(app_input_move_axis(279,127,304)==304);
+    assert(app_input_move_axis(112,-128,224)==0);
+    assert(app_input_move_axis(0,(-32767-1),304)==0);
+    assert(app_input_move_axis(65535u,(-32767-1),65535u)==32767);
+    assert(app_input_move_axis(40000u,32767,65535u)==65535u);
+    assert(app_input_move_axis(65535u,0,304)==304);
+    assert(app_input_move_axis(0,1,0)==0);
 }
 static void frame_checks(void) {
     registers[6]=0xA5; registers[7]=0x0F;

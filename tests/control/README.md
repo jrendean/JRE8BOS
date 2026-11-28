@@ -25,6 +25,8 @@ see [APP_MEDIA.md](../../docs/APP_MEDIA.md). These targets are included in
   Covers cleanup, paths, truncated files, corruption, movement, input flooding,
   address/counter faults, stalled reads, and read-only versus writable video bits.
   Runs under both cc65/sim65 and the production Z80 compiler/z88dk-ticks.
+  Six further cases cover shared mouse motion/wheel, held-key release with raw/
+  character pairing, input loss, wrong-device characters and coordinate bounds.
 - `mmio_vera_test.c`: real generated 6502 backends, register addresses and values.
   The runner also checks generated stores to prevent an indexed-MMIO regression.
 - `bench_marker_test.c`: preservation of unrelated UART bits and the initial LED
@@ -53,3 +55,11 @@ continuous raw commands, validation, version/mirror reads and stop-all on normal
 completion, pre-start/in-test Ctrl-C, mirror faults and missing VSYNC. Fakes
 reject writes outside PSG space, IRQ-enable changes and unrelated status clears.
 These checks do not establish that the physical PSG/DAC/amplifier produces audio.
+
+## Responsiveness regressions
+
+GAME cases also cover a raw directional down/up pair followed by an unrelated
+character, mouse input and Ctrl-C arriving during frame waits, a missing-VSYNC
+timeout, and slow mouse reads spanning VSYNC. Slow reads must produce an
+intermediate sprite update before the queued batch is consumed. Both production
+compilers exercise these cases; hardware responsiveness remains a separate check.

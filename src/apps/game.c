@@ -19,6 +19,7 @@
 
 static app_graphics_session_t game_session;
 static app_input_state_t game_input;
+static unsigned char game_event_budget;
 static unsigned char game_bad_register, game_bad_expected, game_bad_actual;
 
 static unsigned long game_read_address(void) {
@@ -164,26 +165,34 @@ static void game_sprite(unsigned int x, unsigned int y, unsigned char enabled) {
                                x, y, enabled, GAME_SPRITE_FORMAT);
 }
 
-static void game_delay(void) {
-    volatile unsigned int i;
+/* The frame-wait checkpoint owns the single bounded event consumer.
+ * 0: queue empty, 1: applied an event, 2: stop this step immediately. */
+static unsigned char game_poll_one(void) {
+    os_input_event_t event;
+    if (!game_event_budget || !app_input_poll(&event)) return 0;
+    --game_event_budget;
+    app_input_apply(&game_input, &event);
+    if (app_control_event_is_abort(&event)) game_input.commands |= APP_ACTION_QUIT;
+    if (game_input.input_lost || (game_input.commands & APP_ACTION_QUIT) ||
+        (game_input.pressed[0] & APP_SNES_START)) return 2;
+    return 1;
+}
 
-    for (i = 0; i != 2400u; i++) {
-    }
+static unsigned char game_frame_checkpoint(void) {
+    return game_poll_one() == 2;
 }
 
 void transient_main(void) {
-    os_input_event_t event;
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
     int argc;
     unsigned int x = 152;
     unsigned int y = 112;
-    unsigned char running = 1;
     const char* bitmap_path;
     unsigned char verify = 0;
     unsigned char verify_failed = 0;
     unsigned char video_started = 0;
-    unsigned char event_budget;
+    unsigned char actions, step;
 
     argc = app_get_args(buffer, argv, APP_MAX_ARGS);
 
@@ -206,7 +215,8 @@ void transient_main(void) {
     }
     app_input_reset(&game_input);
     if (!app_graphics_capture(&game_session, 0)) return;
-    app_puts("Move: WASD / SNES D-pad. Exit: Q / Start / Ctrl-C\n");
+    app_puts("Move: WASD/arrows, mouse or SNES. Wheel moves vertically.\n");
+    app_puts("Exit: Q/Esc, Start/Select or Ctrl-C\n");
     if (!game_load(bitmap_path, GAME_BITMAP_ADDR, 38400u, verify) ||
         !game_load("/GAMES/GAME.SPR", GAME_SPRITE_ADDR, 128u, verify) ||
         !game_load("/GAMES/GAME.PAL", APP_VERA_PALETTE_ADDR, 64u, verify)) {
@@ -221,70 +231,34 @@ void transient_main(void) {
         goto done;
     }
 
-    while (running) {
+    for (;;) {
         app_input_begin_frame(&game_input);
-        /* A busy keyboard/controller queue must not starve sprite updates. */
-        event_budget = 8;
-        while (event_budget != 0 && app_input_poll(&event)) {
-            event_budget--;
-            app_input_apply(&game_input, &event);
-            if (app_control_event_is_abort(&event)) {
-                running = 0;
-                break;
-            } else if (event.type == INPUT_ADAPTER_MSG_SNES_STATE && event.device == 1) {
-                if (game_input.snes[0] & APP_SNES_START) {
-                    running = 0;
-                }
-            } else if (event.type == INPUT_ADAPTER_MSG_KEY_CHAR) {
-                switch (event.value_lo) {
-                case 'q':
-                case 'Q':
-                    running = 0;
-                    break;
-                case 'w':
-                case 'W':
-                    y = y >= GAME_KEY_STEP ? y - GAME_KEY_STEP : 0;
-                    break;
-                case 's':
-                case 'S':
-                    y = y + GAME_KEY_STEP <= GAME_HEIGHT - GAME_SPRITE_SIZE ?
-                        y + GAME_KEY_STEP : GAME_HEIGHT - GAME_SPRITE_SIZE;
-                    break;
-                case 'a':
-                case 'A':
-                    x = x >= GAME_KEY_STEP ? x - GAME_KEY_STEP : 0;
-                    break;
-                case 'd':
-                case 'D':
-                    x = x + GAME_KEY_STEP <= GAME_WIDTH - GAME_SPRITE_SIZE ?
-                        x + GAME_KEY_STEP : GAME_WIDTH - GAME_SPRITE_SIZE;
-                    break;
-                default:
-                    break;
-                }
-            }
-        }
-
-        if ((game_input.snes[0] & APP_SNES_UP) || app_input_key_down(&game_input,0x75,1)) {
-            if (y != 0) y--;
-        }
-        if ((game_input.snes[0] & APP_SNES_DOWN) || app_input_key_down(&game_input,0x72,1)) {
-            if (y < GAME_HEIGHT - GAME_SPRITE_SIZE) y++;
-        }
-        if ((game_input.snes[0] & APP_SNES_LEFT) || app_input_key_down(&game_input,0x6B,1)) {
-            if (x != 0) x--;
-        }
-        if ((game_input.snes[0] & APP_SNES_RIGHT) || app_input_key_down(&game_input,0x74,1)) {
-            if (x < GAME_WIDTH - GAME_SPRITE_SIZE) x++;
+        game_event_budget = 8;
+        /* Collect relative motion and short taps while waiting, before the
+         * sprite update. A missing VSYNC has a bounded poll-only fallback. */
+        app_frame_wait(4096u, game_frame_checkpoint);
+        actions = app_input_actions(&game_input, 1);
+        /* Start keeps this diagnostic demo's established exit behavior. */
+        if ((actions & APP_ACTION_QUIT) || (game_input.pressed[0] & APP_SNES_START)) break;
+        if (game_input.mouse_x || game_input.mouse_y || game_input.wheel) {
+            /* A pointer update owns movement for this step; PS/2 Y is up. */
+            x = app_input_move_axis(x, game_input.mouse_x, GAME_WIDTH - GAME_SPRITE_SIZE);
+            y = app_input_move_axis(y, -game_input.mouse_y, GAME_HEIGHT - GAME_SPRITE_SIZE);
+            for (step = 0; step < GAME_KEY_STEP; ++step)
+                y = app_input_move_axis(y, game_input.wheel, GAME_HEIGHT - GAME_SPRITE_SIZE);
+        } else {
+            x = app_input_move_axis(x,
+                ((actions & APP_ACTION_RIGHT) ? (int)GAME_KEY_STEP : 0) -
+                ((actions & APP_ACTION_LEFT) ? (int)GAME_KEY_STEP : 0), GAME_WIDTH - GAME_SPRITE_SIZE);
+            y = app_input_move_axis(y,
+                ((actions & APP_ACTION_DOWN) ? (int)GAME_KEY_STEP : 0) -
+                ((actions & APP_ACTION_UP) ? (int)GAME_KEY_STEP : 0), GAME_HEIGHT - GAME_SPRITE_SIZE);
         }
         game_sprite(x, y, 1);
         if (verify && !game_check_video(x, y)) {
             verify_failed = 1;
             break;
         }
-        /* Polling never enables CPU IRQs. The diagnostic demo retains its
-         * bounded old delay if this board has no advancing frame status. */
-        if (running && app_frame_wait(4096u, 0) != APP_FRAME_OK) game_delay();
     }
 
 done:

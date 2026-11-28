@@ -85,6 +85,9 @@ Shell/text-mode output mirrors to serial and VERA. Shared app-linked
 [media services](APP_MEDIA.md) now provide capabilities, retained input/actions,
 bounded frame waits, protected graphics-session cleanup, PSG controls and an
 optional UART-only diagnostic writer. GAME consumes the first shared slice.
+Its movement now uses shared actions and bounded coordinates, including mouse/
+wheel, held-key release and explicit input-loss recovery. Text apps continue
+to process original events rather than treating frame state as a text queue.
 Graphics apps avoid mirrored output while displaying graphics and restore before
 printing errors. This is an app lifecycle contract, not global OS routing.
 
@@ -251,8 +254,8 @@ palette/sprite files and the default bitmap use root-anchored `/GAMES/` paths;
 an explicitly supplied bitmap path follows the current directory normally.
 For example, from any directory use `A:\GAMES\GAME A:\GAMES\VBITMAP.BIN`.
 
-Controls are SNES port 1 D-pad to move and Start to exit; `W`, `A`, `S`, `D`
-and `Q` provide the same test path through keyboard input. Ctrl-C from serial
+Controls are held WASD/arrows, mouse motion/wheel and SNES port 1 D-pad.
+Q/Escape or SNES Start/Select exit. Ctrl-C from serial
 or the adapter keyboard also exits through cleanup. A user-provided 38,400-byte
 bitmap can still be supplied explicitly. The build supplies a generated
 `GAMES/VBITMAP.BIN`, palette, and sprite through
@@ -260,9 +263,11 @@ bitmap can still be supplied explicitly. The build supplies a generated
 
 Demo 4 uses a larger white diamond with a black outline in sprite palette bank 1.
 The image at `$1C100-$1C17F` avoids the shell cursor's reserved `$1C020` image.
-Keyboard characters move four pixels per event; SNES held directions update
-each frame. Input draining is bounded to eight events per frame so queued
-keyboard/mouse/controller traffic cannot prevent sprite updates. The expected
+Digital directions move four pixels per step; short taps survive a down/up pair
+within one step. Mouse motion takes priority over digital movement in that step;
+wheel units move four pixels vertically. GAME polls input while waiting for
+VSYNC, bounded to eight events and 4,096 status polls. It updates the sprite
+without an additional batch of slow adapter reads after the wait. The expected
 bitmap has ten columns of 32-pixel squares, seven full 32-pixel rows and a final
 16-pixel row; it is not several copies of one picture.
 

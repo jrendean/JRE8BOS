@@ -6,7 +6,8 @@
 #define APP_FRAME_ABORTED 2
 
 /* Clears only VSYNC status, never IEN/other flags. budget counts register polls,
- * not milliseconds. Optional checkpoint must not steal interactive app events. */
+ * not milliseconds. An interactive checkpoint must dispatch through the app's
+ * own event consumer; an abort-only helper would discard its other events. */
 unsigned char app_frame_wait(unsigned int budget, unsigned char (*checkpoint)(void));
 
 #endif

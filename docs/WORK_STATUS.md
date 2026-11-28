@@ -103,6 +103,13 @@ Emulator feature development remains paused; existing builds may test guests.
   capabilities, retained input/actions, bounded frame polling, protected display
   cleanup, raw PSG control and optional UART-only debug output. See
   [APP_MEDIA.md](APP_MEDIA.md) for contracts, limits and test commands.
+  Follow-up shared-input slice: GAME now uses common action mapping for held
+  keyboard/SNES and serial impulses, mouse/wheel controls and safe bounded
+  coordinates. Input-loss status is explicit and releases stale controls.
+  User reports the updated controls work overall on both physical CPUs,
+  2026-11-28. Mouse motion is somewhat choppy, and single keyboard presses work
+  better on 6502 than Z80; these responsiveness issues remain open below.
+  Product-specific BASIC/editor bindings remain separate work.
 - Step 5 remains future product work: BASIC device bindings, standalone EDIT
   and the complete game consume/extend these services in measured slices.
 
@@ -149,7 +156,13 @@ builds and memory validation pass. Staged SD trees are regenerated. Current
 resident images are 31,685 bytes (6502: 315 bytes reserve) and 26,376 bytes
 (Z80: 3,072 bytes sector-rounded reserve). The wheel event validator adds
 4/7 resident bytes respectively; shared media services stay app-linked.
-GAME images are 9,222/7,260 bytes. The AVR flash image is 3,436 of 8,192 bytes.
+After shared-input and responsiveness changes, GAME images are 9,631/8,160 bytes (6502/Z80);
+resident image hashes remain unchanged. The AVR flash image is 3,924 of 8,192 bytes.
+The shared-input follow-up passes both-compiler media/control suites, both GAME
+builds, memory validation, all 11 native host tests and both-CPU guest checks
+for mouse/wheel, held-key release and input-loss recovery. Updated GAME.COM
+files are staged under output/sd. User reports overall functional acceptance
+on both physical CPUs, 2026-11-28, with the responsiveness qualifications below.
 Both staged images pass unchanged-ROM shell, DIR, DATE and BANK VERIFY checks,
 plus VERA diagnostics and GAME /verify input/display/cleanup acceptance at
 simulated 10 MHz. Initial GAME frame hashes match across CPUs; read-only SD
@@ -157,6 +170,28 @@ bases remain unchanged. The boot smoke fixture now derives its root-entry
 expectation from staging instead of assuming five entries (BASIC adds a sixth).
 No emulator device features were resumed; desktop smoke's separate fixed-count
 limitation remains in the paused backlog.
+
+## Input responsiveness follow-up
+
+- [x] Remove a demonstrated source of batched mouse updates: GAME now polls
+  input during the frame wait and presents immediately afterward, rather than
+  adding eight slow adapter reads after waiting. Each step is bounded to eight
+  events and 4,096 status polls. The old extra timeout busy delay is removed.
+  A modeled slow-read regression requires intermediate sprite updates.
+  Host-adapter electrical delays and resident transport remain unchanged.
+  Both-CPU guest checks also pass a four-packet mouse burst, requiring the
+  first intermediate position while later packets are still queued.
+- [x] Preserve short directional presses in the shared action mapper. Raw
+  down/up pairs and character/navigation impulses latch for the current step,
+  even if an unrelated character follows. The next step clears the impulse
+  while retaining genuinely held keys. Both-compiler regressions cover this.
+  Media/control suites, both GAME builds, memory validation, 11 native host
+  tests and both-CPU guest input/display/cleanup checks pass for this revision.
+- [x] Revised GAME accepted for the current milestone, 2026-11-28: user reports
+  it seems better after the both-CPU hardware comparison and agrees to defer
+  further tightening. The prior build worked overall but had choppy mouse
+  motion and weaker single-key response on Z80. Further responsiveness tuning
+  remains optional; no exact latency or frame-rate measurements are claimed.
 
 Track software implementation, automated acceptance and physical acceptance
 individually. Host tests do not prove electrical timing, amplifier output,

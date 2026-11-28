@@ -1,7 +1,7 @@
 # 6502 Low-I/O Memory Plan
 
 > Superseded for the current rebuild. The active design retains the `$FE00`
-> page and is documented in `6502_MINIMAL_BRINGUP.md`; this file remains as
+> page and is documented in `../../completed/6502_MINIMAL_BRINGUP.md`; this file remains as
 > design history.
 
 This is one possible 6502 memory-map direction for making `SYSTEM.BIN` growth,

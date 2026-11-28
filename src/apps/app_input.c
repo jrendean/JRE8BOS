@@ -3,7 +3,8 @@
 unsigned char app_input_snes_state(const os_input_event_t* event,
                                    unsigned char port,
                                    unsigned int* state) {
-    if (event->type != INPUT_ADAPTER_MSG_SNES_STATE || event->device != port) {
+    if (!event || !state || port < 1 || port > 4 ||
+        event->type != INPUT_ADAPTER_MSG_SNES_STATE || event->device != port) {
         return 0;
     }
 

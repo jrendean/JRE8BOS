@@ -1,7 +1,8 @@
 # Wiring Notes
 
-This folder collects active hardware wiring and bring-up plans. Finished,
-validated, retired, and superseded notes are under [`complete/`](complete/).
+This folder collects active hardware wiring and bring-up plans. Fully completed
+plans are indexed under [`../completed/`](../completed/README.md). Existing
+history and operational wiring references remain under [`complete/`](complete/).
 
 - [8088_8086_BREADBOARD_BRINGUP.md](8088_8086_BREADBOARD_BRINGUP.md): minimal and ideal self-contained 8088/8086 breadboard wiring.
 - [6809_BREADBOARD_BRINGUP.md](6809_BREADBOARD_BRINGUP.md): MC68B09P pinout, clock, reset, memory overlay, I/O, peripherals, and staged bring-up plan.

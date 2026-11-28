@@ -51,8 +51,9 @@ Portable BASIC is now in its first integer prototype stage. See its
 ```text
 src/                 OS, apps, drivers, platform code, and programmable logic
 docs/                architecture, ABI, SDK, roadmap, tests, and hardware notes
+docs/completed/      fully completed implementation and hardware plans
 docs/wiring/         active wiring and future CPU bring-up plans
-docs/wiring/complete completed, validated, retired, or superseded wiring notes
+docs/wiring/complete legacy wiring history and operational references
 scripts/             build, validation, reporting, and asset-generation tools
 emulator/            Windows desktop/headless emulator, shared models, tests
 output/              generated binaries and staged SD-card trees
@@ -71,6 +72,8 @@ output/              generated binaries and staged SD-card trees
 - [SDK](docs/SDK.md): transient application development.
 - [Interrupt architecture](docs/INTERRUPT_ARCHITECTURE.md): proposed interrupt uses, hardware adaptation, CPU-specific limitations, and implementation order.
 - [Roadmap](docs/ROADMAP.md): active and future work.
+- [Work status](docs/WORK_STATUS.md): reconciled milestones, completion boundaries
+  and separate hardware acceptance.
 - [Completed milestones](docs/COMPLETED.md): implemented baseline and document lifecycle.
 - [BASIC, game, and emulator plans](docs/SOFTWARE_DELIVERY_PLAN.md): delivery tasks, proposed file layout, dependencies, and design questions.
 - [Emulator](emulator/README.md): host build, ROM execution, current limitations, and ordered implementation steps.

@@ -20,10 +20,11 @@ ATTINY_MCU ?= attiny861a
 ATTINY_AVRDUDE_PART ?= t861
 ATTINY_AVRDUDE_PROGRAMMER ?= usbasp
 ATTINY_CFLAGS ?= -Os -Wall -Wextra -std=c99
+ATTINY_MOUSE_WHEEL ?= 1
 ATTINY_FLASH_MAX ?= 8192
 ATTINY_IMAGE ?= input_adapter_$(ATTINY_MCU)
 ATTINY_INPUT_ADAPTER_SRCS = src/firmware/Input/input_adapter_attiny861.c \
-	src/firmware/Input/ps2_keymap_us.c
+	src/firmware/Input/ps2_keymap_us.c src/firmware/Input/ps2_mouse.c
 PS = $(POWERSHELL) -NoProfile
 PS_SCRIPT = $(PS) -ExecutionPolicy Bypass -File
 CL65_OPT_FLAGS ?= -Os
@@ -153,9 +154,12 @@ APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_be
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
 APP_SRCS_GAME = src/apps/game.c src/apps/app_input.c \
+	src/apps/app_input_state.c src/apps/app_capabilities.c \
+	src/apps/app_frame.c \
+	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
 	src/apps/app_vera_gfx.c src/apps/app_platform_vera.c
 
-APP_CONTROL_APPS = INPUT GAME BANK VERA BENCH COPY MOVE
+APP_CONTROL_APPS = INPUT GAME BANK VERA BENCH COPY MOVE TYPE HEXDUMP
 $(foreach app,$(APP_CONTROL_APPS),$(eval APP_SRCS_$(app) += src/apps/app_control.c))
 
 APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
@@ -198,7 +202,7 @@ all: 6502 z80
 .PHONY: help test test_tools emulator test_emulator
 help:
 	@echo Build: make 6502, make z80, make attiny_input_adapter
-	@echo Test: make test, make test_basic, make test_control, make test_fat, make test_psg
+	@echo Test: make test, make test_input, make test_media, make test_basic, make test_control, make test_fat, make test_psg
 	@echo Emulator: make emulator, make test_emulator
 	@echo Inspect: make validate, make size
 	@echo Clean generated files: make clean
@@ -206,6 +210,8 @@ help:
 
 # Keep these sequential: guest compilers can leave temporary files beside sources.
 test:
+	$(MAKE) test_input
+	$(MAKE) test_media
 	$(MAKE) test_basic
 	$(MAKE) test_control
 	$(MAKE) test_fat
@@ -247,7 +253,13 @@ size: size_6502 size_z80
 
 validate: validate_6502 validate_z80
 
-.PHONY: test_control test_basic
+.PHONY: test_control test_basic test_input test_media
+test_media:
+	$(PS_SCRIPT) scripts/test_media.ps1 -ToolRoot "$(TOOLROOT)"
+
+test_input:
+	$(PS_SCRIPT) scripts/test_input.ps1 -ToolRoot "$(TOOLROOT)"
+
 test_basic:
 	$(PS_SCRIPT) scripts/test_basic.ps1 -ToolRoot "$(TOOLROOT)"
 
@@ -516,7 +528,7 @@ app_z80_BASIC: system_z80
 	$(PS_SCRIPT) scripts/build_basic.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 attiny_input_adapter: directories
-	$(AVR_GCC) -mmcu=$(ATTINY_MCU) $(ATTINY_CFLAGS) \
+	$(AVR_GCC) -mmcu=$(ATTINY_MCU) $(ATTINY_CFLAGS) -DATTINY_MOUSE_WHEEL=$(ATTINY_MOUSE_WHEEL) \
 		-I src/firmware/Input \
 		$(ATTINY_INPUT_ADAPTER_SRCS) \
 		-o $(OUTATTINY)/$(ATTINY_IMAGE).elf

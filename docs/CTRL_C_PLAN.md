@@ -8,6 +8,12 @@ implemented and host-validated on 2026-11-16; the user confirms it on both CPUs.
 See [MEMORY_REVIEW.md](MEMORY_REVIEW.md). Additional stress/latency coverage is
 follow-up work, not a blocker to closing the first milestone.
 
+Current follow-up complete, 2026-11-28: the user reports the focused examples
+working on both CPUs. Serial/PS2 Ctrl-C delivery, TYPE/HEXDUMP and procedural
+VERA cancellation, shell/display recovery and a fresh SD-reading launch are
+accepted. Exact latency, adverse-I/O stress and future app adoption remain
+separate optional follow-ups; no mid-file COPY/MOVE cancellation is claimed.
+
 Make Ctrl-C request a clean cancellation from normal transient applications.
 The result should feel familiar to CP/M/DOS users without allowing a partially
 written file, selected bank window, or VERA display mode to be abandoned by an
@@ -63,8 +69,9 @@ messages. No polling event echoes to the console.
   and adapter events, with fair polling and clear queue ownership. Prefer a
   compatible correction to existing semantics if safe; document any ABI change.
   Do not add direct UART register access to normal apps.
-- [ ] Extend Ctrl-C coverage for UART and translated ATtiny keyboard input on both CPUs,
-  including idle/busy loops, buffered characters, and transitions back to shell.
+- [x] Focused UART/ATtiny Ctrl-C delivery and busy-app/shell return checks
+  accepted on both CPUs, 2026-11-28. Buffered-input/flood/stall permutations
+  remain in the optional extended coverage below.
 - [x] Interactive loops inspect their already-polled events; abort helpers must
   not steal mouse/key/controller events from another consumer. Define whether
   cancellation remains latched until handled and clear it at app boundaries.
@@ -120,15 +127,21 @@ Remaining rollout and design guidance:
 
 1. [x] Accept the first implementation after user hardware validation; retain
    the extended coverage below for future regression/stress runs.
-2. [ ] Add opt-in checkpoints to large `TYPE`/`HEXDUMP` output and long VERA
-   animation/diagnostic loops. These need small loop/cleanup edits, not rewrites.
-   Document mode/sprite restoration for each diagnostic before adding checks.
+2. [x] Add checkpoints to TYPE file/object output (64 bytes), HEXDUMP output
+   (128 bytes), procedural bitmap rows, tile-map rows/scroll steps and sprite
+   bounce steps. Output apps close their file before reporting abort. Graphics
+   diagnostics hide sprite 0, restore shell text scale/geometry and clear before
+   reporting abort. Raw diagnostic writes retain their documented partial bytes.
+   Tests exercise interruption/error cleanup in production entry points; focused
+   physical checks are now accepted on both CPUs. Stress/latency checks remain
+   optional follow-up work.
 3. [x] Hardware-check COPY/MOVE file-boundary cancellation on both CPUs. The user
    confirms the current file completes before abort is reported. Both compiler
    regression suites pass. Mid-file cancellation
    remains separate work requiring FAT-chain cleanup and source-preservation rules.
-4. [ ] Reuse the helper in future editor, complete-game, BASIC, and bounded PSG
-   loops. Specify resource/display/audio cleanup before inserting checkpoints.
+4. [ ] Reuse the helper in future editor and complete-game loops. BASIC and
+   bounded PSG already use cancellation; extend their coverage as features grow.
+   Specify resource/display/audio cleanup before inserting checkpoints.
 
 Ctrl-C is optional for every app and most valuable in long-running loops. Short
 LED/LCD/date/path/metadata commands need no rewrite just to poll it. Apps with
@@ -136,6 +149,43 @@ their own event loops use the event predicate; they must not add a competing
 input consumer. Share helpers rather than replacing working app architecture.
 
 ## Accepted Milestone And Follow-up Coverage
+
+### Close the current follow-up milestone
+
+Status: accepted on both CPUs, 2026-11-28, after the user reports the examples
+working. The original INPUT/BENCH/GAME and COPY/MOVE file-boundary milestone is
+also accepted. New TYPE/HEXDUMP/procedural-VERA checkpoints pass automated tests
+with both compilers and the focused physical checks below on **each CPU**. Exact
+latency measurements, adverse-I/O stress and future app adoption remain separate
+follow-ups; they do not require holding this bounded milestone open indefinitely.
+
+Use current staged OS/UTILS binaries. Copy the prepared ASCII fixture
+`output/tests/control/hardware/CTRLC.TXT` to the SD root (32,768 bytes). Existing
+small BASIC examples can finish too quickly for a useful manual TYPE check.
+
+| Command | Check |
+| --- | --- |
+| `UTILS\INPUT ABORT` | Run once with serial Ctrl-C, once with PS/2-keyboard Ctrl-C; both return to shell |
+| `TYPE \CTRLC.TXT` | Cancel while output is active; one abort report, return code 1, subsequent SD read works |
+| `UTILS\HEXDUMP \GAMES\VBITMAP.BIN 38400` | Cancel during output; same close/abort behavior |
+| `UTILS\VERA BITMAP BARS` | Cancel generation; text geometry/colors/prompt restored |
+| `UTILS\VERA BITMAP CHECKER` | Cancel generation; same recovery |
+| `UTILS\VERA TILE SCROLL` | Cancel during the visible scroll; text/scroll state restored |
+| `UTILS\VERA SPRITE BOUNCE` | Cancel during visible animation; sprite hidden and text restored |
+
+Alternate serial and PS/2 Ctrl-C across the output/graphics cases after testing
+both input sources with INPUT ABORT. If a short demo finishes before the key is
+processed, repeat it; normal completion does not demonstrate cancellation.
+TYPE/HEXDUMP/VERA cancellation should report once and set return code 1 (inspect
+with `STATUS` before another transient command changes it). After cancellation,
+check shell typing/cursor and run DIR/ECHO normally. Finish with
+`UTILS\HEXDUMP \CTRLC.TXT 64` without cancelling to verify a fresh launch does
+not inherit the abort latch and SD access remains usable.
+
+- [x] 6502: focused current-follow-up hardware checks accepted, 2026-11-28.
+- [x] Z80: focused current-follow-up hardware checks accepted, 2026-11-28.
+
+### Existing baseline and optional extended coverage
 
 User hardware testing confirms Ctrl-C delivery through serial/adapter input,
 BENCH cancellation and corrected LED behavior, and GAME load/play/exit with
@@ -158,7 +208,7 @@ The actual game entry point is also tested with fake OS/VERA devices for Q,
 Ctrl-C during play/loading, default/root and explicit relative paths, read
 errors, truncated assets, closed handles, and restored console state.
 
-- [ ] On each physical CPU, run `UTILS/INPUT abort`, press serial Ctrl-C, repeat
+- [x] On each physical CPU, run `UTILS/INPUT abort`, press serial Ctrl-C, repeat
   with the adapter keyboard, then type a shell command. Repeat launches to
   verify cancellation does not carry into the next app.
 - [ ] Repeat `INPUT chars/snes/mouse` with Ctrl-C from either source, including

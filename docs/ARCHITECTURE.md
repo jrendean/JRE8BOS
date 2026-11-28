@@ -536,7 +536,7 @@ Use these rules when changing the architecture:
   integration notes.
 - [wiring/complete/SD_SPI_WIRING_PLAN.md](wiring/complete/SD_SPI_WIRING_PLAN.md): SD/SPI
   wiring notes.
-- [wiring/complete/KEYBOARD_INTERFACE_PLAN.md](wiring/complete/KEYBOARD_INTERFACE_PLAN.md):
+- [completed/KEYBOARD_INTERFACE_PLAN.md](completed/KEYBOARD_INTERFACE_PLAN.md):
   future portable keyboard interface direction.
-- [wiring/complete/SNES_CONTROLLER_WIRING_PLAN.md](wiring/complete/SNES_CONTROLLER_WIRING_PLAN.md):
+- [completed/SNES_CONTROLLER_WIRING_PLAN.md](completed/SNES_CONTROLLER_WIRING_PLAN.md):
   SNES controller polling-app wiring notes.

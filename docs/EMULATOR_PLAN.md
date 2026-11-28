@@ -11,8 +11,9 @@ The goal is an emulator of JRE8BOS hardware, booting unmodified
 guest ROM, `STAGE0.BIN`, `SYSTEM.BIN`, and `.COM` programs from an SD image.
 See [delivery overview](SOFTWARE_DELIVERY_PLAN.md) for sequencing.
 
-Planning update: 2026-11-23. Prioritize emulator development while physical
-hardware is unavailable. See the [skeleton](../emulator/README.md),
+Planning update: 2026-11-28. Feature development remains paused in favor of
+guest work; see [the checkpoint](../emulator/docs/PAUSED.md) and
+[current milestone boundaries](WORK_STATUS.md). See the [skeleton](../emulator/README.md),
 [ordered implementation steps](../emulator/docs/IMPLEMENTATION.md), and
 [accuracy matrix](../emulator/docs/ACCURACY.md) for concrete status. Full CPU
 conformance, peripheral implementation, and hardware timing acceptance remain open.
@@ -233,7 +234,7 @@ that the system is accurate. Unimplemented registers, electrical behavior, or
 timing stay visible in the accuracy matrix until verified.
 
 For the MCP7940N, use the installed-part datasheet and
-[current RTC wiring](wiring/complete/RTC_PLAN.md), not a generic host clock:
+[current RTC wiring](completed/RTC_PLAN.md), not a generic host clock:
 
 - [ ] Exercise the actual 8255/74LS07 open-drain drive and separate sense pins,
   address `0x6F`, START/repeated START/STOP, ACK/NACK, pointer/sequential accesses,

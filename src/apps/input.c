@@ -59,6 +59,8 @@ static void input_print_message_type(unsigned char type) {
         app_puts("mouse move");
     } else if (type == INPUT_ADAPTER_MSG_MOUSE_BTN) {
         app_puts("mouse btn");
+    } else if (type == INPUT_ADAPTER_MSG_MOUSE_WHEEL) {
+        app_puts("mouse wheel");
     } else if (type == INPUT_ADAPTER_MSG_STATUS) {
         app_puts("status");
     } else {
@@ -181,6 +183,9 @@ static void input_print_message(input_adapter_message_t* message) {
         input_print_signed8(message->value_hi);
     } else if (message->type == INPUT_ADAPTER_MSG_MOUSE_BTN) {
         input_print_mouse_buttons(message->value_lo);
+    } else if (message->type == INPUT_ADAPTER_MSG_MOUSE_WHEEL) {
+        app_puts(" dz ");
+        input_print_signed8(message->value_lo);
     }
     app_putc('\n');
 }
@@ -217,7 +222,8 @@ static unsigned char input_matches_filter(input_adapter_message_t* message,
     }
     if (filter == INPUT_FILTER_MOUSE) {
         return (unsigned char)(message->type == INPUT_ADAPTER_MSG_MOUSE_MOVE ||
-                               message->type == INPUT_ADAPTER_MSG_MOUSE_BTN);
+                               message->type == INPUT_ADAPTER_MSG_MOUSE_BTN ||
+                               message->type == INPUT_ADAPTER_MSG_MOUSE_WHEEL);
     }
     return 1;
 }

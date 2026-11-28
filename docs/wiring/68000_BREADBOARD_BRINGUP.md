@@ -97,7 +97,7 @@ adds the buffered MCP7940N I2C path:
 ```
 
 Connect the ATtiny itself exactly as documented in
-`complete/ATTINY_INPUT_ADAPTER_PLAN.md`. It is not part of the CPU bus and
+`../completed/ATTINY_INPUT_ADAPTER_PLAN.md`. It is not part of the CPU bus and
 should meet the CPU only through these PPI signals.
 
 ### Reset distribution
@@ -442,7 +442,7 @@ There is no `make 68000` system target yet.
   https://www.nxp.com/docs/en/reference-manual/MC68000UM.pdf
 - Microchip, *MCP131X/2X Voltage Supervisor*:
   https://ww1.microchip.com/downloads/en/DeviceDoc/MCP131X-2X-Voltage-Supervisor-DS20001985E.pdf
-- Local peripheral details: `complete/6502_MINIMAL_BRINGUP.md`, `complete/ATTINY_INPUT_ADAPTER_PLAN.md`, `complete/RTC_PLAN.md`, and `complete/CURRENT_GAL_DECODE.md`.
+- Local peripheral details: `../completed/6502_MINIMAL_BRINGUP.md`, `../completed/ATTINY_INPUT_ADAPTER_PLAN.md`, `../completed/RTC_PLAN.md`, and `complete/CURRENT_GAL_DECODE.md`.
 
 ## Parts List and Quantities
 

@@ -1,5 +1,8 @@
 # JRE8BOS Roadmap
 
+See [WORK_STATUS.md](WORK_STATUS.md) for reconciled completion boundaries.
+Older measurements and prototype checklists below retain historical context.
+
 This is a working todo list for larger system direction. The current shape is:
 
 - ROM boots from SD, exposes minimal diagnostics, and provides boot-services vectors.
@@ -8,11 +11,11 @@ This is a working todo list for larger system direction. The current shape is:
 
 ## Status And Documentation Policy
 
-Reviewed 2026-11-14. Completed milestones are indexed in
+Reviewed 2026-11-28. Completed milestones are indexed in
 [COMPLETED.md](COMPLETED.md). Keep current architecture, ABI, SDK, and hardware
-references at stable paths even when their implementation is complete. Use
-`docs/wiring/complete/` for existing wiring history; add a general archive only
-when a document is superseded and no longer serves as the current reference.
+references at stable paths even when their implementation is complete. Fully
+completed plans now live in [docs/completed/](completed/README.md), per the user's
+direction. Existing wiring history remains under `docs/wiring/complete/`.
 Completed planning documents do not mean the planned software is implemented.
 
 ## Completed Baseline And Validation Checkpoint
@@ -78,7 +81,7 @@ Status as of the current filesystem/memory checkpoint:
   polling could see valid scan codes but missed too many frames to become a
   reliable resident console input path. Future keyboard work should use the
   uniform hardware/interface direction in
-  `docs/wiring/complete/KEYBOARD_INTERFACE_PLAN.md`.
+  `docs/completed/KEYBOARD_INTERFACE_PLAN.md`.
 - The ATtiny861A input adapter lives under `src/firmware/Input/`. It
   supports one PS/2 keyboard, one PS/2 mouse, four SNES controller ports, and a
   CPU-paced latch/clock/data/ready host interface. Z80 hardware validation has
@@ -104,6 +107,23 @@ Current flat-memory refactor direction:
   use a different decode behind the same service surface.
 
 ## Next Work, In Order
+
+2026-11-28 Ctrl-C follow-up complete: user reports the focused physical examples
+working on both CPUs, including TYPE/HEXDUMP and VERA cancellation/recovery.
+Continue the shared app-service work from its existing implementation in
+[APP_MEDIA.md](APP_MEDIA.md); exact cancellation latency and adverse-I/O stress
+remain separate optional follow-ups.
+
+2026-11-28 hardware update: mouse movement/buttons/wheel recovery is complete.
+The user confirms operation on both Z80 and 6502 after flashing the main ATtiny
+HEX. Corrected command TX/RX handoff, ID 03 negotiation, FA reply and positive/
+negative scroll events have acceptance evidence. Wheel support is the default;
+ATTINY_MOUSE_WHEEL=0 retains a standard-only alternative.
+
+Z80 RTC detection is restored: the user reports it working after inspecting
+wiring, with a suspected swap between PB1 SDA drive and PC2 SDA sense. PB1
+drives the 74LS07 input; PC2 senses the SDA bus. No RTC software change was
+needed. Only Z80 currently has an RTC connected. See [status](WORK_STATUS.md#current-physical-investigations).
 
 2026-11-25 priority update: pause further emulator feature work at the
 [documented checkpoint](../emulator/docs/PAUSED.md) and begin the portable
@@ -133,8 +153,9 @@ String INPUT now accepts whole lines with editing, 255-byte validation and
 failure-preserving storage. LEFT$/RIGHT$/MID$ now run in a separate BASICSTR
 module with a documented contract and unchanged resident ABI. LEN/ASC/VAL and
 CHR$/STR$ now complete the eight listed scalar string functions, including
-numeric use across conditions, loops and array indices. Next is string
-comparisons/arrays and remaining language features,
+numeric use across conditions, loops and array indices. String comparisons,
+one-dimensional string arrays and MID$ assignment are complete. Next are
+remaining language features and further measured speed work,
 followed by the documented device bindings and stack/timing measurements.
 
 1. [x] Hardware-check COPY/MOVE file-boundary Ctrl-C on both CPUs. The user
@@ -154,18 +175,24 @@ followed by the documented device bindings and stack/timing measurements.
 3. [ ] Establish the shared app-linked input/VERA interface used by C games and
    BASIC bindings, extending the existing headers rather than duplicating them.
    Include graphics/audio cleanup, timing, and capability contracts.
+   The initial shared implementation now exists and GAME consumes it; see
+   [APP_MEDIA.md](APP_MEDIA.md). BASIC/editor/complete-game adoption remains.
 4. [ ] Audit the completed OS, app ABI, serialized structures, drivers, and build
    assumptions for portability before starting another CPU port. Keep the
    recovered memory reserve.
 5. [ ] Deliver complete games and a portable general-purpose BASIC in measured
-   stages; see [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md). These
-   runtime deliverables remain unimplemented; their design/backlog is written.
+   stages; see [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
+   BASIC has a working integer/string baseline; the complete game and remaining
+   BASIC language/device profile are open.
 6. [ ] Build `EDIT.COM`, a compact DOS-EDIT-inspired full-screen text editor. Start
    with one 8.3 text file, VERA text rendering, keyboard cursor/edit commands,
    session-only dirty-state handling, complete-file save, and a 64 KiB banked
    document limit. Keep it a transient app and use app-local FAT write code so
    it does not grow `SYSTEM.BIN`. Larger documents, multiple buffers, search,
    and DOS-compatible UI details are follow-on work.
+   Possible precursor: `VI.COM`, a small vi-like normal/insert modal editor
+   with h/j/k/l, Escape, basic insert/delete, :w/:q/:q!/:wq and dirty-file
+   protection. Reuse a bounded document/file backend between both editors.
 7. [ ] Add an app-linked command-option helper. New or substantially revised apps
    should accept `-h`, `--help`, and `/?`, while retaining existing positional
    syntax for compatibility. Named options should be introduced only where they
@@ -174,6 +201,13 @@ followed by the documented device bindings and stack/timing measurements.
    rewrite of stable utility commands.
 8. [ ] Hardware cleanup for ongoing tinkering: new boards and a backplane should
    reduce wiring risk before software starts depending on more signals.
+9. [ ] Investigate in-situ ATtiny/GAL/CPLD programming from an application on
+   each current system, so chips can remain on their boards. Inventory exact
+   parts, programming interfaces/voltages, shared-pin isolation/reset wiring,
+   supported images and verify/recovery paths. Establish whether programming an
+   active decoder/MMU stops the CPU and needs an independent helper. Record
+   per-device feasibility and both-CPU app budgets before implementation; see
+   [investigation scope](WORK_STATUS.md#in-system-device-programming-investigation).
 
 The CPU-port order remains MC68B09P, then 8088, then 68000/8086 after the first
 16-bit port exposes remaining ABI/toolchain issues. RTC-backed FAT timestamps,
@@ -263,7 +297,7 @@ non-FAT apps remain byte-identical. Full details and next steps are in
 
 ## BASIC, Complete Games, And Whole-System Emulation
 
-These are planned projects, not implemented features. Detailed tasks, proposed
+These projects have working baseline slices and remaining deliverables. Detailed tasks, proposed
 source locations, acceptance criteria, and unanswered questions are in
 [BASIC, game, and emulator delivery plan](SOFTWARE_DELIVERY_PLAN.md).
 
@@ -283,15 +317,14 @@ source locations, acceptance criteria, and unanswered questions are in
   8088, 8086, and 68000 as their board profiles are defined. Keep bus-cycle
   accuracy as an explicit, measured acceptance requirement for every CPU and
   peripheral. See [emulator plan](EMULATOR_PLAN.md).
-- [ ] Prioritize emulator slices while hardware is unavailable: 65C02 ROM/UART,
-  real SD-to-shell boot, Z80 parity, then three desktop windows with focused
-  PS/2 input, speaker audio, and four mapped SNES ports. Track new system
-  functionality in the emulator alongside each change; see the plan's ongoing
-  feature-parity rule and hardware-independent development sequence.
+- [x] Implement initial emulator slices: 65C02 ROM/UART, SD-to-shell boot,
+  Z80 parity and three desktop windows with focused packet input, speaker-audio
+  model and four mapped SNES ports. Feature work is paused; physical input/audio
+  acceptance, firmware execution and timing remain in the resume backlog.
 - [x] Establish the top-level [emulator skeleton](../emulator/README.md):
   independent C11 host build, profile-reporting CLI, transaction-level board
   decode and MMU/banking foundation, regression fixtures, and accuracy matrix.
-  CPU execution, device timing, VERA/SPI/SD boot and desktop remain open;
+  CPU execution, initial device timing, VERA/SPI/SD boot and desktop now exist;
   follow the [ordered steps](../emulator/docs/IMPLEMENTATION.md).
 - [x] Add initial cycle-stepped W65C02S execution, rational clocks, deterministic
   event ordering, exact-size ROM loading and CSV bus traces. Targeted CPU/runtime
@@ -531,7 +564,8 @@ programs. Banked RAM can eventually hold:
 The first data-banking layer is complete on Z80 and manufactured-PCB 6502: allocation, safe ownership,
 direct file loading, object reads, and hardware diagnostics are resident OS
 services. It is deliberately for data, not code execution. Both backends are
-hardware-validated; mutable object writes and executable overlays remain open.
+hardware-validated. Mutable object writes and app-local BASIC overlays now
+exist; general executable loading remains follow-on work.
 
 `UTILS/VERA.COM` now validates the first resource-facing use of that layer:
 `BANK LOAD <file>` streams disk data into an allocated catalog object, then

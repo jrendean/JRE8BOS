@@ -24,7 +24,7 @@ Software path assumptions:
 - Z80: 8255 Port A and Port C control bits used by LCD flow should remain unchanged.
 - Z80: direct PS/2 polling has been retired. Future keyboard work should use the
   uniform interface direction in
-  [KEYBOARD_INTERFACE_PLAN.md](KEYBOARD_INTERFACE_PLAN.md).
+  [KEYBOARD_INTERFACE_PLAN.md](../../completed/KEYBOARD_INTERFACE_PLAN.md).
 
 ## Approved Pin Map
 

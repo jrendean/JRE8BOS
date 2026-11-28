@@ -64,7 +64,17 @@ isolate the host interface while programming if the adapter is wired in-system.
 
 The firmware samples keyboard PS/2 clock on PB4/PCINT12 and mouse PS/2 clock on
 PA6/PCINT6. It initializes both devices, decodes set-2 keyboard scan codes, and
-decodes standard 3-byte PS/2 mouse packets. It clears `CLKPR` at startup so a
+uses corrected transmission and wheel negotiation by default after physical
+acceptance on 2026-11-28. `make attiny_input_adapter` produces the main
+`output/attiny/input_adapter_attiny861a.hex`, replacing temporary diagnostic
+HEX variants. It negotiates wheel mode with sample rates 200/100/80 then Get ID.
+Use `ATTINY_MOUSE_WHEEL=0` for a standard-only build.
+ID 0 retains three-byte standard packets; IDs 3/4 use four bytes. Commands
+validate ACK, with bounded waits and at most three attempts on RESEND. Missing
+ACK/ID or an unknown ID disables optional wheel decoding rather than guessing
+packet boundaries. Default standard decoding now accepts complete three-byte
+packets even after unconfirmed startup ACK. Keyboard/SNES/host service still
+runs. It clears `CLKPR` so a
 factory CKDIV8 part runs at the full internal oscillator rate. SNES controller
 state changes are reported for all four PA2..PA5 data inputs. Host latch and
 clock history is sampled from the physical pins during startup, and incomplete
@@ -79,8 +89,125 @@ characters, Shift, Ctrl, and Caps Lock.
 The default make target now builds for ATtiny861A and fails if the flash image
 exceeds `ATTINY_FLASH_MAX`.
 
+Wheel events use type `0x32`, device 5, signed delta in the low byte, high byte
+zero. Sign follows the PS/2 packet (normally positive toward the user/down).
+ID 3 uses a signed byte; basic ID 4 uses a signed nibble and extra buttons in
+button bits 3/4. Explorer horizontal/6-bit extensions are outside this profile.
+The four-byte host format is unchanged. Relative events may be lost on queue
+overflow; a failed button enqueue is retried on the next packet. Hotplug remains
+follow-on work. Physical timing/compatibility is not established by host tests.
+
+Printable keys/arrows now emit raw down/up as well as character/navigation
+events for held-key controls. Event or PS/2 RX overflow queues status `0x7F`,
+device 0, low `0x01`, high 0 once space is available. Apps reset retained
+controls; lost characters/motion cannot be recovered.
+
+Protocol reference: [Linux PS/2 mouse driver](https://github.com/torvalds/linux/blob/master/drivers/input/mouse/psmouse-base.c)
+for negotiation and ID-specific wheel formats. No Linux source is linked.
+
+`make test_input` checks negotiation, standard fallback, signed wheel decoding,
+status-like payload bytes, overflow and queue-full behavior. `make test_control`
+checks resident event acceptance. `UTILS/INPUT mouse` prints `mouse wheel ... dz
++/-xx`. Emulator wheel injection remains paused with other device feature work.
+
+Physical acceptance: flash the default firmware, then fully power off/on the
+mouse and adapter (CPU reset alone does not reset the mouse's packet mode).
+Verify movement/buttons through `UTILS/INPUT watch` or `UTILS/INPUT mouse` on
+both CPUs. Wheel events require a wheel-capable negotiated ID; verify direction
+only after ordinary input works. Check keyboard/SNES and shell typing on
+both CPUs. No flashing is
+performed by the build or test targets.
+
+## Mouse failure diagnostics
+
+The initial standard-profile candidate did not restore physical input. After
+independent standard receive decoding was added, the user reports ordinary
+movement/buttons working. The subsequent corrected wheel profile was accepted
+on both Z80 and 6502 after flashing the main HEX. Standard-only builds omit
+wheel negotiation by design; the default main build includes it.
+The main `output/attiny/input_adapter_attiny861a.hex` now contains the accepted
+wheel profile and these PS/2-keyboard diagnostic bindings. Standard-only builds
+still support independent standard receive decoding:
+
+1. Cold power cycle adapter/mouse, then run `UTILS/INPUT WATCH 200`.
+2. Press F12 on the attached PS/2 keyboard (not a serial-terminal function key).
+3. Move/click the mouse, stop moving, then press F12 again.
+4. If no movement events appear, press F11 once to retry startup, then repeat
+   movement/clicks and F12. F11 waits for the event queue and active host read
+   to drain before its bounded command transaction. It does not reset the AVR.
+5. Preserve the `INPUT status dev $05` lines from each report. Ctrl-C exits.
+
+The existing INPUT binary prints `val $VVTT`: low byte TT is the diagnostic tag,
+high byte VV is its value. No new resident or INPUT binary is needed for these
+status messages. F12 requests a fresh report; startup-only messages may already
+have been discarded by normal console input before WATCH launches.
+
+| Tag | Value |
+| --- | --- |
+| D0 | Flags: bit 0 = F4 ACK confirmed; bit 1 = wheel build; bits 2/3 = live mouse clock/data high; bit 4 = mouse pin-change mask/group enabled |
+| D1 | Last startup command (normally F4) |
+| D2 | Last received command response, zero if none |
+| D3 | Last TX failure stage: 0 success, 1 idle, 2 initial clock, 3 data, 4 parity, 5 stop, 6 ACK clock, 7 ACK data, 8 missing response byte, 9 unexpected reply, 10 RESEND exhausted |
+| D4/D5 | Low/high bytes of assembled mouse RX count (includes command responses) |
+| D6/D7 | Low/high bytes of receive-path clock-falling count; excludes host TX with interrupts masked |
+| D8 | Last assembled mouse RX byte |
+| D9 | Negotiated mouse ID: 0 standard, 3 wheel, 4 basic Explorer |
+
+Counts wrap at 65536. They distinguish no receive edges, edges without assembled
+bytes, and bytes without decoded events; they are not oscilloscope captures.
+Existing tests now feed complete PS/2 bit frames through production sampling,
+RX queue and decoding with the startup-ACK flag clear, check F12's report and
+verify F11 defers during an active read/nonempty queue. Physical ACK/clock timing
+still needs board evidence beyond the functional acceptance recorded below.
+
+## TX timing correction after the physical F12 report
+
+The user's standard-profile report was D0=1C, D1=F4, D2=00, D3=08,
+D4=35, D5=01, D6=5B, D7=0D, D8=00. It shows no confirmed F4 response byte;
+the receiver assembled 309 bytes and observed 3419 receive falling edges since
+startup. Those counters may include later movement and do not prove a command
+reply was received. D0's line flags are a live snapshot, not a continuity test.
+
+The transmitter had advanced through an extra clock before putting bit zero
+on the bus, and updated data after rising edges. It now sets each command bit
+and odd parity during clock-low, releases stop during clock-low, and samples
+the electrical ACK at its low phase. Reception is re-enabled there so ACK-rise
+updates edge history and an immediate FA start is not cleared or consumed.
+It also restores the caller's interrupt mask instead of enabling extra sources.
+
+Protocol evidence: [Cypress PS/2 timing, page 3](https://www.infineon.com/assets/row/public/documents/30/396/infineon-ps2d-001-13681-software-module-datasheets-en.pdf)
+and [Microchip TB055, page 2](https://ww1.microchip.com/downloads/en/appnotes/91055c.pdf).
+No external firmware source is copied into this project.
+
+`make test_input` now tests both firmware profiles and drives the actual TX
+routine against a device-side pin sequence for both ports, checking sampled
+command bits, parity, stop, ACK/NACK, timeouts and immediate FA reception. A
+saved pre-fix transmitter fails the same rising-edge data assertion. These
+checks establish a code correction, not physical timing acceptance.
+
+Current image: `output/attiny/input_adapter_attiny861a.hex`, the accepted wheel
+txfix profile promoted to the main build. Superseded diagnostic HEX copies are
+removed after confirming the main file is byte-identical to the accepted image.
+Use `ATTINY_MOUSE_WHEEL=0` to build a standard-only alternative if needed.
+
+To verify a board: flash the main image, cold power cycle, run
+`UTILS/INPUT WATCH 200`, then tap PS/2 F12. Successful negotiation should show
+D0 confirmation bit set, D2=FA, D3=00 and D9=03 or 04. D9=00 means the device
+remained standard, so no wheel event is expected. Move/click/scroll and preserve
+the report if initialization or wheel events still fail. F11 retries and emits
+a new report if needed.
+
+Physical acceptance reported 2026-11-28: the wheel txfix image produces D0=1F,
+D1=F4, D2=FA, D3=00, D9=03, wheel +01/-01, movement and right/left/middle
+press/release events. Initial RX count 000A and edge count 006E, then 00B2/07A6,
+are consistent with complete eleven-bit receive frames. The user subsequently
+flashed the main HEX and explicitly confirmed mouse operation on both Z80 and
+6502. Mouse movement, buttons and wheel work is complete for both current boards.
+This accepts functional negotiation/scrolling, not exhaustive electrical timing,
+all mice or hotplug recovery. Standard builds remain available without scrolling.
+
 See:
 
 - `docs/AVR_TOOLCHAIN_WINDOWS.md`
-- `docs/wiring/complete/ATTINY_INPUT_ADAPTER_PLAN.md`
-- `docs/wiring/complete/KEYBOARD_INTERFACE_PLAN.md`
+- `docs/completed/ATTINY_INPUT_ADAPTER_PLAN.md`
+- `docs/completed/KEYBOARD_INTERFACE_PLAN.md`

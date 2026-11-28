@@ -4,6 +4,14 @@ This is the tooling guide for building JRE8BOS software, firmware,
 programmable logic, and ROM images on Windows, Linux, and macOS. You only need
 the tools for the component you intend to build.
 
+From the repository root, `make test_input` checks adapter wheel/key protocols,
+`make test_media` checks shared app input/timing/graphics/audio services, and
+`make test_control` checks cancellation/cleanup on both compilers. `make test`
+includes these with the existing BASIC, FAT, PSG and SD-tool checks. Build the
+separate adapter firmware with `make attiny_input_adapter`; flashing and physical
+acceptance remain manual. See [work status](docs/WORK_STATUS.md) and
+[shared app services](docs/APP_MEDIA.md).
+
 ## Recommended tool location
 
 Keep portable compiler ZIPs and command-line utilities under one root:

@@ -4,6 +4,9 @@
 #include "app_input.h"
 #include "app_vera_gfx.h"
 #include "app_platform_vera.h"
+#include "app_graphics_session.h"
+#include "app_capabilities.h"
+#include "app_frame.h"
 
 #define GAME_BITMAP_ADDR 0x10000UL
 #define GAME_SPRITE_ADDR 0x1C100UL
@@ -14,7 +17,8 @@
 #define GAME_WIDTH 320u
 #define GAME_HEIGHT 240u
 
-static app_vera_display_state_t game_saved_display;
+static app_graphics_session_t game_session;
+static app_input_state_t game_input;
 static unsigned char game_bad_register, game_bad_expected, game_bad_actual;
 
 static unsigned long game_read_address(void) {
@@ -83,6 +87,9 @@ static unsigned char game_load(const char* filename, unsigned long address,
     unsigned char actual;
     unsigned char expected;
     unsigned long observed;
+
+    if (address < APP_VERA_PALETTE_ADDR &&
+        !app_graphics_asset_range(address, expected_size)) return 0;
 
     app_puts("Loading ");
     app_puts(filename);
@@ -169,7 +176,6 @@ void transient_main(void) {
     char buffer[APP_INPUT_BUFFER];
     char* argv[APP_MAX_ARGS];
     int argc;
-    unsigned int snes_state = 0;
     unsigned int x = 152;
     unsigned int y = 112;
     unsigned char running = 1;
@@ -194,7 +200,12 @@ void transient_main(void) {
     }
     if (argc == 3) verify = 1;
 
-    app_vera_save_display(&game_saved_display);
+    if (!(app_capabilities_default()->declared & APP_CAP_VERA)) {
+        app_puts("GAME: VERA unavailable in board profile\n");
+        return;
+    }
+    app_input_reset(&game_input);
+    if (!app_graphics_capture(&game_session, 0)) return;
     app_puts("Move: WASD / SNES D-pad. Exit: Q / Start / Ctrl-C\n");
     if (!game_load(bitmap_path, GAME_BITMAP_ADDR, 38400u, verify) ||
         !game_load("/GAMES/GAME.SPR", GAME_SPRITE_ADDR, 128u, verify) ||
@@ -211,16 +222,17 @@ void transient_main(void) {
     }
 
     while (running) {
+        app_input_begin_frame(&game_input);
         /* A busy keyboard/controller queue must not starve sprite updates. */
         event_budget = 8;
         while (event_budget != 0 && app_input_poll(&event)) {
             event_budget--;
+            app_input_apply(&game_input, &event);
             if (app_control_event_is_abort(&event)) {
                 running = 0;
                 break;
-            } else if (app_input_snes_state(&event, INPUT_ADAPTER_DEV_SNES1,
-                                     &snes_state)) {
-                if (snes_state & APP_SNES_START) {
+            } else if (event.type == INPUT_ADAPTER_MSG_SNES_STATE && event.device == 1) {
+                if (game_input.snes[0] & APP_SNES_START) {
                     running = 0;
                 }
             } else if (event.type == INPUT_ADAPTER_MSG_KEY_CHAR) {
@@ -253,16 +265,16 @@ void transient_main(void) {
             }
         }
 
-        if (snes_state & APP_SNES_UP) {
+        if ((game_input.snes[0] & APP_SNES_UP) || app_input_key_down(&game_input,0x75,1)) {
             if (y != 0) y--;
         }
-        if (snes_state & APP_SNES_DOWN) {
+        if ((game_input.snes[0] & APP_SNES_DOWN) || app_input_key_down(&game_input,0x72,1)) {
             if (y < GAME_HEIGHT - GAME_SPRITE_SIZE) y++;
         }
-        if (snes_state & APP_SNES_LEFT) {
+        if ((game_input.snes[0] & APP_SNES_LEFT) || app_input_key_down(&game_input,0x6B,1)) {
             if (x != 0) x--;
         }
-        if (snes_state & APP_SNES_RIGHT) {
+        if ((game_input.snes[0] & APP_SNES_RIGHT) || app_input_key_down(&game_input,0x74,1)) {
             if (x < GAME_WIDTH - GAME_SPRITE_SIZE) x++;
         }
         game_sprite(x, y, 1);
@@ -270,14 +282,13 @@ void transient_main(void) {
             verify_failed = 1;
             break;
         }
-        game_delay();
+        /* Polling never enables CPU IRQs. The diagnostic demo retains its
+         * bounded old delay if this board has no advancing frame status. */
+        if (running && app_frame_wait(4096u, 0) != APP_FRAME_OK) game_delay();
     }
 
 done:
-    game_sprite(0, 0, 0);
-    app_vera_restore_display(&game_saved_display);
-    app_vera_set_text_mode();
-    app_vera_clear();
+    app_graphics_restore(&game_session);
     app_puts("GAME: returned to text console\n");
     if (verify_failed) {
         app_puts("Verify: reg/sprite-byte $"); app_put_hex8(game_bad_register);

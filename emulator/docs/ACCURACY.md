@@ -20,6 +20,11 @@ identity is not firmware identity. Use `UTILS\VERA PSG STATUS` on the real
 system to capture supported version bytes; see the
 [purchase/hardware notes](../../docs/wiring/complete/VERA_WIRING_PLAN.md).
 
+Hardware report 2026-11-28: `56 30 9C 01` (numeric version tuple 48/156/1).
+The exact build is unconfirmed; repeatability and both-CPU comparison remain
+open. This is evidence beyond the old source baseline, not permission to
+resume emulator feature work or relabel its rev4 model as matching hardware.
+
 Validation at this checkpoint: `emulator/build.ps1 -Test` passed natively on
 Windows using Visual Studio 2026 Professional, MSVC 19.51.36260.0 (x64), and
 Windows SDK 10.0.26100.0, with C11 and configured warnings treated as errors.

@@ -1,5 +1,6 @@
 #include "app_common.h"
 #include "app_status.h"
+#include "app_control.h"
 
 #define TYPE_BUFFER_SIZE 64
 
@@ -51,6 +52,11 @@ static unsigned char type_object(unsigned char object_id) {
         unsigned int request = TYPE_BUFFER_SIZE;
         unsigned int bytes_read;
         unsigned int i;
+
+        if (app_control_poll_abort()) {
+            app_puts("\nTYPE: aborted\n");
+            return 0;
+        }
 
         if (request > (unsigned int)(object.size - offset)) {
             request = (unsigned int)(object.size - offset);
@@ -121,6 +127,12 @@ void transient_main(void) {
     }
 
     do {
+        if (app_control_poll_abort()) {
+            app_file_close(handle);
+            app_puts("\nTYPE: aborted\n");
+            app_exit(1);
+            return;
+        }
         status = app_file_read(handle, type_buffer, sizeof(type_buffer), &bytes_read);
         if (status != FAT_OK) {
             app_file_close(handle);

@@ -2,8 +2,8 @@
 
 Date: 2026-08-01
 Project: JRE8BOS
-Status: ATtiny861A firmware and host integration implemented and hardware-tested
-on both Z80 and 6502
+Status: complete. ATtiny861A firmware and host integration, including mouse
+wheel support, are hardware-accepted on both Z80 and 6502 (2026-11-28).
 
 ## Goal
 
@@ -34,7 +34,11 @@ Current growth:
 - SNES controller 3 and controller 4 use the formerly spare PA4/PA5 pins.
 - Separate PS/2 mouse enable, movement packets, and button packets are in
   firmware on PA6/PA7.
-- Wheel-mouse extension packets remain future work.
+- Wheel negotiation/packets are implemented/tested and physically accepted on
+  both Z80 and 6502 on 2026-11-28: ID 03, FA reply, no startup error,
+  scrolling in both directions, movement and left/right/middle button release.
+  User confirms both boards after flashing the main HEX; see firmware README
+  and WORK_STATUS. Wheel support is now included in the default main build.
 
 ## Host Interface
 
@@ -80,6 +84,8 @@ Initial message types:
 - `0x20`: SNES controller state changed, value = active-pressed button mask
 - `0x30`: PS/2 mouse moved, value low = signed X delta, value high = signed Y delta
 - `0x31`: PS/2 mouse buttons changed, value low bits 0/1/2 = left/right/middle
+- `0x32`: mouse wheel, signed delta in value low, value high zero. Sign follows
+  PS/2 (normally positive down/toward user); see firmware README for IDs.
 - `0x7F`: adapter status/debug
 
 Initial device ids:

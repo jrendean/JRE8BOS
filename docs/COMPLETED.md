@@ -1,10 +1,18 @@
 # Completed Milestones
 
-Reviewed 2026-11-15 against project records, source, and user hardware reports.
+Reviewed 2026-11-28 against project records, source, and user hardware reports.
 This is an index of accepted milestones. The active backlog and remaining
 validation work stay in [ROADMAP.md](ROADMAP.md).
 
 ## Implemented Baseline
+
+- [x] 2026-11-28 mouse/wheel regression resolved and accepted on both Z80 and
+  6502 after flashing the main `input_adapter_attiny861a.hex`. Corrected PS/2
+  low-phase command transmission and ACK-to-response handoff; hardware evidence
+  includes ID 03, FA reply, no startup error, both scroll directions, movement
+  and left/right/middle press/release. Wheel negotiation is now the default.
+  Signal tests reject the old transmitter and cover both device ports; see
+  [firmware notes](../src/firmware/Input/README.md).
 
 - [x] Common SD-loaded stage zero, ROM reclaim, sector-list handoff, and resident
   boot on 65C02 and Z80, validated on hardware.
@@ -18,6 +26,10 @@ validation work stay in [ROADMAP.md](ROADMAP.md).
   overlays and a general mutable-object write API remain separate work.
 - [x] MCP7940N RTC, buffered I2C, `DATE.COM`, and `UTILS/I2C` diagnostics,
   validated on hardware.
+  The 2026-11-28 Z80 detection report is now resolved per user testing; a swap
+  between PB1 SDA-drive and PC2 SDA-sense wires is suspected. RTC currently
+  connects only to Z80. No RTC software change was needed; fresh retention/
+  timestamp checks are not implied by the detection recovery.
 - [x] Centralized RTC-backed FAT timestamps with deterministic 1980 fallback.
 - [x] FAT 8.3 path traversal and app-local mutation commands, including directory
   creation/removal, copy/move/delete, attributes, and volume label management.
@@ -38,6 +50,11 @@ validation work stay in [ROADMAP.md](ROADMAP.md).
   COPY/MOVE file-boundary cancellation is now implemented with both compiler
   suites passing and user hardware confirmation on both CPUs. Exhaustive stress/latency cases
   remain follow-up coverage. No asynchronous termination or FAT rollback.
+- [x] Ctrl-C output/graphics follow-up accepted on both physical CPUs,
+  2026-11-28: serial and PS2 INPUT ABORT, TYPE, HEXDUMP, bitmap bars/checker,
+  tile scroll and sprite bounce, with shell/display recovery and a fresh
+  SD-reading launch. Automated production-entry tests pass on both compilers.
+  Exact latency and adverse-I/O stress remain optional follow-ups.
 - [x] GAME bitmap/sprite/input demo and optional `/verify`, accepted on both CPUs.
   Includes console recovery, 6502 VERA store hardening, explicit-address reads,
   and the Z80 field-bit comparison workaround. The underlying Z80 read-increment
@@ -59,8 +76,10 @@ hardware notes) at stable paths. Mark finished milestones here and update the
 relevant plan's status when its acceptance criteria pass. A document with open
 follow-up tasks remains useful even after its first milestone is done.
 
-A general `docs/Completed/` folder is unnecessary now. Use an archive only for
-superseded historical documents, with a status/replacement link and updated
-inbound links when moved. The existing [completed wiring index](wiring/complete/README.md)
-continues to organize hardware history; its presence does not mean every VERA
-feature, including analog audio, has been validated.
+Per the user's 2026-11-28 direction, wholly completed plans may move into
+[`docs/completed/`](completed/README.md). Update inbound and relative links when
+moving them. Plans with open acceptance or implementation tasks stay active;
+completion of planning alone does not mean the planned software is complete.
+Current API/architecture references retain stable paths. The existing
+[wiring history index](wiring/complete/README.md) also includes historical and
+operational notes; its name does not establish that VERA follow-ups are done.

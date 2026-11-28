@@ -4,7 +4,8 @@
 see its [checkpoint and resume backlog](../emulator/docs/PAUSED.md).
 
 Date: 2026-11-14. Status: proposal and actionable backlog; no runtime features
-are implemented by these documents. Unchecked tasks remain open. Paths marked
+are implemented by these documents themselves. Older unchecked prototype tasks
+can be superseded by current code; see [WORK_STATUS.md](WORK_STATUS.md). Paths marked
 proposed describe future files, not files already present.
 
 Emulator checkpoint, 2026-11-23: the top-level [host skeleton](../emulator/README.md)
@@ -74,8 +75,8 @@ the BASIC examples directory and complete-game assets to both staging paths.
 
 0. [ ] Implement [cooperative Ctrl-C](CTRL_C_PLAN.md) and validate both serial
    and adapter delivery first. Diagnose VERA PSG/amplifier output before relying
-   on sound for any acceptance workload. The first Ctrl-C slice is implemented
-   and host-validated; hardware acceptance and COPY/MOVE rollout remain open.
+   on sound for any acceptance workload. The first Ctrl-C slice and COPY/MOVE
+   file-boundary rollout are hardware-accepted; stress/latency follow-ups remain.
    Review measured memory headroom before expanding resident services. These
    are the immediate priorities.
 1. [ ] Inventory existing app contracts and board variants. Record measured

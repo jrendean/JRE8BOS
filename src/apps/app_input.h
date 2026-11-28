@@ -16,6 +16,32 @@
 #define APP_SNES_L       0x0400u
 #define APP_SNES_R       0x0800u
 
+#define APP_ACTION_LEFT    0x01
+#define APP_ACTION_RIGHT   0x02
+#define APP_ACTION_UP      0x04
+#define APP_ACTION_DOWN    0x08
+#define APP_ACTION_CONFIRM 0x10
+#define APP_ACTION_PAUSE   0x20
+#define APP_ACTION_QUIT    0x40
+
+typedef struct {
+    unsigned char keys[64]; /* Set-2: 256 normal + 256 E0 bits. */
+    unsigned int snes[4], pressed[4], released[4];
+    int mouse_x, mouse_y, wheel; /* Accumulated relative deltas, saturated. */
+    unsigned char buttons, buttons_pressed, buttons_released, known_ports;
+    unsigned char character, navigation, commands;
+} app_input_state_t;
+
+void app_input_reset(app_input_state_t* state);
+/* Call once per simulation step, before applying that step's events. */
+void app_input_begin_frame(app_input_state_t* state);
+void app_input_apply(app_input_state_t* state, const os_input_event_t* event);
+unsigned char app_input_key_down(const app_input_state_t* state,
+    unsigned char scan, unsigned char extended);
+/* Default actions: WASD/arrows, space/enter, P, Q/Escape; SNES edges for menus.
+ * Character/navigation messages supply one-frame serial fallback impulses. */
+unsigned char app_input_actions(const app_input_state_t* state, unsigned char port);
+
 /* Returns nonzero when event is a state update for the requested SNES port. */
 unsigned char app_input_snes_state(const os_input_event_t* event,
                                    unsigned char port,

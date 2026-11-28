@@ -245,6 +245,15 @@ value low, and value high. It exposes translated keyboard characters/navigation,
 raw keyboard events, SNES state changes, and mouse events without exposing the
 host bit-banging implementation.
 
+The additive mouse-wheel message is type `0x32`, device `5`, signed two's-
+complement delta in `value_lo` and zero in `value_hi`. The sign follows PS/2
+(normally positive down/toward user). Rebuild SYSTEM and INPUT with matching
+event definitions: an older resident rejects this new type. The vector layout
+and ABI version remain unchanged; wheel support is not implied by ABI 0x002E.
+Matching firmware also emits raw down/up for printable keys/arrows. Queue/RX
+loss is status `0x7F`, device 0, low `0x01`, high 0; retained-input consumers
+reset their state on loss. Character/navigation semantics remain unchanged.
+
 ABI `0x002D` extends `input_poll` to serial input and console read-ahead, without
 changing vector order or the four-byte event layout. UART characters use
 `KEY_CHAR`, device `0`, character in `value_lo`, and zero in `value_hi`.

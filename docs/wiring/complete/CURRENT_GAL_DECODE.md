@@ -28,7 +28,7 @@ At reset, SRAM is selected at `$0000-$7FFF` and ROM at `$8000-$FDFF` plus
 `$FF00-$FFFF`; the entire `$FE00` page is excluded. Writing D0=1 to `$FE00`
 sets MMU `ROM_DISABLED`, after which SRAM occupies all non-I/O addresses.
 
-See `6502_MINIMAL_BRINGUP.md` for the pin-level wiring plan.
+See `../../completed/6502_MINIMAL_BRINGUP.md` for the pin-level wiring plan.
 
 ## Z80 Decode
 

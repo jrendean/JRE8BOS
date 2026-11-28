@@ -87,5 +87,5 @@ i2c
 On a fresh RTC, bare `date` displays that the date is not set and prompts for
 `mm-dd-yyyy`. Bare `date` displays both date and time; `date /time` displays and
 prompts for a 24-hour time. `I2C.COM` contains the bus scan and RTC SRAM/phase
-diagnostics. See `docs/wiring/complete/RTC_PLAN.md` for the pre-power voltage checks and
+diagnostics. See `docs/completed/RTC_PLAN.md` for the pre-power voltage checks and
 battery-retention test.

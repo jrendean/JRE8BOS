@@ -3,6 +3,12 @@
 Reviewed 2026-11-23 while implementing emulator boot. Installed VERA module and
 FPGA revision still need identification; no guest code is changed by this review.
 
+2026-11-28 hardware observation: the user reports version bytes `56 30 9C 01`
+(numeric major/minor/build 48/156/1). The nonzero minor differs from inspected
+upstream 48.0.1. Repeat reads and exact flashed-image identity remain open; do
+not assume the original rev4-clean source is the installed image or silently
+change guest SPI constants. See the hardware notes for the retained raw report.
+
 ## Module creator's repository
 
 Purchase provenance: the user bought the module from

@@ -1,5 +1,6 @@
 #include "app_common.h"
 #include "app_status.h"
+#include "app_control.h"
 
 #define HEXDUMP_BUFFER_SIZE 128
 
@@ -38,6 +39,12 @@ void transient_main(void) {
 
     while (total < limit) {
         unsigned int want = limit - total;
+        if (app_control_poll_abort()) {
+            app_file_close(handle);
+            app_puts("HEXDUMP: aborted\n");
+            app_exit(1);
+            return;
+        }
         if (want > sizeof(hexdump_buffer)) {
             want = sizeof(hexdump_buffer);
         }

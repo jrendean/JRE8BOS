@@ -104,9 +104,10 @@ on 6502 where the bank window overlaps app code and the C stack.
 
 ## Memory And Numeric Feasibility Gate
 
-- [ ] Compile a minimal direct-mode interpreter on both compilers, including
-  numeric conversion and required runtime libraries. Record code, BSS, worst
-  stack use, remaining app space, and expression execution time.
+- [x] Compile the integer/string direct-mode interpreter on both compilers,
+  including numeric conversion and runtime libraries; code/BSS/region and
+  simulated performance measurements are recorded in APP_OVERLAYS.md and below.
+- [ ] Measure worst-case stack high-water and physical execution time.
 - [ ] Define numeric rules before advertising compatibility: 16-bit signed `%`,
   proposed default single precision, optional `!`/`#` suffixes, division/integer division, MOD,
   overflow, comparisons returning -1/0, coercion, rounding, and PRINT formatting.
@@ -115,7 +116,7 @@ on 6502 where the bank window overlaps app code and the C stack.
   choose precision and supported types from actual memory/performance results.
   Historical GW numeric representation is not required. Distinguish a minimal
   integer-only prototype from the later real arithmetic needed for trajectories.
-- [ ] Reserve bounded workspace for strings, variables, arrays, parser stacks,
+- [x] Reserve bounded workspace for strings, variables, arrays, parser stacks,
   file buffers, and token cache. Test allocation failure and recursion limits.
 - [ ] Measure a full projected feature slice, not just an empty parser. If code
   exceeds transient space, reduce the first profile or separately implement a

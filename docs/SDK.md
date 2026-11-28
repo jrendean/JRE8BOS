@@ -81,11 +81,12 @@ read-ahead, and adapter events with alternating source preference. Serial and
 adapter characters use the same device-0 event format. Polling does not echo
 input. See [CTRL_C_PLAN.md](CTRL_C_PLAN.md) for cooperative cancellation.
 
-Shell/text-mode console output currently mirrors to serial and VERA. VERA-focused
-apps own their graphical UI; serial can serve optional debugging/control without
-mirroring graphics. The planned graphics-session and serial-only diagnostic
-policy must prevent debug text from corrupting VERA, then restore shell behavior
-on exit. That policy is not yet an implemented routing API.
+Shell/text-mode output mirrors to serial and VERA. Shared app-linked
+[media services](APP_MEDIA.md) now provide capabilities, retained input/actions,
+bounded frame waits, protected graphics-session cleanup, PSG controls and an
+optional UART-only diagnostic writer. GAME consumes the first shared slice.
+Graphics apps avoid mirrored output while displaying graphics and restore before
+printing errors. This is an app lifecycle contract, not global OS routing.
 
 The reusable app-linked I2C master is declared in `src/include/i2c.h`. Platform
 adapters provide drive-low, release, sense, and delay callbacks, keeping the bus

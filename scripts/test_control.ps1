@@ -4,6 +4,7 @@ param(
 
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'test_control_followup.ps1') -ToolRoot $ToolRoot
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $testOutput = Join-Path $repoRoot 'output/tests/control'
 New-Item -ItemType Directory -Force -Path $testOutput | Out-Null
@@ -79,9 +80,11 @@ foreach ($cpu in @('6502', 'Z80')) {
 
 $gameObjects = @()
 foreach ($source in @('tests/control/game_test.c', 'src/apps/game.c',
-    'src/apps/app_input.c', 'src/apps/app_control.c', 'src/apps/app_vera_gfx.c')) {
+    'src/apps/app_input.c', 'src/apps/app_input_state.c', 'src/apps/app_capabilities.c',
+    'src/apps/app_graphics_session.c', 'src/apps/app_vera_audio.c', 'src/apps/app_frame.c',
+    'src/apps/app_control.c', 'src/apps/app_vera_gfx.c')) {
     $objectPath = Join-Path $testOutput ('game_' + [IO.Path]::GetFileNameWithoutExtension($source) + '.o')
-    & $compiler -t sim65c02 -Os -I (Join-Path $repoRoot 'src/include') `
+    & $compiler -t sim65c02 -Os -D_6502 -I (Join-Path $repoRoot 'src/include') `
         -I (Join-Path $repoRoot 'src/apps') -c -o $objectPath (Join-Path $repoRoot $source)
     if ($LASTEXITCODE -ne 0) { throw "Game test compilation failed: $source" }
     $gameObjects += $objectPath
@@ -105,7 +108,9 @@ $z80Binary = (Join-Path $testOutput 'game_z80.bin').Replace('\', '/')
     -Isrc/include -Isrc/apps `
     src/platform/z80/app/transient_memory.asm src/platform/z80/sys/system_image_start.asm `
     tests/control/game_test.c src/apps/game.c src/apps/app_vera_gfx.c `
-    src/apps/app_input.c src/apps/app_control.c src/apps/app_platform_vera.c `
+    src/apps/app_input.c src/apps/app_input_state.c src/apps/app_capabilities.c `
+    src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_frame.c `
+    src/apps/app_control.c src/apps/app_platform_vera.c `
     -o $z80Binary -m
 if ($LASTEXITCODE -ne 0) { throw 'Z80 game test compilation failed' }
 $z80Map = Get-Content (Join-Path $testOutput 'game_z80.map') -Raw

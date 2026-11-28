@@ -31,6 +31,13 @@ guest driver's suspected SPI bit mismatch.
 
 ## Check Firmware On The Physical System
 
+Physical observation reported 2026-11-28: `VERA version bytes (hex): 56 30 9C 01`.
+The documented byte mapping decodes this as 48.156.1. Retain the exact bytes:
+the inspected [upstream top.v](https://github.com/X16Community/vera-module/blob/main/fpga/source/top.v)
+defines 48.0.1, so this observation does not identify a stock upstream release
+or a bitstream hash. Repeat on both CPUs and record consistency before using
+it to choose firmware-specific behavior. No firmware update is implied.
+
 Run the existing diagnostic from the JRE8BOS shell on either CPU:
 
 ```text

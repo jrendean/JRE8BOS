@@ -62,7 +62,7 @@ static void add_adapter(unsigned char type, unsigned char value) {
 static unsigned char valid_type(unsigned char type) {
     switch (type) {
     case 0x10: case 0x11: case 0x12: case 0x13:
-    case 0x20: case 0x30: case 0x31: case 0x7F: return 1;
+    case 0x20: case 0x30: case 0x31: case 0x32: case 0x7F: return 1;
     default: return 0;
     }
 }

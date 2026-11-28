@@ -229,6 +229,8 @@ static void vera_write_dc1(unsigned char reg, unsigned char value) {
 
 static void vera_set_layer0_text_mode(void) {
     vera_write_dc0(VERA_REG_DC_VIDEO, VERA_DC_VIDEO_TEXT);
+    platform_vera_write_reg(0x0A, 0x80);
+    platform_vera_write_reg(0x0B, 0x40);
     platform_vera_write_reg(VERA_REG_L0_CONFIG, VERA_L0_CONFIG_TEXT);
     platform_vera_write_reg(VERA_REG_L0_MAPBASE, 0x00);
     platform_vera_write_reg(VERA_REG_L0_TILEBASE, VERA_L0_TILEBASE_TEXT);
@@ -246,6 +248,20 @@ static void vera_set_layer0_scroll(unsigned int x, unsigned int y) {
     platform_vera_write_reg(VERA_REG_L0_HSCROLL_H, (unsigned char)(x >> 8));
     platform_vera_write_reg(VERA_REG_L0_VSCROLL_L, (unsigned char)y);
     platform_vera_write_reg(VERA_REG_L0_VSCROLL_H, (unsigned char)(y >> 8));
+}
+
+/* Animation/procedural graphics own sprite zero and leave shell font/map
+ * storage intact. On cancellation hide it and restore explicit shell geometry
+ * before printing. Raw load/fill diagnostics retain their documented bytes. */
+static unsigned char vera_abort_graphics(void) {
+    if (!app_control_poll_abort()) return 0;
+    vera_set_vram_addr(VERA_SPRITE_ATTR_ADDR + 6UL, VERA_ADDR_INC_0);
+    platform_vera_write_reg(VERA_REG_DATA0, 0);
+    vera_set_layer0_text_mode();
+    app_vera_clear();
+    app_puts("VERA: aborted\n");
+    app_exit(1);
+    return 1;
 }
 
 static void vera_vram_write(unsigned long address, unsigned char value) {
@@ -586,6 +602,7 @@ static void vera_cmd_bitmap(int argc, char* argv[]) {
         }
         vera_set_vram_addr(VERA_BITMAP_ADDR, VERA_ADDR_INC_1);
         for (row = 0; row < 240; row++) {
+            if (vera_abort_graphics()) return;
             for (col = 0; col < 160; col++) {
                 color = (unsigned char)((col >> 3) & 0x0F);
                 value = (unsigned char)((color << 4) | color);
@@ -603,6 +620,7 @@ static void vera_cmd_bitmap(int argc, char* argv[]) {
         }
         vera_set_vram_addr(VERA_BITMAP_ADDR, VERA_ADDR_INC_1);
         for (row = 0; row < 240; row++) {
+            if (vera_abort_graphics()) return;
             for (col = 0; col < 160; col++) {
                 color = (unsigned char)((((row >> 4) ^ (col >> 3)) & 0x01) ? 0x0F : 0x04);
                 value = (unsigned char)((color << 4) | color);
@@ -662,6 +680,7 @@ static void vera_fill_demo_tilemap(void) {
 
     vera_set_vram_addr(VERA_TILE_MAP_ADDR, VERA_ADDR_INC_1);
     for (row = 0; row < 64; row++) {
+        if (vera_abort_graphics()) return;
         for (col = 0; col < 64; col++) {
             tile = (unsigned char)((row + col) & 0x07);
             attr = (unsigned char)(((row + (col >> 1)) & 0x0F) << 4);
@@ -683,9 +702,11 @@ static void vera_cmd_tile(int argc, char* argv[]) {
     if (app_strcmp(argv[2], "demo") == 0 || app_strcmp(argv[2], "scroll") == 0) {
         vera_upload_demo_tiles();
         vera_fill_demo_tilemap();
+        if (app_control_aborted()) return;
         vera_tile_mode();
         if (app_strcmp(argv[2], "scroll") == 0) {
             for (i = 0; i < 192; i++) {
+                if (vera_abort_graphics()) return;
                 vera_set_layer0_scroll(i, (unsigned int)(i >> 1));
                 for (delay = 0; delay < 500U; delay++) {
                 }
@@ -1103,6 +1124,7 @@ static void vera_cmd_sprite(int argc, char* argv[]) {
         vera_sprite_init_demo();
         y = 90;
         for (i = 0; i < 260; i++) {
+            if (vera_abort_graphics()) return;
             if (i < 130) {
                 x = i;
             } else {

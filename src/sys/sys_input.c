@@ -61,10 +61,11 @@ static void sys_input_queue_push(sys_input_event_type_t type, char character) {
 }
 
 static unsigned char sys_input_adapter_message_valid(unsigned char type) {
-    /* Protocol groups: keyboard $10-$13, mouse $30-$31, plus SNES/status. */
+    /* Protocol groups: keyboard $10-$13, mouse $30-$32, plus SNES/status. */
     return (unsigned char)((type & 0xFC) == INPUT_ADAPTER_MSG_KEY_DOWN ||
         type == INPUT_ADAPTER_MSG_SNES_STATE ||
         (type & 0xFE) == INPUT_ADAPTER_MSG_MOUSE_MOVE ||
+        type == INPUT_ADAPTER_MSG_MOUSE_WHEEL ||
         type == INPUT_ADAPTER_MSG_STATUS);
 }
 

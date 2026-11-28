@@ -2,7 +2,8 @@
 
 Date: 2026-08-01
 Project: JRE8BOS
-Status: direct PS/2 polling retired; ATtiny adapter prototype validated
+Status: complete for the current Z80/6502 adapter-input milestone; direct PS/2
+polling retired and keyboard/mouse/wheel plus resident input APIs accepted.
 
 ## Decision
 
@@ -106,10 +107,11 @@ Current target:
 - Four SNES controller ports.
 - Host interface compatible with simple 6502 VIA and Z80 8255 GPIO.
 
-Remaining work:
+Completed acceptance:
 
-- Wheel-mouse extension packets.
-- A resident API for non-console adapter events when an app needs it.
+- Completed: wheel-mouse packets, movement and buttons are hardware-accepted
+  on both Z80 and 6502 after flashing the main HEX. See `docs/WORK_STATUS.md`.
+- Completed: resident non-console adapter events use `input_poll`.
 
 ### Host Interface
 

@@ -4,6 +4,21 @@ Run `make test_control` from the repository root with the normal cc65 and z88dk
 toolchains installed. Generated binaries and RAM dumps live in
 `output/tests/control/`; nothing in this directory is linked into shipped images.
 
+`test_control_followup.ps1` also builds the actual TYPE/HEXDUMP/VERA entry points
+with both compilers. Tests cover pre-read and mid-output cancellation, close-on-
+error, bank-object ownership, empty files, and bitmap/tile/sprite abort recovery
+before error output. Its artifacts live in `output/tests/control-followup/`.
+
+`make test_input` checks wheel negotiation/packets and production adapter key/
+queue handling with placeholder AVR registers (not electrical timing).
+It also exercises both profiles and a device-side pin sequence against the
+production transmitter on both ports, including rising-edge bit sampling,
+parity, stop, ACK/NACK and immediate FA response handoff. The saved old TX
+implementation is rejected by the rising-edge bit assertion.
+`make test_media` checks the shared app services under sim65 and Z80 execution;
+see [APP_MEDIA.md](../../docs/APP_MEDIA.md). These targets are included in
+`make test`. Physical wheel/board timing and Ctrl-C latency remain separate.
+
 - `control_test.c`: actual input routing and cancellation helpers, resource
   ownership/cleanup and palette restoration, including stalled read increments.
 - `game_test.c`: the actual game entry point against fake files/input/VERA.

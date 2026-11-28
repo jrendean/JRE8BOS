@@ -1,8 +1,16 @@
 # Real-Time Clock Plan
 
-Status: core RTC/I2C/date-time work is complete and hardware-validated. The
-next separate filesystem milestone is RTC-backed FAT write timestamps with the
-existing 1980 fallback.
+Status: completed core RTC/I2C/date-time and RTC-backed FAT timestamps, with
+hardware acceptance. The 2026-11-28 Z80 detection regression is resolved per
+user testing; PB1 SDA-drive and PC2 SDA-sense wires were suspected swapped.
+No RTC software change was needed. The RTC is currently attached only to Z80;
+6502 absence with its current wiring is expected.
+
+Keep the two SDA roles distinct: PB1 drives 74LS07 input 2A, while PC2 senses
+the actual RTC SDA bus after the buffer. The user suspects the earlier swap;
+the exact cause was not independently measured. This report confirms restored
+operation, not fresh battery-retention or FAT-timestamp regression tests.
+See [work status](../WORK_STATUS.md).
 
 ## Decision
 
@@ -177,10 +185,10 @@ The RTC milestone is complete and hardware-validated on the 6502 board:
 - complete 6502 and Z80 builds and memory-map validations pass.
 
 Power-fail timestamp reporting, alarms, and calibration are optional feature
-extensions rather than blockers for the completed RTC/date-time milestone. The
-next integration task is to supply valid RTC date/time to FAT create/update
-operations and retain the existing `1980-01-01 00:00` fallback whenever the RTC
-is absent, stopped, unset, invalid, or unreadable.
+extensions rather than blockers for the completed RTC/date-time milestone.
+FAT integration is also complete: valid RTC date/time supplies create/update
+operations with the existing `1980-01-01 00:00` fallback whenever the RTC is
+absent, stopped, unset, invalid, or unreadable.
 
 ## Pre-Power and Bring-Up Checks
 

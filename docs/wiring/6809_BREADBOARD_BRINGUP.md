@@ -347,9 +347,9 @@ The tested PPI allocation can be reused unchanged:
 ```
 
 Use the pull-ups and open-collector wiring in
-[`complete/RTC_PLAN.md`](complete/RTC_PLAN.md). The CPU never drives I2C pins
+[`../completed/RTC_PLAN.md`](../completed/RTC_PLAN.md). The CPU never drives I2C pins
 directly. Reuse the ATtiny wiring in
-[`complete/ATTINY_INPUT_ADAPTER_PLAN.md`](complete/ATTINY_INPUT_ADAPTER_PLAN.md).
+[`../completed/ATTINY_INPUT_ADAPTER_PLAN.md`](../completed/ATTINY_INPUT_ADAPTER_PLAN.md).
 
 ### VERA
 

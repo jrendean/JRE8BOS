@@ -6,9 +6,27 @@
   "editor.tabSize": 4,
   "editor.insertSpaces": true,
   "makefile.configureOnOpen": false,
-  "terminal.integrated.env.windows": {
-    "JRE8BOS_TOOLROOT": "C:\\JRE8BOS-Tools",
-    "PATH": "C:\\JRE8BOS-Tools\\make\\bin;C:\\JRE8BOS-Tools\\cc65\\bin;C:\\JRE8BOS-Tools\\z88dk\\bin;C:\\JRE8BOS-Tools\\avr8-gnu-toolchain\\bin;C:\\JRE8BOS-Tools\\avrdude;C:\\JRE8BOS-Tools\\openocd\\bin;${env:PATH}",
-    "ZCCCFG": "C:\\JRE8BOS-Tools\\z88dk\\lib\\config"
+  "files.watcherExclude": {
+    "**/output/**": true
+  },
+  "files.watcherExclude": {
+    "**/output/**": true
+  },
+  "terminal.integrated.profiles.windows": {
+    "JRE8BOS PowerShell": {
+      "source": "PowerShell",
+      "args": [
+        "-NoExit",
+        "-ExecutionPolicy", "Bypass",
+        "-Command", ". '${workspaceFolder}/scripts/activate_toolchain.ps1' -Quiet"
+      ]
+    }
+  },
+  "terminal.integrated.defaultProfile.windows": "JRE8BOS PowerShell",
+  "cmake.sourceDirectory": "${workspaceFolder}/emulator",
+  "cmake.buildDirectory": "${workspaceFolder}/output/emulator/vscode",
+  "cmake.configureOnOpen": false,
+  "[makefile]": {
+    "editor.insertSpaces": false
   }
 }

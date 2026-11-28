@@ -12,10 +12,21 @@ and assembly code under `src/platform/`.
 
 ## Build
 
+Start with [Getting started](GETTING_STARTED.md) for tool installation and VS Code.
+Open this folder or `jre8bos.code-workspace`; both use the same editor settings.
+
 ```text
+make help
 make 6502
 make z80
+make test
 ```
+
+`make test` runs BASIC, control, FAT, PSG, and SD-image tooling regressions.
+The optional native emulator has separate `make emulator` and
+`make test_emulator` targets. In VS Code, **Ctrl+Shift+B** builds both CPUs;
+**Tasks: Run Test Task** runs the combined regression suite. Individual targets
+are available under **Tasks: Run Task**.
 
 Build products are written under `output/`. Ready-to-copy SD-card trees are in
 `output/sd/6502` and `output/sd/z80`.
@@ -53,6 +64,7 @@ output/              generated binaries and staged SD-card trees
   syntax, numeric rules, JRE8BOS commands, file behavior, errors and examples.
 
 - [Getting started](GETTING_STARTED.md): required toolchains, unified Windows tool folder, VS Code, builds, and programming tools.
+- [Development conventions](docs/DEVELOPMENT.md): shared project rules, hardware constraints, and implementation notes for all contributors.
 - [Architecture](docs/ARCHITECTURE.md): system structure and source layout.
 - [ABI](docs/ABI.md): boot services, OS vectors, memory maps, and app contract.
 - [Memory layout](docs/MEMORY_LAYOUT.md): measured platform memory organization.

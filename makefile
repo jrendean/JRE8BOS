@@ -195,6 +195,40 @@ endif
 
 all: 6502 z80
 
+.PHONY: help test test_tools emulator test_emulator
+help:
+	@echo Build: make 6502, make z80, make attiny_input_adapter
+	@echo Test: make test, make test_basic, make test_control, make test_fat, make test_psg
+	@echo Emulator: make emulator, make test_emulator
+	@echo Inspect: make validate, make size
+	@echo Clean generated files: make clean
+	@echo See GETTING_STARTED.md for setup and optional hardware programming.
+
+# Keep these sequential: guest compilers can leave temporary files beside sources.
+test:
+	$(MAKE) test_basic
+	$(MAKE) test_control
+	$(MAKE) test_fat
+	$(MAKE) test_psg
+	$(MAKE) test_tools
+
+test_tools:
+	$(PS_SCRIPT) tests/tools/test_emulator_sd.ps1
+
+ifeq ($(OS),Windows_NT)
+emulator:
+	$(PS_SCRIPT) emulator/build.ps1
+
+test_emulator:
+	$(PS_SCRIPT) emulator/build.ps1 -Test
+else
+emulator:
+	sh emulator/build.sh
+
+test_emulator:
+	sh emulator/build.sh --test
+endif
+
 system: directories apps_6502 apps_z80
 
 6502: clean_6502

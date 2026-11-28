@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][ValidateSet('6502','z80')][string]$Machine,[string]$OutDir='output',[switch]$FrontendOnly,
-      [string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{'C:\JRE8BOS-Tools'}))
+      [string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{''}))
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
 $outputRoot=if([IO.Path]::IsPathRooted($OutDir)){$OutDir}else{Join-Path $repoRoot $OutDir}
@@ -26,7 +27,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         }
         [IO.File]::WriteAllText($config,$layout,[Text.Encoding]::ASCII)
         $arguments=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps')+$defines+$sources+@('-C',$config,'-m',$map,'-vm','-o',$binary)
-        & (Join-Path $ToolRoot 'cc65/bin/cl65.exe') @arguments; CheckExit $name
+        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65) @arguments; CheckExit $name
         $text=Get-Content -LiteralPath $map -Raw
         $bss=Address $text '__BSS_RUN__'; $bssSize=Address $text '__BSS_SIZE__'
     } else {
@@ -36,7 +37,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         if(!$fixedImage) { $layout=$layout.Replace('org 0x2D00','org 0x4200') }
         [IO.File]::WriteAllText($memory,$layout,[Text.Encoding]::ASCII)
         $arguments=@('+z80','--no-crt','-SO3','--opt-code-size','-D_Z80','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps',$memory)+$defines+$sources+@('-bn',$binary,'-m')
-        & (Join-Path $ToolRoot 'z88dk/bin/zcc.exe') @arguments; CheckExit $name
+        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) @arguments; CheckExit $name
         $text=Get-Content -LiteralPath $map -Raw
         $bss=Address $text '__BSS_head'; $bssSize=(Address $text '__BSS_UNINITIALIZED_head')-$bss
     }

@@ -2,28 +2,206 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Build All",
+      "type": "process",
+      "command": "make",
+      "args": ["all"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make all; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
       "label": "Build 6502",
-      "type": "shell",
-      "command": "make 6502",
-      "group": "build",
-      "problemMatcher": []
+      "type": "process",
+      "command": "make",
+      "args": ["6502"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make 6502; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      }
     },
     {
       "label": "Build Z80",
-      "type": "shell",
-      "command": "make z80",
-      "group": "build",
-      "problemMatcher": []
+      "type": "process",
+      "command": "make",
+      "args": ["z80"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make z80; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      }
     },
     {
-      "label": "Install",
-      "type": "shell",
-      "command": "make install"
+      "label": "Build Input Adapter",
+      "type": "process",
+      "command": "make",
+      "args": ["attiny_input_adapter"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make attiny_input_adapter; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      }
+    },
+    {
+      "label": "Test All",
+      "type": "process",
+      "command": "make",
+      "args": ["test"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make test; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Test BASIC",
+      "type": "process",
+      "command": "make",
+      "args": ["test_basic"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make test_basic; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      }
+    },
+    {
+      "label": "Test Control",
+      "type": "process",
+      "command": "make",
+      "args": ["test_control"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make test_control; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      }
+    },
+    {
+      "label": "Test FAT",
+      "type": "process",
+      "command": "make",
+      "args": ["test_fat"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make test_fat; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      }
+    },
+    {
+      "label": "Test PSG",
+      "type": "process",
+      "command": "make",
+      "args": ["test_psg"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make test_psg; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      }
+    },
+    {
+      "label": "Build Emulator",
+      "type": "process",
+      "command": "make",
+      "args": ["emulator"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make emulator; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      }
+    },
+    {
+      "label": "Test Emulator",
+      "type": "process",
+      "command": "make",
+      "args": ["test_emulator"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make test_emulator; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      }
+    },
+    {
+      "label": "Validate Memory",
+      "type": "process",
+      "command": "make",
+      "args": ["validate"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make validate; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      }
+    },
+    {
+      "label": "Report Sizes",
+      "type": "process",
+      "command": "make",
+      "args": ["size"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make size; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      }
     },
     {
       "label": "Clean",
-      "type": "shell",
-      "command": "make clean"
+      "type": "process",
+      "command": "make",
+      "args": ["clean"],
+      "windows": {
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; . './scripts/activate_toolchain.ps1' -Quiet; & make clean; exit $LASTEXITCODE"],
+        "command": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe"
+      }
+    }
+  ],
+  "options": {
+    "cwd": "${workspaceFolder}"
+  },
+  "problemMatcher": [
+    "$gcc",
+    "$msCompile",
+    {
+      "owner": "cc65",
+      "fileLocation": ["relative", "${workspaceFolder}"],
+      "pattern": {
+        "regexp": "^(.+)\\((\\d+)\\): (Warning|Error): (.*)$",
+        "file": 1,
+        "line": 2,
+        "severity": 3,
+        "message": 4
+      }
     }
   ]
 }

@@ -1,12 +1,13 @@
 param(
-    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { 'C:\JRE8BOS-Tools' })
+    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { '' })
 )
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $testOutput = Join-Path $repoRoot 'output/tests/psg'
 New-Item -ItemType Directory -Force -Path $testOutput | Out-Null
-$compiler = Join-Path $ToolRoot 'cc65/bin/cl65.exe'
-$simulator = Join-Path $ToolRoot 'cc65/bin/sim65.exe'
+$compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
+$simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $sources = @('tests/control/psg_test.c', 'src/apps/app_vera_psg.c', 'src/apps/app_control.c')
 $objects = @()
 foreach ($source in $sources) {
@@ -23,8 +24,8 @@ foreach ($mode in 0..16) {
     & $simulator $binary "$mode"
     if ($LASTEXITCODE -ne 0) { throw "6502 PSG scenario $mode failed" }
 }
-$z80Compiler = Join-Path $ToolRoot 'z88dk/bin/zcc.exe'
-$z80Simulator = Join-Path $ToolRoot 'z88dk/bin/z88dk-ticks.exe'
+$z80Compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc
+$z80Simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks
 $z80Binary = (Join-Path $testOutput 'psg_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DPSG_Z80_TEST `
     -Isrc/include -Isrc/apps src/platform/z80/app/transient_memory.asm `

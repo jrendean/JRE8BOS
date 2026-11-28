@@ -23,7 +23,7 @@ drivers separate fits each in the 64 KiB test machine without shrinking the
 production language limits. Native MSVC runs all drivers with full-size source.
 `-Guest` additionally runs identical fixtures with native MSVC, builds a small
 guest acceptance runner against the existing Release CMake emulator library
-`output/emulator/cmake-windows/jre8emu_core.lib`, and boots both 10 MHz boards
+`output/emulator/msvc/jre8emu_core.lib` (build with `make emulator`), and boots both 10 MHz boards
 with their existing ROM/OS. It requires Visual Studio C++/SDK and previously
 built SYSTEM.BIN ABI `0x002E` and matching BASIC.COM/BASIC.OVL/BASICIO.OVL/BASICSTR.OVL/FWRITE.OVL packages.
 See the emulator README for its existing CMake build;

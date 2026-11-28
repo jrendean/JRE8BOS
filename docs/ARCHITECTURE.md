@@ -7,8 +7,8 @@ stay stable as the system grows.
 
 For exact ABI tables, vector addresses, call numbers, memory maps, and transient app
 contracts, see [ABI.md](ABI.md). For planned changes and larger design work, see
-[ROADMAP.md](ROADMAP.md). For project-specific AI/code-assist guidance, see
-[CODEX_NOTES.md](CODEX_NOTES.md). For app development, see the
+[ROADMAP.md](ROADMAP.md). For shared development conventions, see
+[DEVELOPMENT.md](DEVELOPMENT.md). For app development, see the
 [SDK guide](SDK.md).
 
 ## Design Goals

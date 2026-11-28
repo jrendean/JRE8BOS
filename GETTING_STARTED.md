@@ -69,7 +69,9 @@ makefile checks the unified root first and then uses commands found on `PATH`.
 | --- | --- | --- |
 | 65C02 ROM, stage zero, system, and apps | GNU Make, cc65 (`cl65`, `ca65`, `ld65`), Windows PowerShell | `make 6502` |
 | Z80 ROM, stage zero, system, and apps | GNU Make, z88dk (`zcc` and bundled tools), Windows PowerShell | `make z80` |
-| Both CPU platforms | Both toolchains above | `make` or `make system` |
+| Both CPU platforms | Both toolchains above | `make` (ROMs and SD trees); `make system` (SD trees only) |
+| Regression tests | GNU Make, cc65 including sim65, z88dk including z88dk-ticks, PowerShell | `make test` |
+| Native emulator | CMake 3.20+, C11 compiler; Windows: Visual Studio C++ workload and Windows SDK | `make emulator`, `make test_emulator` |
 | ATtiny861A input adapter | GNU Make, AVR GCC, AVR Binutils, Windows PowerShell | `make attiny_input_adapter` |
 | ATtiny ISP programming | AVRDUDE plus a supported programmer/driver | `make attiny_input_adapter_program` |
 | CPU GAL equation compilation | GAL WinCUPL at `C:\Wincupl` | Build the CPU-local `.PLD` project and produce `.JED` |
@@ -77,12 +79,13 @@ makefile checks the unified root first and then uses commands found on `PATH`.
 | GAL, EEPROM/ROM, and ATtiny programming | XGPro and the matching programmer/USB driver | Select the exact device, load `.JED`, `.BIN`, or `.HEX`, program, and verify |
 | ATF1504 JTAG programming | ATMISP7 for JED-to-SVF, OpenOCD, FT232H, Zadig/WinUSB | Play the generated `.svf` with OpenOCD |
 | Optional command-line EEPROM programming | `minipro` for a supported TL866 | `make install` |
-| Editing | Git and VS Code with Microsoft C/C++ and Makefile Tools extensions | Optional but recommended |
+| Editing | Git and VS Code with Microsoft C/C++; CMake Tools for emulator editing | Optional but recommended |
 
 Windows PowerShell 5.1 is included with supported Windows versions. Linux and
 macOS builds require PowerShell 7's `pwsh` command because the makefile uses the
 same validation, staging, and reporting scripts on every host. Python, Node.js,
-CMake, and Java are not required for normal repository builds.
+CMake, and Java are not required for guest OS/firmware builds. The optional
+native emulator uses CMake as its single build and test definition.
 
 ## Planned 6809, 8088/8086, and 68000 toolchains
 
@@ -340,17 +343,42 @@ ATMISP7 flow.
 
 ## VS Code configuration
 
-Open `jre8bos.code-workspace`. The checked-in C/C++ configurations cover:
+Open the repository folder or `jre8bos.code-workspace` and install the recommended
+extensions when prompted. Both entry points use `.vscode` settings and tasks.
+No AI extension or agent-specific setup is required.
 
-- `Z80 System`, with `_Z80` and `JRE8BOS_SYSTEM`;
-- `6502 System`, with `_6502` and `JRE8BOS_SYSTEM`;
-- `ATtiny861A`, with the AVR device definition and `-mmcu=attiny861a`.
+The checked-in C/C++ configurations cover:
 
-Header search paths use `src/include`, `src/apps`, and the input firmware
-directory. Select the desired configuration with **C/C++: Select IntelliSense
-Configuration**. The workspace does not assign Makefile Tools as the C/C++
-configuration provider because it does not accurately model these cross-compiler
-and per-image defines.
+- `Z80 System` / `Z80 App`, with `_Z80` and the corresponding image definition;
+- `6502 System` / `6502 App`, with `_6502` and the corresponding image definition;
+- `ATtiny861A`, with the AVR device definition and `-mmcu=attiny861a`;
+- `Emulator`, using actual build flags from CMake Tools after **CMake: Configure**.
+
+Select the desired configuration with **C/C++: Select IntelliSense Configuration**.
+Guest configurations use the cross-toolchain headers and editor-only calling
+convention definitions. They disable compiler querying because cc65 and z88dk
+cannot answer GCC/MSVC discovery requests. IntelliSense assists editing; the real
+cross-compiler builds enforce the guest's 16-bit types and memory limits.
+
+For another SDK location, change `env.toolRoot` once in
+`.vscode/c_cpp_properties.json`. On Linux/macOS use your portable SDK root and
+set `env.exe` to an empty string; for package-manager installations, adjust the
+SDK include paths and use `avr-gcc` as the AVR compiler path.
+
+New Windows terminals activate the toolchain automatically, respecting inherited
+`JRE8BOS_TOOLROOT` and existing PATH tools. Build/test tasks activate it in their
+own process as well. After changing that environment variable, restart VS Code.
+On Linux/macOS, launch `code .` from a terminal with the toolchain activated.
+
+**Ctrl+Shift+B** runs **Build All**. **Tasks: Run Test Task** runs **Test All**.
+Use **Tasks: Run Task** for individual builds/tests, memory validation, sizes,
+or cleaning. The emulator's CMake project is configured separately with
+**CMake: Select a Kit** and **CMake: Configure**; CMake Tools then supplies native
+IntelliSense and CTest discovery. Select `jre8emu` or `jre8emu-desktop` as the
+CMake launch target for native debugging. Generated files remain under `output/`.
+
+No configure, build, programming, or emulator launch runs automatically on open.
+Hardware programming remains an explicit command; see the programming sections.
 
 ## Build and validation
 
@@ -361,6 +389,8 @@ From the repository root:
 make 6502
 make z80
 make attiny_input_adapter
+make test
+make test_emulator  # optional native emulator build and tests
 ```
 
 The CPU targets build ROM, `STAGE0.BIN`, `SYSTEM.BIN`, and all `.COM` apps;
@@ -399,3 +429,7 @@ make z80
 Keep generated `output` artifacts out of source changes. Update the relevant
 architecture, ABI, memory-map, wiring, or roadmap document when behavior or
 hardware contracts change.
+See [Development conventions](docs/DEVELOPMENT.md) for the shared engineering
+rules and recorded hardware constraints. Profiling, compiler sweeps, and planned
+CPU discovery scripts are optional specialist tools; ordinary contributions use
+the make targets above.

@@ -1,14 +1,15 @@
 param(
-    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { 'C:\JRE8BOS-Tools' })
+    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { '' })
 )
 
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $testOutput = Join-Path $repoRoot 'output/tests/control'
 New-Item -ItemType Directory -Force -Path $testOutput | Out-Null
-$compiler = Join-Path $ToolRoot 'cc65/bin/cl65.exe'
-$simulator = Join-Path $ToolRoot 'cc65/bin/sim65.exe'
-$codeCompiler = Join-Path $ToolRoot 'cc65/bin/cc65.exe'
+$compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
+$simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
+$codeCompiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cc65
 $testSources = @('tests/control/control_test.c', 'src/sys/sys_input.c',
     'src/apps/app_control.c', 'src/apps/app_resource.c', 'src/apps/app_vera_gfx.c')
 $testObjects = @()
@@ -97,8 +98,8 @@ foreach ($scenario in @('q', 'ctrl-c', 'loading', 'relative', 'read-error', 'sho
 }
 
 # Exercise production Z80 C and fastcall packing against the modeled VERA.
-$z80Compiler = Join-Path $ToolRoot 'z88dk/bin/zcc.exe'
-$z80Simulator = Join-Path $ToolRoot 'z88dk/bin/z88dk-ticks.exe'
+$z80Compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc
+$z80Simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks
 $z80Binary = (Join-Path $testOutput 'game_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DGAME_Z80_TEST `
     -Isrc/include -Isrc/apps `

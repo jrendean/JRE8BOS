@@ -1,6 +1,7 @@
 param(
     [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { "C:\JRE8BOS-Tools" }),
-    [switch]$IncludePlanned
+    [switch]$IncludePlanned,
+    [switch]$Quiet
 )
 
 $resolvedRoot = [IO.Path]::GetFullPath($ToolRoot)
@@ -44,6 +45,8 @@ $zccConfig = Join-Path $resolvedRoot "z88dk\lib\config"
 if (Test-Path -LiteralPath $zccConfig) {
     $env:ZCCCFG = $zccConfig
 }
+
+if ($Quiet) { return }
 
 $checks = @(
     @{ Component = "GNU Make"; Command = "make"; RequiredBy = "all make targets" },

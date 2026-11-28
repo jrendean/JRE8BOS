@@ -1,0 +1,350 @@
+# Development Notes For JRE8BOS
+
+These are project-specific working conventions for everyone contributing to JRE8BOS.
+They capture decisions made during hardware bring-up and FAT/system-size work.
+
+## Core Direction
+
+- Every BASIC feature, keyword, syntax or semantic change must update
+  `docs/BASIC_REFERENCE.md`, `docs/BASIC_COMPATIBILITY.md` and relevant examples
+  in the same change. Include contexts, arguments/ranges/units, side effects,
+  errors and limits; distinguish planned features from working guest support.
+- BASIC now uses a fixed frontend and app-local engine/FAT-writer overlays.
+  Keep source in bank objects and variables/transfer buffers below `$4000`;
+  switch code only after
+  the engine returns. Deploy BASIC.COM/BASIC.OVL/BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/FWRITE.OVL together; preserve
+  the per-region build/CRC checks and 512-byte stack gate. See APP_OVERLAYS.md.
+
+- Any update to `output/sd/<cpu>` must also refresh its managed emulator image
+  `output/images/<cpu>/sdcard.img` using `scripts/update_emulator_sd.ps1`.
+  Normal staging and the PowerShell emulator launcher do this automatically;
+  invoke the updater after manual/scripted staging changes too. Preserve the
+  previous image if generation or replacement fails; do not stop user sessions.
+
+- As of 2026-11-25, emulator feature work is paused at `emulator/docs/PAUSED.md`.
+  Prioritize portable BASIC and its JRE8BOS/file bindings. The existing emulator
+  may run guest acceptance tests; do not resume device work incidentally.
+
+- The LCD controller is HD44780 (user-confirmed). Render character dot matrices
+  and CGRAM on an LCD surface; keep surrounding information on the native panel
+  background. The guest currently uses 20x4 addressing; confirm the physical
+  module's geometry and CGROM variant before claiming an exact visual match.
+
+- Both current CPU boards run at 10 MHz (user-confirmed). Default emulator
+  profiles to 10 MHz and keep clock, ROM/SD/stage paths and desktop preferences
+  separate per CPU. CPU changes restart the emulated system; serial is optional.
+- Desktop defaults: VERA requests 2x framebuffer size, panel to its right,
+  optional half-height serial below the pair. Fit the layout to the work area.
+  Keep information collapsible per CPU and native control backgrounds consistent.
+- The current physical systems have no interrupts wired (user-confirmed).
+  Keep CPU IRQ inputs disconnected in shipped emulator profiles. Devices still
+  update pollable status flags such as VERA VSYNC; CPU interrupt routing belongs
+  only in explicitly connected test fixtures or a future documented hardware revision.
+
+- Keep 6502 and Z80 behavior aligned at the OS and app level. Platform-specific
+  code is fine for startup, linker maps, CPU trampolines, and hardware access,
+  but avoid separate user-visible features or divergent command semantics.
+- Portability is the default contract, not a prohibition on assembly. Use
+  CPU-specific assembly for measured hot paths when it stays behind the same
+  driver, platform, or OS ABI surface as the portable C implementation.
+- C remains the default. Assembly is appropriate only where it has a clear
+  measured performance or size benefit, such as a tight transfer loop or 16/32-bit
+  arithmetic that compilers expand poorly. Always implement and measure the C
+  version first. Before recommending, introducing, or replacing code with
+  assembly, explain the measured reason and ask the user for approval.
+- Every public OS, app, and driver API remains C: C declarations, C data
+  structures, and C-visible return/status values. Platform assembly is private
+  behind that interface and must never require an app or shared caller to know
+  CPU register conventions, assembly symbols, or mapper details.
+- Shared peripherals have one shared behavioral implementation. Keep register
+  policy, initialization sequences, bit preservation, and device protocols in
+  common driver/app code; platform branches should contain only the minimum bus
+  transport needed for MMIO versus port I/O, plus measured bulk-transfer fast
+  paths. This applies to the 16550, 8255, VERA, HD44780, input adapter, and later
+  shared devices.
+- Treat PCB constraints as real constraints. Do not assume GAL pins, address
+  lines, or memory-mapped I/O can move freely unless the user explicitly says the
+  hardware can change.
+- Review generated instructions for side-effecting MMIO, not just C `volatile`
+  semantics. The 6502 app VERA/block backends deliberately retain runtime-valued
+  volatile base addresses to match the resident unindexed store form. Do not
+  fold them back into indexed absolute stores without reviewing bus behavior
+  and running the code-generation checks in `make test_control`. CPU dummy-read
+  behavior differs by variant; see
+  [the VERA investigation](VERA_6502_MMIO_INVESTIGATION.md) before claiming a cause.
+- Prefer conservative, testable steps. Build both targets after shared changes,
+  and expect hardware validation to be the final truth.
+- Keep VERA's field-bit mask directly in the register comparison. The current
+  Z80 optimizer discarded the store for a conditional `actual &= 0x7F`;
+  `make test_control` reproduces that failure and guards the mask-table workaround.
+  DATA0 reads in app graphics helpers explicitly set each byte address because
+  the physical Z80 read path did not advance its counter. Keep those fixes while
+  investigating the bus cause; the demo and verification are hardware-accepted.
+
+## Memory And Size
+
+- After the accepted Ctrl-C milestone, memory recovery is the next priority.
+  See [MEMORY_REVIEW.md](MEMORY_REVIEW.md) for the measured module/buffer baseline.
+  Preserve the 512-byte app stack gate and record actual savings on both CPUs.
+- The first pass leaves 734 bytes of 6502 resident reserve. After file-boundary
+  Ctrl-C and iterator fixes, COPY/MOVE have 1,601/1,567 bytes before the stack
+  boundary (1,820/1,785 immediately after memory recovery). The user reports shorter hardware
+  smoke checks work on both CPUs. Keep that reserve while sizing the next changes.
+  `fat_legacy_lookup.c` is ROM-linked only; normal FAT paths
+  must not accidentally pull the old scan loops back into resident/apps.
+- ABI `0x002E` banked BASIC uses 415 bytes of that resident reserve: current
+  6502 SYSTEM.BIN is 31,681 bytes, leaving 319 before `$FE00`; Z80 is 26,369.
+  Keep the bounded object-write API, strict buffer/range checks, version-8
+  overlay package and 512-byte stack gate together. The 6502 bank helper must
+  patch the STA destination, not its preceding LDA source. Guest cross-bank
+  readback guards this correctness fix; hardware acceptance remains pending.
+- BASIC FOR/NEXT and GOSUB/RETURN keep eight loop frames and eight call frames
+  in fixed state, using logical source offsets/columns. Preserve same-line
+  continuation, checked NEXT arithmetic, zero-trip lexical skipping and RETURN
+  cleanup of callee loops. The package's version-8 context must match the engine;
+  these language features add no resident vectors or code.
+- Yield before switching: BASICIO handles FOR setup/DIM/LED/INPUT/READ/RESTORE; BASICSTR
+  handles PRINT, assignments, numeric-function preparation and direct file commands. Always
+  restore BASIC.OVL and call resume, even on I/O errors, so pending RUN state
+  closes correctly. Each active module must rebind all storage callbacks; engine
+  callback code is overwritten. Keep statement text, next-line offset, control
+  stacks and DATA cursor fixed. Reset DATA only at the documented boundaries.
+- Arrays use a lazy 32 KiB object, separate scalar names and inclusive zero-based
+  bounds. Preserve target-index snapshots for INPUT/READ and lifecycle/failure
+  rules in BASIC_REFERENCE.md. Source remains ASCII; SAVE excludes live values.
+- Strings A$..Z$ use one lazy bank object, 255-byte values and two slots per
+  variable. Evaluate into transient BASICSTR workspace, write the inactive slot,
+  then commit the selector. Preserve prior values on error; clear on RUN/NEW/
+  successful LOAD/exit. Scalar numeric assignment stays in the engine; other
+  assignments yield. Deploy the complete matching version-8 package.
+  Keep string bounds checks as bounded sums (`used + count > 255U`); the Z80
+  optimizer emitted an incorrect literal comparison for `count > 255 - used`.
+  Actual guest acceptance must check the 255-to-256-byte transition.
+  String INPUT shares that transient buffer and commit routine; preserve raw
+  line bytes, 255-byte retry behavior, editing, CRLF handling and old values
+  on cancellation/failure. Numeric input retains its 79-byte limit.
+  Keep LEFT$/RIGHT$/MID$ evaluation within BASICSTR: validate arguments and
+  copy only the selected window, preserving depth and 255-byte intermediate
+  limits. Validate wide offsets/counts before byte comparisons in the slice
+  helper: the Z80 optimizer emitted a bad word comparison after subtraction.
+  LEN/ASC/VAL work throughout numeric expressions through fixed-statement
+  preparation; CHR$/STR$ return bytes/text in the string module.
+  Preserve inline marker/result/depth-budget bytes and equal-width padding.
+  Never write transient numeric atoms into banked source or SAVE output.
+  Resume a prepared statement without advancing its cursor; FOR zero-trip
+  requests scan only after engine restoration. LOAD filenames are consumed
+  before engine source validation reuses fixed text. LIST stays in the engine.
+  BASIC speed is a user-requested TODO in BASIC_PLAN.md; repeated SD module
+  loads dominate small array/string/PRINT loops. Track it explicitly.
+- Headless acceptance is already unthrottled at simulated 10 MHz. Prefer quick
+  smoke/focused suites during development and explicit full/fault regression
+  before delivery. Preserve UART/device timing and all overlay integrity checks;
+  see tests/basic/README.md for benchmark and timing commands.
+- COPY/MOVE poll only outside complete file operations. Never insert a poll
+  between overwrite deletion and retry or between MOVE copy and source deletion.
+  Wildcard batches use already-resolved destination filenames: another dir_open
+  invalidates the resident source cursor even when it fails. Keep the real-command
+  ordering/cursor regressions in `make test_control`.
+- `fat_copy.c` reuses mount scratch (`boot_sector`) only between mounts. Keep
+  `fat_buffer` separate while transfer data is live; cluster allocation uses it.
+  Preserve an I/O failure before cleanup calls, which overwrite fat_work_status.
+  Run `make test_fat` after touching these lifetimes, lookup linkage or copy cleanup.
+
+- `SYSTEM.BIN` is precious. Avoid adding resident OS vectors or shared resident
+  helpers unless several commands/apps need them or the resident system itself
+  needs them.
+- Prefer moving narrow features to `.COM` apps over growing the resident system.
+  LCD, LED, debug/dump, raw block diagnostics, and raw bank diagnostics remain
+  app-local. FAT mutation paths, including `TOUCH.COM` and `ECHO.COM`, are now
+  app-linked; measure size before proposing any move back into the resident OS.
+- Keep richer VERA graphics/sprite/sound demos app-local in `VERA.COM` or
+  dedicated demo apps unless several apps or the console path need the same
+  helper resident.
+- Text-mode apps use OS console calls. Graphics apps and BASIC bindings use
+  shared app-linked VERA/input services with hardware transport underneath.
+  Shell output mirrors to serial/VERA by default; a graphical UI need not have
+  a serial equivalent. Plan serial-only diagnostics that cannot corrupt the
+  active VERA scene, and restore shell display policy on exit. Do not make apps
+  access UART registers to work around missing app-visible serial input.
+- The shell editor uses a static VERA underline in private sprite slot 1, with
+  image data at `0x1C020`. It overlays the character under the edit point; do
+  not expose or reuse that cursor state as an app API.
+- `UTILS\VERA cursor` is the hardware test surface for future cursor work:
+  `line` and `box` use a dedicated sprite, while `attr` changes only a text
+  cell's color and `read` reports its character/color bytes.
+- Treat generic `VERA.COM load` as a diagnostic/convenience path. The supported
+  resource pipeline is `BANK LOAD <file>` followed by `VERA RESOURCE UPLOAD <id>
+  <vram-address>` and, when finished, `VERA RESOURCE RELEASE <id>`. It preserves
+  the opaque object API and is the reference game-asset path. A future direct
+  SD/file-cluster-to-VERA transfer may improve upload speed after measurement.
+- Current Z80 and 6502 VERA SD block reads and writes use platform-specific
+  assembly loops for the 512-byte payload after the command/token framing remains
+  in C. Z80 hardware testing showed much faster ROM/stage/system loading and
+  resident file reads, plus a modest write-heavy command speedup. The 6502 path
+  builds and validates on the host and still needs hardware timing/correctness
+  testing.
+- Z80 and manufactured-PCB 6502 data banking are hardware-validated. Keep normal apps on the allocator and
+  catalog-object API; `BANK.COM` alone owns raw mapping and direct file-to-bank
+  diagnostics. Both platforms implement the same app-facing ABI.
+- Always measure compiler output. Changes that look smaller in C can grow on
+  z88dk or cc65.
+- Keep 32-bit arithmetic out of resident code unless it is truly required.
+  Current pattern: apps that print 32-bit file/media sizes carry the formatter
+  locally.
+- Keep `DEBUGOUTPUT` as the single debug flag, default off.
+
+## Build And Validation
+
+- Use the normal make targets so SD output folders are regenerated with the
+  current binaries. Do not rely on a separate manual SD-copy stage.
+- Run both target builds for shared code changes:
+  - `make z80`
+  - `make 6502`
+- Watch the size reports, not just compile success. The important resident
+  outputs are `SYSTEM.BIN`, `STAGE0.BIN`, sector-rounded room, and app sizes for
+  commands that link FAT write support.
+- After changing an OS vector layout, update:
+  - `OS_ABI_VERSION` in `src/include/os.h`
+  - CPU call-gate ABI constants
+  - `ABI.md`
+  - all apps by rebuilding both targets
+
+## FAT And File Commands
+
+- Keep read/path/metadata operations resident when they are common app services.
+  All FAT mutation operations, including `TOUCH.COM` creation and `ECHO.COM`
+  replacement/append, remain linked into their relevant `.COM` apps so
+  `SYSTEM.BIN` carries no FAT/SD write path.
+- The MCP7940N RTC/date-time milestone is complete. The next FAT change should
+  centralize RTC validation and FAT date/time packing for all mutation apps.
+  RTC absence or failure must never make an otherwise valid file operation fail;
+  retain `1980-01-01 00:00` as the deterministic fallback.
+
+## RTC And I2C
+
+- The hardware-validated bus uses PB0/PB1 through a 74LS07 for SCL/SDA drive-low
+  and PC3/PC2 for bus-level sense. Both bus lines use 4.7k pull-ups to +5V.
+- The installed 6pF 32.768kHz crystal uses 10pF from X1 to ground and 8.2pF from
+  X2 to ground as the documented starting values. The tested 10pF/10pF pair also
+  starts, but final frequency accuracy depends on pin and board stray capacitance.
+- Keep generic bus operations in `src/drivers/i2c.c`, MCP7940N policy in
+  `src/drivers/rtc_mcp7940n.c`, user date/time behavior in `DATE.COM`, and raw
+  line/scan/SRAM/phase/MFP diagnostics in `UTILS/I2C.COM`.
+- Preserve the validated I2C read timing: allow target data setup while SCL is
+  low and assemble received bits directly into caller storage. The original
+  shorter timing and cc65 local accumulator produced false zero-byte reads.
+- Setting date or time must stop the oscillator when required, write BCD fields,
+  write and verify `ST`, wait for `OSCRUN`, and preserve the other calendar half.
+- The resident ATtiny host reader currently uses portable C to clock four
+  8-bit message fields. Retain that C API and measured baseline; consider a
+  private Z80/6502 assembly backend only when reclaiming resident space or
+  improving transfer speed justifies the per-platform maintenance cost.
+- Write-capable apps should use app-local block/FAT initialization and should not
+  require new resident OS vectors by default. A small exception is shared path
+  resolution: ABI `0x0016` exposes the resident resolver because read and write
+  apps all need the same current-directory and `A:` drive rules.
+- FAT/media metadata cache lives in the resident FAT layer, not at a hard-coded
+  public RAM address. Apps should use the OS vector to invalidate it after
+  successful writes rather than poking state directly.
+- Current VERA SD media-change handling is manual. Use the resident
+  `media refresh` command after SD-card swaps; do not add automatic card-change
+  detection unless future hardware/backend support exposes a reliable signal or
+  cheap probe.
+- New destructive behavior should be conservative first. Prefer "new destination
+  only", explicit failures, and non-recursive wildcard behavior before adding
+  overwrite or recursive behavior.
+- Current path support handles nested 8.3 traversal through the shared FAT path
+  layer. Keep new file commands on that shared resolver instead of adding
+  one-slash parsing in app-local write modules.
+- FAT filenames are 8.3 only for now. Do not add long filename support or create
+  LFN entries unless that is explicitly prioritized.
+- `DIR.COM` displays FAT write timestamps. New entries currently use the fixed
+  placeholder timestamp `1980-01-01 00:00` until the system has a real clock or
+  other authoritative time source.
+- Do not add a runnable `FORMAT.COM` for the single boot drive. It would mostly
+  erase the SD card the system is executing from. Keep any future work as
+  lower-level media/FAT primitives until there is a safe second target or a
+  dedicated utility mode.
+- Error text should be consistent through `app_print_fat_error()` where possible.
+- A future file-handle API could make write-capable apps smaller by centralizing
+  open/read/write/close state and common FAT mutation code, but it would spend
+  scarce resident `SYSTEM.BIN` space. Treat handles as a measured design change,
+  not an automatic cleanup.
+- Read-only file handles are now resident ABI `0x0018`: up to four simultaneous
+  sequential read handles. Keep write handles separate until their resident size
+  cost is measured against the large FAT write apps.
+- Do not restore file create/replace/append to the resident ABI without a fresh
+  size measurement. `TOUCH.COM` and `ECHO.COM` now carry those write paths
+  locally to protect `SYSTEM.BIN` space.
+- Moving delete into the OS was measured and is a good future candidate, but is
+  currently deferred to preserve `SYSTEM.BIN` headroom. Measured cost/savings:
+  6502 `SYSTEM.BIN` +601 bytes, `DEL.COM` -13671 bytes, `COPY.COM` -648 bytes,
+  `MOVE.COM` -648 bytes; Z80 `SYSTEM.BIN` +505 bytes, `DEL.COM` -12262 bytes,
+  `COPY.COM` -551 bytes, `MOVE.COM` -551 bytes. It would add one ABI vector and
+  resident `fat_delete.c`; `DEL.COM` would become a thin ABI app while
+  `COPY.COM`/`MOVE.COM` would still keep the copy/write stack.
+
+## Duplication Guidance
+
+- Remove duplicate helper logic when it can be shared without increasing resident
+  size or making small apps carry large features.
+- Some duplication is deliberate. Separate `.COM` apps may duplicate tiny path or
+  directory-entry helpers to avoid dragging a large shared implementation into
+  unrelated commands.
+- In the FAT write family, `fat_write_common.c` owns reusable low-level helpers:
+  8.3 formatting, raw directory entry fill, FAT entry writes, free-cluster scan,
+  and cluster-chain free.
+- `fat_copy.c` should use those common helpers, but may keep its own
+  create-directory-entry scan if factoring it out would make `ECHO.COM`,
+  `TOUCH.COM`, or other small write apps larger.
+
+## User-Facing Conventions
+
+- Shell prompt includes the current directory, for example `A:\>` at the root
+  and `A:\UTILS>` in the utilities directory.
+- Bare application names search the current directory, then `OS/`, then
+  `UTILS/`. Explicit paths bypass this fixed search list.
+- Hex output should use `$` prefixes; decimal should be used where users expect
+  human counts and sizes.
+- `DIR.COM` is the primary directory listing app. `LS` aliases to `DIR.COM`.
+- `TYPE.COM` is the primary file-print app. `CAT` aliases to `TYPE.COM`.
+- Prefer DOS/CP/M-like command names and behavior when it does not add major
+  complexity or resident size.
+
+## SD App Layout
+
+- Keep source files under `src/apps/`; their source placement does not need to
+  mirror the SD-card tree.
+- Generated SD roots keep normal shell commands under `OS/`. Stable diagnostics
+  and hardware utilities are placed under `UTILS/`: `HELLO`, `LED`, `LCD`, `VERA`,
+  `DEBUG`, `SD`, `BANK`, `HEXDUMP`, `MEM`, `BENCH`, and `INPUT`.
+- The fixed shell search path makes both OS commands and utilities available by
+  bare name; explicit forms such as `OS\DIR` and `UTILS\INPUT api 20` also work.
+
+## Documentation
+
+- VERA SPI follow-up: original rev4 RTL uses Slow Clock `$02` and Auto-TX `$04`;
+  the user-identified module repository `jburks/vera-module` agrees at pinned
+  `rev4-clean` commit `65bd5378df14f63354c74bbf189820299debd834`. Use that
+  module-specific baseline until the actual flashed image can be identified;
+  current guest driver defines `$10` and `$20`. This is a suspected guest bug
+  or undocumented FPGA-version difference, not proof of a distinct hardware
+  contract. Do not make the emulator reproduce a possible driver bug silently.
+  See [VERA_SPI_REVIEW.md](VERA_SPI_REVIEW.md); confirm installed FPGA identity
+  and validate explicit/Auto-TX SD access on both CPUs before guest changes.
+
+- Whenever new functionality is added to the system, account for it in the
+  emulator in the same change or a linked, explicit emulator backlog item.
+  Update affected board/device models, accuracy gaps, UI, replay/snapshot state,
+  and regression coverage as needed. Guest-only features should run unchanged
+  and gain an acceptance workload. Record pending hardware validation; never
+  silently omit a system feature. See [EMULATOR_PLAN.md](EMULATOR_PLAN.md).
+
+- Keep `ABI.md`, `MEMORY_LAYOUT.md`, and `ROADMAP.md` aligned with measured
+  builds after memory map, ABI, loader, or command-set changes.
+- After each major code change, finish the host build/size check first, then
+  update the docs while hardware testing is happening so the measured state does
+  not drift out of date.
+- Document paused ideas instead of deleting the context. Extended banking,
+  deeper paths, resident overlay services and compatibility shims remain future
+  work; BASIC's private app-local overlays already exist in APP_OVERLAYS.md.

@@ -1,9 +1,10 @@
-param([string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{'C:\JRE8BOS-Tools'}),[switch]$Guest,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$StringsOnly,[switch]$FunctionsOnly,[switch]$ConversionsOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
+param([string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{''}),[switch]$Guest,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$StringsOnly,[switch]$FunctionsOnly,[switch]$ConversionsOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
 $testRoot=Join-Path $repoRoot 'output/tests/basic'
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
-$compiler=Join-Path $ToolRoot 'cc65/bin/cl65.exe'
+$compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $objects=@()
 foreach($source in @('src/apps/basic/basic.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_io.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_memory.c','src/apps/basic/basic_string_execute.c')) {
     $object=Join-Path $testRoot ([IO.Path]::GetFileNameWithoutExtension($source)+'.o')
@@ -19,7 +20,7 @@ foreach($fixture in @('basic','flow','input','functions','strings','arrays','com
     $binary=Join-Path $testRoot "$fixture-tests"
     & $compiler -t sim65c02 @objects $fixtureObject -o $binary
     if($LASTEXITCODE -ne 0) { throw "BASIC test link failed: $fixture" }
-    & (Join-Path $ToolRoot 'cc65/bin/sim65.exe') $binary
+    & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) $binary
     if($LASTEXITCODE -ne 0) { throw "BASIC tests failed: $fixture" }
 }
 if($Guest) {
@@ -30,14 +31,14 @@ if($Guest) {
                 src/platform/6502/app/transient_start.s src/platform/6502/app/app_syscall.s tests/basic/bank_api.c `
                 -C src/platform/6502/app/transient.cfg -o $probe
         } else {
-            & (Join-Path $ToolRoot 'z88dk/bin/zcc.exe') +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DJRE8BOS_APP -Isrc/include -Isrc/apps `
+            & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DJRE8BOS_APP -Isrc/include -Isrc/apps `
                 output/z80/basic-build/stub-memory.asm src/platform/z80/app/transient_start.asm src/platform/z80/app/app_syscall.asm `
                 tests/basic/bank_api.c -bn $probe
         }
         if($LASTEXITCODE -ne 0) { throw "Bank API probe build failed: $board" }
     }
-    $library=Join-Path $repoRoot 'output/emulator/cmake-windows/jre8emu_core.lib'
-    if(!(Test-Path -LiteralPath $library)) { throw 'Guest acceptance needs the existing Release CMake emulator core library; see tests/basic/README.md.' }
+    $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
+    if(!(Test-Path -LiteralPath $library)) { throw 'Guest acceptance needs the emulator core library. Run make emulator first; see tests/basic/README.md.' }
     $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
     $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')

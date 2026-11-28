@@ -1,12 +1,13 @@
 param(
-    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { 'C:\JRE8BOS-Tools' })
+    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { '' })
 )
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $testOutput = Join-Path $repoRoot 'output/tests/fat'
 New-Item -ItemType Directory -Force -Path $testOutput | Out-Null
-$compiler = Join-Path $ToolRoot 'cc65/bin/cl65.exe'
-$simulator = Join-Path $ToolRoot 'cc65/bin/sim65.exe'
+$compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
+$simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $sources = @('tests/fat/memory_test.c', 'src/drivers/fat_read.c',
     'src/drivers/fat_legacy_lookup.c',
     'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c', 'src/drivers/fat_file_write.c',
@@ -33,8 +34,8 @@ foreach ($mode in 0..25) {
     if ($LASTEXITCODE -ne 0) { throw "6502 FAT scenario failed: $($scenarios[$mode])" }
 }
 
-$z80Compiler = Join-Path $ToolRoot 'z88dk/bin/zcc.exe'
-$z80Simulator = Join-Path $ToolRoot 'z88dk/bin/z88dk-ticks.exe'
+$z80Compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc
+$z80Simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks
 $z80Binary = (Join-Path $testOutput 'fat_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DFAT_Z80_TEST `
     -DFAT_FILE_STREAM -Isrc/include -Isrc/apps -Isrc/drivers `

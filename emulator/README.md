@@ -179,8 +179,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File emulator/build.ps1 -Test
 ```
 
 The script discovers Visual Studio with `vswhere`, initializes its x64 developer
-environment and builds using MSVC. Install **Desktop development with C++**,
-including MSVC x64/x86 tools and a Windows SDK. CMake is optional for this route.
+environment and builds the CMake project using MSVC. Install **Desktop development with C++**,
+including MSVC x64/x86 tools, a Windows SDK, and **C++ CMake tools for Windows**.
+The script uses NMake and Release mode; source lists and tests live only in
+`CMakeLists.txt`. The top-level aliases are `make emulator` and `make test_emulator`.
 To select another installation, supply `-VisualStudioPath 'C:\path\to\VS'`.
 No WSL or guest-system compilers are involved in the Windows build.
 
@@ -201,8 +203,10 @@ fixtures are not full CPU conformance or physical hardware timing verification.
 Additional tests exercise UART framing/FIFOs/interrupts, VERA register ports,
 SD initialization/read/write/CRC/overlays, RTC I2C/calendar and adapter transport.
 
-For Linux/WSL with a C11 compiler but no CMake, the same core and checks build
-with `sh emulator/build.sh`. Products go to `output/emulator/posix/`.
+For Linux/macOS/WSL with CMake and a C11 compiler, build with
+`sh emulator/build.sh`, or build and test with `sh emulator/build.sh --test`.
+Products go to `output/emulator/posix/`. These wrappers use the same CMake
+definition as Windows and VS Code; there is no separate fallback source list.
 
 ## Layout and next steps
 

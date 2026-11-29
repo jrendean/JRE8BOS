@@ -88,8 +88,10 @@ function Validate-App-Sizes($dir, $maxBytes) {
     }
 }
 
-function Validate-App-Overlays($dir,[int]$cpu) {
-    foreach($role in @(@('BASIC.OVL',1,10),@('BASICIO.OVL',3,4),@('BASICSTR.OVL',4,4),@('BASICMEM.OVL',5,4),@('BASICCTL.OVL',6,4),@('BASICDEV.OVL',7,4),@('FWRITE.OVL',2,2))) {
+function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor) {
+    $roles=if($Editor) { @(@('VI.OVL',8,4),@('FWRITE.OVL',2,4)) }
+           else { @(@('BASIC.OVL',1,10),@('BASICIO.OVL',3,4),@('BASICSTR.OVL',4,4),@('BASICMEM.OVL',5,4),@('BASICCTL.OVL',6,4),@('BASICDEV.OVL',7,4),@('FWRITE.OVL',2,2)) }
+    foreach($role in $roles) {
         $path=Join-Path $dir $role[0]
         Assert-Ok (Test-Path -LiteralPath $path) "Missing app overlay: $path"
         $data=[IO.File]::ReadAllBytes($path)
@@ -132,7 +134,10 @@ function Validate-6502-App-Maps($dir) {
         }
         $stackMargin = $stackTop - $imageEnd - 1
         Assert-Ok ($stackMargin -ge $minStackMargin) ("6502 {0} leaves only {1} bytes before app stack/guard `$7F00; minimum is {2}" -f $name, $stackMargin, $minStackMargin)
-        if($name -eq 'BASIC.COM') {
+        if($name -eq 'VI.COM') {
+            Assert-Ok ($imageEnd -lt 0x4000 -and $segments['BSS'].End -lt 0x4000) 'VI fixed frontend/buffers overlap the bank window'
+            Validate-App-Overlays $dir 1 -Editor
+        } elseif($name -eq 'BASIC.COM') {
             Assert-Ok ($imageEnd -lt 0x4000 -and $segments['BSS'].End -lt 0x4000) 'BASIC fixed frontend/buffers overlap the bank window'
             Validate-App-Overlays $dir 1
         }
@@ -149,7 +154,10 @@ function Validate-Z80-App-Maps($dir) {
         $tail = Require-Symbol $symbols "__tail" $mapPath
         $bss = Require-Symbol $symbols "__BSS_head" $mapPath
         Assert-Ok ($head -eq 0x2D00) ("Z80 {0} image starts at `${1:X4}, expected `$2D00" -f $name, $head)
-        if($name -eq 'BASIC.COM') {
+        if($name -eq 'VI.COM') {
+            Assert-Ok ($bss -ge $head -and $tail -le 0x4000) 'VI fixed frontend/buffers overlap the bank window'
+            Validate-App-Overlays $dir 2 -Editor
+        } elseif($name -eq 'BASIC.COM') {
             Assert-Ok ($bss -ge $head -and $tail -le 0x4000) 'BASIC fixed frontend/buffers overlap the bank window'
             Validate-App-Overlays $dir 2
         } else {

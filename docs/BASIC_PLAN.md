@@ -160,6 +160,10 @@ on 6502 where the bank window overlaps app code and the C stack.
    interpreter memory/lifecycle contracts are proven. A later Edit/Run shortcut
    must save or preserve dirty source and use the supported app-launch contract;
    do not assume two transient apps can coexist in the same memory window.
+   The precursor VI.COM now delivers the standalone edit/save/shell/BASIC
+   workflow, with both-CPU guest checks and user acceptance of its hardware
+   steps and typing responsiveness. EDIT.COM and an integrated IDE remain
+   separate deliverables; see [VI.md](VI.md).
 
 ## JRE8BOS Extension Surface
 

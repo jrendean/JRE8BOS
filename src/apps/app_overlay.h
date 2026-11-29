@@ -14,6 +14,7 @@
 #define APP_OVERLAY_BASICMEM 5
 #define APP_OVERLAY_BASICCTL 6
 #define APP_OVERLAY_BASICDEV 7
+#define APP_OVERLAY_VI 8
 /* exact, when supplied, is {payload bytes, API address, BSS address, BSS bytes}. */
 void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size,const unsigned int* exact);
 #endif

@@ -1,0 +1,75 @@
+#include "vi/vi.h"
+#include <stdio.h>
+#include <string.h>
+static unsigned char storage[VI_CAPACITY],reference[512],fail_read,fail_write;
+static vi_state state;
+volatile unsigned int vi_test_failure;
+volatile unsigned char vi_test_finished;
+#define CHECK(c) do { if(!(c)) { vi_test_failure=__LINE__; return; } } while(0)
+static unsigned char transfer(void* context,unsigned int at,unsigned char* data,unsigned int n,unsigned char write) {
+    (void)context;
+    if(at>VI_CAPACITY || n>VI_CAPACITY-at || (write?fail_write:fail_read)) return 0;
+    if(write) memcpy(storage+at,data,n); else memcpy(data,storage+at,n);
+    return 1;
+}
+static void reset(void) {
+    memset(&state,0,sizeof state); fail_read=fail_write=0;
+    app_text_init(&state.text,VI_CAPACITY,transfer,0);
+}
+static unsigned char keys(const char* text) {
+    unsigned char result=0;
+    while(*text) result=vi_key(&state,(unsigned char)*text++);
+    return result;
+}
+static void test(void) {
+    unsigned int i,n=0,at,seed=19;
+    reset(); CHECK(keys("iONE\nTWO\nTHREE\033")==VI_EDIT);
+    CHECK(state.dirty && !state.insert && app_text_length(&state.text)==13);
+    keys("gll"); CHECK(state.cursor==2);
+    vi_key(&state,259); CHECK(state.cursor==6);
+    vi_key(&state,256); CHECK(state.cursor==5); /* Left must not also move up. */
+    keys("k"); CHECK(state.cursor==1);
+    CHECK(keys(":q\r")==VI_EDIT && state.message[0]);
+    CHECK(keys(":w\r")==VI_SAVE && !state.quit_after_save);
+    CHECK(keys(":wq\r")==VI_SAVE && state.quit_after_save);
+    CHECK(keys(":q!\r")==VI_QUIT);
+    keys("gdd"); CHECK(app_text_length(&state.text)==9 && app_text_get(&state.text,0)=='T');
+    keys("OABC\033"); CHECK(app_text_get(&state.text,3)=='\n');
+    keys("gxiZ\bQ\003"); CHECK(!state.insert && app_text_get(&state.text,0)=='Q');
+    reset(); CHECK(keys(":q\r")==VI_QUIT);
+    /* Random edits and relocations exercise overlap at narrow gaps. */
+    app_text_init(&state.text,256,transfer,0);
+    for(i=0;i<1200;++i) {
+        seed=(unsigned int)(seed*109U+89U); at=n?seed%(n+1):0;
+        if((seed&3) && n<256) {
+            memmove(reference+at+1,reference+at,n-at); reference[at]=(unsigned char)(32+seed%95);
+            CHECK(app_text_insert(&state.text,at,reference[at])); ++n;
+        } else if(at<n) {
+            CHECK(app_text_delete(&state.text,at,1)); memmove(reference+at,reference+at+1,n-at-1); --n;
+        } else CHECK(app_text_move_gap(&state.text,at));
+        CHECK(app_text_length(&state.text)==n);
+        for(at=0;at<n;++at) CHECK(app_text_get(&state.text,at)==reference[at]);
+    }
+    reset();
+    for(i=0;i<VI_CAPACITY;++i) CHECK(app_text_insert(&state.text,i,(unsigned char)('A'+i%26)));
+    CHECK(!app_text_insert(&state.text,0,'!') && app_text_length(&state.text)==VI_CAPACITY);
+    CHECK(app_text_delete(&state.text,16383,1)); CHECK(app_text_insert(&state.text,16383,'!'));
+    CHECK(app_text_get(&state.text,16383)=='!' && app_text_get(&state.text,16384)=='A'+16384%26);
+    CHECK(app_text_move_gap(&state.text,VI_CAPACITY));
+    CHECK(storage[16383]=='!' && storage[VI_CAPACITY-1]=='A'+(VI_CAPACITY-1)%26);
+    reset(); CHECK(app_text_insert(&state.text,0,'X'));
+    fail_write=1; CHECK(!app_text_insert(&state.text,0,'Y') && state.text.fault);
+    fail_write=0; CHECK(app_text_length(&state.text)==1 && app_text_get(&state.text,0)=='X');
+    fail_read=1; state.text.cache_size=0; CHECK(app_text_get(&state.text,0)==-1);
+    vi_test_finished=1;
+}
+void vi_test_stop(void) {}
+#ifdef _Z80
+void system_main(void) { test(); vi_test_stop(); }
+#else
+int main(void) {
+    test(); vi_test_stop();
+    if(vi_test_failure) { printf("VI failure at %u\n",vi_test_failure); return 1; }
+    puts("PASS: VI modes, commands, dirty protection, gap edits, bank boundary/capacity and I/O failures"); return 0;
+}
+#endif

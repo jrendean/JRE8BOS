@@ -2,7 +2,7 @@
 #include "app_overlay.h"
 #include "app_overlay_crc.h"
 #include <string.h>
-#ifdef _Z80
+#if defined(_Z80) && !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
 /* BASIC's fixed input code remains callable while this payload is replaced. */
 extern void basic_input_capture(void);
 #endif
@@ -35,7 +35,7 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
     for(i=0;i<18;++i) check=app_overlay_crc16(check,header[i]);
     /* The public reader already streams sectors. One bounded request avoids
      * restarting its FAT-chain traversal for every caller-sized chunk. */
-#ifdef _Z80
+#if defined(_Z80) && !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
     for(i=0;i<size;) {
         unsigned int count=size-i; if(count>512) count=512;
         status=app_file_read(handle,(unsigned char*)APP_OVERLAY_BASE+i,count,&got);
@@ -48,7 +48,7 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
 #endif
     for(i=0;i<size;++i) {
         check=app_overlay_crc16(check,((unsigned char*)APP_OVERLAY_BASE)[i]);
-#ifdef _Z80
+#if defined(_Z80) && !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
         if(!(i&255)) basic_input_capture();
 #endif
     }

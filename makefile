@@ -66,7 +66,7 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC
+APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI
 APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH INPUT I2C
 APP_GAME_NAMES = GAME
 APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_GAME_NAMES)
@@ -203,7 +203,7 @@ all: 6502 z80
 .PHONY: help test test_tools emulator test_emulator
 help:
 	@echo Build: make 6502, make z80, make attiny_input_adapter
-	@echo Test: make test, make test_input, make test_media, make test_basic, make test_control, make test_fat, make test_psg
+	@echo Test: make test, make test_input, make test_media, make test_basic, make test_vi, make test_control, make test_fat, make test_psg
 	@echo Emulator: make emulator, make test_emulator
 	@echo Inspect: make validate, make size
 	@echo Clean generated files: make clean
@@ -254,7 +254,9 @@ size: size_6502 size_z80
 
 validate: validate_6502 validate_z80
 
-.PHONY: test_control test_basic test_input test_media
+.PHONY: test_control test_basic test_input test_media test_vi
+test_vi:
+	$(PS_SCRIPT) scripts/test_vi.ps1 -ToolRoot "$(TOOLROOT)" -Guest
 test_media:
 	$(PS_SCRIPT) scripts/test_media.ps1 -ToolRoot "$(TOOLROOT)"
 
@@ -404,7 +406,7 @@ stage0_6502: directories
 
 apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
-	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/FWRITE.OVL' -Destination '$(SD6502)/OS'"
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/FWRITE.OVL','$(OUT6502)/VI.OVL' -Destination '$(SD6502)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SD6502)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS' -Destination '$(SD6502)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine 6502 -OutputRoot $(OUTDIR)
@@ -427,7 +429,10 @@ app_6502_$(1): system_6502
 		-o $(OUT6502)/$(1).COM
 endef
 
-$(foreach app,$(filter-out BASIC,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
+$(foreach app,$(filter-out BASIC VI,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
+
+app_6502_VI: system_6502
+	$(PS_SCRIPT) scripts/build_vi.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 app_6502_BASIC: system_6502
 	$(PS_SCRIPT) scripts/build_basic.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
@@ -501,7 +506,7 @@ stage0_z80: directories
 
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
-	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/FWRITE.OVL' -Destination '$(SDZ80)/OS'"
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/FWRITE.OVL','$(OUTZ80)/VI.OVL' -Destination '$(SDZ80)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SDZ80)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS' -Destination '$(SDZ80)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine z80 -OutputRoot $(OUTDIR)
@@ -523,7 +528,10 @@ app_z80_$(1): system_z80
 		-m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 endef
 
-$(foreach app,$(filter-out BASIC,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
+$(foreach app,$(filter-out BASIC VI,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
+
+app_z80_VI: system_z80
+	$(PS_SCRIPT) scripts/build_vi.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 app_z80_BASIC: system_z80
 	$(PS_SCRIPT) scripts/build_basic.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"

@@ -3,6 +3,11 @@
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI stays 0x002E;
 module format 12 is private to this app. CPU interrupts remain disconnected.
 
+VI.COM also uses the checked loader and FWRITE.OVL, with a separate kind-8
+VI.OVL and fixed editor context. Its code cache and document have their own
+bank objects; see [VI.md](VI.md). scripts/app_overlay_build.ps1 supplies shared
+build/header/CRC checks for both apps. This remains an app-private format.
+
 ## Package and responsibilities
 
 Deploy all eight matching files under OS. Normal make targets stage them.

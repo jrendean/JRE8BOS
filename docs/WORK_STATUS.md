@@ -49,11 +49,18 @@ events; the user confirms correct operation on both systems.
   fresh battery-retention or FAT timestamp regression tests were performed.
 ## Editor precursor
 
-- [ ] VI.COM: a small vi-like modal ASCII editor, potentially preceding EDIT.COM.
+- [x] Initial VI.COM: a small vi-like modal ASCII editor, potentially preceding EDIT.COM.
   Start with normal/insert modes, Escape, h/j/k/l, basic insert/delete and
   :w/:q/:q!/:wq with dirty-buffer protection for one 8.3 file. Share a bounded
   source buffer/file backend with EDIT; measure both CPU budgets before choosing
   the document limit.
+  The initial implementation now provides these commands on both CPU builds,
+  with a reusable 32,767-byte gap buffer, three RAM banks/two catalog slots,
+  VERA/ANSI views and the shared checked FAT writer. See [VI.md](VI.md) for
+  deployment, keys and the hardware acceptance procedure. The user accepts the
+  edit/save/run workflow and the typing improvement; the tested physical CPU
+  was not specified. Both-CPU guest checks pass. This completes the agreed
+  initial VI scope, not standalone EDIT.COM or every possible vi feature.
 
 ## In-system device programming investigation
 
@@ -492,3 +499,64 @@ validation/recovery remains production behavior. Graphical text, sprites/assets,
 extended audio and broader BASIC language work remain separate future slices.
 Next deliverable: VI.COM with a reusable bounded ASCII buffer, normal/insert
 modes, movement/deletion, save/quit commands and dirty-buffer protection.
+
+## VI.COM initial implementation
+
+Implemented the first modal ASCII editor for both CPUs; see [VI.md](VI.md).
+The reusable gap buffer holds 32,767 bytes in two banks; a third bank caches
+the checked editor overlay so a failed FAT save can resume without rereading
+editor code from SD. The fixed context uses two catalog slots overall and
+keeps all bank-transfer buffers below $4000. VERA and ANSI serial share a
+78x24 view. Normal/insert modes, movement, insertion/deletion, :w/:q/:q!/:wq
+and dirty-state protection are present. Undo/search/save-as remain future work.
+
+Both-compiler model fixtures pass capacity, bank-boundary, randomized gap edits
+and storage-failure checks. Both-CPU ROM-to-shell guest scenarios pass creating
+and running a BASIC program, reopening/saving, discarding changes, CRLF loading,
+binary/oversized-file rejection, missing writer recovery, corrupt editor rejection
+and catalog exhaustion without releasing existing objects. Both memory gates
+pass. File loading uses a 512-byte fixed buffer after the smaller read size
+exceeded the Z80 oversized-file test budget. The BASIC frontend builds remain
+unchanged after extracting shared overlay build checks; FWRITE is byte-identical.
+
+Matching VI.COM/VI.OVL/FWRITE.OVL and release BASIC.COM are staged in both SD
+trees. No new ROM, SYSTEM.BIN or ATtiny update is needed for VI. Hardware
+acceptance of this editor is pending; the BASIC/input work was committed as
+35c7078 before starting the editor. VI changes remain local for hardware review.
+
+## VI typing responsiveness follow-up
+
+The user accepts the initial edit/save/run steps but reports very slow typing
+(CPU not specified). The editor repainted all 22 document rows after every
+insertion. Same-line edits now refresh their line; a shadow view emits changed
+runs only, including status/command rows. Structural edits and viewport changes
+retain full affected-row rendering. The extra 1896 bytes belong to the editor
+overlay's BSS; the three-bank/two-object allocation is unchanged.
+
+In the 16-character, 10 MHz guest workload, cycles fall from 306,932,000 to
+7,282,000 on 6502 and 402,648,000 to 6,847,000 on Z80. Serial bytes fall from
+32,895 to 679 on either CPU. These are simulated measurements; physical typing
+confirmation remains pending. See [VI.md](VI.md) for the bounds and retest.
+
+Both-CPU guest checks pass the bounded typing workload, VERA cell contents,
+line splitting/merging and horizontal scroll/reset, plus the existing normal
+edit/save/run, missing-writer, corrupt-overlay and catalog-exhaustion scenarios.
+Both memory gates pass. Matching VI.COM and VI.OVL are staged in both SD trees;
+replace both files together. The writer, BASIC and firmware are unchanged by
+this responsiveness revision.
+
+## Accepted VI handoff and next BASIC work
+
+The user reports the typing revision is much better after accepting the initial
+edit/save/run steps. Initial VI is complete for the agreed scope; undo, search,
+save-as and other extensions remain optional follow-ups. The user's physical
+CPU was not specified, so this does not claim a separate full hardware matrix.
+Both-CPU guest, rendering/performance and memory results above remain valid.
+
+BASIC's current shared input/frame/bitmap/PSG bindings and the standalone
+VI/save/shell/BASIC workflow are delivered. The larger general-purpose BASIC
+plan is not complete: richer IF/THEN/ELSE, real arithmetic/math, further array
+and file-language features, graphical text/sprites and higher-level audio remain
+separate slices. Recommended next bounded task: richer IF/THEN/ELSE, with
+documented nesting/colon behavior and identical fixtures on both CPUs, followed
+by defining the initial language profile and prioritizing its remaining gaps.

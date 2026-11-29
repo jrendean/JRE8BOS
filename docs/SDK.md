@@ -327,6 +327,13 @@ app-linked in `app_vera_psg.c`, with no resident growth. See
 [VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md) for the hardware report, supply
 correction, probe points and proposed TL074/LM324 line-buffer options.
 
+## Text editing
+
+VI.COM introduces reusable app-linked text editing helpers: app_text_buffer.*
+provides a bounded gap buffer over a caller-supplied storage transfer callback;
+app_terminal.* provides a VERA/ANSI text view with a platform UART backend.
+Neither adds resident services. See [VI.md](VI.md) for limits and deployment.
+
 ## Firmware Sources
 
 Board-programmed sources are separate from host OS/application code:

@@ -1,5 +1,8 @@
 # Portable General-Purpose BASIC Plan
 
+The finite initial integer release scope and acceptance gates are defined in
+[BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
+
 Status: active language/performance work, reviewed 2026-11-29. Tracked by [NEXT_WORK.md](NEXT_WORK.md); shared work and layout
 are in [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
 
@@ -273,7 +276,7 @@ Original version-9 packages were snapshotted before editing. The same five
 asserted workloads ran against original and version-10 packages in isolated
 SD images, unthrottled at simulated 10 MHz. This is emulated time, not measured
 hardware wall time. Before optimization, checked SD loading accounted for
-approximately 96ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“99.8% of each workload's cycles; parsing, value-bank transfers
+approximately 96ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ99.8% of each workload's cycles; parsing, value-bank transfers
 and remaining dispatch/console work were much smaller. The change targets that
 measured cost rather than changing arithmetic semantics or emulator pacing.
 | CPU | Workload | Before (simulated s) | After (simulated s) | Speedup | SD reads before / after |

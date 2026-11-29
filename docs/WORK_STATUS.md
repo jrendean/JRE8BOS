@@ -1,5 +1,10 @@
 # Work status and completion boundaries
 
+Initial integer BASIC release scope is defined in
+[BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md). Features are implemented;
+final candidate validation, measured stack/performance evidence and audible PSG
+acceptance remain open. Real arithmetic and broader language extensions are later releases.
+
 Sprite/performance follow-up (2026-11-29): bounded SPRLOAD/SPRITE, shared exact-size
 16x16 loading in BASIC and C GAME, and SPRITE.BAS are implemented. Both-compiler
 loader/device checks and both-CPU sprite guests pass. The user confirms all

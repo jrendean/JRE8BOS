@@ -1,5 +1,8 @@
 # BASIC feasibility profile
 
+The finite initial integer release scope and acceptance gates are defined in
+[BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
+
 For complete current keyword syntax, execution rules, examples, errors and
 limits, see the [BASIC language reference](BASIC_REFERENCE.md). This matrix is
 the summary of implemented and remaining functionality.

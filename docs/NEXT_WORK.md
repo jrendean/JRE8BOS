@@ -111,7 +111,7 @@ Start a measured BASIC responsiveness pass now and keep performance/memory/code-
 size improvements running alongside the feature sequence below. Identify the
 largest current cold/warm bottleneck before choosing the first optimization.
 
-1. Define the bounded BASIC v1 checklist; inline/nested IF/THEN/ELSE is implemented.
+1. Close the remaining gates in BASIC_RELEASE_CHECKLIST.md; initial integer release scope is defined. Start with measured performance/memory/stack work.
 2. Add timed PSG effects and complete the relevant physical checks.
 3. Deliver the complete first game using those foundations.
 

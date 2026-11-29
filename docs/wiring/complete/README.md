@@ -11,7 +11,7 @@ remain active; presence in this folder does not close them.
 - [ATTINY_INPUT_ADAPTER_PLAN.md](../../completed/ATTINY_INPUT_ADAPTER_PLAN.md): implemented and tested input adapter.
 - [CURRENT_GAL_DECODE.md](CURRENT_GAL_DECODE.md): validated current GAL decode reference.
 - [KEYBOARD_INTERFACE_PLAN.md](../../completed/KEYBOARD_INTERFACE_PLAN.md): validated ATtiny keyboard direction and retired direct polling.
-- [MEMORY_BANKING_GAL_PLAN.md](MEMORY_BANKING_GAL_PLAN.md): completed 6502/Z80 bank-window hardware and software integration.
+- [MEMORY_BANKING_GAL_PLAN.md](../../completed/MEMORY_BANKING_GAL_PLAN.md): completed 6502/Z80 bank-window integration, archived under completed plans.
 - [RTC_PLAN.md](../../completed/RTC_PLAN.md): validated MCP7940N RTC and I2C wiring.
 - [SD_SPI_WIRING_PLAN.md](SD_SPI_WIRING_PLAN.md): retired GPIO-SPI SD wiring.
 - [SNES_CONTROLLER_WIRING_PLAN.md](../../completed/SNES_CONTROLLER_WIRING_PLAN.md): validated ATtiny SNES wiring and retired direct polling.

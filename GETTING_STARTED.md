@@ -12,6 +12,11 @@ separate adapter firmware with `make attiny_input_adapter`; flashing and physica
 acceptance remain manual. See [work status](docs/WORK_STATUS.md) and
 [shared app services](docs/APP_MEDIA.md).
 
+VI.COM builds with both normal platform targets. See [VI.md](docs/VI.md) for
+the matching VI.COM/VI.OVL/FWRITE.OVL package, keys and hardware checks.
+`make test_vi` uses the existing emulator core library for both-CPU guest tests;
+building/running these tests does not resume paused emulator feature work.
+
 ## Recommended tool location
 
 Keep portable compiler ZIPs and command-line utilities under one root:

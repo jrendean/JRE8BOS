@@ -11,16 +11,18 @@ This is a working todo list for larger system direction. The current shape is:
 
 ## Status And Documentation Policy
 
-Reviewed 2026-11-28. Completed milestones are indexed in
+Reviewed 2026-11-29. Completed milestones are indexed in
 [COMPLETED.md](COMPLETED.md). Keep current architecture, ABI, SDK, and hardware
 references at stable paths even when their implementation is complete. Fully
 completed plans now live in [docs/completed/](completed/README.md), per the user's
 direction. Existing wiring history remains under `docs/wiring/complete/`.
 Completed planning documents do not mean the planned software is implemented.
 
-## Completed Baseline And Validation Checkpoint
+## Accepted baseline and historical build checkpoint
 
-Status as of the current filesystem/memory checkpoint:
+Hardware baseline notes and earlier build measurements follow. Dated byte
+counts describe their original checkpoint, not the latest BASIC/VI/input build;
+use current build reports and WORK_STATUS/NEXT_WORK for present status.
 
 - Z80 has validated the recent FAT write-management additions, including
   `MKDIR.COM` and `RMDIR.COM`.
@@ -103,158 +105,41 @@ Current flat-memory refactor direction:
 - Keep resident code/data high, resident BSS/workspace separate from the resident
   file image, and transient apps in a mostly 16 KiB window.
 - Keep banked-memory windows platform-specific behind the common OS data API.
-  The validated Z80 contract is a `$4000-$7FFF` 16 KiB window; 6502 hardware can
-  use a different decode behind the same service surface.
+  Both current boards use the validated `$4000-$7FFF` 16 KiB window. Future
+  hardware can use a different decode behind the same service surface.
 
 ## Next Work, In Order
 
-2026-11-28 Ctrl-C follow-up complete: user reports the focused physical examples
-working on both CPUs, including TYPE/HEXDUMP and VERA cancellation/recovery.
-Continue the shared app-service work from its existing implementation in
-[APP_MEDIA.md](APP_MEDIA.md); exact cancellation latency and adverse-I/O stress
-remain separate optional follow-ups.
+Reviewed 2026-11-29. The current prioritized backlog is [NEXT_WORK.md](NEXT_WORK.md);
+accepted milestones and evidence boundaries are in [WORK_STATUS.md](WORK_STATUS.md).
 
-2026-11-28 hardware update: mouse movement/buttons/wheel recovery is complete.
-The user confirms operation on both Z80 and 6502 after flashing the main ATtiny
-HEX. Corrected command TX/RX handoff, ID 03 negotiation, FA reply and positive/
-negative scroll events have acceptance evidence. Wheel support is the default;
-ATTINY_MOUSE_WHEEL=0 retains a standard-only alternative.
+- Initial VI.COM and its typing fix are accepted; undo/search and EDIT remain
+  distinct optional/future work. See [VI.md](VI.md).
+- BASIC's integer/string/array and shared input/frame/bitmap/PSG bindings are
+  delivered in the matching eight-file format-12 package. The broader BASIC
+  language profile is incomplete; richer IF/THEN/ELSE is the next bounded feature.
+- Performance, memory reduction and code-sprawl review are standing work alongside
+  feature delivery. BASIC remains slow. Publish bounded before/after results;
+  hardware measurements can also expose emulator timing/model gaps.
+- The highest shared-feature opportunities are graphics text, BASIC sprite/asset
+  bindings over existing C helpers, and timed PSG effects. The complete game is
+  still a separate large deliverable; GAME.COM remains a diagnostic demo.
+- Audio hardware is open: the user still needs to build the alternate amplifier
+  and test VERA PSG. Register/cleanup tests do not establish audible output.
+- Existing CPLD JTAG programming is sufficient; no on-board GAL programmer is
+  planned. ATtiny programming requirements are documented for later in
+  [IN_SYSTEM_PROGRAMMING.md](IN_SYSTEM_PROGRAMMING.md).
+- Emulator feature work stays paused. Hardware/backplane/new-CPU/IRQ work remains
+  separately planned; current hosts use polling. The port order remains 6809,
+  then 8088, followed by the later ports after the first 16-bit ABI review.
 
-Z80 RTC detection is restored: the user reports it working after inspecting
-wiring, with a suspected swap between PB1 SDA drive and PC2 SDA sense. PB1
-drives the 74LS07 input; PC2 senses the SDA bus. No RTC software change was
-needed. Only Z80 currently has an RTC connected. See [status](WORK_STATUS.md#current-physical-investigations).
+## Historical design and budget snapshots
 
-2026-11-25 priority update: pause further emulator feature work at the
-[documented checkpoint](../emulator/docs/PAUSED.md) and begin the portable
-[BASIC workstream](BASIC_PLAN.md). Existing emulator builds can validate guest
-software. The hardware-dependent tasks below remain open while hardware is away.
-
-BASIC now has working guest ASCII SAVE/LOAD on both CPUs, including replacement
-and empty programs. A fixed frontend plus app-local overlays solves the writer
-code-size limit without resident growth; see [APP_OVERLAYS.md](APP_OVERLAYS.md).
-Larger writable program storage now supports 32,767 source bytes through two
-32 KiB bank objects, atomic staged edits/LOAD and streamed SAVE. ABI `0x002E`
-adds the bounded object write; 6502 resident reserve is now 319 bytes. Both
-CPU guest tests cover cross-bank transfers; hardware acceptance remains open.
-Bounded FOR/NEXT and GOSUB/RETURN now work on both guest CPUs, with same-line
-continuations and banked positions.
-Integer INPUT and DATA/READ/RESTORE now work on both guest CPUs through a
-separate app-local I/O module. Explicit one-dimensional integer arrays now
-use a lazy bank object, including INPUT/READ targets and cross-bank values;
-deploy the six-file version-10 package together. Headless guest tests already
-run at turbo; quick smoke and focused/full suites are documented in
-`tests/basic/README.md`.
-Scalar strings A$..Z$ now support assignment, checked concatenation and PRINT,
-using a lazy bank object with slot reuse and failure-preserving commits.
-BASIC execution speed is a tracked TODO in BASIC_PLAN.md: reduce repeated SD
-overlay loading and measure statement latency on both 10 MHz CPUs.
-String INPUT now accepts whole lines with editing, 255-byte validation and
-failure-preserving storage. LEFT$/RIGHT$/MID$ now run in a separate BASICSTR
-module with a documented contract and unchanged resident ABI. LEN/ASC/VAL and
-CHR$/STR$ now complete the eight listed scalar string functions, including
-numeric use across conditions, loops and array indices. String comparisons,
-one-dimensional string arrays and MID$ assignment are complete. Next are
-remaining language features and further measured speed work,
-followed by the documented device bindings and stack/timing measurements.
-
-1. [x] Hardware-check COPY/MOVE file-boundary Ctrl-C on both CPUs. The user
-   confirms it and both compiler regression suites pass. The current file,
-   including overwrite/retry and MOVE source deletion, finishes before stopping.
-   Wildcard batches no longer invalidate their source cursor with destination
-   probes. 6502 COPY/MOVE reserves are 1,601/1,567 bytes; resident free space stays
-   734 bytes. The first memory pass is already smoke-tested on both CPUs; see
-   [MEMORY_REVIEW.md](MEMORY_REVIEW.md). Keep this check short; the longer manual
-   matrix remains optional.
-2. [ ] Diagnose VERA PSG output and the newly built amplifier separately. The
-   current lack of confirmed sound does not establish whether software, VERA
-   output, wiring, or the amplifier is responsible. The user reports VeraX and a
-   Sirius TL074 circuit apparently powered by +5 V/GND instead of its +/-12 V.
-   Software audit and bounded PSG tests are implemented; supply measurements and
-   scope/audio confirmation remain. See [VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md).
-3. [ ] Establish the shared app-linked input/VERA interface used by C games and
-   BASIC bindings, extending the existing headers rather than duplicating them.
-   Include graphics/audio cleanup, timing, and capability contracts.
-   The initial shared implementation now exists and GAME consumes it; see
-   [APP_MEDIA.md](APP_MEDIA.md). BASIC/editor/complete-game adoption remains.
-4. [ ] Audit the completed OS, app ABI, serialized structures, drivers, and build
-   assumptions for portability before starting another CPU port. Keep the
-   recovered memory reserve.
-5. [ ] Deliver complete games and a portable general-purpose BASIC in measured
-   stages; see [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
-   BASIC has a working integer/string baseline; the complete game and remaining
-   BASIC language/device profile are open.
-6. [ ] Build `EDIT.COM`, a compact DOS-EDIT-inspired full-screen text editor. Start
-   with one 8.3 text file, VERA text rendering, keyboard cursor/edit commands,
-   session-only dirty-state handling, complete-file save, and a 64 KiB banked
-   document limit. Keep it a transient app and use app-local FAT write code so
-   it does not grow `SYSTEM.BIN`. Larger documents, multiple buffers, search,
-   and DOS-compatible UI details are follow-on work.
-   Possible precursor: `VI.COM`, a small vi-like normal/insert modal editor
-   with h/j/k/l, Escape, basic insert/delete, :w/:q/:q!/:wq and dirty-file
-   protection. Reuse a bounded document/file backend between both editors.
-7. [ ] Add an app-linked command-option helper. New or substantially revised apps
-   should accept `-h`, `--help`, and `/?`, while retaining existing positional
-   syntax for compatibility. Named options should be introduced only where they
-   make a command clearer (for example `--path`, `--length`, `--force`), may be
-   supplied in any order, and must not require a resident parser or a wholesale
-   rewrite of stable utility commands.
-8. [ ] Hardware cleanup for ongoing tinkering: new boards and a backplane should
-   reduce wiring risk before software starts depending on more signals.
-9. [ ] Investigate in-situ ATtiny/GAL/CPLD programming from an application on
-   each current system, so chips can remain on their boards. Inventory exact
-   parts, programming interfaces/voltages, shared-pin isolation/reset wiring,
-   supported images and verify/recovery paths. Establish whether programming an
-   active decoder/MMU stops the CPU and needs an independent helper. Record
-   per-device feasibility and both-CPU app budgets before implementation; see
-   [investigation scope](WORK_STATUS.md#in-system-device-programming-investigation).
-
-The CPU-port order remains MC68B09P, then 8088, then 68000/8086 after the first
-16-bit port exposes remaining ABI/toolchain issues. RTC-backed FAT timestamps,
-shell editing, uniform adapter input, and data banking on both current CPUs are
-completed baseline work, not prerequisites still waiting to be implemented.
-
-Paused filesystem work to resume after memory/layout stabilization:
-
-- Files and paths: nested 8.3 path traversal, broader append/update,
-  multi-cluster file creation, `mkdir`/`rmdir`, basic copy, wildcard copy, move,
-  wildcard move, wildcard delete, shared resident path resolution for apps, and
-  label writing now exist.
-- Errors and status: fuller last-error reporting, shared built-in/app error
-  formatting, and clearer human-facing error text.
-- Disk and system metadata: first free/total space, cluster size, filesystem
-  type, SD addressing mode, and label reporting is implemented through
-  `LABEL.COM /v`; volume label writing is implemented through `LABEL.COM`.
-  Manual media reinitialization exists through the resident `media refresh`
-  command. The current VERA SD backend does not provide reliable card-change
-  detection, so automatic media-change handling is deferred unless future
-  hardware or a backend exposes a clear signal. Directory listings print FAT
-  write timestamps; creation/update paths use validated RTC values with the
-  deterministic 1980 fallback when the RTC is unavailable or invalid.
-- Still deferred: long filenames, automatic media-change detection, random
-  in-place file modification, and generic partial
-  overwrite/truncate APIs. `EDIT.COM` can initially save by rewriting its whole
-  file through app-local write support, so none of those are blockers for the
-  first editor.
-
-Immediate memory/layout questions:
-
-- Can the 6502 resident image avoid crossing `$FE00` while FAT and process
-  services continue to grow?
-- Can stage zero get smaller without depending on inherited VERA SD card state?
-  The attempted inherited-state optimization reduced it to about 3100 bytes, but
-  failed on hardware with `S0 read $02`.
-- Continue measuring resident read/path services separately from app-local FAT
-  mutation stacks so future app features do not quietly consume `SYSTEM.BIN`.
-- Does the new 6502 VERA SD read/write assembly path provide the expected
-  hardware speedup without regressions in boot, file reads, or writes?
-- Keep removing platform-specific staging code that can be replaced with
-  role-based or platform-neutral boot contracts.
-- Should the fixed 6502 OS vector/command-line/cache page remain at `$8000`, or
-  should those addresses be moved/abstracted as part of the memory ABI?
-- Should memory size reports and map checks become mandatory build output before
-  more resident FAT features are added?
-
+The sections below preserve earlier measurements, proposals and implementation
+checkpoints. Unchecked historical steps may have been superseded by shipped
+BASIC/VI overlays, object writes and shared services. Use the current indexes
+above for priorities; retain genuinely open architecture/hardware questions.
+Rebuild size reports rather than treating historical byte counts as current.
 ### Measured Budget Review After Ctrl-C
 
 2026-11-15 FAT memory-recovery pass; release flags and guards unchanged:
@@ -750,7 +635,7 @@ Todo:
   JREZ80 prototypes: use the active GALs for decode/strobe generation only, and
   put bank state plus 16 KiB window selection in one ATF1504AS-class
   memory-management CPLD if possible. The current plan is documented in
-  `docs/wiring/complete/MEMORY_BANKING_GAL_PLAN.md`.
+  `docs/completed/MEMORY_BANKING_GAL_PLAN.md`.
 - Keep new board/backplane work in view. Cleaner CPU, memory, I/O, and backplane
   boards may be the practical prerequisite for reliable bank select, keyboard, and
   controller wiring.

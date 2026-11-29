@@ -1,0 +1,124 @@
+# Remaining work: quick wins and shared foundations
+
+Reviewed 2026-11-29 against WORK_STATUS, BASIC/GAME/CTRL-C plans, ROADMAP,
+memory/VERA investigations and current app sources. Older unchecked design
+tasks are not proof of missing implementations. Sizes below describe relative
+scope, not time estimates or guaranteed hardware outcomes. Each row has its
+own completion boundary; completing one does not close the whole BASIC plan.
+
+## Delivered baseline
+
+Both CPU ports have staged boot, bank objects, FAT mutation commands, RTC
+software, cooperative cancellation, shared input/frame/bitmap/PSG services,
+BASIC bindings and the initial VI edit/save/run workflow. BASIC private overlays,
+checked FAT saves, code caching, and the four-bank service/cache reservation
+are implemented. GAME remains a bitmap/sprite/input demonstration, not a
+complete game. VI's initial scope is complete; undo/search and EDIT are separate.
+
+## Quick, bounded wins
+
+| Work | Scope | Whole item is complete when | Benefit |
+| --- | --- | --- | --- |
+| Richer BASIC IF/THEN/ELSE | Small to medium | Define nesting, colon and skipped-branch rules; implement them; pass host/both-CPU fixtures and ship an example | Most direct next language improvement; helps interactive/game programs |
+| Define the initial BASIC release profile | Small documentation/decision task | Publish required v1 features versus explicit later extensions, numeric rules and acceptance checklist | Prevents an indefinitely expanding definition of "BASIC done"; does not itself finish BASIC |
+| Common command-option helper | Small to medium | Agree existing command conventions; add an app-linked helper and migrate two appropriate consumers with error/help tests | Consistent options for diagnostics, editors and later apps; avoid a generic framework without consumers |
+| VI search or bounded undo | Separate small to medium features | One feature with documented limits, dirty/save behavior and both-CPU tests | Useful editor improvement and possible EDIT reuse; optional, not an unfinished initial VI requirement |
+| Focused hardware evidence | Small test session; diagnosis size unknown | Record repeated VERA version reads and current GAME verification on each board; give retained issues an explicit disposition | Can close individual investigation items; do not promise every VERA fault is a quick fix |
+
+## Standing performance, memory and code-size workstream
+
+This remains ongoing across every feature slice; it is not an item that becomes
+permanently complete after one optimization. The user reports BASIC.COM is still
+slow. BASIC responsiveness is an active problem, even though input correctness
+and the current bindings are accepted. Track bounded improvements within this
+standing workstream and publish their individual completion evidence.
+
+- Profile BASIC startup and ordinary programs: cold/warm SD reads, module loads,
+  CRC work, expression/string reparsing, bank-service calls/copies and time spent
+  servicing input or waiting for devices. Separate first-launch and steady-state
+  costs; preserve readable workloads and before/after results on both CPUs.
+- Review code and memory sprawl: duplicated app/module code, unnecessary always-
+  linked helpers, repeated conversions/parsing, large live buffers, private
+  caches and object lifetimes. Share behavior where consumers actually agree;
+  measure abstraction overhead as well as savings. Prefer measured changes to
+  a broad rewrite or new infrastructure without a concrete consumer.
+- Record COM/overlay/resident/ROM size, fixed/overlay BSS, stack high-water, RAM
+  banks/catalog slots, SD traffic and input/cancellation latency. Existing memory
+  gates are minimum safety checks, not proof of efficient memory use.
+- Compare plain copies with compression including compression/decompression
+  time, scratch/stack/code cost, cold loading and repeated swaps. The current
+  bank reservation is implemented; do not change it without evidence.
+- Run the relevant behavioral/failure tests after each improvement, then use
+  physical workloads to confirm practical gains. Keep public C contracts and
+  both-CPU behavior aligned. Existing project rules still require explicit
+  approval before introducing assembly based on measured C results.
+
+Hardware measurements also provide emulator-accuracy evidence: run the same
+deterministic workloads with matching clocks, binaries, SD layout and inputs;
+compare elapsed time, I/O counts and, where available, bus/device traces.
+Differences can expose CPU-cycle, wait-state, UART/SPI/SD or MMIO-model gaps.
+Emulated cycle totals alone are not hardware timing evidence, and faster guest
+code does not automatically make a device model more accurate. Keep old fixtures
+as regression references; avoid optimizing the guest around an emulator defect.
+Record discrepancies in emulator/docs/ACCURACY.md or PAUSED.md as appropriate;
+emulator feature development remains paused until explicitly resumed.
+
+## Work with the largest shared benefit
+
+| Work | Scope | Consumers and reuse | Completion boundary |
+| --- | --- | --- | --- |
+| Graphics text | Medium | Shared app-linked text rendering for BASIC graphics PRINT/LOCATE and C-game HUD/help/menu text | Choose font/layout ownership, clipping/colors and bounded rendering; expose both consumers; prove shell recovery and both CPU budgets |
+| Sprite/resource bindings | Medium | Reuse existing C sprite/upload/resource helpers in BASIC; establish reusable asset validation and ownership for games | Document BASIC syntax; implement checked bindings, a shipped example, failure cleanup and both-CPU tests; do not duplicate the existing C transport |
+| Timed PSG effects | Medium | Shared nonblocking effect sequencing for BASIC and the complete game | Define channel ownership, timing/mute/cancel semantics; demonstrate one BASIC and one C consumer; check audible output separately from register writes; PCM/music remain later |
+| Stack and I/O performance measurements | Medium, bounded measurement pass | BASIC, VI/EDIT, GAME, file commands and future ports | Measure worst-case stack, cold/warm overlay/SD costs and input latency on both CPUs; compare copying with compression including decompression/scratch cost; publish results and optimize only proven bottlenecks |
+| Text-buffer/file/UI reuse for EDIT | Medium to large | Existing VI gap buffer, terminal view and checked writer are foundations | Deliver the distinct EDIT interaction model and documented capacity with save/error/cancel/dirty-state acceptance; remeasure before adopting the older 64 KiB target |
+| Real-number/math backend | Large; start with feasibility measurements | General-purpose BASIC and the planned trajectory example | Choose numeric semantics/precision/overflow and measure code/BSS/stack/runtime on both compilers before broad language integration; not a quick parser patch |
+| Sequential file/caching improvements and file APIs | Large if public semantics change | All SD-heavy apps; later BASIC file channels/records | Profile current paths first; define handles, errors, cache invalidation, cancellation and write safety; run FAT fault tests, memory gates and hardware checks |
+
+Graphics text is the clearest next shared feature: bitmap drawing already works,
+but BASIC graphics mode cannot use normal console PRINT, and a finished game
+needs readable HUD/menu text. Existing VI text-mode terminal rendering is a
+useful precedent, not a ready-made bitmap renderer. Keep graphics/session policy
+app-linked and preserve the console/font/VRAM ownership rules.
+
+Audio hardware prerequisite, confirmed by the user 2026-11-29: build the
+alternate amplifier circuit and then test VERA PSG. This is open hardware
+work, not evidence of a missing PSG API or a completed audible-output milestone.
+Software effects can be tested independently, but their physical acceptance
+must wait for that circuit/test; follow VERA_AUDIO_BRINGUP.md.
+
+## Remaining product and platform milestones
+
+| Area | Remaining work / disposition |
+| --- | --- |
+| BASIC language | Beyond IF: real math, multidimensional arrays/OPTION BASE, string READ/DATA, further INPUT/file features, CONT semantics, structured source/procedures and formatted output. Select v1 requirements rather than treating every proposal as mandatory. |
+| BASIC device surface | Graphics text/assets above; LCD and RTC/string-time bindings, validated low-level access and richer audio remain separate proposed extensions. Core input/frame/bitmap/PSG bindings are already delivered. |
+| Complete game | Original Breakout-style model, collision/scoring/serve/lives, five levels, menus/HUD, three controls, PSG effects/mute, assets, tests, cleanup and physical acceptance. Existing GAME.COM is a diagnostic foundation. Large, finite deliverable. |
+| Filesystem/shell | Random/in-place write semantics and BASIC file channels, mid-file COPY/MOVE cancellation with FAT cleanup/source preservation, broader shell features and portability review. File-boundary cancellation and current mutation commands are complete. |
+| VERA/physical investigations | Exact installed firmware identity, SPI Slow Clock/Auto-TX discrepancy, retained banked-loading/read-counter issues, and missing explicit physical acceptance of particular audio/transfer paths. Keep confirmed fixes separate from electrical hypotheses. |
+| Memory/build/portability | Measured stack/bank/cache/compression work and representative ABI/serialized-format/driver builds before new ports. Data banks and private overlays exist; do not reopen them as missing primitives. |
+| Ctrl-C | Initial milestone complete. Remaining work is adverse-I/O/latency coverage, safe mid-file writes/copies and adoption as new long-running features arrive. VI deliberately returns to normal mode instead of discarding its document. |
+| Interrupts | Resident vector/dispatch/acknowledgment, source wiring and bounded handlers on both CPUs. Large hardware/software milestone; current hosts remain polling. |
+| Hardware/backplane/new CPUs | Board/backplane cleanup and staged 6809, 8088/8086, 68000 toolchain/boot/ABI/driver/app validation. Large projects; evaluate one port at a time. |
+| Emulator | Feature development remains paused. Use existing builds for guest tests; resume accuracy/device/UI work only when requested. |
+| ATtiny programming | Requirements documented in IN_SYSTEM_PROGRAMMING.md; hardware choice/read-only prototype/writer deferred. CPLD uses its existing JTAG header; on-board GAL programming is excluded. |
+
+## Suggested sequence
+
+Start a measured BASIC responsiveness pass now and keep performance/memory/code-
+size improvements running alongside the feature sequence below. Identify the
+largest current cold/warm bottleneck before choosing the first optimization.
+
+1. Define the bounded BASIC v1 checklist while implementing richer IF/THEN/ELSE.
+2. Deliver shared graphics text with a BASIC example and a C HUD/demo consumer.
+3. Add BASIC sprite/resource bindings over the existing shared helpers.
+4. Add timed PSG effects and complete the relevant physical checks.
+5. Deliver the complete first game using those foundations.
+
+Continue performance/memory/code-size work alongside this sequence, beginning
+with BASIC's reported slowness; each change needs a bounded workload and measured
+result. Keep real arithmetic as a separately
+measured BASIC project; it is required for the trajectory example, not for the
+integer C brick-breaker. EDIT and optional VI enhancements can then reuse the
+accepted buffer/save/view services. This sequence is a recommendation; no new
+feature implementation starts during this backlog review.

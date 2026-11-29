@@ -16,9 +16,11 @@ This document describes the ABI and memory layout that exists today. It is descr
   - Shell commands under `OS/`: `HELP.COM`, `TYPE.COM`, `LOAD.COM`, `LABEL.COM`,
     `PWD.COM`, `DIR.COM`, `DATE.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
     `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, and the
-    initial integer-profile `BASIC.COM` (see [BASIC_COMPATIBILITY.md](BASIC_COMPATIBILITY.md))
-  - BASIC's app-local executable modules: `OS/BASIC.OVL` and `OS/FWRITE.OVL`;
-    deploy with the matching BASIC.COM. See [APP_OVERLAYS.md](APP_OVERLAYS.md).
+    integer/string/device-profile `BASIC.COM` and modal editor `VI.COM`.
+  - BASIC's eight-file private format-12 package is listed in
+    [APP_OVERLAYS.md](APP_OVERLAYS.md); deploy it together.
+  - VI uses matching VI.COM/VI.OVL and the shared FWRITE.OVL;
+    see [VI.md](VI.md). Private overlays do not change the resident ABI.
   - Stable diagnostics and utilities: `UTILS/HELLO.COM`, `UTILS/LED.COM`,
     `UTILS/LCD.COM`, `UTILS/VERA.COM`, `UTILS/DEBUG.COM`, `UTILS/SD.COM`,
     `UTILS/BANK.COM`, `UTILS/HEXDUMP.COM`, `UTILS/MEM.COM`, `UTILS/BENCH.COM`,
@@ -76,7 +78,9 @@ Current system images reclaim the boot ROM address range as RAM in stage zero on
 both supported platforms, before the resident system is entered. The extra
 512 KiB SRAM installed on both current boards is exposed through the banked-
 memory ABI. The banking backends are hardware-validated; the `0x002E` object-
-write service is newly guest-tested and still awaits hardware acceptance.
+write service is exercised by the accepted BASIC/input and VI workflows.
+Automated range/ownership/failure checks remain distinct from exhaustive
+physical stress testing.
 
 ## Boot Services ABI
 

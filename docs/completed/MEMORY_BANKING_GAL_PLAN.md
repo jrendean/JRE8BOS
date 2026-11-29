@@ -1,9 +1,10 @@
 # Memory Banking GAL Plan
 
-This is the near-term banking plan for the current wired JRE6502 and JREZ80
-systems. The goal is to keep the current CPU GALs recognizable, regain the I/O
-selects consumed by ROM-disable feedback where practical, and add a 16 KiB
-banked SRAM window using one ATF1504AS-class memory-management CPLD if possible.
+Completed current-board data-banking plan, archived 2026-11-29. Both 6502 and
+Z80 hardware/software integration are accepted. The design/prototype prose
+below is retained as implementation history, not an instruction to rebuild it.
+Current memory contracts are in [MEMORY_LAYOUT.md](../MEMORY_LAYOUT.md);
+new performance/cache work is tracked in [NEXT_WORK.md](../NEXT_WORK.md).
 
 ## Status
 
@@ -18,9 +19,10 @@ banked SRAM window using one ATF1504AS-class memory-management CPLD if possible.
 - **Shared software complete for current data banking:** the resident OS owns
   app-bank allocation, object lifetime, and bounded object reads. `BANK.COM`
   owns raw diagnostics and direct VERA file-to-bank transfers.
-- **Next OS banking step is deferred:** reserve OS bank `$04` for the phased
-  filesystem-workspace plan in `docs/ROADMAP.md`; it will expand runtime workspace
-  and caches but will not by itself shrink `SYSTEM.BIN`.
+- **Separate OS-workspace follow-up:** OS banks are already reserved, and the
+  Z80 boot/mount sector uses the start of bank `$04`. Further filesystem caches
+  or workspace relocation are separate measured work, not an unfinished part
+  of this accepted app data-banking milestone.
 
 ## Design Direction
 

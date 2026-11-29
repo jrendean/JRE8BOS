@@ -139,7 +139,9 @@ Remaining rollout and design guidance:
    confirms the current file completes before abort is reported. Both compiler
    regression suites pass. Mid-file cancellation
    remains separate work requiring FAT-chain cleanup and source-preservation rules.
-4. [ ] Reuse the helper in future editor and complete-game loops. BASIC and
+4. [ ] Continue helper adoption in the complete game and future features. VI
+   already uses the event predicate and cancels to normal mode without losing
+   dirty text. BASIC and
    bounded PSG already use cancellation; extend their coverage as features grow.
    Specify resource/display/audio cleanup before inserting checkpoints.
 

@@ -1,17 +1,20 @@
 # Shared app media services
 
-Initial reusable slice, 2026-11-28. Public C interfaces are grouped by the
+Initial reusable slice, 2026-11-28; status reviewed 2026-11-29. Public C interfaces are grouped by the
 optional `src/apps/app_media.h`; each consumer links only the implementations
 it needs. GAME uses capabilities, retained input, session cleanup and frame
 polling. BASIC consumes the same capabilities, retained input, frame clock,
-graphics ownership and PSG services through its format-11 device overlay.
+graphics ownership and PSG services through its private format-12 device overlay.
 The shared bitmap primitives provide checked pixel, line, circle and clear
 operations. See BASIC_REFERENCE.md for BASIC binding semantics; EDIT remains
 a later consumer.
+VI already uses shared text-buffer/terminal/file services; its initial scope
+is accepted. Graphics text, sprites/assets in BASIC and timed PSG effects remain
+distinct future shared-media slices; see NEXT_WORK.md.
 No new OS vectors, loader regions or CPU interrupt wires are introduced.
 
-The next input slice routes GAME movement through the shared action mapper.
-It adds a reusable bounded coordinate helper and explicit input-loss reporting;
+The implemented input slice routes GAME movement through the shared action mapper.
+It includes a reusable bounded coordinate helper and explicit input-loss reporting;
 mouse motion/wheel now exercise the same state interface as keyboard and SNES.
 
 ## Capabilities

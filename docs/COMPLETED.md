@@ -1,8 +1,8 @@
 # Completed Milestones
 
-Reviewed 2026-11-28 against project records, source, and user hardware reports.
+Reviewed 2026-11-29 against project records, source, and user hardware reports.
 This is an index of accepted milestones. The active backlog and remaining
-validation work stay in [ROADMAP.md](ROADMAP.md).
+validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_STATUS.md).
 
 ## Implemented Baseline
 
@@ -23,7 +23,9 @@ validation work stay in [ROADMAP.md](ROADMAP.md).
   Full manual/fault coverage is not implied. See [MEMORY_REVIEW.md](MEMORY_REVIEW.md).
 - [x] Data banking, ownership/catalog APIs, `BANK.COM`, and file-to-bank loading
   on Z80 and manufactured-PCB 6502, validated on hardware. Banked executable
-  overlays and a general mutable-object write API remain separate work.
+  app-private overlays and bounded object writes are also implemented under ABI
+  0x002E and exercised by BASIC/VI; arbitrary relocatable executable banking is
+  still a separate future feature.
 - [x] MCP7940N RTC, buffered I2C, `DATE.COM`, and `UTILS/I2C` diagnostics,
   validated on hardware.
   The 2026-11-28 Z80 detection report is now resolved per user testing; a swap
@@ -40,10 +42,11 @@ validation work stay in [ROADMAP.md](ROADMAP.md).
 - [x] Uniform ATtiny keyboard/mouse/four-SNES transport and resident adapter-event
   ABI; direct CPU PS/2 and direct `SNES.COM` polling retired. Hardware transport
   validation on both hosts is recorded in the roadmap. ABI `0x002D` adds app
-  UART events; shared game-action policy remains open.
+  UART events; current ABI is 0x002E. Shared retained input/actions now serve GAME
+  and BASIC, with source-side motion retention and receive-integrity recovery.
 - [x] App-linked banked-resource, VERA bitmap/sprite, and SNES helpers plus
-  `GAMES/GAME` demo. Full games, final assets, and common mouse/key action mapping
-  remain open.
+  `GAMES/GAME` demo. Common mouse/key/SNES actions and bounded timing/session/PSG
+  services are implemented; the complete game and final assets remain open.
 - [x] First [cooperative Ctrl-C milestone](CTRL_C_PLAN.md), accepted after
   hardware testing of input, benchmarks and GAME. ABI `0x002D` merges serial
   and adapter events; apps opt in through shared helpers and cleanup checkpoints.
@@ -61,6 +64,20 @@ validation work stay in [ROADMAP.md](ROADMAP.md).
   cause and earlier 6502 banked-loader stall remain separate investigations.
 - [x] CPU-specific VERA SD payload loops behind portable C interfaces. Z80
   performance/correctness validated; 6502 hardware timing/correctness remains open.
+
+## Recent software and assessment milestones
+
+- [x] BASIC input recovery accepted on both CPUs, 2026-11-29: host-edge IRQ
+  servicing, motion retention and PS/2 integrity/recovery fixes remove the
+  reported freezes/false wheel data. Core BASIC input/frame/bitmap/PSG bindings
+  and private format-12 caches are delivered; broader BASIC and performance
+  work remain open. See [WORK_STATUS.md](WORK_STATUS.md).
+- [x] Initial VI.COM scope accepted, 2026-11-29: edit/save/run and typing
+  improvement reported working. Both-CPU guest and memory checks pass; the
+  user's physical CPU was unspecified. Undo/search/EDIT remain separate work.
+- [x] In-system programming assessment and ATtiny requirements documented:
+  retain existing CPLD JTAG header and external GAL programming. ATtiny
+  hardware/app implementation is deferred, not completed.
 
 ## Planning Completed; Runtime Work Still Open
 

@@ -196,21 +196,28 @@ overwrite the high resident OS.
 
 BASIC has a fixed frontend/context below `$4000`, a flat-only 512-byte scratch
 at `$4000-$41FF`, and one code overlay at `$4200-$7CFF`. The `$7D00-$7EFF`
-512-byte stack gate remains. Version-10 packages contain BASIC.COM, BASIC.OVL,
-BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL and FWRITE.OVL. Fixed BSS remains
-682 bytes on both CPUs (including the 192-byte engine transfer buffer); measured frontend ends are `$3FB6` / `$3B02`.
+512-byte stack gate remains. The matching private format-12 package contains
+BASIC.COM, BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL,
+BASICMEM.OVL and FWRITE.OVL. Current fixed frontend BSS is 680/686 bytes on
+6502/Z80, ending at `$3FFD` / `$3DF8`; see APP_OVERLAYS.md for measured module bounds.
 
-Two 32 KiB source objects consume four banks/two catalog slots. The optional
+Two 65,535-byte source/cache objects consume eight banks/two catalog slots;
+the source limit remains 32,767 bytes. The optional
 numeric-array object consumes two more banks/one slot. The optional string
 object reserves 65,535 bytes (four banks/one slot): 26 scalar double records,
 a 130-byte array directory and space for 101 string-array elements in total.
-Each value remains limited to 255 bytes. Everything active uses ten banks and
+Each value remains limited to 255 bytes. Everything active uses fourteen banks and
 all four catalog slots. Flat scratch holds either LOAD's sector workspace or
 a resolved string-commit mailbox; these operations do not overlap. Source/value bank
 transfers use fixed 64-byte bounce buffers; engine snapshots use a separate
 192-byte fixed buffer. Modules switch only after returning
 to the fixed dispatcher, which follows chained requests before engine resume.
 See [APP_OVERLAYS.md](APP_OVERLAYS.md) for ownership, publication rules and ABI.
+
+VI uses a fixed context below `$4000`, one editor/writer overlay at
+`$4200-$7CFF` and the same stack gate. Its 32,767-byte document reserves two
+banks; the checked editor code cache reserves one more. Two catalog slots
+suffice. Current measured payload/BSS limits are in [VI.md](VI.md).
 
 ## Z80
 

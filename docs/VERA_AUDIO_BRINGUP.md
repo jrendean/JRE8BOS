@@ -4,6 +4,12 @@ Status: software audit and diagnostic implementation, 2026-11-16. Host tests
 and both CPU builds pass. Audible output, actual supply measurements and circuit
 corrections still need hardware confirmation.
 
+User update, 2026-11-29: the alternate amplifier circuit still needs to be built
+and VERA PSG still needs its physical test. Keep this hardware milestone open.
+Shared PSG/BASIC bindings and automated register/cleanup checks do not establish
+audible output. Build and verify the intended amplifier supply/biasing, then
+run the known-tone procedure below and record each CPU's result.
+
 ## Hardware Report And First Finding
 
 The user has a VeraX, a multimeter, scope and powered speakers. The amplifier

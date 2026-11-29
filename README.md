@@ -43,6 +43,10 @@ both compilers. `make size` reports resident room and the tightest 6502 app rese
 Portable BASIC is now in its first integer prototype stage. See its
 [build/run instructions](src/apps/basic/README.md) and
 [implemented/planned language profile](docs/BASIC_COMPATIBILITY.md).
+It includes string/array and shared input, frame, bitmap and PSG bindings;
+the broader language plan and performance work remain open. [VI.COM](docs/VI.md)
+provides the accepted initial edit/save/run workflow. `make test_vi` runs its
+both-CPU model and guest checks using the existing emulator library.
 `make test_basic` runs the shared engine fixtures. Emulator feature work is
 [paused with a resume backlog](emulator/docs/PAUSED.md).
 
@@ -72,6 +76,10 @@ output/              generated binaries and staged SD-card trees
 - [SDK](docs/SDK.md): transient application development.
 - [Interrupt architecture](docs/INTERRUPT_ARCHITECTURE.md): proposed interrupt uses, hardware adaptation, CPU-specific limitations, and implementation order.
 - [Roadmap](docs/ROADMAP.md): active and future work.
+- [Next work](docs/NEXT_WORK.md): current quick wins, shared foundations and the
+  standing performance/memory/code-size workstream.
+- [Documentation review](docs/DOCUMENTATION_REVIEW.md): current versus historical
+  status, completed-plan moves and remaining evidence boundaries.
 - [Work status](docs/WORK_STATUS.md): reconciled milestones, completion boundaries
   and separate hardware acceptance.
 - [Completed milestones](docs/COMPLETED.md): implemented baseline and document lifecycle.

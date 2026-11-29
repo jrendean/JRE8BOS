@@ -15,6 +15,12 @@ remain in [WORK_STATUS.md](../WORK_STATUS.md) and [ROADMAP.md](../ROADMAP.md).
   and the former direct-polling application retired.
 - [RTC](RTC_PLAN.md): core RTC/I2C/date and FAT timestamps accepted; the Z80
   detection report was resolved on 2026-11-28, with a suspected SDA wire swap.
+- [Current-board memory banking](MEMORY_BANKING_GAL_PLAN.md): both CPU GAL/MMU
+  integrations, 16 KiB window, allocation/catalog and transfer services accepted;
+  later caches/performance work remains separate.
+- [Accepted input recovery log](INPUT_RECOVERY_LOG.md): completed 2026-11-29
+  investigation into BASIC input freezes/overflows/false wheel events, retaining
+  intermediate evidence separately from current deployment instructions.
 
 Current architecture/API references retain their stable paths. Existing wiring
 history and operational references remain in [wiring notes](../wiring/README.md).

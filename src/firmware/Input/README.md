@@ -3,6 +3,13 @@
 This folder is for firmware that runs on a small AVR input adapter, separate
 from the 6502/Z80 OS builds.
 
+Current acceptance, 2026-11-29: BASIC/input recovery works on both physical
+systems with the main receive-integrity build (4770 flash bytes, BSS 153).
+Normal BASIC builds omit optional diagnostic logging. Historical promotion and
+failed diagnostic-build records do not identify the current HEX byte-for-byte.
+In-system programming requirements are [documented for later](../../../docs/IN_SYSTEM_PROGRAMMING.md);
+the accepted pin map is unchanged.
+
 Current hardware target:
 
 - ATtiny861A
@@ -185,7 +192,7 @@ command bits, parity, stop, ACK/NACK, timeouts and immediate FA reception. A
 saved pre-fix transmitter fails the same rising-edge data assertion. These
 checks establish a code correction, not physical timing acceptance.
 
-Current image: `output/attiny/input_adapter_attiny861a.hex`, the accepted wheel
+2026-11-28 promotion (historical): `output/attiny/input_adapter_attiny861a.hex`, the accepted wheel
 txfix profile promoted to the main build. Superseded diagnostic HEX copies are
 removed after confirming the main file is byte-identical to the accepted image.
 Use `ATTINY_MOUSE_WHEEL=0` to build a standard-only alternative if needed.
@@ -212,46 +219,20 @@ See:
 - `docs/completed/ATTINY_INPUT_ADAPTER_PLAN.md`
 - `docs/completed/KEYBOARD_INTERFACE_PLAN.md`
 
-### Host-edge interrupt follow-up (hardware acceptance pending)
+### Host-edge servicing and motion retention (accepted)
 
-The current main HEX handles host LATCH/CLOCK (PB0/PB1, PCINT8/9) in the existing
-pin-change ISR, before PS/2 sampling. Host data no longer waits for foreground
-PS/2 decoding or SNES polling. Host state is volatile; queue publication and
-READY updates preserve interrupt state and are atomic against the host ISR.
-The main loop retains an atomic idle-timeout check. Transactions remain active
-through the final bit until LATCH falls, as in the preceding lifetime fix.
+The current firmware handles host LATCH/CLOCK through pin-change interrupts,
+with foreground packet preparation and bounded ISR serialization. Transactions
+remain active through their final bit until LATCH falls. Signed relative X/Y/
+wheel totals survive a busy host outside the event FIFO; keyboard/button/status
+messages retain FIFO priority and motion/wheel service alternates. Genuine
+FIFO/RX loss or accumulator saturation still reports INPUT_LOST.
 
-A regression drives two complete packets through the enabled interrupt masks
-without calling foreground host servicing. It fails on the previous polled
-firmware and passes now, including all payload bits, interrupt-state handling,
-transaction completion and recovery after timeout. Standard/wheel, keyboard,
-mouse and PS/2 transmit fixtures pass; the 8 KiB flash gate passes. These logic
-tests do not establish electrical timing acceptance on physical boards.
-
-Flash output/attiny/input_adapter_attiny861a.hex, then power-cycle the adapter,
-mouse and computer. Install the matching updated OS/BASICDEV.OVL from the
-Z80 SD tree; retain the current diagnostic BASIC.COM and SYSTEM.BIN. Test short movement
-bursts and Space reports first: movement samples should advance, loss should
-stay zero, and no BASIC input: invalid frame messages should appear. Test wheel
-and buttons separately afterward. No fuse changes are required.
-
-### Relative-motion retention while the host is busy
-
-Mouse X/Y/wheel reports accumulate in three protected signed 16-bit totals,
-then emit existing signed-byte packets when the host reads. They no longer
-consume the 15-entry event FIFO. Keyboard/button/status messages retain FIFO
-order and priority; motion/wheel service alternates when both are pending.
-READY covers both queued messages and pending motion. F11 recovery waits for
-pending motion too. Genuine FIFO/RX loss or accumulator saturation still emits
-INPUT_LOST; errors are not hidden. Seven SRAM bytes were added, not banks.
-
-The production test first reproduces FIFO overflow from 300 reports with no
-host reads, then verifies exact delayed totals (900,-600,-300 in wheel mode),
-key priority, IRQ serialization, READY transitions, signed limits and real
-saturation reporting. Both standard/wheel and PS/2 transmit fixtures pass.
-Main image: 4480 flash bytes (4478 text + 2 data), BSS 142. Physical acceptance
-remains pending. No clock-delay or fuse changes accompany this revision.
-
+Both standard/wheel profiles test host serialization, timeout/restart, parity,
+PS/2 command handoff, delayed exact motion totals and real overflow. Physical
+BASIC/input recovery is accepted on Z80 and 6502. The old intermediate flash/
+SD replacement instructions are superseded; historical evidence is retained in
+[the accepted recovery log](../../../docs/completed/INPUT_RECOVERY_LOG.md).
 ### PS/2 receive integrity follow-up (hardware accepted)
 
 Movement-only testing now produces false wheel events in raw INPUT as well as

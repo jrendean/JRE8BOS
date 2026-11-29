@@ -5,6 +5,12 @@ Paused at the user's request on 2026-11-25. Active development moves to
 available for running software; using them for BASIC acceptance is not a
 restart of the emulator workstream.
 
+Documentation review, 2026-11-29: this pause remains in effect. The existing
+emulator is also used for VI and shared-service guest tests. The ongoing
+[guest performance/memory work](../../docs/NEXT_WORK.md) may produce hardware
+comparison evidence for ACCURACY.md; do not treat faster guest programs as
+proof of more accurate device timing or resume emulator implementation implicitly.
+
 ## Working baseline
 
 - Native Windows/MSVC console and three-window desktop; per-CPU settings,

@@ -4,7 +4,7 @@ For complete current keyword syntax, execution rules, examples, errors and
 limits, see the [BASIC language reference](BASIC_REFERENCE.md). This matrix is
 the summary of implemented and remaining functionality.
 
-2026-11-26: first runnable C prototype, not a completed general-purpose BASIC.
+Reviewed 2026-11-29: working integer/string/device profile, not a completed general-purpose BASIC.
 The [delivery plan](BASIC_PLAN.md) remains the target. No Microsoft dialect or
 tokenized-file compatibility is claimed. No external interpreter code imported.
 The purpose-built engine is a feasibility candidate; compare a pinned/licensed
@@ -71,8 +71,11 @@ use logical offsets and are not saved. Deploy all eight matching module files.
   real arithmetic, math functions, structured source and procedures.
 - Real arithmetic is needed by the trajectory-game goal; this prototype's
   integer division is not the proposed final default `/` behavior.
-- App-linked VERA graphics/sprites/resources/audio, LCD, SNES/mouse and RTC
-  bindings; capability/error schemas, timeouts, cleanup and text restoration.
+- Remaining device extensions: graphical text, sprites/resources, richer audio,
+  LCD and RTC bindings. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
+  bindings, validation, cleanup and text restoration are already implemented.
+- Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
+  Separate historical version-10 measurements from the current format-12 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

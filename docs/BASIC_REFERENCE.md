@@ -1,7 +1,8 @@
 # JRE8BOS BASIC language reference
 
 Reference for the **current integer prototype**, reviewed against
-`src/apps/basic/basic.c`, `basic.h`, and `basic_app.c` on 2026-11-26. The shared
+the current engine, frontend and private control/device/string/I/O modules,
+reviewed 2026-11-29. The shared
 engine builds for 65C02 and Z80. Future CPU ports must supply the same app
 interfaces and pass the same acceptance checks. This is not a claim of
 Microsoft BASIC, QBasic, GW-BASIC, or Commander X16 dialect compatibility.
@@ -179,7 +180,7 @@ item before output, but cannot retract earlier items on a later error.
 
 The first nonempty assignment or string DIM lazily reserves one 65,535-byte
 bank object (four physical banks and one catalog slot). With both source
-stores and numeric arrays active, BASIC uses ten banks and all four catalog
+stores and numeric arrays active, BASIC uses fourteen banks and all four catalog
 slots. Missing capacity gives Out of memory. Scalar slots occupy 13,338 bytes,
 followed by a 130-byte string-array directory. Array elements share the remaining
 space: each reserves one selector byte and two 256-byte length-prefixed records.

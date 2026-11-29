@@ -4,6 +4,12 @@ Status: proposed. See [delivery overview](SOFTWARE_DELIVERY_PLAN.md) for shared
 dependencies. Existing `src/apps/game.c` is a sprite/asset demonstration, not a
 finished game; keep it as a diagnostic reference.
 
+Reviewed 2026-11-29: shared input/actions, frame polling, bitmap/sprite/resource
+helpers, session cleanup and raw PSG APIs already exist. Build the game on
+those services; graphics text and timed effects are the next shared slices in
+[NEXT_WORK.md](NEXT_WORK.md). The alternate amplifier/physical PSG test is still
+open. None of this marks the complete game below as implemented.
+
 ## First Game Choice
 
 Recommend an original Breakout-style brick breaker first. It naturally supports

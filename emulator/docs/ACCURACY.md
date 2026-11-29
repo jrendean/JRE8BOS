@@ -1,6 +1,14 @@
 # Accuracy matrix
 
 Initial checkpoint: 2026-11-23. No component has verified bus-cycle timing.
+
+2026-11-29 documentation review: ongoing guest performance/memory work may
+supply new hardware timing/I/O/bus-trace comparisons. Record the exact CPU,
+clock, binaries, storage layout and inputs for each comparison. An optimization
+or emulated cycle count alone does not raise a component's accuracy status.
+Keep previous workloads as regressions and record model discrepancies explicitly.
+Feature development remains paused; see [PAUSED.md](PAUSED.md) and the guest
+[performance workstream](../../docs/NEXT_WORK.md#standing-performance-memory-and-code-size-workstream).
 Board-source revisions below are file-header revisions; upstream CPU hashes
 are recorded separately.
 The pinned W65C02S and Z80 cores are recorded in [third-party provenance](../third_party/chips/README.md).

@@ -1,6 +1,6 @@
 # Portable General-Purpose BASIC Plan
 
-Status: active feasibility work as of 2026-11-26. Tracked by [ROADMAP.md](ROADMAP.md); shared work and layout
+Status: active language/performance work, reviewed 2026-11-29. Tracked by [NEXT_WORK.md](NEXT_WORK.md); shared work and layout
 are in [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
 
 Emulator feature development is [paused](../emulator/docs/PAUSED.md). The first
@@ -15,7 +15,10 @@ Source now supports 32,767 bytes; one-dimensional banked integer arrays are
 implemented. Bounded scalar strings now support assignment, concatenation,
 PRINT, INPUT and all eight listed scalar string functions. One-dimensional
 string arrays, comparisons and MID$ assignment are implemented too. Real
-arithmetic and graphics remain open.
+arithmetic remains open. Core input, frame, bitmap and raw PSG bindings are
+implemented; graphical text, sprites/assets and higher-level audio are future
+slices. VI's initial edit/save/run workflow is accepted. BASIC remains slow;
+performance/memory/code-size work continues alongside language development.
 Preserve the 512-byte app stack gate, resident layout and public C interfaces.
 
 ## Product And Compatibility Contract
@@ -250,10 +253,14 @@ statement and long-operation checkpoints. No historical dialect is mandatory.
   snapshot in inactive source workspace, with SD fallback on transfer failure.
 - [x] Publish before/after measurements and retain five checked workloads in
   scripts/profile_basic.ps1, including a machine-readable CSV and raw logs.
-- [ ] Further reduce BASICSTR/BASICIO/BASICMEM reads, for example by batching
-  work inside a loaded module or a carefully budgeted additional code cache.
-  Engine snapshot copying is also measurable; the 192-byte fixed transfer buffer
-  reduces its bank-service overhead without consuming more banks/catalog slots.
+- [x] Add checked command-local BASICSTR/BASICIO/BASICMEM and service-module
+  caching in the format-12 layout. The four-bank service/cache reservation is
+  implemented; see APP_OVERLAYS.md for current ownership and offsets.
+- [ ] Ongoing BASIC speed/memory/code-size improvements: profile the current
+  cached implementation's cold/warm loading, CRC, parsing, transfers and latency,
+  then publish bounded before/after changes. The older version-10 measurements
+  below are historical baselines, not the current package or a completed
+  performance objective. Include stack and physical measurements.
 - [ ] Measure on physical hardware and measure worst-case stack high-water.
   Preserve shared C semantics, source/value capacities, CRC/header checks,
   disconnected IRQ, resident/public ABI layout and the 512-byte stack gate.

@@ -1,10 +1,13 @@
 # BASIC, Complete Games, And Whole-System Emulation
 
-2026-11-25: BASIC is the active workstream. Emulator feature work is paused;
+2026-11-29: BASIC language/performance and shared-app work remain active; initial
+VI is delivered. See [NEXT_WORK.md](NEXT_WORK.md) for the current priorities and
+ongoing performance/memory/code-size work. Emulator feature work is paused;
 see its [checkpoint and resume backlog](../emulator/docs/PAUSED.md).
 
-Date: 2026-11-14. Status: proposal and actionable backlog; no runtime features
-are implemented by these documents themselves. Older unchecked prototype tasks
+Original proposal: 2026-11-14. The core shared services, BASIC bindings and VI
+workflow are implemented; the full BASIC, EDIT and complete-game targets remain
+open. Writing these documents does not itself implement features. Older unchecked prototype tasks
 can be superseded by current code; see [WORK_STATUS.md](WORK_STATUS.md). Paths marked
 proposed describe future files, not files already present.
 
@@ -86,8 +89,9 @@ the BASIC examples directory and complete-game assets to both staging paths.
 2. [ ] Prototype BASIC parsing/execution and Breakout's pure C game model on
    the host. Compile early guest vertical slices on both CPUs before selecting
    libraries or making size promises.
-3. [ ] Add only the app-linked input, timing, graphics-session, and resource
-   helpers needed by those slices. Prefer polling until the separately planned
+3. [x] Add the initial app-linked input, timing, graphics-session, and resource
+   helpers; GAME and BASIC consume them. Further services are separate feature
+   slices. Prefer polling until the separately planned
    [interrupt architecture](INTERRUPT_ARCHITECTURE.md) is implemented.
 4. [ ] Deliver the complete first game and BASIC language core independently.
    Use them as acceptance workloads for storage, input, graphics, and cleanup.
@@ -103,17 +107,17 @@ working helpers and exercises keyboard, mouse, and SNES naturally.
 
 ## Cross-Cutting Tasks And Decisions
 
-- [ ] Define app-linked capability queries or a compact platform descriptor:
+- [x] Define the initial app-linked capability queries/platform descriptor:
   LED count, LCD geometry/presence, VERA revision/features, input support,
   banked storage, and available timing sources. Do not assume a disconnected
   device can always be detected safely; allow board-profile declarations.
-- [ ] Define graphics-session ownership and restoration, including text layers,
+- [x] Define the initial graphics-session ownership/restoration contract, including text layers,
   palette/font contents, scroll state, sprites, audio, and the shell cursor.
   Shell/text-mode output currently mirrors to serial and VERA. Graphics apps
   own VERA; serial becomes optional diagnostics/control and need not mirror
   graphical output. Provide a debug-only serial path that cannot write into
   the active graphical scene; restore shell text policy on exit.
-- [ ] Define common app-linked public headers for C games and BASIC bindings.
+- [x] Define common app-linked public headers and implementations for C games and BASIC bindings.
   Extend `app_input.h`/`app_vera_gfx.h` and add focused action, session, timing,
   and audio APIs; an optional `app_media.h` can include them for convenience.
   Input state must expose raw controls as well as game-specific action mapping.
@@ -123,19 +127,19 @@ working helpers and exercises keyboard, mouse, and SNES naturally.
   Begin with Edit/Save/Return/Run; consider QBasic-style integration and an
   original Gorilla-style example after source preservation and app-launch
   contracts work within the transient memory limits.
-- [ ] Provide a bounded polling-based frame clock where verified VERA status
+- [x] Provide a bounded polling-based frame clock where verified VERA status
   permits it, with timeout/fallback. No CPU-speed-dependent delay loops as the
   finished game clock; no assumption that resident interrupts already exist.
-- [ ] Normalize key down/up, navigation, mouse deltas/buttons, SNES state, and
+- [x] Normalize key down/up, navigation, mouse deltas/buttons, SNES state, and
   serial character input into actions while retaining the raw public ABI.
-- [ ] Define cleanup checkpoints for success, errors, Ctrl-C, and missing
+- [x] Define initial cleanup checkpoints for success, errors, Ctrl-C, and missing
   assets. Apps release their own objects and restore display/audio before return.
-- [ ] Audit make source lists/include paths for nested app directories. Add
+- [x] Add explicit make source lists/include paths for current nested app directories. Add
   per-app source lists and asset staging, without recursive wildcard linking or
   changes to existing command names.
-- [ ] Choose minimal host test/build tools after checking current developer
+- [x] Choose minimal host test/build tools after checking current developer
   setup. Keep host and guest targets independent; document prerequisites.
-- [ ] Record artifact sizes and hardware validation separately from emulator
+- [x] Record current artifact sizes and hardware validation separately from emulator
   results; neither successful compilation nor emulator boot proves board timing.
 
 The detailed plans contain further questions and proposed defaults. Resolve

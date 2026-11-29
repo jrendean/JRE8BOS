@@ -33,7 +33,7 @@ The resident system image, `SYSTEM.BIN`, should contain:
 - FAT/block device read, path, and metadata operations used by commands and apps;
 - transient `.COM` app loading and dispatch;
 - app-bank allocation, volatile object lifetime, and bounded object reads where
-  a platform exposes banked SRAM.
+  a platform exposes banked SRAM, including bounded object writes in ABI 0x002E.
 
 Transient apps should stay small. They should call into the resident system
 through the OS ABI instead of statically carrying duplicate console, parser,
@@ -388,11 +388,11 @@ is app-linked and opt-in; it does not force apps out of active I/O operations.
 
 VERA-focused apps own their graphical display. Serial can take a secondary role
 for optional diagnostics/control; graphics, menus, and animations need no serial
-equivalent. Planned app-linked session helpers must preserve display ownership,
+equivalent. Implemented app-linked session helpers preserve display ownership,
 provide diagnostics without VERA text writes, and restore normal shell policy
-on exit. Shared input/graphics/audio C services should serve both C games and
-BASIC bindings. These additions are tracked in [ROADMAP.md](ROADMAP.md) and
-[SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
+on exit. GAME and BASIC consume the shared input/frame/bitmap/PSG services.
+VI additionally shares a text buffer, terminal view and checked FAT writer.
+Further shared features are tracked in [NEXT_WORK.md](NEXT_WORK.md).
 
 The intended model is for the system to own user-facing console policy while ROM
 keeps only the minimum console behavior needed for boot diagnostics.

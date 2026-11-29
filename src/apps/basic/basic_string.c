@@ -202,20 +202,17 @@ int basic_string_number(basic* b,unsigned char kind) {
     char buffer[64]; const char *argument,*end; unsigned int length,i,n=0,d;
     unsigned char negative=0,state=0,c;
     if(!expect(b,'(')) return 0;
-    if(kind>=5) {
+    if(kind>=4) {
         n=(unsigned int)basic_expression(b);
         if(b->error || !expect(b,')')) return 0;
-        if((kind<7 && (n<1 || n>4)) || (kind==7 && n>4)) { b->error=BASIC_RANGE; return 0; }
+        if(kind==4) {
+            if(n>6) goto range;
+            return app_capabilities_default()->declared & (1u<<n) ? -1 : 0;
+        }
+        if((kind<7 && (n<1 || n>4)) || (kind==7 && n>4)) goto range;
         if(!b->host.device) { b->error=BASIC_UNSUPPORTED; return 0; }
         if(kind==5) --n; else if(kind==6) n+=3; else n+=8;
         return b->host.device((unsigned char)n);
-    }
-    if(kind==4) {
-        /* DEVICE reads the shared declaration, without probing peripherals. */
-        n=(unsigned int)basic_expression(b);
-        if(b->error || !expect(b,')')) return 0;
-        if(n>6) { b->error=BASIC_RANGE; return 0; }
-        return app_capabilities_default()->declared & (1u<<n) ? -1 : 0;
     }
     argument=b->cursor;
     length=expression(b,b->depth,0,kind==1?0:kind==2?1:64,buffer);
@@ -223,7 +220,7 @@ int basic_string_number(basic* b,unsigned char kind) {
     end=b->cursor;
     if(kind==1) return (int)length;
     if(kind==2) {
-        if(!length) { b->error=BASIC_RANGE; return 0; }
+        if(!length) goto range;
         return (unsigned char)buffer[0];
     }
     for(i=0;i<length;++i) {
@@ -240,11 +237,12 @@ int basic_string_number(basic* b,unsigned char kind) {
         }
         if(c<'0' || c>'9') break;
         d=(unsigned int)(c-'0');
-        if(n>3276U || (n==3276U && d>(negative?8U:7U))) { b->error=BASIC_RANGE; return 0; }
+        if(n>3276U || (n==3276U && d>(negative?8U:7U))) goto range;
         n=n*10+d;
     }
     if(negative) return n==32768U?(-32767-1):-(int)n;
     return (int)n;
+range: b->error=BASIC_RANGE; return 0;
 }
 
 /* Probe without allocating or emitting bytes. A grouped comparison belongs to

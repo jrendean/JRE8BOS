@@ -3,7 +3,7 @@
 For the new conditionals/graphics slice, after building the matching packages:
 
 ```powershell
-./tests/basic/smoke.ps1 -Case @('conditionals','graphics-text','c-text')
+./tests/basic/smoke.ps1 -Case @('conditionals','graphics-text','c-text','sprites')
 make test_media
 ```
 
@@ -12,6 +12,14 @@ scalar/array labels, clipping, preserved font/palette, errors and Q/Ctrl-C shell
 recovery. Renderer unit tests deliberately stall VERA DATA reads on both compilers.
 On hardware run `BASIC BASIC\BRANCH.BAS` (no interaction), then
 `BASIC BASIC\TEXT.BAS` and `GAMES\TEXTDEMO` (wait for labels, press Q to exit).
+For sprites, update the matching BASIC package, BASIC\SPRITE.BAS and GAME.COM;
+keep GAMES\GAME.SPR from normal staging. Run `BASIC BASIC\SPRITE.BAS`, wait for
+the diamond to move in discrete steps, then press Q. Repeat with Ctrl-C, then
+run it again and exit with Q to check cancellation is not replayed. Finally run
+`GAMES\GAME` and exit with Q; its ordinary sprite load now uses the same helper.
+The sprites guest case checks actual image/attribute bytes, short/long/missing
+files, unsupported/range failures, file recovery, Ctrl-C followed by POLL and
+the shipped example. The user confirms these smoke steps work on both physical systems (2026-11-29).
 
 From the repository root:
 

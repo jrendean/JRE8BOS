@@ -16,7 +16,7 @@ implemented. Bounded scalar strings now support assignment, concatenation,
 PRINT, INPUT and all eight listed scalar string functions. One-dimensional
 string arrays, comparisons and MID$ assignment are implemented too. Real
 arithmetic remains open. Core input, frame, bitmap and raw PSG bindings are
-implemented, including bounded graphics TEXT; graphical PRINT/LOCATE, sprites/assets and higher-level audio are future
+implemented, including bounded graphics TEXT; graphical PRINT/LOCATE, further sprite/resource formats and higher-level audio are future
 slices. VI's initial edit/save/run workflow is accepted. BASIC remains slow;
 performance/memory/code-size work continues alongside language development.
 Preserve the 512-byte app stack gate, resident layout and public C interfaces.
@@ -157,7 +157,7 @@ on 6502 where the bank window overlaps app code and the C stack.
    Core shared bindings are implemented: DEVICE, INKEY$, POLL, STICK/STRIG/
    MOUSE, FRAME, bitmap drawing/palette and raw PSG SOUND/MUTE. CAPS.BAS,
    CONTROLS.BAS and MEDIA.BAS demonstrate them; hardware acceptance and
-   graphical PRINT/LOCATE, sprite/assets and higher-level sound remain separate;
+   graphical PRINT/LOCATE, further sprite/resource formats and higher-level sound remain separate;
    bounded TEXT and TEXT.BAS share their renderer with the C TEXTDEMO consumer.
 8. [ ] Integrate the `EDIT.COM` workflow: edit ASCII source, save, return to the
    shell, then run `BASIC file.bas`. Defer an integrated IDE until editor and
@@ -182,7 +182,7 @@ Keep familiar core statements recognizable; document extensions separately.
 | LEDs | `LED index,state` | Existing LED driver/platform adapter; preserve other UART MCR bits |
 | LCD | `LCD CLEAR`, `LCD LOCATE x,y`, `LCD PRINT expr` | Existing HD44780 driver with explicit geometry, bounded busy wait |
 | VERA graphics | SCREEN/CLS/COLOR/PSET/LINE/CIRCLE implemented; LOCATE proposed | Shared 320x240 bitmap primitives and session cleanup; see language reference |
-| VERA assets | PALETTE implemented; BLOAD/SPRITE/TILE proposed | Shared app-linked upload/graphics code and explicit VRAM allocation |
+| VERA assets | PALETTE, bounded SPRLOAD/SPRITE implemented; BLOAD/TILE and multiple images proposed | Shared app-linked upload/graphics code and explicit VRAM allocation |
 | VERA low level | `VPEEK(address)`, `VPOKE address,value` | Validated VRAM access independent of CPU MMIO/port addressing |
 | Audio | SOUND/MUTE implemented; PLAY/PCM proposed | Checked raw PSG values and cleanup; no PC sound equivalence |
 | Input | INKEY$/POLL/STICK/STRIG/MOUSE implemented | Shared retained state, explicit SNES bits and signed mouse/wheel samples |
@@ -273,7 +273,7 @@ Original version-9 packages were snapshotted before editing. The same five
 asserted workloads ran against original and version-10 packages in isolated
 SD images, unthrottled at simulated 10 MHz. This is emulated time, not measured
 hardware wall time. Before optimization, checked SD loading accounted for
-approximately 96â€“99.8% of each workload's cycles; parsing, value-bank transfers
+approximately 96ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“99.8% of each workload's cycles; parsing, value-bank transfers
 and remaining dispatch/console work were much smaller. The change targets that
 measured cost rather than changing arithmetic semantics or emulator pacing.
 | CPU | Workload | Before (simulated s) | After (simulated s) | Speedup | SD reads before / after |
@@ -336,8 +336,8 @@ The engine was near its 15,104-byte region limit. Moving lexical zero-trip FOR
 scanning and LIST to BASICIO made room for conditional dispatch; branch scanning
 and TEXT use BASICMEM. Numeric formatting is shared and decimal parsing uses
 checked 16-bit arithmetic. No new assembly, resident ABI, bank reservation or
-fixed-context growth. Repeated PRINT still restores the engine between requests;
-reducing those transfers remains open work.
+fixed-context growth. At this milestone PRINT still restored the engine between requests;
+the sprite/performance follow-up below batches adjacent PRINT statements.
 Source remains 32,767 bytes, strings 255 bytes and the production stack gate 512.
 Current payload/BSS bounds are in APP_OVERLAYS.md.
 
@@ -369,3 +369,53 @@ Warm PRINT still spends over 90% of its cycles restoring cached code. Loading
 and repeated overlay transfers remain the leading measured targets; avoid
 treating parser micro-optimizations or a passing size gate as a responsiveness
 fix. Hardware measurements with matching binaries/inputs are still required.
+
+## Bounded sprite resources and performance follow-up (2026-11-29)
+
+SPRLOAD accepts a quoted path to exactly 128 raw 4bpp bytes. SPRITE x,y[,visible]
+uses one leased 16x16 sprite and palette bank zero. BASIC and the normal C GAME
+sprite load share app_sprite_load_16; existing VERA transport, ownership and
+cleanup remain common. Multiple sprites, image sizes, tile/bulk formats and
+compression are future work. SPRITE.BAS supplies the interactive smoke example.
+
+- [x] Bounded sprite/resource slice complete: the user confirms all supplied
+  sprite, cancellation/restart and GAME smoke steps work on both physical
+  systems (2026-11-29).
+
+Consecutive PRINT statements on one physical line now execute within BASICSTR,
+with independent input caches and cancellation checkpoints. This removes four
+cache transfers from the three-PRINT workload (ten becomes six). Numeric keyword
+matching reuses the shared lexer, device-number arguments share one parser path,
+range failures share a return path, and unary negation uses checked 16-bit logic.
+BASICIO reuses the flat value scratch for its lexical line and READ target list,
+recovering 198 bytes of private BSS on each CPU without reducing accepted input
+or target counts. Source/strings, peak banks/catalog slots and the 512-byte stack
+gate are unchanged. The 6502 fixed frontend now exactly fills its region.
+
+A guest regression also exposed stale Ctrl-C delivery: after cancellation, POLL
+could see the same character again and break the next program. The fixed input
+frontend now delivers Ctrl-C through its priority cancellation slot once, rather
+than also adding it to the ordinary event FIFO. The sprite check breaks a run,
+executes POLL, then successfully runs another interactive program.
+
+Before/after profiles use the accepted after-text package and after-sprite CSVs
+in output/tests/basic/performance. The before package is also preserved locally
+under before-sprite. Reproduce with scripts/profile_basic.ps1 and the desired
+BasicRoot/Label. These are simulated cycles at 10 MHz, not hardware timing.
+
+| CPU | Workload | Before Mcycles | After Mcycles | Cycle change | SD reads before/after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 6502 | scalar | 47.867 | 49.317 | +3.0% | 120/124 |
+| 6502 | array | 59.216 | 60.667 | +2.5% | 118/122 |
+| 6502 | string | 44.128 | 45.566 | +3.3% | 58/62 |
+| 6502 | functions | 35.992 | 37.410 | +3.9% | 58/62 |
+| 6502 | print | 13.729 | 8.302 | -39.5% | 0/0 |
+| z80 | scalar | 152.944 | 157.795 | +3.2% | 837/866 |
+| z80 | array | 163.845 | 168.596 | +2.9% | 753/782 |
+| z80 | string | 112.172 | 116.945 | +4.3% | 404/433 |
+| z80 | functions | 97.274 | 102.087 | +4.9% | 404/433 |
+| z80 | print | 22.294 | 11.955 | -46.4% | 0/0 |
+
+Warm PRINT improves substantially; the larger I/O module adds cold loading cost.
+These results do not establish a general interpreter speedup. Overlay transfer,
+SD loading and actual stack/timing measurements remain ongoing work.

@@ -79,7 +79,7 @@ foreach ($cpu in @('6502', 'Z80')) {
 }
 
 $gameObjects = @()
-foreach ($source in @('tests/control/game_test.c', 'src/apps/game.c',
+foreach ($source in @('tests/control/game_test.c', 'src/apps/game.c','src/apps/app_sprite_load.c',
     'src/apps/app_input.c', 'src/apps/app_input_state.c','src/apps/app_input_actions.c', 'src/apps/app_capabilities.c',
     'src/apps/app_graphics_session.c', 'src/apps/app_vera_audio.c', 'src/apps/app_frame.c',
     'src/apps/app_control.c', 'src/apps/app_vera_gfx.c')) {
@@ -109,7 +109,7 @@ $z80Binary = (Join-Path $testOutput 'game_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DGAME_Z80_TEST `
     -Isrc/include -Isrc/apps `
     src/platform/z80/app/transient_memory.asm src/platform/z80/sys/system_image_start.asm `
-    tests/control/game_test.c src/apps/game.c src/apps/app_vera_gfx.c `
+    tests/control/game_test.c src/apps/game.c src/apps/app_sprite_load.c src/apps/app_vera_gfx.c `
     src/apps/app_input.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_capabilities.c `
     src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_frame.c `
     src/apps/app_control.c src/apps/app_platform_vera.c `

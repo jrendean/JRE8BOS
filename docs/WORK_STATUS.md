@@ -1,5 +1,17 @@
 # Work status and completion boundaries
 
+Sprite/performance follow-up (2026-11-29): bounded SPRLOAD/SPRITE, shared exact-size
+16x16 loading in BASIC and C GAME, and SPRITE.BAS are implemented. Both-compiler
+loader/device checks and both-CPU sprite guests pass. The user confirms all
+supplied sprite, cancellation/restart and GAME smoke steps work on both physical
+systems (2026-11-29); this bounded milestone is complete. Consecutive PRINT
+batching reduces warm three-PRINT cycles by 39.5%/46.4%
+on 6502/Z80; larger I/O code adds 2.5..4.9% in cold language workloads. BASICIO
+recovers 198 bytes of private BSS on both CPUs. Ctrl-C no longer remains in the
+ordinary event FIFO after its priority cancellation is consumed, preventing a
+later POLL from breaking another run. See BASIC_PLAN.md for measurements and
+BASIC_REFERENCE.md for syntax and hardware steps. Performance work remains open.
+
 Reviewed 2026-11-29. This index reconciles older checklists with current code.
 Detailed plans remain design references; unchecked historical prototype tasks
 do not establish that shipped code is missing. Record hardware acceptance
@@ -142,7 +154,7 @@ Emulator feature development remains paused; existing builds may test guests.
   shared C services. CAPS.BAS, CONTROLS.BAS and MEDIA.BAS demonstrate them.
   BASIC input recovery is hardware-accepted on both CPUs. Full physical media/
   audio and worst-case timing/stack coverage are separate checks. Graphical PRINT/LOCATE,
-  sprite/assets, PCM/music, standalone EDIT and the complete game remain
+  further sprite/resource formats, PCM/music, standalone EDIT and the complete game remain
   separate feature slices.
 
 ## BASIC shared-service layout
@@ -249,7 +261,7 @@ Both-CPU input acceptance closes the current BASIC input investigation. The
 release Z80 frontend is rebuilt without InputDiagnostics and staged: payload
 3658 bytes, BSS 686, end $3DF8. Optional diagnostic source remains available for
 future troubleshooting but adds no logging to normal builds. Firmware receive
-validation/recovery remains production behavior. Graphical PRINT/LOCATE, sprites/assets,
+validation/recovery remains production behavior. Graphical PRINT/LOCATE, further sprite/resource formats,
 extended audio and broader BASIC language work remain separate future slices.
 The subsequent VI.COM deliverable below now supplies the reusable bounded ASCII
 buffer, normal/insert modes, movement/deletion, save/quit and dirty protection.

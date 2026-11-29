@@ -154,7 +154,7 @@ APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_be
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_Z80_SRCS_INPUT += src/platform/z80/common/input_adapter_z80.asm
 APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
-APP_SRCS_GAME = src/apps/game.c src/apps/app_input.c \
+APP_SRCS_GAME = src/apps/game.c src/apps/app_sprite_load.c src/apps/app_input.c \
 	src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_capabilities.c \
 	src/apps/app_frame.c \
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \

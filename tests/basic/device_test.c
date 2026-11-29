@@ -110,6 +110,12 @@ static void run(void) {
     command("SOUND 16,1181,32",BASIC_RANGE); check_stopped();
     command("SCREEN 1",0); command("SOUND 1,1181,32,63,1",0); assert(psg[6]==0x60);
     command("SCREEN 0",0); check_stopped();
+    command("SPRITE 1,2",BASIC_UNSUPPORTED); check_stopped();
+    command("SCREEN 1",0); command("SPRITE 1,2",BASIC_UNSUPPORTED); check_stopped();
+    command("SCREEN 1",0); runtime.graphics=3;
+    command("SPRITE 23,45",0); assert(sprite[0]==0x80 && sprite[1]==14 && sprite[2]==23 && sprite[4]==45 && sprite[6]==12 && sprite[7]==0x50);
+    command("SPRITE 23,45,0",0); assert(!sprite[6]);
+    command("SPRITE 320,0",BASIC_RANGE); check_stopped();
     command("FRAME",0); assert(polls==3 && (registers[7]&14)==14);
     ready_after=0; command("FRAME",BASIC_FRAME_TIMEOUT); assert(polls==4096);
     ready_after=3; abort_after=3; checks=0; command("SCREEN 1",BASIC_BREAK); check_stopped(); abort_after=0;

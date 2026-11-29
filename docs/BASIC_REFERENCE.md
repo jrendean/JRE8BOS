@@ -448,6 +448,7 @@ without LET and numbered-line editing are also supported syntax.
 | INKEY$ | `INKEY$` or `INKEY$()` | Nonblocking character read |
 | POLL, FRAME | `POLL`, `FRAME [count]` | Sample input or wait bounded frame flags |
 | SCREEN, CLS, COLOR, PSET, LINE, CIRCLE, PALETTE, TEXT | Bitmap statements | See drawing/text contracts below |
+| SPRLOAD, SPRITE | `SPRLOAD "path"`, `SPRITE x,y[,visible]` | One leased 16x16 sprite; see below |
 | SOUND, MUTE | PSG statements | See sound contracts below |
 
 NEW, LIST, RUN, LOAD and SAVE are not executable program statements and cannot
@@ -1255,6 +1256,37 @@ Run `BASIC BASIC\TEXT.BAS`: wait for white/yellow labels on blue, then press Q
 to return to the console. Ctrl-C also exits. `GAMES\TEXTDEMO` shows the shared
 C renderer; Q, Esc or Ctrl-C returns to the shell. The user reports all supplied hardware smoke steps worked (2026-11-29).
 
+### Sprite image and positioning
+
+`SPRLOAD "path"` loads exactly 128 raw bytes: a 16x16 image with two 4-bit
+palette indices per byte, left pixel in the high nibble. Index zero is
+transparent; indices 1..15 use the current bitmap palette. A quoted, nonempty
+literal path is required; expressions, string variables, file headers and
+compressed images are outside this slice. File/path/read errors and short or
+oversized files report File error; missing graphics ownership reports Unsupported.
+Files are closed on completion, failure and Ctrl-C.
+
+`SPRITE x,y[,visible]` positions sprite zero, using the most recently loaded
+image. x=0..319 and y=0..239 are the image's top-left pixel; visible defaults
+to 1, or use 0 to hide. The right/bottom edges clip at the bitmap boundary.
+Integer expressions (including prepared numeric functions) are accepted.
+Invalid coordinates/visibility report Range/depth error; using SPRITE without
+a successful SPRLOAD in this graphics session reports Unsupported.
+
+Both statements require SCREEN 1 in the same direct submission or running
+program. The private image allocation is $1D000..$1D07F; programs supply no
+native address. Only sprite zero is leased. Loading hides it before transfer;
+partial bytes may remain after an error, but the image becomes usable only
+after a successful exact-size load. Completion, SCREEN 0, error, Ctrl-C and
+return to Ready hide the sprite and restore the console/palette. Source, string
+limits, bank reservations and the OS ABI are unchanged. Multiple images/sprites,
+sizes, flips and palette banks remain future extensions.
+
+Run `BASIC BASIC\SPRITE.BAS` with `GAMES\GAME.SPR` present. Wait for labels
+and a white diamond on blue; it moves right in discrete steps and wraps.
+Press Q to return to the shell; Ctrl-C also exits. This is an interpreter
+smoke test, not a smooth-animation claim. The user confirms these steps work on both physical systems (2026-11-29).
+
 ### Sound
 
 `SOUND channel,frequency,volume[,waveform[,route]]` sets raw VERA PSG values.
@@ -1266,7 +1298,7 @@ waveform is 0..255 (default 63). Route is 0=mute, 1=left, 2=right, 3=both
 Run `BASIC BASIC\MEDIA.BAS` to draw lines and a circle, play a short tone,
 wait for a key and restore text. Ctrl-C also exits. Audible output still
 depends on the physical audio path; register checks do not prove it.
-PCM, PLAY, graphical PRINT/LOCATE, sprite/asset bindings and other VERA modes remain
+PCM, PLAY, graphical PRINT/LOCATE, further sprite/resource formats and other VERA modes remain
 future extensions.
 
 ## Planned features

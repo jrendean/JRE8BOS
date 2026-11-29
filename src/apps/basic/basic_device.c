@@ -80,13 +80,14 @@ static void execute(basic_runtime* r) {
         else if(basic_word(b,"PALETTE")) command=9;
         else if(basic_word(b,"SOUND")) command=10;
         else if(basic_word(b,"MUTE")) command=11;
+        else if(basic_word(b,"SPRITE")) command=12;
         n=arguments(b,v,5);
         if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
         if(!b->error) {
             if(command==1 || command==11) valid=n==0;
             else if(command==2 || command==4) valid=n<=1;
             else if(command==3 || command==5) valid=n==1;
-            else if(command==6) valid=n==2 || n==3;
+            else if(command==6 || command==12) valid=n==2 || n==3;
             else if(command==7) valid=n==4 || n==5;
             else if(command==8) valid=n==3 || n==4;
             else if(command==9) valid=n==2;
@@ -149,6 +150,12 @@ static void execute(basic_runtime* r) {
             else r->audio=1;
             break;
         case 11: app_vera_psg_stop_all(); r->audio=0; break;
+        case 12:
+            if(n==2) v[2]=1;
+            if(!coordinate(v[0],v[1]) || v[2]<0 || v[2]>1) b->error=BASIC_RANGE;
+            else if(!(r->graphics&2)) b->error=BASIC_UNSUPPORTED;
+            else app_vera_sprite_set_format(0,0x1D000UL,(unsigned int)v[0],(unsigned int)v[1],(unsigned char)v[2],0x50);
+            break;
         }
     }
     if(b->error) stop(r);

@@ -71,7 +71,7 @@ emulator feature development remains paused until explicitly resumed.
 | Work | Scope | Consumers and reuse | Completion boundary |
 | --- | --- | --- | --- |
 | Further graphics text | Medium | Extend the shared TEXT renderer to graphical PRINT/LOCATE and richer layout | Bounded literal/scalar/array TEXT and C TEXTDEMO are implemented and hardware smoke steps are accepted. Define cursor/formatting semantics and budgets before further expansion |
-| Sprite/resource bindings | Medium | Reuse existing C sprite/upload/resource helpers in BASIC; establish reusable asset validation and ownership for games | Document BASIC syntax; implement checked bindings, a shipped example, failure cleanup and both-CPU tests; do not duplicate the existing C transport |
+| Further sprite/resource bindings | Medium | Expand beyond the delivered one-image, 16x16 SPRLOAD/SPRITE slice | Initial BASIC and C GAME consumers share checked loading; both-CPU guest checks and physical acceptance are complete (2026-11-29). Multiple sprites, sizes, resource formats and compression remain separate extensions |
 | Timed PSG effects | Medium | Shared nonblocking effect sequencing for BASIC and the complete game | Define channel ownership, timing/mute/cancel semantics; demonstrate one BASIC and one C consumer; check audible output separately from register writes; PCM/music remain later |
 | Stack and I/O performance measurements | Medium, bounded measurement pass | BASIC, VI/EDIT, GAME, file commands and future ports | Measure worst-case stack, cold/warm overlay/SD costs and input latency on both CPUs; compare copying with compression including decompression/scratch cost; publish results and optimize only proven bottlenecks |
 | Text-buffer/file/UI reuse for EDIT | Medium to large | Existing VI gap buffer, terminal view and checked writer are foundations | Deliver the distinct EDIT interaction model and documented capacity with save/error/cancel/dirty-state acceptance; remeasure before adopting the older 64 KiB target |
@@ -112,9 +112,8 @@ size improvements running alongside the feature sequence below. Identify the
 largest current cold/warm bottleneck before choosing the first optimization.
 
 1. Define the bounded BASIC v1 checklist; inline/nested IF/THEN/ELSE is implemented.
-2. Add BASIC sprite/resource bindings over the existing shared helpers.
-3. Add timed PSG effects and complete the relevant physical checks.
-4. Deliver the complete first game using those foundations.
+2. Add timed PSG effects and complete the relevant physical checks.
+3. Deliver the complete first game using those foundations.
 
 Continue performance/memory/code-size work alongside this sequence, beginning
 with BASIC's reported slowness; each change needs a bounded workload and measured

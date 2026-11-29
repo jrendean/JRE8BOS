@@ -32,6 +32,12 @@ foreach($board in $Machine) {
     }
     Copy-Item -LiteralPath (Join-Path $repoRoot 'assets/basic/COUNT.BAS') -Destination $staged
     Copy-Item -Path (Join-Path $repoRoot 'assets/basic/*.BAS') -Destination (Join-Path $staged 'BASIC') -Force
+    if($case -eq 'sprites') {
+        $sprite=[byte[]](0..128 | ForEach-Object { $_ -bxor 0x5A })
+        [IO.File]::WriteAllBytes((Join-Path $staged 'TEST.SPR'),[byte[]]$sprite[0..127])
+        [IO.File]::WriteAllBytes((Join-Path $staged 'SHORT.SPR'),[byte[]]$sprite[0..126])
+        [IO.File]::WriteAllBytes((Join-Path $staged 'LONG.SPR'),$sprite)
+    }
     $flowPrefix="10 A=0:FOR I=1 TO 2:GOSUB 30000:NEXT I`n20 PRINT A:END`n"
     $flowPadding=''; $flowLine=100
     while($flowPadding.Length -lt 16400) { $flowPadding+="$flowLine REM "+('X'*58)+"`n"; $flowLine+=10 }

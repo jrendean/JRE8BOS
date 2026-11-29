@@ -7,6 +7,7 @@
 #include "app_graphics_session.h"
 #include "app_capabilities.h"
 #include "app_frame.h"
+#include "app_sprite_load.h"
 
 #define GAME_BITMAP_ADDR 0x10000UL
 #define GAME_SPRITE_ADDR 0x1C100UL
@@ -95,6 +96,10 @@ static unsigned char game_load(const char* filename, unsigned long address,
     app_puts("Loading ");
     app_puts(filename);
     app_puts("... ");
+    if(!verify && address==GAME_SPRITE_ADDR && expected_size==128u) {
+        unsigned char loaded=app_sprite_load_16(filename,address,data,app_control_poll_abort);
+        app_puts(loaded?"ok\n":"sprite load failed\n"); return loaded;
+    }
     if (app_file_open_read(filename, &handle) != FAT_OK) {
         app_puts("open failed\n");
         return 0;

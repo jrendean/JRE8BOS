@@ -14,7 +14,7 @@ unsigned char basic_needs_prepare(basic* b) {
     if(b->pending==BASIC_PENDING_READY) { b->pending=0; return 0; }
     p=saved;
     /* These statements already evaluate every operand in BASICSTR. */
-    if(basic_token(p,"REM") || basic_token(p,"DATA") || basic_token(p,"PRINT") || basic_token(p,"TEXT") ||
+    if(basic_token(p,"REM") || basic_token(p,"DATA") || basic_token(p,"PRINT") || basic_token(p,"TEXT") || basic_token(p,"SPRLOAD") ||
        (basic_letter(*p) && p[1]=='$') || basic_token(p,"MID$")) return 0;
     /* INPUT prompts and destination names are not numeric expressions. */
     if(basic_word(b,"INPUT")) {

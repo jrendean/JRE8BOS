@@ -2,18 +2,49 @@
 #include "basic_value.h"
 #include "basic_string.h"
 #include <string.h>
+#ifdef JRE8BOS_APP
+#include "basic_runtime.h"
+#include "app_sprite_load.h"
+static basic* loading;
+static unsigned char load_cancel(void) {
+    if(loading->host.cancel && loading->host.cancel()) { loading->error=BASIC_BREAK; return 1; }
+    return 0;
+}
+static void sprite_load(basic* b) {
+    char *start,*last;
+    basic_runtime* r=(basic_runtime*)b;
+    basic_spaces(b); if(*b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
+    start=(char*)++b->cursor;
+    while(*b->cursor && *b->cursor!='"') ++b->cursor;
+    last=(char*)b->cursor;
+    if(*last!='"' || last==start) { b->error=BASIC_SYNTAX; return; }
+    ++b->cursor; basic_spaces(b);
+    if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+    if(!r->graphics) { b->error=BASIC_UNSUPPORTED; return; }
+    r->graphics=1; *last=0; loading=b;
+    if(app_sprite_load_16(start,0x1D000UL,(unsigned char*)b->io,load_cancel)) r->graphics=3;
+    else if(!b->error) b->error=BASIC_IO;
+    *last='"';
+}
+#endif
 
-/* This workspace belongs to BASICIO.OVL and is discarded at every switch.
- * Live execution text, variables, DATA position and stacks remain fixed. */
+/* Lexical source and READ destinations coexist in the existing flat value
+ * scratch. Neither remains live across an overlay switch or string evaluation. */
+#ifdef JRE8BOS_APP
+#define line basic_string_buffer
+#define targets ((basic_target*)(basic_string_buffer+BASIC_LINE_BYTES))
+typedef char io_workspace_fits[(BASIC_LINE_BYTES+sizeof(basic_target)*(BASIC_LINE_BYTES/2)<=256)?1:-1];
+#else
+/* Native fixtures may have wider integers/padding; retain the same counts. */
 static char line[BASIC_LINE_BYTES];
 static basic_target targets[BASIC_LINE_BYTES/2];
+#endif
 static const char* spaces(const char* p) { while(*p==' ' || *p=='\t') ++p; return p; }
-static char upper(char c) { return c>='a' && c<='z'?(char)(c-'a'+'A'):c; }
-static unsigned char letter(char c) { c=upper(c); return (unsigned char)(c>='A' && c<='Z'); }
+#define upper basic_upper
+#define letter basic_letter
 static unsigned char keyword(const char** cursor,const char* text) {
-    const char* p=spaces(*cursor);
-    while(*text && upper(*p)==*text) { ++p; ++text; }
-    if(*text || letter(*p) || (*p>='0' && *p<='9') || *p=='$') return 0;
+    const char* p=basic_token(spaces(*cursor),text);
+    if(!p) return 0;
     *cursor=p; return 1;
 }
 static void output(basic* b,const char* p) { while(*p) b->host.putc(*p++); }
@@ -264,6 +295,9 @@ void basic_io_execute(basic* b,basic_source_read read) {
         }
         return;
     }
+#ifdef JRE8BOS_APP
+    if(request==BASIC_REQUEST_SPRLOAD) { sprite_load(b); return; }
+#endif
     if(request==BASIC_REQUEST_INPUT) input(b);
     else if(request==BASIC_REQUEST_READ) read_values(b,read);
     else if(request==BASIC_REQUEST_RESTORE) restore(b,read);

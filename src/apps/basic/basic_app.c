@@ -74,7 +74,7 @@ static unsigned char capture_one(void) {
     }
 #endif
     if(event.type==INPUT_ADAPTER_MSG_KEY_CHAR && event.device==0) {
-        if(event.value_lo==3) break_pending=1;
+        if(event.value_lo==3) { break_pending=1; return 1; }
         else {
             next=(unsigned char)((char_head+1)&15);
             if(next!=char_tail) { characters[char_head]=event.value_lo; char_head=next; }

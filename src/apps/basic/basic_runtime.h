@@ -11,6 +11,7 @@ typedef struct {
     basic interpreter;
     char text[BASIC_LINE_BYTES];
     unsigned char phase, file_mode,operation,save_pending,module_kind;
+    /* graphics bit 0 owns the session; bit 1 validates the loaded sprite image. */
     unsigned char graphics, audio, service_ready, service_operation,service_store;
     int values[13];
     unsigned char (*event)(os_input_event_t*);

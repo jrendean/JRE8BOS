@@ -267,6 +267,37 @@ int main(int argc,char **argv)
         offset=command("FRAME MOUSE(0)+1\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         command("BYE\r","A:\\>"); goto finished;
     }
+    if(!strcmp(test,"sprites")) {
+        unsigned char font[2048],palette[512]; unsigned int i; uint64_t started; char path[128];
+        memcpy(font,machine->vera.vram+0xf000,sizeof font); memcpy(palette,machine->vera.vram+0x1fa00,sizeof palette);
+        command("10 PRINT \"SPRITE ACTIVE\"\r","Ready");
+        command("20 SCREEN 1:SPRLOAD \"TEST.SPR\"\r","Ready");
+        command("30 SPRITE 123,112\r","Ready"); command("40 GOTO 40\r","Ready");
+        offset=command("RUN\r","SPRITE ACTIVE"); started=runner.cycles;
+        while((machine->vera.vram[0x1fc06]!=12 || machine->vera.vram[0x1fc02]!=123) && runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
+        CHECK(machine->vera.vram[0x1fc00]==0x80 && machine->vera.vram[0x1fc01]==14 && machine->vera.vram[0x1fc02]==123 && machine->vera.vram[0x1fc07]==0x50);
+        for(i=0;i<128;++i) CHECK(machine->vera.vram[0x1d000+i]==(unsigned char)(i^0x5a));
+        send_byte(3); wait(offset,"Ready"); CHECK(machine->vera.regs[13]==0x60 && !machine->vera.vram[0x1fc06]);
+        offset=command("POLL\r","Ready"); CHECK(!strstr(serial+offset,"Break"));
+        for(i=0;i<3;++i) {
+            offset=command(i==0?"SCREEN 1:SPRLOAD \"SHORT.SPR\"\r":i==1?"SCREEN 1:SPRLOAD \"LONG.SPR\"\r":"SCREEN 1:SPRLOAD \"MISSING.SPR\"\r","Ready");
+            CHECK(strstr(serial+offset,"File error") && machine->vera.regs[13]==0x60 && !machine->vera.vram[0x1fc06]);
+        }
+        offset=command("SPRLOAD \"TEST.SPR\"\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
+        offset=command("SCREEN 1:SPRITE 1,2\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
+        offset=command("SCREEN 1:SPRLOAD \"TEST.SPR\":SPRITE 320,0\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        command("NEW\r","Ready"); command("10 SCREEN 1:SPRLOAD \"TEST.SPR\"\r","Ready");
+        command("20 FOR I=0 TO 7:SPRITE I*16,112:NEXT I\r","Ready");
+        command("RUN\r","Ready"); command("RUN\r","Ready");
+        command("LOAD \"BASIC/SPRITE.BAS\"\r","Ready"); offset=command("RUN\r","SPRITE: WAIT"); started=runner.cycles;
+        while((machine->vera.vram[0x1fc06]!=12 || machine->vera.vram[0x1fc07]!=0x50) && runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
+        CHECK(machine->vera.vram[0x1fc06]==12 && machine->vera.regs[13]==6);
+        snprintf(path,sizeof path,"output/tests/basic/sprite-%s.bmp",argv[1]); frame(path);
+        adapter(0x12,0,'q',0); wait(offset,"SPRITE COMPLETE"); wait(offset,"Ready");
+        CHECK(machine->vera.regs[13]==0x60 && !machine->vera.vram[0x1fc06]);
+        CHECK(!memcmp(font,machine->vera.vram+0xf000,sizeof font) && !memcmp(palette,machine->vera.vram+0x1fa00,sizeof palette));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"graphics-text")) {
         unsigned char font[2048],palette[512]; char path[128];
         memcpy(font,machine->vera.vram+0xf000,sizeof font);

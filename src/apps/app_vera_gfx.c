@@ -16,6 +16,7 @@
 #define VERA_VIDEO_TEXT 0x11
 #define VERA_VIDEO_SPRITES 0x40
 
+#ifndef APP_VERA_TRANSFER_ONLY
 void app_vera_save_display(app_vera_display_state_t* state) {
     unsigned int i;
 
@@ -40,6 +41,7 @@ void app_vera_restore_display(const app_vera_display_state_t* state) {
     app_platform_vera_write_reg(VERA_DC_VIDEO, state->registers[0]);
 }
 
+#endif
 void app_vera_set_vram_addr(unsigned long address, unsigned char increment) {
     app_platform_vera_write_reg(VERA_CTRL, 0);
     app_platform_vera_write_reg(VERA_ADDR_L, (unsigned char)address);
@@ -63,6 +65,7 @@ unsigned char app_vera_read_vram_byte(unsigned long address) {
     return app_platform_vera_read_reg(VERA_DATA0);
 }
 
+#ifndef APP_VERA_TRANSFER_ONLY
 void app_vera_set_bitmap_mode(unsigned long address) {
     app_platform_vera_write_reg(VERA_CTRL, 0);
     app_platform_vera_write_reg(VERA_DC_VIDEO, (unsigned char)(VERA_VIDEO_TEXT | VERA_VIDEO_SPRITES));
@@ -126,3 +129,5 @@ void app_vera_sprite_set_format(unsigned char index, unsigned long image_addr,
     app_platform_vera_write_reg(VERA_DATA0, enabled ? 0x0C : 0x00);
     app_platform_vera_write_reg(VERA_DATA0, size_palette);
 }
+
+#endif

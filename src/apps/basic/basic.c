@@ -80,6 +80,7 @@ static unsigned char statement(basic *b)
         else b->request=BASIC_REQUEST_ELSE;
     } else if(word(b,"LED")) b->request=BASIC_REQUEST_LED;
     else if(word(b,"TEXT")) b->request=BASIC_REQUEST_TEXT;
+    else if(word(b,"SPRLOAD")) b->request=BASIC_REQUEST_SPRLOAD;
     else if(word(b,"LET")) basic_assignment(b);
     else if(letter(*b->cursor) && letter(b->cursor[1]) && !basic_token(b->cursor,"MID$"))
         b->request=BASIC_REQUEST_DEVICE;

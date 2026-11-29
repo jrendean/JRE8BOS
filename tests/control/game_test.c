@@ -149,7 +149,7 @@ static fat_status_t open_file(const char* path, unsigned char* handle) {
 static fat_status_t read_file(unsigned char handle, unsigned char* data,
     unsigned int size, unsigned int* count) {
     unsigned int i;
-    assert(handle == opens && size == 512);
+    assert(handle == opens && (size == 512 || (opens==2 && (size==64 || size==1))));
     if (mode == 4 && reads == 2) return FAT_ERR_READ;
     if (size > file_remaining) size = file_remaining;
     /* A zero first row must not conceal an all-zero upload/readback. */

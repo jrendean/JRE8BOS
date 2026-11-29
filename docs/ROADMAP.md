@@ -121,7 +121,7 @@ accepted milestones and evidence boundaries are in [WORK_STATUS.md](WORK_STATUS.
 - Performance, memory reduction and code-sprawl review are standing work alongside
   feature delivery. BASIC remains slow. Publish bounded before/after results;
   hardware measurements can also expose emulator timing/model gaps.
-- The highest shared-feature opportunities are further graphics layout, BASIC sprite/asset
+- The highest shared-feature opportunities are further graphics layout, additional BASIC sprite/asset
   bindings over existing C helpers, and timed PSG effects. The complete game is
   still a separate large deliverable; GAME.COM remains a diagnostic demo.
 - Audio hardware is open: the user still needs to build the alternate amplifier

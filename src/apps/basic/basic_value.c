@@ -33,11 +33,10 @@ unsigned char basic_input_kind(basic* b) {
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 unsigned char basic_numeric_function(const char** cursor) {
 static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0";
-    const char *name=names,*p,*q; unsigned char kind=1;
+    const char *name=names,*p; unsigned char kind=1;
     while(*name) {
-        p=*cursor; q=name;
-        while(*q && upper(*p)==*q) { ++p; ++q; }
-        if(!*q && !letter(*p) && (unsigned char)(*p-'0')>9 && *p!='$') {
+        p=basic_token(*cursor,name);
+        if(p) {
             *cursor=p; return kind;
         }
         while(*name++) {} ++kind;
@@ -89,7 +88,7 @@ int basic_value_get(basic* b,const basic_target* target) {
     if(!b->host.read(b,b->array_store,target->offset,bytes,2)) { b->error=BASIC_IO; return 0; }
     return decode(bytes);
 }
-#if !defined(BASIC_ENGINE) && !defined(BASIC_STRING_MODULE)
+#if !defined(BASIC_ENGINE) && !defined(BASIC_STRING_MODULE) && !defined(BASIC_DEVICE_MODULE)
 void basic_value_set(basic* b,const basic_target* target,int value) {
     unsigned char bytes[2]; unsigned int encoded=(unsigned int)value;
     if(target->offset==BASIC_SCALAR_OFFSET) { b->variables[target->variable]=value; return; }
@@ -157,7 +156,12 @@ static int atom(basic *b)
         ++b->cursor; value=expression(b); spaces(b);
         if(!b->error) { if(*b->cursor!=')') b->error=BASIC_SYNTAX; else ++b->cursor; }
     } else b->error=c=='"'?BASIC_TYPE:BASIC_SYNTAX;
-    --b->depth; return negative?checked(b,-(long)value):value;
+    --b->depth;
+    if(negative) {
+        if(value==(-32767-1)) { b->error=BASIC_RANGE; return 0; }
+        return -value;
+    }
+    return value;
 }
 static int product(basic *b)
 {

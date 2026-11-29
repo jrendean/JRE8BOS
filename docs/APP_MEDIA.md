@@ -10,9 +10,33 @@ operations. See BASIC_REFERENCE.md for BASIC binding semantics; EDIT remains
 a later consumer.
 VI already uses shared text-buffer/terminal/file services; its initial scope
 is accepted. Bounded bitmap text now shares one renderer between BASIC TEXT
-and the C TEXTDEMO consumer. Graphical PRINT/LOCATE, sprites/assets in BASIC
+and the C TEXTDEMO consumer. Graphical PRINT/LOCATE, further sprite/resource formats in BASIC
 and timed PSG effects remain future slices; see NEXT_WORK.md.
 No new OS vectors, loader regions or CPU interrupt wires are introduced.
+
+## Sprite resource loading
+
+`app_sprite_load_16(path,address,scratch,checkpoint)` is shared by BASIC SPRLOAD
+and GAME's normal sprite load; GAME /verify retains its byte/read-counter checks.
+Link app_sprite_load.c, the VERA transport and platform backend. Defining
+APP_VERA_TRANSFER_ONLY when compiling app_vera_gfx.c selects only address/read/
+write functions for consumers that do not need display/session implementations.
+
+The file must contain exactly 128 raw bytes for a 16x16 4bpp sprite. The
+destination must be 32-byte aligned in $1C040..$1F940: this excludes bitmap,
+console map/font/cursor and PSG/palette/attribute storage. Supply at least 64
+bytes of flat scratch; it must remain visible during resident file operations.
+The caller owns the graphics lease and must enable the sprite only on success.
+The helper hides sprite zero before opening the file. It accepts short reads,
+checks EOF/oversize, closes every successfully opened handle, and checks the
+optional cancellation callback between reads. Return is 1 on success, 0 on
+range/I/O/cancellation failure. Failure may leave partial image bytes.
+
+BASIC owns one image at $1D000, uses palette bank zero and SPRITE x,y[,visible].
+SCREEN 0, completion, error and Ctrl-C use the existing session cleanup. See
+BASIC_REFERENCE.md and SPRITE.BAS for syntax, limits and hardware steps.
+Sprite-loader tests run with both compilers through make test_media; GAME's
+shared-loader path is covered by make test_control. The user confirms the sprite demo, cancellation/restart and GAME loader work on both physical systems (2026-11-29).
 
 ## Bitmap text
 

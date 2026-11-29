@@ -13,13 +13,6 @@ static void skip_statement(basic* b) {
     }
 }
 static void output(basic *b,const char *s) { while(*s) b->host.putc(*s++); }
-static void number(basic *b,int n)
-{
-    char digits[6]; unsigned int u,i=0;
-    if(n<0) { b->host.putc('-'); u=(unsigned int)(-(n+1)); ++u; } else u=(unsigned int)n;
-    do { digits[i++]=(char)('0'+u%10); u/=10; } while(u);
-    while(i) b->host.putc(digits[--i]);
-}
 static unsigned int line_number(basic *b)
 {
     long n=0; spaces(b);
@@ -31,14 +24,14 @@ static unsigned int line_number(basic *b)
     if(!n) b->error=BASIC_RANGE;
     return (unsigned int)n;
 }
+static void after_statement(basic* b,basic_position* position) {
+    position->row=*b->cursor?b->pc.row:b->next_row;
+    position->column=*b->cursor?(unsigned char)(b->cursor-b->text+1):0;
+}
 static unsigned char statement_end(basic* b) {
     spaces(b);
     if(*b->cursor && *b->cursor!=':') { b->error=BASIC_SYNTAX; return 0; }
     return (unsigned char)!b->error;
-}
-static void after_statement(basic* b,basic_position* position) {
-    position->row=*b->cursor?b->pc.row:b->next_row;
-    position->column=*b->cursor?(unsigned char)(b->cursor-b->text+1):0;
 }
 static void skip_loop(basic*,unsigned char);
 static void next_statement(basic* b) {
@@ -59,21 +52,15 @@ static void next_statement(basic* b) {
         b->pc=frame->resume; b->flow=1;
     } else --b->for_count;
 }
-static void gosub_statement(basic* b) {
-    unsigned int target=line_number(b); basic_call_frame* frame;
-    if(!statement_end(b)) return;
-    if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
-    if(b->call_count==BASIC_CALL_DEPTH) { b->error=BASIC_STACK; return; }
-    frame=&b->calls[b->call_count++]; after_statement(b,&frame->resume);
-    frame->for_depth=b->for_count; b->jump=target;
-}
-static void return_statement(basic* b) {
-    basic_call_frame* frame;
-    if(!statement_end(b)) return;
-    if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
-    if(!b->call_count) { b->error=BASIC_RETURN; return; }
-    frame=&b->calls[--b->call_count];
-    b->for_count=frame->for_depth; b->pc=frame->resume; b->flow=1;
+static unsigned char device_statement(basic* b) {
+    static const char names[]="POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0CIRCLE\0PALETTE\0SOUND\0MUTE\0";
+    const char* name=names;
+    while(*name) {
+        const char* saved=b->cursor;
+        if(word(b,name)) { b->cursor=saved; return 1; }
+        while(*name++) {}
+    }
+    return 0;
 }
 static void statement(basic *b)
 {
@@ -82,8 +69,8 @@ static void statement(basic *b)
     else if(word(b,"PRINT")) b->request=BASIC_REQUEST_PRINT;
     else if(word(b,"END") || word(b,"STOP")) b->stopped=1;
     else if(word(b,"GOTO")) b->jump=line_number(b);
-    else if(word(b,"GOSUB")) gosub_statement(b);
-    else if(word(b,"RETURN")) return_statement(b);
+    else if(word(b,"GOSUB")) b->request=BASIC_REQUEST_GOSUB;
+    else if(word(b,"RETURN")) b->request=BASIC_REQUEST_RETURN;
     else if(word(b,"FOR")) b->request=BASIC_REQUEST_FOR;
     else if(word(b,"NEXT")) next_statement(b);
     else if(word(b,"INPUT")) b->request=BASIC_REQUEST_INPUT;
@@ -96,6 +83,7 @@ static void statement(basic *b)
         if(!word(b,"THEN")) b->error=BASIC_SYNTAX;
         index=(int)line_number(b); if(value) b->jump=(unsigned int)index;
     } else if(word(b,"LED")) b->request=BASIC_REQUEST_LED;
+    else if(device_statement(b)) b->request=BASIC_REQUEST_DEVICE;
     else {
         (void)word(b,"LET"); basic_assignment(b);
     }
@@ -227,7 +215,7 @@ static void run_loop(basic* b,unsigned char continuing) {
             b->cursor=b->text; b->line=line_number(b);
             if(b->pc.column) b->cursor=b->text+b->pc.column;
         }
-        execute(b);
+        if(!b->jump && !b->flow) execute(b);
         if(b->request && !b->error) return;
         if(b->jump && !b->error) {
             b->pc.row=0; b->pc.column=0;
@@ -281,9 +269,9 @@ void basic_destroy(basic* b) {
 void basic_init(basic* b,const basic_host* host) {
     unsigned char id;
     memset(b,0,sizeof *b); b->host=*host; b->active=b->spare=b->array_store=b->string_store=BASIC_NO_STORE;
-    if(!b->host.create("BASIC-A",BASIC_PROGRAM_BYTES,&id)) { b->error=BASIC_FULL; return; }
+    if(!b->host.create("BASIC-A",BASIC_SOURCE_A_BYTES,&id)) { b->error=BASIC_FULL; return; }
     b->active=id;
-    if(!b->host.create("BASIC-B",BASIC_PROGRAM_BYTES,&id)) { b->host.release(b->active); b->active=BASIC_NO_STORE; b->error=BASIC_FULL; return; }
+    if(!b->host.create("BASIC-B",BASIC_SOURCE_A_BYTES,&id)) { b->host.release(b->active); b->active=BASIC_NO_STORE; b->error=BASIC_FULL; return; }
     b->spare=id;
 }
 unsigned char basic_submit(basic *b,const char *text)
@@ -313,12 +301,4 @@ unsigned char basic_resume(basic* b) {
         if(!b->error && b->jump) b->error=BASIC_UNSUPPORTED;
     }
     return b->error;
-}
-void basic_report(basic *b)
-{
-    static const char * const messages[]={"OK","Syntax error","Range/depth error","Program full",
-        "Division by zero","Missing line","Break","File error","Unsupported",
-        "FOR/NEXT error","RETURN without GOSUB","Control stack full","Out of DATA","Bad DATA",
-        "Array not dimensioned","Subscript out of range","Array already dimensioned","Out of memory","Type mismatch","String too long"};
-    if(b->error) { output(b,"? "); output(b,messages[b->error]); if(b->line) { output(b," in "); number(b,(int)b->line); } b->host.putc('\n'); }
 }

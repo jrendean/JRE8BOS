@@ -87,7 +87,7 @@ allocation are explicit; changing a line must invalidate cached offsets.
 
 The initial flat prototype has been replaced by a bounded banked source store.
 ABI `0x002E` adds `mem_bank_object_write`; BASIC uses logical offsets and fixed
-64-byte transfer buffers. Active and staging objects hold 32 KiB each, with
+64-byte transfer buffers. Active and staging objects reserve 65,535 bytes each for source and code caches, with
 32,767 usable source bytes. Edits/LOAD swap stores only after success; SAVE
 streams the active object. Do not bypass the ABI using raw mapping, especially
 on 6502 where the bank window overlaps app code and the C stack.
@@ -132,7 +132,7 @@ on 6502 where the bank window overlaps app code and the C stack.
    case, comments, quoted colons, operator precedence, errors, and line numbers.
 2. [x] Implement direct expressions, `PRINT`, optional `LET`, scalar variables,
    `REM`, numbered-line insert/replace/delete, `LIST`, `NEW`, `RUN`, and `END`.
-3. [ ] Complete richer `IF ... THEN ... ELSE` and `INKEY$`. GOTO, GOSUB/RETURN,
+3. [ ] Complete richer `IF ... THEN ... ELSE`. INKEY$ is implemented. GOTO, GOSUB/RETURN,
    bounded FOR/NEXT, STOP, integer INPUT and DATA/READ/RESTORE are implemented.
    Define further break and `CONT` semantics;
    invalidate continuation after program edits.
@@ -151,6 +151,10 @@ on 6502 where the bank window overlaps app code and the C stack.
    or explicitly defer those semantics instead of promising them for free.
 7. [ ] Add device extensions and graphical compatibility mappings, with help,
    examples, argument validation, timeouts, and cleanup.
+   Core shared bindings are implemented: DEVICE, INKEY$, POLL, STICK/STRIG/
+   MOUSE, FRAME, bitmap drawing/palette and raw PSG SOUND/MUTE. CAPS.BAS,
+   CONTROLS.BAS and MEDIA.BAS demonstrate them; hardware acceptance and
+   graphical text, sprite/assets and higher-level sound remain separate.
 8. [ ] Integrate the `EDIT.COM` workflow: edit ASCII source, save, return to the
    shell, then run `BASIC file.bas`. Defer an integrated IDE until editor and
    interpreter memory/lifecycle contracts are proven. A later Edit/Run shortcut
@@ -159,20 +163,22 @@ on 6502 where the bank window overlaps app code and the C stack.
 
 ## JRE8BOS Extension Surface
 
-The following spellings are proposals, not established APIs. Specify index bases,
+Core capability, input, frame, bitmap and PSG bindings below are implemented.
+Other spellings remain proposals. Specify index bases,
 ranges, units, error numbers, and missing-device behavior before implementation.
 Keep familiar core statements recognizable; document extensions separately.
 
 | Area | Proposed BASIC surface | Implementation direction |
 | --- | --- | --- |
-| Capabilities | `SYSINFO$(...)`, `DEVICE(...)` | App-linked board descriptor plus safe probes; same schema on every CPU |
+| Capabilities | `DEVICE(0..6)` implemented; `SYSINFO$(...)` proposed | Shared app-linked board declarations; richer information/probes remain future work |
 | LEDs | `LED index,state` | Existing LED driver/platform adapter; preserve other UART MCR bits |
 | LCD | `LCD CLEAR`, `LCD LOCATE x,y`, `LCD PRINT expr` | Existing HD44780 driver with explicit geometry, bounded busy wait |
-| VERA graphics | `SCREEN`, `CLS`, `COLOR`, `LOCATE`, `PSET`, `LINE`, `CIRCLE` | Define consistent semantics over the shared app graphics API and selected VERA modes |
-| VERA assets | `BLOAD`, `SPRITE`, `PALETTE`, `TILE` | Shared app-linked upload/graphics code and explicit VRAM allocation |
+| VERA graphics | SCREEN/CLS/COLOR/PSET/LINE/CIRCLE implemented; LOCATE proposed | Shared 320x240 bitmap primitives and session cleanup; see language reference |
+| VERA assets | PALETTE implemented; BLOAD/SPRITE/TILE proposed | Shared app-linked upload/graphics code and explicit VRAM allocation |
 | VERA low level | `VPEEK(address)`, `VPOKE address,value` | Validated VRAM access independent of CPU MMIO/port addressing |
-| Audio | `SOUND`, later `PLAY` | Define translation to available VERA PSG/PCM; do not imply PC sound equivalence |
-| Input | `INKEY$`, `STICK`, `STRIG`, `MOUSE` extensions | OS events plus retained state; explicit SNES mapping and signed mouse deltas |
+| Audio | SOUND/MUTE implemented; PLAY/PCM proposed | Checked raw PSG values and cleanup; no PC sound equivalence |
+| Input | INKEY$/POLL/STICK/STRIG/MOUSE implemented | Shared retained state, explicit SNES bits and signed mouse/wheel samples |
+| Frames | FRAME implemented | Bounded polling with cancellation and explicit timeout |
 | Storage/time | `LOAD`, `SAVE`, `FILES`, `DATE$`, `TIME$`, `RANDOMIZE` | FAT paths and app-local RTC access; fixed seed available for repeatable tests |
 
 Expose remaining board features, such as I2C, through a later documented device
@@ -293,7 +299,7 @@ fixed space for the transfer buffer. Full matched packages must be deployed.
 - [x] One-dimensional string arrays with checked indexes and INPUT targets.
 - [x] Atomic, overlapping-safe MID$ assignment for scalars and elements.
 - [x] BASICMEM overlay and shared scratch handoff; initially format 9, now deploy the matching format-10 package.
-- [ ] The first execution-speed pass above is complete. Remaining speed work, richer IF/INKEY$ and the real arithmetic required by the trajectory example. Multidimensional arrays and string READ/DATA are separate future work.
+- [ ] The first execution-speed pass above is complete. Remaining speed work, richer IF and the real arithmetic required by the trajectory example. Multidimensional arrays and string READ/DATA are separate future work.
 
 The STREXT.BAS guest run measured approximately 994 million 6502 cycles and
 1,080 million Z80 cycles, with 3,628 / 3,236 SD sector reads respectively

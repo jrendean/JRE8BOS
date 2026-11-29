@@ -1,4 +1,5 @@
 #include "memory_control.h"
+#include <string.h>
 
 /*
  * This is the system-side policy hook for reclaiming boot ROM address space.
@@ -303,7 +304,6 @@ static unsigned char memory_bank_read_raw(unsigned char bank,
 #if defined(_6502)
     while (count < length) {
         unsigned int chunk = (unsigned int)(length - count);
-        unsigned int i;
 
         if (chunk > sizeof(memory_bank_6502_buffer)) {
             chunk = sizeof(memory_bank_6502_buffer);
@@ -312,9 +312,7 @@ static unsigned char memory_bank_read_raw(unsigned char bank,
         memory_bank_6502_control = memory_bank_control_value(bank);
         memory_bank_6502_count = (unsigned char)chunk;
         memory_bank_6502_read_asm();
-        for (i = 0; i < chunk; i++) {
-            buffer[count + i] = memory_bank_6502_buffer[i];
-        }
+        memcpy(buffer+count,memory_bank_6502_buffer,chunk);
         count = (unsigned int)(count + chunk);
     }
 #else
@@ -322,10 +320,8 @@ static unsigned char memory_bank_read_raw(unsigned char bank,
         volatile unsigned char* p;
         memory_bank_select_raw(bank);
         p = (volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset);
-        while (count < length) {
-            buffer[count] = p[count];
-            count++;
-        }
+        memcpy(buffer,(const void*)p,length);
+        count=length;
         memory_bank_flat();
     }
 #endif
@@ -352,14 +348,11 @@ unsigned char memory_bank_write_raw(unsigned char bank,
     }
     while (count < length) {
         unsigned int chunk = (unsigned int)(length - count);
-        unsigned int i;
 
         if (chunk > sizeof(memory_bank_6502_buffer)) {
             chunk = sizeof(memory_bank_6502_buffer);
         }
-        for (i = 0; i < chunk; i++) {
-            memory_bank_6502_buffer[i] = buffer[count + i];
-        }
+        memcpy(memory_bank_6502_buffer,buffer+count,chunk);
         memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset + count);
         memory_bank_6502_control = memory_bank_control_value(bank);
         memory_bank_6502_count = (unsigned char)chunk;
@@ -368,7 +361,6 @@ unsigned char memory_bank_write_raw(unsigned char bank,
     }
     return MEMORY_BANK_OK;
 #elif defined(_Z80) && MEMORY_BANK_HAS_BACKEND
-    unsigned int count;
     unsigned char status;
     volatile unsigned char* target;
     if(buffer==0 || offset>=MEMORY_BANK_WINDOW_SIZE ||
@@ -379,7 +371,7 @@ unsigned char memory_bank_write_raw(unsigned char bank,
     if(length) {
         memory_bank_select_raw(bank);
         target=(volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE+offset);
-        for(count=0;count<length;++count) target[count]=buffer[count];
+        memcpy((void*)target,buffer,length);
         memory_bank_flat();
     }
     return MEMORY_BANK_OK;

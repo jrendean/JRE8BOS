@@ -12,7 +12,7 @@ $compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $codeCompiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cc65
 $testSources = @('tests/control/control_test.c', 'src/sys/sys_input.c',
-    'src/apps/app_control.c', 'src/apps/app_resource.c', 'src/apps/app_vera_gfx.c')
+    'src/apps/app_control.c', 'src/apps/app_resource.c', 'src/apps/app_vera_gfx.c', 'src/apps/app_vera_assets.c')
 $testObjects = @()
 foreach ($source in $testSources) {
     $objectPath = Join-Path $testOutput (([IO.Path]::GetFileNameWithoutExtension($source)) + '.o')
@@ -80,7 +80,7 @@ foreach ($cpu in @('6502', 'Z80')) {
 
 $gameObjects = @()
 foreach ($source in @('tests/control/game_test.c', 'src/apps/game.c',
-    'src/apps/app_input.c', 'src/apps/app_input_state.c', 'src/apps/app_capabilities.c',
+    'src/apps/app_input.c', 'src/apps/app_input_state.c','src/apps/app_input_actions.c', 'src/apps/app_capabilities.c',
     'src/apps/app_graphics_session.c', 'src/apps/app_vera_audio.c', 'src/apps/app_frame.c',
     'src/apps/app_control.c', 'src/apps/app_vera_gfx.c')) {
     $objectPath = Join-Path $testOutput ('game_' + [IO.Path]::GetFileNameWithoutExtension($source) + '.o')
@@ -110,7 +110,7 @@ $z80Binary = (Join-Path $testOutput 'game_z80.bin').Replace('\', '/')
     -Isrc/include -Isrc/apps `
     src/platform/z80/app/transient_memory.asm src/platform/z80/sys/system_image_start.asm `
     tests/control/game_test.c src/apps/game.c src/apps/app_vera_gfx.c `
-    src/apps/app_input.c src/apps/app_input_state.c src/apps/app_capabilities.c `
+    src/apps/app_input.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_capabilities.c `
     src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_frame.c `
     src/apps/app_control.c src/apps/app_platform_vera.c `
     -o $z80Binary -m

@@ -36,3 +36,10 @@ void app_graphics_restore(app_graphics_session_t* s) {
     app_vera_clear();
     s->captured = 0;
 }
+void app_graphics_recover_console(void) {
+    app_vera_psg_stop_all(); app_vera_sprite_set(0,0,0,0,0);
+    app_platform_vera_write_reg(5,2);
+    app_platform_vera_write_reg(9,0); app_platform_vera_write_reg(10,160);
+    app_platform_vera_write_reg(11,0); app_platform_vera_write_reg(12,240);
+    app_vera_set_text_mode(); app_vera_clear();
+}

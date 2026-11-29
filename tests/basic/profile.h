@@ -4,7 +4,7 @@
 enum { PROF_OTHER,PROF_LOAD,PROF_BANK,PROF_EXPR,PROF_CACHE,PROF_KINDS };
 typedef struct { uint16_t pc; unsigned char kind; } prof_watch;
 typedef struct { unsigned char payload[15104]; unsigned int size; prof_watch watch[20]; unsigned int count; } prof_module;
-static prof_module prof_modules[6];
+static prof_module prof_modules[8];
 static struct { uint16_t ret,entry; unsigned char kind; } prof_stack[64];
 static unsigned int prof_depth,prof_role;
 static uint64_t prof_cycles[PROF_KINDS],prof_calls[PROF_KINDS];
@@ -28,7 +28,7 @@ static void prof_add(prof_module* m,const char* map,const char* name,unsigned ch
 static void prof_identify(void) {
     unsigned int role;
     prof_role=0;
-    for(role=1;role<6;++role) if(!memcmp(machine->ram+0x4200,prof_modules[role].payload,prof_modules[role].size)) { prof_role=role; break; }
+    for(role=1;role<8;++role) if(!memcmp(machine->ram+0x4200,prof_modules[role].payload,prof_modules[role].size)) { prof_role=role; break; }
 }
 static uint16_t prof_return(void) {
     emu_cpu_state s=emu_cpu_inspect(runner.cpu); uint16_t at,value;
@@ -63,16 +63,18 @@ static void prof_trace(void* context,const emu_cpu_cycle* cycle,emu_result resul
 }
 static void basic_profile_init(const char* board) {
     const char* root=getenv("JRE8BOS_BASIC_PROFILE_ROOT");
-    const char* modules[]={"stub","BASIC","FWRITE","BASICIO","BASICSTR","BASICMEM"};
+    const char* modules[]={"stub","BASIC","FWRITE","BASICIO","BASICSTR","BASICMEM","BASICCTL","BASICDEV"};
     const char* expr[]={"_basic_expression","_basic_prepare","_basic_string_assign","_basic_string_print","_basic_string_number","_basic_string_compare","_basic_string_value","_basic_parse_target","_basic_string_target_parse"};
     unsigned int role,i; unsigned char header[20]; char path[1024]; FILE* file;
     if(!root) return;
-    for(role=0;role<6;++role) {
+    for(role=0;role<8;++role) {
         snprintf(path,sizeof path,"%s/%s/basic-build/%s.map",root,board,modules[role]);
         if(!role) {
             prof_add(&prof_modules[role],path,"_app_overlay_load",PROF_LOAD);
             prof_add(&prof_modules[role],path,"_basic_engine_transfer",PROF_CACHE);
+            prof_add(&prof_modules[role],path,"_basic_module_restore",PROF_CACHE);
         } else {
+            prof_add(&prof_modules[role],path,"_app_overlay_store",PROF_CACHE);
             prof_add(&prof_modules[role],path,"_basic_store_read",PROF_BANK);
             prof_add(&prof_modules[role],path,"_basic_store_write",PROF_BANK);
             for(i=0;i<sizeof expr/sizeof expr[0];++i) prof_add(&prof_modules[role],path,expr[i],PROF_EXPR);

@@ -1,6 +1,6 @@
 #include "basic.h"
 #include "basic_io.h"
-#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS)
+#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS)
 #include "app_overlay_crc.h"
 #endif
 #include <stdio.h>
@@ -10,8 +10,10 @@
 static basic b;
 #ifdef BASIC_INPUT_TESTS
 static char output[2048];
+#elif defined(BASIC_FLOW_TESTS)
+static char output[240];
 #elif defined(BASIC_FUNCTION_TESTS)
-static char output[768];
+static char output[512];
 #else
 static char output[1024];
 #endif
@@ -48,19 +50,26 @@ static unsigned char save(const char* name,unsigned char id,unsigned int size) {
     if(strcmp(name,"TEST.BAS") || size>=sizeof disk) return 0;
     memcpy(disk,stores[id],size); disk[size]=0; return 1;
 }
-#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS)
+#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS)
 static const char* program(void) { stores[b.active][b.used]=0; return stores[b.active]; }
 #endif
 static unsigned char led(unsigned int index,unsigned int on) { led_index=index; led_on=on; return 1; }
 static const char* keys;
-static int key(void) { CHECK(keys && *keys); return (unsigned char)*keys++; }
-static const basic_host host={put,cancel,load,save,led,create,release,read_store,write_store,key};
+static int key(void) {
+#ifdef BASIC_DEVICE_TESTS
+    if(!keys || !*keys) return -1;
+#else
+    CHECK(keys && *keys);
+#endif
+    return (unsigned char)*keys++;
+}
+static const basic_host host={put,cancel,load,save,led,create,release,read_store,write_store,key,0};
 static void submit(const char *s,unsigned char error)
 { unsigned char result; used=steps=0; output[0]=0; result=basic_submit(&b,s);
   while(b.request && !b.error) { basic_io_execute(&b,read_store); if(!b.request || b.error) result=basic_resume(&b); }
   if(result!=error) printf("Input: %s; result %u, expected %u\n",s,(unsigned int)result,(unsigned int)error);
   CHECK(result==error); }
-#if defined(BASIC_INPUT_TESTS) || defined(BASIC_FUNCTION_TESTS) || defined(BASIC_FLOW_TESTS) || defined(BASIC_STRING_TESTS) || defined(BASIC_ARRAY_TESTS) || defined(BASIC_COMPARE_TESTS)
+#if defined(BASIC_INPUT_TESTS) || defined(BASIC_FUNCTION_TESTS) || defined(BASIC_FLOW_TESTS) || defined(BASIC_STRING_TESTS) || defined(BASIC_ARRAY_TESTS) || defined(BASIC_COMPARE_TESTS) || defined(BASIC_DEVICE_TESTS)
 static void flow_program(const char* text,unsigned char error,const char* expected) {
     strcpy(disk,text); submit("LOAD \"TEST.BAS\"",0); submit("RUN",error);
     CHECK(!strcmp(output,expected)); CHECK(!b.running && !b.for_count && !b.call_count);
@@ -289,7 +298,57 @@ int main(void) {
     return 0;
 }
 #endif
+#ifdef BASIC_DEVICE_TESTS
+static int device_value(unsigned char index) {
+    static const int values[13]={1,2,4,8,257,2,4,8,-128,127,-1,5,1};
+    CHECK(index<13); return values[index];
+}
+static void device_tests(void) {
+    unsigned char selector;
+    char command[80];
+    /* Host test builds have an unknown board profile: each bit is false.
+     * Guest tests assert all declared bits on each actual CPU profile. */
+    for(selector=0;selector<7;++selector) {
+        sprintf(command,"PRINT DEVICE(%u)",(unsigned int)selector);
+        submit(command,0); CHECK(!strcmp(output,"0\n"));
+    }
+    submit("a=3*device(0)+2:PRINT A",0); CHECK(!strcmp(output,"2\n"));
+    submit("A=DEVICE(1+1):PRINT A",0); CHECK(!strcmp(output,"0\n"));
+    submit("PRINT STR$(DEVICE(0));LEN(STR$(DEVICE(6)))",0); CHECK(!strcmp(output,"01\n"));
+    submit("A=DEVICE(0):PRINT A",0); CHECK(!strcmp(output,"0\n"));
+    submit("A=DEVICE(-1)",BASIC_RANGE); CHECK(b.variables[0]==0);
+    submit("PRINT DEVICE(7)",BASIC_RANGE); submit("PRINT DEVICE(32767)",BASIC_RANGE);
+    submit("PRINT DEVICE(1/0)",BASIC_DIVZERO);
+    submit("PRINT DEVICE()",BASIC_SYNTAX); submit("PRINT DEVICE(0,1)",BASIC_SYNTAX);
+    submit("PRINT DEVICE(0",BASIC_SYNTAX); submit("PRINT DEVICE(\"x\")",BASIC_TYPE);
+    submit("PRINT DEVICE(((0)))",0); CHECK(!strcmp(output,"0\n"));
+    submit("PRINT DEVICE((((0))))",BASIC_RANGE);
+    flow_program("10 A=DEVICE(0):IF A=0 THEN 30\n20 PRINT 99:END\n30 PRINT A\n",0,"0\n");
+    b.host.device=device_value;
+    submit("PRINT STICK(1);STICK(4);STRIG(1)",0); CHECK(!strcmp(output,"18257\n"));
+    submit("A=3*STICK(2)+1:PRINT A",0); CHECK(!strcmp(output,"7\n"));
+    submit("PRINT MOUSE(0);MOUSE(1);MOUSE(2);MOUSE(3);MOUSE(4)",0); CHECK(!strcmp(output,"-128127-151\n"));
+    submit("PRINT STICK(0)",BASIC_RANGE); submit("PRINT STRIG(5)",BASIC_RANGE);
+    submit("PRINT MOUSE(-1)",BASIC_RANGE); submit("PRINT MOUSE(5)",BASIC_RANGE);
+    b.host.device=0; submit("PRINT STICK(1)",BASIC_UNSUPPORTED);
+    keys="abc"; submit("PRINT LEN(INKEY$);INKEY$",0); CHECK(!strcmp(output,"1b\n") && !strcmp(keys,"c"));
+    keys="xyz"; submit("A$=INKEY$+INKEY$:PRINT A$",0); CHECK(!strcmp(output,"xy\n") && !strcmp(keys,"z"));
+    keys="ab"; submit("PRINT LEFT$(INKEY$,1)",0); CHECK(!strcmp(output,"a\n") && !strcmp(keys,"b"));
+    keys="Z"; submit("PRINT ASC(INKEY$())",0); CHECK(!strcmp(output,"90\n") && !*keys);
+    keys=""; submit("PRINT LEN(INKEY$)",0); CHECK(!strcmp(output,"0\n"));
+    keys="\003"; submit("PRINT INKEY$",BASIC_BREAK);
+    b.host.key=0; submit("PRINT INKEY$",BASIC_UNSUPPORTED); b.host.key=key;
+    keys=""; submit("PRINT INKEY$(1)",BASIC_SYNTAX);
+    submit("NEW",0);
+}
+int main(void) {
+    basic_init(&b,&host); device_tests(); basic_destroy(&b);
+    CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]);
+    puts("PASS: BASIC shared device capabilities, expressions and errors" ); return 0;
+}
+#endif
 #ifdef BASIC_FUNCTION_TESTS
+#ifdef BASIC_SUBSTRING_TESTS
 static void function_tests(void) {
     unsigned int i;
     submit("NEW",0);
@@ -320,6 +379,7 @@ static void function_tests(void) {
     flow_program("10 A$=\"abcd\":FOR I=1 TO 2:GOSUB 100:NEXT I:PRINT B$:END\n100 B$=B$+MID$(A$,I,1):RETURN\n",0,"ab\n");
     submit("NEW",0);
 }
+#else
 static void conversion_tests(void) {
     unsigned int i;
     submit("NEW",0);
@@ -359,13 +419,20 @@ static void conversion_tests(void) {
     CHECK(!b.running && !b.for_count && !b.call_count && !b.pending);
     submit("NEW",0);
 }
+#endif
 int main(void) {
-    basic_init(&b,&host); function_tests(); conversion_tests(); basic_destroy(&b);
+    basic_init(&b,&host);
+#ifdef BASIC_SUBSTRING_TESTS
+    function_tests();
+#else
+    conversion_tests();
+#endif
+    basic_destroy(&b);
     CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]);
     puts("PASS: BASIC substring functions, nesting, boundaries and failure preservation"); return 0;
 }
 #endif
-#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS)
+#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS)
 static unsigned int crc_reference(unsigned int value,unsigned char byte) {
     unsigned char bit; unsigned short v=(unsigned short)(value^((unsigned int)byte<<8));
     for(bit=0;bit<8;++bit) {

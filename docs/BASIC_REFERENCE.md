@@ -8,7 +8,7 @@ Microsoft BASIC, QBasic, GW-BASIC, or Commander X16 dialect compatibility.
 
 The [feature matrix](BASIC_COMPATIBILITY.md) separates working, partial and
 planned functionality. The [delivery plan](BASIC_PLAN.md) describes the larger
-language target. In particular, **floating point, multidimensional arrays and VERA commands are not implemented**.
+language target. In particular, **floating point and multidimensional arrays are not implemented**. The core bitmap/PSG bindings are documented below.
 
 ## Contents
 
@@ -17,6 +17,8 @@ language target. In particular, **floating point, multidimensional arrays and VE
 - [Numbers, variables and expressions](#numbers-variables-and-expressions)
 - [Keyword index](#keyword-index)
 - [String functions](#string-functions)
+- [Board capabilities](#board-capabilities)
+- [Input, timing, graphics and audio](#input-timing-graphics-and-audio)
 - [Program and session commands](#program-and-session-commands)
 - [Executable statements](#executable-statements)
 - [Files and LOAD format](#files-and-load-format)
@@ -51,10 +53,10 @@ statement sequence. Interactive exit returns status 0 even if an earlier input
 produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
-Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with matching version-10 modules. Older systems report `BASIC requires OS ABI 002E`.
-Startup reserves two 32 KiB bank objects: one active program and one staging
-copy. This requires four free app banks and two free catalog slots. Allocation
+Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
+`0x002E` or later), with matching version-12 modules. Older systems report `BASIC requires OS ABI 002E`.
+Startup reserves two 65,535-byte bank objects: one active program and one staging
+copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns status 1; partial allocations are
 released. DIM may reserve a third object for arrays (two more banks and one
 additional catalog slot; see DIM); string assignment may reserve a fourth
@@ -395,7 +397,8 @@ the final mathematical result would fit: `30000+30000-30000` fails.
 
 Chained comparisons such as `A<B<C` are not supported; use a nested condition
 or explicit parentheses where appropriate. LEN, ASC and VAL are the current
-numeric-result functions. Exponentiation, integer-division backslash, MOD,
+string-related numeric-result functions; DEVICE queries board capabilities.
+Exponentiation, integer-division backslash, MOD,
 AND, OR, NOT and short-circuit Boolean
 operators are not implemented in this profile. A condition treats zero as false and every nonzero
 integer as true.
@@ -440,6 +443,11 @@ without LET and numbered-line editing are also supported syntax.
 | END | `END` | Direct execution or stored program; stops statement execution |
 | STOP | `STOP` | Same current behavior as END |
 | LED | `LED index-expression,state-expression` | Direct execution or stored program |
+| DEVICE, STICK, STRIG, MOUSE | Numeric capability/input queries | See board and media binding contracts below |
+| INKEY$ | `INKEY$` or `INKEY$()` | Nonblocking character read |
+| POLL, FRAME | `POLL`, `FRAME [count]` | Sample input or wait bounded frame flags |
+| SCREEN, CLS, COLOR, PSET, LINE, CIRCLE, PALETTE | Bitmap statements | See drawing contracts below |
+| SOUND, MUTE | PSG statements | See sound contracts below |
 
 NEW, LIST, RUN, LOAD and SAVE are not executable program statements and cannot
 be combined with other commands using colons. LIST ranges, RUN start-line
@@ -940,6 +948,7 @@ shell with status 1. The displayed messages are:
 | Out of memory | Insufficient array pool, app banks or catalog slots, including string-store allocation |
 | Type mismatch | String used in a numeric expression or READ, or numeric operand in a string expression |
 | String too long | A string expression or intermediate concatenation exceeds 255 bytes |
+| Frame timeout | VERA frame status did not advance within the bounded poll budget |
 
 Some LOAD record-validation failures, including invalid line numbers, are
 reported as Syntax error rather than the error used for interactive editing.
@@ -1113,6 +1122,121 @@ IF. Run `BASIC BASIC\STRALL.BAS`. It prints LEN=7, ASC=74, CHR=A, STR=-32768,
 VAL=-123, ARRAY=90, SUM=509 and FUNCTIONS OK. SAVE/LOAD preserve the function
 calls as ordinary ASCII source.
 
+## Board capabilities
+
+`DEVICE(selector)` returns -1 when the shared board profile declares the
+capability, otherwise 0. Use selectors 0..6; other values report Range/depth
+error. These are wiring declarations, not attachment or successful-operation
+probes. A disconnected LCD or controller does not change the declaration.
+
+| Selector | Capability |
+| --- | --- |
+| 0 | VERA graphics |
+| 1 | Input adapter |
+| 2 | Banked storage |
+| 3 | LCD interface |
+| 4 | LEDs |
+| 5 | VERA PSG interface |
+| 6 | VERA frame polling |
+
+Both current CPU profiles declare all seven; an unknown profile returns 0.
+VERA revision/FX support, LCD geometry and audible audio are not inferred.
+The selector may be an integer expression and uses the existing nesting limit.
+Write the function name immediately before `(`, as in `A=DEVICE(0)`.
+
+```text
+PRINT DEVICE(0)
+A=3*DEVICE(0)+2:PRINT A
+```
+
+The first prints -1 and the second also prints -1 on either current board.
+Run `BASIC BASIC\CAPS.BAS` from the shell for the complete capability example.
+LOAD/SAVE preserve the ordinary ASCII function calls. No OS ABI change or
+firmware update is required; deploy the matching generated BASIC modules.
+
+## Input, timing, graphics and audio
+
+These app-linked bindings use the same C input, frame, graphics-session and PSG
+services as GAME. Install the complete matching format-12 package: BASIC.COM,
+BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL
+and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
+
+### Keyboard and sampled input
+
+`INKEY$` (also `INKEY$()`) returns one queued keyboard/serial character or an
+empty string immediately. Each source occurrence samples once per statement,
+including when string sizing, substring extraction or comparison reparses it.
+Separate occurrences can consume separate characters. Ctrl-C breaks execution.
+It returns character events; raw scan codes and navigation events are not
+converted into an invented terminal escape sequence.
+
+`POLL` begins a new sample and dispatches at most 32 events through the
+shared retained-input state. A loss clears stale controls, but POLL continues
+its bounded batch and accepts valid events after that marker; MOUSE(4) stays 1
+for the sample. Queries return that sample until the next POLL.
+Keyboard characters remain available to INKEY$ or INPUT. Statement cancellation
+continues collecting bounded input queues rather than discarding characters.
+
+| Query | Result |
+| --- | --- |
+| `STICK(port)` | Ports 1..4; direction bits 1=up, 2=down, 4=left, 8=right |
+| `STRIG(port)` | Held SNES buttons in native bit positions: B=1, Y=2, Select=4, Start=8, A=256, X=512, L=1024, R=2048 |
+| `MOUSE(0)` | Accumulated X movement; positive right |
+| `MOUSE(1)` | Accumulated Y movement; positive up |
+| `MOUSE(2)` | Accumulated signed wheel movement |
+| `MOUSE(3)` | Held buttons: left=1, right=2, middle=4 |
+| `MOUSE(4)` | 1 if the last sample reported input loss, otherwise 0 |
+
+Invalid selectors report Range/depth error. Unobserved controllers start at
+zero; this is not a presence probe. Mouse deltas reset on POLL, held state
+persists, and loss resets stale controls. Queues and relative accumulators are
+bounded; polling does not promise a particular rate on either CPU.
+Run `BASIC BASIC\CONTROLS.BAS`. Move slowly, scroll, or hold a mouse or SNES-port-1 button, then press Space for a labelled report. Movement and wheel totals accumulate; movement samples also count nonzero polls, since a circle can have zero net displacement; button fields retain their last nonzero sample. Press R to reset before testing another control, or Q to leave. POLLS counts every sampling pass even without movement, so successive reports should show progress. Input-loss samples should stay zero; a nonzero count means dropped events and potentially incomplete totals. This diagnostic does not measure hardware response speed.
+
+### Frames and drawing
+
+`FRAME [count]` waits for 1..60 frame flags, default 1, with input/cancellation
+checkpoints. Each frame allows at most 4,096 VERA status polls. Missing status
+reports Frame timeout; the count is frames, not milliseconds. It does not
+enable CPU interrupts or alter VERA's interrupt-enable register.
+
+| Statement | Contract |
+| --- | --- |
+| `SCREEN 1` | Own a 320x240, 16-color bitmap, clear it and install the default palette |
+| `SCREEN 0` | Restore the text console and release graphics/audio ownership |
+| `CLS [color]` | Clear the owned bitmap, default color 0 |
+| `COLOR color` | Set the drawing color, initially 15 |
+| `PSET x,y[,color]` | Draw one pixel |
+| `LINE x1,y1,x2,y2[,color]` | Draw an inclusive integer line |
+| `CIRCLE x,y,radius[,color]` | Draw an integer circle, clipped at bitmap edges |
+| `PALETTE index,rgb` | Set palette entry 0..15; rgb is 0..4095, packed R*256+G*16+B |
+
+Coordinates and line endpoints must lie within x=0..319, y=0..239. Radius is
+0..319; colors are 0..15. Omitted primitive colors use COLOR. Drawing requires
+SCREEN 1; invalid arguments report an error before drawing. The bitmap avoids
+the console map, font and shell cursor storage.
+
+PRINT and INPUT are text-console operations. Use SCREEN 0 before them;
+attempting them in bitmap mode reports Unsupported and restores text instead
+of mirroring graphical output into the serial terminal. Graphics/audio leases
+end on program completion, error, Ctrl-C or return to Ready. Normal cleanup
+restores the saved palette/viewport. If saved state cannot be read, recovery
+returns to the canonical text console and mutes PSG.
+
+### Sound
+
+`SOUND channel,frequency,volume[,waveform[,route]]` sets raw VERA PSG values.
+Channels are 0..15, frequency is 0..32767 raw units, volume is 0..63, and
+waveform is 0..255 (default 63). Route is 0=mute, 1=left, 2=right, 3=both
+(default). This is not a frequency-in-hertz or music-sequencing interface.
+`MUTE` stops all PSG channels. Cleanup also stops owned sound.
+
+Run `BASIC BASIC\MEDIA.BAS` to draw lines and a circle, play a short tone,
+wait for a key and restore text. Ctrl-C also exits. Audible output still
+depends on the physical audio path; register checks do not prove it.
+PCM, PLAY, graphical text, sprite/asset bindings and other VERA modes remain
+future extensions.
+
 ## Planned features
 
 These spellings are targets/proposals, not currently accepted syntax:
@@ -1121,13 +1245,13 @@ These spellings are targets/proposals, not currently accepted syntax:
 | --- | --- |
 | Further storage work | Larger/dynamic string storage, file channels and broader recovery behavior |
 | Further control flow | Richer IF/ELSE, structured loops/procedures, continuation semantics |
-| Further input | INKEY$, INPUT lists/channels and LINE INPUT |
+| Further input | INPUT lists/channels, LINE INPUT and additional raw-key bindings |
 | Values | Real numbers, multidimensional arrays, OPTION BASE, math functions |
-| Console/graphics | SCREEN, CLS, COLOR, LOCATE, PSET, LINE, CIRCLE |
-| VERA resources and access | BLOAD, SPRITE, PALETTE, TILE, VPEEK/VPOKE |
-| Sound | SOUND, later PLAY |
-| Board devices | LCD CLEAR/LOCATE/PRINT; SNES STICK/STRIG and mouse extensions |
-| Files/time/capabilities | FILES, file channels, DATE$/TIME$, RANDOMIZE, SYSINFO$/DEVICE |
+| Console/graphics | Graphical text/LOCATE and further modes |
+| VERA resources and access | BLOAD, SPRITE, TILE, VPEEK/VPOKE |
+| Sound | PCM, sequencing and PLAY |
+| Board devices | LCD CLEAR/LOCATE/PRINT and additional device queries |
+| Files/time/capabilities | FILES, file channels, DATE$/TIME$, RANDOMIZE, SYSINFO$ and richer device information |
 | Editing/runtime | Unnumbered structured source, EDIT.COM workflow, error handling, continuation semantics where useful |
 
 Raw PEEK/POKE and INP/OUT semantics have not been chosen; native addresses

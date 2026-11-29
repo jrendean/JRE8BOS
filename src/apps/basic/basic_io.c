@@ -18,6 +18,33 @@ static unsigned char keyword(const char** cursor,const char* text) {
 }
 static void output(basic* b,const char* p) { while(*p) b->host.putc(*p++); }
 static unsigned char end(const char* p) { p=spaces(p); return (unsigned char)(!*p || *p==':'); }
+static void call_statement(basic* b,unsigned char returning) {
+    basic_call_frame* frame; unsigned int target=0; long number=0;
+    basic_spaces(b);
+    if(!returning) {
+        if(*b->cursor<'0' || *b->cursor>'9') { b->error=BASIC_SYNTAX; return; }
+        do {
+            number=number*10+(*b->cursor++-'0');
+            if(number>32767) { b->error=BASIC_RANGE; return; }
+        } while(*b->cursor>='0' && *b->cursor<='9');
+        if(!number) { b->error=BASIC_RANGE; return; }
+        target=(unsigned int)number;
+    }
+    basic_spaces(b);
+    if(!end(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+    if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
+    if(returning) {
+        if(!b->call_count) { b->error=BASIC_RETURN; return; }
+        frame=&b->calls[--b->call_count];
+        b->for_count=frame->for_depth; b->pc=frame->resume; b->flow=1;
+    } else {
+        if(b->call_count==BASIC_CALL_DEPTH) { b->error=BASIC_STACK; return; }
+        frame=&b->calls[b->call_count++];
+        frame->resume.row=*b->cursor?b->pc.row:b->next_row;
+        frame->resume.column=*b->cursor?(unsigned char)(b->cursor-b->text+1):0;
+        frame->for_depth=b->for_count; b->jump=target;
+    }
+}
 static void for_statement(basic* b) {
     int start,limit,step=1; unsigned char variable,i; basic_for_frame* frame;
     basic_spaces(b); variable=(unsigned char)(basic_upper(*b->cursor)-'A');
@@ -77,6 +104,7 @@ static void input(basic* b) {
     for(;;) {
         for(n=0;n<size;++n) b->host.putc(prompt[n]);
         output(b,"? "); n=overflow=0;
+        if(b->error) return;
         for(;;) {
             key=b->host.key(); if(key<0) continue;
             if(key=='\n' && b->input_cr) { b->input_cr=0; continue; }
@@ -193,6 +221,9 @@ void basic_io_execute(basic* b,basic_source_read read) {
     else if(request==BASIC_REQUEST_RESTORE) restore(b,read);
     else if(request==BASIC_REQUEST_DIM) { b->request=BASIC_REQUEST_DIMENSION; return; }
     else if(request==BASIC_REQUEST_FOR) for_statement(b);
+
+    else if(request==BASIC_REQUEST_GOSUB || request==BASIC_REQUEST_RETURN)
+        call_statement(b,(unsigned char)(request==BASIC_REQUEST_RETURN));
     else if(request==BASIC_REQUEST_LED) led_statement(b);
 #ifndef BASIC_IO_MODULE
     else if(request>=BASIC_REQUEST_COMMIT) { b->request=request; basic_memory_execute(b); return; }

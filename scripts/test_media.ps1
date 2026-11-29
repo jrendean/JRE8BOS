@@ -6,7 +6,7 @@ $testRoot = Join-Path $repoRoot 'output/tests/media'
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 $compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
-$sources = @('tests/control/media_test.c','src/apps/app_input.c','src/apps/app_input_state.c',
+$sources = @('tests/control/media_test.c','src/apps/app_input.c','src/apps/app_input_state.c','src/apps/app_input_actions.c',
     'src/apps/app_capabilities.c','src/apps/app_frame.c','src/apps/app_graphics_session.c',
     'src/apps/app_vera_gfx.c','src/apps/app_vera_audio.c','src/apps/app_control.c','src/apps/app_serial_debug.c')
 $objects = @()

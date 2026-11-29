@@ -37,10 +37,10 @@ The core has no OS addresses, hardware access, native serialized pointers,
 malloc or libc numeric formatting. Its host boundary supplies console,
 cancellation, ASCII files and LEDs. Guest reads use the OS file ABI; LEDs reuse
 the platform driver. SAVE creates/replaces ASCII files through a shared app-local
-FAT writer overlay, including empty programs. Source uses two 32 KiB bank
+FAT writer overlay, including empty programs. Source and module caches use two 65,535-byte bank
 objects for transactional edits/LOAD; SAVE streams the active object. Variables
 and transfer buffers remain in fixed RAM during code switches. Startup needs
-four free app banks and two catalog slots. DIM lazily allocates one extra
+eight free app banks and two catalog slots. DIM lazily allocates one extra
 32 KiB object (two banks and one slot); exit releases all objects. See
 [the overlay contract](../../../docs/APP_OVERLAYS.md).
 Emulator writes remain volatile: SAVE persists within the current emulator

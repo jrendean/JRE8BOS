@@ -60,14 +60,20 @@ static volatile unsigned char ps2_rx_tail[PS2_PORTS];
 static volatile unsigned char ps2_clock_last[PS2_PORTS] = { 1, 1 };
 static volatile unsigned char ps2_bit_count[PS2_PORTS];
 static volatile unsigned char ps2_byte[PS2_PORTS];
+static volatile unsigned char ps2_parity[PS2_PORTS],ps2_rx_error[PS2_PORTS];
 static volatile unsigned int ps2_idle_ticks[PS2_PORTS];
 
 static adapter_message_t host_message;
-static unsigned char host_bit_index;
-static unsigned char host_active;
-static unsigned char host_latch_last;
-static unsigned char host_clock_last;
-static unsigned int host_idle_ticks;
+static volatile adapter_message_t host_prepared;
+static volatile unsigned char host_prepared_ready,host_shift;
+static volatile unsigned char host_bit_index;
+static volatile unsigned char host_active;
+static volatile unsigned char host_latch_last;
+static volatile unsigned char host_clock_last;
+static volatile unsigned int host_idle_ticks;
+/* Relative reports survive a busy host without consuming FIFO entries. */
+static volatile int mouse_pending[3];
+static unsigned char mouse_last_motion;
 
 static unsigned int snes_last_state[SNES_PORTS];
 static unsigned char ps2_break_pending;
@@ -78,6 +84,7 @@ static unsigned char ps2_caps_lock;
 static ps2_mouse_t mouse;
 static unsigned char mouse_enabled;
 static unsigned char mouse_retry_requested;
+static unsigned char mouse_stream_bad;
 static unsigned char mouse_last_command, mouse_last_reply, mouse_tx_stage;
 static volatile unsigned int mouse_rx_count, mouse_clock_count;
 static volatile unsigned char mouse_last_rx;
@@ -108,7 +115,8 @@ static unsigned char queue_push(unsigned char type,
                                 unsigned char device,
                                 unsigned char value_lo,
                                 unsigned char value_hi) {
-    unsigned char next = queue_next(queue_head);
+    unsigned char next;
+    next = queue_next(queue_head);
 
     if (next == queue_tail) {
         queue_overflow = 1;
@@ -124,12 +132,7 @@ static unsigned char queue_push(unsigned char type,
 }
 
 static unsigned char queue_pop(adapter_message_t* message) {
-    unsigned char sreg;
-
-    sreg = SREG;
-    cli();
     if (queue_tail == queue_head) {
-        SREG = sreg;
         message->type = ADAPT_MSG_NONE;
         message->device = 0;
         message->value_lo = 0;
@@ -139,8 +142,51 @@ static unsigned char queue_pop(adapter_message_t* message) {
 
     *message = queue[queue_tail];
     queue_tail = queue_next(queue_tail);
-    SREG = sreg;
     return 1;
+}
+
+/* Motion and FIFO state are foreground-owned; the ISR reads prepared bytes only. */
+static unsigned char mouse_pending_any(void) {
+    return (unsigned char)(mouse_pending[0] || mouse_pending[1] || mouse_pending[2]);
+}
+static void mouse_accumulate(unsigned char axis,unsigned char byte) {
+    int delta=byte&128?(int)byte-256:byte;
+    int old=mouse_pending[axis];
+    if(delta>0 && old>32767-delta) { mouse_pending[axis]=32767; queue_overflow=1; }
+    else if(delta<0 && old<(-32767-1)-delta) { mouse_pending[axis]=(-32767-1); queue_overflow=1; }
+    else mouse_pending[axis]=old+delta;
+}
+static unsigned char mouse_emit(unsigned char type,unsigned char device,
+                                unsigned char lo,unsigned char hi) {
+    if(device!=ADAPT_DEV_MOUSE ||
+       (type!=ADAPT_MSG_MOUSE_MOVE && type!=ADAPT_MSG_MOUSE_WHEEL))
+        return queue_push(type,device,lo,hi);
+    if(type==ADAPT_MSG_MOUSE_MOVE) {
+        mouse_accumulate(0,lo); mouse_accumulate(1,hi);
+    } else mouse_accumulate(2,lo);
+    return 1;
+}
+static unsigned char mouse_take(unsigned char axis) {
+    int delta=mouse_pending[axis];
+    if(delta>127) delta=127; else if(delta< -128) delta= -128;
+    mouse_pending[axis]-=delta; return (unsigned char)delta;
+}
+static unsigned char host_next_message(adapter_message_t* message) {
+    unsigned char found=queue_pop(message);
+    if(!found && mouse_pending_any()) {
+        message->device=ADAPT_DEV_MOUSE;
+        if(mouse_pending[2] && (mouse_last_motion || (!mouse_pending[0] && !mouse_pending[1]))) {
+            message->type=ADAPT_MSG_MOUSE_WHEEL;
+            message->value_lo=mouse_take(2); message->value_hi=0;
+            mouse_last_motion=0;
+        } else {
+            message->type=ADAPT_MSG_MOUSE_MOVE;
+            message->value_lo=mouse_take(0); message->value_hi=mouse_take(1);
+            mouse_last_motion=1;
+        }
+        found=1;
+    }
+    return found;
 }
 
 static void ps2_rx_push(unsigned char port, unsigned char value) {
@@ -155,7 +201,7 @@ static void ps2_rx_push(unsigned char port, unsigned char value) {
         ps2_rx[port][ps2_rx_head[port]] = value;
         ps2_rx_head[port] = next;
     } else {
-        queue_overflow = 1;
+        ps2_rx_error[port]|=8;
     }
 }
 
@@ -164,6 +210,7 @@ static unsigned char ps2_rx_pop(unsigned char port, unsigned char* value) {
 
     sreg = SREG;
     cli();
+    if(ps2_rx_error[port]) { SREG=sreg; return 0; }
     if (ps2_rx_tail[port] == ps2_rx_head[port]) {
         SREG = sreg;
         return 0;
@@ -197,34 +244,17 @@ static void host_set_data(unsigned char high) {
     }
 }
 
-static unsigned char host_message_bit(unsigned char bit_index) {
-    unsigned char byte_index = (unsigned char)(bit_index >> 3);
-    unsigned char bit_mask = (unsigned char)(1 << (bit_index & 7));
-    unsigned char value;
-
-    if (byte_index == 0) {
-        value = host_message.type;
-    } else if (byte_index == 1) {
-        value = host_message.device;
-    } else if (byte_index == 2) {
-        value = host_message.value_lo;
-    } else {
-        value = host_message.value_hi;
-    }
-
-    return (unsigned char)((value & bit_mask) != 0);
-}
-
 static void host_update_ready(void) {
-    unsigned char saved = SREG;
-    cli();
-    if (queue_overflow && queue_push(ADAPT_MSG_STATUS, ADAPT_DEV_KEYBOARD,
-        ADAPT_STATUS_INPUT_LOST, 0)) queue_overflow = 0;
-    SREG = saved;
-    if (!queue_is_empty()) {
-        PORTB |= (unsigned char)(1 << HOST_READY_BIT);
-    } else {
-        PORTB &= (unsigned char)~(1 << HOST_READY_BIT);
+    unsigned char saved=SREG,lost;
+    adapter_message_t next;
+    cli(); lost=queue_overflow; queue_overflow=0; SREG=saved;
+    if(lost && !queue_push(ADAPT_MSG_STATUS,ADAPT_DEV_KEYBOARD,ADAPT_STATUS_INPUT_LOST,0))
+        queue_overflow=1;
+    if(!host_prepared_ready && host_next_message(&next)) {
+        saved=SREG; cli();
+        host_prepared=next; host_prepared_ready=1;
+        PORTB|=(unsigned char)(1<<HOST_READY_BIT);
+        SREG=saved;
     }
 }
 
@@ -407,10 +437,8 @@ static unsigned char ps2_rx_pop_wait(unsigned char port, unsigned char* value) {
 }
 
 static void ps2_clear_rx(unsigned char port) {
-    unsigned char value;
-
-    while (ps2_rx_pop(port, &value)) {
-    }
+    unsigned char saved=SREG;
+    cli(); ps2_rx_tail[port]=ps2_rx_head[port]; ps2_rx_error[port]=0; SREG=saved;
 }
 
 static void hardware_init(void) {
@@ -434,6 +462,7 @@ static void hardware_init(void) {
     PORTB |= (unsigned char)((1 << HOST_LATCH_BIT) | (1 << HOST_CLOCK_BIT));
     PORTB &= (unsigned char)~((1 << HOST_DATA_BIT) | (1 << HOST_READY_BIT));
     host_active = 0;
+    host_prepared_ready=host_shift=0;
     host_bit_index = 0;
     host_idle_ticks = 0;
     host_latch_last =
@@ -450,7 +479,9 @@ static void hardware_init(void) {
     ps2_clock_last[PS2_PORT_MOUSE] =
         (unsigned char)ps2_clock_is_high(PS2_PORT_MOUSE);
     PCMSK0 |= (unsigned char)(1 << PCINT6);
-    PCMSK1 |= (unsigned char)(1 << PCINT12);
+    /* PB0/PB1 are PCINT8/9. Host edges must not wait for foreground work. */
+    PCMSK1 |= (unsigned char)((1 << HOST_LATCH_BIT) | (1 << HOST_CLOCK_BIT) |
+                              (1 << PCINT12));
     GIFR |= (unsigned char)(1 << PCIF);
 #ifdef PCIF0
     GIFR |= (unsigned char)(1 << PCIF0);
@@ -553,23 +584,36 @@ static void ps2_process_keyboard_byte(unsigned char value) {
 }
 
 static void ps2_process_mouse_byte(unsigned char value) {
+    if(mouse_stream_bad) return;
 #if ATTINY_MOUSE_WHEEL
-    if (mouse_enabled) ps2_mouse_byte(&mouse, value, queue_push);
+    if (mouse_enabled) ps2_mouse_byte(&mouse, value, mouse_emit);
 #else
     /* A missed startup FA reply does not invalidate subsequent standard
      * packets. The parser still requires a header and all three bytes. */
-    ps2_mouse_byte(&mouse, value, queue_push);
+    ps2_mouse_byte(&mouse, value, mouse_emit);
 #endif
 }
 
 static void ps2_process_rx(void) {
-    unsigned char value;
-
-    while (ps2_rx_pop(PS2_PORT_KEYBOARD, &value)) {
-        ps2_process_keyboard_byte(value);
-    }
-    while (ps2_rx_pop(PS2_PORT_MOUSE, &value)) {
-        ps2_process_mouse_byte(value);
+    unsigned char value,port,bad,saved;
+    for(port=0;port<PS2_PORTS;++port) {
+        for(;;) {
+            saved=SREG; cli(); bad=ps2_rx_error[port];
+            if(bad) { ps2_rx_error[port]=0; ps2_rx_tail[port]=ps2_rx_head[port]; }
+            SREG=saved;
+            if(bad) {
+                if(port==PS2_PORT_MOUSE) {
+                    mouse.index=0; mouse_stream_bad=mouse_retry_requested=1;
+                    mouse_pending[0]=mouse_pending[1]=mouse_pending[2]=0;
+                } else ps2_break_pending=ps2_extended_pending=ps2_shift_down=ps2_ctrl_down=0;
+                (void)queue_push(ADAPT_MSG_STATUS,port==PS2_PORT_MOUSE?ADAPT_DEV_MOUSE:ADAPT_DEV_KEYBOARD,
+                                ADAPT_STATUS_PS2_RX_ERROR,bad);
+                queue_overflow=1;
+            }
+            if(!ps2_rx_pop(port,&value)) { if(ps2_rx_error[port]) continue; break; }
+            if(port==PS2_PORT_MOUSE) ps2_process_mouse_byte(value);
+            else ps2_process_keyboard_byte(value);
+        }
     }
 }
 
@@ -646,13 +690,23 @@ static void ps2_init_mouse(void) {
 #else
     mouse_enabled = ps2_mouse_init_standard(&mouse, mouse_command);
 #endif
+    if(mouse_enabled) mouse_stream_bad=0;
+#if !ATTINY_MOUSE_WHEEL
+    mouse_stream_bad=0;
+#endif
     (void)queue_push(ADAPT_MSG_STATUS, ADAPT_DEV_MOUSE,
         mouse_enabled ? 0xFA : 0xFC, mouse.id);
 }
 
 static void mouse_service_retry(void) {
-    if (!mouse_retry_requested || host_active || !queue_is_empty()) return;
+    unsigned char saved=SREG;
+    if(!mouse_retry_requested || !queue_is_empty() || mouse_pending_any()) return;
+    cli();
+    if (host_active || host_prepared_ready) {
+        SREG=saved; return;
+    }
     mouse_retry_requested = 0;
+    SREG=saved;
     ps2_init_mouse();
     mouse_report();
     host_update_ready();
@@ -668,18 +722,21 @@ static void ps2_sample_port(unsigned char port,
         if (ps2_bit_count[port] == 0) {
             if (!data_now) {
                 ps2_byte[port] = 0;
+                ps2_parity[port] = 0;
                 ps2_bit_count[port] = 1;
             }
         } else if (ps2_bit_count[port] <= 8) {
-            if (data_now) {
-                ps2_byte[port] |= (unsigned char)(1 << (ps2_bit_count[port] - 1));
-            }
+            ps2_byte[port]=(unsigned char)((ps2_byte[port]>>1)|(data_now?128:0));
+            ps2_parity[port]^=data_now;
             ps2_bit_count[port]++;
         } else if (ps2_bit_count[port] == 9) {
+            ps2_parity[port]^=data_now;
             ps2_bit_count[port]++;
         } else {
-            if (data_now) {
+            if (data_now && ps2_parity[port]==1) {
                 ps2_rx_push(port, ps2_byte[port]);
+            } else {
+                ps2_rx_error[port]|=data_now?1:2;
             }
             ps2_bit_count[port] = 0;
         }
@@ -688,10 +745,12 @@ static void ps2_sample_port(unsigned char port,
     ps2_clock_last[port] = clock_now;
 }
 
+static void host_service(unsigned char pins_b);
 ISR(PCINT_vect) {
     unsigned char pins_a = PINA;
     unsigned char pins_b = PINB;
 
+    host_service(pins_b);
     ps2_sample_port(PS2_PORT_KEYBOARD,
                     (unsigned char)((pins_b & (1 << PS2_KBD_CLOCK_BIT)) != 0),
                     (unsigned char)((pins_b & (1 << PS2_KBD_DATA_BIT)) != 0));
@@ -700,17 +759,18 @@ ISR(PCINT_vect) {
                     (unsigned char)((pins_a & (1 << PS2_MOUSE_DATA_BIT)) != 0));
 }
 
-static void host_service(void) {
-    unsigned char latch_now = (unsigned char)((PINB & (1 << HOST_LATCH_BIT)) != 0);
-    unsigned char clock_now = (unsigned char)((PINB & (1 << HOST_CLOCK_BIT)) != 0);
+static void host_service(unsigned char pins_b) {
+    unsigned char latch_now = (unsigned char)((pins_b & (1 << HOST_LATCH_BIT)) != 0);
+    unsigned char clock_now = (unsigned char)((pins_b & (1 << HOST_CLOCK_BIT)) != 0);
 
     if (!host_latch_last && latch_now) {
-        (void)queue_pop(&host_message);
+        if(host_prepared_ready) { host_message=host_prepared; host_prepared_ready=0; }
+        else host_message.type=host_message.device=host_message.value_lo=host_message.value_hi=0;
+        PORTB&=(unsigned char)~(1<<HOST_READY_BIT);
         host_bit_index = 0;
         host_active = 1;
         host_idle_ticks = 0;
-        host_set_data(host_message_bit(host_bit_index));
-        host_update_ready();
+        host_shift=host_message.type; host_set_data(host_shift&1);
     }
 
     if (host_active) {
@@ -721,16 +781,15 @@ static void host_service(void) {
             host_idle_ticks = 0;
             host_bit_index++;
             if (host_bit_index < 32) {
-                host_set_data(host_message_bit(host_bit_index));
+                if(host_bit_index==8) host_shift=host_message.device;
+                else if(host_bit_index==16) host_shift=host_message.value_lo;
+                else if(host_bit_index==24) host_shift=host_message.value_hi;
+                else host_shift>>=1;
+                host_set_data(host_shift&1);
             } else {
-                host_active = 0;
-                host_set_data(0);
-            }
-        } else {
-            host_idle_ticks++;
-            if (host_idle_ticks >= HOST_TRANSACTION_TIMEOUT) {
-                host_active = 0;
-                host_idle_ticks = 0;
+                /* Shifting is done, but the transaction owns the host until
+                 * LATCH falls. Otherwise SNES polling can hide its low edge
+                 * and the next rising edge in a back-to-back read. */
                 host_set_data(0);
             }
         }
@@ -740,10 +799,21 @@ static void host_service(void) {
     host_clock_last = clock_now;
 }
 
+static void host_service_timeout(void) {
+    unsigned char saved=SREG;
+    cli();
+    if(host_active && ++host_idle_ticks>=HOST_TRANSACTION_TIMEOUT) {
+        host_active=0; host_idle_ticks=0; host_set_data(0);
+    }
+    SREG=saved;
+}
+
 static void ps2_service_timeout(void) {
     unsigned char port;
+    unsigned char saved;
 
     for (port = 0; port < PS2_PORTS; port++) {
+        saved=SREG; cli();
         if (ps2_bit_count[port] == 0) {
             ps2_idle_ticks[port] = 0;
         } else {
@@ -752,8 +822,10 @@ static void ps2_service_timeout(void) {
                 ps2_bit_count[port] = 0;
                 ps2_byte[port] = 0;
                 ps2_idle_ticks[port] = 0;
+                ps2_rx_error[port]|=4;
             }
         }
+        SREG=saved;
     }
 }
 
@@ -803,7 +875,7 @@ int main(void) {
     ps2_init_mouse();
 
     while (1) {
-        host_service();
+        host_service_timeout();
         ps2_service_timeout();
         ps2_process_rx();
         host_update_ready();

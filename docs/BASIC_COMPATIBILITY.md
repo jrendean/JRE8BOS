@@ -15,6 +15,11 @@ small existing C engine before committing to the long-term implementation.
 | Surface | Current behavior |
 | --- | --- |
 | Direct mode | `BASIC`; case-insensitive keywords; `BYE` returns to shell |
+| Board capabilities | `DEVICE(0..6)` wraps shared app capability declarations, returning -1/0; checked selectors, no attachment probes; see language reference |
+| Shared input | Nonblocking INKEY$, bounded POLL, STICK/STRIG ports 1..4, signed mouse/wheel/buttons/loss samples |
+| Frames | FRAME 1..60, bounded VERA polling and Ctrl-C, explicit Frame timeout |
+| Bitmap graphics | SCREEN 0/1, CLS/COLOR, checked PSET/LINE/CIRCLE, PALETTE; shared cleanup on completion/error/break |
+| PSG audio | SOUND with checked raw frequency/volume/waveform/route; MUTE and automatic ownership cleanup |
 | Execution from file | `BASIC file.bas`; runs then returns to shell, nonzero on error |
 | Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST`, `NEW`, `RUN` |
 | Numbers | Signed 16-bit checked integers; single-letter A..Z scalars; initially zero, reset on RUN |
@@ -32,7 +37,7 @@ small existing C engine before committing to the long-term implementation.
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
 | SAVE | Guest ASCII create/replace, including empty programs, using a shared app-local FAT writer overlay; program/variables retained |
 | Devices | `LED index,state`: indices 1..2, state 0/1; existing shared LED driver preserves UART MCR bits |
-| Cancellation | Ctrl-C at statement boundaries through the existing OS input-event API; unrelated events are consumed while running |
+| Cancellation | Ctrl-C at statement boundaries and long frame/drawing checkpoints; other input is retained in bounded queues for the device bindings |
 | Limits | 32,767 source bytes including newlines; at most 79 bytes per numbered line; nesting limit 4 atom levels; no malloc |
 | Errors | Syntax, range/depth, program full, division by zero, missing line, break, file error, unsupported; running errors include line number |
 
@@ -44,23 +49,16 @@ SAVE behavior; guest acceptance also exercises actual VERA SPI/SD writes.
 
 ## Required later slices
 
-The current six-file package and per-region measurements are documented in
-[APP_OVERLAYS.md](APP_OVERLAYS.md). Both CPUs pass the 512-byte layout gate;
-worst-case stack use still needs measurement. Source now uses two 32 KiB bank
-objects (active/staging), requiring four free app banks and two catalog slots.
-Edits and LOAD commit by swapping stores after success; SAVE streams the active
-store through fixed buffers. DIM lazily creates one additional 32 KiB array
-object, requiring two more free banks and one catalog slot. RUN/NEW/successful
-LOAD clear it; exit releases all objects. Scalar/array names are separate.
-String storage reserves four further banks and one catalog slot on its first nonempty
-assignment, making ten banks/four slots with arrays active. RUN/NEW/successful
-LOAD/exit clear strings; failed LOAD, edits, SAVE and runtime errors retain them.
-SAVE stores source, never live array/string values. DIM, PRINT, LED and
-array/string assignments yield. PRINT, string evaluation and numeric-value preparation use BASICSTR; DIM, file-command parsing, numeric array writes and string commits use BASICMEM; FOR, LED and INPUT/READ/RESTORE use BASICIO; keep every matching module available.
-This requires OS ABI `0x002E` and matching version-10 overlays. Loop/call stacks
-use logical offsets and columns, including across banks; neither is persisted
-by SAVE. Direct FOR/NEXT and GOSUB/RETURN are Unsupported. Stack exhaustion,
-loop mismatch, stray RETURN and checked NEXT overflow have documented errors.
+The eight-file format-12 package is documented in APP_OVERLAYS.md. Source
+remains 32,767 bytes and strings remain 255 bytes. BASIC-A reserves four banks,
+BASIC-B four, numeric arrays two lazily and strings four lazily: 14 banks and
+four catalog slots at peak. Additional BASIC-A storage holds private state and
+validated module caches. The 512-byte stack gate and OS ABI 0x002E are unchanged.
+
+Edits/LOAD commit by swapping source handles after success. SAVE stores only
+ASCII source. RUN/NEW/successful LOAD clear arrays/strings; failed LOAD, edits,
+SAVE and runtime errors retain them. Exit releases all objects. Loop/call stacks
+use logical offsets and are not saved. Deploy all eight matching module files.
 
 - SAVE code-size gate is resolved by app-local overlays. The original monolithic
   link exceeded the 6502 region; a fixed frontend now retains program/variables
@@ -69,7 +67,7 @@ loop mismatch, stray RETURN and checked NEXT overflow have documented errors.
   Measured worst-case stack use remains open.
 - Compare candidate C interpreters using both compilers and the same fixtures;
   measure numeric runtime, code, BSS and worst-case stack before promotion.
-- INKEY$, richer INPUT/file channels, multidimensional arrays,
+- Richer INPUT/file channels, multidimensional arrays,
   real arithmetic, math functions, structured source and procedures.
 - Real arithmetic is needed by the trajectory-game goal; this prototype's
   integer division is not the proposed final default `/` behavior.

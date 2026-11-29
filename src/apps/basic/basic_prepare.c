@@ -7,6 +7,9 @@
 #ifndef BASIC_STRING_MODULE
 unsigned char basic_needs_prepare(basic* b) {
     const char* saved=b->cursor; const char* p; unsigned char skip;
+#ifdef BASIC_ENGINE
+    const char* start; unsigned char kind;
+#endif
     if(b->pending==BASIC_PENDING_READY) { b->pending=0; return 0; }
     skip=(unsigned char)(basic_word(b,"REM") || basic_word(b,"DATA") || basic_word(b,"PRINT"));
     b->cursor=saved;
@@ -25,8 +28,19 @@ unsigned char basic_needs_prepare(basic* b) {
         if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=3; continue; }
         if(*p=='$' || *p=='"') return 1;
         if(basic_letter(*p) && basic_letter(p[1])) {
+#ifdef BASIC_ENGINE
+            start=p;
+#endif
             ++p; while(basic_letter(p[1])) ++p;
-            if(p[1]=='(') return 1;
+            if(p[1]=='(') {
+#ifdef BASIC_ENGINE
+                b->cursor=start; kind=basic_input_kind(b); b->cursor=saved;
+                if(kind<5 || !(saved[1]=='=' ||
+                   (basic_upper(*saved)=='I' && basic_upper(saved[1])=='F'))) return 1;
+#else
+                return 1;
+#endif
+            }
         }
     }
     return 0;
@@ -34,7 +48,7 @@ unsigned char basic_needs_prepare(basic* b) {
 #endif
 #ifndef BASIC_ENGINE
 static unsigned char next_value(const char** scan,unsigned char dimension) {
-    const char *p=*scan,*start,*q; unsigned int n; unsigned char kind;
+    const char *p=*scan,*start,*q; unsigned char kind;
     while(*p && *p!=':') {
         if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=4; continue; }
         if(*p=='(' && basic_string_start(p)) { *scan=p; return 5; }
@@ -42,19 +56,15 @@ static unsigned char next_value(const char** scan,unsigned char dimension) {
         if(basic_letter(*p)) {
             start=p;
             do { ++p; } while(basic_letter(*p) || (*p>='0' && *p<='9') || *p=='$');
-            n=(unsigned int)(p-start); kind=0;
+            kind=0;
             if(p[-1]=='$') {
                 q=start; while(q>*scan && (q[-1]==' ' || q[-1]=='\t')) --q;
                 if(dimension && q>*scan && q[-1]==',') continue;
                 *scan=start; return 4;
             }
-            if(n==3) {
-                if(basic_upper(start[0])=='L' && basic_upper(start[1])=='E' && basic_upper(start[2])=='N') kind=1;
-                if(basic_upper(start[0])=='A' && basic_upper(start[1])=='S' && basic_upper(start[2])=='C') kind=2;
-                if(basic_upper(start[0])=='V' && basic_upper(start[1])=='A' && basic_upper(start[2])=='L') kind=3;
-            }
+            q=start; kind=basic_numeric_function(&q);
             q=p; while(*q==' ' || *q=='\t') ++q;
-            if(kind && *q=='(') { *scan=start; return kind; }
+            if(kind && *q=='(') { *scan=start; return (unsigned char)(kind|128); }
             continue;
         }
         ++p;
@@ -88,9 +98,14 @@ void basic_prepare(basic* b) {
             if(*p!='(') break; ++p;
         }
         while((kind=next_value(&p,dimension))!=0) {
-            b->cursor=p+(kind>=4?0:3); b->depth=b->eval_peak=1;
+            b->cursor=p; b->depth=b->eval_peak=1;
             if(kind==5 && !basic_string_value(b) && !b->error) { ++p; b->depth=0; continue; }
-            value=kind>=4?basic_string_compare(b):basic_string_number(b,kind); b->depth=0;
+            if(kind&128) {
+                /* Keep the numeric-return branches explicit for cc65. */
+                (void)basic_numeric_function(&b->cursor);
+                value=basic_string_number(b,(unsigned char)(kind&127));
+            } else value=basic_string_compare(b);
+            b->depth=0;
             if(b->error) goto done;
             end=b->cursor; target=(char*)p; encoded=(unsigned int)value;
             *target++=BASIC_INLINE_NUMBER; *target++=(char)encoded; *target++=(char)(encoded>>8);

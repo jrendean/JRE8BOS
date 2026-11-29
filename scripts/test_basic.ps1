@@ -6,14 +6,14 @@ $testRoot=Join-Path $repoRoot 'output/tests/basic'
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $objects=@()
-foreach($source in @('src/apps/basic/basic.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_io.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_memory.c','src/apps/basic/basic_string_execute.c')) {
+foreach($source in @('src/apps/app_capabilities.c','src/apps/basic/basic.c','src/apps/basic/basic_report.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_io.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_memory.c','src/apps/basic/basic_string_execute.c')) {
     $object=Join-Path $testRoot ([IO.Path]::GetFileNameWithoutExtension($source)+'.o')
     & $compiler -t sim65c02 -Os -DBASIC_PROGRAM_BYTES=512 -DBASIC_STRING_BYTES=13981 -Isrc/apps/basic -Isrc/apps -c -o $object $source
     if($LASTEXITCODE -ne 0) { throw "BASIC compilation failed: $source" }
     $objects+=$object
 }
-foreach($fixture in @('basic','flow','input','functions','strings','arrays','compare','mutation','strarray')) {
-    $defines=@(if($fixture -eq 'compare'){'-DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'-DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'-DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'-DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'-DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'-DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){'-DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'flow'){'-DBASIC_FLOW_TESTS'})
+foreach($fixture in @('basic','flow','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
+    $defines=@(if($fixture -eq 'devices'){'-DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'-DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'-DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'-DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'-DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'-DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'-DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('-DBASIC_FUNCTION_TESTS','-DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'-DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'flow'){'-DBASIC_FLOW_TESTS'})
     $fixtureObject=Join-Path $testRoot "$fixture-fixture.o"
     & $compiler -t sim65c02 -Os -DBASIC_PROGRAM_BYTES=512 -DBASIC_STRING_BYTES=13981 -Isrc/apps/basic -Isrc/apps @defines -c -o $fixtureObject tests/basic/test_basic.c
     if($LASTEXITCODE -ne 0) { throw "BASIC fixture compilation failed: $fixture" }
@@ -23,6 +23,7 @@ foreach($fixture in @('basic','flow','input','functions','strings','arrays','com
     & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) $binary
     if($LASTEXITCODE -ne 0) { throw "BASIC tests failed: $fixture" }
 }
+& (Join-Path $PSScriptRoot 'test_basic_media.ps1') -ToolRoot $ToolRoot
 if($Guest) {
     foreach($board in $Machine) {
         $probe=Join-Path $testRoot "$board-bank.COM"
@@ -43,10 +44,10 @@ if($Guest) {
     $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
     Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
-    foreach($fixture in @('basic','flow','input','functions','strings','arrays','compare','mutation','strarray')) {
-        $defines=@(if($fixture -eq 'compare'){'/DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'/DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'/DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'/DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'/DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'/DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){'/DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'flow'){'/DBASIC_FLOW_TESTS'})
+    foreach($fixture in @('basic','flow','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
+        $defines=@(if($fixture -eq 'devices'){'/DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'/DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'/DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'/DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'/DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'/DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'/DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('/DBASIC_FUNCTION_TESTS','/DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'/DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'flow'){'/DBASIC_FLOW_TESTS'})
         $native=Join-Path $testRoot "$fixture-native.exe"
-        & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/basic /Isrc/apps @defines src/apps/basic/basic.c src/apps/basic/basic_prepare.c src/apps/basic/basic_value.c src/apps/basic/basic_io.c src/apps/basic/basic_string.c src/apps/basic/basic_string_store.c src/apps/basic/basic_string_target.c src/apps/basic/basic_string_mail.c src/apps/basic/basic_memory.c src/apps/basic/basic_string_execute.c tests/basic/test_basic.c "/Fo$testRoot/" "/Fe$native"
+        & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/basic /Isrc/apps @defines src/apps/app_capabilities.c src/apps/basic/basic.c src/apps/basic/basic_report.c src/apps/basic/basic_prepare.c src/apps/basic/basic_value.c src/apps/basic/basic_io.c src/apps/basic/basic_string.c src/apps/basic/basic_string_store.c src/apps/basic/basic_string_target.c src/apps/basic/basic_string_mail.c src/apps/basic/basic_memory.c src/apps/basic/basic_string_execute.c tests/basic/test_basic.c "/Fo$testRoot/" "/Fe$native"
         if($LASTEXITCODE -ne 0) { throw "Native BASIC fixture build failed: $fixture" }
         & $native
         if($LASTEXITCODE -ne 0) { throw "Native BASIC fixtures failed: $fixture" }

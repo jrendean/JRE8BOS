@@ -7,6 +7,8 @@ unsigned char basic_letter(char);
 unsigned char basic_word(basic*,const char*);
 int basic_checked(basic*,long);
 int basic_expression(basic*);
+unsigned char basic_numeric_function(const char**);
+unsigned char basic_input_kind(basic*);
 unsigned char basic_parse_target(basic*,basic_target*);
 int basic_value_get(basic*,const basic_target*);
 void basic_value_set(basic*,const basic_target*,int);

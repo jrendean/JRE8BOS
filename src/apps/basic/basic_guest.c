@@ -33,15 +33,22 @@ static unsigned char load(basic* b,const char* name,unsigned char id,unsigned in
     if(status!=FAT_OK) return 0;
     *length=total; return 1;
 }
+static void bind(basic_host* host) {
+    host->create=basic_store_create; host->release=basic_store_release;
+    host->read=basic_store_read; host->write=basic_store_write; host->load=load;
+}
 void basic_guest_init(basic* b,const basic_host* frontend) {
     basic_host host;
     host=*frontend;
-    host.create=basic_store_create; host.release=basic_store_release; host.read=basic_store_read; host.write=basic_store_write; host.load=load;
+    bind(&host);
     basic_init(b,&host);
 }
 
 unsigned char basic_guest_resume(basic* b) {
-    b->host.create=basic_store_create; b->host.release=basic_store_release;
-    b->host.read=basic_store_read; b->host.write=basic_store_write;
+    bind(&b->host);
     return basic_resume(b);
+}
+unsigned char basic_guest_submit(basic* b,const char* text) {
+    bind(&b->host);
+    return basic_submit(b,text);
 }

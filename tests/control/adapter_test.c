@@ -1,10 +1,77 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #define main adapter_main
 #include "../../src/firmware/Input/input_adapter_attiny861.c"
 #undef main
 
 static adapter_message_t event;
+static void host_pins(unsigned char value) {
+    unsigned char changed=PINB^value,saved=SREG;
+    PINB=value;
+    if((saved&0x80) && (GIMSK&(1<<PCIE1)) && (changed&PCMSK1)) {
+        cli(); PCINT_vect(); assert(!(SREG&0x80)); SREG=saved;
+    }
+}
+static unsigned char read_message(adapter_message_t* message) {
+    unsigned char bit;
+    unsigned char* bytes=(unsigned char*)message;
+    host_update_ready();
+    if(!(PORTB&(1<<HOST_READY_BIT))) return 0;
+    memset(message,0,sizeof *message);
+    host_pins(1<<HOST_LATCH_BIT);
+    for(bit=0;bit<32;++bit) {
+        if(PORTB&(1<<HOST_DATA_BIT)) bytes[bit>>3]|=(1<<(bit&7));
+        host_pins(PINB|(1<<HOST_CLOCK_BIT));
+        host_pins(PINB&(unsigned char)~(1<<HOST_CLOCK_BIT));
+    }
+    host_pins(0); return 1;
+}
+static void host_transaction(void) {
+    unsigned char bit,packet,tail;
+    unsigned int ticks;
+    unsigned char bytes[8]={ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,0xFD,4,
+                           ADAPT_MSG_MOUSE_WHEEL,ADAPT_DEV_MOUSE,0xFF,0};
+    PINB=0; hardware_init();
+    assert(queue_push(bytes[0],bytes[1],bytes[2],bytes[3]));
+    assert(queue_push(bytes[4],bytes[5],bytes[6],bytes[7]));
+    for(packet=0;packet<2;++packet) {
+        /* No foreground host_service calls: main may be busy with PS/2/SNES. */
+        host_update_ready(); tail=queue_tail;
+        host_pins(1<<HOST_LATCH_BIT); assert(host_active);
+        assert(queue_tail==tail); /* ISR must not run queue/preparation work. */
+        for(bit=0;bit<32;++bit) {
+            assert(((PORTB>>HOST_DATA_BIT)&1)==((bytes[packet*4+(bit>>3)]>>(bit&7))&1));
+            host_pins(PINB|(1<<HOST_CLOCK_BIT));
+            host_pins(PINB&(unsigned char)~(1<<HOST_CLOCK_BIT));
+        }
+        /* Background work must wait for LATCH, even after the last clock. */
+        assert(host_bit_index==32 && host_latch_last && host_active);
+        host_pins(0); assert(!host_active && !host_latch_last);
+    }
+    assert(queue_is_empty());
+    assert(queue_push(bytes[0],bytes[1],bytes[2],bytes[3]));
+    assert(SREG&0x80); /* Foreground producer restores interrupt enable. */
+    host_update_ready();
+    host_pins(1<<HOST_LATCH_BIT);
+    for(ticks=0;ticks<HOST_TRANSACTION_TIMEOUT;++ticks) host_service_timeout();
+    assert(!host_active && !(PORTB&(1<<HOST_DATA_BIT)) && (SREG&0x80));
+    host_pins(0);
+    assert(queue_push(bytes[4],bytes[5],bytes[6],bytes[7]));
+    host_update_ready();
+    host_pins(1<<HOST_LATCH_BIT); assert(host_active); /* Recover after timeout. */
+    host_pins(0); assert(!host_active && queue_is_empty());
+    bytes[2]=3; bytes[3]=254;
+    assert(mouse_emit(bytes[0],bytes[1],bytes[2],bytes[3]));
+    host_update_ready(); assert(PORTB&(1<<HOST_READY_BIT));
+    host_pins(1<<HOST_LATCH_BIT);
+    for(bit=0;bit<32;++bit) {
+        assert(((PORTB>>HOST_DATA_BIT)&1)==((bytes[bit>>3]>>(bit&7))&1));
+        host_pins(PINB|(1<<HOST_CLOCK_BIT));
+        host_pins(PINB&(unsigned char)~(1<<HOST_CLOCK_BIT));
+    }
+    host_pins(0); assert(!host_active && !mouse_pending_any());
+}
 static void receive_mouse_byte(unsigned char value) {
     unsigned char bit, data, parity = 1;
     ps2_sample_port(PS2_PORT_MOUSE,1,1);
@@ -20,13 +87,21 @@ static void receive_mouse_byte(unsigned char value) {
     ps2_sample_port(PS2_PORT_MOUSE,1,1);
     ps2_sample_port(PS2_PORT_MOUSE,0,1);
     ps2_sample_port(PS2_PORT_MOUSE,1,1);
+    PINA|=0xC0; /* Physical idle levels seen by later host-edge interrupts. */
 }
 static void pop(unsigned char type, unsigned char lo, unsigned char hi) {
-    assert(queue_pop(&event));
+    assert(read_message(&event));
+    if(event.type!=type || event.value_lo!=lo || event.value_hi!=hi) {
+        printf("packet %02X/%02X/%02X expected %02X/%02X/%02X\n",event.type,event.value_lo,event.value_hi,type,lo,hi);
+        fflush(stdout);
+    }
     assert(event.type == type && event.value_lo == lo && event.value_hi == hi);
 }
 int main(void) {
     unsigned char i;
+    unsigned int packets=0,n;
+    long x=0,y=0,wheel=0;
+    host_transaction();
     ps2_process_keyboard_byte(0x1C); /* A */
     pop(ADAPT_MSG_KEY_DOWN,0x1C,0); pop(ADAPT_MSG_KEY_CHAR,'a',0);
     ps2_process_keyboard_byte(0xF0); ps2_process_keyboard_byte(0x1C);
@@ -39,18 +114,18 @@ int main(void) {
     pop(ADAPT_MSG_KEY_DOWN,0x21,0); pop(ADAPT_MSG_KEY_CHAR,3,0);
     ps2_process_keyboard_byte(0xF0); ps2_process_keyboard_byte(0x21);
     pop(ADAPT_MSG_KEY_UP,0x21,0);
-    assert(!queue_pop(&event));
+    assert(!read_message(&event));
     mouse_enabled = 1; mouse.id = 3;
     ps2_process_mouse_byte(8); ps2_process_mouse_byte(0); ps2_process_mouse_byte(0);
     ps2_process_mouse_byte(0xFF); pop(ADAPT_MSG_MOUSE_WHEEL,0xFF,0);
-    assert(event.device == ADAPT_DEV_MOUSE && !queue_pop(&event));
+    assert(event.device == ADAPT_DEV_MOUSE && !read_message(&event));
     for (i = 0; i < QUEUE_SIZE; ++i) (void)queue_push(ADAPT_MSG_KEY_DOWN,0,0x1C,0);
     assert(queue_overflow);
-    assert(queue_pop(&event)); host_update_ready();
+    assert(read_message(&event)); host_update_ready();
     assert(!queue_overflow);
-    for (i = 0; i < QUEUE_SIZE - 2; ++i) assert(queue_pop(&event));
+    for (i = 0; i < QUEUE_SIZE - 2; ++i) assert(read_message(&event));
     pop(ADAPT_MSG_STATUS,ADAPT_STATUS_INPUT_LOST,0);
-    assert(!queue_pop(&event));
+    assert(!read_message(&event));
     /* A valid standard stream remains usable after missed startup ACK. Run
      * through production falling-edge assembly, RX queue and stream parser. */
     mouse_enabled = 0; mouse.id = mouse.index = mouse.buttons = 0;
@@ -61,8 +136,8 @@ int main(void) {
 #if !ATTINY_MOUSE_WHEEL
     pop(ADAPT_MSG_MOUSE_MOVE,1,2);
 #endif
-    assert(!queue_pop(&event));
-    PINA = 0xC0; PCMSK0 = (1 << PCINT6); GIMSK = (1 << PCIE0);
+    assert(!read_message(&event));
+    PINA = 0xC0; PCMSK0 = (1 << PCINT6); GIMSK = (1 << PCIE0) | (1 << PCIE1);
     mouse_last_command = 0xF4; mouse_last_reply = 0; mouse_tx_stage = 8;
     ps2_process_keyboard_byte(0x07); /* F12 telemetry survives after boot. */
     pop(ADAPT_MSG_KEY_DOWN,0x07,0);
@@ -74,16 +149,61 @@ int main(void) {
     pop(ADAPT_MSG_STATUS,0xD6,33); pop(ADAPT_MSG_STATUS,0xD7,0);
     pop(ADAPT_MSG_STATUS,0xD8,2);
     pop(ADAPT_MSG_STATUS,0xD9,0);
-    assert(event.device == ADAPT_DEV_MOUSE && !queue_pop(&event));
+    assert(event.device == ADAPT_DEV_MOUSE && !read_message(&event));
     ps2_process_keyboard_byte(0x78); /* F11 defers while host is reading. */
     assert(mouse_retry_requested);
     mouse_service_retry(); assert(mouse_retry_requested); /* queued key down */
     pop(ADAPT_MSG_KEY_DOWN,0x78,0);
     host_active = 1; mouse_service_retry(); assert(mouse_retry_requested);
-    host_active = 0; mouse_service_retry();
+    host_active = 0;
+    assert(mouse_emit(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,1,0));
+    mouse_service_retry(); assert(mouse_retry_requested);
+    pop(ADAPT_MSG_MOUSE_MOVE,1,0);
+    mouse_service_retry();
     assert(!mouse_retry_requested && mouse_tx_stage == 2);
     pop(ADAPT_MSG_STATUS,0xFC,0);
-    for (i = 0; i < 10; ++i) assert(queue_pop(&event));
-    assert(!queue_pop(&event));
+    for (i = 0; i < 10; ++i) assert(read_message(&event));
+    assert(!read_message(&event));
+    /* A busy host must not lose hundreds of relative reports to a 15-slot FIFO. */
+    mouse_enabled=1; mouse.index=mouse.buttons=0; mouse.id=ATTINY_MOUSE_WHEEL?3:0;
+    for(i=0;i<100;++i) {
+        unsigned char repeat;
+        for(repeat=0;repeat<3;++repeat) {
+            ps2_process_mouse_byte(0x28); ps2_process_mouse_byte(3); ps2_process_mouse_byte(254);
+#if ATTINY_MOUSE_WHEEL
+            ps2_process_mouse_byte(255);
+#endif
+        }
+    }
+    assert(!queue_overflow && queue_is_empty());
+    assert(queue_push(ADAPT_MSG_KEY_CHAR,0,'k',0));
+    host_update_ready(); assert(PORTB&(1<<HOST_READY_BIT));
+    assert(read_message(&event) && event.type==ADAPT_MSG_KEY_CHAR && event.value_lo=='k');
+    while(read_message(&event)) {
+        assert(event.device==ADAPT_DEV_MOUSE && ++packets<32);
+        if(event.type==ADAPT_MSG_MOUSE_MOVE) {
+            x+=event.value_lo&128?(int)event.value_lo-256:event.value_lo;
+            y+=event.value_hi&128?(int)event.value_hi-256:event.value_hi;
+        } else {
+            assert(event.type==ADAPT_MSG_MOUSE_WHEEL);
+            wheel+=event.value_lo&128?(int)event.value_lo-256:event.value_lo;
+        }
+    }
+    assert(x==900 && y==-600 && wheel==(ATTINY_MOUSE_WHEEL?-300L:0L));
+    host_update_ready(); assert(!(PORTB&(1<<HOST_READY_BIT)) && !queue_overflow);
+    /* Preserve the 16-bit endpoints; a real accumulator overflow stays visible. */
+    for(n=0;n<258;++n) assert(mouse_emit(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,127,0));
+    assert(mouse_emit(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,1,0) && !queue_overflow);
+    assert(mouse_pending[0]==32767);
+    assert(mouse_emit(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,1,0) && queue_overflow);
+    host_update_ready(); pop(ADAPT_MSG_STATUS,ADAPT_STATUS_INPUT_LOST,0);
+    x=0; while(read_message(&event)) x+=event.value_lo;
+    assert(x==32767 && !queue_overflow);
+    for(n=0;n<256;++n) assert(mouse_emit(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,128,0));
+    assert(mouse_pending[0]==(-32767-1) && !queue_overflow);
+    assert(mouse_emit(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,128,0) && queue_overflow);
+    host_update_ready(); pop(ADAPT_MSG_STATUS,ADAPT_STATUS_INPUT_LOST,0);
+    x=0; while(read_message(&event)) x+=(int)event.value_lo-256;
+    assert(x==(-32767L-1) && !queue_overflow);
     puts("production adapter keyboard/wheel events passed"); return 0;
 }

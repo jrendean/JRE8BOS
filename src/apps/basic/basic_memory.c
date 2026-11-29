@@ -1,6 +1,9 @@
 #include "basic_string.h"
 #include "basic_value.h"
 #include <string.h>
+#ifdef JRE8BOS_APP
+#include "basic_runtime.h"
+#endif
 void basic_string_dimension(basic*,unsigned char,unsigned int);
 static unsigned char end(const char* p) {
     while(*p==' ' || *p=='\t') ++p; return (unsigned char)(!*p || *p==':');
@@ -55,11 +58,16 @@ static void file(basic* b,unsigned char saving) {
         while(*q) { if(*q=='/' || *q=='\\' || *q==':') leaf=q+1; ++q; }
         while(*leaf) base[i++]=basic_upper(*leaf++); base[i]=0;
         if(!strcmp(base,"BASIC.COM") || !strcmp(base,"BASIC.OVL") || !strcmp(base,"BASICIO.OVL") ||
-           !strcmp(base,"BASICSTR.OVL") || !strcmp(base,"BASICMEM.OVL") || !strcmp(base,"FWRITE.OVL")) {
+           !strcmp(base,"BASICSTR.OVL") || !strcmp(base,"BASICMEM.OVL") ||
+           !strcmp(base,"BASICCTL.OVL") || !strcmp(base,"BASICDEV.OVL") || !strcmp(base,"FWRITE.OVL")) {
             b->error=BASIC_IO; return;
         }
+#ifdef JRE8BOS_APP
+        strcpy(((basic_runtime*)b)->text,name); ((basic_runtime*)b)->save_pending=1;
+#else
         if(!b->host.save) b->error=BASIC_UNSUPPORTED;
         else if(!b->host.save(name,b->active,b->used)) b->error=BASIC_IO;
+#endif
         b->text[0]=0; b->cursor=b->text;
     } else { strcpy(b->text,name); b->pending=BASIC_PENDING_LOAD; }
 }

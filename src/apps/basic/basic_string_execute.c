@@ -23,6 +23,7 @@ static void print_statement(basic *b)
 }
 void basic_string_execute(basic* b) {
     unsigned char request=b->request; b->request=0;
+    basic_input_cache_reset(b->cursor);
     if(request==BASIC_REQUEST_PRINT) print_statement(b);
     else if(request==BASIC_REQUEST_PREPARE) { basic_prepare(b); return; }
 

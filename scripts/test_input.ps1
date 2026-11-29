@@ -6,8 +6,8 @@ $testRoot = Join-Path $repoRoot 'output/tests/input'
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 $compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
-foreach ($fixture in @('mouse','adapter','tx')) {
-    $profiles = if ($fixture -eq 'adapter') { @(0,1) } else { @(0) }
+foreach ($fixture in @('mouse','rx','adapter','tx')) {
+    $profiles = if ($fixture -eq 'adapter' -or $fixture -eq 'rx') { @(0,1) } else { @(0) }
     foreach ($wheel in $profiles) {
         $objects = @()
         $sources = @("tests/control/${fixture}_test.c", 'src/firmware/Input/ps2_mouse.c')

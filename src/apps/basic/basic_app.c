@@ -1,4 +1,4 @@
-#include "basic.h"
+#include "basic_runtime.h"
 #include "app_common.h"
 #include "platform.h"
 #include "basic_overlay.h"
@@ -6,131 +6,244 @@
 #include "app_overlay.h"
 #include "app_file_overlay.h"
 #include <string.h>
+#ifdef _Z80
+#include "basic_mouse_queue.h"
+#endif
 
-static basic interpreter;
-static char input[BASIC_LINE_BYTES];
+static basic_runtime runtime;
+#define interpreter runtime.interpreter
+#define input runtime.text
+static unsigned char cache_valid;
+static unsigned char io_store;
+#define state_store runtime.service_store
+static os_input_event_t events[32];
+static unsigned char event_head,event_tail,event_lost,characters[16],char_head,char_tail,break_pending;
 /* SAVE has finished parsing before this buffer is reused as its filename. */
 #define pending_save input
-static unsigned char save_pending,engine_cached;
-/* Dedicated fixed transfer space; live input/text must survive the switch. */
-static unsigned char engine_buffer[192];
+/* io is scratch at every module return; text, variables and mail survive. */
+#define engine_buffer ((unsigned char*)interpreter.io)
 static const basic_overlay_api* engine;
+#ifdef BASIC_INPUT_DIAGNOSTICS
+static unsigned char traced_host_loss;
+static void trace_loss(const char* reason) {
+    if(!runtime.graphics) { app_puts("BASIC input: "); app_puts(reason); app_putc('\n'); }
+}
+static void trace_detail(const char* reason,unsigned char value) {
+    if(!runtime.graphics) {
+        app_puts("BASIC input: "); app_puts(reason); app_put_hex8(value); app_putc('\n');
+    }
+}
+#endif
 
 
-static void console_output(char c) { app_putc(c); }
+static void console_output(char c) {
+    if(runtime.graphics) interpreter.error=BASIC_UNSUPPORTED;
+    else app_putc(c);
+}
+static unsigned char capture_one(void) {
+    os_input_event_t event; unsigned char next;
+    if(!app_input_poll(&event)) return 0;
+#ifdef BASIC_INPUT_DIAGNOSTICS
+    if(event.type==INPUT_ADAPTER_MSG_STATUS && event.value_lo==INPUT_ADAPTER_STATUS_PS2_RX_ERROR) {
+        traced_host_loss=1;
+        trace_detail(event.device==INPUT_ADAPTER_DEV_MOUSE?"mouse RX error $":"keyboard RX error $",event.value_hi);
+        return 1;
+    }
+    if(event.type==INPUT_ADAPTER_MSG_STATUS && event.device==0) {
+        if(event.value_lo==INPUT_ADAPTER_STATUS_BAD_FRAME) {
+            traced_host_loss=1;
+            trace_detail("invalid frame $",event.value_hi);
+            return 1;
+        }
+        if(event.value_lo==INPUT_ADAPTER_STATUS_INPUT_LOST && !event.value_hi) {
+            if(!traced_host_loss) trace_loss("adapter overflow");
+            traced_host_loss=0;
+        }
+    }
+#endif
+#ifdef _Z80
+    next=basic_mouse_push(&event);
+    if(next) {
+        if(next==2) {
+            event_lost=1;
+#ifdef BASIC_INPUT_DIAGNOSTICS
+            trace_loss("motion accumulator overflow");
+#endif
+        }
+        return 1;
+    }
+#endif
+    if(event.type==INPUT_ADAPTER_MSG_KEY_CHAR && event.device==0) {
+        if(event.value_lo==3) break_pending=1;
+        else {
+            next=(unsigned char)((char_head+1)&15);
+            if(next!=char_tail) { characters[char_head]=event.value_lo; char_head=next; }
+            else {
+                event_lost=1;
+#ifdef BASIC_INPUT_DIAGNOSTICS
+                trace_loss("character queue overflow");
+#endif
+            }
+        }
+    }
+    next=(unsigned char)((event_head+1)&31);
+    if(next==event_tail) {
+        event_head=event_tail=0; event_lost=1;
+#ifdef BASIC_INPUT_DIAGNOSTICS
+        trace_loss("event queue overflow");
+#endif
+#ifdef _Z80
+        basic_mouse_reset();
+#endif
+    }
+    else { events[event_head]=event; event_head=next; }
+    return 1;
+}
+#ifdef _Z80
+#define capture basic_input_capture
+void basic_input_capture(void) {
+#else
+static void capture(void) {
+#endif
+    unsigned char budget=8;
+    while(budget-- && capture_one()) {}
+}
 static int key(void)
 {
-    os_input_event_t event;
-    if(app_input_poll(&event) && event.type==INPUT_ADAPTER_MSG_KEY_CHAR &&
-        event.device==INPUT_ADAPTER_DEV_KEYBOARD) return event.value_lo;
-    return -1;
+    unsigned char c;
+    if(char_head==char_tail) capture();
+    if(break_pending) { break_pending=0; return 3; }
+    if(char_head==char_tail) return -1;
+    c=characters[char_tail]; char_tail=(unsigned char)((char_tail+1)&15); return c;
 }
-static unsigned char cancel(void) { return (unsigned char)(key()==3); }
-static unsigned char save(const char *name,unsigned char store,unsigned int length)
-{
-    (void)store; (void)length;
-    strcpy(pending_save,name); save_pending=1; return 1;
+static unsigned char cancel(void) {
+    unsigned char result; capture(); result=break_pending; break_pending=0; return result;
 }
-static const basic_host host={console_output,cancel,0,save,0,0,0,0,0,key};
-
-static fat_status_t source_read(void* context,unsigned int offset,unsigned char* buffer,unsigned int length) {
-    basic* b=(basic*)context; unsigned int chunk,got;
-    if(offset>b->used || length>b->used-offset) return FAT_ERR_READ;
-    while(length) {
-        chunk=length>BASIC_IO_BYTES?BASIC_IO_BYTES:length;
-        if(app_mem_bank_object_read(b->active,offset,(unsigned char*)b->io,chunk,&got)!=MEMORY_BANK_OK || got!=chunk)
-            return FAT_ERR_READ;
-        memcpy(buffer,b->io,chunk); buffer+=chunk; offset+=chunk; length-=chunk;
+static unsigned char event(os_input_event_t* out) {
+    if(event_lost) {
+        static const os_input_event_t lost={INPUT_ADAPTER_MSG_STATUS,0,INPUT_ADAPTER_STATUS_INPUT_LOST,0};
+        event_lost=0; *out=lost; return 1;
     }
-    return FAT_OK;
+    if(event_head==event_tail) capture();
+    if(event_head==event_tail) {
+#ifdef _Z80
+        return basic_mouse_pop(out);
+#else
+        return 0;
+#endif
+    }
+    *out=events[event_tail]; event_tail=(unsigned char)((event_tail+1)&31); return 1;
 }
+static int query(unsigned char index) {
+    return runtime.values[index];
+}
+static const basic_host host={console_output,cancel,0,0,0,0,0,0,0,key,query};
+
 static void cleanup(void) {
-    if(interpreter.string_store!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.string_store);
-    if(interpreter.array_store!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.array_store);
-    if(interpreter.active!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.active);
-    if(interpreter.spare!=BASIC_NO_STORE) (void)app_mem_bank_object_release(interpreter.spare);
-    interpreter.active=interpreter.spare=interpreter.array_store=interpreter.string_store=BASIC_NO_STORE;
+    (void)app_mem_bank_object_release(interpreter.string_store);
+    (void)app_mem_bank_object_release(interpreter.array_store);
+    (void)app_mem_bank_object_release(interpreter.active);
+    (void)app_mem_bank_object_release(interpreter.spare);
 }
 
 /* Inactive source is scratch between editing/LOAD operations. Keep a validated
  * engine payload there for this command; no new banks or catalog slots. Fixed
  * code and bounce buffers stay visible while the resident bank service maps. */
-unsigned char basic_engine_transfer(unsigned char saving) {
-    unsigned int at=0,n,done; unsigned char status;
-    while(at<BASIC_ENGINE_BYTES) {
-        n=BASIC_ENGINE_BYTES-at; if(n>sizeof engine_buffer) n=sizeof engine_buffer;
-        if(saving) {
-            memcpy(engine_buffer,(const void*)(APP_OVERLAY_BASE+at),n);
-            status=app_mem_bank_object_write(interpreter.spare,at,(const unsigned char*)engine_buffer,n,&done);
-        } else {
-            status=app_mem_bank_object_read(interpreter.spare,at,(unsigned char*)engine_buffer,n,&done);
-            if(status==MEMORY_BANK_OK && done==n) memcpy((void*)(APP_OVERLAY_BASE+at),engine_buffer,n);
-        }
-        if(status!=MEMORY_BANK_OK || done!=n) return 0;
-        at+=n;
+unsigned char basic_module_restore(unsigned char store,unsigned int offset,void* data,unsigned int length) {
+#ifdef _6502
+    unsigned int done;
+    return app_mem_bank_object_read(store,offset,data,length,&done)==MEMORY_BANK_OK && done==length;
+#else
+    unsigned int n,done;
+    while(length) {
+        n=length; if(n>BASIC_IO_BYTES) n=BASIC_IO_BYTES;
+        if(app_mem_bank_object_read(store,offset,engine_buffer,n,&done)!=MEMORY_BANK_OK || done!=n) return 0;
+        memcpy(data,engine_buffer,n); data=(char*)data+n; offset+=n; length-=n;
+        capture();
     }
     return 1;
-}
-static unsigned char load_engine(void) {
-    if(engine_cached && basic_engine_transfer(0)) {
-#if BASIC_ENGINE_BSS_BYTES
-        memset((void*)BASIC_ENGINE_BSS,0,BASIC_ENGINE_BSS_BYTES);
 #endif
-        return 1;
-    }
-    engine_cached=0;
-    engine=(const basic_overlay_api*)app_overlay_load("\\OS\\BASIC.OVL",APP_OVERLAY_BASIC,sizeof *engine);
-    if(!engine) app_puts("BASIC: cannot load OS\\BASIC.OVL\n");
-    return (unsigned char)(engine!=0);
 }
-static unsigned char submit(const char* text) {
-    const app_file_overlay_api* writer; const basic_io_api* io; fat_status_t status;
-    save_pending=engine_cached=0; (void)engine->submit(&interpreter,text);
-    if(interpreter.request && !interpreter.error) engine_cached=basic_engine_transfer(1);
-    while(interpreter.request && !interpreter.error) {
-        io=(const basic_io_api*)app_overlay_load(
-            interpreter.request>=BASIC_REQUEST_COMMIT?"\\OS\\BASICMEM.OVL":
-            interpreter.request>=BASIC_REQUEST_PRINT?"\\OS\\BASICSTR.OVL":"\\OS\\BASICIO.OVL",
-            interpreter.request>=BASIC_REQUEST_COMMIT?APP_OVERLAY_BASICMEM:
-            interpreter.request>=BASIC_REQUEST_PRINT?APP_OVERLAY_BASICSTR:APP_OVERLAY_BASICIO,sizeof *io);
-        if(io) io->execute(&interpreter);
-        else { interpreter.error=BASIC_IO; interpreter.request=0; }
-        if(interpreter.request && !interpreter.error) continue;
-        if(!load_engine()) return 0;
-        if(interpreter.pending==BASIC_PENDING_LOAD) engine_cached=0;
-        (void)engine->resume(&interpreter);
-    }
-    if(save_pending && !interpreter.error) {
-        writer=(const app_file_overlay_api*)app_overlay_load("\\OS\\FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *writer);
-        status=writer?writer->replace_source(pending_save,source_read,&interpreter,interpreter.used):FAT_ERR_READ;
-        /* Always reload after an attempted overlay switch, including a partial
-         * read or corrupt module. Never return through overwritten engine code. */
-        if(!load_engine()) return 0;
-        if(status!=FAT_OK) interpreter.error=BASIC_IO;
-    }
-    engine->report(&interpreter); return 1;
+unsigned char basic_engine_transfer(void) {
+    return engine->cache.store(interpreter.spare,0,BASIC_ENGINE_BYTES,engine_buffer);
 }
-
-void transient_main(void)
-{
-    char arguments[APP_INPUT_BUFFER]; char *argv[APP_MAX_ARGS];
-    int argc=app_get_args(arguments,argv,APP_MAX_ARGS);
-    if(app_get_version()<0x002E) { app_puts("BASIC requires OS ABI 002E\n"); app_exit(1); return; }
-    if(!load_engine()) { app_exit(1); return; }
-    engine->init(&interpreter,&host);
-    if(interpreter.error) { engine->report(&interpreter); cleanup(); app_exit(1); return; }
-    if(argc>2) { app_puts("Usage: BASIC [file.bas]\n"); cleanup(); app_exit(1); return; }
-    if(argc==2) {
-        if(engine->load(&interpreter,argv[1])) engine->report(&interpreter);
-        else if(!submit("RUN")) { cleanup(); app_exit(1); return; }
-        cleanup(); app_exit(interpreter.error?1:0); return;
+typedef struct { unsigned int exact[4],offset; unsigned char kind,mask; const char* path; unsigned char pad[2]; } module;
+typedef char module_descriptor_size[(sizeof(module)==16)?1:-1];
+static const module modules[6]={
+    {{BASIC_CONTROL_BYTES,BASIC_CONTROL_ENTRY,BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES},BASIC_CONTROL_OFFSET,APP_OVERLAY_BASICCTL,1,"\\OS\\BASICCTL.OVL",{0,0}},
+    {{BASIC_DEVICE_BYTES,BASIC_DEVICE_ENTRY,BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES},BASIC_DEVICE_OFFSET,APP_OVERLAY_BASICDEV,2,"\\OS\\BASICDEV.OVL",{0,0}},
+    {{BASIC_ENGINE_BYTES,BASIC_ENGINE_ENTRY,BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES},0,APP_OVERLAY_BASIC,4,"\\OS\\BASIC.OVL",{0,0}},
+    {{BASIC_IO_BYTES_IMAGE,BASIC_IO_ENTRY,BASIC_IO_BSS,BASIC_IO_BSS_BYTES},16384,APP_OVERLAY_BASICIO,8,"\\OS\\BASICIO.OVL",{0,0}},
+    {{BASIC_STR_BYTES,BASIC_STR_ENTRY,BASIC_STR_BSS,BASIC_STR_BSS_BYTES},32768U,APP_OVERLAY_BASICSTR,16,"\\OS\\BASICSTR.OVL",{0,0}},
+    {{BASIC_MEM_BYTES,BASIC_MEM_ENTRY,BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES},49152U,APP_OVERLAY_BASICMEM,32,"\\OS\\BASICMEM.OVL",{0,0}}
+};
+static void* load_module(unsigned char index) {
+    const module* m=&modules[index]; void* api; unsigned char mask=m->mask;
+    unsigned char store=index>=4?io_store:index>=2?interpreter.spare:state_store;
+    if((cache_valid&mask) && basic_module_restore(store,m->offset,(void*)APP_OVERLAY_BASE,m->exact[0])) {
+        memset((void*)m->exact[2],0,m->exact[3]); return (void*)m->exact[1];
     }
-    app_puts("JRE8BOS BASIC integer prototype\nBYE returns to JRE8BOS\n");
+    cache_valid&=(unsigned char)~mask;
+    api=app_overlay_load(m->path,m->kind,4,m->exact);
+    if(api && store!=BASIC_NO_STORE && ((const app_overlay_cache_api*)api)->store(store,m->offset,m->exact[0],engine_buffer)) cache_valid|=mask;
+    return api;
+}
+static unsigned char device(unsigned char stopping) {
+    const basic_device_api* api=(const basic_device_api*)load_module(1);
+    if(!api) { interpreter.error=BASIC_IO; return 0; }
+    runtime.service_operation=(cache_valid&2)?stopping:2;
+    api->execute(&runtime); return (unsigned char)(!stopping || (!runtime.graphics && !runtime.audio));
+}
+void transient_main(void) {
+    const basic_control_api* control; const basic_io_api* io;
+    const app_file_overlay_api* writer; unsigned char operation,failed=0;
+#ifdef BASIC_INPUT_DIAGNOSTICS
+    app_puts("BASIC input diagnostics\n");
+#endif
+    interpreter.active=interpreter.spare=interpreter.array_store=interpreter.string_store=BASIC_NO_STORE;
+    io_store=state_store=BASIC_NO_STORE;
+    runtime.event=event;
     for(;;) {
-        app_puts("Ready\n"); app_getline(input,sizeof input);
-        if((input[0]=='B' || input[0]=='b') && (input[1]=='Y' || input[1]=='y') &&
-           (input[2]=='E' || input[2]=='e') && !input[3]) break;
-        if(!submit(input)) { cleanup(); app_exit(1); return; }
+        if(interpreter.request && !interpreter.error) {
+            runtime.module_kind=3+(interpreter.request>>4);
+            operation=interpreter.request==BASIC_REQUEST_DEVICE?BASIC_OP_DEVICE:BASIC_OP_IO;
+        } else if(runtime.operation==BASIC_OP_IO || runtime.operation==BASIC_OP_DEVICE) operation=BASIC_OP_RESUME;
+        else {
+            control=(const basic_control_api*)load_module(0);
+            if(!control) { failed=1; break; }
+            operation=control->next(&runtime);
+        }
+        runtime.operation=operation;
+        if(operation==BASIC_OP_DONE) break;
+        if(operation==BASIC_OP_IO) {
+            io=(const basic_io_api*)load_module(runtime.module_kind);
+            if(io) io->execute(&interpreter);
+            else { interpreter.error=BASIC_IO; interpreter.request=0; }
+        } else if(operation==BASIC_OP_WRITE) {
+            writer=(const app_file_overlay_api*)app_overlay_load("\\OS\\FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *writer,0);
+            if(!writer || writer->replace_object(pending_save,interpreter.active,interpreter.used,(unsigned char*)interpreter.io)!=FAT_OK)
+                interpreter.error=BASIC_IO;
+        } else if(operation==BASIC_OP_DEVICE || operation==BASIC_OP_STOP) {
+            if(operation==BASIC_OP_DEVICE) interpreter.request=0;
+            if(!device((unsigned char)(operation==BASIC_OP_STOP)) && (runtime.graphics || runtime.audio)) { failed=2; break; }
+        } else {
+            engine=(const basic_overlay_api*)load_module(2); if(!engine) { failed=3; break; }
+            if(operation==BASIC_OP_INIT) {
+                engine->init(&interpreter,&host); state_store=interpreter.active; io_store=interpreter.spare;
+            } else if(operation==BASIC_OP_LOAD) {
+                cache_valid&=51; (void)engine->load(&interpreter,input);
+            } else if(operation==BASIC_OP_SUBMIT) {
+                runtime.save_pending=0; cache_valid&=51;
+                (void)engine->submit(&interpreter,input);
+            } else if(operation==BASIC_OP_RESUME) {
+                if(interpreter.pending==BASIC_PENDING_LOAD) cache_valid&=51;
+                (void)engine->resume(&interpreter);
+            }
+            if(!(cache_valid&4) && interpreter.spare!=BASIC_NO_STORE)
+                if(basic_engine_transfer()) cache_valid|=4;
+        }
     }
-    cleanup(); app_exit_success();
+    if(runtime.graphics || runtime.audio) (void)device(1);
+    if(failed) { app_puts("cannot load "); app_puts(modules[failed-1].path+1); app_putc('\n'); }
+    cleanup(); app_exit(failed || interpreter.error);
 }

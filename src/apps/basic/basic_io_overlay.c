@@ -7,8 +7,13 @@ static unsigned char led(unsigned int index,unsigned int on) {
 }
 #endif
 static void execute(basic* b) {
+    b->host.read=basic_store_read;
+#ifndef BASIC_STRING_MODULE
+    b->host.write=basic_store_write;
+#ifndef BASIC_IO_MODULE
     b->host.create=basic_store_create; b->host.release=basic_store_release;
-    b->host.read=basic_store_read; b->host.write=basic_store_write;
+#endif
+#endif
 #ifdef BASIC_MEMORY_MODULE
     basic_memory_execute(b);
 #elif defined(BASIC_STRING_MODULE)
@@ -18,4 +23,4 @@ static void execute(basic* b) {
     basic_io_execute(b,basic_store_read);
 #endif
 }
-const basic_io_api app_overlay_api={execute};
+const basic_io_api app_overlay_api={{app_overlay_store},execute};

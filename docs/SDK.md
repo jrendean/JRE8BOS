@@ -208,6 +208,13 @@ register backend is isolated in `app_platform_vera.c` for Z80 port I/O and 6502
 MMIO. The diagnostic commands in `UTILS/VERA` remain the broad hardware test
 surface for sprites, palettes, tiles, bitmap setup, and VRAM transfer behavior.
 
+Link `app_vera_assets.c` when using catalog-object uploads and
+`app_input_actions.c` when using action mapping; their optional storage and
+code are separate from the core graphics and input-state implementations.
+`app_bitmap.h` provides checked pixel, line and circle drawing. BASIC now
+uses these shared input, frame, bitmap, PSG and session-cleanup services;
+see [BASIC_REFERENCE.md](BASIC_REFERENCE.md) for its language bindings.
+
 The validated bitmap test convention is 320x240 4bpp raw data: 38,400 bytes at
 VRAM `$10000`, followed by bitmap Layer 0 configuration. VERA has 128 KiB of
 VRAM, so an app must reserve addresses for its own bitmap, tile, sprite, palette,

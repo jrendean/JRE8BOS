@@ -1,6 +1,18 @@
 #include "basic_string.h"
 #include "basic_value.h"
+#include "app_capabilities.h"
 #include <string.h>
+typedef struct { const char* base; unsigned char seen[10],empty[10],sample[80]; } input_cache;
+#ifdef JRE8BOS_APP
+#define key_cache (*(input_cache*)(0x4000U+sizeof(basic_string_mail)))
+typedef char input_cache_fits[(sizeof(input_cache)+sizeof(basic_string_mail)<=512)?1:-1];
+#else
+static input_cache key_cache;
+#endif
+void basic_input_cache_reset(const char* base) {
+    key_cache.base=base; memset(key_cache.seen,0,sizeof key_cache.seen);
+    memset(key_cache.empty,0,sizeof key_cache.empty);
+}
 /* Evaluate lengths and copy only a requested window. Function arguments are
  * validated first, then reparsed for their selected bytes. This avoids a
  * second 255-byte buffer per nesting level and preserves concatenation space. */
@@ -72,6 +84,25 @@ static unsigned char constructor(basic* b) {
     if(basic_word(b,"STR$")) return 2;
     return 0;
 }
+static unsigned int inkey(basic* b,unsigned int skip,unsigned int count,char* out) {
+    unsigned int offset=(unsigned int)(b->cursor-6-key_cache.base);
+    unsigned char mask,index; int key;
+    if(offset>=80) { b->error=BASIC_FULL; return 0; }
+    basic_spaces(b);
+    if(*b->cursor=='(') { ++b->cursor; if(!expect(b,')')) return 0; }
+    if(!b->host.key) { b->error=BASIC_UNSUPPORTED; return 0; }
+    index=(unsigned char)(offset>>3); mask=(unsigned char)(1u<<(offset&7));
+    if(!(key_cache.seen[index]&mask)) {
+        key=b->host.key();
+        if(key==3) { b->error=BASIC_BREAK; return 0; }
+        key_cache.seen[index]|=mask;
+        if(key<0) key_cache.empty[index]|=mask;
+        else key_cache.sample[offset]=(unsigned char)key;
+    }
+    if(key_cache.empty[index]&mask) return 0;
+    if(clipped(1,skip,count)) *out=(char)key_cache.sample[offset];
+    return 1;
+}
 static unsigned int atom(basic* b,unsigned char depth,unsigned int skip,unsigned int count,char* out) {
     const char* start; unsigned int length=0,at,n; unsigned char size,kind=0; basic_string_target reference;
     basic_spaces(b);
@@ -93,7 +124,8 @@ static unsigned int atom(basic* b,unsigned char depth,unsigned int skip,unsigned
         if(!valid || !basic_string_record(b,&reference,&at,&size)) return 0;
         length=size; n=clipped(length,skip,count);
         if(n && !read_bytes(b,at+1+skip,out,n)) return 0;
-    } else if((kind=constructor(b))!=0) {
+    } else if(basic_word(b,"INKEY$")) return inkey(b,skip,count,out);
+    else if((kind=constructor(b))!=0) {
         int number; unsigned int magnitude,i=0; char digits[7];
         unsigned char character;
         if(!expect(b,'(')) return 0;
@@ -166,6 +198,21 @@ int basic_string_number(basic* b,unsigned char kind) {
     char buffer[64]; const char *argument,*end; unsigned int length,i,n=0,d;
     unsigned char negative=0,state=0,c;
     if(!expect(b,'(')) return 0;
+    if(kind>=5) {
+        n=(unsigned int)basic_expression(b);
+        if(b->error || !expect(b,')')) return 0;
+        if((kind<7 && (n<1 || n>4)) || (kind==7 && n>4)) { b->error=BASIC_RANGE; return 0; }
+        if(!b->host.device) { b->error=BASIC_UNSUPPORTED; return 0; }
+        if(kind==5) --n; else if(kind==6) n+=3; else n+=8;
+        return b->host.device((unsigned char)n);
+    }
+    if(kind==4) {
+        /* DEVICE reads the shared declaration, without probing peripherals. */
+        n=(unsigned int)basic_expression(b);
+        if(b->error || !expect(b,')')) return 0;
+        if(n>6) { b->error=BASIC_RANGE; return 0; }
+        return app_capabilities_default()->declared & (1u<<n) ? -1 : 0;
+    }
     argument=b->cursor;
     length=expression(b,b->depth,0,kind==1?0:kind==2?1:64,buffer);
     if(b->error || !expect(b,')')) return 0;

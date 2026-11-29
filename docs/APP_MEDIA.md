@@ -3,7 +3,11 @@
 Initial reusable slice, 2026-11-28. Public C interfaces are grouped by the
 optional `src/apps/app_media.h`; each consumer links only the implementations
 it needs. GAME uses capabilities, retained input, session cleanup and frame
-polling. BASIC and EDIT can bind the same services in later feature slices.
+polling. BASIC consumes the same capabilities, retained input, frame clock,
+graphics ownership and PSG services through its format-11 device overlay.
+The shared bitmap primitives provide checked pixel, line, circle and clear
+operations. See BASIC_REFERENCE.md for BASIC binding semantics; EDIT remains
+a later consumer.
 No new OS vectors, loader regions or CPU interrupt wires are introduced.
 
 The next input slice routes GAME movement through the shared action mapper.
@@ -134,7 +138,10 @@ bounds, raw down+character pairing, held-key release, input loss and wrong-devic
 characters. Guest acceptance injects the same events through the real OS event
 route; emulator device implementation remains unchanged.
 
-Link the matching `app_input_state.c`, `app_capabilities.c`, `app_frame.c`,
+Link `app_input_state.c` for raw retained state and `app_input_actions.c` when
+action mapping or bounded-axis movement is needed. Object upload is optional
+in `app_vera_assets.c`; ordinary graphics users do not link its transfer buffer.
+Link the matching `app_capabilities.c`, `app_frame.c`,
 `app_graphics_session.c`, `app_vera_audio.c` and existing VERA/control helpers.
 Serial diagnostics additionally use `app_serial_debug.c` and the private
 `app_platform_serial.c` backend. No umbrella object forces all services resident.

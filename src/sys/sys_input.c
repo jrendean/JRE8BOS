@@ -20,6 +20,7 @@ static sys_input_event_t sys_input_event_queue[SYS_INPUT_EVENT_QUEUE_SIZE];
 static unsigned char sys_input_event_head;
 static unsigned char sys_input_event_tail;
 static unsigned char sys_input_adapter_bad_count;
+static unsigned char sys_input_loss_pending;
 static unsigned char sys_input_uart_state;
 static unsigned char sys_input_prefer_adapter;
 
@@ -31,6 +32,7 @@ void sys_input_init(void) {
     sys_input_event_head = 0;
     sys_input_event_tail = 0;
     sys_input_adapter_bad_count = 0;
+    sys_input_loss_pending = 0;
     sys_input_uart_state = SYS_INPUT_UART_IDLE;
     sys_input_prefer_adapter = 0;
     platform_input_adapter_init();
@@ -70,15 +72,31 @@ static unsigned char sys_input_adapter_message_valid(unsigned char type) {
 }
 
 static unsigned char sys_input_poll_adapter_event(input_adapter_message_t* event) {
-    if (sys_input_adapter_bad_count >= SYS_INPUT_ADAPTER_BAD_LIMIT ||
-        !platform_input_adapter_ready()) {
+    if(sys_input_loss_pending) {
+        sys_input_loss_pending=0;
+        event->type=INPUT_ADAPTER_MSG_STATUS; event->device=0;
+        event->value_lo=INPUT_ADAPTER_STATUS_INPUT_LOST; event->value_hi=0;
+        return 1;
+    }
+    /* A noisy/disconnected adapter gets bounded retries, never a permanent
+     * lockout. Reuse the counter as a cooldown; unsigned wrap permits a probe. */
+    if (sys_input_adapter_bad_count >= SYS_INPUT_ADAPTER_BAD_LIMIT) {
+        ++sys_input_adapter_bad_count;
+        return 0;
+    }
+    if (!platform_input_adapter_ready()) {
         return 0;
     }
 
     platform_input_adapter_read_message(event);
     if (!sys_input_adapter_message_valid(event->type)) {
         sys_input_adapter_bad_count++;
-        return 0;
+        event->value_hi = event->type;
+        event->type = INPUT_ADAPTER_MSG_STATUS;
+        event->device = INPUT_ADAPTER_DEV_KEYBOARD;
+        event->value_lo = INPUT_ADAPTER_STATUS_BAD_FRAME;
+        sys_input_loss_pending=1;
+        return 1;
     }
 
     sys_input_adapter_bad_count = 0;

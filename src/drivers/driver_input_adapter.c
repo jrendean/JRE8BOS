@@ -46,14 +46,17 @@ static unsigned char input_adapter_port_b_shadow;
 #pragma bss-name(pop)
 #endif
 
-static void input_adapter_delay(void) {
+static void input_adapter_delay_reads(unsigned char reads) {
     unsigned char delay;
 
-    for (delay = 0; delay < INPUT_ADAPTER_DELAY_READS; delay++) {
+    for (delay = 0; delay < reads; delay++) {
         (void)ppi_read(PPI8255_PORT_C);
     }
 }
 
+static void input_adapter_delay(void) {
+    input_adapter_delay_reads(INPUT_ADAPTER_DELAY_READS);
+}
 static void input_adapter_commit(void) {
     ppi_write(PPI8255_PORT_B, input_adapter_port_b_shadow);
 }
@@ -67,23 +70,24 @@ static void input_adapter_set_line(unsigned char mask, unsigned char high) {
     input_adapter_commit();
 }
 
+#ifdef _Z80
+/* Keep the public C API; calibrated pulse timing is private to this board. */
+unsigned char input_adapter_z80_read_byte(unsigned char shadow) __z88dk_fastcall;
 static unsigned char input_adapter_read_byte(void) {
-    unsigned char bit;
-    unsigned char value = 0;
-    unsigned char mask = 1;
-
-    for (bit = 0; bit < 8; bit++) {
-        if (input_adapter_read_data_line()) {
-            value = (unsigned char)(value | mask);
-        }
-        input_adapter_set_line(INPUT_ADAPTER_CLOCK, 1);
-        input_adapter_delay();
-        input_adapter_set_line(INPUT_ADAPTER_CLOCK, 0);
-        input_adapter_delay();
-        mask = (unsigned char)(mask << 1);
+    return input_adapter_z80_read_byte(input_adapter_port_b_shadow);
+}
+#else
+static unsigned char input_adapter_read_byte(void) {
+    unsigned char bit, value=0, mask=1;
+    for(bit=0;bit<8;++bit) {
+        if(input_adapter_read_data_line()) value|=mask;
+        input_adapter_set_line(INPUT_ADAPTER_CLOCK,1); input_adapter_delay();
+        input_adapter_set_line(INPUT_ADAPTER_CLOCK,0); input_adapter_delay();
+        mask=(unsigned char)(mask<<1);
     }
     return value;
 }
+#endif
 
 void input_adapter_init(void) {
     ppi_write(PPI8255_CONTROL, PPI8255_LCD_ADAPTER_MODE);
@@ -103,16 +107,26 @@ unsigned char input_adapter_read_data_line(void) {
 }
 
 void input_adapter_read_message(input_adapter_message_t* message) {
+#ifndef _Z80
     unsigned char delay;
+#endif
 
     input_adapter_set_line(INPUT_ADAPTER_LATCH, 1);
+#if defined(_Z80)
+    input_adapter_delay_reads(32);
+#else
     for (delay = 0; delay < 8; delay++) {
         input_adapter_delay();
     }
+#endif
     message->type = input_adapter_read_byte();
     message->device = input_adapter_read_byte();
     message->value_lo = input_adapter_read_byte();
     message->value_hi = input_adapter_read_byte();
     input_adapter_set_line(INPUT_ADAPTER_LATCH, 0);
+#if defined(_Z80)
+    input_adapter_delay_reads(16);
+#else
     input_adapter_delay();
+#endif
 }

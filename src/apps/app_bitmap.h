@@ -1,0 +1,10 @@
+#ifndef APP_BITMAP_H
+#define APP_BITMAP_H
+/* Shared 320x240 4bpp surface at $10000, with palette entries 0..15. */
+/* Line endpoints/centers must be on-screen; circles clip at the edges.
+ * Radius is 0..319. Zero return means invalid arguments or checkpoint stop. */
+void app_bitmap_pixel(int x,int y,unsigned char color);
+unsigned char app_bitmap_clear(unsigned char color,unsigned char (*checkpoint)(void));
+unsigned char app_bitmap_line(int x,int y,int x2,int y2,unsigned char color,unsigned char (*checkpoint)(void));
+unsigned char app_bitmap_circle(int x,int y,int radius,unsigned char color,unsigned char (*checkpoint)(void));
+#endif

@@ -18,6 +18,26 @@ int checked(basic *b,long n)
     return (int)n;
 }
 int expression(basic *b);
+#ifdef BASIC_ENGINE
+unsigned char basic_input_kind(basic* b) {
+    return word(b,"STICK")?5:word(b,"STRIG")?6:word(b,"MOUSE")?7:0;
+}
+#endif
+#if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
+unsigned char basic_numeric_function(const char** cursor) {
+static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0";
+    const char *name=names,*p,*q; unsigned char kind=1;
+    while(*name) {
+        p=*cursor; q=name;
+        while(*q && upper(*p)==*q) { ++p; ++q; }
+        if(!*q && !letter(*p) && (unsigned char)(*p-'0')>9 && *p!='$') {
+            *cursor=p; return kind;
+        }
+        while(*name++) {} ++kind;
+    }
+    return 0;
+}
+#endif
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 void basic_arrays_clear(basic* b) {
     if(b->string_store!=BASIC_NO_STORE) b->host.release(b->string_store);
@@ -73,6 +93,12 @@ void basic_value_set(basic* b,const basic_target* target,int value) {
 static int atom(basic *b)
 {
     long n=0; int value=0; char c; unsigned char negative=0; basic_target target;
+#if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
+    unsigned char function;
+#endif
+#ifdef BASIC_ENGINE
+    unsigned char function; unsigned int index;
+#endif
     spaces(b);
     if(b->depth>=BASIC_DEPTH) { b->error=BASIC_RANGE; return 0; }
     ++b->depth;
@@ -82,11 +108,24 @@ static int atom(basic *b)
     c=*b->cursor;
     if(c=='+' || c=='-') { negative=(unsigned char)(c=='-'); ++b->cursor; spaces(b); }
     c=*b->cursor;
+#ifdef BASIC_ENGINE
+    function=basic_input_kind(b);
+    if(function) {
+        spaces(b);
+        if(*b->cursor!='(') b->error=BASIC_SYNTAX;
+        else {
+            ++b->cursor; value=expression(b); spaces(b);
+            if(*b->cursor!=')') b->error=BASIC_SYNTAX; else ++b->cursor;
+            index=(unsigned int)value;
+            if(function!=7) --index;
+            if(!b->error && index>(function==7?4u:3u)) b->error=BASIC_RANGE;
+            if(!b->error) value=b->host.device((unsigned char)(index+4*(function-5)));
+        }
+    } else
+#endif
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
     if(basic_string_start(b->cursor) && (c!='(' || basic_string_value(b)==2)) value=basic_string_compare(b);
-    else if(word(b,"LEN")) value=basic_string_number(b,1);
-    else if(word(b,"ASC")) value=basic_string_number(b,2);
-    else if(word(b,"VAL")) value=basic_string_number(b,3);
+    else if((function=basic_numeric_function(&b->cursor))!=0) value=basic_string_number(b,function);
     else
 #endif
     if((unsigned char)c==BASIC_INLINE_NUMBER) {

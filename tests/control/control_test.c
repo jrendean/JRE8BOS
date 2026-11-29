@@ -77,7 +77,14 @@ static void test_routing(void) {
     for (type = 0; type < 256; type++) {
         reset_input();
         add_adapter((unsigned char)type, 3);
-        assert(sys_input_poll_event(&event) == valid_type((unsigned char)type));
+        assert(sys_input_poll_event(&event));
+        if(valid_type((unsigned char)type)) assert(event.type==(unsigned char)type);
+        else {
+            assert(event.type==INPUT_ADAPTER_MSG_STATUS && event.device==0 &&
+                   event.value_lo==INPUT_ADAPTER_STATUS_BAD_FRAME && event.value_hi==(unsigned char)type);
+            assert(sys_input_poll_event(&event) && event.type==INPUT_ADAPTER_MSG_STATUS &&
+                   event.value_lo==INPUT_ADAPTER_STATUS_INPUT_LOST && !event.value_hi);
+        }
     }
     reset_input();
     assert(!sys_input_poll_event(0));
@@ -138,10 +145,19 @@ static void test_routing(void) {
     /* A disabled/broken adapter must not disable serial cancellation. */
     reset_input();
     for (i = 0; i < 4; i++) add_adapter(0, 0);
-    for (i = 0; i < 4; i++) sys_input_poll_event(&event);
+    for (i = 0; i < 8; i++) sys_input_poll_event(&event);
     add_adapter(INPUT_ADAPTER_MSG_KEY_CHAR, 'x');
     serial[serial_head++] = 3;
     assert(sys_input_poll_event(&event) && app_control_event_is_abort(&event));
+
+    /* The same adapter recovers without sys_input_init/reboot after cooldown. */
+    for(type=0;type<256;++type) {
+        if(sys_input_poll_event(&event)) break;
+    }
+    assert(type<256 && event.type==INPUT_ADAPTER_MSG_KEY_CHAR && event.value_lo=='x');
+    assert(adapter_tail==adapter_head);
+    add_adapter(INPUT_ADAPTER_MSG_KEY_CHAR,'y');
+    assert(sys_input_poll_event(&event) && event.value_lo=='y');
 
     os->input_poll = sys_input_poll_event;
     reset_input();

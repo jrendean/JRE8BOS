@@ -1,6 +1,8 @@
 #include "basic_string.h"
 #include <string.h>
+#if !defined(JRE8BOS_APP) || defined(BASIC_MEMORY_MODULE)
 char basic_string_buffer[256];
+#endif
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE)
 static unsigned char initialize(basic* b,unsigned char* id) {
     unsigned int at,n;

@@ -14,6 +14,7 @@ unsigned char basic_store_read(basic* b,unsigned char id,unsigned int offset,cha
     return 1;
 }
 
+#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE)
 unsigned char basic_store_create(const char* name,unsigned int capacity,unsigned char* id) {
     unsigned char banks[MEMORY_BANK_OBJECT_MAX_BANKS],count=0,object,status;
     unsigned int remaining=capacity;
@@ -31,6 +32,8 @@ unsigned char basic_store_create(const char* name,unsigned int capacity,unsigned
     return 0;
 }
 void basic_store_release(unsigned char id) { (void)app_mem_bank_object_release(id); }
+#endif
+#ifndef BASIC_STRING_MODULE
 unsigned char basic_store_write(basic* b,unsigned char id,unsigned int offset,const char* data,unsigned int length) {
     unsigned int n,done;
     while(length) {
@@ -41,3 +44,4 @@ unsigned char basic_store_write(basic* b,unsigned char id,unsigned int offset,co
     }
     return 1;
 }
+#endif

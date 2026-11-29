@@ -1,6 +1,7 @@
 /* Acceptance through the existing emulator, unchanged ROM/OS/SD/CPU models. */
 #include "jre8emu/runner.h"
 #include "jre8emu/rom.h"
+#include "jre8emu/video.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,21 @@ static void output(void *context,emu_tick tick,uint8_t data)
 { (void)context; (void)tick; CHECK(used+1<sizeof serial); serial[used++]=(char)data; }
 #include "profile.h"
 static void cycles(uint64_t n) { CHECK(emu_runner_cycles(&runner,n)==EMU_OK); }
+static void adapter(uint8_t type,uint8_t device,uint8_t lo,uint8_t hi) {
+    CHECK(emu_gpio_queue_input(&machine->gpio,type|((uint32_t)device<<8)|((uint32_t)lo<<16)|((uint32_t)hi<<24))==EMU_OK);
+}
+static void le32(uint8_t* p,uint32_t value) {
+    p[0]=(uint8_t)value; p[1]=(uint8_t)(value>>8); p[2]=(uint8_t)(value>>16); p[3]=(uint8_t)(value>>24);
+}
+static void frame(const char* path) {
+    uint32_t* pixels=malloc(640*480*sizeof *pixels); uint8_t header[54]={0}; unsigned int i; FILE* file;
+    CHECK(pixels); emu_vera_render(&machine->vera,pixels); file=fopen(path,"wb"); CHECK(file);
+    memcpy(header,"BM",2); le32(header+2,54+640*480*4); le32(header+10,54); le32(header+14,40);
+    le32(header+18,640); le32(header+22,(uint32_t)-480); header[26]=1; header[28]=32;
+    CHECK(fwrite(header,1,sizeof header,file)==sizeof header);
+    for(i=0;i<640*480;++i) { uint8_t bytes[4]; le32(bytes,pixels[i]); CHECK(fwrite(bytes,1,4,file)==4); }
+    CHECK(fclose(file)==0); free(pixels);
+}
 static void send_byte(uint8_t byte) {
     uint64_t start=runner.cycles;
     CHECK(emu_uart_queue_input(&machine->uart,&byte,1,machine->now)==EMU_OK);
@@ -68,7 +84,160 @@ int main(int argc,char **argv)
         offset=command("BASIC\r","A:\\>"); CHECK(strstr(serial+offset,"cannot load OS\\BASIC.OVL"));
         goto finished;
     }
+    if(!strncmp(test,"ctl-",4)) {
+        offset=command("BASIC\r","A:\\>"); CHECK(strstr(serial+offset,"cannot load OS\\BASICCTL.OVL"));
+        goto finished;
+    }
     command("BASIC\r","Ready");
+    if(!strncmp(test,"dev-",4)) {
+        offset=command("POLL\r","Ready"); CHECK(strstr(serial+offset,"File error") && machine->vera.regs[13]==0x60);
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"loss-burst")) {
+        command("10 PRINT \"LOSS BURST ACTIVE\"\r","Ready");
+        command("20 POLL:IF MOUSE(0)=9 THEN 40\r","Ready");
+        command("30 GOTO 20\r","Ready");
+        command("40 PRINT MOUSE(0);\",\";MOUSE(3);\",\";MOUSE(4):END\r","Ready");
+        offset=command("RUN\r","LOSS BURST ACTIVE");
+        for(unsigned int i=0;i<4;++i) adapter(0x7f,0,1,0);
+        adapter(0x30,5,9,0); adapter(0x31,5,2,0);
+        wait(offset,"Ready"); CHECK(strstr(serial+offset,"9,2,1\r\n"));
+        puts("PASS: loss backlog drains and fresh motion survives with loss flag retained");
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"adapter-recovery")) {
+        command("10 PRINT \"RECOVERY ACTIVE\"\r","Ready");
+        command("20 POLL:IF MOUSE(4)=1 THEN 40\r","Ready");
+        command("30 GOTO 20\r","Ready");
+        command("40 PRINT \"LOSS REPORTED\"\r","Ready");
+        command("50 POLL:IF MOUSE(0)=9 THEN 70\r","Ready");
+        command("60 GOTO 50\r","Ready");
+        command("70 PRINT \"INPUT RECOVERED\":END\r","Ready");
+        offset=command("RUN\r","RECOVERY ACTIVE");
+        for(unsigned int i=0;i<4;++i) adapter(0,0,0,0);
+        wait(offset,"LOSS REPORTED"); cycles(20000000);
+        if(getenv("JRE8BOS_BASIC_INPUT_TRACE")) {
+            CHECK(strstr(serial,"BASIC input diagnostics"));
+            CHECK(strstr(serial+offset,"BASIC input: invalid frame $00"));
+            CHECK(!strstr(serial+offset,"BASIC input: adapter overflow"));
+        }
+        adapter(0x30,5,9,0); wait(offset,"INPUT RECOVERED"); wait(offset,"Ready");
+        puts("PASS: four malformed frames report loss and recover without reboot");
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"transport")) {
+        uint64_t started;
+        command("10 GOTO 10\r","Ready"); send_byte('R'); send_byte('U'); send_byte('N'); send_byte('\r');
+        cycles(2000000);
+        for(unsigned int i=0;i<4;++i) {
+            started=runner.cycles; adapter(0x30,5,1,1);
+            while(machine->gpio.input_count || machine->gpio.active) cycles(1000);
+            printf("ADAPTER packet cycles=%llu\n",(unsigned long long)(runner.cycles-started));
+        }
+        offset=used; send_byte(3); wait(offset,"Ready"); command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"controls")) {
+        uint64_t started,reads;
+        unsigned long polls;
+        command("LOAD \"BASIC\\CONTROLS.BAS\"\r","Ready");
+        started=runner.cycles; reads=machine->vera.card.reads;
+        offset=command("RUN\r","CONTROLS: MOUSE AND SNES PORT 1");
+        printf("CONTROLS first banner: cycles=%llu sd_reads=%llu\n",
+            (unsigned long long)(runner.cycles-started),(unsigned long long)(machine->vera.card.reads-reads));
+        for(unsigned int sample=0;sample<200;++sample) { adapter(0x30,5,1,1); cycles(125000); }
+        cycles(20000000);
+        adapter(0x30,5,12,4); adapter(0x31,5,1,0);
+        cycles(20000000); adapter(0x12,0,' ',0);
+        wait(offset,"(EXPECT 0)");
+        CHECK(strstr(serial+offset,"MOUSE TOTAL X=212 Y=204 WHEEL=0"));
+        CHECK(strstr(serial+offset,"LAST MOUSE BUTTONS=1"));
+        CHECK(strstr(serial+offset,"INPUT LOSS SAMPLES=0"));
+        offset=used; adapter(0x12,0,'r',0); wait(offset,"TOTALS AND LAST BUTTONS RESET");
+        cycles(20000000);
+        for(unsigned int sample=0;sample<200;++sample) { adapter(0x30,5,1,1); cycles(125000); }
+        cycles(20000000); offset=used; adapter(0x12,0,' ',0); wait(offset,"(EXPECT 0)");
+        CHECK(strstr(serial+offset,"MOUSE TOTAL X=200 Y=200 WHEEL=0"));
+        CHECK(strstr(serial+offset,"INPUT LOSS SAMPLES=0"));
+        CHECK(strstr(serial+offset,"POLLS="));
+        polls=strtoul(strstr(serial+offset,"POLLS=")+6,0,10);
+        offset=used;
+        for(unsigned int sample=0;sample<200;++sample) { adapter(0x30,5,255,255); cycles(125000); }
+        adapter(0x32,5,255,0); adapter(0x31,5,2,0);
+        cycles(20000000); adapter(0x12,0,' ',0); wait(offset,"(EXPECT 0)");
+        CHECK(strstr(serial+offset,"MOUSE TOTAL X=0 Y=0 WHEEL=-1"));
+        CHECK(strstr(serial+offset,"LAST MOUSE BUTTONS=2"));
+        CHECK(strstr(serial+offset,"INPUT LOSS SAMPLES=0"));
+        CHECK(!strstr(serial+offset,"MOVEMENT SAMPLES=0 "));
+        CHECK(strstr(serial+offset,"POLLS="));
+        CHECK(strtoul(strstr(serial+offset,"POLLS=")+6,0,10)>polls);
+        polls=strtoul(strstr(serial+offset,"POLLS=")+6,0,10);
+        offset=used; adapter(0x12,0,' ',0); wait(offset,"(EXPECT 0)");
+        CHECK(strstr(serial+offset,"MOUSE TOTAL X=0 Y=0 WHEEL=-1"));
+        CHECK(strstr(serial+offset,"POLLS="));
+        CHECK(strtoul(strstr(serial+offset,"POLLS=")+6,0,10)>polls);
+        puts("PASS: CONTROLS cold-start, signed movement, wheel/buttons: 600 reports at 80 Hz without loss");
+        adapter(0x12,0,'q',0); wait(offset,"Ready");
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"print-speed")) {
+        uint64_t started,reads;
+        command("PRINT 0\r","Ready");
+        started=runner.cycles; reads=machine->vera.card.reads;
+        offset=command("PRINT 1:PRINT 2:PRINT 3\r","Ready");
+        CHECK(strstr(serial+offset,"1\r\n2\r\n3\r\n"));
+        printf("PRINT warm: cycles=%llu sd_reads=%llu\n",
+            (unsigned long long)(runner.cycles-started),(unsigned long long)(machine->vera.card.reads-reads));
+        if(!getenv("JRE8BOS_BASIC_BASELINE")) CHECK(machine->vera.card.reads==reads);
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"services")) {
+        uint64_t started; unsigned int i; char frame_path[128];
+        command("NEW\r","Ready");
+        command("10 PRINT \"INPUT ACTIVE\"\r","Ready");
+        command("20 POLL:IF STICK(1)=8 THEN 40\r","Ready");
+        command("30 GOTO 20\r","Ready");
+        command("40 PRINT STICK(1);\",\";STRIG(1);\",\";MOUSE(0);\",\";MOUSE(1)\r","Ready");
+        command("45 PRINT MOUSE(2);\",\";MOUSE(3)\r","Ready");
+        command("50 A$=INKEY$:IF A$=\"\" THEN 50\r","Ready");
+        command("60 PRINT A$:END\r","Ready");
+        offset=command("RUN\r","INPUT ACTIVE");
+        adapter(0x20,1,0x81,1); adapter(0x30,5,20,246); adapter(0x32,5,255,0); adapter(0x31,5,5,0);
+        wait(offset,"8,257,20,-10"); wait(offset,"-1,5"); adapter(0x12,0,'k',0);
+        wait(offset,"Ready"); CHECK(strstr(serial+offset,"k\r\n"));
+        puts("PASS: BASIC adapter SNES/mouse/wheel and INKEY$ input"); fflush(stdout);
+        command("NEW\r","Ready");
+        command("10 POLL:IF MOUSE(4)=0 THEN 10\r","Ready");
+        command("20 PRINT STICK(1);MOUSE(3);MOUSE(4):END\r","Ready");
+        offset=used; send_byte('R'); send_byte('U'); send_byte('N'); send_byte('\r');
+        adapter(0x7f,0,1,0); wait(offset,"Ready"); CHECK(strstr(serial+offset,"001\r\n"));
+        puts("PASS: BASIC input loss clears held state"); fflush(stdout);
+        offset=command("LOAD \"BASIC\\MEDIA.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        puts("PASS: loaded BASIC media example"); fflush(stdout);
+        offset=command("RUN\r","MEDIA: PRESS A KEY TO RETURN"); started=runner.cycles;
+        while((machine->vera.regs[13]!=6 || machine->vera.vram[0x195ff]!=0x1c || (machine->vera.vram[0x13250]&0xf0)!=0xe0) &&
+              runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
+        CHECK(machine->vera.regs[13]==6 && machine->vera.vram[0x10000]==0xf1 &&
+              machine->vera.vram[0x195ff]==0x1c && (machine->vera.vram[0x13250]&0xf0)==0xe0);
+        cycles(500000); snprintf(frame_path,sizeof frame_path,"output/tests/basic/media-%s.bmp",argv[1]);
+        frame(frame_path);
+        puts("PASS: BASIC bitmap pixels, lines, circle and frame capture"); fflush(stdout);
+        adapter(0x12,0,'x',0); wait(offset,"MEDIA COMPLETE"); wait(offset,"Ready");
+        CHECK(machine->vera.regs[13]==0x60);
+        for(i=0;i<64;++i) CHECK(machine->vera.vram[0x1f9c0+i]==0);
+        offset=command("RUN\r","MEDIA: PRESS A KEY TO RETURN"); started=runner.cycles;
+        while(machine->vera.regs[13]!=6 && runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
+        CHECK(machine->vera.regs[13]==6); send_byte(3); wait(offset,"Ready");
+        CHECK(strstr(serial+offset,"Break") && machine->vera.regs[13]==0x60);
+        for(i=0;i<64;++i) CHECK(machine->vera.vram[0x1f9c0+i]==0);
+        command("NEW\r","Ready"); command("10 SCREEN 1:INPUT A\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Unsupported") && machine->vera.regs[13]==0x60);
+        command("NEW\r","Ready"); command("10 PRINT 7\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"7\r\n"));
+        offset=command("A=MOUSE(0)+STICK(1):PRINT A\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("A=MOUSE(5)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("FRAME MOUSE(0)+1\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"performance")) {
         puts("WORKLOAD scalar");
         command("10 S=0:FOR I=1 TO 20:S=S+I:NEXT I:PRINT S\r","Ready");
@@ -150,6 +319,23 @@ int main(int argc,char **argv)
         offset=command("SAVE \"EXTCOPY.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         command("NEW\r","Ready"); command("LOAD \"EXTCOPY.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"STRINGS COMPLETE"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"devices")) {
+        offset=command("PRINT DEVICE(0);DEVICE(1);DEVICE(2);DEVICE(3)\r","Ready");
+        CHECK(strstr(serial+offset,"-1-1-1-1\r\n") && !strstr(serial+offset,"? "));
+        offset=command("PRINT DEVICE(4);DEVICE(5);DEVICE(6)\r","Ready");
+        CHECK(strstr(serial+offset,"-1-1-1\r\n") && !strstr(serial+offset,"? "));
+        offset=command("A=3*device(0)+2:PRINT A\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        offset=command("PRINT STR$(DEVICE(0));LEN(STR$(DEVICE(6)))\r","Ready"); CHECK(strstr(serial+offset,"-12\r\n"));
+        offset=command("A=DEVICE(-1)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT A\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        offset=command("PRINT DEVICE(7)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        command("LOAD \"BASIC\\CAPS.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"VERA -1") && strstr(serial+offset,"FRAME -1") && !strstr(serial+offset,"? "));
+        command("SAVE \"CAPSCOPY.BAS\"\r","Ready"); command("NEW\r","Ready");
+        command("LOAD \"CAPSCOPY.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"VERA -1") && strstr(serial+offset,"FRAME -1"));
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"conversions")) {

@@ -5,13 +5,18 @@ unsigned char basic_string_start(const char*);
 void basic_string_print(basic*);
 void basic_string_assign(basic*);
 void basic_string_execute(basic*);
+void basic_input_cache_reset(const char*);
 int basic_string_number(basic*,unsigned char);
 int basic_string_compare(basic*);
 unsigned char basic_string_value(basic*);
 unsigned char basic_needs_prepare(basic*);
 void basic_prepare(basic*);
 /* Shared transient editor/evaluation buffer; never part of fixed context. */
+#if !defined(JRE8BOS_APP) || defined(BASIC_MEMORY_MODULE)
 extern char basic_string_buffer[256];
+#else
+#define basic_string_buffer (basic_string_message.value)
+#endif
 typedef struct { unsigned int selector,records; } basic_string_target;
 typedef struct {
     basic_string_target target;

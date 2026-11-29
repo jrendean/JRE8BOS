@@ -14,6 +14,8 @@ unsigned char app_graphics_capture(app_graphics_session_t* session, unsigned cha
 /* Idempotent cleanup; restore palette/viewport, shell text and clear its map.
  * Console map/font/cursor bytes must be protected by the range check below. */
 void app_graphics_restore(app_graphics_session_t* session);
+/* Canonical shell recovery when a caller's saved session cannot be read. */
+void app_graphics_recover_console(void);
 unsigned char app_graphics_asset_range(unsigned long address, unsigned int length);
 
 #endif

@@ -211,3 +211,67 @@ See:
 - `docs/AVR_TOOLCHAIN_WINDOWS.md`
 - `docs/completed/ATTINY_INPUT_ADAPTER_PLAN.md`
 - `docs/completed/KEYBOARD_INTERFACE_PLAN.md`
+
+### Host-edge interrupt follow-up (hardware acceptance pending)
+
+The current main HEX handles host LATCH/CLOCK (PB0/PB1, PCINT8/9) in the existing
+pin-change ISR, before PS/2 sampling. Host data no longer waits for foreground
+PS/2 decoding or SNES polling. Host state is volatile; queue publication and
+READY updates preserve interrupt state and are atomic against the host ISR.
+The main loop retains an atomic idle-timeout check. Transactions remain active
+through the final bit until LATCH falls, as in the preceding lifetime fix.
+
+A regression drives two complete packets through the enabled interrupt masks
+without calling foreground host servicing. It fails on the previous polled
+firmware and passes now, including all payload bits, interrupt-state handling,
+transaction completion and recovery after timeout. Standard/wheel, keyboard,
+mouse and PS/2 transmit fixtures pass; the 8 KiB flash gate passes. These logic
+tests do not establish electrical timing acceptance on physical boards.
+
+Flash output/attiny/input_adapter_attiny861a.hex, then power-cycle the adapter,
+mouse and computer. Install the matching updated OS/BASICDEV.OVL from the
+Z80 SD tree; retain the current diagnostic BASIC.COM and SYSTEM.BIN. Test short movement
+bursts and Space reports first: movement samples should advance, loss should
+stay zero, and no BASIC input: invalid frame messages should appear. Test wheel
+and buttons separately afterward. No fuse changes are required.
+
+### Relative-motion retention while the host is busy
+
+Mouse X/Y/wheel reports accumulate in three protected signed 16-bit totals,
+then emit existing signed-byte packets when the host reads. They no longer
+consume the 15-entry event FIFO. Keyboard/button/status messages retain FIFO
+order and priority; motion/wheel service alternates when both are pending.
+READY covers both queued messages and pending motion. F11 recovery waits for
+pending motion too. Genuine FIFO/RX loss or accumulator saturation still emits
+INPUT_LOST; errors are not hidden. Seven SRAM bytes were added, not banks.
+
+The production test first reproduces FIFO overflow from 300 reports with no
+host reads, then verifies exact delayed totals (900,-600,-300 in wheel mode),
+key priority, IRQ serialization, READY transitions, signed limits and real
+saturation reporting. Both standard/wheel and PS/2 transmit fixtures pass.
+Main image: 4480 flash bytes (4478 text + 2 data), BSS 142. Physical acceptance
+remains pending. No clock-delay or fuse changes accompany this revision.
+
+### PS/2 receive integrity follow-up (hardware accepted)
+
+Movement-only testing now produces false wheel events in raw INPUT as well as
+BASIC. Held mouse buttons do register. The current revision prepares host
+packets in the foreground; the host ISR only serializes a prepared packet.
+FIFO/motion processing no longer extends host interrupt latency. PS/2 reception
+uses constant-time shifts and validates odd parity and stop bits. Damaged mouse
+streams discard partial packets and retry initialization before decoding resumes.
+
+Receive errors emit STATUS E1 with flags 01=parity, 02=stop, 04=timeout,
+08=receive FIFO full, followed by the existing INPUT_LOST marker. The diagnostic
+BASIC frontend prints mouse/keyboard RX error labels and the flags. Standard
+consumers retain loss reporting without needing an OS update.
+
+Both firmware profiles pass interleaved host/PS2 receive tests, rejection and
+recovery tests, real-wheel preservation and the existing motion-retention tests.
+Current image uses 4770 flash bytes and 153 BSS bytes. For this revision, flash
+the main HEX and replace only OS/BASIC.COM from output/sd/z80 for diagnostic
+labels; retain the already installed SYSTEM.BIN and BASICDEV.OVL. Power-cycle
+the mouse, adapter and computer. Move without scrolling: wheel totals must stay
+zero while movement samples advance. Then test scrolling separately. These tests
+passed physical confirmation on Z80 and 6502, reported by the user 2026-11-29.
+No clock-delay or fuse change is needed.

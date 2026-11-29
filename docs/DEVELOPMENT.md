@@ -235,10 +235,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   shorter timing and cc65 local accumulator produced false zero-byte reads.
 - Setting date or time must stop the oscillator when required, write BCD fields,
   write and verify `ST`, wait for `OSCRUN`, and preserve the other calendar half.
-- The resident ATtiny host reader currently uses portable C to clock four
-  8-bit message fields. Retain that C API and measured baseline; consider a
-  private Z80/6502 assembly backend only when reclaiming resident space or
-  improving transfer speed justifies the per-platform maintenance cost.
+- The ATtiny host reader retains its C message API. The 6502 byte reader uses
+  C; Z80 uses `common/input_adapter_z80.asm` for predictable clock phases above
+  120 us at 10 MHz. Link it into both the resident system and INPUT.COM.
+  Cycle/model acceptance does not establish physical ATtiny timing acceptance.
 - Write-capable apps should use app-local block/FAT initialization and should not
   require new resident OS vectors by default. A small exception is shared path
   resolution: ABI `0x0016` exposes the resident resolver because read and write

@@ -809,3 +809,9 @@ directory to `A:\`. Use it after swapping SD cards without rebooting.
   VERA text, or both by the resident shell. Input is UART-backed on both current
   platforms with the ATtiny input adapter as an additional keyboard-event
   source.
+
+Host input diagnostics retain the existing event/table layout: STATUS/device 0,
+value_lo E0, value_hi rejected message type identifies a malformed adapter read.
+The next adapter event is the existing INPUT_LOST status (01/00). Clients may
+ignore the diagnostic status and retain their normal loss handling. This host
+status does not change the ATtiny wire protocol.

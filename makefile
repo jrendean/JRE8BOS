@@ -152,9 +152,10 @@ APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_status.c $(APP_FAT_ATTR_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_bench.c \
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
+APP_Z80_SRCS_INPUT += src/platform/z80/common/input_adapter_z80.asm
 APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
 APP_SRCS_GAME = src/apps/game.c src/apps/app_input.c \
-	src/apps/app_input_state.c src/apps/app_capabilities.c \
+	src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_capabilities.c \
 	src/apps/app_frame.c \
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
 	src/apps/app_vera_gfx.c src/apps/app_platform_vera.c
@@ -403,7 +404,7 @@ stage0_6502: directories
 
 apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
-	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/FWRITE.OVL' -Destination '$(SD6502)/OS'"
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/FWRITE.OVL' -Destination '$(SD6502)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SD6502)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS' -Destination '$(SD6502)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine 6502 -OutputRoot $(OUTDIR)
@@ -450,7 +451,7 @@ rom_z80: directories
 		src/platform/z80/rom/boot_services_vectors.asm \
 		src/platform/z80/common/platform_z80.c \
 		src/platform/z80/rom/system_z80.asm \
-		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) \
+		src/platform/z80/common/io_z80.asm src/platform/z80/common/input_adapter_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) \
 		-bn $(ROMZ80)/rom.bin \
 		-create-app -m -Cz--romsize=32768 
 	$(PS) -Command "$$rom=[IO.File]::ReadAllBytes('$(ROMZ80)/rom.rom'); $$vec=[IO.File]::ReadAllBytes('$(ROMZ80)/rom_code_bootsvcvec.bin'); [Array]::Copy($$vec,0,$$rom,$(BOOT_SERVICES_ADDR_Z80),$$vec.Length); [IO.File]::WriteAllBytes('$(ROMZ80)/rom_burn.bin',$$rom)"
@@ -472,7 +473,7 @@ system_z80: directories
 		src/drivers/block_device.c \
 		src/drivers/fat_read.c \
 		src/platform/z80/common/platform_z80.c \
-		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) \
+		src/platform/z80/common/io_z80.asm src/platform/z80/common/input_adapter_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) \
 		-bn $(OUTZ80)/system.bin \
 		-m -zorg=$(SYS_LOAD_ORG_Z80)
 	$(PS) -Command "$$max=0xF800-$(RESIDENT_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/system.bin').Length; $$rounded=((($$len + 511) -band (-bnot 511))); if ($$rounded -gt $$max) { Write-Error ('Z80 SYSTEM.BIN too large before high state: {0} bytes rounded to {1}, max {2}' -f $$len,$$rounded,$$max); exit 1 }"
@@ -493,14 +494,14 @@ stage0_z80: directories
 		src/drivers/driver_16550.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c \
 		src/platform/z80/common/platform_z80.c \
-		src/platform/z80/common/io_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) \
+		src/platform/z80/common/io_z80.asm src/platform/z80/common/input_adapter_z80.asm $(Z80_VERA_SD_FAST_READ_SRC) \
 		-bn $(OUTZ80)/stage0.bin \
 		-m -zorg=$(SYS_LOAD_ADDR_Z80)
 	$(PS) -Command "$$max=0xFC00-$(SYS_LOAD_ADDR_Z80); $$len=(Get-Item '$(OUTZ80)/stage0.bin').Length; if ($$len -gt $$max) { Write-Error ('Z80 STAGE0.BIN too large before stage0 BSS: {0} bytes, max {1}' -f $$len,$$max); exit 1 }"
 
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
-	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/FWRITE.OVL' -Destination '$(SDZ80)/OS'"
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/FWRITE.OVL' -Destination '$(SDZ80)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SDZ80)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS' -Destination '$(SDZ80)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine z80 -OutputRoot $(OUTDIR)

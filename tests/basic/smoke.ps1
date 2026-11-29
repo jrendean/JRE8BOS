@@ -16,6 +16,7 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/tests/basic/$board-bank.COM") -Destination (Join-Path $staged 'OS/BNKTEST.COM')
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.OVL"),(Join-Path $BasicRoot "$board/BASICIO.OVL"),(Join-Path $BasicRoot "$board/BASICSTR.OVL"),(Join-Path $BasicRoot "$board/BASICMEM.OVL"),(Join-Path $BasicRoot "$board/BASICCTL.OVL"),(Join-Path $BasicRoot "$board/BASICDEV.OVL"),(Join-Path $BasicRoot "$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
+    if($case -eq 'c-text') { Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/TEXTDEMO.COM") -Destination (Join-Path $staged 'GAMES') }
     if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-')) {
         $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}elseif($case.StartsWith('dev-')){'BASICDEV.OVL'}elseif($case.StartsWith('ctl-')){'BASICCTL.OVL'}else{'BASIC.OVL'}
         $modulePath=Join-Path $staged "OS/$module"

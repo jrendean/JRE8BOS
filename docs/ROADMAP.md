@@ -117,11 +117,11 @@ accepted milestones and evidence boundaries are in [WORK_STATUS.md](WORK_STATUS.
   distinct optional/future work. See [VI.md](VI.md).
 - BASIC's integer/string/array and shared input/frame/bitmap/PSG bindings are
   delivered in the matching eight-file format-12 package. The broader BASIC
-  language profile is incomplete; richer IF/THEN/ELSE is the next bounded feature.
+  language profile is incomplete; inline/nested IF and bounded graphics TEXT are implemented, and the user accepts the supplied hardware smoke steps (2026-11-29).
 - Performance, memory reduction and code-sprawl review are standing work alongside
   feature delivery. BASIC remains slow. Publish bounded before/after results;
   hardware measurements can also expose emulator timing/model gaps.
-- The highest shared-feature opportunities are graphics text, BASIC sprite/asset
+- The highest shared-feature opportunities are further graphics layout, BASIC sprite/asset
   bindings over existing C helpers, and timed PSG effects. The complete game is
   still a separate large deliverable; GAME.COM remains a diagnostic demo.
 - Audio hardware is open: the user still needs to build the alternate amplifier

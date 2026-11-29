@@ -141,7 +141,7 @@ Emulator feature development remains paused; existing builds may test guests.
   FRAME, SCREEN/CLS/COLOR/PSET/LINE/CIRCLE/PALETTE and SOUND/MUTE consume the
   shared C services. CAPS.BAS, CONTROLS.BAS and MEDIA.BAS demonstrate them.
   BASIC input recovery is hardware-accepted on both CPUs. Full physical media/
-  audio and worst-case timing/stack coverage are separate checks. Graphical text,
+  audio and worst-case timing/stack coverage are separate checks. Graphical PRINT/LOCATE,
   sprite/assets, PCM/music, standalone EDIT and the complete game remain
   separate feature slices.
 
@@ -249,7 +249,7 @@ Both-CPU input acceptance closes the current BASIC input investigation. The
 release Z80 frontend is rebuilt without InputDiagnostics and staged: payload
 3658 bytes, BSS 686, end $3DF8. Optional diagnostic source remains available for
 future troubleshooting but adds no logging to normal builds. Firmware receive
-validation/recovery remains production behavior. Graphical text, sprites/assets,
+validation/recovery remains production behavior. Graphical PRINT/LOCATE, sprites/assets,
 extended audio and broader BASIC language work remain separate future slices.
 The subsequent VI.COM deliverable below now supplies the reusable bounded ASCII
 buffer, normal/insert modes, movement/deletion, save/quit and dirty protection.
@@ -309,8 +309,11 @@ Both-CPU guest, rendering/performance and memory results above remain valid.
 
 BASIC's current shared input/frame/bitmap/PSG bindings and the standalone
 VI/save/shell/BASIC workflow are delivered. The larger general-purpose BASIC
-plan is not complete: richer IF/THEN/ELSE, real arithmetic/math, further array
-and file-language features, graphical text/sprites and higher-level audio remain
-separate slices. Recommended next bounded task: richer IF/THEN/ELSE, with
-documented nesting/colon behavior and identical fixtures on both CPUs, followed
-by defining the initial language profile and prioritizing its remaining gaps.
+plan is not complete: real arithmetic/math, further array/file-language features,
+graphical PRINT/LOCATE, sprites and higher-level audio remain separate slices.
+Inline/nested IF/THEN/ELSE and bounded graphics TEXT are implemented with examples
+and both-compiler/both-CPU guest checks. TEXT uses the same renderer as C TEXTDEMO.
+The user reports all supplied BRANCH.BAS, TEXT.BAS and TEXTDEMO hardware smoke
+steps worked (2026-11-29). See BASIC_REFERENCE.md for syntax and limits and
+BASIC_PLAN.md for the performance measurements. Loading/copying and memory
+reduction remain ongoing work.

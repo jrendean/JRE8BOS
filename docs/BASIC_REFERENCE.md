@@ -440,14 +440,14 @@ without LET and numbered-line editing are also supported syntax.
 | DATA | `DATA integer-literal {, integer-literal}...` | Stored declarations scanned by READ; direct use is a no-op |
 | READ | `READ reference {, reference}...` | Direct execution or stored program |
 | RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
-| IF, THEN | `IF expression THEN line-number` | Stored program; a taken direct jump reports Unsupported |
+| IF, THEN, ELSE | `IF expression THEN arm [ELSE arm]` | Direct/stored inline statements; jumps require stored source |
 | END | `END` | Direct execution or stored program; stops statement execution |
 | STOP | `STOP` | Same current behavior as END |
 | LED | `LED index-expression,state-expression` | Direct execution or stored program |
 | DEVICE, STICK, STRIG, MOUSE | Numeric capability/input queries | See board and media binding contracts below |
 | INKEY$ | `INKEY$` or `INKEY$()` | Nonblocking character read |
 | POLL, FRAME | `POLL`, `FRAME [count]` | Sample input or wait bounded frame flags |
-| SCREEN, CLS, COLOR, PSET, LINE, CIRCLE, PALETTE | Bitmap statements | See drawing contracts below |
+| SCREEN, CLS, COLOR, PSET, LINE, CIRCLE, PALETTE, TEXT | Bitmap statements | See drawing/text contracts below |
 | SOUND, MUTE | PSG statements | See sound contracts below |
 
 NEW, LIST, RUN, LOAD and SAVE are not executable program statements and cannot
@@ -688,31 +688,36 @@ unwinds loops local to its call. Reaching the source end also ends the run,
 rather than diagnosing every missing NEXT. Statement errors and Ctrl-C clear
 both stacks and return to Ready; variables and completed output remain.
 
-### IF ... THEN
+### IF ... THEN ... ELSE
 
 ```basic
-IF A<5 THEN 20
+IF A<5 THEN PRINT "SMALL":A=A+1 ELSE PRINT "LARGE"
+IF A=0 THEN 100 ELSE 200
+IF A THEN IF B THEN PRINT "BOTH" ELSE PRINT "ONLY A" ELSE PRINT "NO A"
 ```
 
-Evaluates the expression. If nonzero, jumps to the literal numbered line;
-if zero, continues normally. THEN accepts only a line number, not a statement.
-ELSE, multiline IF and Boolean keyword operators are unavailable. The target
-must be syntactically valid even when the condition is false. Existence of
-the target is checked only when a jump is taken.
+A nonzero condition selects THEN; zero selects ELSE, or skips the rest of the
+physical line when ELSE is absent. Each arm contains a line-number jump or
+colon-separated statements. ELSE binds to the nearest unmatched IF. Empty
+selected arms and standalone ELSE report Syntax error.
 
-**Colon behavior:** with a false condition, subsequent statements on the same
-line still execute. With a true condition, the jump skips those statements.
-This matters when bringing programs from another BASIC dialect.
+**Changed colon behavior:** `IF 0 THEN 90:PRINT "SKIPPED"` skips PRINT too.
+Colons stay inside an arm through the physical line. Put unconditional work on
+the next numbered line. A reached ELSE skips the rest of the line. REM consumes
+the rest of its physical line, including ELSE. Quoted keywords are data.
+Skipped arms are scanned for nesting without evaluating expressions, assigning
+values, probing devices or checking target existence; unreached malformed
+statements need not report errors.
 
-```basic
-10 IF 0 THEN 90:PRINT "STILL EXECUTED"
-20 END
-90 PRINT "JUMP TARGET"
-```
+Inline statements work in direct and stored mode. Taken line-number jumps
+require stored source and a target in 1..32767; direct jumps report Unsupported.
+GOSUB returns to the next selected statement, or the next physical line at an
+ELSE boundary. FOR/NEXT can appear in arms; DATA declarations are scanned in
+both arms regardless of condition. Multiline IF, END IF and Boolean keyword
+operators remain future work.
 
-This prints only `STILL EXECUTED`. A direct IF with a taken jump reports
-Unsupported. A false direct IF can execute without a jump, but using IF for
-program control belongs in numbered source.
+Run `BASIC BASIC\BRANCH.BAS`. It prints RETURN OK, SKIP OK, NEST OK, STRING OK,
+FIRST, SECOND and BRANCH COMPLETE. No interaction is required.
 
 ### END and STOP
 
@@ -1210,6 +1215,7 @@ enable CPU interrupts or alter VERA's interrupt-enable register.
 | `PSET x,y[,color]` | Draw one pixel |
 | `LINE x1,y1,x2,y2[,color]` | Draw an inclusive integer line |
 | `CIRCLE x,y,radius[,color]` | Draw an integer circle, clipped at bitmap edges |
+| `TEXT x,y,text[,foreground[,background]]` | Opaque 8x8 glyphs in 40x30 character cells; see below |
 | `PALETTE index,rgb` | Set palette entry 0..15; rgb is 0..4095, packed R*256+G*16+B |
 
 Coordinates and line endpoints must lie within x=0..319, y=0..239. Radius is
@@ -1224,6 +1230,31 @@ end on program completion, error, Ctrl-C or return to Ready. Normal cleanup
 restores the saved palette/viewport. If saved state cannot be read, recovery
 returns to the canonical text console and mutes PSG.
 
+### Bitmap text
+
+`TEXT x,y,text[,foreground[,background]]` requires SCREEN 1 in the same direct
+submission or running program. x=0..39 and y=0..29 are character-cell coordinates.
+Colors are palette indices 0..15, default foreground 15 and background 0,
+independent of COLOR. Each glyph paints both colors using the existing 8x8
+font. TEXT leaves the font, palette and console cursor intact.
+
+Text accepts a quoted literal, scalar A$..Z$, or string-array element A$(I).
+Assign functions/concatenations first: `A$="SCORE "+STR$(N):TEXT 2,3,A$`.
+Inline string expressions are outside this bounded slice. Numeric arguments
+accept integer expressions and numeric arrays; inline string-dependent numeric
+functions (LEN/ASC/VAL/string comparisons) are not prepared here. Assign their
+results to numeric variables first. Syntax/range errors occur before drawing;
+text mode reports Unsupported. Errors restore the console as usual.
+
+Values are length counted, including NUL/high bytes, which select font glyphs.
+CR returns to column zero; LF starts the next row. Text wraps at column 40,
+clips after row 29 and never scrolls. Rendering checks Ctrl-C per character.
+Normal console PRINT/INPUT and graphical LOCATE remain separate.
+
+Run `BASIC BASIC\TEXT.BAS`: wait for white/yellow labels on blue, then press Q
+to return to the console. Ctrl-C also exits. `GAMES\TEXTDEMO` shows the shared
+C renderer; Q, Esc or Ctrl-C returns to the shell. The user reports all supplied hardware smoke steps worked (2026-11-29).
+
 ### Sound
 
 `SOUND channel,frequency,volume[,waveform[,route]]` sets raw VERA PSG values.
@@ -1235,7 +1266,7 @@ waveform is 0..255 (default 63). Route is 0=mute, 1=left, 2=right, 3=both
 Run `BASIC BASIC\MEDIA.BAS` to draw lines and a circle, play a short tone,
 wait for a key and restore text. Ctrl-C also exits. Audible output still
 depends on the physical audio path; register checks do not prove it.
-PCM, PLAY, graphical text, sprite/asset bindings and other VERA modes remain
+PCM, PLAY, graphical PRINT/LOCATE, sprite/asset bindings and other VERA modes remain
 future extensions.
 
 ## Planned features
@@ -1245,10 +1276,10 @@ These spellings are targets/proposals, not currently accepted syntax:
 | Area | Planned or proposed surface |
 | --- | --- |
 | Further storage work | Larger/dynamic string storage, file channels and broader recovery behavior |
-| Further control flow | Richer IF/ELSE, structured loops/procedures, continuation semantics |
+| Further control flow | Multiline IF, structured loops/procedures, continuation semantics |
 | Further input | INPUT lists/channels, LINE INPUT and additional raw-key bindings |
 | Values | Real numbers, multidimensional arrays, OPTION BASE, math functions |
-| Console/graphics | Graphical text/LOCATE and further modes |
+| Console/graphics | Graphical PRINT/LOCATE and further modes; bounded TEXT is implemented |
 | VERA resources and access | BLOAD, SPRITE, TILE, VPEEK/VPOKE |
 | Sound | PCM, sequencing and PLAY |
 | Board devices | LCD CLEAR/LOCATE/PRINT and additional device queries |

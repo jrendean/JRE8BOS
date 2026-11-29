@@ -16,12 +16,12 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 | File | Responsibility |
 | --- | --- |
 | BASIC.COM | Fixed context, character/event queues, cancellation, module loading/restoration and final object release |
-| BASIC.OVL | Editing, RUN, NEXT, numeric execution, LIST and source LOAD |
+| BASIC.OVL | Editing, RUN, NEXT, numeric execution, IF dispatch and source LOAD |
 | BASICCTL.OVL | Launch/prompt lifecycle, request scheduling, reporting and deferred SAVE decisions |
 | BASICDEV.OVL | Shared retained input, frames, bitmap drawing, PSG and graphics/audio cleanup |
-| BASICIO.OVL | FOR setup, GOSUB/RETURN, INPUT, DATA/READ/RESTORE and LED |
+| BASICIO.OVL | FOR setup/zero-trip scanning, GOSUB/RETURN, INPUT, DATA/READ/RESTORE, LIST and LED |
 | BASICSTR.OVL | String evaluation, INKEY$, numeric device queries, PRINT and numeric preparation |
-| BASICMEM.OVL | DIM, numeric array writes, string commits/MID$ and file-command parsing/protection |
+| BASICMEM.OVL | DIM, numeric array writes, string commits/MID$, IF branch scanning, graphics TEXT and file-command parsing/protection |
 | FWRITE.OVL | FAT replacement from a callback or bank object through fixed workspace |
 
 ## Memory and ownership
@@ -187,20 +187,20 @@ uses its own test-only stack location; production limits are unchanged.
 Guest cases cover flow/storage, input injection/loss, graphics pixels, PSG
 cleanup, Ctrl-C and missing/corrupt modules. Emulator devices/features are
 unchanged. Physical acceptance and worst-case stack high-water remain separate.
-Further code-load optimization, graphical text, sprites/assets, PCM/music and
+Further code-load optimization, graphical PRINT/LOCATE, sprites/assets, PCM/music and
 the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 
-## Current measured regions (2026-11-28)
+## Current measured regions (2026-11-29)
 
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
 | stub | 4181/680; $3FFD | 3658/686; $3DF8 |
-| BASIC | 15061/0; $7CD5 | 13638/2; $7748 |
+| BASIC | 14384/0; $7A30 | 12567/2; $7319 |
 | BASICCTL | 2843/0; $4D1B | 1929/2; $498B |
-| BASICDEV | 14122/634; $7BA4 | 12287/636; $747B |
-| BASICIO | 12576/208; $73F0 | 10952/210; $6D9A |
-| BASICSTR | 15087/0; $7CEF | 13163/2; $756D |
-| BASICMEM | 11851/256; $714B | 9581/258; $686F |
+| BASICDEV | 14274/634; $7C3C | 12319/636; $749B |
+| BASICIO | 13983/208; $796F | 12843/210; $74FD |
+| BASICSTR | 15089/0; $7CF1 | 13360/2; $7632 |
+| BASICMEM | 14699/258; $7C6D | 12106/260; $724E |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
 The fixed 6502 frontend is close to its limit; further growth requires space

@@ -26,7 +26,7 @@ static void stop(basic_runtime* r) {
 }
 static unsigned char arguments(basic* b,int* values,unsigned char maximum) {
     unsigned char count=0; basic_spaces(b);
-    if(!*b->cursor || *b->cursor==':') return 0;
+    if(basic_boundary(b->cursor)) return 0;
     for(;;) {
         if(count==maximum) { b->error=BASIC_SYNTAX; return count; }
         values[count++]=basic_expression(b); basic_spaces(b);
@@ -81,7 +81,7 @@ static void execute(basic_runtime* r) {
         else if(basic_word(b,"SOUND")) command=10;
         else if(basic_word(b,"MUTE")) command=11;
         n=arguments(b,v,5);
-        if(!b->error && *b->cursor && *b->cursor!=':') b->error=BASIC_SYNTAX;
+        if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
         if(!b->error) {
             if(command==1 || command==11) valid=n==0;
             else if(command==2 || command==4) valid=n<=1;

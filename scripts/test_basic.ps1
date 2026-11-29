@@ -12,13 +12,15 @@ foreach($source in @('src/apps/app_capabilities.c','src/apps/basic/basic.c','src
     if($LASTEXITCODE -ne 0) { throw "BASIC compilation failed: $source" }
     $objects+=$object
 }
-foreach($fixture in @('basic','flow','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
-    $defines=@(if($fixture -eq 'devices'){'-DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'-DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'-DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'-DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'-DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'-DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'-DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('-DBASIC_FUNCTION_TESTS','-DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'-DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'flow'){'-DBASIC_FLOW_TESTS'})
+foreach($fixture in @('basic','if','flow','flow-io','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
+    $defines=@(if($fixture -eq 'devices'){'-DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'-DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'-DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'-DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'-DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'-DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'-DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('-DBASIC_FUNCTION_TESTS','-DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'-DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'if'){'-DBASIC_IF_TESTS'}elseif($fixture -eq 'flow-io'){@('-DBASIC_FLOW_TESTS','-DBASIC_FLOW_IO_TESTS')}elseif($fixture -eq 'flow'){'-DBASIC_FLOW_TESTS'})
     $fixtureObject=Join-Path $testRoot "$fixture-fixture.o"
     & $compiler -t sim65c02 -Os -DBASIC_PROGRAM_BYTES=512 -DBASIC_STRING_BYTES=13981 -Isrc/apps/basic -Isrc/apps @defines -c -o $fixtureObject tests/basic/test_basic.c
     if($LASTEXITCODE -ne 0) { throw "BASIC fixture compilation failed: $fixture" }
     $binary=Join-Path $testRoot "$fixture-tests"
-    & $compiler -t sim65c02 @objects $fixtureObject -o $binary
+    # The monolithic simulator fixture has no guest overlays. Reserve 1 KiB
+    # for its software stack; production retains the independent 512-byte gate.
+    & $compiler -t sim65c02 -Wl '-D,__STACKSIZE__=1024' @objects $fixtureObject -o $binary
     if($LASTEXITCODE -ne 0) { throw "BASIC test link failed: $fixture" }
     & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) $binary
     if($LASTEXITCODE -ne 0) { throw "BASIC tests failed: $fixture" }
@@ -44,8 +46,8 @@ if($Guest) {
     $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
     Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
-    foreach($fixture in @('basic','flow','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
-        $defines=@(if($fixture -eq 'devices'){'/DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'/DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'/DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'/DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'/DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'/DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'/DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('/DBASIC_FUNCTION_TESTS','/DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'/DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'flow'){'/DBASIC_FLOW_TESTS'})
+    foreach($fixture in @('basic','if','flow','flow-io','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
+        $defines=@(if($fixture -eq 'devices'){'/DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'/DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'/DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'/DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'/DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'/DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'/DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('/DBASIC_FUNCTION_TESTS','/DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'/DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'if'){'/DBASIC_IF_TESTS'}elseif($fixture -eq 'flow-io'){@('/DBASIC_FLOW_TESTS','/DBASIC_FLOW_IO_TESTS')}elseif($fixture -eq 'flow'){'/DBASIC_FLOW_TESTS'})
         $native=Join-Path $testRoot "$fixture-native.exe"
         & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/basic /Isrc/apps @defines src/apps/app_capabilities.c src/apps/basic/basic.c src/apps/basic/basic_report.c src/apps/basic/basic_prepare.c src/apps/basic/basic_value.c src/apps/basic/basic_io.c src/apps/basic/basic_string.c src/apps/basic/basic_string_store.c src/apps/basic/basic_string_target.c src/apps/basic/basic_string_mail.c src/apps/basic/basic_memory.c src/apps/basic/basic_string_execute.c tests/basic/test_basic.c "/Fo$testRoot/" "/Fe$native"
         if($LASTEXITCODE -ne 0) { throw "Native BASIC fixture build failed: $fixture" }

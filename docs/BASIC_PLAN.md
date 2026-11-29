@@ -16,7 +16,7 @@ implemented. Bounded scalar strings now support assignment, concatenation,
 PRINT, INPUT and all eight listed scalar string functions. One-dimensional
 string arrays, comparisons and MID$ assignment are implemented too. Real
 arithmetic remains open. Core input, frame, bitmap and raw PSG bindings are
-implemented; graphical text, sprites/assets and higher-level audio are future
+implemented, including bounded graphics TEXT; graphical PRINT/LOCATE, sprites/assets and higher-level audio are future
 slices. VI's initial edit/save/run workflow is accepted. BASIC remains slow;
 performance/memory/code-size work continues alongside language development.
 Preserve the 512-byte app stack gate, resident layout and public C interfaces.
@@ -135,7 +135,7 @@ on 6502 where the bank window overlaps app code and the C stack.
    case, comments, quoted colons, operator precedence, errors, and line numbers.
 2. [x] Implement direct expressions, `PRINT`, optional `LET`, scalar variables,
    `REM`, numbered-line insert/replace/delete, `LIST`, `NEW`, `RUN`, and `END`.
-3. [ ] Complete richer `IF ... THEN ... ELSE`. INKEY$ is implemented. GOTO, GOSUB/RETURN,
+3. [ ] Inline/nested `IF ... THEN ... ELSE` is implemented and tested. INKEY$ is implemented. GOTO, GOSUB/RETURN,
    bounded FOR/NEXT, STOP, integer INPUT and DATA/READ/RESTORE are implemented.
    Define further break and `CONT` semantics;
    invalidate continuation after program edits.
@@ -157,7 +157,8 @@ on 6502 where the bank window overlaps app code and the C stack.
    Core shared bindings are implemented: DEVICE, INKEY$, POLL, STICK/STRIG/
    MOUSE, FRAME, bitmap drawing/palette and raw PSG SOUND/MUTE. CAPS.BAS,
    CONTROLS.BAS and MEDIA.BAS demonstrate them; hardware acceptance and
-   graphical text, sprite/assets and higher-level sound remain separate.
+   graphical PRINT/LOCATE, sprite/assets and higher-level sound remain separate;
+   bounded TEXT and TEXT.BAS share their renderer with the C TEXTDEMO consumer.
 8. [ ] Integrate the `EDIT.COM` workflow: edit ASCII source, save, return to the
    shell, then run `BASIC file.bas`. Defer an integrated IDE until editor and
    interpreter memory/lifecycle contracts are proven. A later Edit/Run shortcut
@@ -272,7 +273,7 @@ Original version-9 packages were snapshotted before editing. The same five
 asserted workloads ran against original and version-10 packages in isolated
 SD images, unthrottled at simulated 10 MHz. This is emulated time, not measured
 hardware wall time. Before optimization, checked SD loading accounted for
-approximately 96–99.8% of each workload's cycles; parsing, value-bank transfers
+approximately 96â€“99.8% of each workload's cycles; parsing, value-bank transfers
 and remaining dispatch/console work were much smaller. The change targets that
 measured cost rather than changing arithmetic semantics or emulator pacing.
 | CPU | Workload | Before (simulated s) | After (simulated s) | Speedup | SD reads before / after |
@@ -309,11 +310,62 @@ fixed space for the transfer buffer. Full matched packages must be deployed.
 - [x] Unsigned byte comparisons in numeric expression contexts.
 - [x] One-dimensional string arrays with checked indexes and INPUT targets.
 - [x] Atomic, overlapping-safe MID$ assignment for scalars and elements.
-- [x] BASICMEM overlay and shared scratch handoff; initially format 9, now deploy the matching format-10 package.
-- [ ] The first execution-speed pass above is complete. Remaining speed work, richer IF and the real arithmetic required by the trajectory example. Multidimensional arrays and string READ/DATA are separate future work.
+- [x] BASICMEM overlay and shared scratch handoff; initially format 9, now deploy the matching format-12 package.
+- [ ] The first execution-speed pass above is complete. Remaining speed work and the real arithmetic required by the trajectory example continue. Inline/nested IF is implemented; Multidimensional arrays and string READ/DATA are separate future work.
 
 The STREXT.BAS guest run measured approximately 994 million 6502 cycles and
 1,080 million Z80 cycles, with 3,628 / 3,236 SD sector reads respectively
 (about 99 / 108 simulated seconds at 10 MHz). This is a baseline for the
 speed work, not a speed improvement. Host wall times vary with contention and
 host suspension; use guest cycles/SD reads for comparisons.
+
+## Inline conditionals, bitmap text and profiling (2026-11-29)
+
+- [x] Inline/nested IF/THEN/ELSE, nearest-ELSE and physical-line branch scope;
+  skipped expressions are not evaluated. BRANCH.BAS documents the behavior.
+- [x] Shared opaque 8x8 bitmap text, consumed by BASIC TEXT and C TEXTDEMO.
+  Literal/scalar/string-array text, checked colors/cell coordinates, wrapping,
+  clipping and cancellation; graphical PRINT/LOCATE remains future work.
+- [x] Thirteen portable language fixtures, both-compiler media/renderer checks,
+  both-CPU guest conditionals/media/text and unchanged production memory gates.
+- [x] User reports all supplied BRANCH.BAS, TEXT.BAS and TEXTDEMO hardware smoke steps worked (2026-11-29).
+- [ ] Continue profiling/loading/copy reduction and actual stack high-water
+  measurements. Compression versus copying remains unmeasured.
+
+The engine was near its 15,104-byte region limit. Moving lexical zero-trip FOR
+scanning and LIST to BASICIO made room for conditional dispatch; branch scanning
+and TEXT use BASICMEM. Numeric formatting is shared and decimal parsing uses
+checked 16-bit arithmetic. No new assembly, resident ABI, bank reservation or
+fixed-context growth. Repeated PRINT still restores the engine between requests;
+reducing those transfers remains open work.
+Source remains 32,767 bytes, strings 255 bytes and the production stack gate 512.
+Current payload/BSS bounds are in APP_OVERLAYS.md.
+
+Reproduction: build both packages, then run
+`scripts/profile_basic.ps1 -BasicRoot <package-root> -Label <label>`.
+The pre-change package is preserved locally under
+output/tests/basic/performance/before-if; CSV/logs are in that performance
+directory as before-if and after-text. These are exclusive simulated cycle
+counts at 10 MHz using unchanged emulator devices, not physical timings.
+Each workload starts a fresh program; cold RUN includes first-use module loads.
+The final adjacent-PRINT workload is warm and performs no SD reads.
+
+| CPU | Workload | Before Mcycles | After Mcycles | Cycle change | SD reads before/after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 6502 | scalar | 46.716 | 47.867 | +2.5% | 114/120 |
+| 6502 | array | 53.417 | 59.216 | +10.9% | 102/118 |
+| 6502 | string | 41.883 | 44.128 | +5.4% | 52/58 |
+| 6502 | functions | 34.693 | 35.992 | +3.7% | 52/58 |
+| 6502 | print | 14.129 | 13.729 | -2.8% | 0/0 |
+| z80 | scalar | 134.644 | 152.944 | +13.6% | 702/837 |
+| z80 | array | 130.146 | 163.845 | +25.9% | 527/753 |
+| z80 | string | 96.172 | 112.172 | +16.6% | 298/404 |
+| z80 | functions | 83.073 | 97.274 | +17.1% | 298/404 |
+| z80 | print | 23.242 | 22.294 | -4.1% | 0/0 |
+
+This is feature delivery with a small warm PRINT improvement, **not an overall
+speedup**. Larger service modules increase cold SD work, especially on Z80.
+Warm PRINT still spends over 90% of its cycles restoring cached code. Loading
+and repeated overlay transfers remain the leading measured targets; avoid
+treating parser micro-optimizations or a passing size gate as a responsiveness
+fix. Hardware measurements with matching binaries/inputs are still required.

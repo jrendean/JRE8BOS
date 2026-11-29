@@ -68,7 +68,7 @@ endif
 
 APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI
 APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH INPUT I2C
-APP_GAME_NAMES = GAME
+APP_GAME_NAMES = GAME TEXTDEMO
 APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_GAME_NAMES)
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 APP_OS_COMS = $(addsuffix .COM,$(APP_OS_NAMES))
@@ -160,7 +160,11 @@ APP_SRCS_GAME = src/apps/game.c src/apps/app_input.c \
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
 	src/apps/app_vera_gfx.c src/apps/app_platform_vera.c
 
-APP_CONTROL_APPS = INPUT GAME BANK VERA BENCH COPY MOVE TYPE HEXDUMP
+APP_SRCS_TEXTDEMO = src/apps/textdemo.c src/apps/app_bitmap_text.c src/apps/app_bitmap.c \
+	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
+	src/apps/app_vera_gfx.c src/apps/app_platform_vera.c
+
+APP_CONTROL_APPS = INPUT GAME TEXTDEMO BANK VERA BENCH COPY MOVE TYPE HEXDUMP
 $(foreach app,$(APP_CONTROL_APPS),$(eval APP_SRCS_$(app) += src/apps/app_control.c))
 
 APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH

@@ -67,6 +67,27 @@ static unsigned int command(const char *text,const char *prompt)
     prof_report(attribution,calls);
     return offset;
 }
+static int glyph_matches(unsigned int x,unsigned int y,unsigned char c,unsigned char fg,unsigned char bg) {
+    unsigned int row,pair; unsigned char bits,value;
+    for(row=0;row<8;++row) {
+        bits=machine->vera.vram[0xf000+c*8+row];
+        for(pair=0;pair<4;++pair) {
+            value=(unsigned char)(((bits&0x80?fg:bg)<<4)|(bits&0x40?fg:bg));
+            if(machine->vera.vram[0x10000+(y*8+row)*160+x*4+pair]!=value) return 0; bits<<=2;
+        }
+    }
+    return 1;
+}
+static void glyph(unsigned int x,unsigned int y,unsigned char c,unsigned char fg,unsigned char bg) {
+    CHECK(glyph_matches(x,y,c,fg,bg));
+}
+static void wait_label(const char* text) {
+    unsigned int last=(unsigned int)strlen(text)-1;
+    uint64_t started=runner.cycles;
+    while((machine->vera.regs[13]!=6 || !glyph_matches(2+last,12,(unsigned char)text[last],15,1)) &&
+          runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
+    glyph(2+last,12,(unsigned char)text[last],15,1); cycles(100000);
+}
 int main(int argc,char **argv)
 {
     unsigned int offset; const char* test=argc==5?argv[4]:"normal";
@@ -80,6 +101,14 @@ int main(int argc,char **argv)
     basic_profile_init(argv[1]);
     wait(0,"A:\\>");
     offset=command("BNKTEST\r","A:\\>"); CHECK(strstr(serial+offset,"PASS BANK WRITE") && !machine->mmu.bank_enabled);
+    if(!strcmp(test,"c-text")) {
+        command("GAMES\\TEXTDEMO\r","TEXTDEMO:"); wait_label("Q / ESC / CTRL-C: RETURN TO SHELL"); cycles(1000000);
+        offset=used; adapter(0x12,0,'q',0); wait(offset,"A:\\>"); CHECK(machine->vera.regs[13]==0x60);
+        command("GAMES\\TEXTDEMO\r","TEXTDEMO:");
+        cycles(200000000); wait_label("Q / ESC / CTRL-C: RETURN TO SHELL");
+        offset=used; send_byte(3); wait(offset,"A:\\>"); CHECK(machine->vera.regs[13]==0x60);
+        goto finished;
+    }
     if(!strncmp(test,"engine-",7)) {
         offset=command("BASIC\r","A:\\>"); CHECK(strstr(serial+offset,"cannot load OS\\BASIC.OVL"));
         goto finished;
@@ -236,6 +265,42 @@ int main(int argc,char **argv)
         offset=command("A=MOUSE(0)+STICK(1):PRINT A\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         offset=command("A=MOUSE(5)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("FRAME MOUSE(0)+1\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"graphics-text")) {
+        unsigned char font[2048],palette[512]; char path[128];
+        memcpy(font,machine->vera.vram+0xf000,sizeof font);
+        memcpy(palette,machine->vera.vram+0x1fa00,sizeof palette);
+        offset=command("TEXT 0,0,\"A\"\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
+        offset=command("SCREEN 1:CLS 1:TEXT 2,3,\"A\",15,1\r","Ready"); CHECK(!strstr(serial+offset,"? ")); glyph(2,3,'A',15,1);
+        command("A$=\"BC\":SCREEN 1:TEXT 4,3,A$,14,1\r","Ready"); glyph(4,3,'B',14,1); glyph(5,3,'C',14,1);
+        command("DIM B$(0):B$(0)=\"D\":SCREEN 1:TEXT 6,3,B$(0)\r","Ready"); glyph(6,3,'D',15,0);
+        command("SCREEN 1:IF 0 THEN TEXT 7,3,\"X\" ELSE TEXT 7,3,\"E\",15,1\r","Ready"); glyph(7,3,'E',15,1);
+        command("SCREEN 1:TEXT 39,29,\"AZ\",14,1\r","Ready"); glyph(39,29,'A',14,1);
+        CHECK(!memcmp(font,machine->vera.vram+0xf000,sizeof font));
+        CHECK(!memcmp(palette,machine->vera.vram+0x1fa00,sizeof palette));
+        snprintf(path,sizeof path,"output/tests/basic/text-%s.bmp",argv[1]); frame(path);
+        offset=command("SCREEN 1:TEXT 40,0,\"A\"\r","Ready");
+        CHECK(strstr(serial+offset,"Range/depth error") && machine->vera.regs[13]==0x60);
+        offset=command("SCREEN 1:TEXT 0,0,\"A\"+\"B\"\r","Ready"); CHECK(strstr(serial+offset,"Syntax error") && machine->vera.regs[13]==0x60);
+        command("LOAD \"BASIC/TEXT.BAS\"\r","Ready"); offset=command("RUN\r","TEXT DEMO:");
+        wait_label("Q: RETURN TO THE CONSOLE"); snprintf(path,sizeof path,"output/tests/basic/text-%s.bmp",argv[1]); frame(path);
+        adapter(0x12,0,'q',0); wait(offset,"TEXT COMPLETE"); wait(offset,"Ready"); CHECK(machine->vera.regs[13]==0x60);
+        offset=command("RUN\r","TEXT DEMO:"); cycles(200000000); send_byte(3); wait(offset,"Ready");
+        CHECK(strstr(serial+offset,"Break") && machine->vera.regs[13]==0x60);
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"conditionals")) {
+        offset=command("IF 0 THEN PRINT 1/0 ELSE PRINT 12\r","Ready");
+        CHECK(strstr(serial+offset,"12\r\n") && !strstr(serial+offset,"? "));
+        offset=command("IF 1 THEN PRINT 10 ELSE PRINT 20\r","Ready"); CHECK(strstr(serial+offset,"10\r\n"));
+        offset=command("IF 1 THEN IF 0 THEN PRINT 1 ELSE PRINT 2 ELSE PRINT 3\r","Ready");
+        CHECK(strstr(serial+offset,"2\r\n") && !strstr(serial+offset,"? "));
+        command("LOAD \"BASIC/BRANCH.BAS\"\r","Ready"); offset=command("RUN\r","Ready");
+        CHECK(strstr(serial+offset,"RETURN OK\r\nSKIP OK\r\nNEST OK\r\nSTRING OK\r\nFIRST\r\nSECOND\r\nBRANCH COMPLETE"));
+        command("SAVE \"BRANCH.BAS\"\r","Ready");
+        command("NEW\r","Ready"); command("LOAD \"BRANCH.BAS\"\r","Ready"); offset=command("RUN\r","Ready");
+        CHECK(strstr(serial+offset,"BRANCH COMPLETE") && !strstr(serial+offset,"? "));
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"performance")) {

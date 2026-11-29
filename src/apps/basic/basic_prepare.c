@@ -1,22 +1,21 @@
 #include "basic_string.h"
 #include "basic_value.h"
 #include <string.h>
+
 /* The engine only detects a possible string-dependent numeric expression.
  * The value overlay owns parsing; READY prevents a false positive from yielding
  * the same unchanged statement indefinitely. Stored source is never modified. */
 #ifndef BASIC_STRING_MODULE
 unsigned char basic_needs_prepare(basic* b) {
-    const char* saved=b->cursor; const char* p; unsigned char skip;
+    const char* saved=b->cursor; const char* p;
 #ifdef BASIC_ENGINE
     const char* start; unsigned char kind;
 #endif
     if(b->pending==BASIC_PENDING_READY) { b->pending=0; return 0; }
-    skip=(unsigned char)(basic_word(b,"REM") || basic_word(b,"DATA") || basic_word(b,"PRINT"));
-    b->cursor=saved;
     p=saved;
     /* These statements already evaluate every operand in BASICSTR. */
-    if((basic_letter(*p) && p[1]=='$') || basic_word(b,"MID$")) skip=1;
-    b->cursor=saved; if(skip) return 0;
+    if(basic_token(p,"REM") || basic_token(p,"DATA") || basic_token(p,"PRINT") || basic_token(p,"TEXT") ||
+       (basic_letter(*p) && p[1]=='$') || basic_token(p,"MID$")) return 0;
     /* INPUT prompts and destination names are not numeric expressions. */
     if(basic_word(b,"INPUT")) {
         basic_spaces(b); p=b->cursor;
@@ -28,6 +27,7 @@ unsigned char basic_needs_prepare(basic* b) {
         if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=3; continue; }
         if(*p=='$' || *p=='"') return 1;
         if(basic_letter(*p) && basic_letter(p[1])) {
+            if(basic_token(p,"THEN") || basic_token(p,"ELSE")) break;
 #ifdef BASIC_ENGINE
             start=p;
 #endif
@@ -54,6 +54,7 @@ static unsigned char next_value(const char** scan,unsigned char dimension) {
         if(*p=='(' && basic_string_start(p)) { *scan=p; return 5; }
         if(*p=='"') { *scan=p; return 4; }
         if(basic_letter(*p)) {
+            if(basic_token(p,"THEN") || basic_token(p,"ELSE")) break;
             start=p;
             do { ++p; } while(basic_letter(*p) || (*p>='0' && *p<='9') || *p=='$');
             kind=0;

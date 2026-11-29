@@ -5,6 +5,8 @@ void basic_spaces(basic*);
 char basic_upper(char);
 unsigned char basic_letter(char);
 unsigned char basic_word(basic*,const char*);
+const char* basic_token(const char*,const char*);
+unsigned char basic_boundary(const char*);
 int basic_checked(basic*,long);
 int basic_expression(basic*);
 unsigned char basic_numeric_function(const char**);

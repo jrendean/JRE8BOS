@@ -6,6 +6,7 @@
 #include "app_input.h"
 #include "app_frame.h"
 #include "app_graphics_session.h"
+#include "app_bitmap_text.h"
 #include "app_vera_audio.h"
 #include "app_serial_debug.h"
 #endif

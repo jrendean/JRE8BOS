@@ -17,7 +17,7 @@ static unsigned char keyword(const char** cursor,const char* text) {
     *cursor=p; return 1;
 }
 static void output(basic* b,const char* p) { while(*p) b->host.putc(*p++); }
-static unsigned char end(const char* p) { p=spaces(p); return (unsigned char)(!*p || *p==':'); }
+static unsigned char end(const char* p) { return basic_boundary(p); }
 static void call_statement(basic* b,unsigned char returning) {
     basic_call_frame* frame; unsigned int target=0; long number=0;
     basic_spaces(b);
@@ -40,8 +40,8 @@ static void call_statement(basic* b,unsigned char returning) {
     } else {
         if(b->call_count==BASIC_CALL_DEPTH) { b->error=BASIC_STACK; return; }
         frame=&b->calls[b->call_count++];
-        frame->resume.row=*b->cursor?b->pc.row:b->next_row;
-        frame->resume.column=*b->cursor?(unsigned char)(b->cursor-b->text+1):0;
+        frame->resume.row=*b->cursor==':'?b->pc.row:b->next_row;
+        frame->resume.column=*b->cursor==':'?(unsigned char)(b->cursor-b->text+1):0;
         frame->for_depth=b->for_count; b->jump=target;
     }
 }
@@ -65,8 +65,8 @@ static void for_statement(basic* b) {
     b->variables[variable]=start;
     if(step>0?start>limit:start<limit) { b->pending=(unsigned char)(BASIC_PENDING_SKIP+variable); return; }
     frame=&b->loops[b->for_count++];
-    frame->resume.row=*b->cursor?b->pc.row:b->next_row;
-    frame->resume.column=*b->cursor?(unsigned char)(b->cursor-b->text+1):0;
+    frame->resume.row=*b->cursor==':'?b->pc.row:b->next_row;
+    frame->resume.column=*b->cursor==':'?(unsigned char)(b->cursor-b->text+1):0;
     frame->variable=variable; frame->limit=limit; frame->step=step; frame->call_depth=b->call_count;
 }
 static unsigned char integer(const char** cursor,int* value) {
@@ -135,11 +135,46 @@ static unsigned char record(basic* b,basic_source_read read,unsigned int row,uns
 static const char* body(const char* p) {
     p=spaces(p); while(*p>='0' && *p<='9') ++p; return spaces(p);
 }
+/* Lexical zero-trip scan belongs with FOR setup and its existing source reader.
+ * Inspect control tokens in IF clauses without evaluating skipped expressions. */
+static void skip_loop(basic* b,basic_source_read read,unsigned char variable) {
+    unsigned int row=*b->cursor==':'?b->pc.row:b->next_row,next,nesting=1;
+    unsigned char column=*b->cursor==':'?(unsigned char)(b->cursor-b->text+1):0;
+    const char* p;
+    while(row<b->used) {
+        if(!record(b,read,row,&next)) return;
+        if(column) p=line+column; else p=body(line);
+        while(*p) {
+            if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
+            if(*p=='"') { ++p; while(*p && *p!='"') ++p; if(*p) ++p; continue; }
+            if(letter(*p)) {
+                if(keyword(&p,"REM")) break;
+                if(keyword(&p,"FOR")) { ++nesting; continue; }
+                if(keyword(&p,"NEXT")) {
+                    if(--nesting==0) {
+                        p=spaces(p);
+                        if(letter(*p)) {
+                            if(upper(*p++)!=(char)('A'+variable)) { b->error=BASIC_LOOP; return; }
+                        }
+                        p=spaces(p); if(!end(p)) { b->error=BASIC_SYNTAX; return; }
+                        b->pc.row=*p==':'?row:next;
+                        b->pc.column=*p==':'?(unsigned char)(p-line+1):0;
+                        b->flow=1; return;
+                    }
+                    continue;
+                }
+                do { ++p; } while(letter(*p) || (*p>='0' && *p<='9') || *p=='$');
+            } else ++p;
+        }
+        row=next; column=0;
+    }
+    b->error=BASIC_LOOP;
+}
 static const char* skip(const char* p) {
     unsigned char quoted=0;
     while(*p) {
         if(*p=='"') quoted=(unsigned char)!quoted;
-        if(*p==':' && !quoted) break;
+        if(!quoted && (*p==':' || basic_token(p,"THEN") || basic_token(p,"ELSE"))) break;
         ++p;
     }
     return p;
@@ -153,16 +188,19 @@ static unsigned char data_next(basic* b,basic_source_read read,int* value) {
         else p=body(line);
         for(;;) {
             if(b->data_active) {
-                if(!integer(&p,value) || (*p && *p!=',' && *p!=':')) { b->error=BASIC_BAD_DATA; return 0; }
+                if(!integer(&p,value) || (*p!=',' && !basic_boundary(p))) { b->error=BASIC_BAD_DATA; return 0; }
                 if(*p==',') { b->data.column=(unsigned char)(p-line+1); return 1; }
                 b->data_active=0;
                 if(*p==':') b->data.column=(unsigned char)(p-line+1);
+                else if(basic_token(p,"ELSE")) b->data.column=(unsigned char)(p-line+4);
                 else { b->data.row=next; b->data.column=0; }
                 return 1;
             }
             p=spaces(p); if(!*p || keyword(&p,"REM")) break;
             if(keyword(&p,"DATA")) { b->data_active=1; b->data.column=(unsigned char)(p-line); continue; }
-            p=skip(p); if(!*p) break; ++p;
+            p=skip(p); if(!*p) break;
+            if(*p==':') ++p;
+            else if(!keyword(&p,"THEN")) (void)keyword(&p,"ELSE");
         }
         b->data.row=next; b->data.column=0;
     }
@@ -216,16 +254,33 @@ static void led_statement(basic* b) {
 }
 void basic_io_execute(basic* b,basic_source_read read) {
     unsigned char request=b->request; b->request=0;
+    if(request==BASIC_REQUEST_LIST) {
+        unsigned int at=0,n,i;
+        while(at<b->used) {
+            if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
+            n=b->used-at; if(n>BASIC_IO_BYTES) n=BASIC_IO_BYTES;
+            if(!b->host.read(b,b->active,at,b->io,n)) { b->error=BASIC_IO; return; }
+            for(i=0;i<n;++i) b->host.putc(b->io[i]); at+=n;
+        }
+        return;
+    }
     if(request==BASIC_REQUEST_INPUT) input(b);
     else if(request==BASIC_REQUEST_READ) read_values(b,read);
     else if(request==BASIC_REQUEST_RESTORE) restore(b,read);
     else if(request==BASIC_REQUEST_DIM) { b->request=BASIC_REQUEST_DIMENSION; return; }
-    else if(request==BASIC_REQUEST_FOR) for_statement(b);
+    else if(request==BASIC_REQUEST_FOR) {
+        for_statement(b);
+        if(!b->error && b->pending>=BASIC_PENDING_SKIP) {
+            unsigned char variable=(unsigned char)(b->pending-BASIC_PENDING_SKIP);
+            b->pending=0; skip_loop(b,read,variable);
+        }
+    }
 
     else if(request==BASIC_REQUEST_GOSUB || request==BASIC_REQUEST_RETURN)
         call_statement(b,(unsigned char)(request==BASIC_REQUEST_RETURN));
     else if(request==BASIC_REQUEST_LED) led_statement(b);
 #ifndef BASIC_IO_MODULE
+    else if(request==BASIC_REQUEST_DEVICE) { b->error=BASIC_SYNTAX; return; }
     else if(request>=BASIC_REQUEST_COMMIT) { b->request=request; basic_memory_execute(b); return; }
     else if(request>=BASIC_REQUEST_PRINT) { b->request=request; basic_string_execute(b); return; }
 #endif

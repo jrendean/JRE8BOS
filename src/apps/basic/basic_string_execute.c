@@ -3,15 +3,13 @@
 #include <string.h>
 static void io_number(basic *b,int n)
 {
-    char digits[6]; unsigned int u,i=0;
-    if(n<0) { b->host.putc('-'); u=(unsigned int)(-(n+1)); ++u; } else u=(unsigned int)n;
-    do { digits[i++]=(char)('0'+u%10); u/=10; } while(u);
-    while(i) b->host.putc(digits[--i]);
+    unsigned char i=basic_format_number(n,basic_string_buffer);
+    while(i) b->host.putc(basic_string_buffer[--i]);
 }
 static void print_statement(basic *b)
 {
     unsigned char newline=1; basic_spaces(b);
-    while(*b->cursor && *b->cursor!=':') {
+    while(!basic_boundary(b->cursor)) {
         if(basic_string_value(b)==1) { basic_string_print(b); if(b->error) return; }
         else { int n=basic_expression(b); if(b->error) return; io_number(b,n); }
         basic_spaces(b); newline=1;
@@ -35,5 +33,5 @@ void basic_string_execute(basic* b) {
         } else { b->request=BASIC_REQUEST_NUMASSIGN; return; }
     } else b->error=BASIC_UNSUPPORTED;
     basic_spaces(b);
-    if(!b->error && *b->cursor && *b->cursor!=':') b->error=BASIC_SYNTAX;
+    if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
 }

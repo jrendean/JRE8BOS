@@ -1,5 +1,18 @@
 # BASIC prototype checks
 
+For the new conditionals/graphics slice, after building the matching packages:
+
+```powershell
+./tests/basic/smoke.ps1 -Case @('conditionals','graphics-text','c-text')
+make test_media
+```
+
+These guest cases check branch SAVE/LOAD, actual font-derived bitmap bytes,
+scalar/array labels, clipping, preserved font/palette, errors and Q/Ctrl-C shell
+recovery. Renderer unit tests deliberately stall VERA DATA reads on both compilers.
+On hardware run `BASIC BASIC\BRANCH.BAS` (no interaction), then
+`BASIC BASIC\TEXT.BAS` and `GAMES\TEXTDEMO` (wait for labels, press Q to exit).
+
 From the repository root:
 
 ```powershell
@@ -17,11 +30,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Gues
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/basic/smoke.ps1 -Case devices
 ```
 
-The default check compiles shared modules once with cc65, then runs eleven sim65
-fixtures: general language/storage/CRC, flow/numeric I/O, string INPUT and
+The default check compiles shared modules once with cc65, then runs thirteen sim65
+fixtures: general language/storage/CRC, inline/nested IF, separate flow and numeric I/O, string INPUT and
 all string functions, conversions and shared input/device capabilities. Keeping the fixture
 drivers separate fits each in the 64 KiB test machine without shrinking the
 production language limits. Native MSVC runs all drivers with full-size source.
+The monolithic sim65 fixtures reserve 1 KiB of software stack; the independent
+production stack gate stays 512 bytes.
 `-Guest` additionally runs identical fixtures with native MSVC, builds a small
 guest acceptance runner against the existing Release CMake emulator library
 `output/emulator/msvc/jre8emu_core.lib` (build with `make emulator`), and boots both 10 MHz boards

@@ -1,12 +1,111 @@
 #include "basic_string.h"
 #include "basic_value.h"
 #include <string.h>
+/* Select an ELSE without evaluating the skipped arm. Nested ELSE binds to the
+ * nearest unmatched IF; strings, REM and prepared four-byte atoms are opaque. */
+static void branch(basic* b,unsigned char skip) {
+    const char* p=b->cursor; unsigned char nesting=0,selected=0; unsigned int n=0,d;
+    if(skip) {
+        if(b->running) {
+            const char* q=b->text; unsigned char found=0;
+            while(q<p-4) {
+                if((unsigned char)*q==BASIC_INLINE_NUMBER) { q+=4; continue; }
+                if(*q=='"') { ++q; while(*q && *q!='"') ++q; if(*q) ++q; continue; }
+                if(basic_letter(*q)) {
+                    if(basic_token(q,"IF")) found=1;
+                    do { ++q; } while(basic_letter(*q) || (*q>='0' && *q<='9') || *q=='$');
+                } else ++q;
+            }
+            if(!found) { b->error=BASIC_SYNTAX; return; }
+        }
+        while(*p) ++p;
+    } else {
+        while(*p) {
+            if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=4; continue; }
+            if(*p=='"') { ++p; while(*p && *p!='"') ++p; if(*p) ++p; continue; }
+            if(basic_letter(*p)) {
+                if(basic_token(p,"REM")) { while(*p) ++p; break; }
+                if(basic_token(p,"IF")) ++nesting;
+                else if(basic_token(p,"ELSE")) {
+                    if(!nesting) { p+=4; selected=1; break; }
+                    --nesting;
+                }
+                do { ++p; } while(basic_letter(*p) || (*p>='0' && *p<='9') || *p=='$');
+            } else ++p;
+        }
+        b->cursor=p; basic_spaces(b); p=b->cursor;
+        if(selected && basic_boundary(p)) { b->error=BASIC_SYNTAX; return; }
+        if(*p>='0' && *p<='9') {
+            do {
+                d=(unsigned char)(*p++-'0');
+                if(n>3276U || (n==3276U && d>7)) { b->error=BASIC_RANGE; return; }
+                n=n*10+d;
+            } while(*p>='0' && *p<='9');
+            if(!n || !basic_boundary(p)) b->error=n?BASIC_SYNTAX:BASIC_RANGE;
+            else b->jump=n;
+        }
+    }
+    b->cursor=p;
+}
 #ifdef JRE8BOS_APP
 #include "basic_runtime.h"
+#include "app_bitmap_text.h"
+static basic* text_current;
+static unsigned char text_cancel(void) {
+    if(text_current->host.cancel && text_current->host.cancel()) {
+        text_current->error=BASIC_BREAK; return 1;
+    }
+    return 0;
+}
+static unsigned char comma(basic* b) {
+    basic_spaces(b); if(*b->cursor!=',') { b->error=BASIC_SYNTAX; return 0; }
+    ++b->cursor; return 1;
+}
+static void text_statement(basic* b) {
+    app_bitmap_text_cursor cursor;
+    basic_string_target target;
+    const char* literal=0;
+    unsigned int length=0,at=0,n;
+    unsigned char size=0;
+    int x,y,foreground=15,background=0;
+    x=basic_expression(b); if(b->error || !comma(b)) return;
+    y=basic_expression(b); if(b->error || !comma(b)) return;
+    basic_spaces(b);
+    if(*b->cursor=='"') {
+        literal=++b->cursor;
+        while(*b->cursor && *b->cursor!='"') ++b->cursor;
+        if(!*b->cursor) { b->error=BASIC_SYNTAX; return; }
+        length=(unsigned int)(b->cursor-literal); ++b->cursor;
+    } else {
+        if(!basic_string_target_parse(b,&target) || !basic_string_record(b,&target,&at,&size)) return;
+        length=size; ++at;
+    }
+    basic_spaces(b);
+    if(*b->cursor==',') {
+        ++b->cursor; foreground=basic_expression(b); basic_spaces(b);
+        if(*b->cursor==',') { ++b->cursor; background=basic_expression(b); }
+    }
+    if(b->error) return;
+    if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+    if(x<0 || x>=40 || y<0 || y>=30 || foreground<0 || foreground>15 || background<0 || background>15) {
+        b->error=BASIC_RANGE; return;
+    }
+    if(!((basic_runtime*)b)->graphics) { b->error=BASIC_UNSUPPORTED; return; }
+    cursor.x=(unsigned char)x; cursor.y=(unsigned char)y;
+    cursor.foreground=(unsigned char)foreground; cursor.background=(unsigned char)background;
+    text_current=b;
+    if(literal) { (void)app_bitmap_text(&cursor,(const unsigned char*)literal,length,text_cancel); return; }
+    while(length && cursor.y<30) {
+        n=length>BASIC_IO_BYTES?BASIC_IO_BYTES:length;
+        if(!b->host.read(b,b->string_store,at,b->io,n)) { b->error=BASIC_IO; return; }
+        if(!app_bitmap_text(&cursor,(const unsigned char*)b->io,n,text_cancel)) return;
+        at+=n; length-=n;
+    }
+}
 #endif
 void basic_string_dimension(basic*,unsigned char,unsigned int);
 static unsigned char end(const char* p) {
-    while(*p==' ' || *p=='\t') ++p; return (unsigned char)(!*p || *p==':');
+    return basic_boundary(p);
 }
 static void dimension(basic* b) {
     unsigned char variable,id,fresh,header[2],string; unsigned int base,bytes,at,end_offset,n;
@@ -89,6 +188,12 @@ static void commit(basic* b) {
 }
 void basic_memory_execute(basic* b) {
     unsigned char request=b->request; b->request=0;
+#ifdef JRE8BOS_APP
+    if(request==BASIC_REQUEST_TEXT) { text_statement(b); return; }
+#endif
+    if(request==BASIC_REQUEST_FALSE || request==BASIC_REQUEST_ELSE) {
+        branch(b,(unsigned char)(request==BASIC_REQUEST_ELSE)); return;
+    }
     if(request==BASIC_REQUEST_COMMIT) commit(b);
     else if(request==BASIC_REQUEST_DIMENSION) dimension(b);
     else if(request==BASIC_REQUEST_NUMASSIGN) basic_numeric_assign(b);

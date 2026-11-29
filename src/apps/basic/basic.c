@@ -8,32 +8,28 @@ static void skip_statement(basic* b) {
     unsigned char quoted=0;
     while(*b->cursor) {
         if(*b->cursor=='"') quoted=(unsigned char)!quoted;
-        if(*b->cursor==':' && !quoted) break;
+        if(!quoted && (*b->cursor==':' || basic_token(b->cursor,"ELSE"))) break;
         ++b->cursor;
     }
 }
-static void output(basic *b,const char *s) { while(*s) b->host.putc(*s++); }
 static unsigned int line_number(basic *b)
 {
-    long n=0; spaces(b);
+    unsigned int n=0,d; spaces(b);
     if(*b->cursor<'0' || *b->cursor>'9') { b->error=BASIC_SYNTAX; return 0; }
     do {
-        n=n*10+(*b->cursor++-'0');
-        if(n>32767) { b->error=BASIC_RANGE; return 0; }
+        d=(unsigned char)(*b->cursor++-'0');
+        if(n>3276U || (n==3276U && d>7)) { b->error=BASIC_RANGE; return 0; }
+        n=n*10+d;
     } while(*b->cursor>='0' && *b->cursor<='9');
     if(!n) b->error=BASIC_RANGE;
     return (unsigned int)n;
 }
-static void after_statement(basic* b,basic_position* position) {
-    position->row=*b->cursor?b->pc.row:b->next_row;
-    position->column=*b->cursor?(unsigned char)(b->cursor-b->text+1):0;
-}
 static unsigned char statement_end(basic* b) {
     spaces(b);
-    if(*b->cursor && *b->cursor!=':') { b->error=BASIC_SYNTAX; return 0; }
+    if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return 0; }
     return (unsigned char)!b->error;
 }
-static void skip_loop(basic*,unsigned char);
+
 static void next_statement(basic* b) {
     unsigned char variable=255; int value; basic_for_frame* frame;
     spaces(b);
@@ -52,19 +48,9 @@ static void next_statement(basic* b) {
         b->pc=frame->resume; b->flow=1;
     } else --b->for_count;
 }
-static unsigned char device_statement(basic* b) {
-    static const char names[]="POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0CIRCLE\0PALETTE\0SOUND\0MUTE\0";
-    const char* name=names;
-    while(*name) {
-        const char* saved=b->cursor;
-        if(word(b,name)) { b->cursor=saved; return 1; }
-        while(*name++) {}
-    }
-    return 0;
-}
-static void statement(basic *b)
+static unsigned char statement(basic *b)
 {
-    int value,index;
+    int value;
     if(word(b,"REM")) { while(*b->cursor) ++b->cursor; }
     else if(word(b,"PRINT")) b->request=BASIC_REQUEST_PRINT;
     else if(word(b,"END") || word(b,"STOP")) b->stopped=1;
@@ -79,14 +65,28 @@ static void statement(basic *b)
     else if(word(b,"DIM")) b->request=BASIC_REQUEST_DIMENSION;
     else if(word(b,"DATA")) skip_statement(b);
     else if(word(b,"IF")) {
+        if(!b->running) b->pc.column=1;
         value=expression(b);
         if(!word(b,"THEN")) b->error=BASIC_SYNTAX;
-        index=(int)line_number(b); if(value) b->jump=(unsigned int)index;
+        if(!b->error) {
+            spaces(b);
+            if(basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
+            else if(!value) b->request=BASIC_REQUEST_FALSE;
+            else if(*b->cursor>='0' && *b->cursor<='9') b->jump=line_number(b);
+            else return 1;
+        }
+    } else if(word(b,"ELSE")) {
+        if(!b->running && !b->pc.column) b->error=BASIC_SYNTAX;
+        else b->request=BASIC_REQUEST_ELSE;
     } else if(word(b,"LED")) b->request=BASIC_REQUEST_LED;
-    else if(device_statement(b)) b->request=BASIC_REQUEST_DEVICE;
+    else if(word(b,"TEXT")) b->request=BASIC_REQUEST_TEXT;
+    else if(word(b,"LET")) basic_assignment(b);
+    else if(letter(*b->cursor) && letter(b->cursor[1]) && !basic_token(b->cursor,"MID$"))
+        b->request=BASIC_REQUEST_DEVICE;
     else {
-        (void)word(b,"LET"); basic_assignment(b);
+        basic_assignment(b);
     }
+    return 0;
 }
 static void execute(basic *b)
 {
@@ -100,11 +100,12 @@ static void execute(basic *b)
             }
             b->pending=BASIC_PENDING_PREPARE; b->request=BASIC_REQUEST_PREPARE; return;
         }
-        statement(b); spaces(b);
+        if(statement(b)) continue;
+        spaces(b);
         if(b->error || b->request) return;
-        if(*b->cursor && *b->cursor!=':') { b->error=BASIC_SYNTAX; return; }
+        if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
         if(b->jump || b->flow || b->stopped || !*b->cursor) return;
-        ++b->cursor;
+        if(*b->cursor==':') ++b->cursor;
     } while(*b->cursor);
 }
 /* All program offsets are logical bytes. No pointers into banked RAM escape. */
@@ -159,52 +160,6 @@ static void edit(basic* b,const char* text) {
        !write_bytes(b,b->spare,start+length,&newline,1))) return;
     if(!copy_bytes(b,end,start+new_length,b->used-end)) return;
     swap_store(b,total);
-}
-static void list(basic* b) {
-    unsigned int at=0,n;
-    while(at<b->used) {
-        n=b->used-at; if(n>=BASIC_IO_BYTES) n=BASIC_IO_BYTES-1;
-        if(!read_bytes(b,b->active,at,b->io,n)) return;
-        b->io[n]=0; output(b,b->io); at+=n;
-    }
-}
-/* A zero-trip FOR skips physical statements, respecting strings and REM.
- * No statements in the skipped body are executed or expression-evaluated. */
-static void skip_loop(basic* b,unsigned char variable) {
-    unsigned int nesting=1; unsigned char quoted;
-    after_statement(b,&b->pc);
-    while(b->pc.row<b->used) {
-        if(!get_line(b,b->active,b->used,b->pc.row,&b->next_row)) return;
-        b->cursor=b->text;
-        if(b->pc.column) b->cursor+=b->pc.column;
-        else (void)line_number(b);
-        if(b->error) return;
-        for(;;) {
-            spaces(b); if(!*b->cursor) break;
-            if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
-            if(word(b,"REM")) break;
-            if(word(b,"FOR")) ++nesting;
-            else if(word(b,"NEXT") && --nesting==0) {
-                spaces(b);
-                if(letter(*b->cursor)) {
-                    if(upper(*b->cursor)!=(char)('A'+variable)) { b->error=BASIC_LOOP; return; }
-                    ++b->cursor;
-                }
-                if(!statement_end(b)) return;
-                after_statement(b,&b->pc); b->flow=1; return;
-            }
-            quoted=0;
-            while(*b->cursor) {
-                if(*b->cursor=='"') quoted=(unsigned char)!quoted;
-                if(*b->cursor==':' && !quoted) break;
-                ++b->cursor;
-            }
-            if(!*b->cursor) break;
-            ++b->cursor;
-        }
-        b->pc.row=b->next_row; b->pc.column=0;
-    }
-    b->error=BASIC_LOOP;
 }
 static void run_loop(basic* b,unsigned char continuing) {
     unsigned int next,n;
@@ -277,21 +232,18 @@ void basic_init(basic* b,const basic_host* host) {
 unsigned char basic_submit(basic *b,const char *text)
 {
     b->error=b->depth=b->stopped=b->request=b->pending=0; b->line=b->jump=0; b->cursor=text; spaces(b);
+    b->pc.column=0;
     if(*b->cursor>='0' && *b->cursor<='9') edit(b,b->cursor);
     else if(word(b,"LOAD")) b->request=BASIC_REQUEST_LOAD;
     else if(word(b,"SAVE")) b->request=BASIC_REQUEST_SAVE;
     else if(word(b,"RUN")) { spaces(b); if(*b->cursor) b->error=BASIC_SYNTAX; else run(b); }
-    else if(word(b,"LIST")) { spaces(b); if(*b->cursor) b->error=BASIC_SYNTAX; else list(b); }
+    else if(word(b,"LIST")) { spaces(b); if(*b->cursor) b->error=BASIC_SYNTAX; else b->request=BASIC_REQUEST_LIST; }
     else if(word(b,"NEW")) { spaces(b); if(*b->cursor) b->error=BASIC_SYNTAX; else { b->used=0; reset_data(b); basic_arrays_clear(b); } }
     else if(*b->cursor) { execute(b); if(!b->error && b->jump) b->error=BASIC_UNSUPPORTED; }
     return b->error;
 }
 unsigned char basic_resume(basic* b) {
     unsigned char pending=b->pending; b->pending=0;
-    if(pending>=BASIC_PENDING_SKIP) {
-        if(!b->error) skip_loop(b,(unsigned char)(pending-BASIC_PENDING_SKIP));
-        b->flow=0; if(b->running) run_loop(b,0); return b->error;
-    }
     if(pending==BASIC_PENDING_LOAD) { if(!b->error) (void)basic_load(b,b->text); return b->error; }
     if(pending==BASIC_PENDING_PREPARE && !b->error) b->pending=BASIC_PENDING_READY;
     if(b->running) run_loop(b,pending==BASIC_PENDING_PREPARE?2:1);

@@ -9,9 +9,33 @@ The shared bitmap primitives provide checked pixel, line, circle and clear
 operations. See BASIC_REFERENCE.md for BASIC binding semantics; EDIT remains
 a later consumer.
 VI already uses shared text-buffer/terminal/file services; its initial scope
-is accepted. Graphics text, sprites/assets in BASIC and timed PSG effects remain
-distinct future shared-media slices; see NEXT_WORK.md.
+is accepted. Bounded bitmap text now shares one renderer between BASIC TEXT
+and the C TEXTDEMO consumer. Graphical PRINT/LOCATE, sprites/assets in BASIC
+and timed PSG effects remain future slices; see NEXT_WORK.md.
 No new OS vectors, loader regions or CPU interrupt wires are introduced.
+
+## Bitmap text
+
+Link `app_bitmap_text.c` and the existing VERA platform transport. The C interface
+is `app_bitmap_text(cursor, bytes, length, checkpoint)`; initialize the cursor's
+x/y (0..39/0..29), foreground/background (0..15). The caller must already own
+the shared 320x240 bitmap at $10000 through a graphics session. The renderer
+reads the existing 8x8 font at $F000, explicitly addressing each font byte to
+support the physical stalled-read path; it never replaces font or palette.
+
+Rendering is opaque and length counted, including NUL/high-byte glyphs. CR
+returns to column zero, LF starts the next row; wrap at column 40, clip after
+row 29, no scroll. Cursor advances across calls; y=30 means finished/clipped
+and must not be passed again. Returns 1 on success/clipping and 0 for invalid
+arguments or cancellation. An optional checkpoint runs before each character;
+nonzero cancels with any earlier glyphs retained. The caller owns cleanup.
+
+`GAMES\TEXTDEMO` is the C consumer; `BASIC BASIC\TEXT.BAS` uses the same renderer.
+Wait for white/yellow labels on blue. Press Q to return; the C demo also accepts
+Esc, and both accept Ctrl-C. Both-compiler renderer and both-CPU guest checks
+cover glyph bytes, colors, clipping, preserved font/palette and shell cleanup.
+The user reports all supplied hardware smoke steps worked (2026-11-29).
+Graphical PRINT/LOCATE is not implemented.
 
 The implemented input slice routes GAME movement through the shared action mapper.
 It includes a reusable bounded coordinate helper and explicit input-loss reporting;

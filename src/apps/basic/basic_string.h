@@ -1,6 +1,7 @@
 #ifndef BASIC_STRING_H
 #define BASIC_STRING_H
 #include "basic.h"
+unsigned char basic_format_number(int,char*);
 unsigned char basic_string_start(const char*);
 void basic_string_print(basic*);
 void basic_string_assign(basic*);

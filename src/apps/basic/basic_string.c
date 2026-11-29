@@ -1,6 +1,14 @@
 #include "basic_string.h"
 #include "basic_value.h"
 #include "app_capabilities.h"
+/* Reversed decimal bytes shared by PRINT and STR$; at most six bytes. */
+unsigned char basic_format_number(int number,char* digits) {
+    unsigned int magnitude; unsigned char i=0;
+    magnitude=number<0?(unsigned int)(-(number+1))+1:(unsigned int)number;
+    do { digits[i++]=(char)('0'+magnitude%10); magnitude/=10; } while(magnitude);
+    if(number<0) digits[i++]='-';
+    return i;
+}
 #include <string.h>
 typedef struct { const char* base; unsigned char seen[10],empty[10],sample[80]; } input_cache;
 #ifdef JRE8BOS_APP
@@ -10,8 +18,7 @@ typedef char input_cache_fits[(sizeof(input_cache)+sizeof(basic_string_mail)<=51
 static input_cache key_cache;
 #endif
 void basic_input_cache_reset(const char* base) {
-    key_cache.base=base; memset(key_cache.seen,0,sizeof key_cache.seen);
-    memset(key_cache.empty,0,sizeof key_cache.empty);
+    key_cache.base=base; memset(key_cache.seen,0,sizeof key_cache.seen+sizeof key_cache.empty);
 }
 /* Evaluate lengths and copy only a requested window. Function arguments are
  * validated first, then reparsed for their selected bytes. This avoids a
@@ -126,8 +133,8 @@ static unsigned int atom(basic* b,unsigned char depth,unsigned int skip,unsigned
         if(n && !read_bytes(b,at+1+skip,out,n)) return 0;
     } else if(basic_word(b,"INKEY$")) return inkey(b,skip,count,out);
     else if((kind=constructor(b))!=0) {
-        int number; unsigned int magnitude,i=0; char digits[7];
-        unsigned char character;
+        int number; char digits[7];
+        unsigned char character,i;
         if(!expect(b,'(')) return 0;
         number=numeric(b,depth); if(b->error || !expect(b,')')) return 0;
         if(kind==1) {
@@ -135,10 +142,7 @@ static unsigned int atom(basic* b,unsigned char depth,unsigned int skip,unsigned
             character=(unsigned char)number; length=1;
             if(clipped(1,skip,count)) *out=(char)character;
         } else {
-            if(number<0) { magnitude=(unsigned int)(-(number+1)); ++magnitude; }
-            else magnitude=(unsigned int)number;
-            do { digits[i++]=(char)('0'+magnitude%10); magnitude/=10; } while(magnitude);
-            if(number<0) digits[i++]='-';
+            i=basic_format_number(number,digits);
             length=i; n=clipped(length,skip,count);
             while(n--) *out++=digits[length-1-skip++];
         }
@@ -191,7 +195,7 @@ void basic_string_assign(basic* b) {
     if(!expect(b,'=')) return;
     length=expression(b,b->depth,0,255,basic_string_buffer); basic_spaces(b);
     if(b->error) return;
-    if(*b->cursor && *b->cursor!=':') { b->error=BASIC_SYNTAX; return; }
+    if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
     basic_string_stage(b,&target,length,start,count,mid);
 }
 int basic_string_number(basic* b,unsigned char kind) {

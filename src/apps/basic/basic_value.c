@@ -5,12 +5,19 @@
 void spaces(basic *b) { while(*b->cursor==' ' || *b->cursor=='\t') ++b->cursor; }
 char upper(char c) { return c>='a' && c<='z'?(char)(c-'a'+'A'):c; }
 unsigned char letter(char c) { c=upper(c); return (unsigned char)(c>='A' && c<='Z'); }
+const char* basic_token(const char* p,const char* text) {
+    while(*text && upper(*p)==*text) { ++p; ++text; }
+    return !*text && !letter(*p) && (unsigned char)(*p-'0')>9 && *p!='$'?p:0;
+}
+unsigned char basic_boundary(const char* p) {
+    while(*p==' ' || *p=='\t') ++p;
+    return (unsigned char)(!*p || *p==':' || basic_token(p,"ELSE"));
+}
 unsigned char word(basic *b,const char *s)
 {
-    const char *p; spaces(b); p=b->cursor;
-    while(*s && upper(*p)==*s) { ++p; ++s; }
-    if(*s || letter(*p) || (*p>='0' && *p<='9') || *p=='$') return 0;
-    b->cursor=p; return 1;
+    const char* end; spaces(b); end=basic_token(b->cursor,s);
+    if(!end) return 0;
+    b->cursor=end; return 1;
 }
 int checked(basic *b,long n)
 {
@@ -92,7 +99,7 @@ void basic_value_set(basic* b,const basic_target* target,int value) {
 #endif
 static int atom(basic *b)
 {
-    long n=0; int value=0; char c; unsigned char negative=0; basic_target target;
+    unsigned int n=0,d; int value=0; char c; unsigned char negative=0; basic_target target;
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
     unsigned char function;
 #endif
@@ -138,10 +145,12 @@ static int atom(basic *b)
     }
     else if(c>='0' && c<='9') {
         do {
-            n=n*10+(*b->cursor++-'0');
-            if(n>32768L) { b->error=BASIC_RANGE; break; }
+            d=(unsigned char)(*b->cursor++-'0');
+            if(n>3276U || (n==3276U && d>8)) { b->error=BASIC_RANGE; break; }
+            n=n*10+d;
         } while(*b->cursor>='0' && *b->cursor<='9');
-        value=checked(b,negative?-n:n); negative=0;
+        if(n==32768U && !negative) b->error=BASIC_RANGE;
+        value=negative?(int)(-(int)(n-1)-1):(int)n; negative=0;
     } else if(letter(c)) {
         if(basic_parse_target(b,&target)) value=basic_value_get(b,&target);
     } else if(c=='(') {

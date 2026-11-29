@@ -329,6 +329,11 @@ correction, probe points and proposed TL074/LM324 line-buffer options.
 
 ## Text editing
 
+Bitmap HUD/label text uses the shared `app_bitmap_text.h` C API, also consumed
+by BASIC TEXT. It paints 8x8 glyphs in the owned 320x240 bitmap without replacing
+the console font or palette. See [APP_MEDIA.md](APP_MEDIA.md) for coordinates,
+clipping, cancellation and the TEXTDEMO example. It adds no resident service.
+
 VI.COM introduces reusable app-linked text editing helpers: app_text_buffer.*
 provides a bounded gap buffer over a caller-supplied storage transfer callback;
 app_terminal.* provides a VERA/ANSI text view with a platform UART backend.

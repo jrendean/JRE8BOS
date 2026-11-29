@@ -61,3 +61,4 @@ $result = [IO.File]::ReadAllBytes($outputFile)
 $line = [BitConverter]::ToUInt16($result,(Address '_media_test_failure'))
 if ($line -ne 0 -or $result[(Address '_media_test_finished')] -ne 1) { throw "Z80 media failure at line $line or timeout" }
 Write-Host 'Z80 shared media tests passed'
+& (Join-Path $PSScriptRoot 'test_bitmap_text.ps1') -ToolRoot $ToolRoot

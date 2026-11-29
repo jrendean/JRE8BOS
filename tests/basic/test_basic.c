@@ -1,6 +1,6 @@
 #include "basic.h"
 #include "basic_io.h"
-#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS)
+#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS) && !defined(BASIC_IF_TESTS)
 #include "app_overlay_crc.h"
 #endif
 #include <stdio.h>
@@ -50,7 +50,7 @@ static unsigned char save(const char* name,unsigned char id,unsigned int size) {
     if(strcmp(name,"TEST.BAS") || size>=sizeof disk) return 0;
     memcpy(disk,stores[id],size); disk[size]=0; return 1;
 }
-#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS)
+#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS) && !defined(BASIC_IF_TESTS)
 static const char* program(void) { stores[b.active][b.used]=0; return stores[b.active]; }
 #endif
 static unsigned char led(unsigned int index,unsigned int on) { led_index=index; led_on=on; return 1; }
@@ -69,10 +69,36 @@ static void submit(const char *s,unsigned char error)
   while(b.request && !b.error) { basic_io_execute(&b,read_store); if(!b.request || b.error) result=basic_resume(&b); }
   if(result!=error) printf("Input: %s; result %u, expected %u\n",s,(unsigned int)result,(unsigned int)error);
   CHECK(result==error); }
-#if defined(BASIC_INPUT_TESTS) || defined(BASIC_FUNCTION_TESTS) || defined(BASIC_FLOW_TESTS) || defined(BASIC_STRING_TESTS) || defined(BASIC_ARRAY_TESTS) || defined(BASIC_COMPARE_TESTS) || defined(BASIC_DEVICE_TESTS)
+#if defined(BASIC_INPUT_TESTS) || defined(BASIC_FUNCTION_TESTS) || defined(BASIC_FLOW_TESTS) || defined(BASIC_STRING_TESTS) || defined(BASIC_ARRAY_TESTS) || defined(BASIC_COMPARE_TESTS) || defined(BASIC_DEVICE_TESTS) || defined(BASIC_IF_TESTS)
 static void flow_program(const char* text,unsigned char error,const char* expected) {
     strcpy(disk,text); submit("LOAD \"TEST.BAS\"",0); submit("RUN",error);
     CHECK(!strcmp(output,expected)); CHECK(!b.running && !b.for_count && !b.call_count);
+}
+#endif
+#ifdef BASIC_IF_TESTS
+int main(void) {
+    basic_init(&b,&host);
+    submit("IF 1 THEN PRINT 10 ELSE PRINT 20",0); CHECK(!strcmp(output,"10\n"));
+    submit("IF 0 THEN PRINT 10 ELSE PRINT 20",0); CHECK(!strcmp(output,"20\n"));
+    submit("IF 0 THEN PRINT 1/0:PRINT VAL(\"999999\")",0); CHECK(!used);
+    submit("IF 1 THEN PRINT 3 ELSE PRINT 1/0:PRINT 9",0); CHECK(!strcmp(output,"3\n"));
+    submit("IF 0 THEN IF 1 THEN PRINT 1 ELSE PRINT 2 ELSE PRINT 3",0); CHECK(!strcmp(output,"3\n"));
+    submit("IF 1 THEN IF 0 THEN PRINT 1 ELSE PRINT 2 ELSE PRINT 3",0); CHECK(!strcmp(output,"2\n"));
+    submit("IF 1 THEN IF 1 THEN PRINT 1 ELSE PRINT 2 ELSE PRINT 3",0); CHECK(!strcmp(output,"1\n"));
+    submit("IF LEN(\"a\") THEN A$=\"ELSE:THEN\":PRINT A$ ELSE PRINT 1/0",0); CHECK(!strcmp(output,"ELSE:THEN\n"));
+    submit("IF 0 THEN REM ELSE PRINT 9",0); CHECK(!used);
+    submit("IF 1 THEN PRINT \"YES\"; ELSE PRINT \"NO\"",0); CHECK(!strcmp(output,"YES"));
+    submit("IF 1 THEN",BASIC_SYNTAX); submit("IF 0 THEN 9 ELSE",BASIC_SYNTAX);
+    submit("IF 1 PRINT 2",BASIC_SYNTAX); submit("ELSE PRINT 3",BASIC_SYNTAX);
+    flow_program("10 IF 0 THEN 30 ELSE 20\n20 PRINT 7:END\n30 PRINT 9\n",0,"7\n");
+    flow_program("10 IF 1 THEN GOSUB 100 ELSE PRINT 99\n20 PRINT 8:END\n100 PRINT 7:RETURN\n",0,"7\n8\n");
+    flow_program("10 FOR I=1 TO 2:IF I=1 THEN PRINT I ELSE PRINT I+10\n20 NEXT I\n",0,"1\n12\n");
+    flow_program("10 IF 0 THEN PRINT 1 ELSE A=3:PRINT A\n",0,"3\n");
+    flow_program("10 ELSE PRINT 3\n",BASIC_SYNTAX,"");
+    flow_program("10 FOR I=2 TO 1:IF 1 THEN FOR J=1 TO 2\n20 NEXT J:NEXT I:PRINT 7\n",0,"7\n");
+    flow_program("10 FOR I=2 TO 1:IF 0 THEN NEXT I ELSE PRINT 99\n20 PRINT 7\n",0,"7\n");
+    flow_program("10 IF 0 THEN DATA 1 ELSE DATA 2\n20 READ A,B:PRINT A;B\n",0,"12\n");
+    basic_destroy(&b); puts("PASS: BASIC inline/nested IF/THEN/ELSE, skipped effects and control flow"); return 0;
 }
 #endif
 #ifdef BASIC_ARRAY_TESTS
@@ -174,6 +200,7 @@ int main(void) {
 }
 #endif
 #ifdef BASIC_FLOW_TESTS
+#ifndef BASIC_FLOW_IO_TESTS
 static void flow_tests(void) {
     submit("FOR I=1 TO 3",BASIC_UNSUPPORTED); submit("NEXT",BASIC_UNSUPPORTED);
     submit("GOSUB 10",BASIC_UNSUPPORTED); submit("RETURN",BASIC_UNSUPPORTED);
@@ -213,6 +240,7 @@ static void flow_tests(void) {
     flow_program("10 FOR I=1 TO 2:GOTO 20\n20 GOTO 20\n",BASIC_BREAK,"");
     submit("NEW",0);
 }
+#else
 static void io_tests(void) {
     char long_input[90]; unsigned int i;
     keys="42\r"; submit("INPUT A",0); CHECK(b.variables[0]==42 && !strcmp(output,"? 42\n"));
@@ -253,8 +281,15 @@ static void io_tests(void) {
     submit("LOAD \"TEST.BAS\"",0); submit("READ B",0); CHECK(b.variables[1]==9);
     submit("NEW",0); submit("READ B",BASIC_OUT_DATA); submit("RESTORE",0);
 }
+#endif
 int main(void) {
-    basic_init(&b,&host); flow_tests(); io_tests(); basic_destroy(&b);
+    basic_init(&b,&host);
+#ifdef BASIC_FLOW_IO_TESTS
+    io_tests();
+#else
+    flow_tests();
+#endif
+    basic_destroy(&b);
     CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]);
     puts("PASS: BASIC control flow, numeric INPUT and DATA/READ/RESTORE"); return 0;
 }
@@ -432,7 +467,7 @@ int main(void) {
     puts("PASS: BASIC substring functions, nesting, boundaries and failure preservation"); return 0;
 }
 #endif
-#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS)
+#if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS) && !defined(BASIC_IF_TESTS)
 static unsigned int crc_reference(unsigned int value,unsigned char byte) {
     unsigned char bit; unsigned short v=(unsigned short)(value^((unsigned int)byte<<8));
     for(bit=0;bit<8;++bit) {

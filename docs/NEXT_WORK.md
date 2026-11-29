@@ -14,12 +14,15 @@ BASIC bindings and the initial VI edit/save/run workflow. BASIC private overlays
 checked FAT saves, code caching, and the four-bank service/cache reservation
 are implemented. GAME remains a bitmap/sprite/input demonstration, not a
 complete game. VI's initial scope is complete; undo/search and EDIT are separate.
+Inline/nested BASIC IF/THEN/ELSE and shared opaque bitmap TEXT are now implemented
+with examples and automated checks; the user reports all supplied hardware smoke steps worked (2026-11-29).
+The C TEXTDEMO uses the same renderer. See BASIC_PLAN.md for measured costs:
+warm adjacent PRINT improves slightly, while larger modules regress cold tests.
 
 ## Quick, bounded wins
 
 | Work | Scope | Whole item is complete when | Benefit |
 | --- | --- | --- | --- |
-| Richer BASIC IF/THEN/ELSE | Small to medium | Define nesting, colon and skipped-branch rules; implement them; pass host/both-CPU fixtures and ship an example | Most direct next language improvement; helps interactive/game programs |
 | Define the initial BASIC release profile | Small documentation/decision task | Publish required v1 features versus explicit later extensions, numeric rules and acceptance checklist | Prevents an indefinitely expanding definition of "BASIC done"; does not itself finish BASIC |
 | Common command-option helper | Small to medium | Agree existing command conventions; add an app-linked helper and migrate two appropriate consumers with error/help tests | Consistent options for diagnostics, editors and later apps; avoid a generic framework without consumers |
 | VI search or bounded undo | Separate small to medium features | One feature with documented limits, dirty/save behavior and both-CPU tests | Useful editor improvement and possible EDIT reuse; optional, not an unfinished initial VI requirement |
@@ -67,7 +70,7 @@ emulator feature development remains paused until explicitly resumed.
 
 | Work | Scope | Consumers and reuse | Completion boundary |
 | --- | --- | --- | --- |
-| Graphics text | Medium | Shared app-linked text rendering for BASIC graphics PRINT/LOCATE and C-game HUD/help/menu text | Choose font/layout ownership, clipping/colors and bounded rendering; expose both consumers; prove shell recovery and both CPU budgets |
+| Further graphics text | Medium | Extend the shared TEXT renderer to graphical PRINT/LOCATE and richer layout | Bounded literal/scalar/array TEXT and C TEXTDEMO are implemented and hardware smoke steps are accepted. Define cursor/formatting semantics and budgets before further expansion |
 | Sprite/resource bindings | Medium | Reuse existing C sprite/upload/resource helpers in BASIC; establish reusable asset validation and ownership for games | Document BASIC syntax; implement checked bindings, a shipped example, failure cleanup and both-CPU tests; do not duplicate the existing C transport |
 | Timed PSG effects | Medium | Shared nonblocking effect sequencing for BASIC and the complete game | Define channel ownership, timing/mute/cancel semantics; demonstrate one BASIC and one C consumer; check audible output separately from register writes; PCM/music remain later |
 | Stack and I/O performance measurements | Medium, bounded measurement pass | BASIC, VI/EDIT, GAME, file commands and future ports | Measure worst-case stack, cold/warm overlay/SD costs and input latency on both CPUs; compare copying with compression including decompression/scratch cost; publish results and optimize only proven bottlenecks |
@@ -75,11 +78,10 @@ emulator feature development remains paused until explicitly resumed.
 | Real-number/math backend | Large; start with feasibility measurements | General-purpose BASIC and the planned trajectory example | Choose numeric semantics/precision/overflow and measure code/BSS/stack/runtime on both compilers before broad language integration; not a quick parser patch |
 | Sequential file/caching improvements and file APIs | Large if public semantics change | All SD-heavy apps; later BASIC file channels/records | Profile current paths first; define handles, errors, cache invalidation, cancellation and write safety; run FAT fault tests, memory gates and hardware checks |
 
-Graphics text is the clearest next shared feature: bitmap drawing already works,
-but BASIC graphics mode cannot use normal console PRINT, and a finished game
-needs readable HUD/menu text. Existing VI text-mode terminal rendering is a
-useful precedent, not a ready-made bitmap renderer. Keep graphics/session policy
-app-linked and preserve the console/font/VRAM ownership rules.
+The bounded shared text renderer is delivered; BASIC graphics mode still cannot
+use normal console PRINT. Future cursor/layout support can build on TEXT, and
+the complete game can use the existing C renderer for HUD/menu labels. Keep
+graphics/session policy app-linked and preserve console/font/VRAM ownership.
 
 Audio hardware prerequisite, confirmed by the user 2026-11-29: build the
 alternate amplifier circuit and then test VERA PSG. This is open hardware
@@ -109,11 +111,10 @@ Start a measured BASIC responsiveness pass now and keep performance/memory/code-
 size improvements running alongside the feature sequence below. Identify the
 largest current cold/warm bottleneck before choosing the first optimization.
 
-1. Define the bounded BASIC v1 checklist while implementing richer IF/THEN/ELSE.
-2. Deliver shared graphics text with a BASIC example and a C HUD/demo consumer.
-3. Add BASIC sprite/resource bindings over the existing shared helpers.
-4. Add timed PSG effects and complete the relevant physical checks.
-5. Deliver the complete first game using those foundations.
+1. Define the bounded BASIC v1 checklist; inline/nested IF/THEN/ELSE is implemented.
+2. Add BASIC sprite/resource bindings over the existing shared helpers.
+3. Add timed PSG effects and complete the relevant physical checks.
+4. Deliver the complete first game using those foundations.
 
 Continue performance/memory/code-size work alongside this sequence, beginning
 with BASIC's reported slowness; each change needs a bounded workload and measured

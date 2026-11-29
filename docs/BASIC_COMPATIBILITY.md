@@ -18,7 +18,7 @@ small existing C engine before committing to the long-term implementation.
 | Board capabilities | `DEVICE(0..6)` wraps shared app capability declarations, returning -1/0; checked selectors, no attachment probes; see language reference |
 | Shared input | Nonblocking INKEY$, bounded POLL, STICK/STRIG ports 1..4, signed mouse/wheel/buttons/loss samples |
 | Frames | FRAME 1..60, bounded VERA polling and Ctrl-C, explicit Frame timeout |
-| Bitmap graphics | SCREEN 0/1, CLS/COLOR, checked PSET/LINE/CIRCLE, PALETTE; shared cleanup on completion/error/break |
+| Bitmap graphics | SCREEN 0/1, CLS/COLOR, checked PSET/LINE/CIRCLE, PALETTE, opaque 40x30 TEXT (literal/scalar/string-array); shared cleanup on completion/error/break |
 | PSG audio | SOUND with checked raw frequency/volume/waveform/route; MUTE and automatic ownership cleanup |
 | Execution from file | `BASIC file.bas`; runs then returns to shell, nonzero on error |
 | Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST`, `NEW`, `RUN` |
@@ -29,7 +29,7 @@ small existing C engine before committing to the long-term implementation.
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
 | String functions | LEN/ASC/VAL return integers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
 | Output | `PRINT` numeric and string expressions; semicolon concatenates/suppresses final newline; comma inserts one space |
-| Flow | `REM`, colon-separated statements, `GOTO line`, `IF expr THEN line`, `END`, `STOP`; direct-mode jumps report unsupported |
+| Flow | `REM`, colon-separated statements, `GOTO line`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
 | Loops | `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
 | Subroutines | `GOSUB line`, `RETURN`; same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
 | Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal integer or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation |
@@ -71,7 +71,7 @@ use logical offsets and are not saved. Deploy all eight matching module files.
   real arithmetic, math functions, structured source and procedures.
 - Real arithmetic is needed by the trajectory-game goal; this prototype's
   integer division is not the proposed final default `/` behavior.
-- Remaining device extensions: graphical text, sprites/resources, richer audio,
+- Remaining device extensions: graphical PRINT/LOCATE, sprites/resources, richer audio,
   LCD and RTC bindings. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.

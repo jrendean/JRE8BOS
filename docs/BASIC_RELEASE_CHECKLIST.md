@@ -30,7 +30,10 @@ These checks record implemented scope, not final release acceptance. Preserve
 32,767 source bytes, 79-byte numbered lines, 255-byte strings, existing bounded
 control/depth limits, the 512-byte production stack gate and public C interfaces.
 Current peak storage is 14 banks/four catalog slots; changes require new measurements
-and documentation. Deploy all eight matching format-12 files; no resident ABI growth.
+and documentation. Deploy all eight matching format-13 files; no resident ABI growth.
+The shared FWRITE retains header version 12 for VI compatibility. Initial
+performance/stack/compression evidence is in [MEMORY_REVIEW.md](MEMORY_REVIEW.md);
+the final-candidate and hardware gates below remain open.
 
 ## Remaining release gates
 

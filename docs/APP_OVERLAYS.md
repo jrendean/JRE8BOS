@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI stays 0x002E;
-module format 12 is private to this app. CPU interrupts remain disconnected.
+module format 13 is private to this app; the shared FWRITE and VI modules remain version 12. CPU interrupts remain disconnected.
 
 VI.COM also uses the checked loader and FWRITE.OVL, with a separate kind-8
 VI.OVL and fixed editor context. Its code cache and document have their own
@@ -28,7 +28,7 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 
 | CPU range | Use |
 | --- | --- |
-| $2D00-$3FFF | Fixed frontend/context, event queues and the 64-byte I/O bounce workspace |
+| $2D00-$3FFF | Fixed frontend/context, event queues and the 96-byte I/O bounce workspace |
 | $4000-$41FF | Flat scratch: LOAD sector, string commit/evaluation value, per-expression keyboard cache |
 | $4200-$7CFF | One code overlay and its private BSS |
 | $7D00-$7EFF | Unchanged minimum 512-byte C stack reserve |
@@ -73,7 +73,7 @@ Every code cache has a separate slot, avoiding eviction on string commits.
 The fixed frontend dispatches service requests and resumes directly; BASICCTL
 handles startup, prompting and final reporting.
 
-Source/value transfers use fixed 64-byte I/O scratch. Z80 code restores also
+Source/value transfers use fixed 96-byte I/O scratch. Z80 code restores also
 bounce through it, servicing input between chunks. On 6502, fixed frontend code issues a bulk restore directly
 into the overlay: the resident reader safely maps/unmaps through its own
 small buffer. Overlay callers still bounce before bank services. Bank-window
@@ -102,12 +102,12 @@ throughout. No callback may return into an overwritten overlay.
 SAVE defers the writer switch until parsing returns. The fixed command buffer
 holds the filename; FWRITE's object-source adapter reads through 64 bytes of
 fixed workspace. Active source bytes are streamed, never private cache bytes.
-LIST remains in the engine for inspection after an optional module fails.
+LIST lives in BASICIO; a missing or damaged I/O module reports a file error.
 
 ## Code caches
 
 The engine snapshot uses the inactive source object's lower region, which is
-scratch between edits/LOAD operations. It is invalidated before submit and
+scratch between edits/LOAD operations. It is invalidated before numbered edits and
 before LOAD can overwrite/swap staging. Control/device caches use BASIC-A's
 private tail and survive source edits. Warm loads restore payload and clear BSS.
 Cold loads validate the module before caching; failed cache transfers fall back
@@ -142,14 +142,14 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 12
+## Private module format, version 13
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | Private version 12 |
+| 4 | BASIC role versions 13; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
 | 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices |
 | 7 | Reserved zero |
@@ -163,8 +163,7 @@ The 20-byte header uses explicit little-endian unsigned words.
 The loader checks all identity/range fields, API size/address, exact read/EOF
 and CRC before publishing an API pointer. Cached modules additionally match the
 frontend's expected layout tuple. Older versions and wrong-CPU modules are
-rejected. Format 12 adds the I/O-module cache API;
-all eight files must be deployed together.
+rejected. Format 13 unifies command/execution text, reorders fixed fields and uses 96-byte bank transfers. FWRITE retains its version-12 ABI for VI compatibility; all eight matching BASIC files must be deployed together.
 
 ## Strings and numeric preparation
 
@@ -200,14 +199,14 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
-| stub | 4184/680; $4000 | 3658/686; $3DF8 |
-| BASIC | 14443/0; $7A6B | 12587/2; $732D |
-| BASICCTL | 2843/0; $4D1B | 1929/2; $498B |
-| BASICDEV | 14267/634; $7C35 | 12314/636; $7496 |
-| BASICIO | 15052/10; $7CD6 | 13686/12; $7782 |
-| BASICSTR | 15084/0; $7CEC | 13382/2; $7648 |
-| BASICMEM | 14686/258; $7C60 | 12091/260; $723F |
+| stub | 4208/632; $3FE8 | 3679/638; $3DDD |
+| BASIC | 14522/0; $7ABA | 12599/2; $7339 |
+| BASICCTL | 2938/0; $4D7A | 1939/2; $4995 |
+| BASICDEV | 14449/634; $7CEB | 12596/636; $75B0 |
+| BASICIO | 15080/10; $7CF2 | 13686/12; $7782 |
+| BASICSTR | 15096/0; $7CF8 | 13382/2; $7648 |
+| BASICMEM | 14730/258; $7C8C | 12205/260; $72B1 |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
-The fixed 6502 frontend exactly fills its region; further growth requires space
+The fixed frontend has 24/547 bytes of space on 6502/Z80; further growth requires space
 recovery. The builder enforces these boundaries rather than reducing the stack.

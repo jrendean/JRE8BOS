@@ -3,13 +3,14 @@
 #include "basic.h"
 #include "app_common.h"
 #include "app_overlay_cache.h"
+typedef char basic_cache_buffer_fits[(BASIC_IO_BYTES>=APP_OVERLAY_CACHE_BYTES)?1:-1];
 
 enum { BASIC_OP_DONE, BASIC_OP_INIT, BASIC_OP_LOAD, BASIC_OP_SUBMIT,
        BASIC_OP_RESUME, BASIC_OP_IO, BASIC_OP_WRITE, BASIC_OP_DEVICE,
        BASIC_OP_STOP };
 typedef struct {
     basic interpreter;
-    char text[BASIC_LINE_BYTES];
+    /* module_kind is an edit flag for SUBMIT, then an overlay index for I/O. */
     unsigned char phase, file_mode,operation,save_pending,module_kind;
     /* graphics bit 0 owns the session; bit 1 validates the loaded sprite image. */
     unsigned char graphics, audio, service_ready, service_operation,service_store;

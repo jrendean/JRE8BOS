@@ -116,7 +116,7 @@ accepted milestones and evidence boundaries are in [WORK_STATUS.md](WORK_STATUS.
 - Initial VI.COM and its typing fix are accepted; undo/search and EDIT remain
   distinct optional/future work. See [VI.md](VI.md).
 - BASIC's integer/string/array and shared input/frame/bitmap/PSG bindings are
-  delivered in the matching eight-file format-12 package. The broader BASIC
+  delivered in the matching eight-file format-13 package. The broader BASIC
   language profile is incomplete; inline/nested IF and bounded graphics TEXT are implemented, and the user accepts the supplied hardware smoke steps (2026-11-29).
 - Performance, memory reduction and code-sprawl review are standing work alongside
   feature delivery. BASIC remains slow. Publish bounded before/after results;

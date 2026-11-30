@@ -53,7 +53,7 @@ SAVE behavior; guest acceptance also exercises actual VERA SPI/SD writes.
 
 ## Required later slices
 
-The eight-file format-12 package is documented in APP_OVERLAYS.md. Source
+The eight-file format-13 package is documented in APP_OVERLAYS.md. Source
 remains 32,767 bytes and strings remain 255 bytes. BASIC-A reserves four banks,
 BASIC-B four, numeric arrays two lazily and strings four lazily: 14 banks and
 four catalog slots at peak. Additional BASIC-A storage holds private state and
@@ -79,7 +79,7 @@ use logical offsets and are not saved. Deploy all eight matching module files.
   LCD and RTC bindings. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-12 caches.
+  Separate historical version-10 measurements from the current format-13 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

@@ -15,6 +15,7 @@ static int profile;
 static void output(void *context,emu_tick tick,uint8_t data)
 { (void)context; (void)tick; CHECK(used+1<sizeof serial); serial[used++]=(char)data; }
 #include "profile.h"
+#include "stack.h"
 static void cycles(uint64_t n) { CHECK(emu_runner_cycles(&runner,n)==EMU_OK); }
 static void adapter(uint8_t type,uint8_t device,uint8_t lo,uint8_t hi) {
     CHECK(emu_gpio_queue_input(&machine->gpio,type|((uint32_t)device<<8)|((uint32_t)lo<<16)|((uint32_t)hi<<24))==EMU_OK);
@@ -54,8 +55,11 @@ static unsigned int command(const char *text,const char *prompt)
 {
     uint64_t attribution[PROF_KINDS],calls[PROF_KINDS];
     unsigned int offset=used,i; uint64_t started=runner.cycles,reads=machine->vera.card.reads; clock_t host_start=clock();
-    if(prof_enabled && !strcmp(text,"BASIC\r")) runner.trace=prof_trace;
-    if(prof_enabled && !strcmp(text,"BASIC\r")) { prof_depth=prof_role=prof_sync=0; runner.trace=prof_trace; }
+    if(!strncmp(text,"BASIC",5) && (text[5]=='\r' || text[5]==' ')) {
+        if(stack_enabled) stack_armed=1;
+        if(prof_enabled) prof_depth=prof_role=prof_sync=0;
+        if(prof_enabled || stack_enabled) runner.trace=inspect_trace;
+    }
     memcpy(attribution,prof_cycles,sizeof attribution); memcpy(calls,prof_calls,sizeof calls);
     for(i=0;text[i];++i) {
         send_byte((uint8_t)text[i]);
@@ -99,6 +103,7 @@ int main(int argc,char **argv)
     CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK); machine->uart.output=output;
     CHECK(!machine->vera_irq_connected && !machine->uart_irq_connected);
     basic_profile_init(argv[1]);
+    stack_enabled=(unsigned char)(getenv("JRE8BOS_BASIC_STACK")!=NULL);
     wait(0,"A:\\>");
     offset=command("BNKTEST\r","A:\\>"); CHECK(strstr(serial+offset,"PASS BANK WRITE") && !machine->mmu.bank_enabled);
     if(!strcmp(test,"c-text")) {
@@ -267,6 +272,67 @@ int main(int argc,char **argv)
         offset=command("FRAME MOUSE(0)+1\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         command("BYE\r","A:\\>"); goto finished;
     }
+    if(!strcmp(test,"memory-context")) {
+        command("30 PRINT \"THREE\"\r","Ready"); command("10 PRINT \"ONE\"\r","Ready");
+        command("20 PRINT \"TWO\"\r","Ready"); command("  20 PRINT \"UPDATED\"\r","Ready"); command("30\r","Ready");
+        offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"10 PRINT \"ONE\"\r\n20 PRINT \"UPDATED\""));
+        command("SAVE \"CONTEXT.BAS\"\r","Ready"); command("NEW\r","Ready"); command("LOAD \"CONTEXT.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"ONE\r\nUPDATED\r\n"));
+        command("BYE\r","A:\\>");
+        offset=command("BASIC CONTEXT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ONE\r\nUPDATED\r\n"));
+        offset=command("BASIC CONTEXT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ONE\r\nUPDATED\r\n"));
+        for(unsigned int n=0;n<3;++n) {
+            offset=command("BASIC CONTEXT.BAS EXTRA\r","A:\\>"); CHECK(strstr(serial+offset,"Usage: BASIC"));
+        }
+        offset=command("BASIC CONTEXT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"UPDATED\r\n"));
+        goto finished;
+    }
+    if(!strcmp(test,"stack-stress")) {
+        offset=command("PRINT (((1)))\r","Ready"); CHECK(strstr(serial+offset,"1\r\n"));
+        offset=command("PRINT LEFT$(RIGHT$(\"abcdef\",5),3)\r","Ready"); CHECK(strstr(serial+offset,"bcd\r\n"));
+        command("DIM A(2),B$(0):B$(0)=\"abcdef\"\r","Ready");
+        command("MID$(B$(0),2,3)=RIGHT$(B$(0),3)\r","Ready");
+        command("10 GOSUB 100:END\r","Ready");
+        for(unsigned int n=100;n<800;n+=100) { char line[64]; snprintf(line,sizeof line,"%u GOSUB %u:RETURN\r",n,n+100); command(line,"Ready"); }
+        command("800 FOR A=1 TO 1:FOR B=1 TO 1:FOR C=1 TO 1:FOR D=1 TO 1\r","Ready");
+        command("810 FOR E=1 TO 1:FOR F=1 TO 1:FOR G=1 TO 1:FOR H=1 TO 1\r","Ready");
+        command("820 NEXT H:NEXT G:NEXT F:NEXT E:NEXT D:NEXT C:NEXT B:NEXT A:RETURN\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("SAVE \"STACK.BAS\"\r","Ready"); command("LOAD \"STACK.BAS\"\r","Ready");
+        command("NEW\r","Ready"); command("10 INPUT A$\r","Ready"); offset=command("RUN\r","? ");
+        command("stack input\r","Ready");
+        offset=command("SCREEN 1:CLS 1:LINE 0,0,12,12:TEXT 2,2,\"STACK\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("SCREEN 1:PSET 320,0\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        command("NEW\r","Ready"); command("10 GOTO 10\r","Ready");
+        send_byte('R'); send_byte('U'); send_byte('N'); send_byte('\r'); cycles(2000000);
+        offset=used; send_byte(3); wait(offset,"Ready"); CHECK(strstr(serial+offset,"Break"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"performance-device")) {
+        command("10 SCREEN 1:CLS 1\r","Ready");
+        command("20 FOR I=1 TO 2:COLOR 2:PSET 2,2:COLOR 3:PSET 3,2:NEXT I\r","Ready");
+        command("30 SCREEN 0\r","Ready");
+        puts("WORKLOAD device_cold");
+        offset=command("RUN\r","Ready"); CHECK(!strstr(serial+offset,"? ") && machine->vera.vram[0x10141]==0x23);
+        puts("WORKLOAD device_warm");
+        offset=command("RUN\r","Ready"); CHECK(!strstr(serial+offset,"? ") && machine->vera.vram[0x10141]==0x23);
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"device-batch")) {
+        uint64_t started;
+        command("1 PRINT \"BATCH ACTIVE\"\r","Ready");
+        command("5 DIM A(0):A(0)=5\r","Ready");
+        command("10 SCREEN 1:CLS 1:COLOR 2:PSET 5,5:PSET 6,5\r","Ready");
+        command("20 IF 1 THEN PSET 8,5,3:PSET 9,5,4 ELSE PSET 11,5,15\r","Ready");
+        command("30 COLOR LEN(\"abc\"):PSET 10,5:COLOR A(0):PSET 12,5\r","Ready");
+        command("40 LINE 1,8,7,8,6:CIRCLE 20,20,2,7:PALETTE 2,4095\r","Ready"); command("50 GOTO 50\r","Ready");
+        offset=command("RUN\r","BATCH ACTIVE"); started=runner.cycles;
+        while(machine->vera.vram[0x1fa04]!=255 && runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
+        CHECK(machine->vera.vram[0x10322]==0x12 && machine->vera.vram[0x10323]==0x21);
+        CHECK(machine->vera.vram[0x10324]==0x34 && machine->vera.vram[0x10325]==0x31 && machine->vera.vram[0x10326]==0x51);
+        send_byte(3); wait(offset,"Ready"); CHECK(machine->vera.regs[13]==0x60);
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"sprites")) {
         unsigned char font[2048],palette[512]; unsigned int i; uint64_t started; char path[128];
         memcpy(font,machine->vera.vram+0xf000,sizeof font); memcpy(palette,machine->vera.vram+0x1fa00,sizeof palette);
@@ -367,9 +433,12 @@ int main(int argc,char **argv)
     if(!strncmp(test,"io-",3)) {
         command("NEW\r","Ready"); command("10 READ A:PRINT A:END\r","Ready"); command("20 DATA 7\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error"));
-        offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"20 DATA 7"));
+        offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"File error"));
         offset=command("A=9\r","Ready"); CHECK(!strstr(serial+offset,"? "));
-        command("BYE\r","A:\\>"); goto finished;
+        offset=command("SAVE \"IOKEEP.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("BYE\r","A:\\>");
+        offset=command("TYPE IOKEEP.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"20 DATA 7"));
+        goto finished;
     }
     if(!strcmp(test,"io")) {
         command("INPUT \"NUMBER\";A\r","NUMBER? ");

@@ -1,5 +1,8 @@
 # Portable General-Purpose BASIC Plan
 
+The current format-13 performance candidate, stack samples and compression
+experiment are measured in [MEMORY_REVIEW.md](MEMORY_REVIEW.md). The user accepts the hardware smoke on both systems (2026-11-29); physical timing comparisons remain open, and older results below are historical.
+
 The finite initial integer release scope and acceptance gates are defined in
 [BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
 
@@ -93,7 +96,7 @@ allocation are explicit; changing a line must invalidate cached offsets.
 
 The initial flat prototype has been replaced by a bounded banked source store.
 ABI `0x002E` adds `mem_bank_object_write`; BASIC uses logical offsets and fixed
-64-byte transfer buffers. Active and staging objects reserve 65,535 bytes each for source and code caches, with
+96-byte transfer buffers. Active and staging objects reserve 65,535 bytes each for source and code caches, with
 32,767 usable source bytes. Edits/LOAD swap stores only after success; SAVE
 streams the active object. Do not bypass the ABI using raw mapping, especially
 on 6502 where the bank window overlaps app code and the C stack.
@@ -276,7 +279,7 @@ Original version-9 packages were snapshotted before editing. The same five
 asserted workloads ran against original and version-10 packages in isolated
 SD images, unthrottled at simulated 10 MHz. This is emulated time, not measured
 hardware wall time. Before optimization, checked SD loading accounted for
-approximately 96ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ99.8% of each workload's cycles; parsing, value-bank transfers
+approximately 96ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ99.8% of each workload's cycles; parsing, value-bank transfers
 and remaining dispatch/console work were much smaller. The change targets that
 measured cost rather than changing arithmetic semantics or emulator pacing.
 | CPU | Workload | Before (simulated s) | After (simulated s) | Speedup | SD reads before / after |
@@ -313,7 +316,7 @@ fixed space for the transfer buffer. Full matched packages must be deployed.
 - [x] Unsigned byte comparisons in numeric expression contexts.
 - [x] One-dimensional string arrays with checked indexes and INPUT targets.
 - [x] Atomic, overlapping-safe MID$ assignment for scalars and elements.
-- [x] BASICMEM overlay and shared scratch handoff; initially format 9, now deploy the matching format-12 package.
+- [x] BASICMEM overlay and shared scratch handoff; initially format 9, now deploy the matching format-13 package.
 - [ ] The first execution-speed pass above is complete. Remaining speed work and the real arithmetic required by the trajectory example continue. Inline/nested IF is implemented; Multidimensional arrays and string READ/DATA are separate future work.
 
 The STREXT.BAS guest run measured approximately 994 million 6502 cycles and

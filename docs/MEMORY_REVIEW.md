@@ -157,3 +157,116 @@ not guaranteed recoverable space.
 - Large BASIC/editor executables may eventually need overlays or a new loader
   contract. Data banking alone does not enlarge executable address space. Decide
   that from measured feature slices after this focused pass, not a broad rewrite.
+
+## BASIC performance and memory candidate (2026-11-29)
+
+The initial integer release checklist is committed as 890fc17. This subsequent
+performance candidate uses private BASIC format 13, preserving the shared
+version-12 FWRITE/VI ABI and OS ABI 0x002E. The user reports this candidate works on both physical systems (2026-11-29). Z80 BASIC remains subjectively slower; no hardware timing ratio or CPU/compiler/bus cause has been established.
+
+One 80-byte fixed command buffer was redundant with the execution-line buffer.
+They now share storage. Numbered edits preserve their submitted record in idle
+value scratch while scanning existing lines; SAVE keeps its deferred filename
+in fixed text; file arguments are copied after interpreter initialization.
+Bank/source/code transfers grow from 64 to 96 bytes, using 32 of the recovered
+bytes. Net fixed BSS savings are 48 bytes per CPU, with all capacities retained.
+The scratch array moves after hot execution fields to avoid expensive long
+field offsets. Packing 16-byte module descriptors to 14 was rejected: the 6502
+frontend grew by 54 bytes because indexing code outweighed the 12 data bytes saved.
+
+| Budget | Before | Candidate |
+| --- | --- | --- |
+| 6502 frontend payload/BSS | 4184/680 | 4208/632 |
+| 6502 fixed-region free bytes | 0 | 24 |
+| Z80 frontend payload/BSS | 3658/686 | 3679/638 |
+| Z80 fixed-region free bytes | 520 | 547 |
+| Source/string limits | 32767/255 bytes | unchanged |
+| Peak banks/catalog slots | 14/4 | unchanged |
+
+Engine/I/O snapshots now survive non-editing submissions, including RUN, NEW,
+assignments and SAVE. Numbered edits (including leading whitespace) and LOAD
+invalidate them before staging can overwrite their slots. Adjacent device
+statements stay in BASICDEV when their arguments need no preparation; function
+or string operands return to the normal engine/value path. Checkpoints and
+ELSE/colon boundaries remain respected. Both changes reduce full code copies.
+
+### Before/after timing
+
+Simulated 10 MHz guest cycles with unchanged emulator devices; not physical
+elapsed-time claims. Reproduce with scripts/profile_basic.ps1 -IncludeDevice.
+Baseline snapshots/CSV are under output/tests/basic/performance/before-memory;
+after-memory and memory-release CSV/logs record this candidate. First RUN includes
+cold module work. The device workload performs two iterations of four drawing
+statements and is measured both cold and on a second RUN.
+
+| CPU | Workload | Before Mcycles | After Mcycles | Cycle change | SD reads before/after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 6502 | scalar | 49.317 | 45.766 | -7.2% | 124/124 |
+| 6502 | array | 60.667 | 57.166 | -5.8% | 122/122 |
+| 6502 | string | 45.566 | 42.427 | -6.9% | 62/62 |
+| 6502 | functions | 37.410 | 34.292 | -8.3% | 62/62 |
+| 6502 | print | 8.302 | 5.525 | -33.4% | 0/0 |
+| z80 | scalar | 157.795 | 152.568 | -3.3% | 866/866 |
+| z80 | array | 168.596 | 157.170 | -6.8% | 782/782 |
+| z80 | string | 116.945 | 103.655 | -11.4% | 433/433 |
+| z80 | functions | 102.087 | 92.615 | -9.3% | 433/433 |
+| z80 | print | 11.955 | 7.720 | -35.4% | 0/0 |
+| 6502 | device_cold | 95.867 | 72.116 | -24.8% | 120/122 |
+| 6502 | device_warm | 78.416 | 36.716 | -53.2% | 62/0 |
+| z80 | device_cold | 239.794 | 194.246 | -19.0% | 809/809 |
+| z80 | device_warm | 178.794 | 62.953 | -64.8% | 433/0 |
+
+### Sampled stack evidence
+
+Read-only instruction-boundary tracing adds no guest canaries, instructions or
+emulator/device changes. Enable JRE8BOS_BASIC_STACK=1 and run the stack-stress,
+memory-context or device-batch guest cases. The stress case includes nested
+logical calls/loops, deep numeric expressions, strings/arrays, INPUT, LOAD/SAVE,
+graphics/errors and cancellation. These are representative samples, not a proof
+of worst-case use for every accepted expression or I/O path; the release gate
+for final-candidate coverage remains open.
+
+| CPU | Observed stress use | Remaining reserved space |
+| --- | --- | --- |
+| 6502 C software stack | 279 bytes below $7F00 | 233 bytes above $7D00 |
+| 6502 CPU stack | 74 bytes including inherited calls; 48 additional bytes | 182 bytes of page one |
+| Z80 shared CPU stack | Minimum SP $810C; 458 bytes below entry SP $82D6 | 268 bytes above $8000 |
+
+The Z80 runtime uses its existing $8000..$83FF system stack; the common 512-byte
+app build gate is not a measurement of that stack. The 6502 tracer samples c_sp
+at calls/returns/stack accesses to avoid mistaking paired-byte pointer updates
+for real allocation. Current linker layouts place c_sp at zero-page $00.
+
+### Compression experiment
+
+scripts/measure_basic_compression.ps1 tests a portable PackBits-style RLE against
+flat memcpy on the actual engine payload, checking a complete round trip on
+sim65 and Z80 ticks. Costs exclude SD, bank mapping and production decoder space;
+6502 counter reads and Z80 phase markers have small measurement overheads.
+It needs the installed sim65 counter API (sim65.h). The test-only codec is not
+linked into production.
+
+| CPU | Raw / packed bytes | Flat copy cycles | Encode cycles | Decode cycles |
+| --- | ---: | ---: | ---: | ---: |
+| 6502 | 14522 / 14636 | 225166 | 5078699 | 381027 |
+| Z80 | 12599 / 12656 | 264673 | 7232309 | 379055 |
+
+RLE enlarges these images and adds decode work, so it is not adopted. This does
+not rule out LZ-family codecs; their ratio, streamed bank costs, code/scratch
+requirements and input latency need separate measurements before adoption.
+
+### Validation and handoff
+
+Both CPU builds retain the production stack/region gates. Simulator/native
+language fixtures, device batching/fallback/cancellation tests, command editing/
+SAVE/LOAD/file-mode tests, bank-boundary flow/I/O, strings, CRC-valid old-version
+rejection and shared VI/writer compatibility are covered by the candidate checks.
+Old BASIC modules are rejected even with valid CRCs. The former I/O-fault fixture
+incorrectly assumed LIST lived in the engine; it now expects LIST's file error
+and proves source preservation through SAVE plus the independent TYPE command.
+
+Deploy the complete matching eight-file BASIC package. VI files and FWRITE are
+byte-identical to their previous staged versions. Refresh managed emulator
+images after staging. Physical smoke is accepted on both systems; audible PSG acceptance remains open;
+see tests/basic/README.md and BASIC_RELEASE_CHECKLIST.md. Performance and memory
+work continues beyond this measured candidate.

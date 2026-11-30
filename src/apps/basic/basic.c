@@ -234,7 +234,15 @@ unsigned char basic_submit(basic *b,const char *text)
 {
     b->error=b->depth=b->stopped=b->request=b->pending=0; b->line=b->jump=0; b->cursor=text; spaces(b);
     b->pc.column=0;
-    if(*b->cursor>='0' && *b->cursor<='9') edit(b,b->cursor);
+    if(*b->cursor>='0' && *b->cursor<='9') {
+#ifdef JRE8BOS_APP
+        /* Numbered edits scan existing lines into text; preserve the submitted
+         * record in otherwise idle value scratch while that scan runs. */
+        strcpy(basic_string_buffer,b->cursor); edit(b,basic_string_buffer);
+#else
+        edit(b,b->cursor);
+#endif
+    }
     else if(word(b,"LOAD")) b->request=BASIC_REQUEST_LOAD;
     else if(word(b,"SAVE")) b->request=BASIC_REQUEST_SAVE;
     else if(word(b,"RUN")) { spaces(b); if(*b->cursor) b->error=BASIC_SYNTAX; else run(b); }

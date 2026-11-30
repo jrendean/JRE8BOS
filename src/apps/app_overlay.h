@@ -7,6 +7,10 @@
 #define APP_OVERLAY_SCRATCH 0x4000U
 #define APP_OVERLAY_SCRATCH_BYTES 512U
 #define APP_OVERLAY_LIMIT 0x7D00U
+#ifndef APP_OVERLAY_VERSION
+/* VI defaults to 12; BASIC's private context uses 13. FWRITE stays 12. */
+#define APP_OVERLAY_VERSION 12
+#endif
 #define APP_OVERLAY_BASIC 1
 #define APP_OVERLAY_FWRITE 2
 #define APP_OVERLAY_BASICIO 3

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),
-      [string]$BasicRoot,[string]$Executable,
+      [string]$BasicRoot,[string]$Executable,[switch]$IncludeDevice,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='current')
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
@@ -15,7 +15,12 @@ try {
     $env:JRE8BOS_BASIC_TIMING='1'; $env:JRE8BOS_BASIC_PROFILE_ROOT=$BasicRoot
     foreach($board in $Machine) {
         $log=Join-Path $resultRoot "$Label-$board.log"
-        & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -Executable $Executable -BasicRoot $BasicRoot -Case performance -Machine $board | Tee-Object -FilePath $log
+        $cases=@('performance'); if($IncludeDevice){$cases+='performance-device'}
+        $append=$false
+        foreach($case in $cases) {
+            & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -Executable $Executable -BasicRoot $BasicRoot -Case $case -Machine $board | Tee-Object -FilePath $log -Append:$append
+            $append=$true
+        }
         $workload=''; $step=$null
         foreach($line in Get-Content -LiteralPath $log) {
             if($line -match '^WORKLOAD (\w+)$'){$workload=$Matches[1]}
@@ -28,7 +33,7 @@ try {
                 $results+=[pscustomobject]$step; $step=$null
             }
         }
-        if(@($results | Where-Object CPU -eq $board).Count -ne 5){throw "Incomplete profile for $board"}
+        if(@($results | Where-Object CPU -eq $board).Count -ne $(if($IncludeDevice){7}else{5})){throw "Incomplete profile for $board"}
     }
     $csv=Join-Path $resultRoot "$Label.csv"
     $results | Select-Object CPU,Label,Workload,Cycles,SdReads,load_cycles,load_calls,bank_cycles,bank_calls,expression_cycles,expression_calls,cache_cycles,cache_calls,other_cycles | Export-Csv -LiteralPath $csv -NoTypeInformation

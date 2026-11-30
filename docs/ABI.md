@@ -17,7 +17,7 @@ This document describes the ABI and memory layout that exists today. It is descr
     `PWD.COM`, `DIR.COM`, `DATE.COM`, `TOUCH.COM`, `DEL.COM`, `REN.COM`, `ECHO.COM`,
     `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, and the
     integer/string/device-profile `BASIC.COM` and modal editor `VI.COM`.
-  - BASIC's eight-file private format-12 package is listed in
+  - BASIC's eight-file private format-13 package is listed in
     [APP_OVERLAYS.md](APP_OVERLAYS.md); deploy it together.
   - VI uses matching VI.COM/VI.OVL and the shared FWRITE.OVL;
     see [VI.md](VI.md). Private overlays do not change the resident ABI.

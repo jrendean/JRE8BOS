@@ -36,6 +36,18 @@ slow. BASIC responsiveness is an active problem, even though input correctness
 and the current bindings are accepted. Track bounded improvements within this
 standing workstream and publish their individual completion evidence.
 
+- [ ] Investigate selective CPU-specific assembly behind existing C interfaces.
+  The user reports the format-13 hardware smoke works on both systems, but Z80
+  BASIC still feels slower (2026-11-29). Equal MHz does not establish comparable
+  throughput or prove an inherent CPU limit. Profile bank/overlay transfers,
+  SD/input paths and interpreter arithmetic/parsing; inspect generated code and
+  compiler runtime calls before choosing a small optimization. Prefer a shared
+  OS/platform improvement when it benefits several apps. Keep one portable C
+  BASIC implementation, C-visible APIs and a portable fallback for future CPUs;
+  do not create a separate assembly interpreter per processor. Close each
+  optimization with size/stack/cycle/input-latency evidence and physical checks.
+  This is investigation scope; the existing assembly approval rule still applies.
+
 - Profile BASIC startup and ordinary programs: cold/warm SD reads, module loads,
   CRC work, expression/string reparsing, bank-service calls/copies and time spent
   servicing input or waiting for devices. Separate first-launch and steady-state
@@ -111,7 +123,10 @@ Start a measured BASIC responsiveness pass now and keep performance/memory/code-
 size improvements running alongside the feature sequence below. Identify the
 largest current cold/warm bottleneck before choosing the first optimization.
 
-1. Close the remaining gates in BASIC_RELEASE_CHECKLIST.md; initial integer release scope is defined. Start with measured performance/memory/stack work.
+1. Close the remaining gates in BASIC_RELEASE_CHECKLIST.md on a frozen candidate.
+   The first performance/memory pass is complete and hardware-accepted on both
+   systems; finish the release test/fault/capacity sweep and stack coverage, plus
+   the alternate amplifier and audible PSG checks. Further optimization remains ongoing.
 2. Add timed PSG effects and complete the relevant physical checks.
 3. Deliver the complete first game using those foundations.
 

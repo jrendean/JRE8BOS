@@ -6,7 +6,13 @@
 #endif
 #define BASIC_LINE_BYTES 80
 #define BASIC_DEPTH 4
+#ifndef BASIC_IO_BYTES
+#ifdef JRE8BOS_APP
+#define BASIC_IO_BYTES 96
+#else
 #define BASIC_IO_BYTES 64
+#endif
+#endif
 #define BASIC_NO_STORE 255
 #ifdef JRE8BOS_APP
 #define BASIC_SOURCE_A_BYTES 65535U
@@ -53,7 +59,7 @@ typedef struct {
 } basic_host;
 struct basic {
     basic_host host;
-    char text[BASIC_LINE_BYTES],io[BASIC_IO_BYTES];
+    char text[BASIC_LINE_BYTES];
     int variables[26];
     const char *cursor;
     unsigned int used,line,jump;
@@ -68,6 +74,9 @@ struct basic {
     unsigned char data_active,request,input_cr;
     unsigned int arrays[26],array_used;
     unsigned char array_store,string_store,pending,eval_peak;
+    /* Keep frequently accessed execution fields within short indexed reach.
+     * Only the scratch array grows; every byte remains in fixed frontend RAM. */
+    char io[BASIC_IO_BYTES];
 };
 enum { BASIC_OK,BASIC_SYNTAX,BASIC_RANGE,BASIC_FULL,BASIC_DIVZERO,
        BASIC_MISSING_LINE,BASIC_BREAK,BASIC_IO,BASIC_UNSUPPORTED,

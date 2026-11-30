@@ -12,7 +12,7 @@
 
 static basic_runtime runtime;
 #define interpreter runtime.interpreter
-#define input runtime.text
+#define input interpreter.text
 static unsigned char cache_valid;
 static unsigned char io_store;
 #define state_store runtime.service_store
@@ -233,7 +233,8 @@ void transient_main(void) {
             } else if(operation==BASIC_OP_LOAD) {
                 cache_valid&=51; (void)engine->load(&interpreter,input);
             } else if(operation==BASIC_OP_SUBMIT) {
-                runtime.save_pending=0; cache_valid&=51;
+                runtime.save_pending=0;
+                if(runtime.module_kind) cache_valid&=51;
                 (void)engine->submit(&interpreter,input);
             } else if(operation==BASIC_OP_RESUME) {
                 if(interpreter.pending==BASIC_PENDING_LOAD) cache_valid&=51;

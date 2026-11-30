@@ -54,6 +54,8 @@ static void execute(basic_runtime* r) {
     static const unsigned int colors[16]={0,0x00A,0x0A0,0x0AA,0xA00,0xA0A,0xA50,0xAAA,
                                          0x555,0x55F,0x5F5,0x5FF,0xF55,0xF5F,0xFF5,0xFFF};
     basic* b=&r->interpreter; int v[5]; unsigned char n,i,valid=1;
+    const char *name,*scan,*resume=0;
+    static const char names[]="POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0CIRCLE\0PALETTE\0SOUND\0MUTE\0SPRITE\0";
     /* Keep dispatch reads explicit for the Z80 compiler's switch optimizer. */
     volatile unsigned char command=0;
     current=r;
@@ -68,19 +70,21 @@ static void execute(basic_runtime* r) {
         if(r->service_operation==2) b->error=BASIC_IO;
         stop(r);
     }
-    else {
-        if(basic_word(b,"POLL")) command=1;
-        else if(basic_word(b,"FRAME")) command=2;
-        else if(basic_word(b,"SCREEN")) command=3;
-        else if(basic_word(b,"CLS")) command=4;
-        else if(basic_word(b,"COLOR")) command=5;
-        else if(basic_word(b,"PSET")) command=6;
-        else if(basic_word(b,"LINE")) command=7;
-        else if(basic_word(b,"CIRCLE")) command=8;
-        else if(basic_word(b,"PALETTE")) command=9;
-        else if(basic_word(b,"SOUND")) command=10;
-        else if(basic_word(b,"MUTE")) command=11;
-        else if(basic_word(b,"SPRITE")) command=12;
+    else for(;;) {
+        name=names; command=1;
+        while(*name && !basic_word(b,name)) { while(*name++) {} ++command; }
+        if(!*name) {
+            if(resume) b->cursor=resume; else b->error=BASIC_SYNTAX;
+            break;
+        }
+        if(resume) {
+            /* Functions/string operands require the engine's preparation pass.
+             * Scalar/array integer arguments can stay in this overlay. */
+            scan=b->cursor;
+            while(*scan && *scan!=':' && *scan!='"' && *scan!='$' &&
+                  !(basic_letter(*scan) && basic_letter(scan[1]))) ++scan;
+            if(*scan && *scan!=':') { b->cursor=resume; break; }
+        }
         n=arguments(b,v,5);
         if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
         if(!b->error) {
@@ -157,6 +161,8 @@ static void execute(basic_runtime* r) {
             else app_vera_sprite_set_format(0,0x1D000UL,(unsigned int)v[0],(unsigned int)v[1],(unsigned char)v[2],0x50);
             break;
         }
+        if(b->error || *b->cursor!=':' || checkpoint()) break;
+        resume=b->cursor++;
     }
     if(b->error) stop(r);
     for(i=0;i<4;++i) {

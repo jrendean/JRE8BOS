@@ -1,5 +1,58 @@
 # BASIC prototype checks
 
+## Performance/memory candidate: private format 13
+
+Install all eight matching BASIC files from output/sd/<cpu>/OS together. BASIC's
+six code modules now use header version 13; the shared FWRITE remains version 12.
+VI files, OS ABI, ROM and ATtiny firmware are unchanged. Old BASIC modules are
+rejected even with valid CRCs. Source stays ordinary ASCII with the same limits.
+
+Reproduce the measured work after building the candidate:
+
+```powershell
+./scripts/profile_basic.ps1 -IncludeDevice -Label memory-release
+$env:JRE8BOS_BASIC_STACK='1'
+./tests/basic/smoke.ps1 -Case @('memory-context','device-batch','stack-stress')
+Remove-Item Env:JRE8BOS_BASIC_STACK
+./scripts/measure_basic_compression.ps1
+```
+
+Stack output is read-only sampled evidence, not a worst-case proof; the RLE
+experiment measures flat memory only. See [MEMORY_REVIEW.md](../../docs/MEMORY_REVIEW.md)
+for results, margins, scope and remaining release gates.
+
+Hardware retest on **each board**, after copying the matching SD package:
+
+1. Enter BASIC and type the following. RUN should print ONE, TWO, THREE in order.
+
+   ```basic
+   30 PRINT "THREE"
+   10 PRINT "ONE"
+   20 PRINT "TWO"
+   SAVE "MEMTEST.BAS"
+   NEW
+   LOAD "MEMTEST.BAS"
+   LIST
+   RUN
+   BYE
+   ```
+
+2. At the shell, run `BASIC MEMTEST.BAS` twice. Each run prints the three words
+   and returns to the shell, exercising command-buffer reuse and file-mode startup.
+3. Run `BASIC BASIC\MEDIA.BAS`. Check the drawing, press a key to exit, then
+   repeat and exit with Ctrl-C. Audible PSG remains a separate amplifier test.
+4. Run `BASIC BASIC\CONTROLS.BAS`: move/click/scroll; Space reports, R resets
+   totals, Q exits. Check that input still works after the preceding Ctrl-C.
+5. Run `BASIC BASIC\SPRITE.BAS`: wait for labels/diamond, then Q to exit.
+   To check repeated RUN in one session, enter BASIC, LOAD "BASIC\SPRITE.BAS",
+   RUN, press Q to return to Ready, RUN again, press Q, then BYE.
+   Caches do not survive application exit;
+   animation remains a discrete interpreter demonstration.
+
+Report errors, missing input or changed behavior and which CPU showed them.
+The user reports these smoke steps work on both physical systems (2026-11-29). The speed figures in MEMORY_REVIEW are emulator cycle counts; hardware timing
+confirmation for this candidate is still open.
+
 For the new conditionals/graphics slice, after building the matching packages:
 
 ```powershell
@@ -49,7 +102,7 @@ production stack gate stays 512 bytes.
 guest acceptance runner against the existing Release CMake emulator library
 `output/emulator/msvc/jre8emu_core.lib` (build with `make emulator`), and boots both 10 MHz boards
 with their existing ROM/OS. It requires Visual Studio C++/SDK and previously
-built SYSTEM.BIN ABI `0x002E` and matching the complete eight-file format-12 BASIC package.
+built SYSTEM.BIN ABI `0x002E` and matching the complete eight-file format-13 BASIC package.
 See the emulator README for its existing CMake build;
 this test does not change emulator device implementations or enable interrupts.
 
@@ -113,7 +166,7 @@ integrity checks. Historical loader optimization: in a 6502
 `PRINT 1` benchmark with matching engine/I/O modules, SD reads fell from 824 to
 108 and simulated cycles from 105,898,000 to 29,998,000 (3.5x fewer cycles).
 Host command time was 7.8 versus 1.9 seconds in these runs; wall time varies
-with host load. New quick smoke cases took about 9–11 seconds per CPU.
+with host load. New quick smoke cases took about 9Ã¢â‚¬â€œ11 seconds per CPU.
 CRC fixtures check a bitwise reference across byte/seed combinations, a 32 KiB
 pattern and the standard `123456789` vector. Guest corruption cases verify
 the loader still rejects bad files.

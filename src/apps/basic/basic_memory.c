@@ -162,12 +162,13 @@ static void file(basic* b,unsigned char saving) {
             b->error=BASIC_IO; return;
         }
 #ifdef JRE8BOS_APP
-        strcpy(((basic_runtime*)b)->text,name); ((basic_runtime*)b)->save_pending=1;
+        strcpy(b->text,name); ((basic_runtime*)b)->save_pending=1;
+        b->cursor=b->text+length;
 #else
         if(!b->host.save) b->error=BASIC_UNSUPPORTED;
         else if(!b->host.save(name,b->active,b->used)) b->error=BASIC_IO;
-#endif
         b->text[0]=0; b->cursor=b->text;
+#endif
     } else { strcpy(b->text,name); b->pending=BASIC_PENDING_LOAD; }
 }
 static void commit(basic* b) {

@@ -4,7 +4,7 @@ Initial reusable slice, 2026-11-28; status reviewed 2026-11-29. Public C interfa
 optional `src/apps/app_media.h`; each consumer links only the implementations
 it needs. GAME uses capabilities, retained input, session cleanup and frame
 polling. BASIC consumes the same capabilities, retained input, frame clock,
-graphics ownership and PSG services through its private format-12 device overlay.
+graphics ownership and PSG services through its private format-13 device overlay.
 The shared bitmap primitives provide checked pixel, line, circle and clear
 operations. See BASIC_REFERENCE.md for BASIC binding semantics; EDIT remains
 a later consumer.

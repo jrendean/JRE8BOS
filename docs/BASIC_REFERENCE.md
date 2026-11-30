@@ -1164,7 +1164,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-12 package: BASIC.COM,
+services as GAME. Install the complete matching format-13 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL
 and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 

@@ -1,5 +1,20 @@
 # Work status and completion boundaries
 
+Performance/memory candidate (2026-11-29): shared command/execution text removes
+an 80-byte duplicate; 96-byte transfers use 32 bytes of that saving, leaving
+48 fewer fixed BSS bytes per CPU. Frontend reserve is now 24/547 bytes on
+6502/Z80. Non-editing commands keep engine/I/O caches, and safe adjacent device
+statements batch in BASICDEV. Warm graphics-loop cycles fall 53.2%/64.8%, with
+no SD reads; the three-PRINT test improves a further 33.4%/35.4%.
+Representative stack samples stay within existing regions; RLE grows the tested
+payloads and is not adopted. See [MEMORY_REVIEW.md](MEMORY_REVIEW.md).
+All eight BASIC files must match the new format-13 context; FWRITE/VI stay
+version 12 and byte-identical. The user reports the supplied smoke works on both
+physical systems (2026-11-29). Z80 BASIC still feels slower; the cause is not
+established. Selective per-CPU optimization investigation is tracked in
+NEXT_WORK.md. This completes the bounded performance/memory milestone, not the
+full release; audible PSG and final-candidate gates remain open.
+
 Initial integer BASIC release scope is defined in
 [BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md). Features are implemented;
 final candidate validation, measured stack/performance evidence and audible PSG

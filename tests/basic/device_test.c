@@ -116,6 +116,17 @@ static void run(void) {
     command("SPRITE 23,45",0); assert(sprite[0]==0x80 && sprite[1]==14 && sprite[2]==23 && sprite[4]==45 && sprite[6]==12 && sprite[7]==0x50);
     command("SPRITE 23,45,0",0); assert(!sprite[6]);
     command("SPRITE 320,0",BASIC_RANGE); check_stopped();
+    command("SCREEN 1:CLS 2:COLOR 10:PSET 0,0:PSET 1,0,7",0);
+    assert(bitmap[0]==0xA7 && !*runtime.interpreter.cursor);
+    command("PSET 2,0,6:PRINT 1",0);
+    assert(*runtime.interpreter.cursor==':' && bitmap[1]==0x62);
+    command("PSET 2,0,6:PSET LEN(\"X\"),0",0);
+    assert(*runtime.interpreter.cursor==':' && !strncmp(runtime.interpreter.cursor,":PSET",5));
+    command("PSET 2,0,6 ELSE PSET 3,0,7",0);
+    assert(!strncmp(runtime.interpreter.cursor,"ELSE",4));
+    command("PSET 0,0,4:PSET 320,0,3",BASIC_RANGE); check_stopped();
+    command("SCREEN 1",0); checks=0; abort_after=1;
+    command("COLOR 3:PSET 1,1",BASIC_BREAK); check_stopped(); abort_after=0;
     command("FRAME",0); assert(polls==3 && (registers[7]&14)==14);
     ready_after=0; command("FRAME",BASIC_FRAME_TIMEOUT); assert(polls==4096);
     ready_after=3; abort_after=3; checks=0; command("SCREEN 1",BASIC_BREAK); check_stopped(); abort_after=0;

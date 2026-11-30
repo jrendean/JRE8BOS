@@ -196,10 +196,10 @@ overwrite the high resident OS.
 
 BASIC has a fixed frontend/context below `$4000`, a flat-only 512-byte scratch
 at `$4000-$41FF`, and one code overlay at `$4200-$7CFF`. The `$7D00-$7EFF`
-512-byte stack gate remains. The matching private format-12 package contains
+512-byte stack gate remains. The matching private format-13 package contains
 BASIC.COM, BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL,
-BASICMEM.OVL and FWRITE.OVL. Current fixed frontend BSS is 680/686 bytes on
-6502/Z80, ending at `$3FFD` / `$3DF8`; see APP_OVERLAYS.md for measured module bounds.
+BASICMEM.OVL and FWRITE.OVL. Current fixed frontend BSS is 632/638 bytes on
+6502/Z80, ending at `$3FE8` / `$3DDD`; see APP_OVERLAYS.md for measured module bounds.
 
 Two 65,535-byte source/cache objects consume eight banks/two catalog slots;
 the source limit remains 32,767 bytes. The optional
@@ -209,8 +209,7 @@ a 130-byte array directory and space for 101 string-array elements in total.
 Each value remains limited to 255 bytes. Everything active uses fourteen banks and
 all four catalog slots. Flat scratch holds either LOAD's sector workspace or
 a resolved string-commit mailbox; these operations do not overlap. Source/value bank
-transfers use fixed 64-byte bounce buffers; engine snapshots use a separate
-192-byte fixed buffer. Modules switch only after returning
+transfers and code snapshots share fixed 96-byte bounce storage. The shared FAT writer retains its 64-byte requests. Modules switch only after returning
 to the fixed dispatcher, which follows chained requests before engine resume.
 See [APP_OVERLAYS.md](APP_OVERLAYS.md) for ownership, publication rules and ABI.
 
@@ -531,4 +530,4 @@ Z80 apps are fixed-address `.COM` images:
   placement is a convenient flat-memory choice, not a final bank-select hardware
   decision.
 
-BASIC's command-local engine snapshot reuses the inactive source object. It is invalidated before submit and source LOAD; active source and all capacities are unchanged. See APP_OVERLAYS.md for fallback and ownership.
+BASIC's engine snapshot across non-editing commands reuses the inactive source object. It is invalidated before numbered edits and source LOAD; active source and all capacities are unchanged. See APP_OVERLAYS.md for fallback and ownership.

@@ -13,7 +13,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   Keep source in bank objects and variables/transfer buffers below `$4000`;
   switch code only after
   the engine returns. Deploy BASIC.COM/BASIC.OVL/BASICCTL.OVL/BASICDEV.OVL/
-  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/FWRITE.OVL together (private format 12); preserve
+  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/FWRITE.OVL together (private format 13); preserve
   the per-region build/CRC checks and 512-byte stack gate. See APP_OVERLAYS.md.
 
 - Performance, memory reduction and code-sprawl review are ongoing alongside
@@ -59,6 +59,11 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   arithmetic that compilers expand poorly. Always implement and measure the C
   version first. Before recommending, introducing, or replacing code with
   assembly, explain the measured reason and ask the user for approval.
+- User direction (2026-11-29): investigate small per-CPU optimizations as needed,
+  retaining one portable C BASIC implementation rather than assembly rewrites
+  for every supported CPU. Prioritize measured shared OS/platform hot paths;
+  an app-linked backend can use the same approach where its work is app-local.
+  Preserve public C interfaces, behavioral parity and a portable fallback.
 - Every public OS, app, and driver API remains C: C declarations, C data
   structures, and C-visible return/status values. Platform assembly is private
   behind that interface and must never require an app or shared caller to know
@@ -102,7 +107,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - The first ABI `0x002E` banked BASIC checkpoint used 415 bytes of that reserve:
   its historical 6502 SYSTEM.BIN was 31,681 bytes, leaving 319; Z80 was 26,369.
   Regenerate current size reports instead of treating these counts as current.
-  Keep the bounded object-write API, strict buffer/range checks, matching format-12
+  Keep the bounded object-write API, strict buffer/range checks, matching format-13
   overlay package and 512-byte stack gate together. The 6502 bank helper must
   patch the STA destination, not its preceding LDA source. Guest cross-bank
   readback guards this correctness fix. Current BASIC/VI hardware reports accept
@@ -125,7 +130,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   variable. Evaluate into transient BASICSTR workspace, write the inactive slot,
   then commit the selector. Preserve prior values on error; clear on RUN/NEW/
   successful LOAD/exit. Scalar numeric assignment stays in the engine; other
-  assignments yield. Deploy the complete matching format-12 package.
+  assignments yield. Deploy the complete matching format-13 package.
   Keep string bounds checks as bounded sums (`used + count > 255U`); the Z80
   optimizer emitted an incorrect literal comparison for `count > 255 - used`.
   Actual guest acceptance must check the 255-to-256-byte transition.

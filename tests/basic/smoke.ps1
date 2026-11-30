@@ -26,7 +26,19 @@ foreach($board in $Machine) {
             if($case.EndsWith('-corrupt')) { $bytes[$bytes.Length-1]=$bytes[$bytes.Length-1] -bxor 1 }
             elseif($case.EndsWith('-wrongcpu')) { $bytes[5]=if($board -eq '6502'){2}else{1} }
             elseif($case.EndsWith('-truncated')) { $bytes=[byte[]]$bytes[0..40] }
-            elseif($case.EndsWith('-oldversion')) { $bytes[4]=9 }
+            elseif($case.EndsWith('-oldversion')) {
+                $bytes[4]=if($module -eq 'FWRITE.OVL'){11}else{12}
+                # Keep the CRC valid: this must fail the version gate alone.
+                $crc=0xFFFF
+                $table=@(0x0000,0x1021,0x2042,0x3063,0x4084,0x50A5,0x60C6,0x70E7,0x8108,0x9129,0xA14A,0xB16B,0xC18C,0xD1AD,0xE1CE,0xF1EF)
+                for($i=0;$i -lt $bytes.Length;$i++) {
+                    if($i -eq 18 -or $i -eq 19){continue}
+                    $crc=$crc -bxor ([int]$bytes[$i] -shl 8)
+                    $crc=(($crc -shl 4) -bxor $table[$crc -shr 12]) -band 0xFFFF
+                    $crc=(($crc -shl 4) -bxor $table[$crc -shr 12]) -band 0xFFFF
+                }
+                $bytes[18]=$crc -band 255; $bytes[19]=$crc -shr 8
+            }
             [IO.File]::WriteAllBytes($modulePath,$bytes)
         }
     }

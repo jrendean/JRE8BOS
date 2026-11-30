@@ -1,5 +1,27 @@
 # Work status and completion boundaries
 
+Release sweep and audio preparation (2026-11-29): frozen source `8551581`
+has SHA-256 package manifests and a repeatable full guest/fault runner in
+[BASIC_RELEASE_EVIDENCE.md](BASIC_RELEASE_EVIDENCE.md). Broader stack measurements
+follow a 116-case matrix: 114 pass, including all 70 module-fault cases; the
+two findings and cancellation follow-up are recorded separately. Measurements
+leave 130 bytes of 6502 C stack and 26 bytes of Z80 shared system stack. A Z80
+INPUT boundary test exposed stale edit characters after Ctrl-C; the frontend
+now discards that cancelled edit. All six focused follow-up guests pass on
+both CPUs, including 255-byte INPUT, numeric I/O, media cleanup, deep functions
+and stack stress. Each BASIC.COM grows six bytes, with unchanged BSS/overlays;
+frontend reserve becomes 18/541 bytes on 6502/Z80. Production memory gates pass.
+The user confirms the supplied string/numeric INPUT cancellation and retry
+checks work on hardware (2026-11-29), closing this focused regression check.
+The 6502 80 Hz input stream still overflows the emulated adapter queue, even
+after startup; retain this release finding and compare hardware before choosing
+a transport/copy/capture optimization. The release is not complete.
+
+The user confirms LM324AN DIP-14, +5 V and powered speakers. A new
+[one-channel-first hookup](VERA_AUDIO_QUICKSTART.md) gives power/bias meter
+checks, stereo expansion and audible normal/error/Ctrl-C tests. Physical
+amplifier and PSG acceptance remain open.
+
 Performance/memory candidate (2026-11-29): shared command/execution text removes
 an 80-byte duplicate; 96-byte transfers use 32 bytes of that saving, leaving
 48 fewer fixed BSS bytes per CPU. Frontend reserve is now 24/547 bytes on
@@ -17,8 +39,9 @@ full release; audible PSG and final-candidate gates remain open.
 
 Initial integer BASIC release scope is defined in
 [BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md). Features are implemented;
-final candidate validation, measured stack/performance evidence and audible PSG
-acceptance remain open. Real arithmetic and broader language extensions are later releases.
+the input-rate finding, final physical candidate checks and audible PSG remain
+open. Stack/performance evidence is recorded separately from those acceptance
+gates. Real arithmetic and broader language extensions are later releases.
 
 Sprite/performance follow-up (2026-11-29): bounded SPRLOAD/SPRITE, shared exact-size
 16x16 loading in BASIC and C GAME, and SPRITE.BAS are implemented. Both-compiler

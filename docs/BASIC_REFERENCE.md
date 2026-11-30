@@ -820,11 +820,16 @@ and tabs; other control bytes are ignored except these editing/submission keys.
 
 Ctrl-C cancels INPUT with Break at the INPUT line and retains the old value;
 active loop/call stacks are discarded as for any run error. Other polled input
-events may be consumed. Wait for the prompt before entering a value. String
+events may be consumed. Buffered characters from the cancelled INPUT are
+discarded so they cannot prefix the next entry. Wait for the prompt before entering a value. String
 storage is committed only after a complete accepted line, using the same
 inactive-slot/selector mechanism as string assignment. Allocation failure
 reports Out of memory; storage transfer failure reports File error; both
 preserve an existing value. A first empty string input needs no allocation.
+
+Cancellation check on hardware: set `A$="kept"`, run `INPUT A$`, type `changed`
+and press Ctrl-C. `PRINT A$` must still show `kept`. Run `INPUT A$` again and
+enter `new`: `PRINT A$` must show exactly `new`, without the cancelled prefix.
 
 Syntax is validated before prompting. Missing input support on an embedding
 host gives Unsupported. INPUT uses the normal keyboard/serial event path,

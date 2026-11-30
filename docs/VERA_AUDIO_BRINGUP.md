@@ -1,5 +1,10 @@
 # VERA Audio Bring-up
 
+**Build guide:** the user confirmed LM324AN DIP-14, +5 V and powered speakers
+on 2026-11-29. Start with the [one-channel hookup](VERA_AUDIO_QUICKSTART.md),
+then add stereo after the voltage and tone checks pass. This document retains
+the earlier diagnosis and full stereo wiring reference.
+
 Status: software audit and diagnostic implementation, 2026-11-16. Host tests
 and both CPU builds pass. Audible output, actual supply measurements and circuit
 corrections still need hardware confirmation.
@@ -32,8 +37,8 @@ This is a likely hardware explanation, not a measured proof that the VERA output
 or software is otherwise correct. Do not apply newer TL074H specifications to an
 older TL074ACN without checking its manufacturer/datasheet.
 
-The exact VeraX analog connector pin numbers and installed FPGA version remain
-unconfirmed. Use the actual board's labeled analog audio L/R and GND; do not infer
+The reported VERA version bytes are `56 30 9C 01`. The exact VeraX analog
+connector pin numbers remain unconfirmed. Use the actual board's labeled analog audio L/R and GND; do not infer
 connector positions from another VERA revision.
 
 ## Short Software/Scope Check

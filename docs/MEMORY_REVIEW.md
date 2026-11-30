@@ -223,8 +223,10 @@ emulator/device changes. Enable JRE8BOS_BASIC_STACK=1 and run the stack-stress,
 memory-context or device-batch guest cases. The stress case includes nested
 logical calls/loops, deep numeric expressions, strings/arrays, INPUT, LOAD/SAVE,
 graphics/errors and cancellation. These are representative samples, not a proof
-of worst-case use for every accepted expression or I/O path; the release gate
-for final-candidate coverage remains open.
+of worst-case use for every accepted expression or I/O path. The later
+[release sweep](BASIC_RELEASE_EVIDENCE.md#observed-stack-limits) expands coverage:
+function/depth cases reach 382 bytes of 6502 C stack and Z80 minimum SP `$801A`, leaving
+130 and 26 bytes respectively. Use those broader maxima for current planning.
 
 | CPU | Observed stress use | Remaining reserved space |
 | --- | --- | --- |
@@ -270,3 +272,8 @@ byte-identical to their previous staged versions. Refresh managed emulator
 images after staging. Physical smoke is accepted on both systems; audible PSG acceptance remains open;
 see tests/basic/README.md and BASIC_RELEASE_CHECKLIST.md. Performance and memory
 work continues beyond this measured candidate.
+
+The release sweep also found stale buffered characters after INPUT cancellation.
+Its frontend-only fix adds six code bytes on each CPU, no BSS: current frontend
+reserve is 18 bytes on 6502 and 541 on Z80. Overlays and reservations are unchanged;
+see the separate follow-up manifest and validation in BASIC_RELEASE_EVIDENCE.md.

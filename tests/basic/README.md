@@ -227,8 +227,34 @@ These checks exercise cross-bank string elements, overlapping MID$ assignment,
 unsigned binary comparisons, INPUT to elements, pool limits, SAVE protection,
 source round trips and engine/LIST recovery. STREXT.BAS is staged with examples.
 The targeted string-depth guest case checks shared nesting across LEN, string array indexes and STR$.
+The `string-input` case also types `changed` followed by Ctrl-C, checks that
+the previous value survives, then enters a full 255-byte value. Cancellation
+must discard the pending edit rather than prefix that next entry. This exposed
+and now guards the frontend's retained-character queue cleanup.
+The `string-input` case also types `changed` followed by Ctrl-C, checks that
+the previous value survives, then enters a full 255-byte value. Cancellation
+must discard the pending edit rather than prefix that next entry. This exposed
+and now guards the frontend's retained-character queue cleanup.
 
 ### Cycle attribution and overlay benchmark
+
+For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
+`scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
+It snapshots the eight BASIC files, records the source revision and SHA-256
+manifest, and runs 23 functional cases plus all five header/load faults for
+each of seven modules on both CPUs. Read-only stack tracing is enabled throughout.
+Per-case logs/results and stack observations go under `output/tests/basic/release`;
+the candidate hashes must remain unchanged. `-ResumeRoot <evidence-directory>`
+reuses a hash-checked snapshot and skips passing cases at the same source revision.
+Failures are recorded while remaining cases continue; any failure makes the
+runner return failure after collecting evidence. This is simulated acceptance, not
+an audible-audio or physical-board result. The harness and current SYSTEM/ROM,
+SD fixtures and bank probe must already be built; the snapshot freezes BASIC,
+while each smoke log identifies its isolated SD image. The 6502 uses
+`controls-steady`, warming polling before the 80 Hz stream; Z80 uses the original
+cold-start `controls`. Neither variant weakens the exact-total/no-loss assertions.
+Both 6502 variants currently overflow the emulated adapter queue at 80 Hz;
+this is a retained failure, not a passing sustained-rate claim for 6502.
 
 After building the native guest harness with scripts/test_basic.ps1 -Guest:
 

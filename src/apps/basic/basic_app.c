@@ -112,7 +112,9 @@ static int key(void)
 {
     unsigned char c;
     if(char_head==char_tail) capture();
-    if(break_pending) { break_pending=0; return 3; }
+    /* INPUT consumes its cancellation here, ahead of buffered characters.
+     * Discard that cancelled edit instead of prefixing the next INPUT. */
+    if(break_pending) { break_pending=0; char_tail=char_head; return 3; }
     if(char_head==char_tail) return -1;
     c=characters[char_tail]; char_tail=(unsigned char)((char_tail+1)&15); return c;
 }

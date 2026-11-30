@@ -16,14 +16,18 @@ are implemented. GAME remains a bitmap/sprite/input demonstration, not a
 complete game. VI's initial scope is complete; undo/search and EDIT are separate.
 Inline/nested BASIC IF/THEN/ELSE and shared opaque bitmap TEXT are now implemented
 with examples and automated checks; the user reports all supplied hardware smoke steps worked (2026-11-29).
-The C TEXTDEMO uses the same renderer. See BASIC_PLAN.md for measured costs:
-warm adjacent PRINT improves slightly, while larger modules regress cold tests.
+The C TEXTDEMO uses the same renderer. Current cold/warm measurements are in
+[MEMORY_REVIEW.md](MEMORY_REVIEW.md): batching/cache changes improve PRINT and
+drawing loops, while cold overlay traffic remains a major cost. Earlier
+feature-by-feature measurements remain historical evidence in BASIC_PLAN.md.
+The initial integer BASIC release profile is defined in
+[BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md); broader language
+extensions are explicitly later work. Release acceptance remains separate.
 
 ## Quick, bounded wins
 
 | Work | Scope | Whole item is complete when | Benefit |
 | --- | --- | --- | --- |
-| Define the initial BASIC release profile | Small documentation/decision task | Publish required v1 features versus explicit later extensions, numeric rules and acceptance checklist | Prevents an indefinitely expanding definition of "BASIC done"; does not itself finish BASIC |
 | Common command-option helper | Small to medium | Agree existing command conventions; add an app-linked helper and migrate two appropriate consumers with error/help tests | Consistent options for diagnostics, editors and later apps; avoid a generic framework without consumers |
 | VI search or bounded undo | Separate small to medium features | One feature with documented limits, dirty/save behavior and both-CPU tests | Useful editor improvement and possible EDIT reuse; optional, not an unfinished initial VI requirement |
 | Focused hardware evidence | Small test session; diagnosis size unknown | Record repeated VERA version reads and current GAME verification on each board; give retained issues an explicit disposition | Can close individual investigation items; do not promise every VERA fault is a quick fix |
@@ -35,6 +39,22 @@ permanently complete after one optimization. The user reports BASIC.COM is still
 slow. BASIC responsiveness is an active problem, even though input correctness
 and the current bindings are accepted. Track bounded improvements within this
 standing workstream and publish their individual completion evidence.
+
+- [ ] Resolve the final-candidate 6502 sustained-input finding. Both cold-start
+  `controls` and warmed `controls-steady` overflow the emulated 15-packet adapter
+  queue at 80 Hz. The independent BASIC-loop transport probe takes about
+  283,000 cycles per warm packet at simulated 10 MHz, exceeding the 125,000-cycle
+  arrival interval. Preserve those failing tests and compare actual hardware
+  before attributing the limit to the CPU or emulator. Profile capture frequency,
+  bank/module-copy stalls and the shared input transport; keep the release test
+  gate open. See [candidate evidence](BASIC_RELEASE_EVIDENCE.md).
+
+- [ ] Reduce or substantiate the tight Z80 stack margin before growing deep
+  parser/string paths. The mixed string-depth error guest reaches SP `$801A`, only
+  26 bytes above the existing system stack floor; 6502 C stack retains 130 bytes.
+  Keep the reservations and current language limits, inspect compiler-generated
+  call/temporary costs and remeasure both CPUs after changes. These are observed
+  samples with IRQ inputs disconnected, not a formal worst-case bound.
 
 - [ ] Investigate selective CPU-specific assembly behind existing C interfaces.
   The user reports the format-13 hardware smoke works on both systems, but Z80
@@ -99,7 +119,9 @@ Audio hardware prerequisite, confirmed by the user 2026-11-29: build the
 alternate amplifier circuit and then test VERA PSG. This is open hardware
 work, not evidence of a missing PSG API or a completed audible-output milestone.
 Software effects can be tested independently, but their physical acceptance
-must wait for that circuit/test; follow VERA_AUDIO_BRINGUP.md.
+must wait for that circuit/test. The confirmed LM324AN DIP-14/+5 V/powered-speaker
+setup now has a [one-channel build and test guide](VERA_AUDIO_QUICKSTART.md);
+the earlier diagnosis remains in VERA_AUDIO_BRINGUP.md.
 
 ## Remaining product and platform milestones
 

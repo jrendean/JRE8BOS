@@ -43,20 +43,28 @@ the final-candidate and hardware gates below remain open.
   missing/corrupt/wrong-CPU modules, allocation/I/O failures and cleanup.
   Use [the existing test entry points](../tests/basic/README.md); record the
   candidate revision and exact cases rather than implying every fault was tested.
-- [ ] Measure software and CPU stack high-water under representative deepest
+  The [frozen-candidate sweep](BASIC_RELEASE_EVIDENCE.md) retains a 6502 80 Hz
+  input-queue failure; keep this gate open until it has an explicit resolution.
+- [x] Measure software and CPU stack high-water under representative deepest
   expressions, nested calls/loops, string/INPUT/READ, graphics/resource operations,
   LOAD/SAVE and error/Ctrl-C cleanup on both CPUs. Record remaining margin and
   coverage limits; observed use must stay inside the unchanged reservations.
-- [ ] Publish reproducible cold/warm timing, module/SD/copy counts and code/BSS/
+  The broader function/depth cases leave 130 bytes of 6502 C stack and 26 bytes of
+  Z80 system stack. See the candidate evidence for sampling limits and the
+  post-cancellation-fix checks; retain the tight Z80 margin as ongoing work.
+- [x] Publish reproducible cold/warm timing, module/SD/copy counts and code/BSS/
   bank measurements for the candidate. Explain regressions and known latency;
   preserve before/after workloads. Endless optimization is not a release gate.
+  Format-13 measurements and reproduction commands are in
+  [MEMORY_REVIEW.md](MEMORY_REVIEW.md) and the candidate evidence above.
 - [ ] Repeat the documented hardware smoke on the same candidate on both boards:
   editing/save/reload, boundary arithmetic/arrays/strings, available input devices,
   graphics/text/sprite demos and cancellation/restart. Recent milestone acceptance
   is retained in WORK_STATUS, but is not a substitute for a candidate record.
 - [ ] Build the alternate audio amplifier and verify audible VERA PSG operation
   and mute/exit/error behavior. Register tests alone do not close this gate;
-  see [VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md).
+  use the confirmed [LM324AN/+5 V hookup](VERA_AUDIO_QUICKSTART.md), with the
+  earlier investigation in [VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md).
 - [ ] Check reference/matrix/examples against the candidate, publish matching
   SD packages and test instructions, refresh managed emulator images, and record
   known limitations and physical acceptance in WORK_STATUS. Mark this checklist

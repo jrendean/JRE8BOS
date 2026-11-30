@@ -170,7 +170,7 @@ int main(int argc,char **argv)
         }
         offset=used; send_byte(3); wait(offset,"Ready"); command("BYE\r","A:\\>"); goto finished;
     }
-    if(!strcmp(test,"controls")) {
+    if(!strcmp(test,"controls") || !strcmp(test,"controls-steady")) {
         uint64_t started,reads;
         unsigned long polls;
         command("LOAD \"BASIC\\CONTROLS.BAS\"\r","Ready");
@@ -178,6 +178,12 @@ int main(int argc,char **argv)
         offset=command("RUN\r","CONTROLS: MOUSE AND SNES PORT 1");
         printf("CONTROLS first banner: cycles=%llu sd_reads=%llu\n",
             (unsigned long long)(runner.cycles-started),(unsigned long long)(machine->vera.card.reads-reads));
+        if(!strcmp(test,"controls-steady")) {
+            wait(offset,"REPORT KEEPS THE LAST NONZERO BUTTONS.");
+            /* Separate sustained polling from input arriving during cold
+             * overlay reads. The cold-start controls case remains unchanged. */
+            cycles(40000000);
+        }
         for(unsigned int sample=0;sample<200;++sample) { adapter(0x30,5,1,1); cycles(125000); }
         cycles(20000000);
         adapter(0x30,5,12,4); adapter(0x31,5,1,0);
@@ -209,7 +215,8 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"MOUSE TOTAL X=0 Y=0 WHEEL=-1"));
         CHECK(strstr(serial+offset,"POLLS="));
         CHECK(strtoul(strstr(serial+offset,"POLLS=")+6,0,10)>polls);
-        puts("PASS: CONTROLS cold-start, signed movement, wheel/buttons: 600 reports at 80 Hz without loss");
+        printf("PASS: CONTROLS %s, signed movement, wheel/buttons: 600 reports at 80 Hz without loss\n",
+            !strcmp(test,"controls-steady")?"steady polling":"cold-start");
         adapter(0x12,0,'q',0); wait(offset,"Ready");
         command("BYE\r","A:\\>"); goto finished;
     }

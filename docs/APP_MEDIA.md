@@ -6,7 +6,7 @@ it needs. GAME uses capabilities, retained input, session cleanup and frame
 polling. BASIC consumes the same capabilities, retained input, frame clock,
 graphics ownership and PSG services through its private format-13 device overlay.
 The shared bitmap primitives provide checked pixel, line, circle and clear
-operations. See BASIC_REFERENCE.md for BASIC binding semantics; EDIT remains
+operations. See basic/BASIC_REFERENCE.md for BASIC binding semantics; EDIT remains
 a later consumer.
 VI already uses shared text-buffer/terminal/file services; its initial scope
 is accepted. Bounded bitmap text now shares one renderer between BASIC TEXT
@@ -34,7 +34,7 @@ range/I/O/cancellation failure. Failure may leave partial image bytes.
 
 BASIC owns one image at $1D000, uses palette bank zero and SPRITE x,y[,visible].
 SCREEN 0, completion, error and Ctrl-C use the existing session cleanup. See
-BASIC_REFERENCE.md and SPRITE.BAS for syntax, limits and hardware steps.
+basic/BASIC_REFERENCE.md and SPRITE.BAS for syntax, limits and hardware steps.
 Sprite-loader tests run with both compilers through make test_media; GAME's
 shared-loader path is covered by make test_control. The user confirms the sprite demo, cancellation/restart and GAME loader work on both physical systems (2026-11-29).
 

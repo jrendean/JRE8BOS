@@ -109,5 +109,5 @@ Expect a tone, then silence. FRAME accepts 1..60 per statement.
 4. Type `BYE` at Ready to return to the shell.
 
 Z80 passes these checks. Record the same results on 6502 in the
-[release checklist](BASIC_RELEASE_CHECKLIST.md). For an explicit MUTE check,
+[release checklist](basic/BASIC_RELEASE_CHECKLIST.md). For an explicit MUTE check,
 insert `25 MUTE` before a normal RUN.

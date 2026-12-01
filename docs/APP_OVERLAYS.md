@@ -28,7 +28,7 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 
 | CPU range | Use |
 | --- | --- |
-| $2D00-$3FFF | Fixed frontend/context, character queue, Z80 event queue and I/O bounce workspace (64 bytes on 6502, 96 on Z80) |
+| $2D00-$3FFF | Fixed frontend/context, character queue, Z80 event queue and I/O bounce workspace (64 bytes on 6502, 96 on Z80), plus a dedicated 256-byte Z80 restore buffer |
 | $4000-$41FF | Flat scratch: LOAD sector, string value/keyboard cache; final 32 bytes reserved for cache work and the 6502 loader header |
 | $4200-$7CFF | One code overlay and its private BSS |
 | $7D00-$7EFF | Unchanged minimum 512-byte C stack reserve |
@@ -75,8 +75,9 @@ Every code cache has a separate slot, avoiding eviction on string commits.
 The fixed frontend dispatches service requests and resumes directly; BASICCTL
 handles startup, prompting and final reporting.
 
-Source/value transfers use fixed I/O scratch (64 bytes on 6502, 96 on Z80). Z80 code restores also
-bounce through it, servicing input between chunks. On 6502, fixed frontend code issues restores of at most 512 bytes directly
+Source/value transfers use fixed I/O scratch (64 bytes on 6502, 96 on Z80).
+Z80 code restores bounce through a dedicated 256-byte fixed buffer, servicing
+input between chunks. On 6502, fixed frontend code issues restores of at most 512 bytes directly
 into the overlay: the resident reader safely maps/unmaps through its own
 small buffer. Overlay callers still bounce before bank services. Bank-window
 write buffers remain prohibited. Text, values, mailbox and queues survive swaps.
@@ -145,7 +146,7 @@ would otherwise require extra CRT setup on Z80.
 
 ## Device bindings and cleanup
 
-See [BASIC_REFERENCE.md](BASIC_REFERENCE.md#input-timing-graphics-and-audio)
+See [BASIC_REFERENCE.md](basic/BASIC_REFERENCE.md#input-timing-graphics-and-audio)
 for spellings, ranges and units. POLL dispatches bounded queued events through
 app_input_state; STICK/STRIG/MOUSE read a fixed sample. Keyboard characters use
 a separate bounded FIFO, and Ctrl-C remains a priority cancellation signal.
@@ -181,7 +182,8 @@ The loader checks all identity/range fields, API size/address, exact read/EOF
 and CRC before publishing an API pointer. Cached modules additionally match the
 frontend's expected layout tuple. Older versions and wrong-CPU modules are
 rejected. Format 14 adds the fixed transfer-capture callback and uses 64/96-byte
-bank transfers on 6502/Z80. FWRITE retains its version-12 ABI for VI compatibility; all
+source/value and snapshot transfers on 6502/Z80. Z80 restores use a separate
+256-byte buffer without changing the format. FWRITE retains its version-12 ABI for VI compatibility; all
 eight matching BASIC files must be deployed together.
 
 ## Strings and numeric preparation
@@ -214,11 +216,11 @@ unchanged. Physical acceptance and worst-case stack high-water remain separate.
 Further code-load optimization, graphical PRINT/LOCATE, further sprite/resource formats, PCM/music and
 the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 
-## Current measured regions (2026-11-30, format 14)
+## Current measured regions (2026-12-01, format 14)
 
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
-| stub | 4326/510; $3FE4 | 3643/640; $3DBB |
+| stub | 4326/510; $3FE4 | 3646/896; $3EBE |
 | BASIC | 14533/0; $7AC5 | 12667/2; $737D |
 | BASICCTL | 2927/0; $4D6F | 1995/2; $49CD |
 | BASICDEV | 14460/634; $7CF6 | 12684/636; $7608 |
@@ -227,5 +229,5 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 | BASICMEM | 14741/258; $7C97 | 12276/260; $72F8 |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
-The fixed frontend has 28/581 bytes of space on 6502/Z80; further growth requires space
+The fixed frontend has 28/322 bytes of space on 6502/Z80; further growth requires space
 recovery. The builder enforces these boundaries rather than reducing the stack.

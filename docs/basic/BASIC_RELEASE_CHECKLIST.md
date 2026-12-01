@@ -32,7 +32,7 @@ control/depth limits, the 512-byte production stack gate and public C interfaces
 Current peak storage is 14 banks/four catalog slots; changes require new measurements
 and documentation. Deploy all eight matching format-14 files; no resident ABI growth.
 The shared FWRITE retains header version 12 for VI compatibility. Initial
-performance/stack/compression evidence is in [MEMORY_REVIEW.md](MEMORY_REVIEW.md);
+performance/stack/compression evidence is in [MEMORY_REVIEW.md](../MEMORY_REVIEW.md);
 the final-candidate and hardware gates below remain open.
 
 ## Remaining release gates
@@ -41,7 +41,7 @@ the final-candidate and hardware gates below remain open.
   fixtures, both-compiler media/resource checks and both-CPU guest acceptance.
   Include flow/I/O across banks, strings/arrays, maximum source, malformed files,
   missing/corrupt/wrong-CPU modules, allocation/I/O failures and cleanup.
-  Use [the existing test entry points](../tests/basic/README.md); record the
+  Use [the existing test entry points](../../tests/basic/README.md); record the
   candidate revision and exact cases rather than implying every fault was tested.
   The [frozen-candidate sweep](BASIC_RELEASE_EVIDENCE.md) retains a 6502 80 Hz
   input-queue failure. The format-14 retention follow-up adds continuous 3000-report
@@ -65,7 +65,7 @@ the final-candidate and hardware gates below remain open.
   bank measurements for the candidate. Explain regressions and known latency;
   preserve before/after workloads. Endless optimization is not a release gate.
   Format-13 measurements and reproduction commands are in
-  [MEMORY_REVIEW.md](MEMORY_REVIEW.md) and the candidate evidence above.
+  [MEMORY_REVIEW.md](../MEMORY_REVIEW.md) and the candidate evidence above.
 - [x] Repeat the supplied format-14 input/performance hardware checks on both
   boards. The user confirms all steps pass on 6502 and Z80 (2026-11-30): raw
   input, CONTROLS movement/wheel/buttons/reset/exit, numeric/depth checks,
@@ -75,8 +75,8 @@ the final-candidate and hardware gates below remain open.
   supplied input/performance steps did not ask for these demos.
 - [x] Build the alternate audio amplifier and verify audible VERA PSG operation
   and mute/exit/error behavior. Register tests alone do not close this gate;
-  use the confirmed [LM324AN/+5 V hookup](VERA_AUDIO_QUICKSTART.md), with the
-  earlier investigation in [VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md).
+  use the confirmed [LM324AN/+5 V hookup](../VERA_AUDIO_QUICKSTART.md), with the
+  earlier investigation in [VERA_AUDIO_BRINGUP.md](../VERA_AUDIO_BRINGUP.md).
   Both LM324 channels work by user report (2026-11-30), after a likely bad
   connection was corrected. Normal/error/Ctrl-C mute and recovery are accepted
   on Z80. This closes amplifier bring-up; CPU coverage remains separate below.

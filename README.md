@@ -42,7 +42,7 @@ both compilers. `make size` reports resident room and the tightest 6502 app rese
 
 Portable BASIC is now in its first integer prototype stage. See its
 [build/run instructions](src/apps/basic/README.md) and
-[implemented/planned language profile](docs/BASIC_COMPATIBILITY.md).
+[implemented/planned language profile](docs/basic/BASIC_COMPATIBILITY.md).
 It includes string/array and shared input, frame, bitmap and PSG bindings;
 the broader language plan and performance work remain open. [VI.COM](docs/VI.md)
 provides the accepted initial edit/save/run workflow. `make test_vi` runs its
@@ -65,7 +65,10 @@ output/              generated binaries and staged SD-card trees
 
 ## Documentation
 
-- [BASIC language reference](docs/BASIC_REFERENCE.md): complete current keywords,
+- [BASIC documentation and evidence](docs/basic/README.md): language, release
+  scope, input and performance reports, and measurement CSVs.
+
+- [BASIC language reference](docs/basic/BASIC_REFERENCE.md): complete current keywords,
   syntax, numeric rules, JRE8BOS commands, file behavior, errors and examples.
 
 - [Getting started](GETTING_STARTED.md): required toolchains, unified Windows tool folder, VS Code, builds, and programming tools.

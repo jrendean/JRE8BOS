@@ -66,7 +66,7 @@ recovery release all owned objects. Other pre-existing bank objects are retained
 SD staging refreshes the corresponding managed emulator image automatically;
 `emulator/run.ps1` also checks for manual staging edits before launch. Reopen
 an existing emulator session to use a refreshed image. See the
-[build/run guide](../src/apps/basic/README.md).
+[build/run guide](../../src/apps/basic/README.md).
 
 ## Source syntax and execution
 
@@ -1005,7 +1005,7 @@ interactive session.
 
 ### Count using a conditional loop
 
-The staged [COUNT.BAS](../assets/basic/COUNT.BAS) is:
+The staged [COUNT.BAS](../../assets/basic/COUNT.BAS) is:
 
 ```basic
 10 REM Portable integer-profile example
@@ -1050,7 +1050,7 @@ within the current storage limit.
 
 ### Control board LEDs
 
-The staged [LEDS.BAS](../assets/basic/LEDS.BAS) sets LED 1 on and LED 2 off,
+The staged [LEDS.BAS](../../assets/basic/LEDS.BAS) sets LED 1 on and LED 2 off,
 then reports those settings. To clear them afterward in interactive mode:
 
 ```basic
@@ -1059,7 +1059,7 @@ LED 1,0:LED 2,0
 
 ### SAVE and reload a program
 
-The staged [PERSIST.BAS](../assets/basic/PERSIST.BAS) provides a small file
+The staged [PERSIST.BAS](../../assets/basic/PERSIST.BAS) provides a small file
 round-trip example. Enter these commands at Ready:
 
 ```basic
@@ -1079,14 +1079,14 @@ session leaves the saved file available.
 
 ### Larger programs
 
-The staged [TABLE.BAS](../assets/basic/TABLE.BAS) exceeds the original 511-byte
+The staged [TABLE.BAS](../../assets/basic/TABLE.BAS) exceeds the original 511-byte
 limit and prints integers 1..12 with their squares and cubes. Run
 `BASIC BASIC\TABLE.BAS`, or LOAD it at Ready and SAVE a copy to exercise the
 banked source store. No new language keywords are needed for larger programs.
 
 ### Nested loops and subroutines
 
-The staged [FLOW.BAS](../assets/basic/FLOW.BAS) uses nested positive/negative
+The staged [FLOW.BAS](../../assets/basic/FLOW.BAS) uses nested positive/negative
 loops, GOSUB/RETURN and a zero-iteration loop. Run `BASIC BASIC\FLOW.BAS`.
 It prints `TOTAL=36`, `SUBROUTINE RETURNED`, and `FLOW COMPLETE`. It must not
 print `SKIP FAILED`. LOAD/SAVE preserve the ordinary ASCII syntax and do not
@@ -1094,41 +1094,41 @@ serialize live control stacks.
 
 ### Input and stored data
 
-[INPUT.BAS](../assets/basic/INPUT.BAS) asks for two integers and prints their
-checked sum. [DATA.BAS](../assets/basic/DATA.BAS) sums four stored values, then
+[INPUT.BAS](../../assets/basic/INPUT.BAS) asks for two integers and prints their
+checked sum. [DATA.BAS](../../assets/basic/DATA.BAS) sums four stored values, then
 uses RESTORE to reread the first two. Run `BASIC BASIC\INPUT.BAS` or
 `BASIC BASIC\DATA.BAS`. The DATA example prints `DATA SUM=18` and
 `FIRST=3, SECOND=-2`. The INPUT sum must also fit the signed integer range.
 
-[INPUTSTR.BAS](../assets/basic/INPUTSTR.BAS) asks for a name and city as text.
+[INPUTSTR.BAS](../../assets/basic/INPUTSTR.BAS) asks for a name and city as text.
 Run `BASIC BASIC\INPUTSTR.BAS`; entering `Grace` and `Zurich` prints
 `HELLO, Grace` and `CITY=Zurich`. Quotes, commas and leading/trailing spaces
 in either answer are retained as entered.
 
 ### Integer arrays
 
-[ARRAYS.BAS](../assets/basic/ARRAYS.BAS) fills an array using READ and sums it
+[ARRAYS.BAS](../../assets/basic/ARRAYS.BAS) fills an array using READ and sums it
 with FOR/NEXT. Run `BASIC BASIC\ARRAYS.BAS`. It prints `ARRAY SUM=21`,
 `ENDS=1,6` and `SCALAR A=99`. SAVE stores source only; live array contents are
 not serialized, and RUN starts with no dimensioned arrays.
 
 ### Strings
 
-[STRINGS.BAS](../assets/basic/STRINGS.BAS) builds a greeting in a loop and
+[STRINGS.BAS](../../assets/basic/STRINGS.BAS) builds a greeting in a loop and
 shows that A, A(0) and A$ are independent. Run `BASIC BASIC\STRINGS.BAS`.
 It prints `Hello, JRE8BOS!!!` and `INDEPENDENT=7,8,JRE8BOS`. Repeated RUNs
 produce the same output because string values reset before execution.
 
 ### Substring functions
 
-[STRFUNC.BAS](../assets/basic/STRFUNC.BAS) demonstrates all three functions,
+[STRFUNC.BAS](../../assets/basic/STRFUNC.BAS) demonstrates all three functions,
 including nesting and concatenation. Run `BASIC BASIC\STRFUNC.BAS`. It prints
 `LEFT=JRE`, `RIGHT=BOS`, `MIDDLE=8B`, `TAIL=8BOS`, `NESTED=8B` and `JRE 8BOS`.
 The same source supports LOAD/SAVE and repeated execution on both CPUs.
 
 ### All string-related functions
 
-[STRALL.BAS](../assets/basic/STRALL.BAS) combines the substring and conversion
+[STRALL.BAS](../../assets/basic/STRALL.BAS) combines the substring and conversion
 functions, including numeric results in assignments, DIM/array indices, FOR and
 IF. Run `BASIC BASIC\STRALL.BAS`. It prints LEN=7, ASC=74, CHR=A, STR=-32768,
 VAL=-123, ARRAY=90, SUM=509 and FUNCTIONS OK. SAVE/LOAD preserve the function
@@ -1351,10 +1351,10 @@ or an accidental accepted spelling is not automatically a compatibility promise.
 Use the existing language fixtures and both guest builds to verify behavior;
 add meaningful cases for changed semantics. Hardware extensions reuse shared
 app services and must have emulator coverage or a linked item in the
-[paused emulator backlog](../emulator/docs/PAUSED.md). Keep build/run examples,
+[paused emulator backlog](../../emulator/docs/PAUSED.md). Keep build/run examples,
 staged `.BAS` files and this reference aligned as the language grows.
 
-[STREXT.BAS](../assets/basic/STREXT.BAS) demonstrates comparisons, string arrays, binary bytes and MID$ assignment: run BASIC BASIC\STREXT.BAS and expect STRINGS COMPLETE. These features retain the 255-byte per-value limit.
+[STREXT.BAS](../../assets/basic/STREXT.BAS) demonstrates comparisons, string arrays, binary bytes and MID$ assignment: run BASIC BASIC\STREXT.BAS and expect STRINGS COMPLETE. These features retain the 255-byte per-value limit.
 
 The version-10 performance pass reuses inactive source workspace as an engine
 snapshot during a command, reducing repeated SD loads. It reserves no extra

@@ -192,7 +192,7 @@ source locations, acceptance criteria, and unanswered questions are in
   feature profile and JRE8BOS LED, LCD, VERA, input, storage, and RTC
   extensions. Start with a measured portable-C interpreter prototype; banked
   data does not solve executable-size limits. No specific MS/GW/QBasic dialect
-  or version is required. See [BASIC plan](BASIC_PLAN.md).
+  or version is required. See [BASIC plan](basic/BASIC_PLAN.md).
 - [ ] B: Ship an original, complete Breakout-style game using keyboard, mouse,
   and SNES input, with all assets included in the build. Extend the existing
   app-local game helpers; follow with a falling-block game if desired. See

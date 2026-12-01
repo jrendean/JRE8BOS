@@ -3,7 +3,7 @@
 `scripts/test_overlay_read.ps1` checks the real loader with both production
 compilers: aligned/exact payload requests around 492/512-byte boundaries,
 payload/BSS guards, fault rejection, close-on-error and capture checkpoints.
-See [overlay-read measurements](../../docs/OVERLAY_READ_PERFORMANCE.md).
+See [overlay-read measurements](../../docs/basic/OVERLAY_READ_PERFORMANCE.md).
 
 ## Performance/memory candidate: private format 14
 
@@ -249,7 +249,7 @@ an unchanged BASIC package. The `transport` case observes complete latch/clock
 transactions, requires all 252 high/low phases across four messages to be at
 least 1,200 cycles at 10 MHz, and checks other GPIO bits remain unchanged.
 This does not model ATtiny ISR timing or replace physical acceptance. See
-[the input/stack measurements](../../docs/INPUT_STACK_PERFORMANCE.md).
+[the input/stack measurements](../../docs/basic/INPUT_STACK_PERFORMANCE.md).
 
 For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
 `scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
@@ -273,18 +273,25 @@ After building the native guest harness with scripts/test_basic.ps1 -Guest:
 
 ```powershell
 .\scripts\profile_basic.ps1 -Label current
+.\scripts\profile_basic.ps1 -Warm -IncludeDevice -Label warm-current
 ```
 
 The five asserted workloads cover scalar arithmetic, numeric array writes,
 string mutation, LEN preparation and repeated PRINT. Logs and a CSV are written
 to output/tests/basic/performance. BasicRoot may point to a saved package with
-both CPUs' BASIC files and basic-build/*.map files. Profiles use those same
+both CPUs' BASIC files, basic-build/*.map files and resident maps
+(6502/sys.map and z80/system.map). `-Warm` adds a second, unchanged RUN for each
+of the four language programs and asserts zero SD reads; `-IncludeDevice`
+adds cold and warm graphics runs. Profiles use those same
 binaries/maps, isolated SD images, unthrottled simulation at 10 MHz and no IRQ.
 Save a baseline package before rebuilding; do not overwrite it with new outputs.
 
-The host trace hook counts cycles in checked SD overlay loading (including
-nested FAT/CRC work), bank read/write adapters, expression/value parser scopes,
-engine snapshot transfers, and everything else. Nested calls are counted once
+The host trace hook counts cycles in checked SD overlay loading, bank adapters,
+expression/value parser scopes, preparation, engine snapshot transfers, input
+capture, resident bank service and everything else. Resident bank service inside
+snapshot/restore scopes has its own cache_bank bucket. Input and resident bank
+scopes are separated even inside a cold load. Completed mapped RAM accesses
+also provide read/write byte counts. Nested calls are counted once
 in the innermost bucket. Remaining cycles include statement dispatch, lexical
 checks, console/shell work and source editing. Counts must sum to command cycles
 and all tracked calls must have returned at each prompt. Code identity uses
@@ -293,6 +300,9 @@ runtime data such as cc65 jmpvec can change during execution. Nothing is added
 to guest console output or the emulator's device models. Host timing varies
 with load/suspension; simulated cycles, SD sector reads and loader call counts
 are the comparison metrics.
+
+See [the warm profile](../../docs/basic/BASIC_WARM_PROFILE.md) for results and the
+ranked next experiments. This instrumentation does not change guest binaries.
 
 For a frontend-only iteration after a complete matching engine build,
 scripts/build_basic.ps1 -Machine 6502 -FrontendOnly rebuilds the fixed image

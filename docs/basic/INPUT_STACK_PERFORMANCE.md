@@ -124,7 +124,7 @@ object reader requires 64, and a new compile-time check enforces that contract.
 6502 uses 64 bytes; Z80 retains 96 using its available fixed-memory headroom.
 The 6502 loader and cache store share reserved scratch work sequentially;
 its checked 20-byte header occupies a separate portion of that reservation.
-See APP_OVERLAYS.md for exact layout and build measurements.
+See ../APP_OVERLAYS.md for exact layout and build measurements.
 
 The first 255-event experiment passed three 200-report bursts but failed a
 continuous 600-report run. The larger ring and continued servicing resolve

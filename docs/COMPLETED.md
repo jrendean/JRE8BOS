@@ -81,7 +81,7 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Planning Completed; Runtime Work Still Open
 
-- [x] [BASIC plan](BASIC_PLAN.md), [game plan](GAME_PLAN.md),
+- [x] [BASIC plan](basic/BASIC_PLAN.md), [game plan](GAME_PLAN.md),
   [emulator plan](EMULATOR_PLAN.md), and [delivery layout](SOFTWARE_DELIVERY_PLAN.md).
 - [x] [Interrupt design](INTERRUPT_ARCHITECTURE.md) exists; resident interrupt
   support remains unimplemented.

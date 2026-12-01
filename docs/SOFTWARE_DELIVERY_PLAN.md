@@ -31,7 +31,7 @@ supported CPU. Today that means 65C02 and Z80; future ports are MC68B09P,
 
 | Work | Plan | First useful deliverable | Completion target |
 | --- | --- | --- | --- |
-| A: portable general-purpose BASIC | [BASIC_PLAN.md](BASIC_PLAN.md) | Expressions, loops, editable programs, ASCII load/save | Published language profile, shared device services, EDIT workflow, examples, both current CPUs validated |
+| A: portable general-purpose BASIC | [BASIC_PLAN.md](basic/BASIC_PLAN.md) | Expressions, loops, editable programs, ASCII load/save | Published language profile, shared device services, EDIT workflow, examples, both current CPUs validated |
 | B: complete game | [GAME_PLAN.md](GAME_PLAN.md) | Playable original brick breaker | Menus, levels, art, sound, three input methods, pause/restart/exit, clean shell return |
 | C: system emulator | [EMULATOR_PLAN.md](EMULATOR_PLAN.md) | Headless ROM-to-shell boot with real SD image | Verified CPU/peripheral timing per board profile, desktop views, debugger, replay and regression suite |
 

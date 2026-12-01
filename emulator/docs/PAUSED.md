@@ -1,7 +1,7 @@
 # Emulator checkpoint and deferred work
 
 Paused at the user's request on 2026-11-25. Active development moves to
-[portable BASIC](../../docs/BASIC_PLAN.md). Existing emulator builds remain
+[portable BASIC](../../docs/basic/BASIC_PLAN.md). Existing emulator builds remain
 available for running software; using them for BASIC acceptance is not a
 restart of the emulator workstream.
 

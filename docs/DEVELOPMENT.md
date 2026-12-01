@@ -6,7 +6,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 ## Core Direction
 
 - Every BASIC feature, keyword, syntax or semantic change must update
-  `docs/BASIC_REFERENCE.md`, `docs/BASIC_COMPATIBILITY.md` and relevant examples
+  `docs/basic/BASIC_REFERENCE.md`, `docs/basic/BASIC_COMPATIBILITY.md` and relevant examples
   in the same change. Include contexts, arguments/ranges/units, side effects,
   errors and limits; distinguish planned features from working guest support.
 - BASIC now uses a fixed frontend and app-local engine/FAT-writer overlays.
@@ -256,7 +256,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   The 6502 C reader uses direct constant-register MMIO and an explicit volatile
   sink in its delay loop; discarded volatile expressions were optimized away
   by cc65. The transport guest requires minimum 120-us phases at 10 MHz and
-  unchanged non-clock GPIO bits. See INPUT_STACK_PERFORMANCE.md for measurements.
+  unchanged non-clock GPIO bits. See basic/INPUT_STACK_PERFORMANCE.md for measurements.
   Cycle/model acceptance does not establish physical ATtiny timing acceptance.
 - Write-capable apps should use app-local block/FAT initialization and should not
   require new resident OS vectors by default. A small exception is shared path

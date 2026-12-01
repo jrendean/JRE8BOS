@@ -213,7 +213,7 @@ Link `app_vera_assets.c` when using catalog-object uploads and
 code are separate from the core graphics and input-state implementations.
 `app_bitmap.h` provides checked pixel, line and circle drawing. BASIC now
 uses these shared input, frame, bitmap, PSG and session-cleanup services;
-see [BASIC_REFERENCE.md](BASIC_REFERENCE.md) for its language bindings.
+see [BASIC_REFERENCE.md](basic/BASIC_REFERENCE.md) for its language bindings.
 
 The validated bitmap test convention is 320x240 4bpp raw data: 38,400 bytes at
 VRAM `$10000`, followed by bitmap Layer 0 configuration. VERA has 128 KiB of
@@ -228,7 +228,7 @@ a private executable overlay. Apps with similar code pressure can reuse that
 C interface after reserving its bounded window; this is not a resident loader
 or a new OS service. See [APP_OVERLAYS.md](APP_OVERLAYS.md) for packaging,
 calling/lifetime restrictions and memory validation. BASIC syntax and file
-behavior are documented in [BASIC_REFERENCE.md](BASIC_REFERENCE.md).
+behavior are documented in [BASIC_REFERENCE.md](basic/BASIC_REFERENCE.md).
 
 Shared app-linked headers and implementations are the intended foundation for
 both C games and BASIC bindings. Extend the existing input/VERA/resource headers

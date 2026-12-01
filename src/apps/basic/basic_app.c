@@ -15,6 +15,9 @@ static unsigned char cache_valid;
 static unsigned char io_store=BASIC_NO_STORE;
 #define state_store runtime.service_store
 #ifdef _Z80
+/* Keep the shared interpreter layout unchanged. Restore code through a fixed
+ * buffer below the mapped bank window, checking input between chunks. */
+static unsigned char restore_buffer[256];
 static os_input_event_t events[32];
 #define event_next(n) ((unsigned char)(((n)+1)&31))
 static unsigned char event_head,event_tail;
@@ -206,9 +209,9 @@ unsigned char basic_module_restore(unsigned char store,unsigned int offset,void*
         n=length; if(n>512) n=512;
         if(!bank_read(store,offset,data,n)) return 0;
 #else
-        n=length; if(n>BASIC_IO_BYTES) n=BASIC_IO_BYTES;
-        if(app_mem_bank_object_read(store,offset,engine_buffer,n,&done)!=MEMORY_BANK_OK || done!=n) return 0;
-        memcpy(data,engine_buffer,n);
+        n=length; if(n>sizeof restore_buffer) n=sizeof restore_buffer;
+        if(app_mem_bank_object_read(store,offset,restore_buffer,n,&done)!=MEMORY_BANK_OK || done!=n) return 0;
+        memcpy(data,restore_buffer,n);
 #endif
         data=(char*)data+n; offset+=n; length-=n;
         capture();

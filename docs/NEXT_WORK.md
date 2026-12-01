@@ -14,13 +14,26 @@ the user confirms all supplied hardware steps pass on both CPUs (2026-12-01).
 This bounded optimization is complete.
 Cold workloads improve 15–26% on 6502 and 17–31% on Z80 over accepted commit
 04aad86, with about 48% fewer SD reads. The 6502 frontend recovers 26 bytes.
-See OVERLAY_READ_PERFORMANCE.md for measurements and hardware steps.
+See basic/OVERLAY_READ_PERFORMANCE.md for measurements and hardware steps.
 
-Next, profile warm bank-copy and interpreter costs. Warm PRINT is unchanged
-by sector alignment; reduce resident bank-call/copy and repeated preparation
-overhead using measured C changes first. Preserve input retention, the writer's
-64-byte minimum workspace and all existing source/string/bank/stack limits.
-Performance, code-size recovery and selective CPU-specific work remain ongoing.
+Warm bank-copy/interpreter profiling is complete (2026-12-01), with 22 asserted
+workloads, exact cycle conservation and identical traced/untraced timings.
+Cached bank service dominates warm language cases: 72–92% on 6502 and 43–56%
+on Z80, with substantial extra Z80 frontend copy/input overhead. No production
+binaries changed. See [measurements and next experiments](basic/BASIC_WARM_PROFILE.md).
+
+The first measured optimization is implemented: a dedicated 256-byte Z80
+restore buffer cuts warm language cycles by 33–43% and graphics by 15%.
+All 63 frozen Z80 release cases pass, including sustained input; memory gates
+pass and sampled stack margin remains 66 bytes. The 6502 frontend is
+byte-identical. Only Z80 BASIC.COM changes; its SD package/image are updated.
+[Short Z80 hardware checks](basic/BASIC_RESTORE_BUFFER.md#hardware-checks) pass by
+user report (2026-12-01). This bounded optimization is complete.
+
+Next, examine the 6502 resident copy C loop and shared module-transition
+reductions. Preserve input retention, the writer's 64-byte minimum workspace
+and all source/string/bank/stack limits. Performance, code-size recovery and
+selective CPU-specific work remain ongoing.
 
 ## Delivered baseline
 
@@ -29,7 +42,7 @@ pass, including continuous 3000-report streams at 80 Hz and forced-overflow
 recovery. File cursors accelerate shared reads, with no extra banks or resident
 BSS. Both emulator images are refreshed. The user confirms all supplied
 input/performance hardware checks pass on both systems (2026-11-30).
-See INPUT_STACK_PERFORMANCE.md; broader release gates remain separate.
+See basic/INPUT_STACK_PERFORMANCE.md; broader release gates remain separate.
 
 Both CPU ports have staged boot, bank objects, FAT mutation commands, RTC
 software, cooperative cancellation, shared input/frame/bitmap/PSG services,
@@ -44,7 +57,7 @@ The C TEXTDEMO uses the same renderer. Current cold/warm measurements are in
 drawing loops, while cold overlay traffic remains a major cost. Earlier
 feature-by-feature measurements remain historical evidence in BASIC_PLAN.md.
 The initial integer BASIC release profile is defined in
-[BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md); broader language
+[BASIC_RELEASE_CHECKLIST.md](basic/BASIC_RELEASE_CHECKLIST.md); broader language
 extensions are explicitly later work. Release acceptance remains separate.
 
 ## Quick, bounded wins
@@ -169,7 +182,7 @@ Start a measured BASIC responsiveness pass now and keep performance/memory/code-
 size improvements running alongside the feature sequence below. Identify the
 largest current cold/warm bottleneck before choosing the first optimization.
 
-1. Close the remaining gates in BASIC_RELEASE_CHECKLIST.md on a frozen candidate.
+1. Close the remaining gates in basic/BASIC_RELEASE_CHECKLIST.md on a frozen candidate.
    The first performance/memory pass is complete and hardware-accepted on both
    systems; finish the release test/fault/capacity sweep and stack coverage, plus
    the alternate amplifier and audible PSG checks. Further optimization remains ongoing.

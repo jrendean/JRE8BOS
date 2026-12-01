@@ -71,7 +71,7 @@ use logical offsets and are not saved. Deploy all eight matching module files.
 - SAVE code-size gate is resolved by app-local overlays. The original monolithic
   link exceeded the 6502 region; a fixed frontend now retains program/variables
   while engine and writer share a bounded code window. See
-  [APP_OVERLAYS.md](APP_OVERLAYS.md) for layout, header and build gates.
+  [APP_OVERLAYS.md](../APP_OVERLAYS.md) for layout, header and build gates.
   Measured worst-case stack use remains open.
 - Compare candidate C interpreters using both compilers and the same fixtures;
   measure numeric runtime, code, BSS and worst-case stack before promotion.
@@ -93,7 +93,7 @@ use logical offsets and are not saved. Deploy all eight matching module files.
 
 Existing emulator models suffice for this prototype's console, file reads and
 LEDs. Any binding that exposes an unmodeled device feature must link a concrete
-item in the [paused emulator backlog](../emulator/docs/PAUSED.md).
+item in the [paused emulator backlog](../../emulator/docs/PAUSED.md).
 
 All eight named scalar string functions are implemented. VAL reads a signed
 integer prefix (zero without digits, range error on overflow); STR$ adds no

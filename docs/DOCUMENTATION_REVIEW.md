@@ -1,5 +1,10 @@
 # Documentation review — 2026-11-29
 
+2026-12-01: BASIC language/release guides, input-performance and retention
+evidence, and overlay-read reports are grouped under [basic](basic/README.md).
+Repository links and filename references are updated for the new locations;
+shared platform architecture guides remain at this level.
+
 Repository-owned Markdown was inventoried across the root guides, docs/wiring,
 app/firmware guides, test guides and emulator documentation. Generated output
 and vendored third-party documentation are excluded from edits. This is a status,

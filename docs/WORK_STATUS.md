@@ -1,5 +1,24 @@
 # Work status and completion boundaries
 
+Z80 BASIC restore-buffer optimization complete, hardware-accepted by user
+report (2026-12-01): a dedicated 256-byte fixed buffer reduces warm language
+cycles by 33–43% and warm graphics by 15%. All 63 frozen Z80 guests pass,
+including continuous 3,000-report input, recovery and 35 module-failure cases.
+Sampled stack margin remains 66 bytes; both memory gates pass. Z80 frontend
+is 3646 bytes plus 896 BSS, ending at $3EBE with 322 bytes free. Shared layouts,
+format, banks and capacities are unchanged. The 6502 rebuild is byte-identical
+and its smoke/warm checks pass. Only Z80 BASIC.COM changes; its SD package and
+managed emulator image are refreshed. See [measurements and hardware steps](basic/BASIC_RESTORE_BUFFER.md).
+Audio remains on hold; 6502 resident-copy profiling is next.
+
+Warm bank-copy/interpreter profiling complete (2026-12-01): all 22 workload
+checks pass on both CPU packages; traced/untraced cycles and SD reads match.
+Warm language cases spend 72–92% (6502) / 43–56% (Z80) in cached resident bank
+service, with additional Z80 copy/input overhead. Production binaries and
+memory limits are unchanged; no hardware update is needed. Next experiments
+are a bounded Z80 transfer-buffer increase and 6502 resident copy-loop work.
+See [results and scope limits](basic/BASIC_WARM_PROFILE.md). Audio remains on hold.
+
 Sector-aligned overlay follow-up complete, hardware-accepted 2026-12-01: BASIC reads
 at most 492 payload bytes first, then aligned sector chunks and an exact tail.
 Cold workloads improve 15–26% on 6502 and 17–31% on Z80 over hardware-accepted
@@ -11,7 +30,7 @@ VI and FWRITE are byte-identical. Both SD packages/images are updated.
 The user confirms the supplied CONTROLS, SAVE/reload and INPUT Ctrl-C/retry
 checks pass on both 6502 and Z80 (2026-12-01). This milestone is complete;
 broader release and paused audio checks remain separate. See
-[measurements, manifests and test steps](OVERLAY_READ_PERFORMANCE.md).
+[measurements, manifests and test steps](basic/OVERLAY_READ_PERFORMANCE.md).
 
 Baseline 04aad86 retention/performance follow-up, hardware-accepted (2026-11-30): format-14
 BASIC retains 2047 events in existing 6502 bank space and services input during
@@ -30,7 +49,7 @@ Z80 cold workloads improve 40–54% and warm PRINT stays within 0.1% of baseline
 6502 cold workloads regress 18–22% and warm PRINT about 9%. Sector-aligned reads
 and fixed-code recovery remain ongoing work. Current observed stack margins are
 145/66 bytes on 6502/Z80. Source/string/bank/stack limits remain unchanged.
-See [candidate results, measurements and hardware steps](INPUT_STACK_PERFORMANCE.md).
+See [candidate results, measurements and hardware steps](basic/INPUT_STACK_PERFORMANCE.md).
 Audio/PSG development and 6502 audible acceptance remain on hold pending parts.
 
 Initial C performance/stack pass, before the retention fix (2026-11-30): 6502 warm input delivery falls from
@@ -41,7 +60,7 @@ steady-input case still fails during cache/module work and remains open.
 Smaller conversion windows and on-demand Z80 reference descriptors increase
 the deepest observed Z80 margin from 26 to 63 bytes in focused cases; a long
 VAL workload costs 1–2% more. Both CPU builds and memory gates pass. Hardware
-acceptance is pending; see [measurements and test steps](INPUT_STACK_PERFORMANCE.md).
+acceptance is pending; see [measurements and test steps](basic/INPUT_STACK_PERFORMANCE.md).
 Audio/PSG work and 6502 audio acceptance are on hold pending parts, as requested.
 
 Historical format-13 hardware follow-up, 2026-11-30: updated 6502 raw INPUT events appear normal.
@@ -51,7 +70,7 @@ is not accepted. The remaining BASIC capture/buffering investigation stays open.
 
 Historical release sweep and audio preparation (2026-11-29): frozen source `8551581`
 has SHA-256 package manifests and a repeatable full guest/fault runner in
-[BASIC_RELEASE_EVIDENCE.md](BASIC_RELEASE_EVIDENCE.md). Broader stack measurements
+[BASIC_RELEASE_EVIDENCE.md](basic/BASIC_RELEASE_EVIDENCE.md). Broader stack measurements
 follow a 116-case matrix: 114 pass, including all 70 module-fault cases; the
 two findings and cancellation follow-up are recorded separately. Measurements
 leave 130 bytes of 6502 C stack and 26 bytes of Z80 shared system stack. A Z80
@@ -104,7 +123,7 @@ NEXT_WORK.md. This completes the bounded performance/memory milestone, not the
 full release; audible PSG and final-candidate gates remain open.
 
 Initial integer BASIC release scope is defined in
-[BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md). Features are implemented;
+[BASIC_RELEASE_CHECKLIST.md](basic/BASIC_RELEASE_CHECKLIST.md). Features are implemented;
 the input-rate finding, final physical candidate checks and audible PSG remain
 open. Stack/performance evidence is recorded separately from those acceptance
 gates. Real arithmetic and broader language extensions are later releases.
@@ -118,8 +137,8 @@ batching reduces warm three-PRINT cycles by 39.5%/46.4%
 on 6502/Z80; larger I/O code adds 2.5..4.9% in cold language workloads. BASICIO
 recovers 198 bytes of private BSS on both CPUs. Ctrl-C no longer remains in the
 ordinary event FIFO after its priority cancellation is consumed, preventing a
-later POLL from breaking another run. See BASIC_PLAN.md for measurements and
-BASIC_REFERENCE.md for syntax and hardware steps. Performance work remains open.
+later POLL from breaking another run. See basic/BASIC_PLAN.md for measurements and
+basic/BASIC_REFERENCE.md for syntax and hardware steps. Performance work remains open.
 
 Reviewed 2026-11-29. This index reconciles older checklists with current code.
 Detailed plans remain design references; unchecked historical prototype tasks
@@ -435,6 +454,6 @@ graphical PRINT/LOCATE, sprites and higher-level audio remain separate slices.
 Inline/nested IF/THEN/ELSE and bounded graphics TEXT are implemented with examples
 and both-compiler/both-CPU guest checks. TEXT uses the same renderer as C TEXTDEMO.
 The user reports all supplied BRANCH.BAS, TEXT.BAS and TEXTDEMO hardware smoke
-steps worked (2026-11-29). See BASIC_REFERENCE.md for syntax and limits and
-BASIC_PLAN.md for the performance measurements. Loading/copying and memory
+steps worked (2026-11-29). See basic/BASIC_REFERENCE.md for syntax and limits and
+basic/BASIC_PLAN.md for the performance measurements. Loading/copying and memory
 reduction remain ongoing work.

@@ -64,6 +64,7 @@ static void wait(unsigned int offset,const char *text)
 static unsigned int command(const char *text,const char *prompt)
 {
     uint64_t attribution[PROF_KINDS],calls[PROF_KINDS];
+    uint64_t mapped_reads=prof_mapped_reads,mapped_writes=prof_mapped_writes;
     unsigned int offset=used,i; uint64_t started=runner.cycles,reads=machine->vera.card.reads; clock_t host_start=clock();
     if(!strncmp(text,"BASIC",5) && (text[5]=='\r' || text[5]==' ')) {
         if(stack_enabled) stack_armed=1;
@@ -78,7 +79,7 @@ static unsigned int command(const char *text,const char *prompt)
     if(profile) { printf("STEP %.*s: cycles=%llu sd_reads=%llu host_s=%.3f\n",(int)strcspn(text,"\r\n"),text,
         (unsigned long long)(runner.cycles-started),(unsigned long long)(machine->vera.card.reads-reads),
         (double)(clock()-host_start)/CLOCKS_PER_SEC); fflush(stdout); }
-    prof_report(attribution,calls);
+    prof_report(attribution,calls,mapped_reads,mapped_writes);
     return offset;
 }
 static int glyph_matches(unsigned int x,unsigned int y,unsigned char c,unsigned char fg,unsigned char bg) {
@@ -455,20 +456,29 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"BRANCH COMPLETE") && !strstr(serial+offset,"? "));
         command("BYE\r","A:\\>"); goto finished;
     }
-    if(!strcmp(test,"performance")) {
+    if(!strcmp(test,"performance") || !strcmp(test,"performance-warm")) {
+        int warm=!strcmp(test,"performance-warm");
         puts("WORKLOAD scalar");
         command("10 S=0:FOR I=1 TO 20:S=S+I:NEXT I:PRINT S\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"210\r\n"));
+        if(warm) { uint64_t reads=machine->vera.card.reads; puts("WORKLOAD scalar_warm");
+            offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"210\r\n") && machine->vera.card.reads==reads); }
         command("NEW\r","Ready"); puts("WORKLOAD array");
         command("10 DIM A(3):FOR I=0 TO 3:A(I)=I+1:NEXT I:PRINT A(3)\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"4\r\n"));
+        if(warm) { uint64_t reads=machine->vera.card.reads; puts("WORKLOAD array_warm");
+            offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"4\r\n") && machine->vera.card.reads==reads); }
         command("NEW\r","Ready"); puts("WORKLOAD string");
         command("10 FOR I=1 TO 3:A$=A$+\"x\":NEXT I\r","Ready");
         command("20 MID$(A$,2,1)=\"Y\":PRINT A$\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"xYx\r\n"));
+        if(warm) { uint64_t reads=machine->vera.card.reads; puts("WORKLOAD string_warm");
+            offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"xYx\r\n") && machine->vera.card.reads==reads); }
         command("NEW\r","Ready"); puts("WORKLOAD functions");
         command("10 FOR I=1 TO 3:N=LEN(\"abc\"):NEXT I:PRINT N\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"3\r\n"));
+        if(warm) { uint64_t reads=machine->vera.card.reads; puts("WORKLOAD functions_warm");
+            offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"3\r\n") && machine->vera.card.reads==reads); }
         command("NEW\r","Ready"); puts("WORKLOAD print");
         offset=command("PRINT 1:PRINT 2:PRINT 3\r","Ready"); CHECK(strstr(serial+offset,"1\r\n2\r\n3\r\n"));
         command("BYE\r","A:\\>"); goto finished;

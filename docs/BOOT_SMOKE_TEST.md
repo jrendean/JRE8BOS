@@ -1,7 +1,7 @@
 # JRE8BOS Boot Smoke Test
 
 For current application milestones after boot, use [VI.md](VI.md) and
-[BASIC_REFERENCE.md](BASIC_REFERENCE.md). Audio hardware remains a separate
+[BASIC_REFERENCE.md](basic/BASIC_REFERENCE.md). Audio hardware remains a separate
 open test in [VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md); graphics/boot success
 does not establish audible PSG output. Ongoing measured performance/memory
 checks are tracked in [NEXT_WORK.md](NEXT_WORK.md).

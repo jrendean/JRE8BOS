@@ -2,9 +2,9 @@
 
 One C engine and one OS adapter build for both 65C02 and Z80; future ports use
 the same language code when their C app runtime exists. This is the first
-integer feasibility slice. See [the full language reference](../../../docs/BASIC_REFERENCE.md),
-[the current profile](../../../docs/BASIC_COMPATIBILITY.md)
-and [delivery plan](../../../docs/BASIC_PLAN.md) for implemented versus planned work.
+integer feasibility slice. See [the full language reference](../../../docs/basic/BASIC_REFERENCE.md),
+[the current profile](../../../docs/basic/BASIC_COMPATIBILITY.md)
+and [delivery plan](../../../docs/basic/BASIC_PLAN.md) for implemented versus planned work.
 
 Build with `make app_6502_BASIC app_z80_BASIC`. Deploy BASIC.COM, BASIC.OVL,
 BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL and FWRITE.OVL
@@ -88,7 +88,7 @@ execution. It keeps the complete line (spaces, commas and quotes included),
 accepts an empty answer and supports Backspace/Delete, Ctrl-U and Ctrl-C.
 The 255-byte limit is checked without truncation; overlong input retries.
 Try `BASIC BASIC\INPUTSTR.BAS`. Numeric INPUT is unchanged. The performance
-backlog in [BASIC_PLAN.md](../../../docs/BASIC_PLAN.md#basic-execution-speed-todo)
+backlog in [BASIC_PLAN.md](../../../docs/basic/BASIC_PLAN.md#basic-execution-speed-todo)
 tracks repeated SD overlay loads and statement latency separately.
 
 Substring functions accept full string expressions and integer bounds:

@@ -1,22 +1,22 @@
 # Portable General-Purpose BASIC Plan
 
 The current format-13 performance candidate, stack samples and compression
-experiment are measured in [MEMORY_REVIEW.md](MEMORY_REVIEW.md). The user accepts the hardware smoke on both systems (2026-11-29); physical timing comparisons remain open, and older results below are historical.
+experiment are measured in [MEMORY_REVIEW.md](../MEMORY_REVIEW.md). The user accepts the hardware smoke on both systems (2026-11-29); physical timing comparisons remain open, and older results below are historical.
 
 The finite initial integer release scope and acceptance gates are defined in
 [BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
 
-Status: active language/performance work, reviewed 2026-11-29. Tracked by [NEXT_WORK.md](NEXT_WORK.md); shared work and layout
-are in [SOFTWARE_DELIVERY_PLAN.md](SOFTWARE_DELIVERY_PLAN.md).
+Status: active language/performance work, reviewed 2026-11-29. Tracked by [NEXT_WORK.md](../NEXT_WORK.md); shared work and layout
+are in [SOFTWARE_DELIVERY_PLAN.md](../SOFTWARE_DELIVERY_PLAN.md).
 
-Emulator feature development is [paused](../emulator/docs/PAUSED.md). The first
+Emulator feature development is [paused](../../emulator/docs/PAUSED.md). The first
 shared C integer prototype lives in `src/apps/basic/`, builds as `OS/BASIC.COM`
 on both current CPUs, and is documented in [BASIC_COMPATIBILITY.md](BASIC_COMPATIBILITY.md).
 It is a feasibility candidate, not a frozen language/engine choice. Direct mode,
 numbered editing, control flow, ASCII LOAD and LED bindings are the initial slice.
 SAVE now uses a shared app-local FAT overlay, resolving the original monolithic
 link overflow without growing SYSTEM.BIN. Execution state remains in the
-fixed frontend and source stays banked while code is swapped. See [APP_OVERLAYS.md](APP_OVERLAYS.md).
+fixed frontend and source stays banked while code is swapped. See [APP_OVERLAYS.md](../APP_OVERLAYS.md).
 Source now supports 32,767 bytes; one-dimensional banked integer arrays are
 implemented. Bounded scalar strings now support assignment, concatenation,
 PRINT, INPUT and all eight listed scalar string functions. One-dimensional
@@ -77,7 +77,7 @@ src/apps/basic/basic_devices.*   JRE8BOS extensions and capability/status handli
 src/apps/basic/basic_host.h      Console/files/storage/device callback boundary
 assets/basic/*.BAS               Original language and hardware examples
 tests/basic/                    Host runner, fixtures, compatibility expectations
-docs/BASIC_COMPATIBILITY.md      Proposed language/extension reference and matrix
+docs/basic/BASIC_COMPATIBILITY.md      Proposed language/extension reference and matrix
 ```
 
 Keep tokenizer, parser, execution, and values independent of hardware, OS vector
@@ -104,7 +104,7 @@ on 6502 where the bank window overlaps app code and the C stack.
 - [x] Specify and measure the smallest safe bank-write API, including transfer
   buffers outside the mapped window, error/partial-write behavior, and object
   ownership. If adopted, update `os.h`, both CPU call gates/stubs, ABI version,
-  `ABI.md`, SDK, and memory/size checks together; rebuild both platforms.
+  `../ABI.md`, SDK, and memory/size checks together; rebuild both platforms.
 - [x] Implement transactional insertion/replacement/deletion and partial-
   allocation failure recovery through the bounded storage interface.
 - [x] Bound scalar strings with reusable double slots per variable; no heap
@@ -115,7 +115,7 @@ on 6502 where the bank window overlaps app code and the C stack.
 
 - [x] Compile the integer/string direct-mode interpreter on both compilers,
   including numeric conversion and runtime libraries; code/BSS/region and
-  simulated performance measurements are recorded in APP_OVERLAYS.md and below.
+  simulated performance measurements are recorded in ../APP_OVERLAYS.md and below.
 - [ ] Measure worst-case stack high-water and physical execution time.
 - [ ] Define numeric rules before advertising compatibility: 16-bit signed `%`,
   proposed default single precision, optional `!`/`#` suffixes, division/integer division, MOD,
@@ -173,7 +173,7 @@ on 6502 where the bank window overlaps app code and the C stack.
    The precursor VI.COM now delivers the standalone edit/save/shell/BASIC
    workflow, with both-CPU guest checks and user acceptance of its hardware
    steps and typing responsiveness. EDIT.COM and an integrated IDE remain
-   separate deliverables; see [VI.md](VI.md).
+   separate deliverables; see [VI.md](../VI.md).
 
 ## JRE8BOS Extension Surface
 
@@ -262,7 +262,7 @@ statement and long-operation checkpoints. No historical dialect is mandatory.
   scripts/profile_basic.ps1, including a machine-readable CSV and raw logs.
 - [x] Add checked command-local BASICSTR/BASICIO/BASICMEM and service-module
   caching in the format-12 layout. The four-bank service/cache reservation is
-  implemented; see APP_OVERLAYS.md for current ownership and offsets.
+  implemented; see ../APP_OVERLAYS.md for current ownership and offsets.
 - [ ] Ongoing BASIC speed/memory/code-size improvements: profile the current
   cached implementation's cold/warm loading, CRC, parsing, transfers and latency,
   then publish bounded before/after changes. The older version-10 measurements

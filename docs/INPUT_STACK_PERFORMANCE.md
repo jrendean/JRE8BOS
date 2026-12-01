@@ -1,9 +1,13 @@
 # Input transport and BASIC stack measurements
 
+This report records accepted baseline 04aad86. Current staged loader follow-up
+measurements, hashes and hardware steps are in
+[OVERLAY_READ_PERFORMANCE.md](OVERLAY_READ_PERFORMANCE.md).
+
 2026-11-30 follow-up to the release sweep, starting from `90a4a71`.
 The [package manifest](INPUT_STACK_PERFORMANCE_MANIFEST.csv) identifies the
 first, format-13 performance pass staged below. The subsequent format-14
-retention package is staged and both managed images are refreshed; see the
+retention package was staged and both managed images were refreshed; see the
 follow-up manifest and results below.
 Audio/PSG development and 6502 audio acceptance are on hold pending parts;
 the existing Z80 audio acceptance remains historical evidence.
@@ -100,8 +104,8 @@ are expected. Neither raw-event smoke nor this report closes sustained-rate acce
 ## Retention follow-up (format 14, automated validation complete)
 
 The [retention candidate manifest](INPUT_RETENTION_MANIFEST.csv) identifies all
-eight BASIC files and SYSTEM.BIN per CPU. Both staged SD trees match all 18
-hashes, and both managed emulator images are refreshed.
+eight BASIC files and SYSTEM.BIN per CPU. At baseline acceptance, both staged
+SD trees matched all 18 hashes and both managed emulator images were refreshed.
 
 The fixed frontend captures input during file open/header reads, bounded SD
 payload reads, CRC checks, exact-length cache stores/restores and each POLL

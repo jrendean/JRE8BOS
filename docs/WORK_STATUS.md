@@ -1,6 +1,19 @@
 # Work status and completion boundaries
 
-Retention/performance follow-up complete and hardware-accepted (2026-11-30): format-14
+Sector-aligned overlay follow-up complete, hardware-accepted 2026-12-01: BASIC reads
+at most 492 payload bytes first, then aligned sector chunks and an exact tail.
+Cold workloads improve 15–26% on 6502 and 17–31% on Z80 over hardware-accepted
+04aad86; warm PRINT is unchanged. The 6502 frontend recovers 26 bytes, leaving
+28 bytes free; Z80 retains 581 bytes. BSS, banks, stacks, API and module format
+are unchanged. All 126 frozen guests and both 21-case compiler fixtures pass;
+memory gates pass. Only BASIC.COM changes on each board; overlays, kernels,
+VI and FWRITE are byte-identical. Both SD packages/images are updated.
+The user confirms the supplied CONTROLS, SAVE/reload and INPUT Ctrl-C/retry
+checks pass on both 6502 and Z80 (2026-12-01). This milestone is complete;
+broader release and paused audio checks remain separate. See
+[measurements, manifests and test steps](OVERLAY_READ_PERFORMANCE.md).
+
+Baseline 04aad86 retention/performance follow-up, hardware-accepted (2026-11-30): format-14
 BASIC retains 2047 events in existing 6502 bank space and services input during
 module transfers/POLL. Both CPUs pass 3000 continuous reports at 80 Hz,
 forced-overflow recovery and INPUT cancellation. All 126 frozen guests pass,

@@ -1,9 +1,14 @@
 # BASIC prototype checks
 
-## Performance/memory candidate: private format 13
+`scripts/test_overlay_read.ps1` checks the real loader with both production
+compilers: aligned/exact payload requests around 492/512-byte boundaries,
+payload/BSS guards, fault rejection, close-on-error and capture checkpoints.
+See [overlay-read measurements](../../docs/OVERLAY_READ_PERFORMANCE.md).
+
+## Performance/memory candidate: private format 14
 
 Install all eight matching BASIC files from output/sd/<cpu>/OS together. BASIC's
-six code modules now use header version 13; the shared FWRITE remains version 12.
+six code modules use header version 14; the shared FWRITE remains version 12.
 VI files, OS ABI, ROM and ATtiny firmware are unchanged. Old BASIC modules are
 rejected even with valid CRCs. Source stays ordinary ASCII with the same limits.
 

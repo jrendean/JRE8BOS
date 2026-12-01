@@ -83,8 +83,11 @@ write buffers remain prohibited. Text, values, mailbox and queues survive swaps.
 On Z80, pending mouse X/Y/wheel totals use six fixed bytes instead of one raw
 queue slot per motion packet. They emit signed-byte chunks at POLL; arithmetic
 overflow is reported as input loss, and real loss clears pending motion.
-On both CPUs, cold module reads service input every 512 bytes and CRC checks
-every 256 bytes. Exact-length cache writes service input every 64/96 bytes through
+On both CPUs, cold module payloads first finish the header sector with at most
+492 bytes, then read at most 512 bytes per aligned request. Each read services
+input; CRC checks also service input every 256 bytes. Previously unaligned
+payload requests spanned two sectors; see OVERLAY_READ_PERFORMANCE.md.
+Exact-length cache writes service input every 64/96 bytes through
 a fixed callback immediately before the context's I/O buffer. This callback
 captures Ctrl-C but does not consume it. The Z80 raw queue holds 31 other events;
 6502 retains 2047 events in its banked ring. Capture checkpoints take at most eight pending events on 6502 and 32 on Z80; POLL drains at most 2048 and captures input on every event
@@ -215,7 +218,7 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
-| stub | 4352/510; $3FFE | 3626/640; $3DAA |
+| stub | 4326/510; $3FE4 | 3643/640; $3DBB |
 | BASIC | 14533/0; $7AC5 | 12667/2; $737D |
 | BASICCTL | 2927/0; $4D6F | 1995/2; $49CD |
 | BASICDEV | 14460/634; $7CF6 | 12684/636; $7608 |
@@ -224,5 +227,5 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 | BASICMEM | 14741/258; $7C97 | 12276/260; $72F8 |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
-The fixed frontend has 2/598 bytes of space on 6502/Z80; further growth requires space
+The fixed frontend has 28/581 bytes of space on 6502/Z80; further growth requires space
 recovery. The builder enforces these boundaries rather than reducing the stack.

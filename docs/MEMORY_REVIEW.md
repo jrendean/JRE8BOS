@@ -295,3 +295,14 @@ BSS growth. SYSTEM.BIN becomes 31,874/26,671 bytes, leaving 126 bytes of 6502
 resident code reserve. All 126 frozen guests pass; both staged packages/images are updated. Hardware
 acceptance remains separate. The full sweep observes 145/66 bytes of remaining
 6502/Z80 C/system stack respectively; these are sampled margins, not a proof.
+
+## Sector-aligned loader (2026-11-30)
+
+The [aligned-reader follow-up](OVERLAY_READ_PERFORMANCE.md) recovers 26 bytes
+of 6502 fixed code while aligning payload reads. Fixed frontend reserve becomes
+28/581 bytes on 6502/Z80, with unchanged BSS and all existing memory limits.
+Cold workloads improve 15–26%/17–31%; warm bank-copy costs remain separate.
+Both compiler fixtures, all 126 frozen guests and memory gates pass. Both SD
+packages/images are updated. The user confirms the supplied hardware checks
+pass on both CPUs (2026-12-01). Preserve the accepted baseline manifest as
+historical evidence; ongoing warm-copy optimization remains separate.

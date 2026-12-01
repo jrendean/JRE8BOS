@@ -47,6 +47,8 @@ static void console_output(char c) {
     if(runtime.graphics) interpreter.error=BASIC_UNSUPPORTED;
     else app_putc(c);
 }
+/* Discard a failed/full retained queue and report one loss sample. */
+static void mark_event_loss(void) { event_tail=event_head; event_lost=1; }
 static unsigned char capture_one(void) {
     os_input_event_t event;
 #ifdef _6502
@@ -100,7 +102,7 @@ static unsigned char capture_one(void) {
     }
     next=event_next(event_head);
     if(next==event_tail) {
-        event_tail=event_head; event_lost=1;
+        mark_event_loss();
 #ifdef BASIC_INPUT_DIAGNOSTICS
         trace_loss("event queue overflow");
 #endif
@@ -112,7 +114,7 @@ static unsigned char capture_one(void) {
 #ifdef _6502
         if(app_mem_bank_object_write(state_store,BASIC_INPUT_OFFSET|event_head,
             (const unsigned char*)&event,4,&done)!=MEMORY_BANK_OK || done!=4) {
-            event_tail=event_head; event_lost=1; return 1;
+            mark_event_loss(); return 1;
         }
 #else
         events[event_head]=event;
@@ -172,7 +174,7 @@ static unsigned char event(os_input_event_t* out) {
     }
 #ifdef _6502
     if(!bank_read(state_store,BASIC_INPUT_OFFSET|event_tail,out,4)) {
-        event_tail=event_head; event_lost=1; return 0;
+        mark_event_loss(); return 0;
     }
 #else
     *out=events[event_tail];

@@ -48,6 +48,10 @@ the final-candidate and hardware gates below remain open.
   and forced-overflow checks; see INPUT_STACK_PERFORMANCE.md. Its final sweeps are
   complete: 126/126 frozen guests pass, with all 70 module faults. See the
   [candidate manifest/results and coverage](INPUT_STACK_PERFORMANCE.md).
+  The aligned-reader follow-up also passes all 126 frozen cases and both
+  compiler boundary fixtures; see [the newer candidate](OVERLAY_READ_PERFORMANCE.md).
+  The user confirms its supplied CONTROLS, SAVE/reload and INPUT Ctrl-C/retry
+  checks pass on both CPUs (2026-12-01).
   Package-specific hardware acceptance remains below.
 - [x] Measure software and CPU stack high-water under representative deepest
   expressions, nested calls/loops, string/INPUT/READ, graphics/resource operations,

@@ -26,6 +26,7 @@ foreach($fixture in @('basic','if','flow','flow-io','input','functions','convers
     if($LASTEXITCODE -ne 0) { throw "BASIC tests failed: $fixture" }
 }
 & (Join-Path $PSScriptRoot 'test_basic_media.ps1') -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_overlay_read.ps1') -ToolRoot $ToolRoot
 if($Guest) {
     foreach($board in $Machine) {
         $probe=Join-Path $testRoot "$board-bank.COM"

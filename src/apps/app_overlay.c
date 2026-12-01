@@ -23,13 +23,19 @@ static unsigned int word(const unsigned char* p) { return (unsigned int)p[0]|((u
 #endif
 #if defined(BASIC_CACHE_INPUT) && defined(_6502)
 typedef struct {
-    unsigned int got,check,i;
+    unsigned int got,check,i,limit;
     fat_status_t status;
     unsigned char handle,extra;
 } overlay_load_work;
 typedef char loader_scratch_fits[(sizeof(overlay_load_work)+sizeof(overlay_header)<=APP_OVERLAY_CACHE_SCRATCH_BYTES)?1:-1];
 #endif
 void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size,const unsigned int* exact) {
+#if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
+    unsigned int count;
+#ifndef _6502
+    unsigned int limit;
+#endif
+#endif
 #if defined(BASIC_CACHE_INPUT) && defined(_6502)
     /* Loader and cache store run sequentially. Capture never calls either.
      * Share their first 12 scratch bytes; keep the checked header above them. */
@@ -40,6 +46,7 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
 #define got loader_work.got
 #define check loader_work.check
 #define i loader_work.i
+#define limit loader_work.limit
 #define status loader_work.status
     check=0xFFFFU;
 #else
@@ -58,11 +65,15 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
 #if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
     basic_input_capture();
 #endif
-    status=app_file_read(handle,header,sizeof header,&got);
+#ifdef BASIC_CACHE_INPUT
+    if(app_file_read(handle,header,sizeof header,&got)!=FAT_OK || got!=sizeof header) { app_file_close(handle); return 0; }
 #if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
     basic_input_capture();
 #endif
+#else
+    status=app_file_read(handle,header,sizeof header,&got);
     if(status!=FAT_OK || got!=sizeof header) { app_file_close(handle); return 0; }
+#endif
 #ifndef BASIC_CACHE_INPUT
     size=word(header+10); entry=word(header+12); bss=word(header+14); bss_size=word(header+16);
 #endif
@@ -101,11 +112,12 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
     }
 #endif
     for(i=0;i<18;++i) check=app_overlay_crc16(check,header[i]);
-    /* The public reader already streams sectors. One bounded request avoids
-     * restarting its FAT-chain traversal for every caller-sized chunk. */
+    /* The 20-byte header leaves 492 payload bytes in its sector. Finish that
+     * sector first; subsequent bounded reads start at sector boundaries. */
 #if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
-    for(i=0;i<size;) {
-        unsigned int count=size-i; if(count>512) count=512;
+    limit=512-sizeof header;
+    for(i=0;i<size;limit=512) {
+        count=size-i; if(count>limit) count=limit;
         status=app_file_read(handle,(unsigned char*)APP_OVERLAY_BASE+i,count,&got);
         if(status!=FAT_OK || got!=count) { app_file_close(handle); return 0; }
         i+=count; basic_input_capture();

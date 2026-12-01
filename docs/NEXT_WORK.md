@@ -8,15 +8,20 @@ own completion boundary; completing one does not close the whole BASIC plan.
 
 ## Next measured optimization
 
-Keep input retention and file-read cursors while reducing their overhead.
-Bounded overlay payload reads start after a 20-byte header and currently
-straddle sectors: align the first payload chunk, then use sector-sized reads.
-Recover fixed frontend code space first; retain the writer's required 64-byte
-buffer, source/string/stack/bank limits and unchanged 80 Hz retention tests.
-The current candidate improves Z80 cold workloads 40–54%, while 6502 cold
-workloads regress 18–22% and warm PRINT regresses 9% on 6502 (Z80 is within 0.1% of baseline).
-See INPUT_STACK_PERFORMANCE.md for exact baselines and SD counts. Performance,
-memory reduction and selective CPU-specific optimization remain ongoing.
+Sector-aligned overlay reads are implemented. Two-compiler boundary/fault
+fixtures and all 126 frozen guests pass. Both SD packages/images are updated;
+the user confirms all supplied hardware steps pass on both CPUs (2026-12-01).
+This bounded optimization is complete.
+Cold workloads improve 15–26% on 6502 and 17–31% on Z80 over accepted commit
+04aad86, with about 48% fewer SD reads. The 6502 frontend recovers 26 bytes.
+See OVERLAY_READ_PERFORMANCE.md for measurements and hardware steps.
+
+Next, profile warm bank-copy and interpreter costs. Warm PRINT is unchanged
+by sector alignment; reduce resident bank-call/copy and repeated preparation
+overhead using measured C changes first. Preserve input retention, the writer's
+64-byte minimum workspace and all existing source/string/bank/stack limits.
+Performance, code-size recovery and selective CPU-specific work remain ongoing.
+
 ## Delivered baseline
 
 The format-14 input follow-up is staged on both CPUs: 126 frozen guest cases

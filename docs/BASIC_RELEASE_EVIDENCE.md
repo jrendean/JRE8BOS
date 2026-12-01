@@ -145,6 +145,8 @@ before/after cold/warm cycles, module/SD/copy counts, COM/overlay/BSS sizes,
 Those simulated cycles are distinct from physical elapsed time.
 
 The [release checklist](BASIC_RELEASE_CHECKLIST.md) remains open for the input
-finding, final physical candidate checks and audible PSG. Build the confirmed
-LM324AN/+5 V buffer using [the short guide](VERA_AUDIO_QUICKSTART.md); normal,
-error and Ctrl-C mute checks need actual audio hardware.
+finding, final physical candidate checks and 6502 audible PSG acceptance.
+Amplifier bring-up is complete by user report, 2026-11-30: both channels work
+after correction of a likely bad connection. Normal/error/Ctrl-C mute and
+recovery are accepted on Z80; repeat on 6502. The
+[short guide](VERA_AUDIO_QUICKSTART.md) retains the final hookup and test steps.

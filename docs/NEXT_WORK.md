@@ -115,13 +115,12 @@ use normal console PRINT. Future cursor/layout support can build on TEXT, and
 the complete game can use the existing C renderer for HUD/menu labels. Keep
 graphics/session policy app-linked and preserve console/font/VRAM ownership.
 
-Audio hardware prerequisite, confirmed by the user 2026-11-29: build the
-alternate amplifier circuit and then test VERA PSG. This is open hardware
-work, not evidence of a missing PSG API or a completed audible-output milestone.
-Software effects can be tested independently, but their physical acceptance
-must wait for that circuit/test. The confirmed LM324AN DIP-14/+5 V/powered-speaker
-setup now has a [one-channel build and test guide](VERA_AUDIO_QUICKSTART.md);
-the earlier diagnosis remains in VERA_AUDIO_BRINGUP.md.
+Audio amplifier bring-up is complete by user report, 2026-11-30: both LM324
+channels work after correction of a likely bad connection. Audible normal/error/
+Ctrl-C mute and recovery are accepted on Z80. Repeat those audio checks on
+6502 as separate release acceptance. The LM324AN DIP-14/+5 V/powered-speaker
+setup has a [short stereo hookup guide](VERA_AUDIO_QUICKSTART.md); the earlier
+diagnosis and scope procedure remain in VERA_AUDIO_BRINGUP.md.
 
 ## Remaining product and platform milestones
 

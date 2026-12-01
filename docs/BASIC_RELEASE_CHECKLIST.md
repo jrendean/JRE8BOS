@@ -61,10 +61,15 @@ the final-candidate and hardware gates below remain open.
   editing/save/reload, boundary arithmetic/arrays/strings, available input devices,
   graphics/text/sprite demos and cancellation/restart. Recent milestone acceptance
   is retained in WORK_STATUS, but is not a substitute for a candidate record.
-- [ ] Build the alternate audio amplifier and verify audible VERA PSG operation
+- [x] Build the alternate audio amplifier and verify audible VERA PSG operation
   and mute/exit/error behavior. Register tests alone do not close this gate;
   use the confirmed [LM324AN/+5 V hookup](VERA_AUDIO_QUICKSTART.md), with the
   earlier investigation in [VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md).
+  Both LM324 channels work by user report (2026-11-30), after a likely bad
+  connection was corrected. Normal/error/Ctrl-C mute and recovery are accepted
+  on Z80. This closes amplifier bring-up; CPU coverage remains separate below.
+- [ ] Repeat the audible tone, normal/error/Ctrl-C mute and recovery checks on
+  6502. Z80 acceptance does not establish the 6502 audio path.
 - [ ] Check reference/matrix/examples against the candidate, publish matching
   SD packages and test instructions, refresh managed emulator images, and record
   known limitations and physical acceptance in WORK_STATUS. Mark this checklist

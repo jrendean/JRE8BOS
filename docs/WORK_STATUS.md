@@ -19,8 +19,25 @@ a transport/copy/capture optimization. The release is not complete.
 
 The user confirms LM324AN DIP-14, +5 V and powered speakers. A new
 [one-channel-first hookup](VERA_AUDIO_QUICKSTART.md) gives power/bias meter
-checks, stereo expansion and audible normal/error/Ctrl-C tests. Physical
-amplifier and PSG acceptance remain open.
+checks, stereo expansion and audible normal/error/Ctrl-C tests. The user now
+hears tones through one built LM324 channel (2026-11-29). The second channel
+is not built. One VERA output feeds pin 3; pin 1 feeds both powered-speaker
+inputs through the coupling capacitor and resistor, duplicating one channel.
+VERA outputs are not joined; the suspected speaker-side issue remains unconfirmed.
+Single-channel audible bring-up is established on Z80; 6502 audible acceptance
+and stereo routing remain open.
+The user reports the BASIC tone example now works after replacing the invalid
+`FRAME 120` with `FRAME 60:FRAME 60` (2026-11-29). The user then confirms normal
+completion, error and Ctrl-C all mute, and a subsequent normal run recovers.
+This accepts the current single-channel BASIC audio/cleanup path on Z80 only,
+as explicitly confirmed by the user.
+
+Audio amplifier bring-up complete, 2026-11-30: the user reports both channels
+working after correcting a likely bad connection and requests closure. No failed
+speaker or IC was established. The short guide now contains final stereo wiring;
+scope troubleshooting is retained in VERA_AUDIO_BRINGUP.md. The earlier mono
+configuration above is historical. Z80 audible cleanup is accepted; repeat on
+6502 as separate CPU acceptance. The overall BASIC release remains open.
 
 Performance/memory candidate (2026-11-29): shared command/execution text removes
 an 80-byte duplicate; 96-byte transfers use 32 bytes of that saving, leaving

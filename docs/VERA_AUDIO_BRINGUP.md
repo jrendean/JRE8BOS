@@ -1,19 +1,43 @@
 # VERA Audio Bring-up
 
+**Amplifier bring-up complete, 2026-11-30.** The user reports both channels
+working after correcting a likely bad connection. Z80 audible normal/error/
+Ctrl-C mute and recovery checks are accepted. Repeat audio acceptance on 6502
+separately; actual DC measurements have not been reported. The
+[short guide](VERA_AUDIO_QUICKSTART.md) now presents the final stereo wiring.
+The dated notes below preserve the investigation history.
+
 **Build guide:** the user confirmed LM324AN DIP-14, +5 V and powered speakers
 on 2026-11-29. Start with the [one-channel hookup](VERA_AUDIO_QUICKSTART.md),
 then add stereo after the voltage and tone checks pass. This document retains
 the earlier diagnosis and full stereo wiring reference.
 
 Status: software audit and diagnostic implementation, 2026-11-16. Host tests
-and both CPU builds pass. Audible output, actual supply measurements and circuit
-corrections still need hardware confirmation.
+and both CPU builds pass. Single-channel audible BASIC cleanup is now accepted;
+actual supply measurements remain unrecorded. Both channels now work by user report. Audio checks
+are confirmed on Z80 only; 6502 audible acceptance remains open.
 
-User update, 2026-11-29: the alternate amplifier circuit still needs to be built
-and VERA PSG still needs its physical test. Keep this hardware milestone open.
-Shared PSG/BASIC bindings and automated register/cleanup checks do not establish
-audible output. Build and verify the intended amplifier supply/biasing, then
-run the known-tone procedure below and record each CPU's result.
+User update, 2026-11-29: one LM324 channel is built and tones are audible.
+The second amplifier channel is not built. One VERA analog output feeds pin 3;
+pin 1 feeds both powered-speaker inputs through the output coupling capacitor
+and series resistor. VERA's two outputs are not joined. The user suspects one
+speaker side is not working; that cause remains unconfirmed. Record this
+as single-channel audible bring-up on Z80, not verified stereo routing.
+Supply/bias readings remain unrecorded.
+
+Follow-up, 2026-11-29: the user reports the BASIC tone example works after
+correcting line 20 to `FRAME 60:FRAME 60`. The former `FRAME 120` example was
+invalid because BASIC permits 1..60 frames per statement. Record successful
+execution of the corrected example. The user subsequently confirms all supplied
+checks pass: normal completion, division-by-zero error, Ctrl-C during the tone,
+and a successful normal rerun. Single-channel audible sound/cleanup is accepted.
+The user identifies Z80 as the tested system. Stereo routing and 6502 audible
+operation/cleanup remain separate unconfirmed checks.
+
+2026-11-30: the user attempted the second amplifier channel but hears no output
+from it. The user subsequently reports both channels working after correcting
+a likely bad connection and requests closure. No failed speaker or IC was
+established. Scope instructions are retained below for future troubleshooting.
 
 ## Hardware Report And First Finding
 
@@ -146,7 +170,7 @@ supply rails. This removes the unused YM/card mixer branches. Confirm input and
 output amplitudes before adding gain.
 
 For the reported **+5 V-only** setup, a proposed LM324AN debug buffer is more
-appropriate. This is a simple unbuilt starting circuit, not a validated board
+appropriate. One channel now produces audible tones; this is still a starting circuit, not a fully validated board
 design or a drop-in substitution into the grounded Sirius mixer:
 
 1. Pin 4 to +5 V; pin 11 to GND. Add 100nF and 10uF supply decoupling nearby.
@@ -238,7 +262,8 @@ Before connecting VERA or powered speakers, power only the buffer. With the
 meter's black lead on GND, expect pin 4 near +5 V, pin 11 at 0 V, VREF near 2 V,
 and pins 1, 3, 5, 7, 8, 10, 12 and 14 near 2 V. Jack tip and ring should settle
 near 0 V DC. These are quiescent checks, not proof of audio operation. This
-proposed circuit remains untested on the user's hardware.
+circuit has single-channel audible confirmation; these DC readings and full
+stereo/cleanup checks have not yet been reported.
 
 ```text
 VERA analog -- 1uF --+--> (+) LM324 unity follower
@@ -283,3 +308,55 @@ status bits. They cannot validate an actual DAC, scope trace or amplifier.
 The supplied local Sirius PDF was inspected directly, not inferred from its
 filename. The Tindie VeraX page could not be fetched, so its connector pinout is
 not treated as verified here. Keep physical sound acceptance open until measured.
+
+## Scope checks
+
+Use the Z80 setup that already produced tones. With power off, check that the
+former **direct pin-5-to-VREF jumper is removed**: pin 5 should connect to VREF
+through 47k, not a wire. Retain feedback wire 6-7. Disconnect the old connection
+that fed both speaker inputs from channel A before routing one input from B;
+do not connect outputs 1 and 7 together.
+
+Use a 10x probe, set the scope channel's attenuation to 10x, select its 1-megohm
+input and DC coupling. Attach the probe ground clip to **common circuit GND**
+(the same node as pin 11). Leave it there while moving the tip. Never put a
+ground clip on VREF, pin 5 or pin 7; scope channel grounds may be connected
+together and to protective earth. Both probes' grounds belong on circuit GND.
+
+With the tone stopped, measure pin 4 near +5 V, VREF near 2 V, and pins 5, 6
+and 7 near 2 V. Start at 1 V/div and 1 ms/div. If an input/output is at a supply
+rail, check its bias and feedback wiring before pursuing the audio signal.
+
+Run the continuous tone, which enables both VERA audio routes:
+
+```text
+utils\vera psg tone 1181 32
+```
+
+Expect a repeating waveform near 440 Hz (about 2.27 ms per period). Trigger on
+a rising edge, initially in Auto mode. Increase vertical sensitivity if needed;
+AC coupling at roughly 100 mV/div can reveal a small signal after the DC checks.
+Use the following tip positions, keeping the ground clip on circuit GND:
+
+| Probe tip | Expected while tone plays |
+| --- | --- |
+| VERA analog R, before its input capacitor | Audio waveform; source DC level not assumed |
+| Pin 5, after the 1uF input capacitor | Waveform riding on about 2 V DC |
+| Pin 7, buffer output | Similar waveform and DC bias to pin 5 |
+| Far side of the 2.2uF output capacitor | Waveform centered near 0 V |
+| Jack right/ring, after the 100-ohm resistor | Similar AC waveform to the previous point |
+
+Pin 6 is wired to pin 7 and should match it. With two scope channels, put tips
+on 5 and 7 to compare input/output directly. Compare the working channel at
+pins 3 and 1 using the same settings. Pin assignments follow the linked TI
+14-pin diagram above; connector positions must come from the actual VeraX board.
+
+The first point where the waveform disappears narrows the fault: before pin 5,
+check the source/input capacitor and the old bias jumper; between 5 and 7,
+check feedback, supply and IC wiring; after 7, check output coupling, resistor
+and jack wiring. If the waveform reaches the jack but remains inaudible, test
+that channel through the known-working powered-speaker input, with power off
+while changing connections. No speaker fault was established during bring-up.
+
+Finish with `utils\vera psg stop`. Record DC readings at pins 5 and 7 and the
+first probe point lacking the waveform.

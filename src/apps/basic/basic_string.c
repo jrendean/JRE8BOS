@@ -4,7 +4,7 @@
 /* Reversed decimal bytes shared by PRINT and STR$; at most six bytes. */
 unsigned char basic_format_number(int number,char* digits) {
     unsigned int magnitude; unsigned char i=0;
-    magnitude=number<0?(unsigned int)(-(number+1))+1:(unsigned int)number;
+    magnitude=number<0?0U-(unsigned int)number:(unsigned int)number;
     do { digits[i++]=(char)('0'+magnitude%10); magnitude/=10; } while(magnitude);
     if(number<0) digits[i++]='-';
     return i;
@@ -13,7 +13,7 @@ unsigned char basic_format_number(int number,char* digits) {
 typedef struct { const char* base; unsigned char seen[10],empty[10],sample[80]; } input_cache;
 #ifdef JRE8BOS_APP
 #define key_cache (*(input_cache*)(0x4000U+sizeof(basic_string_mail)))
-typedef char input_cache_fits[(sizeof(input_cache)+sizeof(basic_string_mail)<=512)?1:-1];
+typedef char input_cache_fits[(sizeof(input_cache)+sizeof(basic_string_mail)<=BASIC_STRING_WORK_LIMIT)?1:-1];
 #else
 static input_cache key_cache;
 #endif
@@ -50,9 +50,8 @@ static unsigned int clipped(unsigned int length,unsigned int skip,unsigned int c
     if(skip>255U) return 0;
     if((unsigned char)skip>=(unsigned char)length) return 0;
     n=(unsigned char)((unsigned char)length-(unsigned char)skip);
-    if(count>255U) return n;
-    if((unsigned char)count<n) n=(unsigned char)count;
-    return n;
+    if(count>255U || (unsigned char)count>=n) return n;
+    return (unsigned char)count;
 }
 static int numeric(basic* b,unsigned char depth) {
     unsigned char old=b->depth; int result;
@@ -199,7 +198,9 @@ void basic_string_assign(basic* b) {
     basic_string_stage(b,&target,length,start,count,mid);
 }
 int basic_string_number(basic* b,unsigned char kind) {
-    char buffer[64]; const char *argument,*end; unsigned int length,i,n=0,d;
+    /* LEN/ASC share this recursive path with VAL. A 32-byte conversion window
+     * retains bounded streaming without reserving 64 bytes at every level. */
+    char buffer[32]; const char *argument,*end; unsigned int length,i,n=0,d;
     unsigned char negative=0,state=0,c;
     if(!expect(b,'(')) return 0;
     if(kind>=4) {
@@ -215,7 +216,7 @@ int basic_string_number(basic* b,unsigned char kind) {
         return b->host.device((unsigned char)n);
     }
     argument=b->cursor;
-    length=expression(b,b->depth,0,kind==1?0:kind==2?1:64,buffer);
+    length=expression(b,b->depth,0,kind==1?0:kind==2?1:sizeof buffer,buffer);
     if(b->error || !expect(b,')')) return 0;
     end=b->cursor;
     if(kind==1) return (int)length;
@@ -224,12 +225,12 @@ int basic_string_number(basic* b,unsigned char kind) {
         return (unsigned char)buffer[0];
     }
     for(i=0;i<length;++i) {
-        if(i && !(i&63U)) {
+        if(i && !(i&(sizeof buffer-1))) {
             b->cursor=argument;
-            (void)expression(b,b->depth,i,64,buffer); b->cursor=end;
+            (void)expression(b,b->depth,i,sizeof buffer,buffer); b->cursor=end;
             if(b->error) return 0;
         }
-        c=(unsigned char)buffer[i&63U];
+        c=(unsigned char)buffer[i&(sizeof buffer-1)];
         if(!state) {
             if(c==' ' || c=='\t') continue;
             state=1;

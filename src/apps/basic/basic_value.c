@@ -96,9 +96,21 @@ void basic_value_set(basic* b,const basic_target* target,int value) {
     if(!b->host.write(b,b->array_store,target->offset,(const char*)bytes,2)) b->error=BASIC_IO;
 }
 #endif
+/* Allocate a reference descriptor only on the reference path, rather than in
+ * every recursive numeric/string atom's stack frame. The cc65 build keeps
+ * the inline form: its string overlay cannot afford the extra helper code. */
+#ifdef _Z80
+static int reference(basic* b) {
+    basic_target target;
+    return basic_parse_target(b,&target)?basic_value_get(b,&target):0;
+}
+#endif
 static int atom(basic *b)
 {
-    unsigned int n=0,d; int value=0; char c; unsigned char negative=0; basic_target target;
+    unsigned int n=0,d; int value=0; char c; unsigned char negative=0;
+#ifndef _Z80
+    basic_target target;
+#endif
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
     unsigned char function;
 #endif
@@ -151,7 +163,11 @@ static int atom(basic *b)
         if(n==32768U && !negative) b->error=BASIC_RANGE;
         value=negative?(int)(-(int)(n-1)-1):(int)n; negative=0;
     } else if(letter(c)) {
+#ifdef _Z80
+        value=reference(b);
+#else
         if(basic_parse_target(b,&target)) value=basic_value_get(b,&target);
+#endif
     } else if(c=='(') {
         ++b->cursor; value=expression(b); spaces(b);
         if(!b->error) { if(*b->cursor!=')') b->error=BASIC_SYNTAX; else ++b->cursor; }

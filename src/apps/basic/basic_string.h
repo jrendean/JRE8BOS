@@ -1,6 +1,12 @@
 #ifndef BASIC_STRING_H
 #define BASIC_STRING_H
 #include "basic.h"
+#include "app_overlay_cache.h"
+#ifdef JRE8BOS_APP
+#define BASIC_STRING_WORK_LIMIT (512-APP_OVERLAY_CACHE_SCRATCH_BYTES)
+#else
+#define BASIC_STRING_WORK_LIMIT 512
+#endif
 unsigned char basic_format_number(int,char*);
 unsigned char basic_string_start(const char*);
 void basic_string_print(basic*);
@@ -26,7 +32,7 @@ typedef struct {
     char value[256];
 } basic_string_mail;
 /* LOAD owns the same 512-byte scratch only when no commit is pending. */
-typedef char basic_string_mail_fits[(sizeof(basic_string_mail)<=512)?1:-1];
+typedef char basic_string_mail_fits[(sizeof(basic_string_mail)<=BASIC_STRING_WORK_LIMIT)?1:-1];
 #ifdef JRE8BOS_APP
 #define basic_string_message (*(basic_string_mail*)0x4000U)
 #else

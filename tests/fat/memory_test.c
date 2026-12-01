@@ -21,6 +21,7 @@ static unsigned char mode, volume, read_failed, write_failed;
 static unsigned char opened, closed, invalidated, mount_reads;
 static unsigned int source_offset, source_size;
 static unsigned int fail_read_lba=0xFFFF,fail_write_lba=0xFFFF;
+static unsigned int fat_sector_reads;
 static fat_dirent_t source_entry;
 static const unsigned int source_clusters[] = { 3, 5, 7, 9 };
 
@@ -96,6 +97,7 @@ unsigned char block_device_set_backend(block_device_backend_t backend) {
 block_device_status_t block_device_init(void) { return BD_OK; }
 block_device_status_t block_device_read(unsigned int lba, unsigned char* data) {
     assert(lba < SECTORS);
+    if(lba==volume+1 || lba==volume+2) ++fat_sector_reads;
     if(lba==fail_read_lba) { fail_read_lba=0xFFFF; return BD_ERR_IO; }
     if (lba == 0) {
         mount_reads++;
@@ -226,12 +228,45 @@ static void run_write(void) {
         assert(!memcmp(disk[1],disk[2],512));
     }
 }
+static void run_cursor(void) {
+    fat_dirent_t file,other;
+    fat_read_cursor_t cursor={0,0},second={0,0};
+    unsigned int offset,n,i,uncached;
+    fixture(); assert(fat_init()==FAT_OK);
+    assert(fat_find_path("SOURCE.BIN",&file)==FAT_OK);
+    fat_sector_reads=0;
+    for(offset=0;offset<source_size;offset+=n) {
+        assert(fat_read_file_bytes(&file,offset,check_buffer,64,&n)==FAT_OK && n);
+        for(i=0;i<n;++i) assert(check_buffer[i]==pattern(offset+i));
+    }
+    uncached=fat_sector_reads; fat_sector_reads=0;
+    for(offset=0;offset<source_size;offset+=n) {
+        assert(fat_read_file_bytes_cursor(&file,offset,check_buffer,64,&n,&cursor)==FAT_OK && n);
+        for(i=0;i<n;++i) assert(check_buffer[i]==pattern(offset+i));
+    }
+    assert(fat_sector_reads<uncached);
+    assert(cursor.offset==1536 && cursor.cluster==source_clusters[3]);
+    other=file; other.start_cluster=source_clusters[3]; other.file_size=1;
+    assert(fat_read_file_bytes_cursor(&other,0,check_buffer,64,&n,&second)==FAT_OK && n==1);
+    assert(check_buffer[0]==pattern(1536));
+    assert(fat_read_file_bytes_cursor(&file,17,check_buffer,65,&n,&cursor)==FAT_OK && n==65);
+    for(i=0;i<n;++i) assert(check_buffer[i]==pattern(17+i));
+    assert(cursor.offset==0 && cursor.cluster==source_clusters[0]);
+    assert(fat_read_file_bytes_cursor(&file,source_size,check_buffer,64,&n,&cursor)==FAT_OK && !n);
+    assert(fat_read_file_bytes_cursor(&file,0,check_buffer,0,&n,&cursor)==FAT_OK && !n);
+    fail_read_lba=data_lba(source_clusters[1]);
+    assert(fat_read_file_bytes_cursor(&file,512,check_buffer,1,&n,&cursor)==FAT_ERR_READ && !n);
+    assert(fat_read_file_bytes_cursor(&file,512,check_buffer,1,&n,&cursor)==FAT_OK && n==1);
+    assert(check_buffer[0]==pattern(512));
+    assert(!strcmp(file.filename,"SOURCE.BIN"));
+}
 static void run(void) {
     fat_status_t status;
     fat_dirent_t found;
     unsigned int cluster, next, i;
     const char* src = mode == NESTED ? "DIR/NEST.BIN" : "SOURCE.BIN";
     const char* dst = mode == NESTED ? "DIR/DEST.BIN" : "DEST.BIN";
+    if(mode==26) { run_cursor(); return; }
     if(mode>=22) { run_stream(); return; }
     if(mode>=12) { run_write(); return; }
     fixture();
@@ -309,7 +344,7 @@ int main(int argc, char** argv) {
     assert(argc == 2);
     mode = (unsigned char)(argv[1][0] - '0');
     if (argv[1][1]) mode = (unsigned char)(mode*10+(argv[1][1]-'0'));
-    assert(mode <= 25);
+    assert(mode <= 26);
     run();
     puts("FAT mount/copy/lookup checks passed");
     return 0;

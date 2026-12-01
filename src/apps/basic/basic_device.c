@@ -10,7 +10,7 @@
 #include <string.h>
 
 typedef struct { app_input_state_t input; app_graphics_session_t display; unsigned char color; } device_state;
-typedef char device_state_fits[(sizeof(device_state)<=4096)?1:-1];
+typedef char device_state_fits[(sizeof(device_state)<=BASIC_STATE_BYTES)?1:-1];
 static device_state state;
 static basic_runtime* current;
 static unsigned char checkpoint(void) {
@@ -41,14 +41,15 @@ static void palette(unsigned char index,unsigned int rgb) {
     app_platform_vera_write_reg(3,(unsigned char)(rgb>>8));
 }
 static void poll(basic_runtime* r) {
-    os_input_event_t event; unsigned char count=32;
+    os_input_event_t event; unsigned int count=BASIC_INPUT_BYTES/sizeof(os_input_event_t);
     app_input_begin_frame(&state.input);
-    while(count-- && r->event(&event)) {
+    do {
+        if(!r->event(&event)) break;
         app_input_apply(&state.input,&event);
         if(event.type==INPUT_ADAPTER_MSG_KEY_CHAR && event.device==0 && event.value_lo==3) {
             r->interpreter.error=BASIC_BREAK; break;
         }
-    }
+    } while(--count); /* At most 2048 events, including a full retained ring. */
 }
 static void execute(basic_runtime* r) {
     static const unsigned int colors[16]={0,0x00A,0x0A0,0x0AA,0xA00,0xA0A,0xA50,0xAAA,

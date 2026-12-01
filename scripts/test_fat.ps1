@@ -1,5 +1,6 @@
 param(
-    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { '' })
+    [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { '' }),
+    [ValidateRange(0,26)][int[]]$Cases=@(0..26)
 )
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
@@ -15,7 +16,7 @@ $sources = @('tests/fat/memory_test.c', 'src/drivers/fat_read.c',
 $objects = @()
 foreach ($source in $sources) {
     $object = Join-Path $testOutput ([IO.Path]::GetFileNameWithoutExtension($source) + '.o')
-    & $compiler -t sim65c02 -Os -DFAT_FILE_STREAM -Isrc/include -Isrc/apps -Isrc/drivers -c -o $object $source
+    & $compiler -t sim65c02 -Os -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps -Isrc/drivers -c -o $object $source
     if ($LASTEXITCODE -ne 0) { throw "FAT test compilation failed: $source" }
     $objects += $object
 }
@@ -27,8 +28,8 @@ $scenarios = @('multi-cluster', 'empty', 'partial', 'nested', 'partition',
     'remount-failure', 'directory-full', 'legacy-lookup', 'write-new', 'write-replace',
     'write-empty-new', 'write-empty-replace', 'write-data-failure', 'write-full',
     'write-readonly', 'write-directory-failure', 'write-nested', 'write-read-failure',
-    'stream-new','stream-replace','stream-source-failure','stream-empty')
-foreach ($mode in 0..25) {
+    'stream-new','stream-replace','stream-source-failure','stream-empty','read-cursor')
+foreach ($mode in $Cases) {
     Write-Host "6502 FAT scenario: $($scenarios[$mode])"
     & $simulator $binary "$mode"
     if ($LASTEXITCODE -ne 0) { throw "6502 FAT scenario failed: $($scenarios[$mode])" }
@@ -38,7 +39,7 @@ $z80Compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zc
 $z80Simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks
 $z80Binary = (Join-Path $testOutput 'fat_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DFAT_Z80_TEST `
-    -DFAT_FILE_STREAM -Isrc/include -Isrc/apps -Isrc/drivers `
+    -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps -Isrc/drivers `
     src/platform/z80/sys/system_image_memory.asm src/platform/z80/sys/system_image_start.asm `
     @sources -o $z80Binary -m
 if ($LASTEXITCODE -ne 0) { throw 'Z80 FAT test compilation failed' }
@@ -54,7 +55,7 @@ $finished = Get-TestAddress '_fat_test_finished'
 if ((Get-TestAddress '__BSS_UNINITIALIZED_head') -gt 0x7F00) { throw 'FAT test BSS overlaps stack reserve' }
 $program = [IO.File]::ReadAllBytes($z80Binary)
 if ($program.Length -gt (0xF000 - 0x8400)) { throw 'FAT test code overlaps scenario byte' }
-foreach ($mode in 0..25) {
+foreach ($mode in $Cases) {
     $memory = New-Object byte[] 65536
     [Array]::Copy($program, 0, $memory, 0x8400, $program.Length)
     $memory[0xF000] = [byte]$mode

@@ -6,18 +6,25 @@
 #include "app_overlay.h"
 #include "app_file_overlay.h"
 #include <string.h>
-#ifdef _Z80
 #include "basic_mouse_queue.h"
-#endif
 
 static basic_runtime runtime;
 #define interpreter runtime.interpreter
 #define input interpreter.text
 static unsigned char cache_valid;
-static unsigned char io_store;
+static unsigned char io_store=BASIC_NO_STORE;
 #define state_store runtime.service_store
+#ifdef _Z80
 static os_input_event_t events[32];
-static unsigned char event_head,event_tail,event_lost,characters[16],char_head,char_tail,break_pending;
+#define event_next(n) ((unsigned char)(((n)+1)&31))
+static unsigned char event_head,event_tail;
+#else
+#define event_next(n) (((n)+4)&(BASIC_INPUT_BYTES-1))
+typedef char event_ring_layout[(sizeof(os_input_event_t)==4 &&
+    !(BASIC_INPUT_OFFSET&(BASIC_INPUT_BYTES-1)))?1:-1];
+static unsigned int event_head,event_tail;
+#endif
+static unsigned char event_lost,characters[16],char_head,char_tail,break_pending;
 /* SAVE has finished parsing before this buffer is reused as its filename. */
 #define pending_save input
 /* io is scratch at every module return; text, variables and mail survive. */
@@ -41,7 +48,12 @@ static void console_output(char c) {
     else app_putc(c);
 }
 static unsigned char capture_one(void) {
-    os_input_event_t event; unsigned char next;
+    os_input_event_t event;
+#ifdef _6502
+    unsigned int done,next;
+#else
+    unsigned char next;
+#endif
     if(!app_input_poll(&event)) return 0;
 #ifdef BASIC_INPUT_DIAGNOSTICS
     if(event.type==INPUT_ADAPTER_MSG_STATUS && event.value_lo==INPUT_ADAPTER_STATUS_PS2_RX_ERROR) {
@@ -74,7 +86,7 @@ static unsigned char capture_one(void) {
     }
 #endif
     if(event.type==INPUT_ADAPTER_MSG_KEY_CHAR && event.device==0) {
-        if(event.value_lo==3) { break_pending=1; return 1; }
+        if(event.value_lo==3) { break_pending=1; return 0; }
         else {
             next=(unsigned char)((char_head+1)&15);
             if(next!=char_tail) { characters[char_head]=event.value_lo; char_head=next; }
@@ -86,9 +98,9 @@ static unsigned char capture_one(void) {
             }
         }
     }
-    next=(unsigned char)((event_head+1)&31);
+    next=event_next(event_head);
     if(next==event_tail) {
-        event_head=event_tail=0; event_lost=1;
+        event_tail=event_head; event_lost=1;
 #ifdef BASIC_INPUT_DIAGNOSTICS
         trace_loss("event queue overflow");
 #endif
@@ -96,16 +108,32 @@ static unsigned char capture_one(void) {
         basic_mouse_reset();
 #endif
     }
-    else { events[event_head]=event; event_head=next; }
-    return 1;
-}
+    else {
+#ifdef _6502
+        if(app_mem_bank_object_write(state_store,BASIC_INPUT_OFFSET|event_head,
+            (const unsigned char*)&event,4,&done)!=MEMORY_BANK_OK || done!=4) {
+            event_tail=event_head; event_lost=1; return 1;
+        }
+#else
+        events[event_head]=event;
+#endif
+        event_head=next;
+    }
 #ifdef _Z80
+    /* Yield after a character so the longer mouse batch cannot flood INKEY. */
+    return event.type!=INPUT_ADAPTER_MSG_KEY_CHAR;
+#else
+    return 1;
+#endif
+}
 #define capture basic_input_capture
 void basic_input_capture(void) {
+#ifdef _Z80
+    unsigned char budget=32;
 #else
-static void capture(void) {
-#endif
     unsigned char budget=8;
+#endif
+    if(state_store==BASIC_NO_STORE) return;
     while(budget-- && capture_one()) {}
 }
 static int key(void)
@@ -121,12 +149,20 @@ static int key(void)
 static unsigned char cancel(void) {
     unsigned char result; capture(); result=break_pending; break_pending=0; return result;
 }
+#ifdef _6502
+static unsigned char bank_read(unsigned char object,unsigned int offset,void* data,unsigned int length) {
+    unsigned int done;
+    return app_mem_bank_object_read(object,offset,(unsigned char*)data,length,&done)==MEMORY_BANK_OK && done==length;
+}
+#endif
 static unsigned char event(os_input_event_t* out) {
     if(event_lost) {
         static const os_input_event_t lost={INPUT_ADAPTER_MSG_STATUS,0,INPUT_ADAPTER_STATUS_INPUT_LOST,0};
         event_lost=0; *out=lost; return 1;
     }
-    if(event_head==event_tail) capture();
+    /* A retained backlog must not starve the physical adapter while POLL
+     * drains it. Keep the same bounded capture budget on every event read. */
+    capture();
     if(event_head==event_tail) {
 #ifdef _Z80
         return basic_mouse_pop(out);
@@ -134,7 +170,14 @@ static unsigned char event(os_input_event_t* out) {
         return 0;
 #endif
     }
-    *out=events[event_tail]; event_tail=(unsigned char)((event_tail+1)&31); return 1;
+#ifdef _6502
+    if(!bank_read(state_store,BASIC_INPUT_OFFSET|event_tail,out,4)) {
+        event_tail=event_head; event_lost=1; return 0;
+    }
+#else
+    *out=events[event_tail];
+#endif
+    event_tail=event_next(event_tail); return 1;
 }
 static int query(unsigned char index) {
     return runtime.values[index];
@@ -152,19 +195,23 @@ static void cleanup(void) {
  * engine payload there for this command; no new banks or catalog slots. Fixed
  * code and bounce buffers stay visible while the resident bank service maps. */
 unsigned char basic_module_restore(unsigned char store,unsigned int offset,void* data,unsigned int length) {
-#ifdef _6502
+    unsigned int n;
+#ifdef _Z80
     unsigned int done;
-    return app_mem_bank_object_read(store,offset,data,length,&done)==MEMORY_BANK_OK && done==length;
-#else
-    unsigned int n,done;
+#endif
     while(length) {
+#ifdef _6502
+        n=length; if(n>512) n=512;
+        if(!bank_read(store,offset,data,n)) return 0;
+#else
         n=length; if(n>BASIC_IO_BYTES) n=BASIC_IO_BYTES;
         if(app_mem_bank_object_read(store,offset,engine_buffer,n,&done)!=MEMORY_BANK_OK || done!=n) return 0;
-        memcpy(data,engine_buffer,n); data=(char*)data+n; offset+=n; length-=n;
+        memcpy(data,engine_buffer,n);
+#endif
+        data=(char*)data+n; offset+=n; length-=n;
         capture();
     }
     return 1;
-#endif
 }
 unsigned char basic_engine_transfer(void) {
     return engine->cache.store(interpreter.spare,0,BASIC_ENGINE_BYTES,engine_buffer);
@@ -198,12 +245,13 @@ static unsigned char device(unsigned char stopping) {
 }
 void transient_main(void) {
     const basic_control_api* control; const basic_io_api* io;
-    const app_file_overlay_api* writer; unsigned char operation,failed=0;
+    const app_file_overlay_api* writer; unsigned char operation;
+    static unsigned char failed; /* Startup clears BSS; this entry runs once. */
 #ifdef BASIC_INPUT_DIAGNOSTICS
     app_puts("BASIC input diagnostics\n");
 #endif
     interpreter.active=interpreter.spare=interpreter.array_store=interpreter.string_store=BASIC_NO_STORE;
-    io_store=state_store=BASIC_NO_STORE;
+    state_store=BASIC_NO_STORE;
     runtime.event=event;
     for(;;) {
         if(interpreter.request && !interpreter.error) {
@@ -231,7 +279,8 @@ void transient_main(void) {
         } else {
             engine=(const basic_overlay_api*)load_module(2); if(!engine) { failed=3; break; }
             if(operation==BASIC_OP_INIT) {
-                engine->init(&interpreter,&host); state_store=interpreter.active; io_store=interpreter.spare;
+                engine->init(&interpreter,&host); interpreter.transfer_capture=capture;
+                state_store=interpreter.active; io_store=interpreter.spare;
             } else if(operation==BASIC_OP_LOAD) {
                 cache_valid&=51; (void)engine->load(&interpreter,input);
             } else if(operation==BASIC_OP_SUBMIT) {

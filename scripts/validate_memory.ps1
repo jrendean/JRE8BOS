@@ -96,7 +96,7 @@ function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor) {
         Assert-Ok (Test-Path -LiteralPath $path) "Missing app overlay: $path"
         $data=[IO.File]::ReadAllBytes($path)
         Assert-Ok ($data.Length -ge 20) "Truncated overlay header: $path"
-        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($Editor -or $role[1] -eq 2){12}else{13}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
+        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($Editor -or $role[1] -eq 2){12}else{14}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
         $words=@(); foreach($at in @(8,10,12,14,16,18)) { $words+=([int]$data[$at]+256*[int]$data[$at+1]) }
         $base=$words[0]; $size=$words[1]; $api=$words[2]; $bss=$words[3]; $bssSize=$words[4]
         Assert-Ok ($base -eq 0x4200 -and $size -gt 0 -and $data.Length -eq $size+20 -and $base+$size -le 0x7D00) "Invalid overlay payload bounds: $path"
@@ -240,6 +240,8 @@ function Validate-Z80 {
     $sysSymbols = Read-Symbols $sysMap
     $systemBss = Require-Symbol $sysSymbols "__BSS_head" $sysMap
     $systemTail = Require-Symbol $sysSymbols "__tail" $sysMap
+    $systemBssEnd = Require-Symbol $sysSymbols "__BSS_UNINITIALIZED_head" $sysMap
+    Assert-Ok ($systemTail -eq $systemBssEnd) 'Z80 system has initialized sections after BSS; declare library sections before BSS'
     Assert-Ok ($systemBss -eq 0x2600) ("Z80 system BSS starts at `${0:X4}, expected `$2600" -f $systemBss)
     Assert-Ok ($systemTail -le 0x2C00) ("Z80 system BSS/data tail `${0:X4} overlaps guard/transient area at `$2C00" -f $systemTail)
     Assert-Ok (0xFD00 -ge 0xF800 -and 0xFE8F -lt 0xFF00) "Z80 OS vector/call/command/cache pages outside high-state area"

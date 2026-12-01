@@ -1,5 +1,11 @@
 # Memory Review After Ctrl-C
 
+Current follow-up, 2026-11-30: [INPUT_STACK_PERFORMANCE.md](INPUT_STACK_PERFORMANCE.md)
+records C-only input/bank-loop and BASIC stack improvements. The focused Z80
+minimum margin is now 63 bytes; the earlier measurements below remain baseline
+evidence. Bank, fixed-workspace and stack reservations are unchanged. A larger
+bank-buffer trial was rejected by the existing workspace gate.
+
 Status: first memory-recovery pass accepted, 2026-11-15. Host builds/tests pass,
 and the user reports a shortened version of most suggested smoke checks works on
 both physical CPUs. This is basic hardware acceptance, not a claim that the full
@@ -277,3 +283,15 @@ The release sweep also found stale buffered characters after INPUT cancellation.
 Its frontend-only fix adds six code bytes on each CPU, no BSS: current frontend
 reserve is 18 bytes on 6502 and 541 on Z80. Overlays and reservations are unchanged;
 see the separate follow-up manifest and validation in BASIC_RELEASE_EVIDENCE.md.
+
+## Retention follow-up, format 14 (2026-11-30)
+
+See [input/stack measurements](INPUT_STACK_PERFORMANCE.md) for the 2047-event
+6502 ring, writer-compatible 64/96-byte bounce buffers and bounded capture during
+transfers/POLL. Peak banks/catalog slots and stack reservations are unchanged.
+Loader/cache scratch shares an existing reservation; the fixed frontend retains
+2/598 bytes on 6502/Z80. The OS file cursor reuses private handle bytes without
+BSS growth. SYSTEM.BIN becomes 31,874/26,671 bytes, leaving 126 bytes of 6502
+resident code reserve. All 126 frozen guests pass; both staged packages/images are updated. Hardware
+acceptance remains separate. The full sweep observes 145/66 bytes of remaining
+6502/Z80 C/system stack respectively; these are sampled margins, not a proof.

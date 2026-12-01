@@ -16,9 +16,19 @@ static void output(void *context,emu_tick tick,uint8_t data)
 { (void)context; (void)tick; CHECK(used+1<sizeof serial); serial[used++]=(char)data; }
 #include "profile.h"
 #include "stack.h"
+#include "adapter_timing.h"
 static void cycles(uint64_t n) { CHECK(emu_runner_cycles(&runner,n)==EMU_OK); }
 static void adapter(uint8_t type,uint8_t device,uint8_t lo,uint8_t hi) {
+    if(machine->gpio.input_count==15) {
+        emu_cpu_state state=emu_cpu_inspect(runner.cpu);
+        fprintf(stderr,"Adapter queue full at PC %04X after %llu cycles\n",state.pc,(unsigned long long)runner.cycles);
+    }
     CHECK(emu_gpio_queue_input(&machine->gpio,type|((uint32_t)device<<8)|((uint32_t)lo<<16)|((uint32_t)hi<<24))==EMU_OK);
+    if(adapter_observe) {
+        CHECK(adapter_time_count<16);
+        adapter_queued[adapter_time_head]=runner.cycles;
+        adapter_time_head=(unsigned char)((adapter_time_head+1)&15); ++adapter_time_count;
+    }
 }
 static void le32(uint8_t* p,uint32_t value) {
     p[0]=(uint8_t)value; p[1]=(uint8_t)(value>>8); p[2]=(uint8_t)(value>>16); p[3]=(uint8_t)(value>>24);
@@ -163,33 +173,67 @@ int main(int argc,char **argv)
         uint64_t started;
         command("10 GOTO 10\r","Ready"); send_byte('R'); send_byte('U'); send_byte('N'); send_byte('\r');
         cycles(2000000);
+        adapter_timing_begin();
+        runner.trace=adapter_trace;
         for(unsigned int i=0;i<4;++i) {
             started=runner.cycles; adapter(0x30,5,1,1);
-            while(machine->gpio.input_count || machine->gpio.active) cycles(1000);
+            while(machine->gpio.input_count || machine->gpio.active || machine->gpio.latch) cycles(1000);
             printf("ADAPTER packet cycles=%llu\n",(unsigned long long)(runner.cycles-started));
         }
+        printf("ADAPTER clock phases=%u minimum_cycles=%llu\n",adapter_phases,(unsigned long long)adapter_phase_min);
+        CHECK(adapter_phases==4*63);
+        CHECK(adapter_phase_min>=1200); /* 120 us at the test's 10 MHz. */
+        adapter_observe=0;
+        runner.trace=inspect_trace;
         offset=used; send_byte(3); wait(offset,"Ready"); command("BYE\r","A:\\>"); goto finished;
     }
-    if(!strcmp(test,"controls") || !strcmp(test,"controls-steady")) {
+    if(!strcmp(test,"retention-overflow")) {
+        /* INPUT captures events without POLL draining the retained ring.
+         * Alternating buttons bypass motion coalescing on both CPUs. */
+        command("INPUT A$\r","? ");
+        for(unsigned int sample=0;sample<2050;++sample) {
+            adapter(0x31,5,(uint8_t)(sample&1),0); cycles(125000);
+        }
+        cycles(20000000); command("x\r","Ready");
+        offset=command("PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"x\r\n"));
+        offset=command("POLL:PRINT MOUSE(4);\",\";MOUSE(3)\r","Ready");
+        CHECK(strstr(serial+offset,"1,1\r\n"));
+        /* Ready uses the console reader, which discards non-keyboard input.
+         * Exercise recovery while the application owns input instead. */
+        command("INPUT A$\r","? "); adapter(0x30,5,9,0); cycles(2000000);
+        command("y\r","Ready");
+        offset=command("POLL:PRINT MOUSE(0);\",\";MOUSE(4)\r","Ready");
+        CHECK(strstr(serial+offset,"9,0\r\n"));
+        offset=command("INPUT A$\r","? "); adapter(0x12,0,3,0); wait(offset,"Ready");
+        CHECK(strstr(serial+offset,"Break"));
+        puts("PASS: retained queue overflow/wrap, fresh movement and INPUT cancellation");
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"controls") || !strcmp(test,"controls-steady") || !strcmp(test,"controls-long") || !strcmp(test,"controls-cold-long") || !strcmp(test,"controls-sustained")) {
         uint64_t started,reads;
         unsigned long polls;
+        unsigned int burst=!strcmp(test,"controls-sustained")?3000:
+            (!strcmp(test,"controls-long") || !strcmp(test,"controls-cold-long"))?600:200;
+        char expected[80];
         command("LOAD \"BASIC\\CONTROLS.BAS\"\r","Ready");
+        adapter_timing_begin(); runner.trace=adapter_trace;
         started=runner.cycles; reads=machine->vera.card.reads;
         offset=command("RUN\r","CONTROLS: MOUSE AND SNES PORT 1");
         printf("CONTROLS first banner: cycles=%llu sd_reads=%llu\n",
             (unsigned long long)(runner.cycles-started),(unsigned long long)(machine->vera.card.reads-reads));
-        if(!strcmp(test,"controls-steady")) {
+        if(!strcmp(test,"controls-steady") || !strcmp(test,"controls-long") || !strcmp(test,"controls-sustained")) {
             wait(offset,"REPORT KEEPS THE LAST NONZERO BUTTONS.");
             /* Separate sustained polling from input arriving during cold
              * overlay reads. The cold-start controls case remains unchanged. */
             cycles(40000000);
         }
-        for(unsigned int sample=0;sample<200;++sample) { adapter(0x30,5,1,1); cycles(125000); }
+        for(unsigned int sample=0;sample<burst;++sample) { adapter(0x30,5,1,1); cycles(125000); }
         cycles(20000000);
         adapter(0x30,5,12,4); adapter(0x31,5,1,0);
         cycles(20000000); adapter(0x12,0,' ',0);
         wait(offset,"(EXPECT 0)");
-        CHECK(strstr(serial+offset,"MOUSE TOTAL X=212 Y=204 WHEEL=0"));
+        snprintf(expected,sizeof expected,"MOUSE TOTAL X=%u Y=%u WHEEL=0",burst+12,burst+4);
+        CHECK(strstr(serial+offset,expected));
         CHECK(strstr(serial+offset,"LAST MOUSE BUTTONS=1"));
         CHECK(strstr(serial+offset,"INPUT LOSS SAMPLES=0"));
         offset=used; adapter(0x12,0,'r',0); wait(offset,"TOTALS AND LAST BUTTONS RESET");
@@ -215,8 +259,12 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"MOUSE TOTAL X=0 Y=0 WHEEL=-1"));
         CHECK(strstr(serial+offset,"POLLS="));
         CHECK(strtoul(strstr(serial+offset,"POLLS=")+6,0,10)>polls);
-        printf("PASS: CONTROLS %s, signed movement, wheel/buttons: 600 reports at 80 Hz without loss\n",
-            !strcmp(test,"controls-steady")?"steady polling":"cold-start");
+        printf("ADAPTER serviced=%u max_queue_wait_cycles=%llu minimum_phase_cycles=%llu\n",
+            adapter_messages,(unsigned long long)adapter_wait_max,(unsigned long long)adapter_phase_min);
+        CHECK(adapter_phase_min>=1200);
+        adapter_observe=0; runner.trace=inspect_trace;
+        printf("PASS: CONTROLS %s, signed movement, wheel/buttons: %u reports at 80 Hz\n",
+            (!strcmp(test,"controls-steady") || !strcmp(test,"controls-long") || !strcmp(test,"controls-sustained"))?"steady polling without loss":"cold-start without loss",burst+400);
         adapter(0x12,0,'q',0); wait(offset,"Ready");
         command("BYE\r","A:\\>"); goto finished;
     }

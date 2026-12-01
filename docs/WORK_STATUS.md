@@ -1,6 +1,42 @@
 # Work status and completion boundaries
 
-Release sweep and audio preparation (2026-11-29): frozen source `8551581`
+Retention/performance follow-up complete and hardware-accepted (2026-11-30): format-14
+BASIC retains 2047 events in existing 6502 bank space and services input during
+module transfers/POLL. Both CPUs pass 3000 continuous reports at 80 Hz,
+forced-overflow recovery and INPUT cancellation. All 126 frozen guests pass,
+including 70 module-fault checks; language/media, 54 FAT scenarios, control,
+VI and memory checks pass. Both staged packages match their recorded hashes,
+and both managed emulator images are refreshed. The user confirms all supplied
+format-14 hardware steps pass on both 6502 and Z80: raw input, sustained
+CONTROLS reporting/reset/exit, numeric/depth checks, array SAVE/reload and
+INPUT Ctrl-C/retry. This accepts the focused input/performance milestone;
+the separate 6502 audible checks remain on hold.
+
+The shared per-handle FAT cursor uses existing handle storage without BSS growth.
+Z80 cold workloads improve 40–54% and warm PRINT stays within 0.1% of baseline;
+6502 cold workloads regress 18–22% and warm PRINT about 9%. Sector-aligned reads
+and fixed-code recovery remain ongoing work. Current observed stack margins are
+145/66 bytes on 6502/Z80. Source/string/bank/stack limits remain unchanged.
+See [candidate results, measurements and hardware steps](INPUT_STACK_PERFORMANCE.md).
+Audio/PSG development and 6502 audible acceptance remain on hold pending parts.
+
+Initial C performance/stack pass, before the retention fix (2026-11-30): 6502 warm input delivery falls from
+about 28 ms to 10 ms in the emulator, with clock phases still above 120 us.
+Hoisting bank-loop calculations improves five fixed BASIC workloads by 1–5%
+without extra RAM; SYSTEM.BIN shrinks 60 bytes and INPUT.COM 50. The 80 Hz
+steady-input case still fails during cache/module work and remains open.
+Smaller conversion windows and on-demand Z80 reference descriptors increase
+the deepest observed Z80 margin from 26 to 63 bytes in focused cases; a long
+VAL workload costs 1–2% more. Both CPU builds and memory gates pass. Hardware
+acceptance is pending; see [measurements and test steps](INPUT_STACK_PERFORMANCE.md).
+Audio/PSG work and 6502 audio acceptance are on hold pending parts, as requested.
+
+Historical format-13 hardware follow-up, 2026-11-30: updated 6502 raw INPUT events appear normal.
+CONTROLS continues to update totals/POLLS but reports loss samples 1, 2, 3, 3
+over four reports. Basic input functionality is present; loss-free retained input
+is not accepted. The remaining BASIC capture/buffering investigation stays open.
+
+Historical release sweep and audio preparation (2026-11-29): frozen source `8551581`
 has SHA-256 package manifests and a repeatable full guest/fault runner in
 [BASIC_RELEASE_EVIDENCE.md](BASIC_RELEASE_EVIDENCE.md). Broader stack measurements
 follow a 116-case matrix: 114 pass, including all 70 module-fault cases; the
@@ -47,7 +83,7 @@ statements batch in BASICDEV. Warm graphics-loop cycles fall 53.2%/64.8%, with
 no SD reads; the three-PRINT test improves a further 33.4%/35.4%.
 Representative stack samples stay within existing regions; RLE grows the tested
 payloads and is not adopted. See [MEMORY_REVIEW.md](MEMORY_REVIEW.md).
-All eight BASIC files must match the new format-13 context; FWRITE/VI stay
+That historical candidate used a matching format-13 context; FWRITE/VI stayed
 version 12 and byte-identical. The user reports the supplied smoke works on both
 physical systems (2026-11-29). Z80 BASIC still feels slower; the cause is not
 established. Selective per-CPU optimization investigation is tracked in

@@ -23,3 +23,8 @@ metadata write failure or physical media loss.
 The data-write failure case exposed a pre-existing error-reporting bug: chain
 cleanup overwrote `fat_work_status` and the copy could report success. The copy
 now saves the original failure before cleanup.
+
+The sequential cursor case compares exact bytes and FAT-sector counts against
+the stateless reader, exercises independent cursors, backward reads, EOF/zero
+length and read-error retry. OS handles reuse private filename storage for the
+cursor after lookup, preserving resident BSS and the public handle ABI.

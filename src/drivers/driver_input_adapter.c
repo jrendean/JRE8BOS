@@ -16,13 +16,10 @@
 #define MMIO8(address) (*((volatile unsigned char*)(address)))
 #define PPI8255_BASE 0xFE40
 
-static unsigned char ppi_read(unsigned char reg) {
-    return MMIO8(PPI8255_BASE + reg);
-}
-
-static void ppi_write(unsigned char reg, unsigned char value) {
-    MMIO8(PPI8255_BASE + reg) = value;
-}
+/* Constant register offsets let cc65 emit direct MMIO accesses rather than
+ * a C call and runtime address calculation for every timing read/clock edge. */
+#define ppi_read(reg) MMIO8(PPI8255_BASE + (reg))
+#define ppi_write(reg,value) (MMIO8(PPI8255_BASE + (reg)) = (value))
 #elif defined(_Z80)
 unsigned char z80_io_read_asm(unsigned char port) __z88dk_fastcall;
 void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
@@ -48,9 +45,18 @@ static unsigned char input_adapter_port_b_shadow;
 
 static void input_adapter_delay_reads(unsigned char reads) {
     unsigned char delay;
+#ifdef _6502
+    volatile unsigned char sample;
+#endif
 
     for (delay = 0; delay < reads; delay++) {
+#ifdef _6502
+        /* cc65 drops a discarded volatile lvalue expression. A volatile sink
+         * keeps the actual bus read and the calibrated delay loop. */
+        sample=ppi_read(PPI8255_PORT_C);
+#else
         (void)ppi_read(PPI8255_PORT_C);
+#endif
     }
 }
 
@@ -80,9 +86,11 @@ static unsigned char input_adapter_read_byte(void) {
 static unsigned char input_adapter_read_byte(void) {
     unsigned char bit, value=0, mask=1;
     for(bit=0;bit<8;++bit) {
-        if(input_adapter_read_data_line()) value|=mask;
-        input_adapter_set_line(INPUT_ADAPTER_CLOCK,1); input_adapter_delay();
-        input_adapter_set_line(INPUT_ADAPTER_CLOCK,0); input_adapter_delay();
+        if(ppi_read(PPI8255_PORT_C)&INPUT_ADAPTER_DATA) value|=mask;
+        /* The shadow keeps CLOCK low; only the written value pulses it.
+         * All latch, I2C and LCD bits retain their shadow values. */
+        ppi_write(PPI8255_PORT_B,input_adapter_port_b_shadow|INPUT_ADAPTER_CLOCK); input_adapter_delay();
+        ppi_write(PPI8255_PORT_B,input_adapter_port_b_shadow); input_adapter_delay();
         mask=(unsigned char)(mask<<1);
     }
     return value;

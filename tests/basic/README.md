@@ -238,6 +238,14 @@ and now guards the frontend's retained-character queue cleanup.
 
 ### Cycle attribution and overlay benchmark
 
+`smoke.ps1 -SystemRoot <snapshot>` selects a CPU-organized SYSTEM.BIN snapshot
+independently of `-BasicRoot`. This allows shared OS changes to be measured with
+an unchanged BASIC package. The `transport` case observes complete latch/clock
+transactions, requires all 252 high/low phases across four messages to be at
+least 1,200 cycles at 10 MHz, and checks other GPIO bits remain unchanged.
+This does not model ATtiny ISR timing or replace physical acceptance. See
+[the input/stack measurements](../../docs/INPUT_STACK_PERFORMANCE.md).
+
 For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
 `scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
 It snapshots the eight BASIC files, records the source revision and SHA-256
@@ -307,6 +315,20 @@ checks signed 16-bit overflow, chunking and loss reset using sim65.
 loop, requires a loss indication, then requires fresh movement without reboot.
 The controls case also requires increasing POLLS across repeated Space reports,
 including an idle report whose cumulative movement totals correctly stay fixed.
+
+The original controls/controls-steady cases contain three 200-report bursts,
+not one continuous 600-report stream. Both now pass on 6502 with format 14.
+`controls-long` adds a continuous 600-report warmed stream before the original
+reset/recovery checks; `controls-cold-long` starts it during cold startup.
+`controls-sustained` extends the warmed stream to 3000 reports. All require
+exact totals and zero loss. `retention-overflow` holds INPUT open while 2050
+alternating button events force the bounded queues to overflow. It requires
+loss reporting, correct buttons across queue wrap, fresh motion and INPUT
+cancellation without reboot. Fresh movement is injected while INPUT owns the
+application input path; the Ready console prompt intentionally drains mouse
+packets. Adapter traces report queue wait and minimum clock
+phase without modifying the device model. The release runner includes these
+cases for both CPUs, alongside the original controls and controls-steady cases.
 
 For source-labelled Z80 loss diagnostics, rebuild the fixed frontend with
 `scripts/build_basic.ps1 -Machine z80 -FrontendOnly -InputDiagnostics`, using

@@ -30,37 +30,45 @@ These checks record implemented scope, not final release acceptance. Preserve
 32,767 source bytes, 79-byte numbered lines, 255-byte strings, existing bounded
 control/depth limits, the 512-byte production stack gate and public C interfaces.
 Current peak storage is 14 banks/four catalog slots; changes require new measurements
-and documentation. Deploy all eight matching format-13 files; no resident ABI growth.
+and documentation. Deploy all eight matching format-14 files; no resident ABI growth.
 The shared FWRITE retains header version 12 for VI compatibility. Initial
 performance/stack/compression evidence is in [MEMORY_REVIEW.md](MEMORY_REVIEW.md);
 the final-candidate and hardware gates below remain open.
 
 ## Remaining release gates
 
-- [ ] Run and record one final candidate's thirteen simulator/native language
+- [x] Run and record one final candidate's thirteen simulator/native language
   fixtures, both-compiler media/resource checks and both-CPU guest acceptance.
   Include flow/I/O across banks, strings/arrays, maximum source, malformed files,
   missing/corrupt/wrong-CPU modules, allocation/I/O failures and cleanup.
   Use [the existing test entry points](../tests/basic/README.md); record the
   candidate revision and exact cases rather than implying every fault was tested.
   The [frozen-candidate sweep](BASIC_RELEASE_EVIDENCE.md) retains a 6502 80 Hz
-  input-queue failure; keep this gate open until it has an explicit resolution.
+  input-queue failure. The format-14 retention follow-up adds continuous 3000-report
+  and forced-overflow checks; see INPUT_STACK_PERFORMANCE.md. Its final sweeps are
+  complete: 126/126 frozen guests pass, with all 70 module faults. See the
+  [candidate manifest/results and coverage](INPUT_STACK_PERFORMANCE.md).
+  Package-specific hardware acceptance remains below.
 - [x] Measure software and CPU stack high-water under representative deepest
   expressions, nested calls/loops, string/INPUT/READ, graphics/resource operations,
   LOAD/SAVE and error/Ctrl-C cleanup on both CPUs. Record remaining margin and
   coverage limits; observed use must stay inside the unchanged reservations.
-  The broader function/depth cases leave 130 bytes of 6502 C stack and 26 bytes of
-  Z80 system stack. See the candidate evidence for sampling limits and the
-  post-cancellation-fix checks; retain the tight Z80 margin as ongoing work.
+  The initial sweep leaves 130 bytes of 6502 C stack and 26 bytes of Z80 system
+  stack. The [C follow-up](INPUT_STACK_PERFORMANCE.md) increases observed Z80
+  margin to 63 bytes across its focused cases. Retain stack use as ongoing work;
+  neither sample establishes a worst-case bound.
 - [x] Publish reproducible cold/warm timing, module/SD/copy counts and code/BSS/
   bank measurements for the candidate. Explain regressions and known latency;
   preserve before/after workloads. Endless optimization is not a release gate.
   Format-13 measurements and reproduction commands are in
   [MEMORY_REVIEW.md](MEMORY_REVIEW.md) and the candidate evidence above.
-- [ ] Repeat the documented hardware smoke on the same candidate on both boards:
-  editing/save/reload, boundary arithmetic/arrays/strings, available input devices,
-  graphics/text/sprite demos and cancellation/restart. Recent milestone acceptance
-  is retained in WORK_STATUS, but is not a substitute for a candidate record.
+- [x] Repeat the supplied format-14 input/performance hardware checks on both
+  boards. The user confirms all steps pass on 6502 and Z80 (2026-11-30): raw
+  input, CONTROLS movement/wheel/buttons/reset/exit, numeric/depth checks,
+  array SAVE/reload and INPUT Ctrl-C/retry. See INPUT_STACK_PERFORMANCE.md.
+- [ ] Complete the remaining same-candidate graphics/text/sprite and editor
+  smoke. Earlier milestone acceptance remains in WORK_STATUS; the latest
+  supplied input/performance steps did not ask for these demos.
 - [x] Build the alternate audio amplifier and verify audible VERA PSG operation
   and mute/exit/error behavior. Register tests alone do not close this gate;
   use the confirmed [LM324AN/+5 V hookup](VERA_AUDIO_QUICKSTART.md), with the
@@ -70,7 +78,9 @@ the final-candidate and hardware gates below remain open.
   on Z80. This closes amplifier bring-up; CPU coverage remains separate below.
 - [ ] Repeat the audible tone, normal/error/Ctrl-C mute and recovery checks on
   6502. Z80 acceptance does not establish the 6502 audio path.
-- [ ] Check reference/matrix/examples against the candidate, publish matching
+  On hold pending connection parts (user request, 2026-11-30); defer audio/PSG
+  feature work while input and memory work proceeds.
+- [x] Check reference/matrix/examples against the candidate, publish matching
   SD packages and test instructions, refresh managed emulator images, and record
   known limitations and physical acceptance in WORK_STATUS. Mark this checklist
   complete only when the remaining gates have evidence.

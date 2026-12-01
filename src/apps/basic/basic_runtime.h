@@ -3,6 +3,8 @@
 #include "basic.h"
 #include "app_common.h"
 #include "app_overlay_cache.h"
+/* Shared version-12 FWRITE reads object data through 64 fixed bytes. */
+typedef char basic_writer_buffer_fits[(BASIC_IO_BYTES>=64)?1:-1];
 typedef char basic_cache_buffer_fits[(BASIC_IO_BYTES>=APP_OVERLAY_CACHE_BYTES)?1:-1];
 
 enum { BASIC_OP_DONE, BASIC_OP_INIT, BASIC_OP_LOAD, BASIC_OP_SUBMIT,
@@ -23,6 +25,9 @@ typedef struct { app_overlay_cache_api cache; void (*execute)(basic_runtime*); }
 /* The source still has its full 32 KiB. BASIC-A's additional banks hold
  * private service state and checked module caches, never source bytes. */
 #define BASIC_STATE_OFFSET 32768U
-#define BASIC_CONTROL_OFFSET 36864U
-#define BASIC_DEVICE_OFFSET 40960U
+#define BASIC_STATE_BYTES 1024U
+#define BASIC_INPUT_OFFSET 40960U
+#define BASIC_INPUT_BYTES 8192U
+#define BASIC_CONTROL_OFFSET 33792U
+#define BASIC_DEVICE_OFFSET 49152U
 #endif

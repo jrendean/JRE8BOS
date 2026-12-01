@@ -8,7 +8,7 @@
 #define BASIC_DEPTH 4
 #ifndef BASIC_IO_BYTES
 #ifdef JRE8BOS_APP
-#define BASIC_IO_BYTES 96
+#define BASIC_IO_BYTES 64
 #else
 #define BASIC_IO_BYTES 64
 #endif
@@ -74,6 +74,7 @@ struct basic {
     unsigned char data_active,request,input_cr;
     unsigned int arrays[26],array_used;
     unsigned char array_store,string_store,pending,eval_peak;
+    void (*transfer_capture)(void); /* Fixed app callback immediately before its bounce buffer. */
     /* Keep frequently accessed execution fields within short indexed reach.
      * Only the scratch array grows; every byte remains in fixed frontend RAM. */
     char io[BASIC_IO_BYTES];

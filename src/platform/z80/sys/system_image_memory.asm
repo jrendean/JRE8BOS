@@ -10,6 +10,7 @@ section code_crt_common
 section code_driver
 section code_font
 section code_clib
+section code_l
 section code_l_sdcc
 section code_l_sccz80
 section code_math

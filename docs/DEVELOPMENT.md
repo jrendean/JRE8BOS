@@ -13,7 +13,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   Keep source in bank objects and variables/transfer buffers below `$4000`;
   switch code only after
   the engine returns. Deploy BASIC.COM/BASIC.OVL/BASICCTL.OVL/BASICDEV.OVL/
-  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/FWRITE.OVL together (private format 13); preserve
+  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/FWRITE.OVL together (private format 14); preserve
   the per-region build/CRC checks and 512-byte stack gate. See APP_OVERLAYS.md.
 
 - Performance, memory reduction and code-sprawl review are ongoing alongside
@@ -107,7 +107,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - The first ABI `0x002E` banked BASIC checkpoint used 415 bytes of that reserve:
   its historical 6502 SYSTEM.BIN was 31,681 bytes, leaving 319; Z80 was 26,369.
   Regenerate current size reports instead of treating these counts as current.
-  Keep the bounded object-write API, strict buffer/range checks, matching format-13
+  Keep the bounded object-write API, strict buffer/range checks, matching format-14
   overlay package and 512-byte stack gate together. The 6502 bank helper must
   patch the STA destination, not its preceding LDA source. Guest cross-bank
   readback guards this correctness fix. Current BASIC/VI hardware reports accept
@@ -130,7 +130,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   variable. Evaluate into transient BASICSTR workspace, write the inactive slot,
   then commit the selector. Preserve prior values on error; clear on RUN/NEW/
   successful LOAD/exit. Scalar numeric assignment stays in the engine; other
-  assignments yield. Deploy the complete matching format-13 package.
+  assignments yield. Deploy the complete matching format-14 package.
   Keep string bounds checks as bounded sums (`used + count > 255U`); the Z80
   optimizer emitted an incorrect literal comparison for `count > 255 - used`.
   Actual guest acceptance must check the 255-to-256-byte transition.
@@ -253,6 +253,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - The ATtiny host reader retains its C message API. The 6502 byte reader uses
   C; Z80 uses `common/input_adapter_z80.asm` for predictable clock phases above
   120 us at 10 MHz. Link it into both the resident system and INPUT.COM.
+  The 6502 C reader uses direct constant-register MMIO and an explicit volatile
+  sink in its delay loop; discarded volatile expressions were optimized away
+  by cc65. The transport guest requires minimum 120-us phases at 10 MHz and
+  unchanged non-clock GPIO bits. See INPUT_STACK_PERFORMANCE.md for measurements.
   Cycle/model acceptance does not establish physical ATtiny timing acceptance.
 - Write-capable apps should use app-local block/FAT initialization and should not
   require new resident OS vectors by default. A small exception is shared path

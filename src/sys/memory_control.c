@@ -302,18 +302,21 @@ static unsigned char memory_bank_read_raw(unsigned char bank,
     }
 
 #if defined(_6502)
+    /* Control is constant for this bank. Advance the saved address between
+     * chunks instead of recomputing both values for every 16-byte transfer. */
+    memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset);
+    memory_bank_6502_control = memory_bank_control_value(bank);
     while (count < length) {
         unsigned int chunk = (unsigned int)(length - count);
 
         if (chunk > sizeof(memory_bank_6502_buffer)) {
             chunk = sizeof(memory_bank_6502_buffer);
         }
-        memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset + count);
-        memory_bank_6502_control = memory_bank_control_value(bank);
         memory_bank_6502_count = (unsigned char)chunk;
         memory_bank_6502_read_asm();
         memcpy(buffer+count,memory_bank_6502_buffer,chunk);
         count = (unsigned int)(count + chunk);
+        memory_bank_6502_address = (unsigned int)(memory_bank_6502_address + chunk);
     }
 #else
     {
@@ -346,6 +349,8 @@ unsigned char memory_bank_write_raw(unsigned char bank,
     if (status != MEMORY_BANK_OK) {
         return status;
     }
+    memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset);
+    memory_bank_6502_control = memory_bank_control_value(bank);
     while (count < length) {
         unsigned int chunk = (unsigned int)(length - count);
 
@@ -353,11 +358,10 @@ unsigned char memory_bank_write_raw(unsigned char bank,
             chunk = sizeof(memory_bank_6502_buffer);
         }
         memcpy(memory_bank_6502_buffer,buffer+count,chunk);
-        memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset + count);
-        memory_bank_6502_control = memory_bank_control_value(bank);
         memory_bank_6502_count = (unsigned char)chunk;
         memory_bank_6502_write_asm();
         count = (unsigned int)(count + chunk);
+        memory_bank_6502_address = (unsigned int)(memory_bank_6502_address + chunk);
     }
     return MEMORY_BANK_OK;
 #elif defined(_Z80) && MEMORY_BANK_HAS_BACKEND

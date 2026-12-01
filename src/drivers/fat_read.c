@@ -816,7 +816,11 @@ fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster) 
 }
 
 #if !defined(FAT_MUTATION_ONLY)
+#if defined(JRE8BOS_SYSTEM) || defined(FAT_READ_CURSOR)
+fat_status_t fat_read_file_bytes_cursor(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read,fat_read_cursor_t* cursor) {
+#else
 fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
+#endif
     unsigned int cluster;
     unsigned int cluster_sector;
     unsigned int sector_idx;
@@ -858,6 +862,11 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
     cluster = entry->start_cluster;
     cluster_bytes = (unsigned int)fat_params.sectors_per_cluster * 512U;
     skip_bytes = offset;
+#if defined(JRE8BOS_SYSTEM) || defined(FAT_READ_CURSOR)
+    if(cursor && cursor->cluster && offset>=cursor->offset) {
+        cluster=cursor->cluster; skip_bytes-=cursor->offset;
+    }
+#endif
     while (skip_bytes >= cluster_bytes && !fat_cluster_is_eof(cluster)) {
         status = fat_next_cluster(cluster, &cluster);
         if (status != FAT_OK) {
@@ -865,6 +874,9 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
         }
         skip_bytes -= cluster_bytes;
     }
+#if defined(JRE8BOS_SYSTEM) || defined(FAT_READ_CURSOR)
+    if(cursor) { cursor->cluster=cluster; cursor->offset=offset-skip_bytes; }
+#endif
 
     total_read = 0;
 
@@ -912,6 +924,12 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
     *bytes_read = total_read;
     return FAT_OK;
 }
+
+#if defined(JRE8BOS_SYSTEM) || defined(FAT_READ_CURSOR)
+fat_status_t fat_read_file_bytes(fat_dirent_t* entry,unsigned int offset,unsigned char* buffer,unsigned int max_bytes,unsigned int* bytes_read) {
+    return fat_read_file_bytes_cursor(entry,offset,buffer,max_bytes,bytes_read,0);
+}
+#endif
 
 #if defined(JRE8BOS_ROM)
 fat_status_t fat_build_sector_list(fat_dirent_t* entry, unsigned int* sectors, unsigned int max_sectors, unsigned int* sector_count) {

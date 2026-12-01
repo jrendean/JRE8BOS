@@ -8,7 +8,8 @@ function Address([string]$map,[string]$symbol) {
 }
 function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedImage,[string]$frontend='BASIC') {
     if($name -like 'BASIC*' -or ($fixedImage -and $frontend -eq 'BASIC')) {
-        $defines+=@('-DBASIC_IO_BYTES=96','-DAPP_OVERLAY_CACHE_BYTES=96')
+        $chunk=if($Machine -eq 'z80'){96}else{64}
+        $defines+=@("-DBASIC_IO_BYTES=$chunk","-DAPP_OVERLAY_CACHE_BYTES=$chunk",'-DBASIC_CACHE_INPUT')
     }
     $binary=Join-Path $work "$name.bin"; $map=Join-Path $work "$name.map"
     if($Machine -eq '6502') {
@@ -20,6 +21,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         }
         [IO.File]::WriteAllText($config,$layout,[Text.Encoding]::ASCII)
         $arguments=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps')+$defines+$sources+@('-C',$config,'-m',$map,'-vm','-o',$binary)
+        if($fixedImage -and $frontend -eq 'BASIC') { $arguments=@('--static-locals')+$arguments }
         & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65) @arguments; CheckExit $name
         $text=Get-Content -LiteralPath $map -Raw
         $bss=Address $text '__BSS_RUN__'; $bssSize=Address $text '__BSS_SIZE__'
@@ -53,7 +55,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         $entry=Address $text '_app_overlay_api'
         if($entry -lt $base -or $entry -ge $base+$bytes.Length) { throw 'Overlay API outside image' }
         $kind=if($name -eq 'BASIC'){1}elseif($name -eq 'BASICIO'){3}elseif($name -eq 'BASICSTR'){4}elseif($name -eq 'BASICMEM'){5}elseif($name -eq 'BASICCTL'){6}elseif($name -eq 'BASICDEV'){7}elseif($name -eq 'VI'){8}else{2}; $cpu=if($Machine -eq '6502'){1}else{2}
-        $version=if($name -like 'BASIC*'){13}else{12}
+        $version=if($name -like 'BASIC*'){14}else{12}
         $header=[byte[]](74,56,79,86,$version,$cpu,$kind,0,0,0,0,0,0,0,0,0,0,0,0,0)
         $fields=@($base,$bytes.Length,$entry,$bss,$bssSize)
         for($i=0;$i -lt $fields.Count;$i++) { $header[8+$i*2]=[byte]($fields[$i] -band 255); $header[9+$i*2]=[byte](($fields[$i] -shr 8) -band 255) }

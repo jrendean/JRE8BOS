@@ -1,10 +1,10 @@
-param([ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),[string]$ResumeRoot)
+param([ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),[string]$ResumeRoot,[string]$Executable)
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
 $revision=(& git -C $repoRoot rev-parse HEAD).Trim()
 $runRoot=if($ResumeRoot){(Resolve-Path -LiteralPath $ResumeRoot).Path}else{Join-Path $repoRoot ('output/tests/basic/release/'+[guid]::NewGuid().ToString('N'))}
 $candidate=Join-Path $runRoot 'candidate'
-$files=@('BASIC.COM','BASIC.OVL','BASICCTL.OVL','BASICDEV.OVL','BASICIO.OVL','BASICSTR.OVL','BASICMEM.OVL','FWRITE.OVL')
+$files=@('BASIC.COM','BASIC.OVL','BASICCTL.OVL','BASICDEV.OVL','BASICIO.OVL','BASICSTR.OVL','BASICMEM.OVL','FWRITE.OVL','system.bin')
 $manifest=@()
 if($ResumeRoot) {
     if((Get-Content (Join-Path $runRoot 'revision.txt')).Trim() -ne $revision) { throw 'Resume revision differs' }
@@ -24,7 +24,7 @@ foreach($entry in $manifest) {
 }
 $manifest | Export-Csv (Join-Path $runRoot 'manifest.csv') -NoTypeInformation
 Set-Content (Join-Path $runRoot 'revision.txt') $revision
-$cases=@('normal','flow','io','arrays','strings','string-input','functions','conversions','string-depth','extended-strings','devices','conditionals','services','controls','loss-burst','adapter-recovery','transport','graphics-text','sprites','device-batch','memory-context','stack-stress','print-speed')
+$cases=@('normal','flow','io','arrays','strings','string-input','functions','conversions','string-depth','extended-strings','devices','conditionals','services','controls','controls-steady','controls-long','controls-cold-long','controls-sustained','retention-overflow','loss-burst','adapter-recovery','transport','graphics-text','sprites','device-batch','memory-context','stack-stress','print-speed')
 foreach($module in @('engine','ctl','dev','io','str','mem','writer')) {
     foreach($fault in @('missing','corrupt','wrongcpu','truncated','oldversion')) { $cases += "$module-$fault" }
 }
@@ -35,15 +35,15 @@ try {
     $env:JRE8BOS_BASIC_STACK='1'
     foreach($cpu in $Machine) {
         foreach($case in $cases) {
-            if($cpu -eq '6502' -and $case -eq 'controls') { $case='controls-steady' }
             if($results | Where-Object { $_.CPU -eq $cpu -and $_.Case -eq $case -and $_.Result -eq 'PASS' }) { continue }
             $results=@($results | Where-Object { $_.CPU -ne $cpu -or $_.Case -ne $case })
             $log=Join-Path $runRoot "$cpu-$case.log"
             Write-Host "RELEASE $cpu $case"
             $timer=[Diagnostics.Stopwatch]::StartNew()
             try {
-                & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -BasicRoot $candidate -Machine $cpu -Case $case *> $log
+                & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -BasicRoot $candidate -SystemRoot $candidate -Executable $Executable -Machine $cpu -Case $case *> $log
             } catch {
+                ($_ | Out-String) | Add-Content -LiteralPath $log
                 $results += [pscustomobject]@{CPU=$cpu;Case=$case;Seconds=$timer.Elapsed.TotalSeconds;Result='FAIL'}
                 $results | Export-Csv (Join-Path $runRoot 'results.csv') -NoTypeInformation
                 Write-Warning "FAILED $cpu $case; see $log"

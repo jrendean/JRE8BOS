@@ -1169,7 +1169,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-13 package: BASIC.COM,
+services as GAME. Install the complete matching format-14 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL
 and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
@@ -1182,10 +1182,15 @@ Separate occurrences can consume separate characters. Ctrl-C breaks execution.
 It returns character events; raw scan codes and navigation events are not
 converted into an invented terminal escape sequence.
 
-`POLL` begins a new sample and dispatches at most 32 events through the
+`POLL` begins a new sample and dispatches at most 2048 events through the
 shared retained-input state. A loss clears stale controls, but POLL continues
 its bounded batch and accepts valid events after that marker; MOUSE(4) stays 1
 for the sample. Queries return that sample until the next POLL.
+The 6502 retains up to 2047 events between samples in existing banked storage;
+Z80 coalesces relative mouse motion and retains 31 other events. These are
+bounded buffers, so sufficiently long intervals without POLL can report loss.
+Adapter capture continues while POLL drains a backlog and between module/cache
+transfer chunks. Mouse deltas use the shared signed, saturating sample totals.
 Keyboard characters remain available to INKEY$ or INPUT. Statement cancellation
 continues collecting bounded input queues rather than discarding characters.
 
@@ -1330,6 +1335,11 @@ features must be specified when implemented. See the
 [extension plan](BASIC_PLAN.md#jre8bos-extension-surface).
 
 ## Keeping this reference current
+
+The 2026-11-30 memory pass uses a 32-byte VAL conversion window, streaming
+longer values through repeated passes. String length remains 255 bytes and
+numeric/depth semantics are unchanged. Measurements and hardware checks are in
+[INPUT_STACK_PERFORMANCE.md](INPUT_STACK_PERFORMANCE.md).
 
 Every BASIC functionality change must update this reference and the
 [feature matrix](BASIC_COMPATIBILITY.md) in the same change. Document spelling,

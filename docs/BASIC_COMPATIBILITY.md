@@ -53,7 +53,11 @@ SAVE behavior; guest acceptance also exercises actual VERA SPI/SD writes.
 
 ## Required later slices
 
-The eight-file format-13 package is documented in APP_OVERLAYS.md. Source
+The eight-file format-14 package is documented in APP_OVERLAYS.md. Source
+and language limits are retained. POLL drains at most 2048 events, servicing
+the adapter throughout; 6502 retains 2047 events in existing banked space,
+while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
+overflow remains observable through MOUSE(4). Source
 remains 32,767 bytes and strings remain 255 bytes. BASIC-A reserves four banks,
 BASIC-B four, numeric arrays two lazily and strings four lazily: 14 banks and
 four catalog slots at peak. Additional BASIC-A storage holds private state and

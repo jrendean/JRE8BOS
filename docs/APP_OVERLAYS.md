@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI stays 0x002E;
-module format 13 is private to this app; the shared FWRITE and VI modules remain version 12. CPU interrupts remain disconnected.
+module format 14 is private to this app; the shared FWRITE and VI modules remain version 12. CPU interrupts remain disconnected.
 
 VI.COM also uses the checked loader and FWRITE.OVL, with a separate kind-8
 VI.OVL and fixed editor context. Its code cache and document have their own
@@ -28,8 +28,8 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 
 | CPU range | Use |
 | --- | --- |
-| $2D00-$3FFF | Fixed frontend/context, event queues and the 96-byte I/O bounce workspace |
-| $4000-$41FF | Flat scratch: LOAD sector, string commit/evaluation value, per-expression keyboard cache |
+| $2D00-$3FFF | Fixed frontend/context, character queue, Z80 event queue and I/O bounce workspace (64 bytes on 6502, 96 on Z80) |
+| $4000-$41FF | Flat scratch: LOAD sector, string value/keyboard cache; final 32 bytes reserved for cache work and the 6502 loader header |
 | $4200-$7CFF | One code overlay and its private BSS |
 | $7D00-$7EFF | Unchanged minimum 512-byte C stack reserve |
 
@@ -37,7 +37,7 @@ BASICIO's lexical source line and READ target list now share the value scratch
 while no string evaluation/commit is live. Their combined size is checked against
 256 bytes; targets retain the full accepted count. This recovers 198 bytes of
 private BSS on each CPU. BASIC's graphics flag also records whether a successful
-SPRLOAD validated its one sprite image; the fixed runtime layout is unchanged.
+SPRLOAD validated its one sprite image.
 
 BASIC-A and BASIC-B each reserve 65,535 bytes. Source still uses only the
 first 32 KiB of either object: the maximum remains 32,767 ASCII bytes. Edits
@@ -47,9 +47,11 @@ hold private state and code caches without a fifth catalog slot.
 
 | Offset inside BASIC-A, not a CPU address | Use |
 | --- | --- |
-| $8000-$8FFF | Device state, retained input and saved graphics session |
-| $9000-$9FFF | Validated BASICCTL payload cache |
-| $A000-$FFFE | Validated BASICDEV payload cache |
+| $8000-$83FF | Device state and saved graphics session |
+| $8400-$93FF | Validated BASICCTL payload cache |
+| $9400-$9FFF | Unused |
+| $A000-$BFFF | 6502 event ring: 2048 four-byte slots, 2047 usable |
+| $C000-$FFFE | Validated BASICDEV payload cache |
 
 Compile-time/build checks bound device state and both cache slots. Numeric
 arrays still allocate two banks lazily; strings allocate four. Peak use is
@@ -73,17 +75,29 @@ Every code cache has a separate slot, avoiding eviction on string commits.
 The fixed frontend dispatches service requests and resumes directly; BASICCTL
 handles startup, prompting and final reporting.
 
-Source/value transfers use fixed 96-byte I/O scratch. Z80 code restores also
-bounce through it, servicing input between chunks. On 6502, fixed frontend code issues a bulk restore directly
+Source/value transfers use fixed I/O scratch (64 bytes on 6502, 96 on Z80). Z80 code restores also
+bounce through it, servicing input between chunks. On 6502, fixed frontend code issues restores of at most 512 bytes directly
 into the overlay: the resident reader safely maps/unmaps through its own
 small buffer. Overlay callers still bounce before bank services. Bank-window
 write buffers remain prohibited. Text, values, mailbox and queues survive swaps.
 On Z80, pending mouse X/Y/wheel totals use six fixed bytes instead of one raw
 queue slot per motion packet. They emit signed-byte chunks at POLL; arithmetic
 overflow is reported as input loss, and real loss clears pending motion.
-Cold Z80 module reads service input every 512 bytes and CRC checks every 256
-bytes. The raw queue holds 31 other events; cancellation checkpoints capture up to eight
-pending events, and POLL drains at most 32, preserving bounded cancellation.
+On both CPUs, cold module reads service input every 512 bytes and CRC checks
+every 256 bytes. Exact-length cache writes service input every 64/96 bytes through
+a fixed callback immediately before the context's I/O buffer. This callback
+captures Ctrl-C but does not consume it. The Z80 raw queue holds 31 other events;
+6502 retains 2047 events in its banked ring. Capture checkpoints take at most eight pending events on 6502 and 32 on Z80; POLL drains at most 2048 and captures input on every event
+read, so a retained backlog does not starve the adapter. Both queues are bounded: a long
+stream before the first POLL can overflow; loss is reported and polling recovers.
+
+The 6502 frontend uses compiler static locals. Its functions are not reentrant:
+capture calls only resident input/bank services, never the loader or cache store.
+Cache-store working fields occupy the first six of the final 32 flat-scratch bytes; the 6502 loader reuses that first 12-byte region in a separate phase.
+The 6502 loader header occupies the final 20, without overlapping cache work.
+Compile-time checks bound the string mailbox/keyboard cache below that reservation.
+LOAD may use the full sector scratch when cache store is inactive. Source and
+string capacities, 14-bank peak and four catalog slots remain unchanged.
 
 ## Yield, switch and resume
 
@@ -101,7 +115,7 @@ throughout. No callback may return into an overwritten overlay.
 
 SAVE defers the writer switch until parsing returns. The fixed command buffer
 holds the filename; FWRITE's object-source adapter reads through 64 bytes of
-fixed workspace. Active source bytes are streamed, never private cache bytes.
+fixed workspace. A compile-time check keeps BASIC I/O scratch at least 64 bytes. Active source bytes are streamed, never private cache bytes.
 LIST lives in BASICIO; a missing or damaged I/O module reports a file error.
 
 ## Code caches
@@ -142,14 +156,14 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 13
+## Private module format, version 14
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | BASIC role versions 13; shared writer and VI remain 12 |
+| 4 | BASIC role versions 14; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
 | 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices |
 | 7 | Reserved zero |
@@ -163,7 +177,9 @@ The 20-byte header uses explicit little-endian unsigned words.
 The loader checks all identity/range fields, API size/address, exact read/EOF
 and CRC before publishing an API pointer. Cached modules additionally match the
 frontend's expected layout tuple. Older versions and wrong-CPU modules are
-rejected. Format 13 unifies command/execution text, reorders fixed fields and uses 96-byte bank transfers. FWRITE retains its version-12 ABI for VI compatibility; all eight matching BASIC files must be deployed together.
+rejected. Format 14 adds the fixed transfer-capture callback and uses 64/96-byte
+bank transfers on 6502/Z80. FWRITE retains its version-12 ABI for VI compatibility; all
+eight matching BASIC files must be deployed together.
 
 ## Strings and numeric preparation
 
@@ -195,18 +211,18 @@ unchanged. Physical acceptance and worst-case stack high-water remain separate.
 Further code-load optimization, graphical PRINT/LOCATE, further sprite/resource formats, PCM/music and
 the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 
-## Current measured regions (2026-11-29)
+## Current measured regions (2026-11-30, format 14)
 
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
-| stub | 4208/632; $3FE8 | 3679/638; $3DDD |
-| BASIC | 14522/0; $7ABA | 12599/2; $7339 |
-| BASICCTL | 2938/0; $4D7A | 1939/2; $4995 |
-| BASICDEV | 14449/634; $7CEB | 12596/636; $75B0 |
-| BASICIO | 15080/10; $7CF2 | 13686/12; $7782 |
-| BASICSTR | 15096/0; $7CF8 | 13382/2; $7648 |
-| BASICMEM | 14730/258; $7C8C | 12205/260; $72B1 |
+| stub | 4352/510; $3FFE | 3626/640; $3DAA |
+| BASIC | 14533/0; $7AC5 | 12667/2; $737D |
+| BASICCTL | 2927/0; $4D6F | 1995/2; $49CD |
+| BASICDEV | 14460/634; $7CF6 | 12684/636; $7608 |
+| BASICIO | 15091/10; $7CFD | 13757/12; $77C9 |
+| BASICSTR | 15104/0; $7D00 | 13307/2; $75FD |
+| BASICMEM | 14741/258; $7C97 | 12276/260; $72F8 |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
-The fixed frontend has 24/547 bytes of space on 6502/Z80; further growth requires space
+The fixed frontend has 2/598 bytes of space on 6502/Z80; further growth requires space
 recovery. The builder enforces these boundaries rather than reducing the stack.

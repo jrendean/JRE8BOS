@@ -6,7 +6,25 @@ tasks are not proof of missing implementations. Sizes below describe relative
 scope, not time estimates or guaranteed hardware outcomes. Each row has its
 own completion boundary; completing one does not close the whole BASIC plan.
 
+## Next measured optimization
+
+Keep input retention and file-read cursors while reducing their overhead.
+Bounded overlay payload reads start after a 20-byte header and currently
+straddle sectors: align the first payload chunk, then use sector-sized reads.
+Recover fixed frontend code space first; retain the writer's required 64-byte
+buffer, source/string/stack/bank limits and unchanged 80 Hz retention tests.
+The current candidate improves Z80 cold workloads 40–54%, while 6502 cold
+workloads regress 18–22% and warm PRINT regresses 9% on 6502 (Z80 is within 0.1% of baseline).
+See INPUT_STACK_PERFORMANCE.md for exact baselines and SD counts. Performance,
+memory reduction and selective CPU-specific optimization remain ongoing.
 ## Delivered baseline
+
+The format-14 input follow-up is staged on both CPUs: 126 frozen guest cases
+pass, including continuous 3000-report streams at 80 Hz and forced-overflow
+recovery. File cursors accelerate shared reads, with no extra banks or resident
+BSS. Both emulator images are refreshed. The user confirms all supplied
+input/performance hardware checks pass on both systems (2026-11-30).
+See INPUT_STACK_PERFORMANCE.md; broader release gates remain separate.
 
 Both CPU ports have staged boot, bank objects, FAT mutation commands, RTC
 software, cooperative cancellation, shared input/frame/bitmap/PSG services,
@@ -37,24 +55,26 @@ extensions are explicitly later work. Release acceptance remains separate.
 This remains ongoing across every feature slice; it is not an item that becomes
 permanently complete after one optimization. The user reports BASIC.COM is still
 slow. BASIC responsiveness is an active problem, even though input correctness
-and the current bindings are accepted. Track bounded improvements within this
+and the initial bindings passed hardware smoke. Track bounded improvements within this
 standing workstream and publish their individual completion evidence.
 
-- [ ] Resolve the final-candidate 6502 sustained-input finding. Both cold-start
-  `controls` and warmed `controls-steady` overflow the emulated 15-packet adapter
-  queue at 80 Hz. The independent BASIC-loop transport probe takes about
-  283,000 cycles per warm packet at simulated 10 MHz, exceeding the 125,000-cycle
-  arrival interval. Preserve those failing tests and compare actual hardware
-  before attributing the limit to the CPU or emulator. Profile capture frequency,
-  bank/module-copy stalls and the shared input transport; keep the release test
-  gate open. See [candidate evidence](BASIC_RELEASE_EVIDENCE.md).
-
-- [ ] Reduce or substantiate the tight Z80 stack margin before growing deep
-  parser/string paths. The mixed string-depth error guest reaches SP `$801A`, only
-  26 bytes above the existing system stack floor; 6502 C stack retains 130 bytes.
+- [x] Resolve the automated sustained-input finding on both CPUs. Original
+  cold/warm cases and continuous 3000-report streams at 80 Hz now pass with
+  exact totals and zero loss. Forced overflow reports loss and recovers. All
+  126 frozen guests pass; input batch sizes, banked retention and file cursors
+  remain within existing reservations. See INPUT_STACK_PERFORMANCE.md.
+- [x] Repeat the supplied format-14 input/performance hardware checks on both
+  boards. The user confirms all steps pass on 6502 and Z80 (2026-11-30).
+  Preserve the format-13 loss report as historical evidence; broader release
+  graphics/audio gates remain separate.
+- [ ] Continue reducing or substantiating Z80 stack use before growing deep
+  parser/string paths. The first C pass improves the mixed string-depth error
+  margin from 26 to 105 bytes; the function suite now limits observed margin
+  to 63 bytes. 6502 C stack retains 130 bytes in its deepest observed case.
   Keep the reservations and current language limits, inspect compiler-generated
   call/temporary costs and remeasure both CPUs after changes. These are observed
   samples with IRQ inputs disconnected, not a formal worst-case bound.
+  Hardware checks for this bounded pass are in INPUT_STACK_PERFORMANCE.md.
 
 - [ ] Investigate selective CPU-specific assembly behind existing C interfaces.
   The user reports the format-13 hardware smoke works on both systems, but Z80

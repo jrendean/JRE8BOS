@@ -8,6 +8,7 @@
 #include "platform.h"
 #include "sys_input.h"
 #include "sys_util.h"
+#include <string.h>
 
 unsigned char os_transient_return_code;
 
@@ -20,6 +21,10 @@ typedef struct {
     unsigned int offset;
     unsigned char valid;
 } os_file_handle_t;
+/* After open, reads need the entry's size/cluster/flags, never its filename.
+ * Reuse those private bytes for a cursor without growing resident BSS.
+ * memcpy avoids alignment and aliasing assumptions about the byte storage. */
+typedef char file_cursor_fits[(sizeof(fat_read_cursor_t)<=FAT_MAX_FILENAME)?1:-1];
 
 static os_file_handle_t os_file_handles[OS_MAX_FILE_HANDLES];
 static unsigned char os_dir_open_valid;
@@ -447,6 +452,7 @@ static fat_status_t os_file_open_read(const char* filename, unsigned char* handl
     }
 
     os_file_handles[i].offset = 0;
+    memset(os_file_handles[i].entry.filename,0,sizeof(fat_read_cursor_t));
     os_file_handles[i].valid = 1;
     *handle = i;
     return FAT_OK;
@@ -455,6 +461,7 @@ static fat_status_t os_file_open_read(const char* filename, unsigned char* handl
 static fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
     fat_status_t status;
     os_file_handle_t* file;
+    fat_read_cursor_t cursor;
     unsigned int max_read;
 
     if (bytes_read != 0) {
@@ -472,7 +479,9 @@ static fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, un
         max_bytes = max_read;
     }
 
-    status = fat_read_file_bytes(&file->entry, file->offset, buffer, max_bytes, bytes_read);
+    memcpy(&cursor,file->entry.filename,sizeof cursor);
+    status = fat_read_file_bytes_cursor(&file->entry,file->offset,buffer,max_bytes,bytes_read,&cursor);
+    memcpy(file->entry.filename,&cursor,sizeof cursor);
     if (status == FAT_OK) {
         file->offset += *bytes_read;
     }

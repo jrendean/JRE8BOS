@@ -1,7 +1,8 @@
-param([string]$Executable,[string]$BasicRoot,[Alias('Case')][string[]]$OnlyCase,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$StringsOnly,[switch]$FunctionsOnly,[switch]$ConversionsOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
+param([string]$Executable,[string]$BasicRoot,[string]$SystemRoot,[Alias('Case')][string[]]$OnlyCase,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$StringsOnly,[switch]$FunctionsOnly,[switch]$ConversionsOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if(!$BasicRoot) { $BasicRoot=Join-Path $repoRoot 'output' }
+if(!$SystemRoot) { $SystemRoot=Join-Path $repoRoot 'output' }
 if(!$Executable) { $Executable=Join-Path $repoRoot 'output/tests/basic/basic-guest.exe' }
 $runRoot=Join-Path $repoRoot ('output/tests/basic/smoke/'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
@@ -12,7 +13,7 @@ foreach($board in $Machine) {
     New-Item -ItemType Directory -Path $staged | Out-Null
     Copy-Item -Path (Join-Path $repoRoot "output/sd/$board/*") -Destination $staged -Recurse
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.COM") -Destination (Join-Path $staged 'OS/BASIC.COM')
-    Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/system.bin") -Destination (Join-Path $staged 'SYSTEM.BIN')
+    Copy-Item -LiteralPath (Join-Path $SystemRoot "$board/system.bin") -Destination (Join-Path $staged 'SYSTEM.BIN')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/tests/basic/$board-bank.COM") -Destination (Join-Path $staged 'OS/BNKTEST.COM')
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.OVL"),(Join-Path $BasicRoot "$board/BASICIO.OVL"),(Join-Path $BasicRoot "$board/BASICSTR.OVL"),(Join-Path $BasicRoot "$board/BASICMEM.OVL"),(Join-Path $BasicRoot "$board/BASICCTL.OVL"),(Join-Path $BasicRoot "$board/BASICDEV.OVL"),(Join-Path $BasicRoot "$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
@@ -27,7 +28,7 @@ foreach($board in $Machine) {
             elseif($case.EndsWith('-wrongcpu')) { $bytes[5]=if($board -eq '6502'){2}else{1} }
             elseif($case.EndsWith('-truncated')) { $bytes=[byte[]]$bytes[0..40] }
             elseif($case.EndsWith('-oldversion')) {
-                $bytes[4]=if($module -eq 'FWRITE.OVL'){11}else{12}
+                $bytes[4]=if($module -eq 'FWRITE.OVL'){11}else{13}
                 # Keep the CRC valid: this must fail the version gate alone.
                 $crc=0xFFFF
                 $table=@(0x0000,0x1021,0x2042,0x3063,0x4084,0x50A5,0x60C6,0x70E7,0x8108,0x9129,0xA14A,0xB16B,0xC18C,0xD1AD,0xE1CE,0xF1EF)

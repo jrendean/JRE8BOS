@@ -1,20 +1,71 @@
 #include "app_common.h"
 #include "app_overlay.h"
 #include "app_overlay_crc.h"
+#include "app_overlay_cache.h"
 #include <string.h>
-#if defined(_Z80) && !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
+#if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
 /* BASIC's fixed input code remains callable while this payload is replaced. */
 extern void basic_input_capture(void);
 #endif
 
+#ifdef BASIC_CACHE_INPUT
+/* Both current targets use native little-endian 16-bit words. Keep the raw
+ * bytes for CRC and compare; use the same header storage for decoded fields. */
+typedef union { unsigned char bytes[20]; unsigned int words[10]; } overlay_header;
+typedef char header_word_size[(sizeof(unsigned int)==2)?1:-1];
+#define header h.bytes
+#define size h.words[5]
+#define entry h.words[6]
+#define bss h.words[7]
+#define bss_size h.words[8]
+#else
 static unsigned int word(const unsigned char* p) { return (unsigned int)p[0]|((unsigned int)p[1]<<8); }
-void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size,const unsigned int* exact) {
-    unsigned char header[20],handle,extra; unsigned int got,size,entry,bss,bss_size,check=0xFFFFU,i;
+#endif
+#if defined(BASIC_CACHE_INPUT) && defined(_6502)
+typedef struct {
+    unsigned int got,check,i;
     fat_status_t status;
+    unsigned char handle,extra;
+} overlay_load_work;
+typedef char loader_scratch_fits[(sizeof(overlay_load_work)+sizeof(overlay_header)<=APP_OVERLAY_CACHE_SCRATCH_BYTES)?1:-1];
+#endif
+void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size,const unsigned int* exact) {
+#if defined(BASIC_CACHE_INPUT) && defined(_6502)
+    /* Loader and cache store run sequentially. Capture never calls either.
+     * Share their first 12 scratch bytes; keep the checked header above them. */
+#define h (*(overlay_header*)(APP_OVERLAY_SCRATCH+APP_OVERLAY_SCRATCH_BYTES-sizeof(overlay_header)))
+#define loader_work (*(overlay_load_work*)(APP_OVERLAY_SCRATCH+APP_OVERLAY_SCRATCH_BYTES-APP_OVERLAY_CACHE_SCRATCH_BYTES))
+#define handle loader_work.handle
+#define extra loader_work.extra
+#define got loader_work.got
+#define check loader_work.check
+#define i loader_work.i
+#define status loader_work.status
+    check=0xFFFFU;
+#else
+#ifdef BASIC_CACHE_INPUT
+    overlay_header h;
+    unsigned char handle,extra; unsigned int got,check=0xFFFFU,i;
+#else
+    unsigned char header[20],handle,extra; unsigned int got,size,entry,bss,bss_size,check=0xFFFFU,i;
+#endif
+    fat_status_t status;
+#endif
+#if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
+    basic_input_capture();
+#endif
     if(app_file_open_read(path,&handle)!=FAT_OK) return 0;
+#if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
+    basic_input_capture();
+#endif
     status=app_file_read(handle,header,sizeof header,&got);
+#if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
+    basic_input_capture();
+#endif
     if(status!=FAT_OK || got!=sizeof header) { app_file_close(handle); return 0; }
+#ifndef BASIC_CACHE_INPUT
     size=word(header+10); entry=word(header+12); bss=word(header+14); bss_size=word(header+16);
+#endif
     if(memcmp(header,"J8OV",4) ||
 #if APP_OVERLAY_VERSION == 12
        header[4]!=12 ||
@@ -28,19 +79,31 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
 #else
 #error Define an overlay board profile before building this frontend
 #endif
-       header[6]!=kind || header[7] || word(header+8)!=APP_OVERLAY_BASE || !size ||
+       header[6]!=kind || header[7] ||
+#ifdef BASIC_CACHE_INPUT
+       h.words[4]!=APP_OVERLAY_BASE || !size ||
+#else
+       word(header+8)!=APP_OVERLAY_BASE || !size ||
+#endif
        size>APP_OVERLAY_LIMIT-APP_OVERLAY_BASE || entry<APP_OVERLAY_BASE ||
        api_size>size || entry-APP_OVERLAY_BASE>size-api_size ||
        bss<APP_OVERLAY_BASE+size || bss>APP_OVERLAY_LIMIT || bss_size>APP_OVERLAY_LIMIT-bss) {
         app_file_close(handle); return 0;
     }
+    /* These two CPUs store the four native 16-bit metadata words in the same
+     * little-endian order as the checked header. Keep the byte-decoding path
+     * for future targets. */
+#ifdef BASIC_CACHE_INPUT
+    if(exact && memcmp(header+10,exact,8)) { app_file_close(handle); return 0; }
+#else
     if(exact) for(i=0;i<4;++i) if(word(header+10+i*2)!=exact[i]) {
         app_file_close(handle); return 0;
     }
+#endif
     for(i=0;i<18;++i) check=app_overlay_crc16(check,header[i]);
     /* The public reader already streams sectors. One bounded request avoids
      * restarting its FAT-chain traversal for every caller-sized chunk. */
-#if defined(_Z80) && !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
+#if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
     for(i=0;i<size;) {
         unsigned int count=size-i; if(count>512) count=512;
         status=app_file_read(handle,(unsigned char*)APP_OVERLAY_BASE+i,count,&got);
@@ -53,12 +116,18 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
 #endif
     for(i=0;i<size;++i) {
         check=app_overlay_crc16(check,((unsigned char*)APP_OVERLAY_BASE)[i]);
-#if defined(_Z80) && !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
+#if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
         if(!(i&255)) basic_input_capture();
 #endif
     }
     status=app_file_read(handle,&extra,1,&got); app_file_close(handle);
-    if(status!=FAT_OK || got || check!=word(header+18)) return 0;
+    if(status!=FAT_OK || got || check!=
+#ifdef BASIC_CACHE_INPUT
+       h.words[9]
+#else
+       word(header+18)
+#endif
+       ) return 0;
     memset((void*)bss,0,bss_size);
     return (void*)entry;
 }

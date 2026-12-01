@@ -11,6 +11,8 @@
 
 ## Performance and acceptance reports
 
+- [6502 resident bank-copy loop](BANK_COPY_6502.md): C optimization, measurements
+  and hardware checks; accepted on 6502 hardware.
 - [Z80 restore buffer](BASIC_RESTORE_BUFFER.md): hardware-accepted optimization,
   measurements, manifest and per-case results.
 - [Warm bank-copy/interpreter profile](BASIC_WARM_PROFILE.md): baseline counters

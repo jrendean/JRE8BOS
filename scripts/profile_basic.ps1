@@ -18,7 +18,7 @@ try {
         $cases=@($(if($Warm){'performance-warm'}else{'performance'})); if($IncludeDevice){$cases+='performance-device'}
         $append=$false
         foreach($case in $cases) {
-            & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -Executable $Executable -BasicRoot $BasicRoot -Case $case -Machine $board | Tee-Object -FilePath $log -Append:$append
+            & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -Executable $Executable -BasicRoot $BasicRoot -SystemRoot $BasicRoot -Case $case -Machine $board | Tee-Object -FilePath $log -Append:$append
             $append=$true
         }
         $workload=''; $step=$null

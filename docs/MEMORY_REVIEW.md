@@ -1,6 +1,14 @@
 # Memory Review After Ctrl-C
 
-Current follow-up, 2026-11-30: [INPUT_STACK_PERFORMANCE.md](basic/INPUT_STACK_PERFORMANCE.md)
+Accepted follow-up, 2026-12-01: [6502 resident bank-copy measurements](basic/BANK_COPY_6502.md)
+record a C-only loop optimization: 10–13% fewer warm BASIC language cycles and
+42 fewer resident code bytes. SYSTEM.BIN is 31,832 bytes, leaving 168 code
+bytes free; low/HIGHBSS, the 16-byte buffer and all reservations are unchanged.
+All 63 frozen 6502 guests and both CPU bank probes pass; sampled C-stack margin
+remains 145 bytes. The user reports all supplied 6502 hardware checks pass
+(2026-12-01). The Z80 kernel is unchanged.
+
+Earlier follow-up, 2026-11-30: [INPUT_STACK_PERFORMANCE.md](basic/INPUT_STACK_PERFORMANCE.md)
 records C-only input/bank-loop and BASIC stack improvements. The focused Z80
 minimum margin is now 63 bytes; the earlier measurements below remain baseline
 evidence. Bank, fixed-workspace and stack reservations are unchanged. A larger

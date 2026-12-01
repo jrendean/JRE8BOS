@@ -284,6 +284,8 @@ both CPUs' BASIC files, basic-build/*.map files and resident maps
 of the four language programs and asserts zero SD reads; `-IncludeDevice`
 adds cold and warm graphics runs. Profiles use those same
 binaries/maps, isolated SD images, unthrottled simulation at 10 MHz and no IRQ.
+BasicRoot selects SYSTEM.BIN as well as BASIC, so saved-package comparisons
+also exercise the intended resident bank service.
 Save a baseline package before rebuilding; do not overwrite it with new outputs.
 
 The host trace hook counts cycles in checked SD overlay loading, bank adapters,

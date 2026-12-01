@@ -30,10 +30,18 @@ byte-identical. Only Z80 BASIC.COM changes; its SD package/image are updated.
 [Short Z80 hardware checks](basic/BASIC_RESTORE_BUFFER.md#hardware-checks) pass by
 user report (2026-12-01). This bounded optimization is complete.
 
-Next, examine the 6502 resident copy C loop and shared module-transition
-reductions. Preserve input retention, the writer's 64-byte minimum workspace
-and all source/string/bank/stack limits. Performance, code-size recovery and
-selective CPU-specific work remain ongoing.
+The 6502 resident copy C loop is now optimized: warm language cycles fall
+10–13%, warm graphics 6%, and SYSTEM.BIN shrinks 42 bytes. All 63 frozen 6502
+release cases pass, with unchanged stack margins and input transport timing.
+Both CPU bank probes and memory gates pass; the Z80 kernel rebuild is
+byte-identical. Only 6502 SYSTEM.BIN changes, and its SD package/image are
+updated. The user reports all supplied
+[6502 hardware checks](basic/BANK_COPY_6502.md#hardware-checks) pass (2026-12-01).
+This bounded optimization is complete.
+
+Next, profile shared module-transition reductions. Preserve input retention,
+the writer's 64-byte minimum workspace and all source/string/bank/stack limits.
+Performance, code-size recovery and selective CPU-specific work remain ongoing.
 
 ## Delivered baseline
 

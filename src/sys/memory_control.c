@@ -33,6 +33,7 @@ static memory_bank_object_info_t memory_bank_objects[MEMORY_BANK_OBJECT_MAX];
 #if defined(_6502)
 /* Kept small because the resident 6502 workspace below $2C00 is limited. */
 unsigned char memory_bank_6502_buffer[16];
+typedef char memory_bank_6502_chunk_fits[(sizeof(memory_bank_6502_buffer)<256)?1:-1];
 unsigned int memory_bank_6502_address;
 unsigned char memory_bank_6502_control;
 unsigned char memory_bank_6502_count;
@@ -302,20 +303,20 @@ static unsigned char memory_bank_read_raw(unsigned char bank,
     }
 
 #if defined(_6502)
-    /* Control is constant for this bank. Advance the saved address between
-     * chunks instead of recomputing both values for every 16-byte transfer. */
+    /* Control is constant for this bank. Advance pointers and the remaining
+     * length; a chunk is at most 16 bytes, so its local needs only one byte. */
     memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset);
     memory_bank_6502_control = memory_bank_control_value(bank);
-    while (count < length) {
-        unsigned int chunk = (unsigned int)(length - count);
+    count = length;
+    while (length) {
+        unsigned char chunk = sizeof(memory_bank_6502_buffer);
 
-        if (chunk > sizeof(memory_bank_6502_buffer)) {
-            chunk = sizeof(memory_bank_6502_buffer);
-        }
+        if (length < sizeof(memory_bank_6502_buffer)) chunk = (unsigned char)length;
         memory_bank_6502_count = (unsigned char)chunk;
         memory_bank_6502_read_asm();
-        memcpy(buffer+count,memory_bank_6502_buffer,chunk);
-        count = (unsigned int)(count + chunk);
+        memcpy(buffer,memory_bank_6502_buffer,chunk);
+        buffer += chunk;
+        length = (unsigned int)(length - chunk);
         memory_bank_6502_address = (unsigned int)(memory_bank_6502_address + chunk);
     }
 #else
@@ -338,7 +339,6 @@ unsigned char memory_bank_write_raw(unsigned char bank,
                                     const unsigned char* buffer,
                                     unsigned int length) {
 #if defined(_6502) && MEMORY_BANK_HAS_BACKEND
-    unsigned int count = 0;
     unsigned char status;
 
     if (buffer == 0 || offset >= MEMORY_BANK_WINDOW_SIZE ||
@@ -351,16 +351,15 @@ unsigned char memory_bank_write_raw(unsigned char bank,
     }
     memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset);
     memory_bank_6502_control = memory_bank_control_value(bank);
-    while (count < length) {
-        unsigned int chunk = (unsigned int)(length - count);
+    while (length) {
+        unsigned char chunk = sizeof(memory_bank_6502_buffer);
 
-        if (chunk > sizeof(memory_bank_6502_buffer)) {
-            chunk = sizeof(memory_bank_6502_buffer);
-        }
-        memcpy(memory_bank_6502_buffer,buffer+count,chunk);
+        if (length < sizeof(memory_bank_6502_buffer)) chunk = (unsigned char)length;
+        memcpy(memory_bank_6502_buffer,buffer,chunk);
         memory_bank_6502_count = (unsigned char)chunk;
         memory_bank_6502_write_asm();
-        count = (unsigned int)(count + chunk);
+        buffer += chunk;
+        length = (unsigned int)(length - chunk);
         memory_bank_6502_address = (unsigned int)(memory_bank_6502_address + chunk);
     }
     return MEMORY_BANK_OK;

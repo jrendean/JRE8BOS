@@ -1,5 +1,17 @@
 # Work status and completion boundaries
 
+6502 resident bank-copy C optimization complete, hardware-accepted by user
+report (2026-12-01): advancing flat pointers/remaining length and narrowing the
+16-byte chunk local reduces warm BASIC language cycles by 10–13% and graphics
+by 6%. SYSTEM.BIN shrinks 42 bytes to 31,832, leaving 168 code bytes free;
+resident BSS and all reservation/capacity/ABI limits are unchanged. All 63 frozen
+6502 guests pass, including sustained input and 35 module-failure cases.
+Sampled C-stack margin remains 145 bytes; minimum adapter phase remains 1,343
+cycles. Expanded bank probes pass both CPUs, both memory gates pass, and the
+Z80 kernel rebuild is byte-identical. Only 6502 SYSTEM.BIN changes; its SD tree
+and managed image are refreshed. See [measurements and hardware steps](basic/BANK_COPY_6502.md).
+Reboot after copying the new kernel. Audio remains on hold.
+
 Z80 BASIC restore-buffer optimization complete, hardware-accepted by user
 report (2026-12-01): a dedicated 256-byte fixed buffer reduces warm language
 cycles by 33–43% and warm graphics by 15%. All 63 frozen Z80 guests pass,

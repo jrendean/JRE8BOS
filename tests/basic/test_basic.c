@@ -2,6 +2,7 @@
 #include "basic_io.h"
 #if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS) && !defined(BASIC_IF_TESTS)
 #include "app_overlay_crc.h"
+#define BASIC_CORE_TESTS
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,7 +19,13 @@ static char output[512];
 static char output[1024];
 #endif
 static char disk[BASIC_PROGRAM_BYTES+80],stores[3][BASIC_PROGRAM_BYTES];
+#ifdef BASIC_CORE_TESTS
+/* This fixture never allocates strings. Keep the monolithic simulator's
+ * unused backing store out of its 64 KiB; allocation is asserted below. */
+static char string_memory[1];
+#else
 static char string_memory[BASIC_STRING_BYTES];
+#endif
 static unsigned char allocated[4],fail_read,fail_write,fail_create;
 static unsigned int used,steps,led_index,led_on,cancel_limit=1000;
 static void put(char c) { CHECK(used+1<sizeof output); output[used++]=c; output[used]=0; }
@@ -26,7 +33,12 @@ static unsigned char cancel(void) { return (unsigned char)(++steps>cancel_limit)
 static unsigned char create(const char* name,unsigned int capacity,unsigned char* id) {
     unsigned char i; CHECK(capacity==BASIC_PROGRAM_BYTES || capacity==BASIC_STRING_BYTES);
     if(fail_create && --fail_create==0) { *id=0; return 0; }
-    if(!strcmp(name,"BASIC-ST")) { CHECK(!allocated[3]); allocated[3]=1; *id=3; return 1; }
+    if(!strcmp(name,"BASIC-ST")) {
+#ifdef BASIC_CORE_TESTS
+        CHECK(0); /* No string allocation is part of the core fixture. */
+#endif
+        CHECK(!allocated[3]); allocated[3]=1; *id=3; return 1;
+    }
     for(i=0;i<3;++i) if(!allocated[i]) { allocated[i]=1; *id=i; return 1; }
     *id=0; return 0;
 }
@@ -158,7 +170,7 @@ static void string_tests(void) {
     submit("A$=\"bad",BASIC_SYNTAX); submit("A$=(\"x\"",BASIC_SYNTAX);
     submit("A$=\"x\" trailing",BASIC_SYNTAX); submit("A$=((((\"x\"))))",BASIC_RANGE);
     submit("A$(0)=\"x\"",BASIC_ARRAY);
-    submit("READ A$",BASIC_TYPE);
+    submit("READ A$",BASIC_OUT_DATA);
     submit("PRINT A$",0); CHECK(!strcmp(output,"HelloHello\n"));
     submit("C$=\"abcdefghijklmnop\"",0);
     for(i=0;i<3;++i) submit("C$=C$+C$",0);
@@ -242,6 +254,46 @@ static void flow_tests(void) {
 }
 #else
 static void io_tests(void) {
+#ifdef BASIC_DATA_TESTS
+    unsigned char fault;
+    flow_program("10 READ A$,B,C$:PRINT A$;B;C$:RESTORE:READ D$:PRINT D$:END\n20 DATA \"Hi\",-2,\"!\"\n",0,"Hi-2!\nHi\n");
+    flow_program("10 READ A$,B$,C$:PRINT LEN(A$);B$;C$:END\n20 DATA \"\",\" x,y:THEN ELSE \",\"42\"\n",0,"0 x,y:THEN ELSE 42\n");
+    flow_program("10 DIM B$(0),C(1):I=0:READ I,B$(I),C(I)\n20 PRINT I;B$(0);C(0);C(1):END\n30 DATA 1,\"array\",7\n",0,"1array70\n");
+    flow_program("10 DIM B$(0):READ B$(LEN(\"x\")-1):PRINT B$(0):END\n20 DATA \"index\"\n",0,"index\n");
+    flow_program("10 IF 0 THEN DATA \"THEN:ELSE\" ELSE DATA \"second\"\n20 READ A$,B$:PRINT A$;B$:END\n",0,"THEN:ELSEsecond\n");
+    flow_program("10 READ A$,A$:PRINT A$:RESTORE 30:READ B$:PRINT B$:END\n20 DATA \"first\",\"last\"\n30 REM skipped\n40 DATA \"restored\"\n",0,"last\nrestored\n");
+    flow_program("10 A$=\"old\":READ A$\n20 DATA 12\n",BASIC_TYPE,"");
+    submit("PRINT A$",0); CHECK(!strcmp(output,"old\n"));
+    submit("READ A",0); CHECK(b.variables[0]==12);
+    flow_program("10 READ A$,B\n20 DATA \"kept\",\"next\"\n",BASIC_TYPE,"");
+    submit("PRINT A$",0); CHECK(!strcmp(output,"kept\n"));
+    submit("READ B$:PRINT B$",0); CHECK(!strcmp(output,"next\n"));
+    flow_program("10 READ A$,B$(0)\n20 DATA \"untouched\"\n",BASIC_ARRAY,"");
+    submit("READ A$:PRINT A$",0); CHECK(!strcmp(output,"untouched\n"));
+    flow_program("10 DIM A$(0):READ B$,A$(1)\n20 DATA \"untouched\"\n",BASIC_SUBSCRIPT,"");
+    submit("READ B$:PRINT B$",0); CHECK(!strcmp(output,"untouched\n"));
+    flow_program("10 READ A$,BB$\n20 DATA \"untouched\"\n",BASIC_SYNTAX,"");
+    submit("READ A$:PRINT A$",0); CHECK(!strcmp(output,"untouched\n"));
+    flow_program("10 READ A$\n20 DATA \"unterminated\n",BASIC_BAD_DATA,"");
+    flow_program("10 READ A$\n20 DATA \"x\"+\"y\"\n",BASIC_BAD_DATA,"");
+    flow_program("10 READ A$,B$\n20 DATA \"x\",\n",BASIC_BAD_DATA,"");
+    submit("PRINT A$",0); CHECK(!strcmp(output,"x\n"));
+    flow_program("10 READ A$,B$\n20 DATA \"x\"\n",BASIC_OUT_DATA,"");
+    submit("PRINT A$",0); CHECK(!strcmp(output,"x\n"));
+    for(fault=1;fault<=3;++fault) {
+        flow_program("10 END\n20 DATA \"replacement\",7\n",0,"");
+        submit("A$=\"old\"",0); fail_write=fault; submit("READ A$",BASIC_IO);
+        submit("PRINT A$",0); CHECK(!strcmp(output,"old\n"));
+        submit("READ B",0); CHECK(b.variables[1]==7);
+    }
+    flow_program("10 END\n20 DATA \"new\",8\n",0,"");
+    fail_create=1; submit("READ A$",BASIC_MEMORY); CHECK(b.string_store==BASIC_NO_STORE);
+    submit("READ B",0); CHECK(b.variables[1]==8);
+    submit("RESTORE",0); fail_read=1; submit("READ A$",BASIC_IO);
+    submit("READ A$:PRINT A$",0); CHECK(!strcmp(output,"new\n"));
+    submit("RESTORE",0); cancel_limit=0; submit("READ A$",BASIC_BREAK); cancel_limit=1000;
+    submit("READ A$:PRINT A$",0); CHECK(!strcmp(output,"new\n"));
+#else
     char long_input[90]; unsigned int i;
     keys="42\r"; submit("INPUT A",0); CHECK(b.variables[0]==42 && !strcmp(output,"? 42\n"));
     keys="bad\r32768\r-32768\r"; submit("INPUT \"AGE\";A",0);
@@ -268,7 +320,8 @@ static void io_tests(void) {
     flow_program("10 READ A,B\n20 DATA 5\n",BASIC_OUT_DATA,""); CHECK(b.variables[0]==5);
     flow_program("10 READ A\n20 DATA 32768\n",BASIC_BAD_DATA,"");
     flow_program("10 READ A\n20 DATA 1+2\n",BASIC_BAD_DATA,"");
-    flow_program("10 READ A\n20 DATA \"TEXT\"\n",BASIC_BAD_DATA,"");
+    flow_program("10 READ A\n20 DATA \"TEXT\"\n",BASIC_TYPE,"");
+    submit("READ A$:PRINT A$",0); CHECK(!strcmp(output,"TEXT\n"));
     flow_program("10 READ A\n20 DATA\n",BASIC_BAD_DATA,"");
     flow_program("10 READ A,B\n20 DATA 1,\n",BASIC_BAD_DATA,""); CHECK(b.variables[0]==1);
     flow_program("10 READ A\n",BASIC_OUT_DATA,"");
@@ -280,6 +333,7 @@ static void io_tests(void) {
     submit("30 REM EDIT",0); submit("READ B",0); CHECK(b.variables[1]==9);
     submit("LOAD \"TEST.BAS\"",0); submit("READ B",0); CHECK(b.variables[1]==9);
     submit("NEW",0); submit("READ B",BASIC_OUT_DATA); submit("RESTORE",0);
+#endif
 }
 #endif
 int main(void) {
@@ -291,7 +345,12 @@ int main(void) {
 #endif
     basic_destroy(&b);
     CHECK(!allocated[0] && !allocated[1] && !allocated[2] && !allocated[3]);
-    puts("PASS: BASIC control flow, numeric INPUT and DATA/READ/RESTORE"); return 0;
+#ifdef BASIC_DATA_TESTS
+    puts("PASS: BASIC mixed string/numeric DATA, arrays, RESTORE and failures");
+#else
+    puts("PASS: BASIC control flow, numeric INPUT and DATA/READ/RESTORE");
+#endif
+    return 0;
 }
 #endif
 #ifdef BASIC_INPUT_TESTS

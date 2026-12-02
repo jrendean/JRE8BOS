@@ -645,6 +645,38 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"-3276832767") && !strstr(serial+offset,"? "));
         goto finished;
     }
+    if(!strcmp(test,"data-performance")) {
+        uint64_t started,reads;
+        command("10 FOR I=1 TO 20:RESTORE 100:READ A,B,C,D:NEXT I\r","Ready");
+        command("20 PRINT A+B+C+D:END\r","Ready"); command("100 DATA 1,2,3,4\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"10\r\n"));
+        started=runner.cycles; reads=machine->vera.card.reads;
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"10\r\n"));
+        CHECK(machine->vera.card.reads==reads);
+        printf("DATA warm cycles=%llu sd_reads=0\n",(unsigned long long)(runner.cycles-started));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"string-data")) {
+        command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\STRDATA.BAS\r","A:\\>");
+        CHECK(strstr(serial+offset,"PASS: MIXED SCALARS AND ARRAYS"));
+        CHECK(strstr(serial+offset,"PASS: RESTORE"));
+        CHECK(strstr(serial+offset,"PASS: CAPTURED ARRAY INDEX"));
+        CHECK(strstr(serial+offset,"PASS: EXPRESSION INDEX"));
+        CHECK(strstr(serial+offset,"STRING DATA CHECK COMPLETE"));
+        CHECK(!strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
+        offset=command("BASIC STRBANK.BAS\r","A:\\>");
+        CHECK(strstr(serial+offset,"PASS: BANKED STRING DATA") && !strstr(serial+offset,"? "));
+        command("BASIC\r","Ready");
+        command("10 DATA \"kept\",\"next\",7\r","Ready");
+        offset=command("READ A$,B\r","Ready"); CHECK(strstr(serial+offset,"Type mismatch"));
+        offset=command("PRINT A$:READ B$:PRINT B$:READ C:PRINT C\r","Ready");
+        CHECK(strstr(serial+offset,"kept\r\nnext\r\n7\r\n") && !strstr(serial+offset,"? "));
+        command("RESTORE\r","Ready");
+        offset=command("READ A$,Z$(0)\r","Ready"); CHECK(strstr(serial+offset,"Array not dimensioned"));
+        offset=command("READ A$:PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"kept\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strncmp(test,"mem-",4)) {
         command("10 DIM A$(0)\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error in 10"));

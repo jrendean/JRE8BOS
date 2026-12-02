@@ -17,7 +17,7 @@ Its hardware check replaces any request to repeat the accepted batch.
 |---|---|---|
 | 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; define scrolling and richer formatting/layout as later slices |
 | 2 | More sprite/asset bindings | Four logical instances of one image are implemented in the current batch; multiple image resources, sizes, formats and VRAM/palette allocation remain later shared-C extensions |
-| 3 | String DATA/READ and array extensions | Add string DATA/READ first; define multidimensional arrays, OPTION BASE and explicit bounds/capacity/error semantics as separate bounded slices |
+| 3 | Array extensions | [String DATA/READ](completed/STRING_DATA.md) is implemented and accepted on both systems (2026-12-02); one-dimensional numeric/string arrays already exist. Define multidimensional arrays, OPTION BASE and explicit bounds/capacity/error semantics as separate bounded slices |
 | 4 | File/directory APIs | Define FILES and sequential read/write channels, EOF, errors, handle lifetime, cancellation and failed-write behavior; build on shared FAT/file services; random records are later |
 | 5 | Numeric/math feasibility | Measure a shared software real-number backend on both compilers before integration; define precision, integer/real conversion, division, overflow, formatting and useful math functions, MOD/integer division and explicit type/suffix rules; then build the trajectory example |
 | 6 | Structured execution/source | Separately specify multiline IF, CONT and edit invalidation, structured loops/error handling, longer variable names/types, unnumbered source and procedures; preserve current numbered-source compatibility |

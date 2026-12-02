@@ -3,6 +3,7 @@
 void basic_string_apply(basic* b) {
     unsigned int at,n,count,i; unsigned char size;
     basic_string_mail* m=&basic_string_message;
+    if(m->mid==BASIC_STRING_READ) m->mid=0;
     if(!m->mid) {
         memcpy(basic_string_buffer,m->value,m->length);
         basic_string_commit(b,&m->target,m->length); return;

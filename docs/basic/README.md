@@ -18,6 +18,9 @@
 
 ## Recent accepted work
 
+- [String DATA/READ](completed/STRING_DATA.md): mixed typed data and existing scalar/array
+  destinations; STRDATA.BAS passed on both systems (2026-12-02).
+
 - [Current batch and six hardware scenarios](completed/BASIC_VALIDATION_BATCH.md): string
   performance, graphical PRINT/LOCATE, four sprite instances, native reuse and
   compiler artifact containment. This is the accepted historical batch guide.

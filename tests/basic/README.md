@@ -1,5 +1,11 @@
 # BASIC prototype checks
 
+Accepted on both systems (2026-12-02): [string DATA/READ](../../docs/basic/completed/STRING_DATA.md).
+On each CPU run `BASIC BASIC/STRDATA.BAS`; no input is needed. Expect four PASS
+lines and `STRING DATA CHECK COMPLETE`. This is the only hardware scenario for
+this change, already passed on both systems. The procedures below are
+feature-specific references, not recurring hardware requests.
+
 `scripts/test_overlay_read.ps1` checks the real loader with both production
 compilers: aligned/exact payload requests around 492/512-byte boundaries,
 payload/BSS guards, fault rejection, close-on-error and capture checkpoints.
@@ -96,8 +102,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Gues
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/basic/smoke.ps1 -Case devices
 ```
 
-The default check compiles shared modules once with cc65, then runs thirteen sim65
-fixtures: general language/storage/CRC, inline/nested IF, separate flow and numeric I/O, string INPUT and
+The default check compiles shared modules once with cc65, then runs fourteen sim65
+fixtures: general language/storage/CRC, inline/nested IF, separate flow, numeric I/O
+and mixed string DATA, string INPUT and
 all string functions, conversions and shared input/device capabilities. Keeping the fixture
 drivers separate fits each in the 64 KiB test machine without shrinking the
 production language limits. Native MSVC runs all drivers with full-size source.
@@ -107,7 +114,7 @@ production stack gate stays 512 bytes.
 guest acceptance runner against the existing Release CMake emulator library
 `output/emulator/msvc/jre8emu_core.lib` (build with `make emulator`), and boots both 10 MHz boards
 with their existing ROM/OS. It requires Visual Studio C++/SDK and previously
-built SYSTEM.BIN ABI `0x002E` and matching the complete eight-file format-13 BASIC package.
+built SYSTEM.BIN ABI `0x002E` and matching the complete eight-file format-14 BASIC package.
 See the emulator README for its existing CMake build;
 this test does not change emulator device implementations or enable interrupts.
 
@@ -146,6 +153,11 @@ Core fixtures also check backspace/Ctrl-U, overlong/empty input, CRLF, DATA
 literal bounds, partial READ, DATA reset/preservation and continuation through
 loops/subroutines. I/O uses a separate portable C module; the native test driver
 drains requests and resumes the engine exactly as the guest frontend does.
+`-Case string-data` also runs STRDATA.BAS, scans string DATA beyond 16 KiB and
+checks direct-mode type-error recovery and destination prevalidation. The data
+fixture injects string create/read/write failures and cancellation. The core
+fixture omits its unused string backing store and asserts that it never allocates
+strings; string fixtures retain their existing capacity and failure checks.
 Hardware and full dialect conformance,
 stack high-water and broader execution-speed measurements remain outstanding.
 
@@ -254,7 +266,7 @@ This does not model ATtiny ISR timing or replace physical acceptance. See
 For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
 `scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
 It snapshots eight BASIC files, the kernel, GAME and TEXTDEMO; records revision and SHA-256
-manifest, and runs 35 functional cases plus all five header/load faults for
+manifest, and runs 36 functional cases plus all five header/load faults for
 each of seven modules on both CPUs. Read-only stack tracing is enabled throughout.
 Per-case logs/results and stack observations go under `output/tests/basic/release`;
 the candidate hashes must remain unchanged. `-ResumeRoot <evidence-directory>`
@@ -402,8 +414,8 @@ The current `graphics-print` and `multi-sprites` cases check real VERA pixels,
 formatted values, cursor resets/wrapping/clipping, slot ranges, reserved cursor
 ownership and normal/Ctrl-C cleanup. Fresh-label markers ensure a rerun waits
 for new rendering. `c-game` and `c-text` exercise direct native consumers; their
-binaries are frozen with the release package. The full matrix has 70 cases per
-CPU (35 functional and 35 module faults). The [batch guide](../../docs/basic/completed/BASIC_VALIDATION_BATCH.md)
+binaries are frozen with the release package. The full matrix has 71 cases per
+CPU (36 functional and 35 module faults). The [batch guide](../../docs/basic/completed/BASIC_VALIDATION_BATCH.md)
 contains the six manual scenarios and final package/measurement evidence.
 
 Prefer self-checking .BAS programs with clear PASS/FAIL messages for hardware

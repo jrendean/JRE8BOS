@@ -22,10 +22,12 @@ void app_vera_write_vram(const unsigned char* data, unsigned int length) {
     }
 }
 
+#ifndef APP_VERA_TRANSFER_ONLY
 unsigned char app_vera_read_vram_byte(unsigned long address) {
     /* Z80 hardware can read the addressed byte correctly while DATA0 reads
      * leave the counter unchanged. Do not rely on read auto-increment. */
     app_vera_set_vram_addr(address, 0);
     return app_platform_vera_read_reg(VERA_DATA0);
 }
+#endif
 

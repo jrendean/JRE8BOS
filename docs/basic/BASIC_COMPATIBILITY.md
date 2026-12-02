@@ -37,7 +37,7 @@ small existing C engine before committing to the long-term implementation.
 | Loops | `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
 | Subroutines | `GOSUB line`, `RETURN`; same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
 | Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal integer or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |
-| Program data | Integer `DATA` lists, `READ A[,B(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
+| Program data | Mixed integer/quoted-string `DATA` lists, `READ A[,B$(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
 | SAVE | Guest ASCII create/replace, including empty programs, using a shared app-local FAT writer overlay; program/variables retained |
 | Devices | `LED index,state`: indices 1..2, state 0/1; existing shared LED driver preserves UART MCR bits |
@@ -103,7 +103,7 @@ All eight named scalar string functions are implemented. VAL reads a signed
 integer prefix (zero without digits, range error on overflow); STR$ adds no
 leading blank. CHR$ covers bytes 0..255, ASC rejects empty strings, and LEN
 counts embedded NUL. This remains an integer profile, not floating-point VAL.
-String comparisons, one-dimensional string arrays and MID$ assignment are implemented. Larger values, multidimensional arrays and string READ/DATA remain outside this slice. See BASIC_REFERENCE.md for exact syntax, depth, lifecycle and examples.
+String comparisons, one-dimensional string arrays and MID$ assignment are implemented. String DATA/READ is implemented for mixed scalar/array targets, with strict types and shared RESTORE state. Larger values and multidimensional arrays remain outside this slice. See BASIC_REFERENCE.md for exact syntax, depth, lifecycle and examples.
 
 Version 10 reduces code-loading overhead through direct DIM/array routing,
 no-op preparation avoidance and command-local engine snapshots in inactive

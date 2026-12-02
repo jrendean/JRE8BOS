@@ -48,6 +48,7 @@ unsigned char basic_needs_prepare(basic* b) {
 }
 #endif
 #ifndef BASIC_ENGINE
+/* Target mode: 0=ordinary expression, 1=DIM bounds, 2=READ list. */
 static unsigned char next_value(const char** scan,unsigned char dimension) {
     const char *p=*scan,*start,*q; unsigned char kind;
     while(*p && *p!=':') {
@@ -62,6 +63,7 @@ static unsigned char next_value(const char** scan,unsigned char dimension) {
             if(p[-1]=='$') {
                 q=start; while(q>*scan && (q[-1]==' ' || q[-1]=='\t')) --q;
                 if(dimension && q>*scan && q[-1]==',') continue;
+                if(dimension==2 && q==*scan) continue;
                 *scan=start; return 4;
             }
             q=start; kind=basic_numeric_function(&q);
@@ -92,10 +94,11 @@ void basic_prepare(basic* b) {
         if(*b->cursor=='$') ++b->cursor;
         basic_spaces(b); if(*b->cursor!='(') goto done;
         p=b->cursor;
-    } else if(basic_word(b,"DIM")) { dimension=1; p=b->cursor; }
+    } else if(basic_word(b,"READ")) { dimension=2; p=b->cursor; }
+    else if(basic_word(b,"DIM")) { dimension=1; p=b->cursor; }
     else p=start;
     for(;;) {
-        if(dimension) {
+        if(dimension==1) {
             while(*p && *p!='(' && *p!=':') ++p;
             if(*p!='(') break; ++p;
         }
@@ -115,13 +118,13 @@ void basic_prepare(basic* b) {
             while(target<end) *target++=' ';
             p=end;
             /* A following DIM declaration is outside the completed bound. */
-            if(dimension) {
+            if(dimension==1) {
                 const char* q=p;
                 while(*q==' ' || *q=='\t' || *q==')') ++q;
                 if(*q==',') { p=q+1; break; }
             }
         }
-        if(!dimension || !kind) break;
+        if(dimension!=1 || !kind) break;
     }
 done:
     b->cursor=start;

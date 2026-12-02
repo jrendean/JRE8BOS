@@ -1,7 +1,7 @@
 <!-- Current implementation/acceptance: BASIC_VALIDATION_BATCH.md; future work: BASIC_NEXT_WORK.md. -->
 # Portable General-Purpose BASIC Plan
 
-The current format-13 performance candidate, stack samples and compression
+The current format-14 performance candidate, stack samples and compression
 experiment are measured in [MEMORY_REVIEW.md](../MEMORY_REVIEW.md). The user accepts the hardware smoke on both systems (2026-11-29); physical timing comparisons remain open, and older results below are historical.
 
 The finite initial integer release scope and acceptance gates are defined in
@@ -317,8 +317,8 @@ fixed space for the transfer buffer. Full matched packages must be deployed.
 - [x] Unsigned byte comparisons in numeric expression contexts.
 - [x] One-dimensional string arrays with checked indexes and INPUT targets.
 - [x] Atomic, overlapping-safe MID$ assignment for scalars and elements.
-- [x] BASICMEM overlay and shared scratch handoff; initially format 9, now deploy the matching format-13 package.
-- [ ] The first execution-speed pass above is complete. Remaining speed work and the real arithmetic required by the trajectory example continue. Inline/nested IF is implemented; Multidimensional arrays and string READ/DATA are separate future work.
+- [x] BASICMEM overlay and shared scratch handoff; initially format 9, now deploy the matching format-14 package.
+- [ ] The first execution-speed pass above is complete. Remaining speed work and the real arithmetic required by the trajectory example continue. Inline/nested IF is implemented; String DATA/READ is implemented and hardware-accepted on both systems (2026-12-02); multidimensional arrays remain separate future work.
 
 The STREXT.BAS guest run measured approximately 994 million 6502 cycles and
 1,080 million Z80 cycles, with 3,628 / 3,236 SD sector reads respectively

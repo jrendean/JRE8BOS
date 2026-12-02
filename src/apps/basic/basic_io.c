@@ -1,6 +1,7 @@
 #include "basic_io.h"
 #include "basic_value.h"
 #include "basic_string.h"
+#include "basic_read.h"
 #include <string.h>
 #ifdef JRE8BOS_APP
 #include "basic_runtime.h"
@@ -28,16 +29,14 @@ static void sprite_load(basic* b) {
 }
 #endif
 
-/* Lexical source and READ destinations coexist in the existing flat value
- * scratch. Neither remains live across an overlay switch or string evaluation. */
+/* Source scans use the mailbox value; resolved READ targets survive string
+ * commits in separate, bounded flat scratch. No evaluator stack survives. */
 #ifdef JRE8BOS_APP
 #define line basic_string_buffer
-#define targets ((basic_target*)(basic_string_buffer+BASIC_LINE_BYTES))
-typedef char io_workspace_fits[(BASIC_LINE_BYTES+sizeof(basic_target)*(BASIC_LINE_BYTES/2)<=256)?1:-1];
 #else
 /* Native fixtures may have wider integers/padding; retain the same counts. */
 static char line[BASIC_LINE_BYTES];
-static basic_target targets[BASIC_LINE_BYTES/2];
+basic_read_state basic_read_work;
 #endif
 static const char* spaces(const char* p) { while(*p==' ' || *p=='\t') ++p; return p; }
 #define upper basic_upper
@@ -210,8 +209,8 @@ static const char* skip(const char* p) {
     }
     return p;
 }
-static unsigned char data_next(basic* b,basic_source_read read,int* value) {
-    const char* p; unsigned int next;
+static unsigned char data_next(basic* b,basic_source_read read,int* value,unsigned char string) {
+    const char *p,*start; unsigned int next; unsigned char quoted;
     while(b->data.row<b->used) {
         if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return 0; }
         if(!record(b,read,b->data.row,&next)) return 0;
@@ -219,7 +218,15 @@ static unsigned char data_next(basic* b,basic_source_read read,int* value) {
         else p=body(line);
         for(;;) {
             if(b->data_active) {
-                if(!integer(&p,value) || (*p!=',' && !basic_boundary(p))) { b->error=BASIC_BAD_DATA; return 0; }
+                p=spaces(p); quoted=(unsigned char)(*p=='"');
+                if(quoted) {
+                    start=++p; while(*p && *p!='"') ++p;
+                    if(*p!='"') goto bad;
+                    *value=(int)(p-start); p=spaces(p+1);
+                    if(string) memmove(basic_string_buffer,start,(unsigned int)*value);
+                } else if(!integer(&p,value)) goto bad;
+                if(*p!=',' && !basic_boundary(p)) goto bad;
+                if(quoted!=string) { b->error=BASIC_TYPE; return 0; }
                 if(*p==',') { b->data.column=(unsigned char)(p-line+1); return 1; }
                 b->data_active=0;
                 if(*p==':') b->data.column=(unsigned char)(p-line+1);
@@ -236,20 +243,35 @@ static unsigned char data_next(basic* b,basic_source_read read,int* value) {
         b->data.row=next; b->data.column=0;
     }
     b->error=BASIC_OUT_DATA; return 0;
+bad: b->error=BASIC_BAD_DATA; return 0;
 }
-static void read_values(basic* b,basic_source_read read) {
-    unsigned char count=0,i; int value;
+static void read_values(basic* b,basic_source_read read,unsigned char resume) {
+    basic_string_target* t; basic_target target; int value;
     /* Resolve all destinations once, before consuming DATA or assigning. */
-    for(;;) {
-        if(count==BASIC_LINE_BYTES/2) { b->error=BASIC_SYNTAX; return; }
-        if(!basic_parse_target(b,&targets[count++])) return;
-        basic_spaces(b); if(*b->cursor!=',') break; ++b->cursor;
+    if(!resume) {
+        basic_read_work.count=basic_read_work.index=0;
+        for(;;) {
+            if(basic_read_work.count==BASIC_LINE_BYTES/2) { b->error=BASIC_SYNTAX; return; }
+            t=&basic_read_work.targets[basic_read_work.count++]; basic_spaces(b);
+            if(letter(*b->cursor) && b->cursor[1]=='$') {
+                if(!basic_string_target_parse(b,t)) return;
+            } else {
+                if(!basic_parse_target(b,&target)) return;
+                t->selector=target.offset; t->records=target.variable;
+            }
+            basic_spaces(b); if(*b->cursor!=',') break; ++b->cursor;
+        }
+        if(!end(b->cursor)) { b->error=BASIC_SYNTAX; return; }
     }
-    if(!end(b->cursor)) { b->error=BASIC_SYNTAX; return; }
-    b->cursor=spaces(b->cursor);
-    for(i=0;i<count;++i) {
-        if(!data_next(b,read,&value)) return;
-        basic_value_set(b,&targets[i],value); if(b->error) return;
+    while(basic_read_work.index<basic_read_work.count) {
+        t=&basic_read_work.targets[basic_read_work.index];
+        if(!data_next(b,read,&value,(unsigned char)(t->records>=26))) return;
+        ++basic_read_work.index;
+        if(t->records>=26) {
+            basic_string_stage(b,t,(unsigned int)value,1,255,BASIC_STRING_READ); return;
+        }
+        target.offset=t->selector; target.variable=(unsigned char)t->records;
+        basic_value_set(b,&target,value); if(b->error) return;
     }
 }
 static void restore(basic* b,basic_source_read read) {
@@ -299,7 +321,8 @@ void basic_io_execute(basic* b,basic_source_read read) {
     if(request==BASIC_REQUEST_SPRLOAD) { sprite_load(b); return; }
 #endif
     if(request==BASIC_REQUEST_INPUT) input(b);
-    else if(request==BASIC_REQUEST_READ) read_values(b,read);
+    else if(request==BASIC_REQUEST_READ || request==BASIC_REQUEST_READ_MORE)
+        read_values(b,read,(unsigned char)(request==BASIC_REQUEST_READ_MORE));
     else if(request==BASIC_REQUEST_RESTORE) restore(b,read);
     else if(request==BASIC_REQUEST_DIM) { b->request=BASIC_REQUEST_DIMENSION; return; }
     else if(request==BASIC_REQUEST_FOR) {

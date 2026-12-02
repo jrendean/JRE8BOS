@@ -193,7 +193,11 @@ void basic_memory_execute(basic* b) {
         branch(b,(unsigned char)(request==BASIC_REQUEST_ELSE)); return;
     }
 #ifndef JRE8BOS_APP
-    if(request==BASIC_REQUEST_COMMIT) basic_string_apply(b);
+    if(request==BASIC_REQUEST_COMMIT) {
+        unsigned char reading=(unsigned char)(basic_string_message.mid==BASIC_STRING_READ);
+        basic_string_apply(b);
+        if(reading && !b->error) b->request=BASIC_REQUEST_READ_MORE;
+    }
     else
 #endif
     if(request==BASIC_REQUEST_DIMENSION) dimension(b);

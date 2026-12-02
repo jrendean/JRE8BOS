@@ -41,7 +41,13 @@ static unsigned char next(basic_runtime* r) {
                 basic_string_message.mid=BASIC_STRING_DISPLAY_READY;
                 b->request=BASIC_REQUEST_PRINT; r->module_kind=4; return BASIC_OP_IO;
             }
-        } else basic_string_apply(b);
+        } else {
+            unsigned char reading=(unsigned char)(basic_string_message.mid==BASIC_STRING_READ);
+            basic_string_apply(b);
+            if(reading && !b->error) {
+                b->request=BASIC_REQUEST_READ_MORE; r->module_kind=3; return BASIC_OP_IO;
+            }
+        }
         return BASIC_OP_RESUME;
     }
     if(!r->phase) {

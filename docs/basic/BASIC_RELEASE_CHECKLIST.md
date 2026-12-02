@@ -106,11 +106,15 @@ the final-candidate and hardware gates below remain open.
 ## Explicitly later work
 
 Real numbers/math and the trajectory example; multidimensional arrays/OPTION BASE;
-string DATA/READ; file channels/random records; multiline IF, CONT, procedures and
-unnumbered source; formatted output/graphical PRINT/LOCATE; multiple sprite images,
+file channels/random records; multiline IF, CONT, procedures and
+unnumbered source; richer formatted output and graphical scrolling; multiple sprite images,
 sizes and tile/resource formats; timed PSG effects, PCM/music; LCD/RTC language
 bindings; a BASIC IDE or EDIT; historical dialect/tokenized-file compatibility and
 future CPU ports. None is silently required to close this initial integer release.
+
+Graphical PRINT/LOCATE is implemented and accepted. String DATA/READ is also
+implemented and accepted on both systems; see its [bounded hardware check](completed/STRING_DATA.md). Neither
+is still an unimplemented language proposal.
 
 Comparing alternative interpreters remains useful feasibility research, not a
 mandatory rewrite before this release. Future language releases may extend the

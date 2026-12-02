@@ -1,5 +1,10 @@
 # Work status and completion boundaries
 
+[String DATA/READ](basic/completed/STRING_DATA.md) implemented (2026-12-02): mixed typed
+literals and existing scalar/array targets use the shared DATA scanner and string
+commit path. STRDATA.BAS passed on both physical systems by user report
+(2026-12-02); this bounded feature is complete.
+
 Separate [bitmap-clear follow-up](basic/SCREEN_CLEAR.md): initial framebuffer
 clear now precedes bitmap display, and shared clears use about 38% fewer warm
 command cycles on both CPUs. Compiler models, twelve focused guest checks and

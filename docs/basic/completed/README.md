@@ -1,5 +1,9 @@
 # Completed BASIC milestones
 
+[String DATA/READ](STRING_DATA.md): mixed typed DATA, shared commits and existing
+scalar/array destinations. STRDATA.BAS passed on both physical systems by user
+report (2026-12-02). Measurements, package hashes and guest results are beside it.
+
 These reports record completed, bounded performance or input milestones. They
 remain useful for measurements, tradeoffs, failed experiments and acceptance
 history. CSV manifests/results/profiles stay beside their reports; generated

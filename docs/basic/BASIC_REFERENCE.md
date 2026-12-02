@@ -150,9 +150,9 @@ A$=A$+" again"
 
 A$ through Z$ are 26 case-insensitive string names, independent of numeric A..Z
 and integer arrays A()..Z(). No declaration is required; every string starts
-empty. `$` must immediately follow its single letter. AA$, A1$ and string READ/DATA are not implemented. String arrays require explicit DIM; comparisons are described below. The eight current
+empty. `$` must immediately follow its single letter. AA$ and A1$ are not implemented. String arrays require explicit DIM; comparisons are described below. The eight current
 string-related functions are LEN, ASC, VAL, CHR$, STR$, LEFT$, RIGHT$ and MID$.
-INPUT accepts numeric or string targets; READ still requires numeric targets. LOAD/SAVE still require
+INPUT and READ accept numeric or string targets. LOAD/SAVE still require
 literal filenames; string expressions are not accepted as filenames or prompts.
 
 A string expression contains quoted literals, string variables, CHR$/STR$/LEFT$/RIGHT$/MID$
@@ -219,7 +219,7 @@ IF A$=B$ THEN 100
 The bound and subscript are checked integer expressions. `A`, `A()`, `A$`
 and `A$()` are four independent names. String elements work everywhere a
 string value or assignable string target is allowed: functions, comparisons,
-concatenation, assignment, INPUT and MID$ assignment. READ remains numeric.
+concatenation, assignment, INPUT, READ and MID$ assignment.
 Declarations may mix numeric and string arrays, for example `DIM A(2),B$(2)`.
 Negative bounds/indexes give Subscript out of range; undeclared arrays give
 Array not dimensioned; redeclaration gives Array already dimensioned. Exhausting
@@ -437,7 +437,7 @@ without LET and numbered-line editing are also supported syntax.
 | FOR, TO, STEP | `FOR variable=start TO limit [STEP increment]` | Stored program; bounded integer loop |
 | NEXT | `NEXT [variable]` | Stored program; advances the innermost loop |
 | INPUT | `INPUT ["prompt";] reference` or `INPUT ["prompt";] A$` | Direct execution or stored program; one integer or whole string per line |
-| DATA | `DATA integer-literal {, integer-literal}...` | Stored declarations scanned by READ; direct use is a no-op |
+| DATA | `DATA literal {, literal}...` | Stored declarations scanned by READ; direct use is a no-op |
 | READ | `READ reference {, reference}...` | Direct execution or stored program |
 | RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
 | IF, THEN, ELSE | `IF expression THEN arm [ELSE arm]` | Direct/stored inline statements; jumps require stored source |
@@ -848,16 +848,20 @@ before any retry. Cancellation retains the old element value.
 ```
 
 This prints `3,-2` and `3`. DATA holds a comma-separated list of decimal integer
-literals, each in -32768..32767, with optional adjacent sign and surrounding
-spaces/tabs. Expressions, variables, quoted strings, fractions and empty fields
-are unavailable. A declaration can follow another statement after a colon;
+literals, each in -32768..32767, or quoted string literals, including `""`.
+Numeric signs must be adjacent; surrounding spaces/tabs are ignored. Spaces,
+commas, colons and THEN/ELSE inside quotes are retained literally. Bare words,
+expressions, variables, fractions, quote escapes and empty unquoted fields are
+unavailable. Each declaration still fits the 79-character source line limit;
+this does not increase the 255-byte string capacity. A declaration can follow
+another statement after a colon;
 REM comments and quoted text elsewhere do not introduce DATA. Executing DATA
 has no side effect. Its values are validated when READ reaches them, so unused
 malformed DATA is not necessarily diagnosed by RUN or LOAD.
 
 READ scans stored source in increasing line/statement order, independently of
 execution flow. DATA after END or in uncalled/skipped code is still available.
-READ accepts one or more scalar/array-element destinations. It resolves and validates the entire
+READ accepts mixed numeric/string scalar and array-element destinations. It resolves and validates the entire
 destination list before consuming data, then consumes and assigns left to right.
 Repeated destinations are allowed. A later failure retains earlier assignments
 and consumed values; READ is not transactional. All array indices are captured
@@ -866,7 +870,12 @@ the array destination, even if READ subsequently changes scalar I.
 Missing/exhausted values give
 Out of DATA, and a selected malformed/out-of-range value gives Bad DATA at the
 READ line. A trailing comma is an empty next field, diagnosed if READ reaches
-it. Failed numeric parsing does not advance beyond the bad field.
+it. Malformed literals and type mismatches do not consume the selected field.
+Quoted literals require a string target and numeric literals require a numeric
+target; there is no implicit conversion. A mismatch gives Type mismatch.
+String commits reuse assignment/INPUT storage: a failed write preserves the old
+value, but the successfully parsed item has already been consumed, matching
+numeric store-failure semantics. Earlier assignments remain visible.
 
 RESTORE without an argument resets scanning to the start of the program.
 `RESTORE line-number` starts at an existing literal line 1..32767; READ then
@@ -958,7 +967,7 @@ shell with status 1. The displayed messages are:
 | Subscript out of range | A negative DIM bound or an index outside 0..the declared bound |
 | Array already dimensioned | A second DIM for the same array in the current run/session |
 | Out of memory | Insufficient array pool, app banks or catalog slots, including string-store allocation |
-| Type mismatch | String used in a numeric expression or READ, or numeric operand in a string expression |
+| Type mismatch | String used in a numeric expression, numeric operand in a string expression, or DATA/READ type mismatch |
 | String too long | A string expression or intermediate concatenation exceeds 255 bytes |
 | Frame timeout | VERA frame status did not advance within the bounded poll budget |
 
@@ -1376,3 +1385,5 @@ banks/catalog slots and changes no language/value/source limits. The snapshot
 is invalidated before edits and LOAD can reuse staging; failed LOAD still keeps
 the active program. DIM and numeric array writes avoid forwarding overlays.
 LED still uses the same shared hardware driver, now bound inside BASICIO.
+
+[String DATA hardware check](completed/STRING_DATA.md): run `BASIC BASIC/STRDATA.BAS`; no input is needed.

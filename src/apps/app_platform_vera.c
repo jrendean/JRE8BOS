@@ -7,9 +7,11 @@ void app_platform_vera_write_reg(unsigned char reg, unsigned char value) {
     z80_io_write_asm(((unsigned int)(APP_VERA_BASE + reg) << 8) | value);
 }
 
+#ifndef APP_VERA_TRANSFER_ONLY
 unsigned char app_platform_vera_read_reg(unsigned char reg) {
     return z80_io_read_asm((unsigned char)(APP_VERA_BASE + reg));
 }
+#endif
 #else
 #define APP_VERA_BASE APP_VERA_HOST_BASE
 #define APP_MMIO8(address) (*((volatile unsigned char*)(address)))
@@ -23,7 +25,9 @@ void app_platform_vera_write_reg(unsigned char reg, unsigned char value) {
     APP_MMIO8(app_vera_mmio_base + reg) = value;
 }
 
+#ifndef APP_VERA_TRANSFER_ONLY
 unsigned char app_platform_vera_read_reg(unsigned char reg) {
     return APP_MMIO8(APP_VERA_BASE + reg);
 }
+#endif
 #endif

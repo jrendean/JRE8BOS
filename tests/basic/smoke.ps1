@@ -7,7 +7,7 @@ if(!$Executable) { $Executable=Join-Path $repoRoot 'output/tests/basic/basic-gue
 $runRoot=Join-Path $repoRoot ('output/tests/basic/smoke/'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
 foreach($board in $Machine) {
-    $cases=if($OnlyCase){$OnlyCase}elseif($Benchmark){@('benchmark')}elseif($ArraysOnly){@('arrays')}elseif($StringsOnly){@('strings')}elseif($ConversionsOnly){@('conversions')}elseif($FunctionsOnly){@('conversions','functions','str-missing','str-corrupt','str-wrongcpu','str-truncated','str-oldversion')}elseif($IoOnly){@('io','string-input','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}elseif($Full){@('normal')}else{@('smoke')}
+    $cases=if($OnlyCase){$OnlyCase}elseif($Benchmark){@('benchmark')}elseif($ArraysOnly){@('arrays')}elseif($StringsOnly){@('strings')}elseif($ConversionsOnly){@('conversions')}elseif($FunctionsOnly){@('conversions','functions','str-missing','str-corrupt','str-wrongcpu','str-truncated','str-oldversion')}elseif($IoOnly){@('io','string-data','string-input','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}elseif($Full){@('normal')}else{@('smoke')}
     foreach($case in $cases) {
     $staged=Join-Path $runRoot "$board-$case"
     New-Item -ItemType Directory -Path $staged | Out-Null
@@ -79,6 +79,15 @@ foreach($board in $Machine) {
     [IO.File]::WriteAllText((Join-Path $staged 'MAX.BAS'),$maximum,[Text.Encoding]::ASCII)
     [IO.File]::WriteAllText((Join-Path $staged 'OVERMAX.BAS'),$maximum+"32767 END`n",[Text.Encoding]::ASCII)
     [IO.File]::WriteAllText((Join-Path $staged 'IOBANK.BAS'),"10 READ A,B:PRINT A;B:RESTORE 30000:READ C:PRINT C:END`n"+$flowPadding+"30000 DATA -32768,32767`n",[Text.Encoding]::ASCII)
+    $stringDataPrefix=@'
+10 READ A$,N,B$:IF A$<>"banked" THEN 90
+20 IF N<>7 THEN 90
+30 IF B$<>"tail" THEN 90
+40 RESTORE 30000:READ C$:IF C$<>A$ THEN 90
+50 PRINT "PASS: BANKED STRING DATA":END
+90 PRINT "FAIL: BANKED STRING DATA":END
+'@
+    [IO.File]::WriteAllText((Join-Path $staged 'STRBANK.BAS'),$stringDataPrefix+"`n"+$flowPadding+"30000 DATA `"banked`",7,`"tail`"`n",[Text.Encoding]::ASCII)
     $image=Join-Path $runRoot "$board-$case.img"
     & (Join-Path $repoRoot 'scripts/create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
     $before=(Get-FileHash -LiteralPath $image).Hash

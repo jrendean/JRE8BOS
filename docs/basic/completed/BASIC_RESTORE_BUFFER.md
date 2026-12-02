@@ -1,5 +1,11 @@
 # Z80 BASIC restore buffer
 
+> Completed milestone archive. Measurements and deployment instructions describe
+> the recorded candidate, not a request to install or retest an older package.
+> Historical hardware checks are retained as evidence, not recurring gates.
+> Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
+> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+
 The warm profile identified repeated cached module copies as the largest
 language-workload cost. A dedicated 256-byte flat buffer now replaces the
 96-byte interpreter scratch buffer for Z80 module restores only.
@@ -62,6 +68,8 @@ and [results](BASIC_RESTORE_BUFFER_RESULTS.csv). Frozen local evidence is under
 `output/tests/basic/release/efc00ab4a4264ed8b7c53221ba4795ea`.
 
 ## Hardware checks
+
+Change-specific scope: the Z80 warm restore path and retained input while it runs. A warm program run and a focused controls check cover that interaction. The original SAVE/reload and general shell checks below are historical regressions, not recurring requirements; unchanged 6502 binaries need no retest.
 
 Passed on Z80 by user report (2026-12-01). This completes acceptance of the
 restore-buffer optimization; the steps below are retained for reproduction.

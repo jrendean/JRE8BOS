@@ -6,6 +6,18 @@ for the current 10 MHz 6502 and Z80 systems. It does not close the broader
 in [BASIC_REFERENCE.md](BASIC_REFERENCE.md), summarized by the
 [compatibility matrix](BASIC_COMPATIBILITY.md).
 
+## Hardware validation scope
+
+This is a finite release checklist, not a checklist to replay after each patch.
+Reuse recorded hardware acceptance for unchanged behavior. Each change needs
+only its smallest relevant physical check on CPU ports whose behavior or
+compiler output changed; state the commands and expected output. Host-only
+profiling and documentation changes need no hardware session. Automated
+regressions cover the wider matrix. A final release check addresses remaining
+acceptance gaps and interactions, rather than restarting every past milestone.
+New CPU ports need their own initial bring-up; later patches use the same
+change-specific approach. Audio gates below remain explicitly paused.
+
 ## Required feature scope
 
 - [x] Interactive direct mode and BASIC file execution, defined exit status,
@@ -47,9 +59,9 @@ the final-candidate and hardware gates below remain open.
   input-queue failure. The format-14 retention follow-up adds continuous 3000-report
   and forced-overflow checks; see INPUT_STACK_PERFORMANCE.md. Its final sweeps are
   complete: 126/126 frozen guests pass, with all 70 module faults. See the
-  [candidate manifest/results and coverage](INPUT_STACK_PERFORMANCE.md).
+  [candidate manifest/results and coverage](completed/INPUT_STACK_PERFORMANCE.md).
   The aligned-reader follow-up also passes all 126 frozen cases and both
-  compiler boundary fixtures; see [the newer candidate](OVERLAY_READ_PERFORMANCE.md).
+  compiler boundary fixtures; see [the newer candidate](completed/OVERLAY_READ_PERFORMANCE.md).
   The user confirms its supplied CONTROLS, SAVE/reload and INPUT Ctrl-C/retry
   checks pass on both CPUs (2026-12-01).
   Package-specific hardware acceptance remains below.
@@ -58,7 +70,7 @@ the final-candidate and hardware gates below remain open.
   LOAD/SAVE and error/Ctrl-C cleanup on both CPUs. Record remaining margin and
   coverage limits; observed use must stay inside the unchanged reservations.
   The initial sweep leaves 130 bytes of 6502 C stack and 26 bytes of Z80 system
-  stack. The [C follow-up](INPUT_STACK_PERFORMANCE.md) increases observed Z80
+  stack. The [C follow-up](completed/INPUT_STACK_PERFORMANCE.md) increases observed Z80
   margin to 63 bytes across its focused cases. Retain stack use as ongoing work;
   neither sample establishes a worst-case bound.
 - [x] Publish reproducible cold/warm timing, module/SD/copy counts and code/BSS/
@@ -69,10 +81,11 @@ the final-candidate and hardware gates below remain open.
 - [x] Repeat the supplied format-14 input/performance hardware checks on both
   boards. The user confirms all steps pass on 6502 and Z80 (2026-11-30): raw
   input, CONTROLS movement/wheel/buttons/reset/exit, numeric/depth checks,
-  array SAVE/reload and INPUT Ctrl-C/retry. See INPUT_STACK_PERFORMANCE.md.
-- [ ] Complete the remaining same-candidate graphics/text/sprite and editor
-  smoke. Earlier milestone acceptance remains in WORK_STATUS; the latest
-  supplied input/performance steps did not ask for these demos.
+  array SAVE/reload and INPUT Ctrl-C/retry. See [the archived input report](completed/INPUT_STACK_PERFORMANCE.md).
+- [ ] At release freeze, reconcile graphics/text/sprite and editor acceptance
+  with the final package. Reuse earlier milestone evidence in WORK_STATUS for
+  unchanged paths; request a focused physical check only for an uncovered change
+  or interaction. This gate does not restart these demos after each optimization.
 - [x] Build the alternate audio amplifier and verify audible VERA PSG operation
   and mute/exit/error behavior. Register tests alone do not close this gate;
   use the confirmed [LM324AN/+5 V hookup](../VERA_AUDIO_QUICKSTART.md), with the

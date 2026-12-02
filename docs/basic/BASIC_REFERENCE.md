@@ -1339,7 +1339,7 @@ features must be specified when implemented. See the
 The 2026-11-30 memory pass uses a 32-byte VAL conversion window, streaming
 longer values through repeated passes. String length remains 255 bytes and
 numeric/depth semantics are unchanged. Measurements and hardware checks are in
-[INPUT_STACK_PERFORMANCE.md](INPUT_STACK_PERFORMANCE.md).
+[INPUT_STACK_PERFORMANCE.md](completed/INPUT_STACK_PERFORMANCE.md).
 
 Every BASIC functionality change must update this reference and the
 [feature matrix](BASIC_COMPATIBILITY.md) in the same change. Document spelling,

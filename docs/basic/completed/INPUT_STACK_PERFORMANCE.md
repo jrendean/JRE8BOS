@@ -1,5 +1,11 @@
 # Input transport and BASIC stack measurements
 
+> Completed milestone archive. Measurements and deployment instructions describe
+> the recorded candidate, not a request to install or retest an older package.
+> Historical hardware checks are retained as evidence, not recurring gates.
+> Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
+> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+
 This report records accepted baseline 04aad86. Current staged loader follow-up
 measurements, hashes and hardware steps are in
 [OVERLAY_READ_PERFORMANCE.md](OVERLAY_READ_PERFORMANCE.md).
@@ -244,6 +250,8 @@ run `string-depth`, `functions`, `conversions`, `arrays` and `stack-stress` for
 stack observations. Run `scripts/validate_memory.ps1` after builds.
 
 ## Hardware checks (passed on both CPUs, user report 2026-11-30)
+
+This milestone changed several paths: raw transport/retention, numeric and string helpers, shared FAT cursors, and INPUT cancellation. The checks below belong to those respective changes. For a later patch, select only the affected path; do not inherit this whole five-step checklist.
 
 1. On each CPU, copy SYSTEM.BIN from its staged SD tree to the SD root and all
    eight matching BASIC files from `output/sd/<cpu>/OS` into OS. Update 6502

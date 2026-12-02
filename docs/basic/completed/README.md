@@ -1,0 +1,31 @@
+# Completed BASIC milestones
+
+These reports record completed, bounded performance or input milestones. They
+remain useful for measurements, tradeoffs, failed experiments and acceptance
+history. CSV manifests/results/profiles stay beside their reports; generated
+binaries and full logs remain under `output/`.
+
+| Report | Completed scope | Physical acceptance |
+|---|---|---|
+| [Parser calls and token matching](CALL_CONVENTION.md) | Shared token matching and internal register calls | Both CPUs; three focused commands |
+| [Lexer code-space recovery](CODE_SPACE.md) | Shared ASCII/whitespace helpers | Both CPUs |
+| [Array writes](ARRAY_WRITE.md) | Remove engine/memory overlay round trips | Both CPUs |
+| [Module-transition profile](MODULE_TRANSITIONS.md) | Host counters and measured copy paths | No guest binary changes; no hardware test needed |
+| [6502 bank-copy loop](BANK_COPY_6502.md) | Resident C copy loop | 6502; unchanged Z80 excluded |
+| [Z80 restore buffer](BASIC_RESTORE_BUFFER.md) | Dedicated frontend restore buffer | Z80; unchanged 6502 excluded |
+| [Warm profile](BASIC_WARM_PROFILE.md) | Baseline host measurements | No guest binary changes; no hardware test needed |
+| [Overlay reads](OVERLAY_READ_PERFORMANCE.md) | Sector-aligned cold loading | Both CPUs |
+| [Input/stack performance](INPUT_STACK_PERFORMANCE.md) | Transport, retention, shared FAT cursors and input recovery | Both CPUs |
+
+Hardware procedures describe what was checked for those candidates. They are
+not a cumulative checklist for future patches. Keep manual checks proportional
+to the affected behavior and CPU ports; use automation for unchanged behavior.
+Preserve actual acceptance history rather than rewriting it as a smaller test
+that was never performed. Profiles' proposed next experiments are historical;
+several were implemented by later reports in this folder.
+
+The [active BASIC index](../README.md) retains language references, plans and
+the still-open release checklist. Completing one report does not close the
+whole language roadmap or paused audio work. Current priorities and unresolved
+acceptance are maintained in [NEXT_WORK](../../NEXT_WORK.md) and
+[WORK_STATUS](../../WORK_STATUS.md).

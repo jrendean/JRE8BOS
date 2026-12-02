@@ -120,7 +120,7 @@ throughout. No callback may return into an overwritten overlay.
 Numeric array assignments unwind to the engine's guest adapter, which reuses
 the numeric target/write helpers and resumes without a BASICMEM swap. It keeps
 the memory service's trailing-syntax check and error cleanup. DIM and string
-commits still use BASICMEM. See [measurements and acceptance](basic/ARRAY_WRITE.md).
+commits still use BASICMEM. See [measurements and acceptance](basic/completed/ARRAY_WRITE.md).
 
 SAVE defers the writer switch until parsing returns. The fixed command buffer
 holds the filename; FWRITE's object-source adapter reads through 64 bytes of
@@ -237,6 +237,6 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 The fixed frontend has 28/322 bytes of space on 6502/Z80; further growth requires space
 recovery. The builder enforces these boundaries rather than reducing the stack.
 
-The combined [parser optimization](basic/CALL_CONVENTION.md) is hardware-accepted
+The combined [parser optimization](basic/completed/CALL_CONVENTION.md) is hardware-accepted
 on both CPUs by user report (2026-12-01). The 6502 string overlay has two bytes free; preserve
 all region limits and recover space before further growth.

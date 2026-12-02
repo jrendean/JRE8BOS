@@ -1,6 +1,6 @@
 # Memory Review After Ctrl-C
 
-Accepted follow-up, 2026-12-01: [6502 resident bank-copy measurements](basic/BANK_COPY_6502.md)
+Accepted follow-up, 2026-12-01: [6502 resident bank-copy measurements](basic/completed/BANK_COPY_6502.md)
 record a C-only loop optimization: 10–13% fewer warm BASIC language cycles and
 42 fewer resident code bytes. SYSTEM.BIN is 31,832 bytes, leaving 168 code
 bytes free; low/HIGHBSS, the 16-byte buffer and all reservations are unchanged.
@@ -8,7 +8,7 @@ All 63 frozen 6502 guests and both CPU bank probes pass; sampled C-stack margin
 remains 145 bytes. The user reports all supplied 6502 hardware checks pass
 (2026-12-01). The Z80 kernel is unchanged.
 
-Earlier follow-up, 2026-11-30: [INPUT_STACK_PERFORMANCE.md](basic/INPUT_STACK_PERFORMANCE.md)
+Earlier follow-up, 2026-11-30: [INPUT_STACK_PERFORMANCE.md](basic/completed/INPUT_STACK_PERFORMANCE.md)
 records C-only input/bank-loop and BASIC stack improvements. The focused Z80
 minimum margin is now 63 bytes; the earlier measurements below remain baseline
 evidence. Bank, fixed-workspace and stack reservations are unchanged. A larger
@@ -294,7 +294,7 @@ see the separate follow-up manifest and validation in BASIC_RELEASE_EVIDENCE.md.
 
 ## Retention follow-up, format 14 (2026-11-30)
 
-See [input/stack measurements](basic/INPUT_STACK_PERFORMANCE.md) for the 2047-event
+See [input/stack measurements](basic/completed/INPUT_STACK_PERFORMANCE.md) for the 2047-event
 6502 ring, writer-compatible 64/96-byte bounce buffers and bounded capture during
 transfers/POLL. Peak banks/catalog slots and stack reservations are unchanged.
 Loader/cache scratch shares an existing reservation; the fixed frontend retains
@@ -306,7 +306,7 @@ acceptance remains separate. The full sweep observes 145/66 bytes of remaining
 
 ## Sector-aligned loader (2026-11-30)
 
-The [aligned-reader follow-up](basic/OVERLAY_READ_PERFORMANCE.md) recovers 26 bytes
+The [aligned-reader follow-up](basic/completed/OVERLAY_READ_PERFORMANCE.md) recovers 26 bytes
 of 6502 fixed code while aligning payload reads. Fixed frontend reserve becomes
 28/581 bytes on 6502/Z80, with unchanged BSS and all existing memory limits.
 Cold workloads improve 15–26%/17–31%; warm bank-copy costs remain separate.

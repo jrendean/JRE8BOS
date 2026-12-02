@@ -1,5 +1,11 @@
 # Shared lexer code-space recovery
 
+> Completed milestone archive. Measurements and deployment instructions describe
+> the recorded candidate, not a request to install or retest an older package.
+> Historical hardware checks are retained as evidence, not recurring gates.
+> Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
+> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+
 Measured 2026-12-01 against hardware-accepted commit `7592b28`. This bounded
 shared C change shrinks five BASIC overlays on each CPU, without changing
 language behavior, ABI, private format, data layout or memory reservations.
@@ -81,6 +87,8 @@ match the frozen candidates. BASIC.COM and the five affected overlays change
 on each CPU; retain the complete matching package when deploying.
 
 ## Hardware checks
+
+Change-specific scope: leading whitespace, mixed-case keywords/variable names and preserved string case. The three focused parser commands in [the later parser report](CALL_CONVENTION.md#hardware-checks) illustrate the minimum for equivalent helper changes. The array/storage/controls procedures below record the broader checks actually performed, not requirements to repeat.
 
 Passed on both systems by user report (2026-12-01). This completes acceptance
 of the bounded lexer recovery; the steps below are retained for reproduction.

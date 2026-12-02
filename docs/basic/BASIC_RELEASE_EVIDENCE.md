@@ -1,5 +1,11 @@
 # Integer BASIC candidate evidence
 
+This is historical evidence for an earlier candidate, not the current hardware
+test request. Input findings recorded here were resolved by later
+[completed milestones](completed/README.md). The [release checklist](BASIC_RELEASE_CHECKLIST.md)
+is the authority for remaining gates; reuse accepted unchanged behavior instead
+of repeating this report's old procedures after every patch.
+
 Candidate source: `8551581afdfb2a79eabc9826cfc803db993f5094`, 2026-11-29.
 The [SHA-256 manifest](BASIC_RELEASE_MANIFEST.csv) identifies all eight files
 per CPU. Frozen copies matched the staged SD packages at the start of the sweep.
@@ -144,8 +150,10 @@ before/after cold/warm cycles, module/SD/copy counts, COM/overlay/BSS sizes,
 `scripts/profile_basic.ps1 -IncludeDevice`; retain the before-memory snapshot.
 Those simulated cycles are distinct from physical elapsed time.
 
-The [release checklist](BASIC_RELEASE_CHECKLIST.md) remains open for the input
-finding, final physical candidate checks and 6502 audible PSG acceptance.
+At the time of this candidate, the [release checklist](BASIC_RELEASE_CHECKLIST.md)
+remained open for input, final physical checks and 6502 audible PSG acceptance.
+Later input acceptance is recorded in the completed reports; audible testing
+is still paused.
 Amplifier bring-up is complete by user report, 2026-11-30: both channels work
 after correction of a likely bad connection. Normal/error/Ctrl-C mute and
 recovery are accepted on Z80; repeat on 6502. The

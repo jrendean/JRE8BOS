@@ -1,5 +1,11 @@
 # Numeric array writes in the BASIC engine
 
+> Completed milestone archive. Measurements and deployment instructions describe
+> the recorded candidate, not a request to install or retest an older package.
+> Historical hardware checks are retained as evidence, not recurring gates.
+> Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
+> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+
 Measured against hardware-accepted commit `5f82e1c`, using the
 [transition profile](MODULE_TRANSITIONS.md), 2026-12-01. The same shared C
 implementation serves both CPUs. Numeric array assignments now finish inside
@@ -103,6 +109,8 @@ files match the frozen manifests. Only BASIC.COM and BASIC.OVL change on each
 CPU; retain the complete matching package when deploying.
 
 ## Hardware checks
+
+Change-specific scope: numeric array assignment, preservation after a failed assignment, and cancellation of an array-write loop. SAVE/LOAD and general controls checks below were broader historical regressions; they are not minimum requirements for another array-write-only patch.
 
 Passed on both 6502 and Z80 by user report (2026-12-01). This completes
 acceptance of the array-write optimization; the steps below are retained for

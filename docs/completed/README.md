@@ -25,3 +25,7 @@ remain in [WORK_STATUS.md](../WORK_STATUS.md) and [ROADMAP.md](../ROADMAP.md).
 Current architecture/API references retain their stable paths. Existing wiring
 history and operational references remain in [wiring notes](../wiring/README.md).
 Only Z80 currently has an RTC connected; current 6502 absence is expected.
+
+Completed BASIC performance/input milestones and their CSV evidence are indexed
+in [docs/basic/completed](../basic/completed/README.md). Active BASIC references
+and release gates remain in [docs/basic](../basic/README.md).

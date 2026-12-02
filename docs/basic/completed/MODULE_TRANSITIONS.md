@@ -1,5 +1,11 @@
 # Shared module-transition profile
 
+> Completed milestone archive. Measurements and deployment instructions describe
+> the recorded candidate, not a request to install or retest an older package.
+> Historical hardware checks are retained as evidence, not recurring gates.
+> Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
+> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+
 Measured 2026-12-01 against hardware-accepted commit `5f82e1c`, including the
 accepted Z80 restore buffer and 6502 resident bank-copy loop. This change adds
 host-only counters. All 18 production package files retain their accepted hashes;
@@ -71,7 +77,7 @@ changes require code-space recovery or a measured repartition first.
 
 ## Reproduction and evidence
 
-Build the host harness through the [test guide](../../tests/basic/README.md), then:
+Build the host harness through the [test guide](../../../tests/basic/README.md), then:
 
 ```powershell
 .\scripts\profile_basic.ps1 -Warm -IncludeDevice -Label module-transitions

@@ -3,7 +3,7 @@
 `scripts/test_overlay_read.ps1` checks the real loader with both production
 compilers: aligned/exact payload requests around 492/512-byte boundaries,
 payload/BSS guards, fault rejection, close-on-error and capture checkpoints.
-See [overlay-read measurements](../../docs/basic/OVERLAY_READ_PERFORMANCE.md).
+See [overlay-read measurements](../../docs/basic/completed/OVERLAY_READ_PERFORMANCE.md).
 
 ## Performance/memory candidate: private format 14
 
@@ -249,7 +249,7 @@ an unchanged BASIC package. The `transport` case observes complete latch/clock
 transactions, requires all 252 high/low phases across four messages to be at
 least 1,200 cycles at 10 MHz, and checks other GPIO bits remain unchanged.
 This does not model ATtiny ISR timing or replace physical acceptance. See
-[the input/stack measurements](../../docs/basic/INPUT_STACK_PERFORMANCE.md).
+[the input/stack measurements](../../docs/basic/completed/INPUT_STACK_PERFORMANCE.md).
 
 For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
 `scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
@@ -303,7 +303,7 @@ to guest console output or the emulator's device models. Host timing varies
 with load/suspension; simulated cycles, SD sector reads and loader call counts
 are the comparison metrics.
 
-See [the warm profile](../../docs/basic/BASIC_WARM_PROFILE.md) for results and the
+See [the warm profile](../../docs/basic/completed/BASIC_WARM_PROFILE.md) for results and the
 ranked next experiments. This instrumentation does not change guest binaries.
 
 The profiler also writes `<label>-transitions.csv` with completed module
@@ -312,14 +312,14 @@ load/restore edges, counts, inclusive cycles and mapped bytes, plus
 Each cached edge is checked against its module payload size; transfer scopes
 must fit within command cycles. Transfer cycles overlap the exclusive buckets,
 so do not add the two measurements. See
-[the transition profile](../../docs/basic/MODULE_TRANSITIONS.md) for findings
+[the transition profile](../../docs/basic/completed/MODULE_TRANSITIONS.md) for findings
 and scope limits. Editing/NEW command records are excluded from workload CSVs.
 
 The `array-write` guest case covers engine-side numeric array writes, nested
 targets, preparation, failure preservation, trailing syntax, IF/ELSE and Ctrl-C
 with 300 retained reports at 80 Hz. It passes on both the accepted baseline and
 the optimized candidate. It is included in the frozen release sweep (64 cases
-per CPU); see [measurements and hardware steps](../../docs/basic/ARRAY_WRITE.md).
+per CPU); see [measurements and hardware steps](../../docs/basic/completed/ARRAY_WRITE.md).
 
 For a frontend-only iteration after a complete matching engine build,
 scripts/build_basic.ps1 -Machine 6502 -FrontendOnly rebuilds the fixed image
@@ -330,7 +330,7 @@ exhaustively checks uppercase, letter classification, token boundaries and
 whitespace cursor positions for all 256 byte values using the shared helpers.
 It also checks direct ELSE boundaries and first-byte keyword matching across
 all byte values, including the register-call declarations used by Z80.
-See [code-space measurements](../../docs/basic/CODE_SPACE.md). It also
+See [code-space measurements](../../docs/basic/completed/CODE_SPACE.md). It also
 checks graphics bounds, frame timeout, input/loss, PSG bytes, Ctrl-C and failed
 state-transfer cleanup. After building the guest harness, run smoke.ps1 -Case
 services for real OS input injection, bitmap rendering and cleanup. The cases

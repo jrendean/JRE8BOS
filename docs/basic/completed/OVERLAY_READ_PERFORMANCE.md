@@ -1,5 +1,11 @@
 # Sector-aligned BASIC overlay reads
 
+> Completed milestone archive. Measurements and deployment instructions describe
+> the recorded candidate, not a request to install or retest an older package.
+> Historical hardware checks are retained as evidence, not recurring gates.
+> Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
+> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+
 Follow-up to hardware-accepted commit `04aad86`, 2026-11-30. Automated final
 validation is complete; both SD packages and managed emulator images are updated.
 The user confirms all supplied hardware checks pass on both 6502 and Z80
@@ -62,6 +68,14 @@ These are simulated cycles, not physical elapsed-time measurements.
 Cold cases improve 15–26% on 6502 and 17–31% on Z80. SD reads fall about 48%.
 Warm PRINT is unchanged within measurement granularity. Further warm bank-copy
 and interpreter overhead remain ongoing work; this change targets cold loads.
+
+## Hardware scope
+
+The changed behavior is cold overlay loading on both CPUs. For an equivalent
+loader-only patch, loading/running one example and repeating RUN warm is the
+minimum physical check; boundary/fault coverage belongs to automation. The
+CONTROLS, SAVE/reload and INPUT steps recorded below were broader historical
+checks and are not inherited by subsequent loader optimizations.
 
 ## Validation and deployment
 

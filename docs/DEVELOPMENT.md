@@ -256,7 +256,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   The 6502 C reader uses direct constant-register MMIO and an explicit volatile
   sink in its delay loop; discarded volatile expressions were optimized away
   by cc65. The transport guest requires minimum 120-us phases at 10 MHz and
-  unchanged non-clock GPIO bits. See basic/INPUT_STACK_PERFORMANCE.md for measurements.
+  unchanged non-clock GPIO bits. See basic/completed/INPUT_STACK_PERFORMANCE.md for measurements.
   Cycle/model acceptance does not establish physical ATtiny timing acceptance.
 - Write-capable apps should use app-local block/FAT initialization and should not
   require new resident OS vectors by default. A small exception is shared path

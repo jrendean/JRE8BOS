@@ -14,20 +14,20 @@ the user confirms all supplied hardware steps pass on both CPUs (2026-12-01).
 This bounded optimization is complete.
 Cold workloads improve 15–26% on 6502 and 17–31% on Z80 over accepted commit
 04aad86, with about 48% fewer SD reads. The 6502 frontend recovers 26 bytes.
-See basic/OVERLAY_READ_PERFORMANCE.md for measurements and hardware steps.
+See basic/completed/OVERLAY_READ_PERFORMANCE.md for measurements and hardware steps.
 
 Warm bank-copy/interpreter profiling is complete (2026-12-01), with 22 asserted
 workloads, exact cycle conservation and identical traced/untraced timings.
 Cached bank service dominates warm language cases: 72–92% on 6502 and 43–56%
 on Z80, with substantial extra Z80 frontend copy/input overhead. No production
-binaries changed. See [measurements and next experiments](basic/BASIC_WARM_PROFILE.md).
+binaries changed. See [measurements and next experiments](basic/completed/BASIC_WARM_PROFILE.md).
 
 The first measured optimization is implemented: a dedicated 256-byte Z80
 restore buffer cuts warm language cycles by 33–43% and graphics by 15%.
 All 63 frozen Z80 release cases pass, including sustained input; memory gates
 pass and sampled stack margin remains 66 bytes. The 6502 frontend is
 byte-identical. Only Z80 BASIC.COM changes; its SD package/image are updated.
-[Short Z80 hardware checks](basic/BASIC_RESTORE_BUFFER.md#hardware-checks) pass by
+[Short Z80 hardware checks](basic/completed/BASIC_RESTORE_BUFFER.md#hardware-checks) pass by
 user report (2026-12-01). This bounded optimization is complete.
 
 The 6502 resident copy C loop is now optimized: warm language cycles fall
@@ -36,14 +36,14 @@ release cases pass, with unchanged stack margins and input transport timing.
 Both CPU bank probes and memory gates pass; the Z80 kernel rebuild is
 byte-identical. Only 6502 SYSTEM.BIN changes, and its SD package/image are
 updated. The user reports all supplied
-[6502 hardware checks](basic/BANK_COPY_6502.md#hardware-checks) pass (2026-12-01).
+[6502 hardware checks](basic/completed/BANK_COPY_6502.md#hardware-checks) pass (2026-12-01).
 This bounded optimization is complete.
 
 Shared module-transition profiling is complete: all 22 workloads pass on both
 accepted packages, with identical traced/untraced totals and unchanged binaries.
 No same-module reloads occur in these samples. Repeated engine/service round
 trips dominate; numeric array writes are the strongest bounded first target.
-See [transition counts, copy budgets and scope limits](basic/MODULE_TRANSITIONS.md).
+See [transition counts, copy budgets and scope limits](basic/completed/MODULE_TRANSITIONS.md).
 
 The numeric-array write experiment is implemented in shared C. Requests unwind
 to the guest adapter, which reuses the target/write helpers and resumes in the
@@ -52,7 +52,7 @@ All 128 frozen guests pass (64 per CPU), plus language/compiler/media and memory
 checks. Overall sampled stack margins remain 145/66 bytes. The new focused case
 also checks trailing syntax, IF/ELSE, nested targets and input/Ctrl-C.
 Only BASIC.COM/BASIC.OVL change per CPU; both packages/images are refreshed.
-[Hardware checks on both boards](basic/ARRAY_WRITE.md#hardware-checks) pass by
+[Hardware checks on both boards](basic/completed/ARRAY_WRITE.md#hardware-checks) pass by
 user report (2026-12-01). This bounded optimization is complete.
 
 That array-write milestone added 453/463 engine bytes and 0.2–2.6% more cycles
@@ -64,7 +64,7 @@ A bounded shared lexer recovery is implemented: five overlays each shrink
 now has 138 bytes free and BASICSTR gains 20; frontend reserves stay 28/322.
 All 128 frozen guests, 256-byte helper checks with both compilers, language/media
 suites, profiling and memory gates pass. Sampled stack margins remain 145/66.
-Both SD packages/images are refreshed; [both-board hardware checks](basic/CODE_SPACE.md#hardware-checks)
+Both SD packages/images are refreshed; [both-board hardware checks](basic/completed/CODE_SPACE.md#hardware-checks)
 pass by user report (2026-12-01). This bounded recovery is complete.
 The tradeoff is 1.6% higher warm scalar cycles on 6502, while sampled
 Z80 warm cases improve up to 1.2%. Language behavior and all reservations are unchanged.
@@ -76,7 +76,7 @@ Z80 recovers 464 stored payload bytes; 6502 spends 90 and BASICSTR has two
 bytes free. No reservations or capacities change. All 128 frozen guests and
 language/compiler, profile and memory checks pass; sampled stack margins remain
 145/66 bytes. Both SD packages/images are refreshed with matching hashes. See
-[measurements and both-board checks](basic/CALL_CONVENTION.md).
+[measurements and both-board checks](basic/completed/CALL_CONVENTION.md).
 
 Larger code-space recovery and string-commit/preparation placement remain
 measured future work. Preserve the writer's 64-byte workspace, source/string/bank
@@ -90,7 +90,7 @@ pass, including continuous 3000-report streams at 80 Hz and forced-overflow
 recovery. File cursors accelerate shared reads, with no extra banks or resident
 BSS. Both emulator images are refreshed. The user confirms all supplied
 input/performance hardware checks pass on both systems (2026-11-30).
-See basic/INPUT_STACK_PERFORMANCE.md; broader release gates remain separate.
+See basic/completed/INPUT_STACK_PERFORMANCE.md; broader release gates remain separate.
 
 Both CPU ports have staged boot, bank objects, FAT mutation commands, RTC
 software, cooperative cancellation, shared input/frame/bitmap/PSG services,

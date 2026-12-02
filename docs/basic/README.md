@@ -9,33 +9,18 @@
 - [Build/run guide](../../src/apps/basic/README.md) and
   [test guide](../../tests/basic/README.md).
 
-## Performance and acceptance reports
+## Evidence and archives
 
-- [Parser calling conventions and token matching](CALL_CONVENTION.md): combined
-  optimization for both CPUs, code/stack budgets and three focused hardware checks;
-  accepted on both boards.
-- [Shared lexer code-space recovery](CODE_SPACE.md): per-overlay savings,
-  exhaustive byte checks, runtime tradeoffs and hardware steps; accepted on both boards.
-- [Numeric array writes in the engine](ARRAY_WRITE.md): shared C copy reduction,
-  performance tradeoffs and hardware checks; accepted on both boards.
-- [Shared module transitions](MODULE_TRANSITIONS.md): measured copy paths and
-  the next numeric-array assignment experiment; no guest binary changes.
-- [6502 resident bank-copy loop](BANK_COPY_6502.md): C optimization, measurements
-  and hardware checks; accepted on 6502 hardware.
-- [Z80 restore buffer](BASIC_RESTORE_BUFFER.md): hardware-accepted optimization,
-  measurements, manifest and per-case results.
-- [Warm bank-copy/interpreter profile](BASIC_WARM_PROFILE.md): baseline counters
-  and next experiments.
-- [Sector-aligned overlay reads](OVERLAY_READ_PERFORMANCE.md): accepted cold-load
-  optimization and its CSV evidence.
-- [Input retention and stack performance](INPUT_STACK_PERFORMANCE.md): input
-  transport, shared file-service and BASIC retention work, with package manifests
-  and results. This report includes earlier failed candidates as historical evidence.
+- [Completed milestones](completed/README.md): accepted performance/input work
+  and completed host profiles, with their manifests, results and measurements.
 - [Initial release evidence](BASIC_RELEASE_EVIDENCE.md): historical frozen sweep
-  and cancellation follow-up; later reports supersede its retained failures.
+  and cancellation follow-up. Retained failures are superseded by later reports;
+  the overall release checklist remains open.
 
-CSV manifests, measurements and results are kept beside their reports. Generated
-binaries and full test logs remain under `output/`.
+Completed reports are archived, not deleted. Keep references, compatibility,
+plans and open release gates here. Only move a bounded milestone after its
+implementation and required acceptance are complete; keep its CSV evidence
+beside it. Historical hardware procedures are not recurring test requests.
 
 Current priorities and acceptance boundaries are maintained in
 [NEXT_WORK](../NEXT_WORK.md) and [WORK_STATUS](../WORK_STATUS.md).

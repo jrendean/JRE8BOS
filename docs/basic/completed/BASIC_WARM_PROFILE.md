@@ -1,5 +1,11 @@
 # Warm BASIC bank-copy and interpreter profile
 
+> Completed milestone archive. Measurements and deployment instructions describe
+> the recorded candidate, not a request to install or retest an older package.
+> Historical hardware checks are retained as evidence, not recurring gates.
+> Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
+> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+
 Measured 2026-12-01 against commit `291f4d2`, both CPUs at simulated 10 MHz,
 IRQ disconnected. This milestone adds host-only measurements; production BASIC,
 overlays and SYSTEM are unchanged. Audio/PSG work remains on hold.
@@ -73,7 +79,7 @@ No new assembly implementation is introduced.
 
 ## Reproduction and verification
 
-Build the guest harness as described in [the test guide](../../tests/basic/README.md),
+Build the guest harness as described in [the test guide](../../../tests/basic/README.md),
 then run:
 
 ```powershell

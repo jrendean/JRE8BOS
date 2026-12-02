@@ -9,7 +9,7 @@ OS ABI and stack reservations are preserved. All 128 frozen guests pass;
 language/compiler, profiling and memory checks pass. Sampled stack margins
 remain 145/66 bytes. Both SD folders/images are refreshed and all 18 staged
 hashes match. See
-[measurements, validation and both-board checks](basic/CALL_CONVENTION.md).
+[measurements, validation and both-board checks](basic/completed/CALL_CONVENTION.md).
 Audio/PSG work remains paused.
 
 Shared BASIC lexer code-space recovery complete, hardware-accepted on both
@@ -22,7 +22,7 @@ byte values are checked with both production compilers. Language/compiler/media,
 profiling and memory gates pass; sampled stack margins remain 145/66 bytes.
 Warm scalar cycles rise 1.6% on 6502; sampled Z80 warm cases improve up to 1.2%.
 Both SD packages/images match frozen hashes. See
-[per-region savings, tradeoffs and hardware steps](basic/CODE_SPACE.md).
+[per-region savings, tradeoffs and hardware steps](basic/completed/CODE_SPACE.md).
 This is a bounded first recovery; larger structural work remains. Audio is paused.
 
 Shared BASIC numeric-array write optimization complete, hardware-accepted on
@@ -36,7 +36,7 @@ grows 453/463 bytes, leaving 118/1972 bytes; other sampled workloads cost
 0.2–2.6% more cycles and startup about 2% more. All capacities, banks, ABI and
 stack reservations are unchanged. Only BASIC.COM/BASIC.OVL change per CPU;
 both SD packages/images match frozen hashes. See
-[measurements, tradeoffs and both-board steps](basic/ARRAY_WRITE.md).
+[measurements, tradeoffs and both-board steps](basic/completed/ARRAY_WRITE.md).
 Audio remains paused; code-space recovery is ongoing.
 
 Shared BASIC module-transition profile complete (2026-12-01), baseline 5f82e1c:
@@ -48,7 +48,7 @@ No same-module reloads occur in these samples. Four numeric array assignments
 consume roughly half the warm array case in engine/memory copy round trips;
 reusing existing write helpers inside the engine is the next experiment, within
 its 571-byte 6502 reserve and unchanged stack/input limits. See
-[measurements and scope](basic/MODULE_TRANSITIONS.md). Audio remains paused.
+[measurements and scope](basic/completed/MODULE_TRANSITIONS.md). Audio remains paused.
 
 6502 resident bank-copy C optimization complete, hardware-accepted by user
 report (2026-12-01): advancing flat pointers/remaining length and narrowing the
@@ -59,7 +59,7 @@ resident BSS and all reservation/capacity/ABI limits are unchanged. All 63 froze
 Sampled C-stack margin remains 145 bytes; minimum adapter phase remains 1,343
 cycles. Expanded bank probes pass both CPUs, both memory gates pass, and the
 Z80 kernel rebuild is byte-identical. Only 6502 SYSTEM.BIN changes; its SD tree
-and managed image are refreshed. See [measurements and hardware steps](basic/BANK_COPY_6502.md).
+and managed image are refreshed. See [measurements and hardware steps](basic/completed/BANK_COPY_6502.md).
 Reboot after copying the new kernel. Audio remains on hold.
 
 Z80 BASIC restore-buffer optimization complete, hardware-accepted by user
@@ -70,7 +70,7 @@ Sampled stack margin remains 66 bytes; both memory gates pass. Z80 frontend
 is 3646 bytes plus 896 BSS, ending at $3EBE with 322 bytes free. Shared layouts,
 format, banks and capacities are unchanged. The 6502 rebuild is byte-identical
 and its smoke/warm checks pass. Only Z80 BASIC.COM changes; its SD package and
-managed emulator image are refreshed. See [measurements and hardware steps](basic/BASIC_RESTORE_BUFFER.md).
+managed emulator image are refreshed. See [measurements and hardware steps](basic/completed/BASIC_RESTORE_BUFFER.md).
 Audio remains on hold; 6502 resident-copy profiling is next.
 
 Warm bank-copy/interpreter profiling complete (2026-12-01): all 22 workload
@@ -79,7 +79,7 @@ Warm language cases spend 72–92% (6502) / 43–56% (Z80) in cached resident ba
 service, with additional Z80 copy/input overhead. Production binaries and
 memory limits are unchanged; no hardware update is needed. Next experiments
 are a bounded Z80 transfer-buffer increase and 6502 resident copy-loop work.
-See [results and scope limits](basic/BASIC_WARM_PROFILE.md). Audio remains on hold.
+See [results and scope limits](basic/completed/BASIC_WARM_PROFILE.md). Audio remains on hold.
 
 Sector-aligned overlay follow-up complete, hardware-accepted 2026-12-01: BASIC reads
 at most 492 payload bytes first, then aligned sector chunks and an exact tail.
@@ -92,7 +92,7 @@ VI and FWRITE are byte-identical. Both SD packages/images are updated.
 The user confirms the supplied CONTROLS, SAVE/reload and INPUT Ctrl-C/retry
 checks pass on both 6502 and Z80 (2026-12-01). This milestone is complete;
 broader release and paused audio checks remain separate. See
-[measurements, manifests and test steps](basic/OVERLAY_READ_PERFORMANCE.md).
+[measurements, manifests and test steps](basic/completed/OVERLAY_READ_PERFORMANCE.md).
 
 Baseline 04aad86 retention/performance follow-up, hardware-accepted (2026-11-30): format-14
 BASIC retains 2047 events in existing 6502 bank space and services input during
@@ -111,7 +111,7 @@ Z80 cold workloads improve 40–54% and warm PRINT stays within 0.1% of baseline
 6502 cold workloads regress 18–22% and warm PRINT about 9%. Sector-aligned reads
 and fixed-code recovery remain ongoing work. Current observed stack margins are
 145/66 bytes on 6502/Z80. Source/string/bank/stack limits remain unchanged.
-See [candidate results, measurements and hardware steps](basic/INPUT_STACK_PERFORMANCE.md).
+See [candidate results, measurements and hardware steps](basic/completed/INPUT_STACK_PERFORMANCE.md).
 Audio/PSG development and 6502 audible acceptance remain on hold pending parts.
 
 Initial C performance/stack pass, before the retention fix (2026-11-30): 6502 warm input delivery falls from
@@ -122,7 +122,7 @@ steady-input case still fails during cache/module work and remains open.
 Smaller conversion windows and on-demand Z80 reference descriptors increase
 the deepest observed Z80 margin from 26 to 63 bytes in focused cases; a long
 VAL workload costs 1–2% more. Both CPU builds and memory gates pass. Hardware
-acceptance is pending; see [measurements and test steps](basic/INPUT_STACK_PERFORMANCE.md).
+acceptance is pending; see [measurements and test steps](basic/completed/INPUT_STACK_PERFORMANCE.md).
 Audio/PSG work and 6502 audio acceptance are on hold pending parts, as requested.
 
 Historical format-13 hardware follow-up, 2026-11-30: updated 6502 raw INPUT events appear normal.

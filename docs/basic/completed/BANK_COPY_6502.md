@@ -1,5 +1,11 @@
 # 6502 resident bank-copy loop
 
+> Completed milestone archive. Measurements and deployment instructions describe
+> the recorded candidate, not a request to install or retest an older package.
+> Historical hardware checks are retained as evidence, not recurring gates.
+> Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
+> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+
 Measured 2026-12-01 against hardware-accepted commit `47eccda`. This is a shared
 OS bank-service optimization, measured with BASIC callers. Z80 code and all
 BASIC packages remain unchanged; only 6502 SYSTEM.BIN changes.
@@ -66,6 +72,8 @@ Local evidence is under
 Stack sampling is not a proof of the worst possible stack depth.
 
 ## Hardware checks
+
+Change-specific scope: 6502 resident bank transfers, exercised by an array program and a repeated warm RUN. Add input/storage checks only when their interaction with the changed transfer path needs physical confirmation. The broader original steps below are historical; unchanged Z80 binaries need no retest.
 
 Passed on 6502 by user report (2026-12-01). This completes acceptance of the
 resident bank-copy optimization; the steps below are retained for reproduction.

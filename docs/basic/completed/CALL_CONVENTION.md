@@ -1,5 +1,11 @@
 # BASIC parser calls and token matching
 
+> Completed milestone archive. Measurements and deployment instructions describe
+> the recorded candidate, not a request to install or retest an older package.
+> Historical hardware checks are retained as evidence, not recurring gates.
+> Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
+> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+
 Measured 2026-12-01 against hardware-accepted commit `9e5d2f9`. This package
 combines a shared C token-matching optimization with compiler register-argument
 annotations for four internal helpers. Both CPUs get a measurable improvement.

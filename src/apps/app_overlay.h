@@ -8,7 +8,7 @@
 #define APP_OVERLAY_SCRATCH_BYTES 512U
 #define APP_OVERLAY_LIMIT 0x7D00U
 #ifndef APP_OVERLAY_VERSION
-/* VI defaults to 12; BASIC's private context uses 14. FWRITE stays 12. */
+/* VI defaults to 12; BASIC's private context uses 15. FWRITE stays 12. */
 #define APP_OVERLAY_VERSION 12
 #endif
 #define APP_OVERLAY_BASIC 1
@@ -19,6 +19,7 @@
 #define APP_OVERLAY_BASICCTL 6
 #define APP_OVERLAY_BASICDEV 7
 #define APP_OVERLAY_VI 8
+#define APP_OVERLAY_BASICFIL 9
 /* exact, when supplied, is {payload bytes, API address, BSS address, BSS bytes}. */
 void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size,const unsigned int* exact);
 #endif

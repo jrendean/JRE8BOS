@@ -5,6 +5,14 @@
 #include <string.h>
 #include <stddef.h>
 static basic* display_current;
+/* Mutable service defaults, excluding the fixed frontend callback. */
+static const unsigned char service_defaults[]={
+    0,0,0,0,0,0,0,0,255,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    255,255,255,255,255,255
+};
+typedef char service_defaults_fit[(sizeof service_defaults==
+    offsetof(basic_runtime,event)-offsetof(basic_runtime,file_mode))?1:-1];
 static unsigned char display_checkpoint(void) {
     if(display_current->host.cancel && display_current->host.cancel()) {
         display_current->error=BASIC_BREAK; return 1;
@@ -15,15 +23,21 @@ static unsigned char display_checkpoint(void) {
 static unsigned char prompt(basic_runtime* r) {
     const char* p;
     app_puts("Ready\n"); app_getline(r->interpreter.text,sizeof r->interpreter.text);
-    if((r->interpreter.text[0]=='B' || r->interpreter.text[0]=='b') &&
-       (r->interpreter.text[1]=='Y' || r->interpreter.text[1]=='y') &&
-       (r->interpreter.text[2]=='E' || r->interpreter.text[2]=='e') && !r->interpreter.text[3]) return BASIC_OP_DONE;
-    p=r->interpreter.text; while(*p==' ' || *p=='\t') ++p;
+    p=r->interpreter.text;
+    if((p[0]=='B' || p[0]=='b') && (p[1]=='Y' || p[1]=='y') &&
+       (p[2]=='E' || p[2]=='e') && !p[3]) return BASIC_OP_DONE;
+    while(*p==' ' || *p=='\t') ++p;
     r->module_kind=(unsigned char)(*p>='0' && *p<='9');
     r->phase=3; return BASIC_OP_SUBMIT;
 }
 static unsigned char next(basic_runtime* r) {
     char arguments[APP_INPUT_BUFFER]; char* argv[APP_MAX_ARGS]; int argc;
+    if(!r->phase) {
+        /* Cached .COM entry clears BSS, but initialized runtime data survives.
+         * Preserve the fixed callback pointer; reset mutable service values. */
+        r->interpreter.request=0;
+        memcpy(&r->file_mode,service_defaults,sizeof service_defaults);
+    }
     if(r->interpreter.request==BASIC_REQUEST_COMMIT && !r->interpreter.error) {
         basic* b=&r->interpreter;
         b->host.read=basic_store_read; b->host.write=basic_store_write;

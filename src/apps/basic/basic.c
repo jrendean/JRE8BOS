@@ -39,7 +39,7 @@ static void next_statement(basic* b) {
 /* The service IDs are the existing requests; local actions occupy a separate
  * range. Generate names and actions from one list so they cannot drift. */
 enum { COMMAND_REM=64,COMMAND_END,COMMAND_GOTO,COMMAND_NEXT,COMMAND_DATA,
-       COMMAND_IF,COMMAND_ELSE,COMMAND_LET };
+       COMMAND_IF,COMMAND_ELSE,COMMAND_LET,COMMAND_LINE };
 #define BASIC_COMMANDS(X) \
     X("PRINT",BASIC_REQUEST_PRINT) X("REM",COMMAND_REM) \
     X("END",COMMAND_END) X("STOP",COMMAND_END) X("GOTO",COMMAND_GOTO) \
@@ -50,7 +50,7 @@ enum { COMMAND_REM=64,COMMAND_END,COMMAND_GOTO,COMMAND_NEXT,COMMAND_DATA,
     X("IF",COMMAND_IF) X("ELSE",COMMAND_ELSE) X("LED",BASIC_REQUEST_LED) \
     X("TEXT",BASIC_REQUEST_TEXT) X("LOCATE",BASIC_REQUEST_LOCATE) \
     X("SPRITE",BASIC_REQUEST_SPRITE) X("SPRLOAD",BASIC_REQUEST_SPRLOAD) \
-    X("LET",COMMAND_LET)
+    X("LET",COMMAND_LET) X("CLOSE",BASIC_REQUEST_CLOSE) X("LINE",COMMAND_LINE)
 #define COMMAND_NAME(name,action) name "\0"
 #define COMMAND_ACTION(name,action) action,
 static const char command_names[]=BASIC_COMMANDS(COMMAND_NAME);
@@ -96,6 +96,12 @@ static unsigned char statement(basic *b)
         else b->request=BASIC_REQUEST_ELSE;
         break;
     case COMMAND_LET: basic_assignment(b); break;
+    case COMMAND_LINE: {
+        const char* start=b->cursor;
+        if(word(b,"INPUT")) b->request=BASIC_REQUEST_LINE_INPUT;
+        else { b->cursor=start-4; b->request=BASIC_REQUEST_DEVICE; }
+        break;
+    }
     default:
         if(letter(*b->cursor) && letter(b->cursor[1]) && !basic_token(b->cursor,"MID$"))
             b->request=BASIC_REQUEST_DEVICE;
@@ -110,6 +116,7 @@ static void execute(basic *b)
         if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
         /* Literal paths are parsed by the file service, without preparation. */
         if(word(b,"FILES")) { b->request=BASIC_REQUEST_FILES; return; }
+        if(word(b,"OPEN")) { b->request=BASIC_REQUEST_OPEN; return; }
         if(basic_needs_prepare(b)) {
             if(!b->running) {
                 if(strlen(b->cursor)>=BASIC_LINE_BYTES) { b->error=BASIC_FULL; return; }
@@ -203,6 +210,9 @@ static void run_loop(basic* b,unsigned char continuing) {
         else { b->pc.row=b->next_row; b->pc.column=0; }
     }
     b->running=b->flow=b->for_count=b->call_count=0;
+#ifdef JRE8BOS_APP
+    basic_channels_reset(b);
+#endif
 }
 static void run(basic* b) {
     memset(b->variables,0,sizeof b->variables); reset_data(b); basic_arrays_clear(b);

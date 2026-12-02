@@ -391,3 +391,24 @@ Board-programmed sources are separate from host OS/application code:
 
 The ROM stays in `src/rom/` because it is built as part of each platform's host
 system image, not programmed as an independent board firmware project.
+
+## Sequential text records
+
+Native apps can link `app_text_read.c` and include `app_text_read.h`; BASIC's
+file overlay uses the same helper. Open a normal OS read handle, zero an
+`app_text_reader`, then call `app_text_read_line(handle,&reader,buffer,limit,
+&length,checkpoint)`. Its 67-byte caller-owned state includes a 64-byte read-ahead
+buffer. Keep state and destination outside mapped bank windows during calls.
+
+`APP_TEXT_OK` supplies a record length without a terminator or added NUL.
+`APP_TEXT_EOF` means no record; IO, LONG and BREAK report failure, with length
+zero and potentially modified output bytes. CR, LF and CRLF delimit records;
+a final unterminated record and embedded binary bytes are retained. Zero the
+reader on every new handle. Close the OS handle on every exit path.
+
+`app_text_peek` returns an unsigned next byte or a negative status. Successful
+record reads prime lookahead, so EOF inspection is already buffered. Cancellation
+is checked before each OS refill; callers needing an immediate operation-boundary
+check should check there too. File offsets may advance on failed operations;
+callers must define their own recovery/commit contract. This app-linked C helper
+adds no resident ABI or BASIC dependency, and native games call it directly.

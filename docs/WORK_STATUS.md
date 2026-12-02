@@ -1,5 +1,7 @@
 # Work status and completion boundaries
 
+[BASIC read channels](basic/completed/READ_CHANNELS.md) implemented (2026-12-02); hardware-accepted on both systems by user report (2026-12-02). Two read-only channels, LINE INPUT/EOF and shared native text-reader services. Both emulator targets and physical systems pass; no further file-channel hardware check is pending.
+
 [BASIC command dispatch recovery](basic/completed/COMMAND_DISPATCH.md) implemented
 (2026-12-02), hardware-accepted on both systems by user report (2026-12-02).
 CMDCHK.BAS passed; this bounded milestone is complete. Engine payloads

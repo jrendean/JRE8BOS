@@ -2,8 +2,7 @@
 # Portable General-Purpose BASIC Plan
 
 Current bounded file slice: [FILES and parser recovery](completed/FILE_SERVICES.md).
-FILES is implemented and hardware-accepted on both systems (2026-12-02); sequential channels
-remain a separate feature after additional code-space recovery.
+FILES is implemented and hardware-accepted on both systems (2026-12-02); the [read channels](completed/READ_CHANNELS.md) implements bounded OPEN/CLOSE, LINE INPUT and EOF, accepted on both systems (2026-12-02).
 
 The current format-14 performance candidate, stack samples and compression
 experiment are measured in [MEMORY_REVIEW.md](../MEMORY_REVIEW.md). The user accepts the hardware smoke on both systems (2026-11-29); physical timing comparisons remain open, and older results below are historical.

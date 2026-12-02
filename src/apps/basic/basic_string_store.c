@@ -12,7 +12,7 @@ unsigned char basic_string_record(basic* b,const basic_string_target* t,unsigned
 io: b->error=BASIC_IO; return 0;
 }
 
-#if !defined(JRE8BOS_APP) || defined(BASIC_MEMORY_MODULE) || defined(BASIC_CONTROL_MODULE)
+#if !defined(JRE8BOS_APP) || defined(BASIC_CONTROL_MODULE)
 char basic_string_buffer[256];
 #endif
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE)

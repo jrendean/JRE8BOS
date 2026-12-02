@@ -95,6 +95,7 @@ void basic_prepare(basic* b) {
         basic_spaces(b); if(*b->cursor!='(') goto done;
         p=b->cursor;
     } else if(basic_word(b,"READ")) { dimension=2; p=b->cursor; }
+    else if(basic_word(b,"LINE") && basic_word(b,"INPUT")) { dimension=2; p=b->cursor; }
     else if(basic_word(b,"DIM")) { dimension=1; p=b->cursor; }
     else p=start;
     for(;;) {

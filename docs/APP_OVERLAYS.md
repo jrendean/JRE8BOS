@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI stays 0x002E;
-module format 14 is private to this app; the shared FWRITE and VI modules remain version 12. CPU interrupts remain disconnected.
+module format 15 is private to this app; the shared FWRITE and VI modules remain version 12. CPU interrupts remain disconnected.
 
 VI.COM also uses the checked loader and FWRITE.OVL, with a separate kind-8
 VI.OVL and fixed editor context. Its code cache and document have their own
@@ -10,7 +10,7 @@ build/header/CRC checks for both apps. This remains an app-private format.
 
 ## Package and responsibilities
 
-Deploy all eight matching files under OS. Normal make targets stage them.
+Deploy all nine matching files under OS. Normal make targets stage them.
 SAVE protects every basename below, including prefixed paths and mixed case.
 
 | File | Responsibility |
@@ -22,6 +22,7 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 | BASICIO.OVL | FOR setup/zero-trip scanning, GOSUB/RETURN, INPUT, DATA/READ/RESTORE, LIST, SPRLOAD and LED |
 | BASICSTR.OVL | String evaluation, INKEY$, numeric device queries, PRINT and numeric preparation and common console/graphics PRINT formatting |
 | BASICMEM.OVL | DIM, sprite positioning, LOCATE, IF branch scanning, graphics TEXT and file-command parsing/protection |
+| BASICFIL.OVL | Two sequential read channels using the shared native text reader |
 | FWRITE.OVL | FAT replacement from a callback or bank object through fixed workspace |
 
 ## Memory and ownership
@@ -47,7 +48,7 @@ hold private state and code caches without a fifth catalog slot.
 
 | Offset inside BASIC-A, not a CPU address | Use |
 | --- | --- |
-| $8000-$83FF | Device state and saved graphics session |
+| $8000-$83FF | Device state/session (first 768 bytes); two 67-byte text readers at $8300 |
 | $8400-$9FFF | Validated BASICCTL payload cache; bounded before the input ring |
 | $A000-$BFFF | 6502 event ring: 2048 four-byte slots, 2047 usable |
 | $C000-$FFFE | Validated BASICDEV payload cache |
@@ -61,16 +62,15 @@ including private storage within both source objects.
 
 The string mailbox contains resolved targets, lengths, MID$ parameters and
 256 value bytes. BASICSTR and BASICIO evaluate/edit directly into its value
-area. BASICMEM retains a separate buffer for old-value reads and atomic MID$
-patching. A per-statement INKEY$ cache occupies the unused scratch tail, so
+area. BASICMEM no longer reserves an unused 256-byte string buffer; BASICCTL owns old-value reads and atomic MID$ patching. A per-statement INKEY$ cache occupies the unused scratch tail, so
 repeated length/window parsing samples each source occurrence once. LOAD and
 pending commits never own scratch simultaneously. Code loads preserve it.
 
-BASIC-B offsets $8000-$BFFF cache BASICSTR and $C000-$FFFE cache BASICMEM.
+BASIC-B offsets $8000-$BFFF cache BASICSTR and $C000-$FFFE cache BASICMEM or BASICFIL with paired invalidation.
 The inactive source object holds the engine at offset 0 and BASICIO at $4000;
 these two caches are invalidated before source edits or LOAD. The original
 BASIC-A/B handles retain their private tails across source-handle swaps.
-Every code cache has a separate slot, avoiding eviction on string commits.
+The memory/file pair shares one slot; replacing either invalidates its peer before writing. Other roles retain their separate slots, including string commits.
 The fixed frontend dispatches service requests and resumes directly; BASICCTL
 handles startup, prompting, string commits and final reporting.
 
@@ -162,16 +162,16 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 14
+## Private module format, version 15
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | BASIC role versions 14; shared writer and VI remain 12 |
+| 4 | BASIC role versions 15; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
-| 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices |
+| 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices, 8 VI, 9 sequential files |
 | 7 | Reserved zero |
 | 8 | Load base $4200 |
 | 10 | Payload bytes |
@@ -183,10 +183,10 @@ The 20-byte header uses explicit little-endian unsigned words.
 The loader checks all identity/range fields, API size/address, exact read/EOF
 and CRC before publishing an API pointer. Cached modules additionally match the
 frontend's expected layout tuple. Older versions and wrong-CPU modules are
-rejected. Format 14 adds the fixed transfer-capture callback and uses 64/96-byte
+rejected. Format 15 adds two EOF flags and owned read handles to the private context; format 14 added the fixed transfer-capture callback and uses 64/96-byte
 source/value and snapshot transfers on 6502/Z80. Z80 restores use a separate
 256-byte buffer without changing the format. FWRITE retains its version-12 ABI for VI compatibility; all
-eight matching BASIC files must be deployed together.
+nine matching BASIC files must be deployed together.
 
 ## Strings and numeric preparation
 
@@ -218,20 +218,21 @@ unchanged. Physical acceptance and worst-case stack high-water remain separate.
 Further code-load optimization, graphical scrolling/layout, further sprite/resource formats, PCM/music and
 the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 
-## Current measured regions (2026-12-01, format 14)
+## Current measured regions (2026-12-02, format 15)
 
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
-| stub | 4341/514; $3FF7 | 3671/900; $3EDB |
-| BASIC | 14706/0; $7B72 | 12539/2; $72FD |
-| BASICCTL | 7065/258; $5E9B | 5116/260; $5700 |
+| stub | 4806/56; $3FFE | 4203/415; $3F0A |
+| BASIC | 15103/0; $7CFF | 12815/2; $7411 |
+| BASICCTL | 7122/258; $5ED4 | 5195/260; $574F |
 | BASICDEV | 14336/636; $7C7C | 12440/638; $7516 |
 | BASICIO | 14967/10; $7C81 | 13268/12; $75E0 |
-| BASICSTR | 15068/0; $7CDC | 13328/2; $7612 |
-| BASICMEM | 14615/258; $7C19 | 12127/260; $7263 |
+| BASICSTR | 15098/0; $7CFA | 13293/2; $75EF |
+| BASICMEM | 14628/2; $7B26 | 12140/4; $7170 |
+| BASICFIL | 9055/69; $65A4 | 7106/71; $5E09 |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
-The fixed frontend has 9/293 bytes of space on 6502/Z80; further growth requires space
+The fixed frontend has 2/246 bytes of space on 6502/Z80; further growth requires space
 recovery. The builder enforces these boundaries rather than reducing the stack.
 
 The combined [parser optimization](basic/completed/CALL_CONVENTION.md) is hardware-accepted

@@ -1,5 +1,7 @@
 # Completed BASIC milestones
 
+[Sequential read channels](READ_CHANNELS.md): OPEN/CLOSE, LINE INPUT and EOF; READCHK.BAS passed on both physical systems by user report (2026-12-02).
+
 [Command dispatch recovery](COMMAND_DISPATCH.md): 387/558 engine bytes recovered
 on 6502/Z80, with faster measured workloads. CMDCHK.BAS passed on both systems
 by user report (2026-12-02); profile/result/hash evidence is archived beside it.

@@ -17,14 +17,16 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/tests/basic/$board-bank.COM") -Destination (Join-Path $staged 'OS/BNKTEST.COM')
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.OVL"),(Join-Path $BasicRoot "$board/BASICIO.OVL"),(Join-Path $BasicRoot "$board/BASICSTR.OVL"),(Join-Path $BasicRoot "$board/BASICMEM.OVL"),(Join-Path $BasicRoot "$board/BASICCTL.OVL"),(Join-Path $BasicRoot "$board/BASICDEV.OVL"),(Join-Path $BasicRoot "$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
-        if($case -eq 'c-text' -or $case -eq 'c-game') {
+    $fileModule=Join-Path $BasicRoot "$board/BASICFIL.OVL"
+    if(Test-Path -LiteralPath $fileModule) { Copy-Item -LiteralPath $fileModule -Destination (Join-Path $staged 'OS') }
+    if($case -eq 'c-text' -or $case -eq 'c-game') {
         $native=if($case -eq 'c-text'){'TEXTDEMO.COM'}else{'GAME.COM'}
         $nativePath=Join-Path $BasicRoot "$board/$native"
         if(!(Test-Path -LiteralPath $nativePath)) { $nativePath=Join-Path $repoRoot "output/$board/$native" }
         Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'GAMES')
     }
-    if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-')) {
-        $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}elseif($case.StartsWith('dev-')){'BASICDEV.OVL'}elseif($case.StartsWith('ctl-')){'BASICCTL.OVL'}else{'BASIC.OVL'}
+    if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-') -or $case.StartsWith('fil-')) {
+        $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}elseif($case.StartsWith('dev-')){'BASICDEV.OVL'}elseif($case.StartsWith('ctl-')){'BASICCTL.OVL'}elseif($case.StartsWith('fil-')){'BASICFIL.OVL'}else{'BASIC.OVL'}
         $modulePath=Join-Path $staged "OS/$module"
         if($case.EndsWith('-missing')) { Remove-Item -LiteralPath $modulePath }
         else {
@@ -33,7 +35,7 @@ foreach($board in $Machine) {
             elseif($case.EndsWith('-wrongcpu')) { $bytes[5]=if($board -eq '6502'){2}else{1} }
             elseif($case.EndsWith('-truncated')) { $bytes=[byte[]]$bytes[0..40] }
             elseif($case.EndsWith('-oldversion')) {
-                $bytes[4]=if($module -eq 'FWRITE.OVL'){11}else{13}
+                $bytes[4]=if($module -eq 'FWRITE.OVL'){11}else{14}
                 # Keep the CRC valid: this must fail the version gate alone.
                 $crc=0xFFFF
                 $table=@(0x0000,0x1021,0x2042,0x3063,0x4084,0x50A5,0x60C6,0x70E7,0x8108,0x9129,0xA14A,0xB16B,0xC18C,0xD1AD,0xE1CE,0xF1EF)
@@ -49,10 +51,16 @@ foreach($board in $Machine) {
         }
     }
     Copy-Item -LiteralPath (Join-Path $repoRoot 'assets/basic/COUNT.BAS') -Destination $staged
-    Copy-Item -Path (Join-Path $repoRoot 'assets/basic/*.BAS') -Destination (Join-Path $staged 'BASIC') -Force
+    Copy-Item -Path (Join-Path $repoRoot 'assets/basic/*.BAS'),(Join-Path $repoRoot 'assets/basic/*.TXT') -Destination (Join-Path $staged 'BASIC') -Force
     if($case -eq 'files') {
         New-Item -ItemType Directory -Force -Path (Join-Path $staged 'FSDIR/EMPTY') | Out-Null
         [IO.File]::WriteAllText((Join-Path $staged 'FSDIR/ONE.TXT'),"fixture`n",[Text.Encoding]::ASCII)
+    }
+    if($case -eq 'channels') {
+        [IO.File]::WriteAllText((Join-Path $staged 'MIXED.TXT'),"one`r`ntwo`rthree`n`nlast",[Text.Encoding]::ASCII)
+        [IO.File]::WriteAllText((Join-Path $staged 'LONGOK.TXT'),('x'*255)+"`r`n",[Text.Encoding]::ASCII)
+        [IO.File]::WriteAllText((Join-Path $staged 'LONGBAD.TXT'),('y'*256)+"`n",[Text.Encoding]::ASCII)
+        [IO.File]::WriteAllBytes((Join-Path $staged 'EMPTY.TXT'),[byte[]]@())
     }
     if($case -eq 'sprites') {
         $sprite=[byte[]](0..128 | ForEach-Object { $_ -bxor 0x5A })

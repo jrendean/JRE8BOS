@@ -43,7 +43,7 @@ unsigned char basic_input_kind(basic* b) {
 #endif
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 unsigned char basic_numeric_function(const char** cursor) {
-static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0";
+static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0EOF\0";
     const char *name=names,*p; unsigned char kind=1;
     while(*name) {
         p=basic_token(*cursor,name);
@@ -57,6 +57,9 @@ static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0";
 #endif
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 void basic_arrays_clear(basic* b) {
+#ifdef JRE8BOS_APP
+    basic_channels_reset(b);
+#endif
     if(b->string_store!=BASIC_NO_STORE) b->host.release(b->string_store);
     b->string_store=BASIC_NO_STORE;
     if(b->array_store!=BASIC_NO_STORE) b->host.release(b->array_store);

@@ -19,7 +19,7 @@ unsigned char basic_string_value(basic*);
 unsigned char basic_needs_prepare(basic*);
 void basic_prepare(basic*);
 /* Shared transient editor/evaluation buffer; never part of fixed context. */
-#if !defined(JRE8BOS_APP) || defined(BASIC_MEMORY_MODULE) || defined(BASIC_CONTROL_MODULE)
+#if !defined(JRE8BOS_APP) || defined(BASIC_CONTROL_MODULE)
 extern char basic_string_buffer[256];
 #else
 #define basic_string_buffer (basic_string_message.value)
@@ -45,6 +45,7 @@ unsigned char basic_string_record(basic*,const basic_string_target*,unsigned int
 void basic_string_stage(basic*,const basic_string_target*,unsigned int,unsigned int,unsigned int,unsigned char);
 void basic_memory_execute(basic*);
 void basic_files(basic*,const char*);
+void basic_channels_reset(basic*);
 void basic_string_dimension(basic*,unsigned char,unsigned int);
 void basic_string_commit(basic*,const basic_string_target*,unsigned int);
 /* Apply one staged assignment after its evaluator has unwound. */

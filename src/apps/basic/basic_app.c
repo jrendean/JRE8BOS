@@ -9,7 +9,19 @@ typedef char basic_control_cache_fits[(BASIC_CONTROL_BYTES<=BASIC_INPUT_OFFSET-B
 #include <string.h>
 #include "basic_mouse_queue.h"
 
-static basic_runtime runtime;
+static void console_output(char);
+static unsigned char cancel(void);
+static int key(void);
+static int query(unsigned char);
+static unsigned char event(os_input_event_t*);
+/* Initialize the live context directly, rather than retaining a second host
+ * callback table. Unspecified interpreter fields start at zero as before. */
+static basic_runtime runtime={
+    {{console_output,cancel,0,0,0,0,0,0,0,key,query}},
+    0,0,0,0,0, /* phase, file mode, operation, save, module */
+    0,0,0,0,BASIC_NO_STORE, /* graphics, audio, service state */
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1},{OS_INVALID_HANDLE,OS_INVALID_HANDLE},event,{0}
+};
 #define interpreter runtime.interpreter
 #define input interpreter.text
 static unsigned char cache_valid;
@@ -188,7 +200,6 @@ static unsigned char event(os_input_event_t* out) {
 static int query(unsigned char index) {
     return runtime.values[index];
 }
-static const basic_host host={console_output,cancel,0,0,0,0,0,0,0,key,query};
 
 static void cleanup(void) {
     (void)app_mem_bank_object_release(interpreter.string_store);
@@ -224,13 +235,14 @@ unsigned char basic_engine_transfer(void) {
 }
 typedef struct { unsigned int exact[4],offset; unsigned char kind,mask; const char* path; unsigned char pad[2]; } module;
 typedef char module_descriptor_size[(sizeof(module)==16)?1:-1];
-static const module modules[6]={
-    {{BASIC_CONTROL_BYTES,BASIC_CONTROL_ENTRY,BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES},BASIC_CONTROL_OFFSET,APP_OVERLAY_BASICCTL,1,"\\OS\\BASICCTL.OVL",{0,0}},
-    {{BASIC_DEVICE_BYTES,BASIC_DEVICE_ENTRY,BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES},BASIC_DEVICE_OFFSET,APP_OVERLAY_BASICDEV,2,"\\OS\\BASICDEV.OVL",{0,0}},
-    {{BASIC_ENGINE_BYTES,BASIC_ENGINE_ENTRY,BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES},0,APP_OVERLAY_BASIC,4,"\\OS\\BASIC.OVL",{0,0}},
-    {{BASIC_IO_BYTES_IMAGE,BASIC_IO_ENTRY,BASIC_IO_BSS,BASIC_IO_BSS_BYTES},16384,APP_OVERLAY_BASICIO,8,"\\OS\\BASICIO.OVL",{0,0}},
-    {{BASIC_STR_BYTES,BASIC_STR_ENTRY,BASIC_STR_BSS,BASIC_STR_BSS_BYTES},32768U,APP_OVERLAY_BASICSTR,16,"\\OS\\BASICSTR.OVL",{0,0}},
-    {{BASIC_MEM_BYTES,BASIC_MEM_ENTRY,BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES},49152U,APP_OVERLAY_BASICMEM,32,"\\OS\\BASICMEM.OVL",{0,0}}
+static const module modules[7]={
+    {{BASIC_CONTROL_BYTES,BASIC_CONTROL_ENTRY,BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES},BASIC_CONTROL_OFFSET,APP_OVERLAY_BASICCTL,1,"\\OS\\BASICCTL.OVL",{254,0}},
+    {{BASIC_DEVICE_BYTES,BASIC_DEVICE_ENTRY,BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES},BASIC_DEVICE_OFFSET,APP_OVERLAY_BASICDEV,2,"\\OS\\BASICDEV.OVL",{253,0}},
+    {{BASIC_ENGINE_BYTES,BASIC_ENGINE_ENTRY,BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES},0,APP_OVERLAY_BASIC,4,"\\OS\\BASIC.OVL",{251,0}},
+    {{BASIC_IO_BYTES_IMAGE,BASIC_IO_ENTRY,BASIC_IO_BSS,BASIC_IO_BSS_BYTES},16384,APP_OVERLAY_BASICIO,8,"\\OS\\BASICIO.OVL",{247,0}},
+    {{BASIC_STR_BYTES,BASIC_STR_ENTRY,BASIC_STR_BSS,BASIC_STR_BSS_BYTES},32768U,APP_OVERLAY_BASICSTR,16,"\\OS\\BASICSTR.OVL",{239,0}},
+    {{BASIC_MEM_BYTES,BASIC_MEM_ENTRY,BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES},49152U,APP_OVERLAY_BASICMEM,32,"\\OS\\BASICMEM.OVL",{159,0}},
+    {{BASIC_FIL_BYTES,BASIC_FIL_ENTRY,BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES},49152U,APP_OVERLAY_BASICFIL,64,"\\OS\\BASICFIL.OVL",{159,0}}
 };
 static void* load_module(unsigned char index) {
     const module* m=&modules[index]; void* api; unsigned char mask=m->mask;
@@ -238,7 +250,8 @@ static void* load_module(unsigned char index) {
     if((cache_valid&mask) && basic_module_restore(store,m->offset,(void*)APP_OVERLAY_BASE,m->exact[0])) {
         memset((void*)m->exact[2],0,m->exact[3]); return (void*)m->exact[1];
     }
-    cache_valid&=(unsigned char)~mask;
+    /* Paired roles share one cache slot; clear its other owner before writes. */
+    cache_valid&=m->pad[0];
     api=app_overlay_load(m->path,m->kind,4,m->exact);
     if(api && store!=BASIC_NO_STORE && ((const app_overlay_cache_api*)api)->store(store,m->offset,m->exact[0],engine_buffer)) cache_valid|=mask;
     return api;
@@ -250,52 +263,52 @@ static unsigned char device(unsigned char stopping) {
     api->execute(&runtime); return (unsigned char)(!stopping || (!runtime.graphics && !runtime.audio));
 }
 void transient_main(void) {
-    const basic_control_api* control; const basic_io_api* io;
-    const app_file_overlay_api* writer; unsigned char operation;
-    static unsigned char failed; /* Startup clears BSS; this entry runs once. */
+    union {
+        const basic_control_api* control;
+        const basic_io_api* io;
+        const app_file_overlay_api* writer;
+    } service;
 #ifdef BASIC_INPUT_DIAGNOSTICS
     app_puts("BASIC input diagnostics\n");
 #endif
-    interpreter.active=interpreter.spare=interpreter.array_store=interpreter.string_store=BASIC_NO_STORE;
-    state_store=BASIC_NO_STORE;
-    runtime.event=event;
+    state_store=interpreter.active=interpreter.spare=interpreter.array_store=interpreter.string_store=BASIC_NO_STORE;
+    runtime.phase=0; /* The shell may rerun this initialized image from cache. */
     for(;;) {
         if(interpreter.request && interpreter.request!=BASIC_REQUEST_COMMIT && !interpreter.error) {
             runtime.module_kind=3+(interpreter.request>>4);
-            operation=interpreter.request==BASIC_REQUEST_DEVICE?BASIC_OP_DEVICE:BASIC_OP_IO;
+            runtime.operation=interpreter.request==BASIC_REQUEST_DEVICE?BASIC_OP_DEVICE:BASIC_OP_IO;
         } else if((runtime.operation==BASIC_OP_IO || runtime.operation==BASIC_OP_DEVICE) &&
-                interpreter.request!=BASIC_REQUEST_COMMIT) operation=BASIC_OP_RESUME;
+                interpreter.request!=BASIC_REQUEST_COMMIT) runtime.operation=BASIC_OP_RESUME;
         else {
-            control=(const basic_control_api*)load_module(0);
-            if(!control) { failed=1; break; }
-            operation=control->next(&runtime);
+            service.control=(const basic_control_api*)load_module(0);
+            if(!service.control) { runtime.operation=1; break; }
+            runtime.operation=service.control->next(&runtime);
         }
-        runtime.operation=operation;
-        if(operation==BASIC_OP_DONE) break;
-        if(operation==BASIC_OP_IO) {
-            io=(const basic_io_api*)load_module(runtime.module_kind);
-            if(io) io->execute(&interpreter);
+        if(runtime.operation==BASIC_OP_DONE) break;
+        if(runtime.operation==BASIC_OP_IO) {
+            service.io=(const basic_io_api*)load_module(runtime.module_kind);
+            if(service.io) service.io->execute(&interpreter);
             else { interpreter.error=BASIC_IO; interpreter.request=0; }
-        } else if(operation==BASIC_OP_WRITE) {
-            writer=(const app_file_overlay_api*)app_overlay_load("\\OS\\FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *writer,0);
-            if(!writer || writer->replace_object(pending_save,interpreter.active,interpreter.used,(unsigned char*)interpreter.io)!=FAT_OK)
+        } else if(runtime.operation==BASIC_OP_WRITE) {
+            service.writer=(const app_file_overlay_api*)app_overlay_load("\\OS\\FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *service.writer,0);
+            if(!service.writer || service.writer->replace_object(pending_save,interpreter.active,interpreter.used,(unsigned char*)interpreter.io)!=FAT_OK)
                 interpreter.error=BASIC_IO;
-        } else if(operation==BASIC_OP_DEVICE || operation==BASIC_OP_STOP) {
-            if(operation==BASIC_OP_DEVICE) interpreter.request=0;
-            if(!device((unsigned char)(operation==BASIC_OP_STOP)) && (runtime.graphics || runtime.audio)) { failed=2; break; }
+        } else if(runtime.operation==BASIC_OP_DEVICE || runtime.operation==BASIC_OP_STOP) {
+            if(runtime.operation==BASIC_OP_DEVICE) interpreter.request=0;
+            if(!device((unsigned char)(runtime.operation==BASIC_OP_STOP)) && (runtime.graphics || runtime.audio)) { runtime.operation=2; break; }
         } else {
-            engine=(const basic_overlay_api*)load_module(2); if(!engine) { failed=3; break; }
-            if(operation==BASIC_OP_INIT) {
-                engine->init(&interpreter,&host); interpreter.transfer_capture=capture;
+            engine=(const basic_overlay_api*)load_module(2); if(!engine) { runtime.operation=3; break; }
+            if(runtime.operation==BASIC_OP_INIT) {
+                engine->init(&interpreter,&interpreter.host); interpreter.transfer_capture=capture;
                 state_store=interpreter.active; io_store=interpreter.spare;
-            } else if(operation==BASIC_OP_LOAD) {
-                cache_valid&=51; (void)engine->load(&interpreter,input);
-            } else if(operation==BASIC_OP_SUBMIT) {
+            } else if(runtime.operation==BASIC_OP_LOAD) {
+                cache_valid&=115; (void)engine->load(&interpreter,input);
+            } else if(runtime.operation==BASIC_OP_SUBMIT) {
                 runtime.save_pending=0;
-                if(runtime.module_kind) cache_valid&=51;
+                if(runtime.module_kind) cache_valid&=115;
                 (void)engine->submit(&interpreter,input);
-            } else if(operation==BASIC_OP_RESUME) {
-                if(interpreter.pending==BASIC_PENDING_LOAD) cache_valid&=51;
+            } else if(runtime.operation==BASIC_OP_RESUME) {
+                if(interpreter.pending==BASIC_PENDING_LOAD) cache_valid&=115;
                 (void)engine->resume(&interpreter);
             }
             if(!(cache_valid&4) && interpreter.spare!=BASIC_NO_STORE)
@@ -303,6 +316,6 @@ void transient_main(void) {
         }
     }
     if(runtime.graphics || runtime.audio) (void)device(1);
-    if(failed) { app_puts("cannot load "); app_puts(modules[failed-1].path+1); app_putc('\n'); }
-    cleanup(); app_exit(failed || interpreter.error);
+    if(runtime.operation) { app_puts("cannot load "); app_puts(modules[runtime.operation-1].path+1); app_putc('\n'); }
+    cleanup(); app_exit(runtime.operation|interpreter.error);
 }

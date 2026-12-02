@@ -12,8 +12,7 @@ contains proposals, not a requirement to implement every feature for release.
 
 Accepted on both systems: [FILES and shared parser recovery](completed/FILE_SERVICES.md).
 Accepted on both systems: [command dispatch recovery](completed/COMMAND_DISPATCH.md),
-freeing 387/558 engine bytes on 6502/Z80 (2026-12-02). Next design bounded
-sequential read channels and recover space in their owning overlay as needed.
+freeing 387/558 engine bytes on 6502/Z80 (2026-12-02). [Read channels](completed/READ_CHANNELS.md) implement two read-only channels; READCHK.BAS passed on both systems (2026-12-02). Writes remain a separate slice.
 Earlier guides are not a cumulative validation list.
 
 | Order | Work | Completion boundary |
@@ -21,7 +20,7 @@ Earlier guides are not a cumulative validation list.
 | 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; define scrolling and richer formatting/layout as later slices |
 | 2 | More sprite/asset bindings | Four logical instances of one image are implemented in the current batch; multiple image resources, sizes, formats and VRAM/palette allocation remain later shared-C extensions |
 | 3 | Array extensions | [String DATA/READ](completed/STRING_DATA.md) is implemented and accepted on both systems (2026-12-02); one-dimensional numeric/string arrays already exist. Define multidimensional arrays, OPTION BASE and explicit bounds/capacity/error semantics as separate bounded slices |
-| 4 | File/directory APIs | FILES is implemented and hardware-accepted on both systems (2026-12-02). Recover engine/overlay code space, then define sequential read channels, EOF, errors, handle lifetime and cleanup together; writes need a separate failed-write contract using shared services. Random records are later |
+| 4 | File/directory APIs | FILES is implemented and hardware-accepted on both systems (2026-12-02). Two read-only channels, LINE INPUT, EOF and handle cleanup are implemented and accepted on both systems; writes need a separate failed-write contract using shared services. Random records are later |
 | 5 | Numeric/math feasibility | Measure a shared software real-number backend on both compilers before integration; define precision, integer/real conversion, division, overflow, formatting and useful math functions, MOD/integer division and explicit type/suffix rules; then build the trajectory example |
 | 6 | Structured execution/source | Separately specify multiline IF, CONT and edit invalidation, structured loops/error handling, longer variable names/types, unnumbered source and procedures; preserve current numbered-source compatibility |
 | 7 | Remaining board bindings | Define LCD geometry/commands, RTC DATE$/TIME$, seeded random generation and richer capability information; use shared services and explicit missing-device behavior |

@@ -652,6 +652,71 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"-3276832767") && !strstr(serial+offset,"? "));
         goto finished;
     }
+    if(!strcmp(test,"channels-break")) {
+        command("10 OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        command("20 PRINT \"CHANNEL ACTIVE\"\r","Ready");
+        command("30 GOTO 30\r","Ready");
+        command("RUN\r","CHANNEL ACTIVE");
+        offset=command("\003","Ready"); CHECK(strstr(serial+offset,"Break"));
+        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1:CLOSE\r","Ready");
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"channels")) {
+        command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\READCHK.BAS\r","A:\\>");
+        CHECK(strstr(serial+offset,"PASS: TWO CHANNELS, BLANK LINES, ARRAYS AND EOF"));
+        CHECK(strstr(serial+offset,"PASS: CLOSE AND REOPEN") && strstr(serial+offset,"FILE READ CHECK COMPLETE"));
+        CHECK(!strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
+        command("BASIC\r","Ready");
+        offset=command("PRINT EOF(1);EOF(2)\r","Ready"); CHECK(strstr(serial+offset,"-1-1\r\n"));
+        offset=command("PRINT EOF(0)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT EOF(3)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("OPEN \"MIXED.TXT\" FOR INPUT AS #3\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("OPEN \"MIXED.TXT\" FOR INPUT AS #1 X\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("SAVE \"OS\\BASICFIL.OVL\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        command("CLOSE #1:CLOSE #2:CLOSE\r","Ready");
+        command("OPEN \"MIXED.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"0\r\n"));
+        { uint64_t reads=machine->vera.card.reads;
+          offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"0\r\n") && machine->vera.card.reads==reads); }
+        offset=command("LINE INPUT #1,A$:PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"one\r\n"));
+        offset=command("LINE INPUT #1,A$:PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"two\r\n"));
+        offset=command("LINE INPUT #1,A$:PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"three\r\n"));
+        offset=command("LINE INPUT #1,A$:PRINT LEN(A$)\r","Ready"); CHECK(strstr(serial+offset,"0\r\n"));
+        offset=command("LINE INPUT #1,A$:PRINT A$;EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"last-1\r\n"));
+        command("CLOSE\r","Ready");
+        command("OPEN \"LONGOK.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("LINE INPUT #1,A$:PRINT LEN(A$);EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"255-1\r\n"));
+        command("CLOSE\r","Ready"); command("A$=\"kept\"\r","Ready");
+        command("OPEN \"LONGBAD.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("LINE INPUT #1,A$\r","Ready"); CHECK(strstr(serial+offset,"String too long"));
+        offset=command("PRINT A$;EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"kept-1\r\n"));
+        command("OPEN \"EMPTY.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        offset=command("LINE INPUT #1,A$\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("LINE INPUT #1,Z$(0)\r","Ready"); CHECK(strstr(serial+offset,"Array not dimensioned"));
+        offset=command("PRINT A$;EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"kept-1\r\n"));
+        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("OPEN \"BASIC/READTWO.TXT\" FOR INPUT AS #1\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("A=1/0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
+        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready"); command("NEW\r","Ready");
+        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        command("10 PRINT EOF(1):END\r","Ready");
+        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("LOAD \"MISSING.BAS\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        command("OPEN \"BASIC/READTWO.TXT\" FOR INPUT AS #2\r","Ready"); command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\READCHK.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"FILE READ CHECK COMPLETE") && !strstr(serial+offset,"? "));
+        goto finished;
+    }
     if(!strcmp(test,"dispatch")) {
         offset=command("pRiNt\t7\r","Ready"); CHECK(strstr(serial+offset,"7\r\n"));
         offset=command("PRINT1 1\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
@@ -718,6 +783,20 @@ int main(int argc,char **argv)
         command("RESTORE\r","Ready");
         offset=command("READ A$,Z$(0)\r","Ready"); CHECK(strstr(serial+offset,"Array not dimensioned"));
         offset=command("READ A$:PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"kept\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strncmp(test,"fil-",4)) {
+        command("10 OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error in 10"));
+        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        offset=command("A=9:PRINT A\r","Ready"); CHECK(strstr(serial+offset,"9\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strncmp(test,"fil-",4)) {
+        command("10 OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error in 10"));
+        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
+        offset=command("A=9:PRINT A\r","Ready"); CHECK(strstr(serial+offset,"9\r\n"));
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strncmp(test,"mem-",4)) {

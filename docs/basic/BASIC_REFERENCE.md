@@ -45,7 +45,7 @@ program. There is no BASIC HELP or keyword-completion command yet.
 It accepts one filename argument, resolves it through the OS filesystem, and
 does not enter interactive mode after finishing. Success returns app status 0;
 load/runtime errors return status 1. An invalid argument count displays
-`Usage: BASIC [file.bas]` and returns status 1. No filename extension is added.
+`Usage: BASIC [file.bas]` and returns nonzero status. No filename extension is added.
 
 In interactive mode, enter `BYE` on its own to return to the shell. Its letters
 are case-insensitive, but this session command must have no surrounding spaces
@@ -54,11 +54,11 @@ statement sequence. Interactive exit returns status 0 even if an earlier input
 produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
-Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with matching version-12 modules. Older systems report `BASIC requires OS ABI 002E`.
+Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
+`0x002E` or later), with BASIC format-15 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
-failure reports Program full and returns status 1; partial allocations are
+failure reports Program full and returns nonzero status; partial allocations are
 released. DIM may reserve a third object for arrays (two more banks and one
 additional catalog slot; see DIM); string assignment may reserve a fourth
 object (four banks/one slot; see strings). BYE, file-mode completion and fatal overlay
@@ -193,7 +193,7 @@ RUN, NEW, successful LOAD and exit release the string object and restore all
 string names to empty. Failed LOAD, source edits, SAVE, END/STOP, break and
 runtime errors retain strings. SAVE serializes source only, never live values.
 A fresh RUN must execute the assignments that build its strings. String and
-array assignments evaluate through BASICSTR and commit through BASICMEM; keep all matching package files available.
+array assignments evaluate through BASICSTR and commit through BASICCTL; keep all matching package files available.
 
 ### String comparisons
 
@@ -441,6 +441,8 @@ without LET and numbered-line editing are also supported syntax.
 | READ | `READ reference {, reference}...` | Direct execution or stored program |
 | RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
 | FILES | `FILES ["directory"]` | Direct/stored; text-console directory listing, current directory by default; see the [file-service contract](completed/FILE_SERVICES.md) |
+| OPEN, CLOSE, LINE INPUT | Read-only #1/#2 file channels | Direct/stored; literal filenames, scalar/string-array record targets |
+| EOF | `EOF(channel)` | -1 if closed/at end, otherwise 0; channel 1 or 2 |
 | IF, THEN, ELSE | `IF expression THEN arm [ELSE arm]` | Direct/stored inline statements; jumps require stored source |
 | END | `END` | Direct execution or stored program; stops statement execution |
 | STOP | `STOP` | Same current behavior as END |
@@ -537,7 +539,7 @@ Install OS/BASIC.COM, OS/BASIC.OVL, OS/BASICIO.OVL, OS/BASICSTR.OVL and OS/FWRIT
 The frontend temporarily swaps code modules to fit the app window. A missing,
 incompatible or corrupt writer reports File error and reloads the engine so
 the program can still run. If the engine itself cannot be loaded/reloaded,
-BASIC prints `BASIC: cannot load OS\BASIC.OVL` and exits with status 1.
+BASIC prints `BASIC: cannot load OS\BASIC.OVL` and exits with nonzero status.
 
 In the current emulator, guest writes use the session's volatile SD overlay.
 SAVE followed by LOAD works during that session, but closing the emulator
@@ -793,7 +795,7 @@ optionally preceded by a quoted prompt
 and semicolon. It works in direct mode, interactive RUN and `BASIC file.bas`.
 The prompt text is printed literally, followed by `? `; without a custom prompt
 only `? ` is printed. A colon in the prompt is ordinary text. Prompt escapes,
-INPUT lists, INPUT file channels and LINE INPUT are not implemented.
+INPUT lists and numeric INPUT file channels are not implemented. Read text records with LINE INPUT #n,A$; see the file-channel section below.
 
 For a numeric target, enter one decimal integer in -32768..32767. An optional `+` or `-` must touch
 the first digit; surrounding spaces/tabs are allowed. Empty lines, expressions
@@ -913,6 +915,45 @@ raw memory/port commands are not available as BASIC extensions yet.
 
 ## Files and LOAD format
 
+### Sequential read channels
+
+```basic
+10 OPEN "BASIC/READONE.TXT" FOR INPUT AS #1
+20 IF EOF(1) THEN 50
+30 LINE INPUT #1,A$:PRINT A$
+40 GOTO 20
+50 CLOSE #1
+```
+
+Two read-only channels are available. OPEN accepts a nonempty literal OS path
+of at most 31 bytes, FOR INPUT AS, and a literal #1 or #2. CLOSE #n closes one
+channel; bare CLOSE closes both, including already closed channels. Reopening
+an occupied channel is a File error. Output/append/random modes and filename
+expressions are future work.
+
+LINE INPUT #n,A$ reads one whole record into a scalar string or string-array
+element. CR, LF and CRLF terminate records; blank records and a final record
+without a terminator are valid. Terminators are excluded; other bytes, including
+NUL, are retained. The limit is 255 bytes. A longer record gives String too long;
+reading a closed channel or past EOF gives File error. The previous destination
+value survives these errors and invalid targets. This is separate from the
+ASCII numbered-source rules for LOAD below.
+
+EOF(n) returns -1 when no next record remains or the channel is closed, otherwise
+0. Its numeric argument must be 1 or 2. OPEN and each successful read prime a
+64-byte shared reader, so repeated EOF calls do not advance the file or read SD.
+Check EOF before reading; an empty file has EOF=-1 immediately after OPEN.
+
+RUN, NEW, successful LOAD, END/STOP, program fallthrough, errors, Ctrl-C and exit
+close owned channels. Failed LOAD also closes them while retaining the existing
+program and variables. Ordinary direct statements preserve open channels.
+Errors cannot restore file bytes already consumed before a later string commit
+failure. No additional application bank or catalog slot is allocated for readers.
+
+Run BASIC BASIC/READCHK.BAS with READONE.TXT and READTWO.TXT in BASIC/ for the
+self-checking two-channel example; no interaction is needed.
+
+
 Programs are plain ASCII, not tokenized files. The guest loader accepts printable
 ASCII bytes 32..126, horizontal tab, LF and CR; it removes CR before validation,
 so use LF or CRLF line endings. A CR-only file does not form separate lines.
@@ -947,7 +988,7 @@ only for the current emulator session until persistent SD overlays are added.
 
 An error is printed as `? message`, followed by ` in n` when running a numbered
 line. Interactive errors return to Ready. File-execution errors return to the
-shell with status 1. The displayed messages are:
+shell with nonzero status. The displayed messages are:
 
 | Message | Typical cause |
 | --- | --- |
@@ -1179,9 +1220,8 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-14 package: BASIC.COM,
-BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL
-and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
+services as GAME. Install the complete matching format-15 package: BASIC.COM,
+BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input
 
@@ -1341,9 +1381,9 @@ These spellings are targets/proposals, not currently accepted syntax:
 
 | Area | Planned or proposed surface |
 | --- | --- |
-| Further storage work | Larger/dynamic string storage, file channels and broader recovery behavior |
+| Further storage work | Larger/dynamic string storage, write/append/random channels and broader recovery behavior |
 | Further control flow | Multiline IF, structured loops/procedures, continuation semantics |
-| Further input | INPUT lists/channels, LINE INPUT and additional raw-key bindings |
+| Further input | INPUT lists/numeric channels and additional raw-key bindings |
 | Values | Real numbers, multidimensional arrays, OPTION BASE, math functions |
 | Console/graphics | Scrolling, richer layout and further modes; bounded TEXT and graphical PRINT/LOCATE are implemented |
 | VERA resources and access | BLOAD, SPRITE, TILE, VPEEK/VPOKE |

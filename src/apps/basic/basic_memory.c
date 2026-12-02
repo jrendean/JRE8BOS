@@ -168,7 +168,7 @@ ready:
     if(operation==BASIC_REQUEST_SAVE) {
         static const char protected_names[]=
             "BASIC.COM\0BASIC.OVL\0BASICIO.OVL\0BASICSTR.OVL\0BASICMEM.OVL\0"
-            "BASICCTL.OVL\0BASICDEV.OVL\0FWRITE.OVL\0";
+            "BASICCTL.OVL\0BASICDEV.OVL\0BASICFIL.OVL\0FWRITE.OVL\0";
         const char *leaf=name,*q=name,*blocked=protected_names;
         while(*q) { if(*q=='/' || *q=='\\' || *q==':') leaf=q+1; ++q; }
         while(*blocked) {

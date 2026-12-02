@@ -1197,3 +1197,17 @@ Implementation thoughts:
 - A `make size` or `make report` target would make it easier to see when a refactor helps or hurts.
 - Keep ABI versions bumped whenever vectors change.
 - Prefer adding new vector entries at the end of structs to reduce churn.
+
+### Serial paste reliability
+
+- [ ] Investigate burst UART receive loss in the shared shell/console path.
+  User report (2026-12-02): pasting BASIC BASIC/READCHK.BAS yields
+  BASIC BASIC/READCHK on 6502 and BASIC BASIC/READCH on Z80. Polling currently
+  consumes one UART byte per console event, followed by serial/VERA echo and
+  cursor work; RTS is asserted statically. FIFO overrun is suspected, not yet
+  confirmed. Reproduce with unpaced emulator UART bursts, observe LSR overrun,
+  measure drain latency and evaluate bounded shared receive buffering/echo
+  batching and flow control within resident memory limits. Existing guest
+  command helpers pace each transmitted character and do not cover this case.
+  Temporary hardware workaround to verify: terminal paste delay of 10 ms per
+  character. Keep this separate from accepted BASIC file-channel functionality.

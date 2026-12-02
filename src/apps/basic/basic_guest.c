@@ -1,6 +1,7 @@
 #include "basic.h"
 #include "basic_io.h"
 #include "basic_value.h"
+#include "basic_channels.h"
 #include "app_common.h"
 #include "platform.h"
 #include "app_overlay.h"
@@ -53,11 +54,16 @@ static unsigned char finish(basic* b) {
         if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
         (void)basic_resume(b);
     }
+    if(b->error || b->stopped) basic_channels_reset(b);
     return b->error;
 }
 unsigned char basic_guest_resume(basic* b) {
     bind(&b->host);
     (void)basic_resume(b); return finish(b);
+}
+unsigned char basic_guest_load(basic* b,const char* name) {
+    bind(&b->host);
+    (void)basic_load(b,name); return finish(b);
 }
 unsigned char basic_guest_submit(basic* b,const char* text) {
     bind(&b->host);

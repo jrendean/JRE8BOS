@@ -39,6 +39,7 @@ small existing C engine before committing to the long-term implementation.
 | Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal integer or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |
 | Program data | Mixed integer/quoted-string `DATA` lists, `READ A[,B$(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
+| Sequential files | Two read-only OPEN/CLOSE channels; LINE INPUT into scalar/string-array targets, CR/LF/CRLF and 255-byte records, EOF(1..2), deterministic cleanup; see [read-channel validation](completed/READ_CHANNELS.md) |
 | Directory listing | `FILES ["directory"]`, direct/stored and text-mode only; OS paths, one name per line, `/` for directories, close on success/error/Ctrl-C; accepted on both systems (2026-12-02) |
 | SAVE | Guest ASCII create/replace, including empty programs, using a shared app-local FAT writer overlay; program/variables retained |
 | Devices | `LED index,state`: indices 1..2, state 0/1; existing shared LED driver preserves UART MCR bits |
@@ -58,7 +59,7 @@ separately from active release gates.
 
 ## Required later slices
 
-The eight-file format-14 package is documented in APP_OVERLAYS.md. Source
+The nine-file format-15 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -71,7 +72,7 @@ validated module caches. The 512-byte stack gate and OS ABI 0x002E are unchanged
 Edits/LOAD commit by swapping source handles after success. SAVE stores only
 ASCII source. RUN/NEW/successful LOAD clear arrays/strings; failed LOAD, edits,
 SAVE and runtime errors retain them. Exit releases all objects. Loop/call stacks
-use logical offsets and are not saved. Deploy all eight matching module files.
+use logical offsets and are not saved. Deploy all nine matching package files.
 
 - SAVE code-size gate is resolved by app-local overlays. The original monolithic
   link exceeded the 6502 region; a fixed frontend now retains program/variables

@@ -24,7 +24,9 @@ typedef struct {
     unsigned char phase, file_mode,operation,save_pending,module_kind;
     /* Graphics bits: 0 owns the session, 1 validates the sprite, 2 homes PRINT. */
     unsigned char graphics, audio, service_ready, service_operation,service_store;
-    int values[13];
+    /* Input values 0..12 and EOF flags 13..14. */
+    int values[15];
+    unsigned char file_handles[2];
     unsigned char (*event)(os_input_event_t*);
     app_bitmap_text_cursor text_cursor;
 } basic_runtime;

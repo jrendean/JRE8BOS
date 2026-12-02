@@ -7,9 +7,9 @@ integer feasibility slice. See [the full language reference](../../../docs/basic
 and [delivery plan](../../../docs/basic/BASIC_PLAN.md) for implemented versus planned work.
 
 Build with `make app_6502_BASIC app_z80_BASIC`. Deploy BASIC.COM, BASIC.OVL,
-BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL and FWRITE.OVL
-together under `OS`, with SYSTEM.BIN ABI `0x002E` or later; all eight private
-format-12 files must match. Normal `apps_6502`/`apps_z80`
+BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL and FWRITE.OVL
+together under `OS`, with SYSTEM.BIN ABI `0x002E` or later; all nine package
+files must match (BASIC private format 15; shared FWRITE format 12). Normal `apps_6502`/`apps_z80`
 staging copies that package and examples into `BASIC` on each SD tree.
 Staging automatically refreshes the managed emulator SD image. The PowerShell
 launcher also checks for manual staging edits; reopen an existing emulator

@@ -12,7 +12,7 @@ New-Item -ItemType Directory -Force -Path $work | Out-Null
 $syscall=if($Machine -eq '6502'){'src/platform/6502/app/app_syscall.s'}else{'src/platform/z80/app/app_syscall.asm'}
 $startup=if($Machine -eq '6502'){'src/platform/6502/app/transient_start.s'}else{'src/platform/z80/app/transient_start.asm'}
 $io=if($Machine -eq 'z80'){@('src/platform/z80/common/io_z80.asm')}else{@()}
-if(!$FrontendOnly) { Build 'BASIC' @('src/apps/basic/basic.c','src/apps/basic/basic_line_number.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_guest.c','src/apps/basic/basic_store.c','src/apps/basic/basic_overlay.c','src/apps/app_overlay_cache.c') @('-DBASIC_ENGINE') $false }
+if(!$FrontendOnly) { Build 'BASIC' @('src/apps/basic/basic.c','src/apps/basic/basic_channels.c','src/apps/basic/basic_line_number.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_guest.c','src/apps/basic/basic_store.c','src/apps/basic/basic_overlay.c','src/apps/app_overlay_cache.c') @('-DBASIC_ENGINE') $false }
 $engineMap=Get-Content (Join-Path $work 'BASIC.map') -Raw
 $engineEntry=Address $engineMap '_app_overlay_api'
 $engineBytes=([IO.File]::ReadAllBytes((Join-Path $work 'BASIC.bin'))).Length
@@ -39,8 +39,9 @@ if($controlBytes -gt 7168 -or $deviceBytes -gt 16383) { throw 'BASIC module exce
 if(!$FrontendOnly) { Build 'BASICIO' (@('src/apps/basic/basic_io.c','src/apps/basic/basic_line_number.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c','src/apps/app_overlay_cache.c','src/apps/app_platform_led.c','src/drivers/driver_led_bank.c','src/apps/app_sprite_load.c','src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c','src/apps/app_platform_vera.c')+$io) @('-DBASIC_IO_MODULE','-DAPP_VERA_TRANSFER_ONLY') $false }
 if(!$FrontendOnly) { Build 'BASICSTR' @('src/apps/app_capabilities.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_string_execute.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c','src/apps/app_overlay_cache.c') @('-DBASIC_STRING_MODULE') $false }
 if(!$FrontendOnly) { Build 'BASICMEM' (@('src/apps/basic/basic_memory.c','src/apps/basic/basic_files.c','src/apps/basic/basic_sprite.c','src/apps/basic/basic_arguments.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c','src/apps/app_bitmap_text.c','src/apps/app_platform_vera.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c','src/apps/app_overlay_cache.c')+$io) @('-DBASIC_MEMORY_MODULE') $false }
+if(!$FrontendOnly) { Build 'BASICFIL' @('src/apps/basic/basic_file.c','src/apps/basic/basic_channels.c','src/apps/app_text_read.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/app_overlay_cache.c') @('-DBASIC_FILE_MODULE','-DBASIC_IO_MODULE') $false }
 $cacheDefines=@()
-foreach($pair in @(@('BASICIO','IO'),@('BASICSTR','STR'),@('BASICMEM','MEM'))) {
+foreach($pair in @(@('BASICIO','IO'),@('BASICSTR','STR'),@('BASICMEM','MEM'),@('BASICFIL','FIL'))) {
     $map=Get-Content (Join-Path $work ($pair[0]+'.map')) -Raw
     $bytes=([IO.File]::ReadAllBytes((Join-Path $work ($pair[0]+'.bin')))).Length
     if($bytes -gt 16384 -or $engineBytes -gt 16384) { throw 'BASIC spare-source cache slot exceeded' }
@@ -52,7 +53,7 @@ foreach($pair in @(@('BASICIO','IO'),@('BASICSTR','STR'),@('BASICMEM','MEM'))) {
 if($InputDiagnostics -and $Machine -ne 'z80') { throw 'Input diagnostics currently require Z80' }
 $diagDefines=if($InputDiagnostics){@('-DBASIC_INPUT_DIAGNOSTICS')}else{@()}
 $frontendInput=if($Machine -eq 'z80'){@('src/apps/basic/basic_mouse_queue.c')}else{@()}
-Build 'stub' (@($startup,$syscall,'src/apps/basic/basic_app.c','src/apps/app_overlay.c')+$io+$frontendInput) (@("-DAPP_OVERLAY_VERSION=14","-DBASIC_ENGINE_BYTES=$engineBytes","-DBASIC_ENGINE_ENTRY=$engineEntry","-DBASIC_ENGINE_BSS=$engineBss","-DBASIC_ENGINE_BSS_BYTES=$engineBssBytes","-DBASIC_CONTROL_BYTES=$controlBytes","-DBASIC_CONTROL_BSS=$controlBss","-DBASIC_CONTROL_BSS_BYTES=$controlBssBytes","-DBASIC_CONTROL_ENTRY=$controlEntry","-DBASIC_DEVICE_BYTES=$deviceBytes","-DBASIC_DEVICE_BSS=$deviceBss","-DBASIC_DEVICE_BSS_BYTES=$deviceBssBytes","-DBASIC_DEVICE_ENTRY=$deviceEntry")+$cacheDefines+$diagDefines) $true
+Build 'stub' (@($startup,$syscall,'src/apps/basic/basic_app.c','src/apps/app_overlay.c')+$io+$frontendInput) (@("-DAPP_OVERLAY_VERSION=15","-DBASIC_ENGINE_BYTES=$engineBytes","-DBASIC_ENGINE_ENTRY=$engineEntry","-DBASIC_ENGINE_BSS=$engineBss","-DBASIC_ENGINE_BSS_BYTES=$engineBssBytes","-DBASIC_CONTROL_BYTES=$controlBytes","-DBASIC_CONTROL_BSS=$controlBss","-DBASIC_CONTROL_BSS_BYTES=$controlBssBytes","-DBASIC_CONTROL_ENTRY=$controlEntry","-DBASIC_DEVICE_BYTES=$deviceBytes","-DBASIC_DEVICE_BSS=$deviceBss","-DBASIC_DEVICE_BSS_BYTES=$deviceBssBytes","-DBASIC_DEVICE_ENTRY=$deviceEntry")+$cacheDefines+$diagDefines) $true
 if($FrontendOnly) { return }
 $rtc=if($Machine -eq '6502'){'src/platform/6502/app/rtc_timestamp_6502.s'}else{'src/platform/z80/app/rtc_timestamp_z80.asm'}
 $read=if($Machine -eq '6502'){'src/platform/6502/common/vera_sd_read_6502.s'}else{'src/platform/z80/common/vera_sd_read_z80.asm'}

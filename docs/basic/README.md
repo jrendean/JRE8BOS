@@ -18,6 +18,8 @@
 
 ## Recent accepted work
 
+- [Sequential read channels](completed/READ_CHANNELS.md): OPEN/CLOSE, LINE INPUT and EOF; READCHK.BAS passed on both systems (2026-12-02).
+
 - [Command dispatch recovery](completed/COMMAND_DISPATCH.md): engine space recovered and
   CMDCHK.BAS passed on both systems (2026-12-02).
 

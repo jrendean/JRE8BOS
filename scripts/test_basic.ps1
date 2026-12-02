@@ -32,6 +32,11 @@ $filesBuild=Invoke-Cc65Build -Compiler $compiler -CompilerArguments @('-t','sim6
 if($filesBuild -ne 0) { throw 'BASIC FILES fixture build failed' }
 & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) $filesFixture
 if($LASTEXITCODE -ne 0) { throw 'BASIC FILES fixture failed' }
+$textFixture=Join-Path $testRoot 'text-read-tests'
+$textBuild=Invoke-Cc65Build -Compiler $compiler -CompilerArguments @('-t','sim65c02','-Os','-Isrc/include','-Isrc/apps','tests/basic/text_read_test.c','-o',$textFixture) -BaseDirectory $repoRoot
+if($textBuild -ne 0) { throw 'Shared text reader fixture build failed' }
+& (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) $textFixture
+if($LASTEXITCODE -ne 0) { throw 'Shared text reader fixture failed' }
 if($Guest) {
     foreach($board in $Machine) {
         $probe=Join-Path $testRoot "$board-bank.COM"
@@ -57,6 +62,11 @@ if($Guest) {
     if($LASTEXITCODE -ne 0) { throw 'Native BASIC FILES fixture build failed' }
     & $filesNative
     if($LASTEXITCODE -ne 0) { throw 'Native BASIC FILES fixture failed' }
+    $textNative=Join-Path $testRoot 'text-read-native.exe'
+    & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/include /Isrc/apps tests/basic/text_read_test.c "/Fo$testRoot/" "/Fe$textNative"
+    if($LASTEXITCODE -ne 0) { throw 'Native text reader fixture build failed' }
+    & $textNative
+    if($LASTEXITCODE -ne 0) { throw 'Native text reader fixture failed' }
     foreach($fixture in @('basic','if','flow','flow-io','data','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
         $defines=@(if($fixture -eq 'devices'){'/DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'/DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'/DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'/DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'/DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'/DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'/DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('/DBASIC_FUNCTION_TESTS','/DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'/DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'if'){'/DBASIC_IF_TESTS'}elseif($fixture -eq 'data'){@('/DBASIC_FLOW_TESTS','/DBASIC_FLOW_IO_TESTS','/DBASIC_DATA_TESTS')}elseif($fixture -eq 'flow-io'){@('/DBASIC_FLOW_TESTS','/DBASIC_FLOW_IO_TESTS')}elseif($fixture -eq 'flow'){'/DBASIC_FLOW_TESTS'})
         $native=Join-Path $testRoot "$fixture-native.exe"

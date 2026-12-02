@@ -6,6 +6,8 @@ tasks are not proof of missing implementations. Sizes below describe relative
 scope, not time estimates or guaranteed hardware outcomes. Each row has its
 own completion boundary; completing one does not close the whole BASIC plan.
 
+Latest accepted milestone: [BASIC read channels](basic/completed/READ_CHANNELS.md). READCHK.BAS passed on both physical systems (2026-12-02); its hardware procedure is historical. Earlier accepted scenarios below are historical. Audio remains paused.
+
 ## Current batch boundary
 
 The [current batch](basic/completed/BASIC_VALIDATION_BATCH.md) reaches six distinct manual

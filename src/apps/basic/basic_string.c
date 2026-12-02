@@ -137,7 +137,7 @@ static unsigned int atom(basic* b,unsigned char depth,unsigned int skip,unsigned
         if(!expect(b,'(')) return 0;
         number=numeric(b,depth); if(b->error || !expect(b,')')) return 0;
         if(kind==1) {
-            if(number<0 || number>255) { b->error=BASIC_RANGE; return 0; }
+            if((unsigned int)number>255) { b->error=BASIC_RANGE; return 0; }
             character=(unsigned char)number; length=1;
             if(clipped(1,skip,count)) *out=(char)character;
         } else {
@@ -198,8 +198,8 @@ void basic_string_assign(basic* b) {
 int basic_string_number(basic* b,unsigned char kind) {
     /* LEN/ASC share this recursive path with VAL. A 32-byte conversion window
      * retains bounded streaming without reserving 64 bytes at every level. */
-    char buffer[32]; const char *argument,*end; unsigned int length,i,n=0,d;
-    unsigned char negative=0,state=0,c;
+    char buffer[32]; const char *argument,*end; unsigned int length,i,n=0;
+    unsigned char negative=0,state=0,c,d;
     if(!expect(b,'(')) return 0;
     if(kind>=4) {
         n=(unsigned int)basic_expression(b);
@@ -208,9 +208,9 @@ int basic_string_number(basic* b,unsigned char kind) {
             if(n>6) goto range;
             return app_capabilities_default()->declared & (1u<<n) ? -1 : 0;
         }
-        if((kind<7 && (n<1 || n>4)) || (kind==7 && n>4)) goto range;
+        if(n>4 || (!n && kind!=7) || (kind==8 && n>2)) goto range;
         if(!b->host.device) { b->error=BASIC_UNSUPPORTED; return 0; }
-        if(kind==5) --n; else if(kind==6) n+=3; else n+=8;
+        if(kind==5) --n; else if(kind==6) n+=3; else n+=kind==8?12:8;
         return b->host.device((unsigned char)n);
     }
     argument=b->cursor;

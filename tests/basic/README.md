@@ -1,3 +1,5 @@
+Hardware-accepted read channels (both systems, 2026-12-02): [validation and recorded hardware procedure](../../docs/basic/completed/READ_CHANNELS.md). READCHK.BAS passed; no further read-channel hardware testing is pending.
+
 # BASIC prototype checks
 
 Accepted on both systems (2026-12-02): [command dispatch recovery](../../docs/basic/completed/COMMAND_DISPATCH.md).
@@ -23,10 +25,10 @@ compilers: aligned/exact payload requests around 492/512-byte boundaries,
 payload/BSS guards, fault rejection, close-on-error and capture checkpoints.
 See [overlay-read measurements](../../docs/basic/completed/OVERLAY_READ_PERFORMANCE.md).
 
-## Performance/memory candidate: private format 14
+## Performance/memory candidate: private format 15
 
-Install all eight matching BASIC files from output/sd/<cpu>/OS together. BASIC's
-six code modules use header version 14; the shared FWRITE remains version 12.
+Install all nine matching BASIC files from output/sd/<cpu>/OS together. BASIC's
+seven code modules use header version 15; the shared FWRITE remains version 12.
 VI files, OS ABI, ROM and ATtiny firmware are unchanged. Old BASIC modules are
 rejected even with valid CRCs. Source stays ordinary ASCII with the same limits.
 
@@ -277,7 +279,7 @@ This does not model ATtiny ISR timing or replace physical acceptance. See
 
 For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
 `scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
-It snapshots eight BASIC files, the kernel, GAME and TEXTDEMO; records revision and SHA-256
+It snapshots nine BASIC files, the kernel, GAME and TEXTDEMO; records revision and SHA-256
 manifest, and runs 38 functional cases plus all five header/load faults for
 each of seven modules on both CPUs. Read-only stack tracing is enabled throughout.
 Per-case logs/results and stack observations go under `output/tests/basic/release`;

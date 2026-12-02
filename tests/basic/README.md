@@ -326,6 +326,9 @@ scripts/build_basic.ps1 -Machine 6502 -FrontendOnly rebuilds the fixed image
 from the existing engine map/payload. Use a complete build after engine changes.
 
 The default suite also runs test_basic_media.ps1 on both CPU compilers. It
+exhaustively checks uppercase, letter classification, token boundaries and
+whitespace cursor positions for all 256 byte values using the shared helpers.
+See [code-space measurements](../../docs/basic/CODE_SPACE.md). It also
 checks graphics bounds, frame timeout, input/loss, PSG bytes, Ctrl-C and failed
 state-transfer cleanup. After building the guest harness, run smoke.ps1 -Case
 services for real OS input injection, bitmap rendering and cleanup. The cases

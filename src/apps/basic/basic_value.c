@@ -2,9 +2,14 @@
 #include "basic_value.h"
 #include "basic_string.h"
 #include <string.h>
-void spaces(basic *b) { while(*b->cursor==' ' || *b->cursor=='\t') ++b->cursor; }
-char upper(char c) { return c>='a' && c<='z'?(char)(c-'a'+'A'):c; }
-unsigned char letter(char c) { c=upper(c); return (unsigned char)(c>='A' && c<='Z'); }
+void spaces(basic *b) {
+    const char* p=b->cursor;
+    while(*p==' ' || *p=='\t') ++p;
+    b->cursor=p;
+}
+/* ASCII case folding; the byte-sized range checks exclude nonletters. */
+char upper(char c) { return (unsigned char)(c-'a')<26?(char)(c&0xDF):c; }
+unsigned char letter(char c) { return (unsigned char)((c&0xDF)-'A')<26; }
 const char* basic_token(const char* p,const char* text) {
     while(*text && upper(*p)==*text) { ++p; ++text; }
     return !*text && !letter(*p) && (unsigned char)(*p-'0')>9 && *p!='$'?p:0;

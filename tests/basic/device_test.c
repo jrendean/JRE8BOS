@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "basic/basic_runtime.h"
+#include "basic/basic_value.h"
 #include "app_platform_vera.h"
 #include "app_bitmap.h"
 extern const basic_device_api app_overlay_api;
@@ -72,6 +73,22 @@ static void check_stopped(void) {
 }
 static void run(void) {
     unsigned int i,writes;
+    /* Exercise the actual shared helpers with both production compilers,
+     * including high-bit bytes and punctuation around ASCII letter ranges. */
+    for(i=0;i<256;++i) {
+        unsigned char expected=(unsigned char)i;
+        unsigned char alphabet=(unsigned char)((i>='A' && i<='Z') || (i>='a' && i<='z'));
+        char token[7]="pRiNt";
+        char whitespace[4]={' ','\t',0,0};
+        if(i>='a' && i<='z') expected=(unsigned char)(i-32);
+        assert((unsigned char)basic_upper((char)i)==expected);
+        assert(basic_letter((char)i)==alphabet);
+        token[5]=(char)i; token[6]=0;
+        assert((basic_token(token,"PRINT")!=0)==(!alphabet && !(i>='0' && i<='9') && i!='$'));
+        whitespace[2]=(char)i; runtime.interpreter.cursor=whitespace;
+        basic_spaces(&runtime.interpreter);
+        assert(runtime.interpreter.cursor==whitespace+((i==' ' || i=='\t')?3:2));
+    }
     os->mem_bank_object_read=read_object; os->mem_bank_object_write=write_object; os->vera_clear=clear;
     runtime.service_store=1; runtime.event=next_event; runtime.interpreter.host.cancel=checkpoint;
     registers[9]=0x11; registers[10]=0x80; registers[11]=0x40;

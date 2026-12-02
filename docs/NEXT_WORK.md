@@ -55,13 +55,24 @@ Only BASIC.COM/BASIC.OVL change per CPU; both packages/images are refreshed.
 [Hardware checks on both boards](basic/ARRAY_WRITE.md#hardware-checks) pass by
 user report (2026-12-01). This bounded optimization is complete.
 
-The tradeoff is 453/463 more engine bytes and 0.2–2.6% higher cycles in the
-other sampled workloads; startup is about 2% slower. The 6502 engine now has
-118 bytes free and its frontend retains 28. Recover code space before moving
-more functionality. String commits and preparation remain later measured
-candidates. Preserve the writer's 64-byte workspace, source/string/bank limits,
-stack gates, errors and input/Ctrl-C checkpoints. Performance, code-size recovery
-and selective CPU-specific work remain ongoing.
+That array-write milestone added 453/463 engine bytes and 0.2–2.6% more cycles
+in other samples; startup grew about 2%. Its accepted 6502 engine reserve was
+118 bytes, with 28 in the frontend.
+
+A bounded shared lexer recovery is implemented: five overlays each shrink
+20/22 bytes on 6502/Z80 (100/110 total stored payload bytes). The 6502 engine
+now has 138 bytes free and BASICSTR gains 20; frontend reserves stay 28/322.
+All 128 frozen guests, 256-byte helper checks with both compilers, language/media
+suites, profiling and memory gates pass. Sampled stack margins remain 145/66.
+Both SD packages/images are refreshed; [both-board hardware checks](basic/CODE_SPACE.md#hardware-checks)
+pass by user report (2026-12-01). This bounded recovery is complete.
+The tradeoff is 1.6% higher warm scalar cycles on 6502, while sampled
+Z80 warm cases improve up to 1.2%. Language behavior and all reservations are unchanged.
+
+Larger code-space recovery and string-commit/preparation placement remain
+measured future work. Preserve the writer's 64-byte workspace, source/string/bank
+limits, stack gates, errors and input/Ctrl-C checkpoints. Performance, code-size
+recovery and selective CPU-specific work remain ongoing.
 
 ## Delivered baseline
 

@@ -11,6 +11,8 @@
 
 ## Performance and acceptance reports
 
+- [Shared lexer code-space recovery](CODE_SPACE.md): per-overlay savings,
+  exhaustive byte checks, runtime tradeoffs and hardware steps; accepted on both boards.
 - [Numeric array writes in the engine](ARRAY_WRITE.md): shared C copy reduction,
   performance tradeoffs and hardware checks; accepted on both boards.
 - [Shared module transitions](MODULE_TRANSITIONS.md): measured copy paths and

@@ -1,5 +1,18 @@
 # Work status and completion boundaries
 
+Shared BASIC lexer code-space recovery complete, hardware-accepted on both
+systems by user report (2026-12-01): ASCII checks and local whitespace scanning shrink
+five overlays by 20/22 bytes each on 6502/Z80, totaling 100/110 stored payload
+bytes. The 6502 engine reserve becomes 138 bytes and BASICSTR gains 20. BSS,
+frontends, capacities, ABI, banks and stack reservations are unchanged. All 128
+frozen guests pass, including input/recovery and 70 module failures; all 256
+byte values are checked with both production compilers. Language/compiler/media,
+profiling and memory gates pass; sampled stack margins remain 145/66 bytes.
+Warm scalar cycles rise 1.6% on 6502; sampled Z80 warm cases improve up to 1.2%.
+Both SD packages/images match frozen hashes. See
+[per-region savings, tradeoffs and hardware steps](basic/CODE_SPACE.md).
+This is a bounded first recovery; larger structural work remains. Audio is paused.
+
 Shared BASIC numeric-array write optimization complete, hardware-accepted on
 6502 and Z80 by user report (2026-12-01): unwind to the guest adapter, reuse target/write
 helpers and resume without a BASICMEM swap. Warm array cycles fall 49%/47%

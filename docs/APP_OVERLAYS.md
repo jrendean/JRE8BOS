@@ -226,12 +226,12 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
 | stub | 4326/510; $3FE4 | 3646/896; $3EBE |
-| BASIC | 14986/0; $7C8A | 13130/2; $754C |
+| BASIC | 14966/0; $7C76 | 13108/2; $7536 |
 | BASICCTL | 2927/0; $4D6F | 1995/2; $49CD |
-| BASICDEV | 14460/634; $7CF6 | 12684/636; $7608 |
-| BASICIO | 15091/10; $7CFD | 13757/12; $77C9 |
-| BASICSTR | 15104/0; $7D00 | 13307/2; $75FD |
-| BASICMEM | 14741/258; $7C97 | 12276/260; $72F8 |
+| BASICDEV | 14440/634; $7CE2 | 12662/636; $75F2 |
+| BASICIO | 15071/10; $7CE9 | 13735/12; $77B3 |
+| BASICSTR | 15084/0; $7CEC | 13285/2; $75E7 |
+| BASICMEM | 14721/258; $7C83 | 12254/260; $72E2 |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
 The fixed frontend has 28/322 bytes of space on 6502/Z80; further growth requires space

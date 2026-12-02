@@ -11,12 +11,12 @@ void app_bitmap_pixel(int x,int y,unsigned char color) {
     app_vera_set_vram_addr(address,0); app_platform_vera_write_reg(3,byte);
 }
 unsigned char app_bitmap_clear(unsigned char color,unsigned char (*checkpoint)(void)) {
-    unsigned int left=38400u; unsigned char n,byte=(unsigned char)((color&15)*17);
+    unsigned int left=38400u; unsigned char byte=(unsigned char)((color&15)*17);
     if(color>15) return 0;
     app_vera_set_vram_addr(0x10000UL,0x10);
     while(left) {
         if(checkpoint && checkpoint()) return 0;
-        n=0; do { app_platform_vera_write_reg(3,byte); } while(++n);
+        app_platform_vera_fill_block(byte);
         left-=256;
     }
     return 1;

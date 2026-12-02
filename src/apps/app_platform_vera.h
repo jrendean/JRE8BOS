@@ -1,7 +1,17 @@
 #ifndef APP_PLATFORM_VERA_H
 #define APP_PLATFORM_VERA_H
 
+#if defined(_Z80)
+#define APP_VERA_HOST_BASE 0x60U
+unsigned char z80_io_read_asm(unsigned char port) __z88dk_fastcall;
+void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
+#else
+#define APP_VERA_HOST_BASE 0xFE60U
+#endif
+
 void app_platform_vera_write_reg(unsigned char reg, unsigned char value);
 unsigned char app_platform_vera_read_reg(unsigned char reg);
+/* Write exactly 256 DATA0 bytes with the caller's current VRAM increment. */
+void app_platform_vera_fill_block(unsigned char value);
 
 #endif

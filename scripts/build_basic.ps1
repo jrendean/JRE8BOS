@@ -27,7 +27,7 @@ $controlEntry=Address $controlMap '_app_overlay_api'
 if(!$FrontendOnly) {
     Build 'BASICDEV' (@($syscall,'src/apps/app_overlay_cache.c','src/apps/basic/basic_device.c','src/apps/basic/basic_arguments.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c',
         'src/apps/app_input_state.c','src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c','src/apps/app_graphics_session.c',
-        'src/apps/app_frame.c','src/apps/app_vera_audio.c','src/apps/app_bitmap.c','src/apps/app_platform_vera.c')+$io) @('-DBASIC_IO_MODULE','-DBASIC_DEVICE_MODULE') $false
+        'src/apps/app_frame.c','src/apps/app_vera_audio.c','src/apps/app_bitmap.c','src/apps/app_platform_vera_fill.c','src/apps/app_platform_vera.c')+$io) @('-DBASIC_IO_MODULE','-DBASIC_DEVICE_MODULE') $false
 }
 $deviceMap=Get-Content (Join-Path $work 'BASICDEV.map') -Raw
 $deviceBytes=([IO.File]::ReadAllBytes((Join-Path $work 'BASICDEV.bin'))).Length

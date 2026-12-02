@@ -20,6 +20,7 @@ static unsigned char registers[32],viewport[4]={0,160,0,240},palette[512],origin
 static unsigned char bitmap[1024],backing[1024];
 static unsigned long address;
 static unsigned int bitmap_writes,clears,polls,ready_after=3,checks,abort_after;
+static unsigned char require_text_clear;
 static unsigned char fail_read,fail_write,input_at,input_count;
 static os_input_event_t input[10];
 static unsigned char checkpoint(void) { return (unsigned char)(abort_after && ++checks>=abort_after); }
@@ -46,7 +47,10 @@ void app_platform_vera_write_reg(unsigned char r,unsigned char v) {
     if(r==1) address=(address&0x100FFUL)|((unsigned long)v<<8);
     if(r==2) address=(address&0xFFFFUL)|((unsigned long)(v&1)<<16);
     if(r==3) {
-        if(address>=0x10000UL && address<0x19600UL) { bitmap[(unsigned int)address&1023]=v; ++bitmap_writes; }
+        if(address>=0x10000UL && address<0x19600UL) {
+            if(require_text_clear) assert(registers[13]==0x60);
+            bitmap[(unsigned int)address&1023]=v; ++bitmap_writes;
+        }
         else if(address>=0x1FA00UL && address<0x1FC00UL) palette[(unsigned int)(address-0x1FA00UL)]=v;
         else if(address>=0x1F9C0UL && address<0x1FA00UL) psg[(unsigned char)(address-0x1F9C0UL)]=v;
         else { assert(address>=0x1FC00UL && address<0x1FC28UL); sprite[(unsigned char)(address-0x1FC00UL)]=v; }
@@ -125,7 +129,9 @@ static void run(void) {
     assert(input_at==input_count && runtime.values[8]==9 && runtime.values[9]==-2);
     assert(runtime.values[11]==2 && runtime.values[12]==1);
     command("POLL",0); assert(!runtime.values[8] && !runtime.values[12] && runtime.values[11]==2);
+    require_text_clear=1;
     command("SCREEN 1",0); assert(runtime.graphics && registers[13]==6);
+    require_text_clear=0;
     command("CLS 2",0); command("COLOR 10",0); command("PSET 0,0",0); command("PSET 1,0,7",0);
     assert(bitmap[0]==0xA7);
     command("PSET 319,239,15",0); assert(bitmap[511]==0x2F);
@@ -160,6 +166,13 @@ static void run(void) {
     assert(!app_bitmap_line(32767,0,(-32767-1),0,1,0));
     assert(!app_bitmap_circle(0,0,-1,1,0) && !app_bitmap_circle(0,0,320,1,0));
     assert(!app_bitmap_clear(16,0) && bitmap_writes==writes);
+    assert(app_bitmap_clear(3,0));
+    assert(bitmap_writes==(unsigned int)(writes+38400u) && address==0x19600UL);
+    for(i=0;i<sizeof bitmap;++i) assert(bitmap[i]==0x33);
+    writes=bitmap_writes; abort_after=2; checks=0;
+    assert(!app_bitmap_clear(4,checkpoint));
+    assert(bitmap_writes==(unsigned int)(writes+256u) && address==0x10100UL);
+    abort_after=0;
 }
 #ifdef DEVICE_Z80_TEST
 void system_main(void) { run(); device_test_finished=1; device_test_stop(); }

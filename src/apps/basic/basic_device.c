@@ -108,9 +108,9 @@ static void execute(basic_runtime* r) {
                 if(!app_graphics_capture(&state.display,APP_GRAPHICS_OWN_PSG|APP_GRAPHICS_FOUR_SPRITES)) { b->error=BASIC_IO; break; }
                 r->graphics=5; state.color=15;
                 state.background=0;
+                if(!app_bitmap_clear(0,checkpoint)) break;
                 for(i=0;i<16;++i) palette(i,colors[i]);
                 app_vera_set_bitmap_mode(0x10000UL);
-                (void)app_bitmap_clear(0,checkpoint);
             }
             break;
         case 4:

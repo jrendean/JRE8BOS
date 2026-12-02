@@ -160,7 +160,7 @@ APP_SRCS_GAME = src/apps/game.c src/apps/app_sprite_load.c src/apps/app_input.c 
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
 	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
 
-APP_SRCS_TEXTDEMO = src/apps/textdemo.c src/apps/app_bitmap_text.c src/apps/app_bitmap.c \
+APP_SRCS_TEXTDEMO = src/apps/textdemo.c src/apps/app_bitmap_text.c src/apps/app_bitmap.c src/apps/app_platform_vera_fill.c \
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
 	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
 

@@ -1,5 +1,11 @@
 # Work status and completion boundaries
 
+Separate [bitmap-clear follow-up](basic/SCREEN_CLEAR.md): initial framebuffer
+clear now precedes bitmap display, and shared clears use about 38% fewer warm
+command cycles on both CPUs. Compiler models, twelve focused guest checks and
+memory gates pass. One change-specific hardware scenario per CPU is pending;
+the accepted batch below does not need to be repeated.
+
 BASIC six-scenario batch implemented (2026-12-02), hardware-accepted on both systems by user report (2026-12-02).
 Includes shared comparison/argument helpers, string/control placement and LET
 preparation avoidance; graphical PRINT/LOCATE; four instances of one sprite

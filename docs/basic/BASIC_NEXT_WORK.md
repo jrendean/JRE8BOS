@@ -10,6 +10,9 @@ contains proposals, not a requirement to implement every feature for release.
 
 ## Recommended sequence
 
+First close the bounded [bitmap-entry/clear follow-up](SCREEN_CLEAR.md).
+Its hardware check replaces any request to repeat the accepted batch.
+
 | Order | Work | Completion boundary |
 |---|---|---|
 | 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; define scrolling and richer formatting/layout as later slices |

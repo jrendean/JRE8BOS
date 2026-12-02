@@ -521,6 +521,25 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"BRANCH COMPLETE") && !strstr(serial+offset,"? "));
         command("BYE\r","A:\\>"); goto finished;
     }
+    if(!strcmp(test,"screen-entry") || !strcmp(test,"clear-performance")) {
+        unsigned int i; uint64_t started,reads;
+        if(!strcmp(test,"screen-entry")) {
+            memset(machine->vera.vram+0x10000,0xa5,38400);
+            offset=command("SCREEN 1:SCREEN 0\r","SCREEN 1"); started=runner.cycles;
+            while((machine->vera.regs[13]!=6 || machine->vera.regs[15]!=0x80) && runner.cycles-started<UINT64_C(1200000000)) cycles(1);
+            CHECK(machine->vera.regs[13]==6 && machine->vera.regs[15]==0x80);
+            for(i=0;i<38400;++i) CHECK(machine->vera.vram[0x10000+i]==0);
+            wait(offset,"Ready");
+        }
+        started=runner.cycles; offset=command("SCREEN 1:CLS 1:SCREEN 0\r","Ready");
+        CHECK(!strstr(serial+offset,"? "));
+        printf("CLEAR cold cycles=%llu\n",(unsigned long long)(runner.cycles-started));
+        started=runner.cycles; reads=machine->vera.card.reads;
+        offset=command("SCREEN 1:CLS 1:SCREEN 0\r","Ready");
+        CHECK(!strstr(serial+offset,"? ") && machine->vera.card.reads==reads);
+        printf("CLEAR warm cycles=%llu\n",(unsigned long long)(runner.cycles-started));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"batch-script")) {
         command("LOAD \"BASIC/BATCHCHK.BAS\"\r","Ready");
         offset=command("RUN\r","? "); CHECK(strstr(serial+offset,"PASS: STRING/MID$/COMPARISON"));

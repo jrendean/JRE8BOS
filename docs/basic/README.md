@@ -11,11 +11,16 @@
 - [Build/run guide](../../src/apps/basic/README.md) and
   [test guide](../../tests/basic/README.md).
 
+## Current follow-up
+
+- [Bitmap entry and faster clears](SCREEN_CLEAR.md): focused emulator checks
+  pass; one hardware scenario per CPU awaits acceptance.
+
 ## Recent accepted work
 
 - [Current batch and six hardware scenarios](completed/BASIC_VALIDATION_BATCH.md): string
   performance, graphical PRINT/LOCATE, four sprite instances, native reuse and
-  compiler artifact containment. Use this combined guide for validation.
+  compiler artifact containment. This is the accepted historical batch guide.
 
 - [String placement and shared comparisons](completed/STRING_PLACEMENT.md): accepted
   performance milestone, code/cycle tradeoffs and scripted batch checks.

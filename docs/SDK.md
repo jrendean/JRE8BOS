@@ -240,6 +240,11 @@ code are separate from the core graphics and input-state implementations.
 uses these shared input, frame, bitmap, PSG and session-cleanup services;
 see [BASIC_REFERENCE.md](basic/BASIC_REFERENCE.md) for its language bindings.
 
+Bitmap clears also link `app_platform_vera_fill.c`. Its
+`app_platform_vera_fill_block` writes exactly 256 DATA0 bytes using the current
+VRAM increment; callers own address setup and cancellation checkpoints.
+It is available directly to native apps without any BASIC dependency.
+
 The validated bitmap test convention is 320x240 4bpp raw data: 38,400 bytes at
 VRAM `$10000`, followed by bitmap Layer 0 configuration. VERA has 128 KiB of
 VRAM, so an app must reserve addresses for its own bitmap, tile, sprite, palette,

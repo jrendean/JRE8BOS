@@ -49,16 +49,10 @@ static unsigned char keyword(const char** cursor,const char* text) {
 static void output(basic* b,const char* p) { while(*p) b->host.putc(*p++); }
 static unsigned char end(const char* p) { return basic_boundary(p); }
 static void call_statement(basic* b,unsigned char returning) {
-    basic_call_frame* frame; unsigned int target=0; long number=0;
+    basic_call_frame* frame; unsigned int target=0;
     basic_spaces(b);
     if(!returning) {
-        if(*b->cursor<'0' || *b->cursor>'9') { b->error=BASIC_SYNTAX; return; }
-        do {
-            number=number*10+(*b->cursor++-'0');
-            if(number>32767) { b->error=BASIC_RANGE; return; }
-        } while(*b->cursor>='0' && *b->cursor<='9');
-        if(!number) { b->error=BASIC_RANGE; return; }
-        target=(unsigned int)number;
+        target=basic_line_number(b); if(b->error) return;
     }
     basic_spaces(b);
     if(!end(b->cursor)) { b->error=BASIC_SYNTAX; return; }
@@ -277,12 +271,8 @@ static void read_values(basic* b,basic_source_read read,unsigned char resume) {
 static void restore(basic* b,basic_source_read read) {
     const char* p=spaces(b->cursor); unsigned int target=0,row=0,next,n;
     if(!end(p)) {
-        if(*p<'0' || *p>'9') { b->error=BASIC_SYNTAX; return; }
-        do { n=(unsigned int)(*p++-'0');
-            if(target>3276 || (target==3276 && n>7)) { b->error=BASIC_RANGE; return; }
-            target=target*10+n;
-        } while(*p>='0' && *p<='9');
-        if(!target) { b->error=BASIC_RANGE; return; }
+        b->cursor=p; target=basic_line_number(b); if(b->error) return;
+        p=b->cursor;
     }
     if(!end(p)) { b->error=BASIC_SYNTAX; return; } b->cursor=spaces(p);
     if(target) {

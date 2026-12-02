@@ -118,7 +118,7 @@ static int reference(basic* b) {
 #endif
 static int atom(basic *b)
 {
-    unsigned int n=0,d; int value=0; char c; unsigned char negative=0;
+    unsigned int n=0; int value=0; char c; unsigned char negative=0,d;
 #ifndef _Z80
     basic_target target;
 #endif

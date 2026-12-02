@@ -20,6 +20,8 @@ const char* basic_token(const char*,const char*);
 unsigned char BASIC_VALUE_CALL basic_boundary(const char*) BASIC_VALUE_CALL_END;
 int basic_checked(basic*,long);
 int basic_expression(basic*);
+/* Shared unsigned literal line reference: decimal 1..32767, no sign. */
+unsigned int BASIC_VALUE_CALL basic_line_number(basic*) BASIC_VALUE_CALL_END;
 /* Apply a parsed relation to an ordering sign; callers avoid signed subtraction. */
 int basic_compare(int,char,char);
 unsigned char basic_arguments(basic*,int*,unsigned char);

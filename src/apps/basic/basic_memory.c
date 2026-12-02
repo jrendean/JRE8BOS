@@ -87,7 +87,8 @@ static void text_statement(basic* b) {
     }
     if(b->error) return;
     if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
-    if(x<0 || x>=40 || y<0 || y>=30 || foreground<0 || foreground>15 || background<0 || background>15) {
+    if((unsigned int)x>=40 || (unsigned int)y>=30 ||
+       (unsigned int)foreground>15 || (unsigned int)background>15) {
         b->error=BASIC_RANGE; return;
     }
     if(!((basic_runtime*)b)->graphics) { b->error=BASIC_UNSUPPORTED; return; }
@@ -144,22 +145,36 @@ static void dimension(basic* b) {
         if(*b->cursor!=',') return; ++b->cursor;
     }
 }
-static void file(basic* b,unsigned char saving) {
-    const char* start; char name[BASIC_LINE_BYTES]; unsigned int length;
-    basic_spaces(b); if(*b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
+static void file(basic* b,unsigned char operation) {
+    const char* start; char name[BASIC_LINE_BYTES]; unsigned int length=0;
+    basic_spaces(b);
+    if(operation==BASIC_REQUEST_FILES && basic_boundary(b->cursor)) { name[0]=0; goto ready; }
+    if(*b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
     start=++b->cursor; while(*b->cursor && *b->cursor!='"') ++b->cursor;
     length=(unsigned int)(b->cursor-start);
     if(*b->cursor!='"' || !length || length>=BASIC_LINE_BYTES) { b->error=BASIC_SYNTAX; return; }
     memcpy(name,start,length); name[length]=0;
-    ++b->cursor; basic_spaces(b); if(*b->cursor) { b->error=BASIC_SYNTAX; return; }
-    if(saving) {
-        const char* leaf=name; const char* q=name; char base[BASIC_LINE_BYTES]; unsigned int i=0;
+    ++b->cursor; basic_spaces(b);
+    if(operation==BASIC_REQUEST_FILES?!basic_boundary(b->cursor):*b->cursor!=0) { b->error=BASIC_SYNTAX; return; }
+ready:
+    if(operation==BASIC_REQUEST_FILES) {
+#ifdef JRE8BOS_APP
+        basic_files(b,name);
+#else
+        b->error=BASIC_UNSUPPORTED;
+#endif
+        return;
+    }
+    if(operation==BASIC_REQUEST_SAVE) {
+        static const char protected_names[]=
+            "BASIC.COM\0BASIC.OVL\0BASICIO.OVL\0BASICSTR.OVL\0BASICMEM.OVL\0"
+            "BASICCTL.OVL\0BASICDEV.OVL\0FWRITE.OVL\0";
+        const char *leaf=name,*q=name,*blocked=protected_names;
         while(*q) { if(*q=='/' || *q=='\\' || *q==':') leaf=q+1; ++q; }
-        while(*leaf) base[i++]=basic_upper(*leaf++); base[i]=0;
-        if(!strcmp(base,"BASIC.COM") || !strcmp(base,"BASIC.OVL") || !strcmp(base,"BASICIO.OVL") ||
-           !strcmp(base,"BASICSTR.OVL") || !strcmp(base,"BASICMEM.OVL") ||
-           !strcmp(base,"BASICCTL.OVL") || !strcmp(base,"BASICDEV.OVL") || !strcmp(base,"FWRITE.OVL")) {
-            b->error=BASIC_IO; return;
+        while(*blocked) {
+            q=basic_token(leaf,blocked);
+            if(q && !*q) { b->error=BASIC_IO; return; }
+            while(*blocked++) {}
         }
 #ifdef JRE8BOS_APP
         strcpy(b->text,name); ((basic_runtime*)b)->save_pending=1;
@@ -204,7 +219,9 @@ void basic_memory_execute(basic* b) {
 #ifndef JRE8BOS_APP
     else if(request==BASIC_REQUEST_NUMASSIGN) basic_numeric_assign(b);
 #endif
-    else if(request==BASIC_REQUEST_LOAD || request==BASIC_REQUEST_SAVE) { file(b,(unsigned char)(request==BASIC_REQUEST_SAVE)); return; }
+    else if(request==BASIC_REQUEST_LOAD || request==BASIC_REQUEST_SAVE || request==BASIC_REQUEST_FILES) {
+        file(b,request); return;
+    }
     else b->error=BASIC_UNSUPPORTED;
     basic_spaces(b); if(!b->error && !end(b->cursor)) b->error=BASIC_SYNTAX;
 }

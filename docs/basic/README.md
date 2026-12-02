@@ -18,6 +18,9 @@
 
 ## Recent accepted work
 
+- [FILES and shared parser recovery](completed/FILE_SERVICES.md): FILECHK.BAS passed on
+  both physical systems (2026-12-02).
+
 - [String DATA/READ](completed/STRING_DATA.md): mixed typed data and existing scalar/array
   destinations; STRDATA.BAS passed on both systems (2026-12-02).
 

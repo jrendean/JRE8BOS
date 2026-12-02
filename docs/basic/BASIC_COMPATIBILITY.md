@@ -39,6 +39,7 @@ small existing C engine before committing to the long-term implementation.
 | Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal integer or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |
 | Program data | Mixed integer/quoted-string `DATA` lists, `READ A[,B$(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
+| Directory listing | `FILES ["directory"]`, direct/stored and text-mode only; OS paths, one name per line, `/` for directories, close on success/error/Ctrl-C; accepted on both systems (2026-12-02) |
 | SAVE | Guest ASCII create/replace, including empty programs, using a shared app-local FAT writer overlay; program/variables retained |
 | Devices | `LED index,state`: indices 1..2, state 0/1; existing shared LED driver preserves UART MCR bits |
 | Cancellation | Ctrl-C at statement boundaries and long frame/drawing checkpoints; other input is retained in bounded queues for the device bindings |

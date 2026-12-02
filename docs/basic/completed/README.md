@@ -1,5 +1,9 @@
 # Completed BASIC milestones
 
+[FILES and parser recovery](FILE_SERVICES.md): directory listing, shared line
+references and SAVE guard/stack reduction. FILECHK.BAS passed on both systems
+by user report (2026-12-02); its CSV evidence is archived beside the report.
+
 [String DATA/READ](STRING_DATA.md): mixed typed DATA, shared commits and existing
 scalar/array destinations. STRDATA.BAS passed on both physical systems by user
 report (2026-12-02). Measurements, package hashes and guest results are beside it.

@@ -44,6 +44,7 @@ unsigned char basic_string_target_parse(basic*,basic_string_target*);
 unsigned char basic_string_record(basic*,const basic_string_target*,unsigned int*,unsigned char*);
 void basic_string_stage(basic*,const basic_string_target*,unsigned int,unsigned int,unsigned int,unsigned char);
 void basic_memory_execute(basic*);
+void basic_files(basic*,const char*);
 void basic_string_dimension(basic*,unsigned char,unsigned int);
 void basic_string_commit(basic*,const basic_string_target*,unsigned int);
 /* Apply one staged assignment after its evaluator has unwound. */

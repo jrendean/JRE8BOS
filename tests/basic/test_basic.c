@@ -27,7 +27,7 @@ static char string_memory[1];
 static char string_memory[BASIC_STRING_BYTES];
 #endif
 static unsigned char allocated[4],fail_read,fail_write,fail_create;
-static unsigned int used,steps,led_index,led_on,cancel_limit=1000;
+static unsigned int used,steps,led_index,led_on,cancel_limit=1000,save_calls;
 static void put(char c) { CHECK(used+1<sizeof output); output[used++]=c; output[used]=0; }
 static unsigned char cancel(void) { return (unsigned char)(++steps>cancel_limit); }
 static unsigned char create(const char* name,unsigned int capacity,unsigned char* id) {
@@ -59,6 +59,7 @@ static unsigned char load(basic* state,const char* name,unsigned char id,unsigne
     memcpy(stores[id],disk,n); *length=n; return 1;
 }
 static unsigned char save(const char* name,unsigned char id,unsigned int size) {
+    ++save_calls;
     if(strcmp(name,"TEST.BAS") || size>=sizeof disk) return 0;
     memcpy(disk,stores[id],size); disk[size]=0; return 1;
 }
@@ -216,6 +217,14 @@ int main(void) {
 static void flow_tests(void) {
     submit("FOR I=1 TO 3",BASIC_UNSUPPORTED); submit("NEXT",BASIC_UNSUPPORTED);
     submit("GOSUB 10",BASIC_UNSUPPORTED); submit("RETURN",BASIC_UNSUPPORTED);
+    submit("GOSUB 0",BASIC_RANGE); submit("GOSUB 32768",BASIC_RANGE);
+    submit("GOSUB 999999999999999",BASIC_RANGE); submit("GOSUB -1",BASIC_SYNTAX);
+    submit("GOSUB +1",BASIC_SYNTAX); submit("GOSUB A",BASIC_SYNTAX);
+    flow_program("10 GOSUB 32767:END\n32767 PRINT 8:RETURN\n",0,"8\n");
+    submit("GOSUB 0",BASIC_RANGE); submit("GOSUB 32768",BASIC_RANGE);
+    submit("GOSUB 999999999999999",BASIC_RANGE); submit("GOSUB -1",BASIC_SYNTAX);
+    submit("GOSUB +1",BASIC_SYNTAX); submit("GOSUB A",BASIC_SYNTAX);
+    flow_program("10 GOSUB 32767:END\n32767 PRINT 8:RETURN\n",0,"8\n");
     flow_program("10 FOR I=1 TO 3:PRINT I;:NEXT I:PRINT I\n",0,"1234\n");
     flow_program("10 FOR I=3 TO 1 STEP -1:PRINT I;:NEXT:PRINT I\n",0,"3210\n");
     flow_program("10 FOR I=2 TO 2 STEP 2:PRINT I;:NEXT:PRINT I\n",0,"24\n");
@@ -317,6 +326,10 @@ static void io_tests(void) {
     submit("READ B",0); CHECK(b.variables[1]==2);
     submit("READ B",BASIC_OUT_DATA);
     submit("RESTORE 0",BASIC_RANGE); submit("RESTORE 32768",BASIC_RANGE); submit("RESTORE A",BASIC_SYNTAX);
+    submit("RESTORE +1",BASIC_SYNTAX); submit("RESTORE -1",BASIC_SYNTAX);
+    submit("RESTORE 999999999999999",BASIC_RANGE);
+    submit("RESTORE +1",BASIC_SYNTAX); submit("RESTORE -1",BASIC_SYNTAX);
+    submit("RESTORE 999999999999999",BASIC_RANGE);
     flow_program("10 READ A,B\n20 DATA 5\n",BASIC_OUT_DATA,""); CHECK(b.variables[0]==5);
     flow_program("10 READ A\n20 DATA 32768\n",BASIC_BAD_DATA,"");
     flow_program("10 READ A\n20 DATA 1+2\n",BASIC_BAD_DATA,"");
@@ -551,7 +564,7 @@ static void crc_tests(void) {
 }
 int main(void)
 {
-    char before[BASIC_PROGRAM_BYTES],line[80]; unsigned int i,at,n,prefix;
+    char before[BASIC_PROGRAM_BYTES],line[80]; unsigned int i,at,n,prefix,calls;
     basic_init(&b,&host);
     crc_tests();
 
@@ -565,6 +578,9 @@ int main(void)
     submit("PRINT \"a:b\";:PRINT \"c\"",0); CHECK(!strcmp(output,"a:bc\n"));
     submit("AB=1",BASIC_SYNTAX); submit("PRINTX 1",BASIC_SYNTAX);
     submit("GOTO 10",BASIC_UNSUPPORTED);
+    submit("FILES",BASIC_UNSUPPORTED); submit("FILES \"GAMES\"",BASIC_UNSUPPORTED);
+    submit("FILES A$",BASIC_SYNTAX); submit("FILES \"\"",BASIC_SYNTAX);
+    submit("FILES \"GAMES\"+\"x\"",BASIC_SYNTAX); submit("FILESX",BASIC_SYNTAX);
     submit("30 PRINT A",0); submit("10 A=1",0); submit("20 A=A+2",0);
     submit("LIST",0); CHECK(!strcmp(output,"10 A=1\n20 A=A+2\n30 PRINT A\n"));
     submit("20 A=A+3",0); submit("RUN",0); CHECK(!strcmp(output,"4\n"));
@@ -572,6 +588,13 @@ int main(void)
     submit("NEW",0); submit("10 A=A+1:PRINT A",0); submit("20 IF A<3 THEN 10",0);
     submit("30 END",0); submit("RUN",0); CHECK(!strcmp(output,"1\n2\n3\n"));
     submit("SAVE \"TEST.BAS\"",0); strcpy(before,program());
+    calls=save_calls;
+    submit("SAVE \"BASIC.COM\"",BASIC_IO); submit("SAVE \"OS\\basic.ovl\"",BASIC_IO);
+    submit("SAVE \"A:BasicIO.OVL\"",BASIC_IO); submit("SAVE \"a:/os/basicstr.ovl\"",BASIC_IO);
+    submit("SAVE \"Basicmem.OVL\"",BASIC_IO); submit("SAVE \"basicctl.ovl\"",BASIC_IO);
+    submit("SAVE \"basicdev.ovl\"",BASIC_IO); submit("SAVE \"FWRITE.OVL\"",BASIC_IO);
+    CHECK(save_calls==calls);
+    submit("SAVE \"X.BAS\"",BASIC_IO); CHECK(save_calls==calls+1);
     submit("NEW",0); submit("LOAD \"TEST.BAS\"",0); CHECK(!strcmp(before,program()));
     submit("LOAD \"MISSING.BAS\"",BASIC_IO); CHECK(!strcmp(before,program()));
     strcpy(disk,"20 END\n10 PRINT 1\n"); submit("LOAD \"TEST.BAS\"",BASIC_SYNTAX); CHECK(!strcmp(before,program()));

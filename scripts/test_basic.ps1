@@ -6,7 +6,7 @@ $testRoot=Join-Path $repoRoot 'output/tests/basic'
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $objects=@()
-foreach($source in @('src/apps/app_capabilities.c','src/apps/basic/basic.c','src/apps/basic/basic_report.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_io.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_memory.c','src/apps/basic/basic_string_commit.c','src/apps/basic/basic_string_execute.c')) {
+foreach($source in @('src/apps/app_capabilities.c','src/apps/basic/basic.c','src/apps/basic/basic_line_number.c','src/apps/basic/basic_report.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_io.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_memory.c','src/apps/basic/basic_string_commit.c','src/apps/basic/basic_string_execute.c')) {
     $object=Join-Path $testRoot ([IO.Path]::GetFileNameWithoutExtension($source)+'.o')
     & $compiler -t sim65c02 -Os -DBASIC_PROGRAM_BYTES=512 -DBASIC_STRING_BYTES=13981 -Isrc/apps/basic -Isrc/apps -c -o $object $source
     if($LASTEXITCODE -ne 0) { throw "BASIC compilation failed: $source" }
@@ -27,6 +27,11 @@ foreach($fixture in @('basic','if','flow','flow-io','data','input','functions','
 }
 & (Join-Path $PSScriptRoot 'test_basic_media.ps1') -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_overlay_read.ps1') -ToolRoot $ToolRoot
+$filesFixture=Join-Path $testRoot 'files-tests'
+$filesBuild=Invoke-Cc65Build -Compiler $compiler -CompilerArguments @('-t','sim65c02','-Os','-Isrc/include','-Isrc/apps','tests/basic/files_test.c','-o',$filesFixture) -BaseDirectory $repoRoot
+if($filesBuild -ne 0) { throw 'BASIC FILES fixture build failed' }
+& (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) $filesFixture
+if($LASTEXITCODE -ne 0) { throw 'BASIC FILES fixture failed' }
 if($Guest) {
     foreach($board in $Machine) {
         $probe=Join-Path $testRoot "$board-bank.COM"
@@ -47,10 +52,15 @@ if($Guest) {
     $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
     Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+    $filesNative=Join-Path $testRoot 'files-native.exe'
+    & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/include /Isrc/apps tests/basic/files_test.c "/Fo$testRoot/" "/Fe$filesNative"
+    if($LASTEXITCODE -ne 0) { throw 'Native BASIC FILES fixture build failed' }
+    & $filesNative
+    if($LASTEXITCODE -ne 0) { throw 'Native BASIC FILES fixture failed' }
     foreach($fixture in @('basic','if','flow','flow-io','data','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
         $defines=@(if($fixture -eq 'devices'){'/DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'/DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'/DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'/DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'/DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'/DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'/DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('/DBASIC_FUNCTION_TESTS','/DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'/DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'if'){'/DBASIC_IF_TESTS'}elseif($fixture -eq 'data'){@('/DBASIC_FLOW_TESTS','/DBASIC_FLOW_IO_TESTS','/DBASIC_DATA_TESTS')}elseif($fixture -eq 'flow-io'){@('/DBASIC_FLOW_TESTS','/DBASIC_FLOW_IO_TESTS')}elseif($fixture -eq 'flow'){'/DBASIC_FLOW_TESTS'})
         $native=Join-Path $testRoot "$fixture-native.exe"
-        & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/basic /Isrc/apps @defines src/apps/app_capabilities.c src/apps/basic/basic.c src/apps/basic/basic_report.c src/apps/basic/basic_prepare.c src/apps/basic/basic_value.c src/apps/basic/basic_io.c src/apps/basic/basic_string.c src/apps/basic/basic_string_store.c src/apps/basic/basic_string_target.c src/apps/basic/basic_string_mail.c src/apps/basic/basic_memory.c src/apps/basic/basic_string_commit.c src/apps/basic/basic_string_execute.c tests/basic/test_basic.c "/Fo$testRoot/" "/Fe$native"
+        & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/basic /Isrc/apps @defines src/apps/app_capabilities.c src/apps/basic/basic.c src/apps/basic/basic_line_number.c src/apps/basic/basic_report.c src/apps/basic/basic_prepare.c src/apps/basic/basic_value.c src/apps/basic/basic_io.c src/apps/basic/basic_string.c src/apps/basic/basic_string_store.c src/apps/basic/basic_string_target.c src/apps/basic/basic_string_mail.c src/apps/basic/basic_memory.c src/apps/basic/basic_string_commit.c src/apps/basic/basic_string_execute.c tests/basic/test_basic.c "/Fo$testRoot/" "/Fe$native"
         if($LASTEXITCODE -ne 0) { throw "Native BASIC fixture build failed: $fixture" }
         & $native
         if($LASTEXITCODE -ne 0) { throw "Native BASIC fixtures failed: $fixture" }

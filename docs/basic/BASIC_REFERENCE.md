@@ -440,6 +440,7 @@ without LET and numbered-line editing are also supported syntax.
 | DATA | `DATA literal {, literal}...` | Stored declarations scanned by READ; direct use is a no-op |
 | READ | `READ reference {, reference}...` | Direct execution or stored program |
 | RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
+| FILES | `FILES ["directory"]` | Direct/stored; text-console directory listing, current directory by default; see the [file-service contract](completed/FILE_SERVICES.md) |
 | IF, THEN, ELSE | `IF expression THEN arm [ELSE arm]` | Direct/stored inline statements; jumps require stored source |
 | END | `END` | Direct execution or stored program; stops statement execution |
 | STOP | `STOP` | Same current behavior as END |

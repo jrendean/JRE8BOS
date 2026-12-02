@@ -1,5 +1,12 @@
 # Work status and completion boundaries
 
+[FILES and shared parser recovery](basic/completed/FILE_SERVICES.md) implemented
+(2026-12-02), hardware-accepted on both systems by user report (2026-12-02).
+FILECHK.BAS passed; this bounded milestone is complete. Directory listing
+uses the OS ABI, closes on success/error/Break, and shares literal-path parsing
+with LOAD/SAVE. Line-number parsing and SAVE protection share existing helpers;
+the SAVE buffer is removed. Sequential file channels remain future work.
+
 [String DATA/READ](basic/completed/STRING_DATA.md) implemented (2026-12-02): mixed typed
 literals and existing scalar/array targets use the shared DATA scanner and string
 commit path. STRDATA.BAS passed on both physical systems by user report

@@ -1,6 +1,10 @@
 <!-- Current implementation/acceptance: BASIC_VALIDATION_BATCH.md; future work: BASIC_NEXT_WORK.md. -->
 # Portable General-Purpose BASIC Plan
 
+Current bounded file slice: [FILES and parser recovery](completed/FILE_SERVICES.md).
+FILES is implemented and hardware-accepted on both systems (2026-12-02); sequential channels
+remain a separate feature after additional code-space recovery.
+
 The current format-14 performance candidate, stack samples and compression
 experiment are measured in [MEMORY_REVIEW.md](../MEMORY_REVIEW.md). The user accepts the hardware smoke on both systems (2026-11-29); physical timing comparisons remain open, and older results below are historical.
 

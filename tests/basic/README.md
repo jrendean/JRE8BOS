@@ -1,5 +1,11 @@
 # BASIC prototype checks
 
+Accepted on both systems (2026-12-02): [FILES and shared parser recovery](../../docs/basic/completed/FILE_SERVICES.md).
+Install the matching package and run `BASIC BASIC/FILECHK.BAS` on each CPU.
+No input is needed. Check GAME.COM and TEXTDEMO.COM in the short listing, two
+PASS lines and `FILE CHECK COMPLETE`. This scenario has passed on both systems;
+the procedure is retained for reference, not as a recurring hardware request.
+
 Accepted on both systems (2026-12-02): [string DATA/READ](../../docs/basic/completed/STRING_DATA.md).
 On each CPU run `BASIC BASIC/STRDATA.BAS`; no input is needed. Expect four PASS
 lines and `STRING DATA CHECK COMPLETE`. This is the only hardware scenario for
@@ -266,7 +272,7 @@ This does not model ATtiny ISR timing or replace physical acceptance. See
 For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
 `scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
 It snapshots eight BASIC files, the kernel, GAME and TEXTDEMO; records revision and SHA-256
-manifest, and runs 36 functional cases plus all five header/load faults for
+manifest, and runs 37 functional cases plus all five header/load faults for
 each of seven modules on both CPUs. Read-only stack tracing is enabled throughout.
 Per-case logs/results and stack observations go under `output/tests/basic/release`;
 the candidate hashes must remain unchanged. `-ResumeRoot <evidence-directory>`
@@ -414,8 +420,8 @@ The current `graphics-print` and `multi-sprites` cases check real VERA pixels,
 formatted values, cursor resets/wrapping/clipping, slot ranges, reserved cursor
 ownership and normal/Ctrl-C cleanup. Fresh-label markers ensure a rerun waits
 for new rendering. `c-game` and `c-text` exercise direct native consumers; their
-binaries are frozen with the release package. The full matrix has 71 cases per
-CPU (36 functional and 35 module faults). The [batch guide](../../docs/basic/completed/BASIC_VALIDATION_BATCH.md)
+binaries are frozen with the release package. The full matrix has 72 cases per
+CPU (37 functional and 35 module faults). The [batch guide](../../docs/basic/completed/BASIC_VALIDATION_BATCH.md)
 contains the six manual scenarios and final package/measurement evidence.
 
 Prefer self-checking .BAS programs with clear PASS/FAIL messages for hardware
@@ -425,3 +431,8 @@ word to exercise INPUT; PRINTGFX.BAS and SPRITES.BAS provide visual scenarios.
 The `batch-script` guest checks both the successful path and the wrong-input
 failure message. Resume the frozen sweep to append new example cases instead
 of replaying already-passing cases when production binaries are unchanged.
+
+The FILES fixture additionally exercises directory open/read failures, empty
+results, graphics rejection, cancellation and close-on-error with the production
+body and a mock OS vector table. `-Case files` checks the real OS service and
+runs FILECHK.BAS in each emulator.

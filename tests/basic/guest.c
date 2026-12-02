@@ -500,6 +500,13 @@ int main(int argc,char **argv)
         snprintf(path,sizeof path,"output/tests/basic/text-%s.bmp",argv[1]); frame(path);
         offset=command("SCREEN 1:TEXT 40,0,\"A\"\r","Ready");
         CHECK(strstr(serial+offset,"Range/depth error") && machine->vera.regs[13]==0x60);
+        offset=command("SCREEN 1:TEXT -1,0,\"A\"\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCREEN 1:TEXT 0,-1,\"A\"\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCREEN 1:TEXT 0,30,\"A\"\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCREEN 1:TEXT 0,0,\"A\",-1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCREEN 1:TEXT 0,0,\"A\",16\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCREEN 1:TEXT 0,0,\"A\",15,-1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCREEN 1:TEXT 0,0,\"A\",15,16\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("SCREEN 1:TEXT 0,0,\"A\"+\"B\"\r","Ready"); CHECK(strstr(serial+offset,"Syntax error") && machine->vera.regs[13]==0x60);
         command("LOAD \"BASIC/TEXT.BAS\"\r","Ready"); offset=command("RUN\r","TEXT DEMO:");
         wait_label("Q: RETURN TO THE CONSOLE"); snprintf(path,sizeof path,"output/tests/basic/text-%s.bmp",argv[1]); frame(path);
@@ -643,6 +650,31 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"DATA SUM=18") && strstr(serial+offset,"FIRST=3, SECOND=-2"));
         offset=command("BASIC IOBANK.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"-3276832767") && !strstr(serial+offset,"? "));
+        goto finished;
+    }
+    if(!strcmp(test,"files")) {
+        offset=command("FILES \"GAMES\"\r","Ready");
+        CHECK(strstr(serial+offset,"GAME.COM\r\n") && strstr(serial+offset,"TEXTDEMO.COM\r\n"));
+        offset=command("FILES :PRINT \"AFTER DEFAULT\"\r","Ready");
+        CHECK(strstr(serial+offset,"OS/\r\n") && strstr(serial+offset,"BASIC/\r\n") && strstr(serial+offset,"AFTER DEFAULT\r\n"));
+        offset=command("FILES \"FSDIR\":PRINT \"AFTER PATH\"\r","Ready");
+        CHECK(strstr(serial+offset,"ONE.TXT\r\n") && strstr(serial+offset,"EMPTY/\r\n") && strstr(serial+offset,"AFTER PATH\r\n"));
+        offset=command("FILES \"FSDIR/EMPTY\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("IF 1 THEN FILES \"GAMES\" ELSE PRINT \"BAD ARM\"\r","Ready");
+        CHECK(strstr(serial+offset,"TEXTDEMO.COM\r\n") && !strstr(serial+offset,"\r\nBAD ARM\r\n"));
+        offset=command("FILES \"MISSING\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        offset=command("FILES \"\"\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("FILES \"GAMES\"+\"x\"\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("FILES A$\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("SCREEN 1:FILES \"GAMES\"\r","Ready");
+        CHECK(strstr(serial+offset,"Unsupported") && machine->vera.regs[13]==0x60);
+        offset=command("FILES \"BASIC\"\r","ARRAYS.BAS"); send_byte(3); wait(offset,"Ready");
+        CHECK(strstr(serial+offset,"Break"));
+        offset=command("FILES \"GAMES\"\r","Ready"); CHECK(strstr(serial+offset,"TEXTDEMO.COM\r\n"));
+        command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\FILECHK.BAS\r","A:\\>");
+        CHECK(strstr(serial+offset,"PASS: FILES RETURNED") && strstr(serial+offset,"PASS: GOSUB/RESTORE LINE REFERENCES"));
+        CHECK(strstr(serial+offset,"FILE CHECK COMPLETE") && !strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
         goto finished;
     }
     if(!strcmp(test,"data-performance")) {

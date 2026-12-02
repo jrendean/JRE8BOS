@@ -12,18 +12,6 @@ static void skip_statement(basic* b) {
         ++b->cursor;
     }
 }
-static unsigned int line_number(basic *b)
-{
-    unsigned int n=0,d; spaces(b);
-    if(*b->cursor<'0' || *b->cursor>'9') { b->error=BASIC_SYNTAX; return 0; }
-    do {
-        d=(unsigned char)(*b->cursor++-'0');
-        if(n>3276U || (n==3276U && d>7)) { b->error=BASIC_RANGE; return 0; }
-        n=n*10+d;
-    } while(*b->cursor>='0' && *b->cursor<='9');
-    if(!n) b->error=BASIC_RANGE;
-    return (unsigned int)n;
-}
 static unsigned char statement_end(basic* b) {
     spaces(b);
     if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return 0; }
@@ -54,7 +42,7 @@ static unsigned char statement(basic *b)
     if(word(b,"REM")) { while(*b->cursor) ++b->cursor; }
     else if(word(b,"PRINT")) b->request=BASIC_REQUEST_PRINT;
     else if(word(b,"END") || word(b,"STOP")) b->stopped=1;
-    else if(word(b,"GOTO")) b->jump=line_number(b);
+    else if(word(b,"GOTO")) b->jump=basic_line_number(b);
     else if(word(b,"GOSUB")) b->request=BASIC_REQUEST_GOSUB;
     else if(word(b,"RETURN")) b->request=BASIC_REQUEST_RETURN;
     else if(word(b,"FOR")) b->request=BASIC_REQUEST_FOR;
@@ -72,7 +60,7 @@ static unsigned char statement(basic *b)
             spaces(b);
             if(basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
             else if(!value) b->request=BASIC_REQUEST_FALSE;
-            else if(*b->cursor>='0' && *b->cursor<='9') b->jump=line_number(b);
+            else if(*b->cursor>='0' && *b->cursor<='9') b->jump=basic_line_number(b);
             else return 1;
         }
     } else if(word(b,"ELSE")) {
@@ -96,6 +84,8 @@ static void execute(basic *b)
     do {
         spaces(b); if(!*b->cursor) return;
         if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
+        /* Literal paths are parsed by the file service, without preparation. */
+        if(word(b,"FILES")) { b->request=BASIC_REQUEST_FILES; return; }
         if(basic_needs_prepare(b)) {
             if(!b->running) {
                 if(strlen(b->cursor)>=BASIC_LINE_BYTES) { b->error=BASIC_FULL; return; }
@@ -145,14 +135,14 @@ static void swap_store(basic* b,unsigned int used) {
 static void edit(basic* b,const char* text) {
     unsigned int target,start=0,end,next,n,length,new_length,total;
     char newline='\n';
-    target=line_number(b); spaces(b); if(b->error) return;
+    target=basic_line_number(b); spaces(b); if(b->error) return;
     length=(unsigned int)strlen(text);
     if(length>=BASIC_LINE_BYTES) { b->error=BASIC_FULL; return; }
     new_length=*b->cursor?length+1:0;
     end=0;
     while(start<b->used) {
         if(!get_line(b,b->active,b->used,start,&next)) return;
-        b->cursor=b->text; n=line_number(b);
+        b->cursor=b->text; n=basic_line_number(b);
         if(n>=target) { end=n==target?next:start; break; }
         start=next; end=start;
     }
@@ -170,7 +160,7 @@ static void run_loop(basic* b,unsigned char continuing) {
         if(continuing) { if(continuing==1 && *b->cursor==':') ++b->cursor; continuing=0; }
         else {
             if(!get_line(b,b->active,b->used,b->pc.row,&b->next_row)) break;
-            b->cursor=b->text; b->line=line_number(b);
+            b->cursor=b->text; b->line=basic_line_number(b);
             if(b->pc.column) b->cursor=b->text+b->pc.column;
         }
         if(!b->jump && !b->flow) execute(b);
@@ -179,7 +169,7 @@ static void run_loop(basic* b,unsigned char continuing) {
             b->pc.row=0; b->pc.column=0;
             while(b->pc.row<b->used) {
                 if(!get_line(b,b->active,b->used,b->pc.row,&next)) break;
-                b->cursor=b->text; n=line_number(b);
+                b->cursor=b->text; n=basic_line_number(b);
                 if(n==b->jump) break;
                 b->pc.row=next;
             }
@@ -203,7 +193,7 @@ unsigned char basic_load(basic* b,const char* name) {
     if(used>=BASIC_PROGRAM_BYTES) return b->error=BASIC_FULL;
     while(at<used) {
         if(!get_line(b,b->spare,used,at,&next)) return b->error;
-        b->cursor=b->text; n=line_number(b); spaces(b);
+        b->cursor=b->text; n=basic_line_number(b); spaces(b);
         if(b->error || n<=previous || !*b->cursor) return b->error=BASIC_SYNTAX;
         previous=n; at=next;
     }

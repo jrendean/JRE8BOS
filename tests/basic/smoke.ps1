@@ -50,6 +50,10 @@ foreach($board in $Machine) {
     }
     Copy-Item -LiteralPath (Join-Path $repoRoot 'assets/basic/COUNT.BAS') -Destination $staged
     Copy-Item -Path (Join-Path $repoRoot 'assets/basic/*.BAS') -Destination (Join-Path $staged 'BASIC') -Force
+    if($case -eq 'files') {
+        New-Item -ItemType Directory -Force -Path (Join-Path $staged 'FSDIR/EMPTY') | Out-Null
+        [IO.File]::WriteAllText((Join-Path $staged 'FSDIR/ONE.TXT'),"fixture`n",[Text.Encoding]::ASCII)
+    }
     if($case -eq 'sprites') {
         $sprite=[byte[]](0..128 | ForEach-Object { $_ -bxor 0x5A })
         [IO.File]::WriteAllBytes((Join-Path $staged 'TEST.SPR'),[byte[]]$sprite[0..127])

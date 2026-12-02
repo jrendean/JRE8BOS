@@ -1,6 +1,18 @@
 #include "basic_string.h"
 #include <string.h>
-#if !defined(JRE8BOS_APP) || defined(BASIC_MEMORY_MODULE)
+unsigned char basic_string_record(basic* b,const basic_string_target* t,unsigned int* at,unsigned char* size) {
+    unsigned char selector=0; *size=0; *at=0;
+    if(b->string_store==BASIC_NO_STORE) return 1;
+    if(!b->host.read(b,b->string_store,t->selector,(char*)&selector,1)) goto io;
+    if(selector>2) goto io;
+    if(!selector) return 1;
+    *at=t->records+(unsigned int)(selector-1)*256;
+    if(!b->host.read(b,b->string_store,*at,(char*)size,1)) goto io;
+    return 1;
+io: b->error=BASIC_IO; return 0;
+}
+
+#if !defined(JRE8BOS_APP) || defined(BASIC_MEMORY_MODULE) || defined(BASIC_CONTROL_MODULE)
 char basic_string_buffer[256];
 #endif
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE)
@@ -16,6 +28,7 @@ static unsigned char initialize(basic* b,unsigned char* id) {
     return 1;
 fail: b->host.release(*id); b->error=BASIC_IO; return 0;
 }
+#if !defined(JRE8BOS_APP) || defined(BASIC_CONTROL_MODULE)
 void basic_string_commit(basic* b,const basic_string_target* t,unsigned int length) {
     unsigned int at; unsigned char selector=0,id,fresh,size=(unsigned char)length;
     id=b->string_store; fresh=(unsigned char)(id==BASIC_NO_STORE);
@@ -31,10 +44,8 @@ void basic_string_commit(basic* b,const basic_string_target* t,unsigned int leng
     if(b->error) { if(fresh) b->host.release(id); return; }
     b->string_store=id;
 }
-void basic_string_store(basic* b,unsigned char variable,unsigned int length) {
-    basic_string_target t; t.selector=variable; t.records=26+(unsigned int)variable*512;
-    basic_string_commit(b,&t,length);
-}
+#endif
+#ifndef BASIC_CONTROL_MODULE
 void basic_string_dimension(basic* b,unsigned char variable,unsigned int bound) {
     unsigned char d[5],id,fresh,v,valid=1; unsigned int base=BASIC_STRING_DATA,at,n,bytes,end;
     fresh=(unsigned char)(b->string_store==BASIC_NO_STORE); id=b->string_store;
@@ -70,4 +81,5 @@ void basic_string_dimension(basic* b,unsigned char variable,unsigned int bound) 
 io: b->error=BASIC_IO;
 fail: if(fresh) b->host.release(id);
 }
+#endif
 #endif

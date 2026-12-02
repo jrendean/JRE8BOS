@@ -1128,6 +1128,16 @@ forced diagnostic source, followed by UART RX and ATtiny `READY`.
 ## General Cleanup Items
 
 Todo:
+- [ ] Ongoing system-wide code-sharing review: audit OS services, app-linked
+  libraries, BASIC bindings and native games/apps for duplicated behavior and
+  unnecessary linked code. Reuse one implementation where contracts agree;
+  inspect both source duplication and repeated binary payloads. Measure total
+  code/BSS/stack, copies and call overhead before extracting a helper. Keep
+  BASIC parsing/storage policy out of native `<game-name>.COM` execution paths;
+  preserve direct shared C/platform access for native performance. Close each
+  bounded cleanup with its measured consumers and focused regression evidence,
+  while leaving the ongoing review open. Shared-path changes validate a native
+  app/game consumer alongside the BASIC binding. See [SDK guidance](SDK.md#basic-and-native-applications).
 - Debug output is now controlled by one make variable, `DEBUGOUTPUT`, and is off
   by default. `DEBUGOUTPUT=1` enables boot/shell trace output and FAT diagnostics.
 - The normal platform builds print ROM payload, padded ROM size, `STAGE0.BIN`,

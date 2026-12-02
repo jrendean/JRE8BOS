@@ -12,7 +12,7 @@ $compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $codeCompiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cc65
 $testSources = @('tests/control/control_test.c', 'src/sys/sys_input.c',
-    'src/apps/app_control.c', 'src/apps/app_resource.c', 'src/apps/app_vera_gfx.c', 'src/apps/app_vera_assets.c')
+    'src/apps/app_control.c', 'src/apps/app_resource.c', 'src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c', 'src/apps/app_vera_assets.c')
 $testObjects = @()
 foreach ($source in $testSources) {
     $objectPath = Join-Path $testOutput (([IO.Path]::GetFileNameWithoutExtension($source)) + '.o')
@@ -82,7 +82,7 @@ $gameObjects = @()
 foreach ($source in @('tests/control/game_test.c', 'src/apps/game.c','src/apps/app_sprite_load.c',
     'src/apps/app_input.c', 'src/apps/app_input_state.c','src/apps/app_input_actions.c', 'src/apps/app_capabilities.c',
     'src/apps/app_graphics_session.c', 'src/apps/app_vera_audio.c', 'src/apps/app_frame.c',
-    'src/apps/app_control.c', 'src/apps/app_vera_gfx.c')) {
+    'src/apps/app_control.c', 'src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c')) {
     $objectPath = Join-Path $testOutput ('game_' + [IO.Path]::GetFileNameWithoutExtension($source) + '.o')
     & $compiler -t sim65c02 -Os -D_6502 -I (Join-Path $repoRoot 'src/include') `
         -I (Join-Path $repoRoot 'src/apps') -c -o $objectPath (Join-Path $repoRoot $source)
@@ -109,7 +109,7 @@ $z80Binary = (Join-Path $testOutput 'game_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DGAME_Z80_TEST `
     -Isrc/include -Isrc/apps `
     src/platform/z80/app/transient_memory.asm src/platform/z80/sys/system_image_start.asm `
-    tests/control/game_test.c src/apps/game.c src/apps/app_sprite_load.c src/apps/app_vera_gfx.c `
+    tests/control/game_test.c src/apps/game.c src/apps/app_sprite_load.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c `
     src/apps/app_input.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_capabilities.c `
     src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_frame.c `
     src/apps/app_control.c src/apps/app_platform_vera.c `

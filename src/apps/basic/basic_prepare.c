@@ -12,7 +12,8 @@ unsigned char basic_needs_prepare(basic* b) {
     const char* start; unsigned char kind;
 #endif
     if(b->pending==BASIC_PENDING_READY) { b->pending=0; return 0; }
-    p=saved;
+    (void)basic_word(b,"LET"); basic_spaces(b);
+    p=b->cursor; b->cursor=saved;
     /* These statements already evaluate every operand in BASICSTR. */
     if(basic_token(p,"REM") || basic_token(p,"DATA") || basic_token(p,"PRINT") || basic_token(p,"TEXT") || basic_token(p,"SPRLOAD") ||
        (basic_letter(*p) && p[1]=='$') || basic_token(p,"MID$")) return 0;

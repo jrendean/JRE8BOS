@@ -82,10 +82,11 @@ the final-candidate and hardware gates below remain open.
   boards. The user confirms all steps pass on 6502 and Z80 (2026-11-30): raw
   input, CONTROLS movement/wheel/buttons/reset/exit, numeric/depth checks,
   array SAVE/reload and INPUT Ctrl-C/retry. See [the archived input report](completed/INPUT_STACK_PERFORMANCE.md).
-- [ ] At release freeze, reconcile graphics/text/sprite and editor acceptance
-  with the final package. Reuse earlier milestone evidence in WORK_STATUS for
-  unchanged paths; request a focused physical check only for an uncovered change
-  or interaction. This gate does not restart these demos after each optimization.
+- [x] Reconcile graphics/text/sprite and editor acceptance with the final package.
+  The user confirms the six-scenario batch passes on both CPUs (2026-12-02),
+  including graphical PRINT/LOCATE, four sprite instances and a native consumer.
+  VI and its shared writer are byte-identical to the accepted editor package;
+  reuse that earlier acceptance. Later changes receive focused checks.
 - [x] Build the alternate audio amplifier and verify audible VERA PSG operation
   and mute/exit/error behavior. Register tests alone do not close this gate;
   use the confirmed [LM324AN/+5 V hookup](../VERA_AUDIO_QUICKSTART.md), with the

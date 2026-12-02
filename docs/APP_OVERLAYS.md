@@ -17,11 +17,11 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 | --- | --- |
 | BASIC.COM | Fixed context, character/event queues, cancellation, module loading/restoration and final object release |
 | BASIC.OVL | Editing, RUN, NEXT, numeric execution, IF dispatch and source LOAD |
-| BASICCTL.OVL | Launch/prompt lifecycle, request scheduling, reporting and deferred SAVE decisions |
-| BASICDEV.OVL | Shared retained input, frames, bitmap drawing, sprite positioning, PSG and graphics/audio cleanup |
+| BASICCTL.OVL | Launch/prompt lifecycle, request scheduling, reporting, string commits/MID$ and deferred SAVE decisions |
+| BASICDEV.OVL | Shared retained input, frames, bitmap drawing, PSG and graphics/audio cleanup |
 | BASICIO.OVL | FOR setup/zero-trip scanning, GOSUB/RETURN, INPUT, DATA/READ/RESTORE, LIST, SPRLOAD and LED |
-| BASICSTR.OVL | String evaluation, INKEY$, numeric device queries, PRINT and numeric preparation |
-| BASICMEM.OVL | DIM, numeric array writes, string commits/MID$, IF branch scanning, graphics TEXT and file-command parsing/protection |
+| BASICSTR.OVL | String evaluation, INKEY$, numeric device queries, PRINT and numeric preparation and common console/graphics PRINT formatting |
+| BASICMEM.OVL | DIM, sprite positioning, LOCATE, IF branch scanning, graphics TEXT and file-command parsing/protection |
 | FWRITE.OVL | FAT replacement from a callback or bank object through fixed workspace |
 
 ## Memory and ownership
@@ -48,8 +48,7 @@ hold private state and code caches without a fifth catalog slot.
 | Offset inside BASIC-A, not a CPU address | Use |
 | --- | --- |
 | $8000-$83FF | Device state and saved graphics session |
-| $8400-$93FF | Validated BASICCTL payload cache |
-| $9400-$9FFF | Unused |
+| $8400-$9FFF | Validated BASICCTL payload cache; bounded before the input ring |
 | $A000-$BFFF | 6502 event ring: 2048 four-byte slots, 2047 usable |
 | $C000-$FFFE | Validated BASICDEV payload cache |
 
@@ -73,7 +72,7 @@ these two caches are invalidated before source edits or LOAD. The original
 BASIC-A/B handles retain their private tails across source-handle swaps.
 Every code cache has a separate slot, avoiding eviction on string commits.
 The fixed frontend dispatches service requests and resumes directly; BASICCTL
-handles startup, prompting and final reporting.
+handles startup, prompting, string commits and final reporting.
 
 Source/value transfers use fixed I/O scratch (64 bytes on 6502, 96 on Z80).
 Z80 code restores bounce through a dedicated 256-byte fixed buffer, servicing
@@ -111,7 +110,7 @@ load and resume; reporting belongs to BASICCTL. Engine, control and device API
 tables embed a common cache-store prefix. I/O/string/memory tables embed that prefix before execute(basic*); only the writer uses its separate API.
 
 Requests chain without prematurely resuming execution: string evaluation/input
-can request a memory commit; file parsing can request source LOAD. On completion
+can request a control-module commit; file parsing can request source LOAD. On completion
 or error the engine resumes once. Init, submit and resume bind storage callbacks
 to the current engine code; other modules bind only the adapters they use.
 Fixed console, character, cancellation and query callbacks remain callable
@@ -119,8 +118,7 @@ throughout. No callback may return into an overwritten overlay.
 
 Numeric array assignments unwind to the engine's guest adapter, which reuses
 the numeric target/write helpers and resumes without a BASICMEM swap. It keeps
-the memory service's trailing-syntax check and error cleanup. DIM and string
-commits still use BASICMEM. See [measurements and acceptance](basic/completed/ARRAY_WRITE.md).
+the memory service's trailing-syntax check and error cleanup. DIM remains in BASICMEM; string commits use BASICCTL after evaluation unwinds. See [measurements and acceptance](basic/completed/ARRAY_WRITE.md).
 
 SAVE defers the writer switch until parsing returns. The fixed command buffer
 holds the filename; FWRITE's object-source adapter reads through 64 bytes of
@@ -159,8 +157,7 @@ Queue overflow becomes the same normalized input-loss status as adapter loss.
 
 BASICDEV persists its state before yielding. Graphics uses the shared session
 capture/restore helper; raw PSG is owned explicitly. Completion, error, break
-or returning to Ready restores text and mutes owned sound. PRINT/INPUT require
-text mode. If saved state cannot be read, the shared canonical-console recovery
+or returning to Ready restores text and mutes owned sound. INPUT requires text mode; graphical PRINT uses the shared renderer. If saved state cannot be read, the shared canonical-console recovery
 restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
@@ -218,25 +215,29 @@ uses its own test-only stack location; production limits are unchanged.
 Guest cases cover flow/storage, input injection/loss, graphics pixels, PSG
 cleanup, Ctrl-C and missing/corrupt modules. Emulator devices/features are
 unchanged. Physical acceptance and worst-case stack high-water remain separate.
-Further code-load optimization, graphical PRINT/LOCATE, further sprite/resource formats, PCM/music and
+Further code-load optimization, graphical scrolling/layout, further sprite/resource formats, PCM/music and
 the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 
 ## Current measured regions (2026-12-01, format 14)
 
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
-| stub | 4326/510; $3FE4 | 3646/896; $3EBE |
-| BASIC | 14984/0; $7C88 | 13037/2; $74EF |
-| BASICCTL | 2927/0; $4D6F | 1995/2; $49CD |
-| BASICDEV | 14458/634; $7CF4 | 12595/636; $75AF |
-| BASICIO | 15089/10; $7CFB | 13634/12; $774E |
-| BASICSTR | 15102/0; $7CFE | 13167/2; $7571 |
-| BASICMEM | 14739/258; $7C95 | 12147/260; $7277 |
+| stub | 4341/514; $3FF7 | 3671/900; $3EDB |
+| BASIC | 15074/0; $7CE2 | 13063/2; $7509 |
+| BASICCTL | 6961/258; $5E33 | 5044/260; $56B8 |
+| BASICDEV | 14335/636; $7C7B | 12414/638; $74FC |
+| BASICIO | 15039/10; $7CC9 | 13573/12; $7711 |
+| BASICSTR | 15006/0; $7C9E | 13090/2; $7524 |
+| BASICMEM | 14484/258; $7B96 | 12064/260; $7224 |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
-The fixed frontend has 28/322 bytes of space on 6502/Z80; further growth requires space
+The fixed frontend has 9/293 bytes of space on 6502/Z80; further growth requires space
 recovery. The builder enforces these boundaries rather than reducing the stack.
 
 The combined [parser optimization](basic/completed/CALL_CONVENTION.md) is hardware-accepted
-on both CPUs by user report (2026-12-01). The 6502 string overlay has two bytes free; preserve
-all region limits and recover space before further growth.
+on both CPUs by user report (2026-12-01). That report describes the accepted baseline. The current string/control
+placement candidate is described in [STRING_PLACEMENT](basic/completed/STRING_PLACEMENT.md).
+The combined [six-scenario batch](basic/completed/BASIC_VALIDATION_BATCH.md) adds graphical
+PRINT/LOCATE and four sprite instances. The 6502 string overlay has 98 bytes free;
+all region limits remain enforced. BASICCTL owns deferred formatted PRINT items
+as well as string commits, and BASICMEM owns checked sprite positioning.

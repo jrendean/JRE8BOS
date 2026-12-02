@@ -3,6 +3,14 @@
 #include "basic.h"
 #include "app_common.h"
 #include "app_overlay_cache.h"
+#include "app_bitmap_text.h"
+#include "app_input.h"
+#include "app_graphics_session.h"
+typedef struct {
+    app_input_state_t input;
+    app_graphics_session_t display;
+    unsigned char color,background;
+} basic_device_state;
 /* Shared version-12 FWRITE reads object data through 64 fixed bytes. */
 typedef char basic_writer_buffer_fits[(BASIC_IO_BYTES>=64)?1:-1];
 typedef char basic_cache_buffer_fits[(BASIC_IO_BYTES>=APP_OVERLAY_CACHE_BYTES)?1:-1];
@@ -14,13 +22,16 @@ typedef struct {
     basic interpreter;
     /* module_kind is an edit flag for SUBMIT, then an overlay index for I/O. */
     unsigned char phase, file_mode,operation,save_pending,module_kind;
-    /* graphics bit 0 owns the session; bit 1 validates the loaded sprite image. */
+    /* Graphics bits: 0 owns the session, 1 validates the sprite, 2 homes PRINT. */
     unsigned char graphics, audio, service_ready, service_operation,service_store;
     int values[13];
     unsigned char (*event)(os_input_event_t*);
+    app_bitmap_text_cursor text_cursor;
 } basic_runtime;
 typedef struct { app_overlay_cache_api cache; unsigned char (*next)(basic_runtime*); } basic_control_api;
 typedef struct { app_overlay_cache_api cache; void (*execute)(basic_runtime*); } basic_device_api;
+
+void basic_sprite_execute(basic_runtime*);
 
 /* The source still has its full 32 KiB. BASIC-A's additional banks hold
  * private service state and checked module caches, never source bytes. */

@@ -22,7 +22,10 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         [IO.File]::WriteAllText($config,$layout,[Text.Encoding]::ASCII)
         $arguments=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps')+$defines+$sources+@('-C',$config,'-m',$map,'-vm','-o',$binary)
         if($fixedImage -and $frontend -eq 'BASIC') { $arguments=@('--static-locals')+$arguments }
-        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65) @arguments; CheckExit $name
+        $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
+        if((Invoke-Cc65Build -Compiler $compiler -CompilerArguments $arguments -BaseDirectory $repoRoot) -ne 0) {
+            throw "App module build failed: $name"
+        }
         $text=Get-Content -LiteralPath $map -Raw
         $bss=Address $text '__BSS_RUN__'; $bssSize=Address $text '__BSS_SIZE__'
     } else {

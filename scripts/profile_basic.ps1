@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),
-      [string]$BasicRoot,[string]$Executable,[switch]$IncludeDevice,[switch]$Warm,
+      [string]$BasicRoot,[string]$Executable,[switch]$IncludeDevice,[switch]$Warm,[switch]$IncludeStrings,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='current')
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
@@ -15,7 +15,7 @@ try {
     $env:JRE8BOS_BASIC_TIMING='1'; $env:JRE8BOS_BASIC_PROFILE_ROOT=$BasicRoot
     foreach($board in $Machine) {
         $log=Join-Path $resultRoot "$Label-$board.log"
-        $cases=@($(if($Warm){'performance-warm'}else{'performance'})); if($IncludeDevice){$cases+='performance-device'}
+        $cases=@($(if($Warm){'performance-warm'}else{'performance'})); if($IncludeDevice){$cases+='performance-device'}; if($IncludeStrings){$cases+='performance-strings'}
         $append=$false
         foreach($case in $cases) {
             & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -Executable $Executable -BasicRoot $BasicRoot -SystemRoot $BasicRoot -Case $case -Machine $board | Tee-Object -FilePath $log -Append:$append
@@ -42,7 +42,7 @@ try {
                 $entries+=[pscustomobject]@{CPU=$board;Label=$Label;Workload=$reportedStep.Workload;Module=$Matches[1];Function=$Matches[2];Calls=[long]$Matches[3]}
             }
         }
-        $expected=5; if($Warm){$expected+=4}; if($IncludeDevice){$expected+=2}
+        $expected=5; if($Warm){$expected+=4}; if($IncludeDevice){$expected+=2}; if($IncludeStrings){$expected+=2}
         if(@($results | Where-Object CPU -eq $board).Count -ne $expected){throw "Incomplete profile for $board"}
         foreach($row in $results | Where-Object CPU -eq $board) {
             $edges=@($transfers | Where-Object { $_.CPU -eq $board -and $_.Workload -eq $row.Workload })

@@ -104,6 +104,11 @@ static void wait_label(const char* text) {
           runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
     glyph(2+last,12,(unsigned char)text[last],15,1); cycles(100000);
 }
+static void forget_label(const char* text) {
+    unsigned int row,x=2+(unsigned int)strlen(text)-1;
+    /* Require a fresh render, rather than accepting pixels from the last RUN. */
+    for(row=0;row<8;++row) memset(machine->vera.vram+0x10000+(96+row)*160+x*4,0,4);
+}
 int main(int argc,char **argv)
 {
     unsigned int offset; const char* test=argc==5?argv[4]:"normal";
@@ -118,6 +123,19 @@ int main(int argc,char **argv)
     stack_enabled=(unsigned char)(getenv("JRE8BOS_BASIC_STACK")!=NULL);
     wait(0,"A:\\>");
     offset=command("BNKTEST\r","A:\\>"); CHECK(strstr(serial+offset,"PASS BANK WRITE") && !machine->mmu.bank_enabled);
+    if(!strcmp(test,"c-game")) {
+        unsigned int run,i; uint64_t started;
+        for(run=0;run<2;++run) {
+            offset=command("GAMES\\GAME GAMES\\VBITMAP.BIN\r","GAME: bitmap/sprite/input demo"); started=runner.cycles;
+            while((machine->vera.regs[13]!=6 || machine->vera.vram[0x1fc06]!=12) && runner.cycles-started<UINT64_C(2000000000)) cycles(50000);
+            CHECK(machine->vera.regs[13]==6 && machine->vera.vram[0x1fc06]==12);
+            if(!run) adapter(0x12,0,'q',0); else send_byte(3);
+            wait(offset,"GAME: returned to text console"); wait(offset,"A:\\>");
+            CHECK(machine->vera.regs[13]==0x60 && !machine->vera.vram[0x1fc06]);
+            for(i=0;i<64;++i) CHECK(machine->vera.vram[0x1f9c0+i]==0);
+        }
+        goto finished;
+    }
     if(!strcmp(test,"c-text")) {
         command("GAMES\\TEXTDEMO\r","TEXTDEMO:"); wait_label("Q / ESC / CTRL-C: RETURN TO SHELL"); cycles(1000000);
         offset=used; adapter(0x12,0,'q',0); wait(offset,"A:\\>"); CHECK(machine->vera.regs[13]==0x60);
@@ -421,6 +439,52 @@ int main(int argc,char **argv)
         CHECK(!memcmp(font,machine->vera.vram+0xf000,sizeof font) && !memcmp(palette,machine->vera.vram+0x1fa00,sizeof palette));
         command("BYE\r","A:\\>"); goto finished;
     }
+    if(!strcmp(test,"multi-sprites")) {
+        unsigned int i; const unsigned char slots[4]={0,2,3,4};
+        memset(machine->vera.vram+0x1fc28,0xa5,8);
+        command("LOAD \"BASIC/SPRITES.BAS\"\r","Ready"); offset=command("RUN\r","SPRITES: WAIT");
+        wait_label("Q: RETURN TO THE CONSOLE");
+        for(i=0;i<4;++i) {
+            CHECK(machine->vera.vram[0x1fc00+slots[i]*8]==0x80 && machine->vera.vram[0x1fc01+slots[i]*8]==14);
+            CHECK(machine->vera.vram[0x1fc02+slots[i]*8]==40+i*64 && machine->vera.vram[0x1fc06+slots[i]*8]==12);
+        }
+        adapter(0x12,0,'q',0); wait(offset,"SPRITES COMPLETE"); wait(offset,"Ready");
+        for(i=0;i<4;++i) CHECK(machine->vera.vram[0x1fc06+slots[i]*8]==0);
+        for(i=0;i<8;++i) CHECK(machine->vera.vram[0x1fc28+i]==0xa5);
+        forget_label("Q: RETURN TO THE CONSOLE");
+        offset=command("RUN\r","SPRITES: WAIT"); wait_label("Q: RETURN TO THE CONSOLE");
+        send_byte(3); wait(offset,"Ready"); CHECK(strstr(serial+offset,"Break") && machine->vera.regs[13]==0x60);
+        for(i=0;i<4;++i) CHECK(machine->vera.vram[0x1fc06+slots[i]*8]==0);
+        offset=command("SCREEN 1:SPRLOAD \"GAMES/GAME.SPR\":SPRITE 1,2,1,4\r","Ready");
+        CHECK(strstr(serial+offset,"Range/depth error") && machine->vera.regs[13]==0x60);
+        offset=command("SCREEN 1:SPRLOAD \"GAMES/GAME.SPR\":SPRITE 1,2,1,-1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"graphics-print")) {
+        unsigned char font[2048],palette[512]; unsigned int i; char path[128];
+        memcpy(font,machine->vera.vram+0xf000,sizeof font);
+        memcpy(palette,machine->vera.vram+0x1fa00,sizeof palette);
+        offset=command("SCREEN 1:CLS 1:COLOR 14:LOCATE 2,3:PRINT \"A\";42,\"B\":PRINT \"C\"\r","Ready");
+        CHECK(!strstr(serial+offset,"? ")); glyph(2,3,'A',14,1); glyph(3,3,'4',14,1);
+        glyph(4,3,'2',14,1); glyph(5,3,' ',14,1); glyph(6,3,'B',14,1); glyph(0,4,'C',14,1);
+        memset(machine->vera.vram+0x19600,0xa5,32);
+        command("SCREEN 1:LOCATE 39,29:PRINT \"AZ\";\r","Ready"); glyph(39,29,'A',15,0);
+        for(i=0;i<32;++i) CHECK(machine->vera.vram[0x19600+i]==0xa5);
+        command("SCREEN 1:LOCATE 5,5:PRINT \"X\";:CLS 2:PRINT \"Y\";\r","Ready"); glyph(0,0,'Y',15,2);
+        command("SCREEN 1:PRINT CHR$(0);CHR$(255);\r","Ready"); glyph(0,0,0,15,0); glyph(1,0,255,15,0);
+        offset=command("SCREEN 1:LOCATE 40,0\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error") && machine->vera.regs[13]==0x60);
+        offset=command("SCREEN 1:LOCATE -1,0\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error") && machine->vera.regs[13]==0x60);
+        offset=command("LOCATE 0,0\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
+        command("LOAD \"BASIC/PRINTGFX.BAS\"\r","Ready"); offset=command("RUN\r","GRAPHICAL PRINT:");
+        wait_label("Q: RETURN TO THE CONSOLE"); snprintf(path,sizeof path,"output/tests/basic/print-%s.bmp",argv[1]); frame(path);
+        adapter(0x12,0,'q',0); wait(offset,"PRINT COMPLETE"); wait(offset,"Ready"); CHECK(machine->vera.regs[13]==0x60);
+        forget_label("Q: RETURN TO THE CONSOLE");
+        offset=command("RUN\r","GRAPHICAL PRINT:"); wait_label("Q: RETURN TO THE CONSOLE");
+        send_byte(3); wait(offset,"Ready"); CHECK(strstr(serial+offset,"Break") && machine->vera.regs[13]==0x60);
+        CHECK(!memcmp(font,machine->vera.vram+0xf000,sizeof font) && !memcmp(palette,machine->vera.vram+0x1fa00,sizeof palette));
+        offset=command("PRINT 7\r","Ready"); CHECK(strstr(serial+offset,"7\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"graphics-text")) {
         unsigned char font[2048],palette[512]; char path[128];
         memcpy(font,machine->vera.vram+0xf000,sizeof font);
@@ -455,6 +519,46 @@ int main(int argc,char **argv)
         command("SAVE \"BRANCH.BAS\"\r","Ready");
         command("NEW\r","Ready"); command("LOAD \"BRANCH.BAS\"\r","Ready"); offset=command("RUN\r","Ready");
         CHECK(strstr(serial+offset,"BRANCH COMPLETE") && !strstr(serial+offset,"? "));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"batch-script")) {
+        command("LOAD \"BASIC/BATCHCHK.BAS\"\r","Ready");
+        offset=command("RUN\r","? "); CHECK(strstr(serial+offset,"PASS: STRING/MID$/COMPARISON"));
+        offset=command("hello\r","Ready");
+        CHECK(strstr(serial+offset,"PASS: STRING INPUT/PRINT") && strstr(serial+offset,"BATCH CHECK COMPLETE") && !strstr(serial+offset,"FAIL:"));
+        command("RUN\r","? "); offset=command("wrong\r","Ready");
+        CHECK(strstr(serial+offset,"FAIL: EXPECTED hello") && !strstr(serial+offset,"BATCH CHECK COMPLETE"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"batch-script")) {
+        command("LOAD \"BASIC/BATCHCHK.BAS\"\r","Ready");
+        offset=command("RUN\r","? "); CHECK(strstr(serial+offset,"PASS: STRING/MID$/COMPARISON"));
+        offset=command("hello\r","Ready");
+        CHECK(strstr(serial+offset,"PASS: STRING INPUT/PRINT") && strstr(serial+offset,"BATCH CHECK COMPLETE") && !strstr(serial+offset,"FAIL:"));
+        command("RUN\r","? "); offset=command("wrong\r","Ready");
+        CHECK(strstr(serial+offset,"FAIL: EXPECTED hello") && !strstr(serial+offset,"BATCH CHECK COMPLETE"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"performance-strings") || !strcmp(test,"string-commit")) {
+        int profiling=!strcmp(test,"performance-strings");
+        puts("WORKLOAD let_string");
+        command("10 FOR I=1 TO 3:LET A$=A$+\"x\":NEXT I\r","Ready");
+        command("20 LET MID$(A$,2,1)=\"Y\":PRINT A$\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"xYx\r\n") && !strstr(serial+offset,"? "));
+        { uint64_t reads=machine->vera.card.reads; puts("WORKLOAD let_string_warm");
+          offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"xYx\r\n") && machine->vera.card.reads==reads); }
+        if(!profiling) {
+            command("NEW\r","Ready");
+            offset=command("lEt A$=\"abc\":lEt MID$(A$,LEN(\"x\")+1,1)=\"Y\":PRINT A$\r","Ready");
+            CHECK(strstr(serial+offset,"aYc\r\n"));
+            offset=command("LET A$=CHR$(256)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+            offset=command("PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"aYc\r\n"));
+            offset=command("LET A$=\"bad\" PRINT 99\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+            offset=command("PRINT A$\r","Ready"); CHECK(strstr(serial+offset,"aYc\r\n"));
+            command("10 IF 1 THEN LET A$=\"ok\" ELSE LET A$=\"bad\"\r","Ready");
+            command("20 PRINT A$\r","Ready"); offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"ok\r\n"));
+            offset=command("PRINT -32768<32767,32767>-32768,0=0\r","Ready"); CHECK(strstr(serial+offset,"-1 -1 -1\r\n"));
+        }
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"performance") || !strcmp(test,"performance-warm")) {

@@ -14,7 +14,7 @@ void device_test_stop(void) { device_test_finished=1; for(;;) {} }
 #define assert(e) do { if(!(e)) { device_test_failure=__LINE__; device_test_stop(); } } while(0)
 #endif
 static basic_runtime runtime;
-static unsigned char registers[32],viewport[4]={0,160,0,240},palette[512],original[512],psg[64],sprite[8];
+static unsigned char registers[32],viewport[4]={0,160,0,240},palette[512],original[512],psg[64],sprite[40];
 /* Sparse bitmap backing: nearby nibble/line/circle assertions use distinct
  * cells. Guest acceptance additionally checks the full real VERA image. */
 static unsigned char bitmap[1024],backing[1024];
@@ -49,7 +49,7 @@ void app_platform_vera_write_reg(unsigned char r,unsigned char v) {
         if(address>=0x10000UL && address<0x19600UL) { bitmap[(unsigned int)address&1023]=v; ++bitmap_writes; }
         else if(address>=0x1FA00UL && address<0x1FC00UL) palette[(unsigned int)(address-0x1FA00UL)]=v;
         else if(address>=0x1F9C0UL && address<0x1FA00UL) psg[(unsigned char)(address-0x1F9C0UL)]=v;
-        else { assert(address>=0x1FC00UL && address<0x1FC08UL); sprite[(unsigned char)address&7]=v; }
+        else { assert(address>=0x1FC00UL && address<0x1FC28UL); sprite[(unsigned char)(address-0x1FC00UL)]=v; }
         if(registers[2]&0x10) ++address;
     }
 }
@@ -70,9 +70,12 @@ static void command(const char* text,unsigned char error) {
 static void check_stopped(void) {
     unsigned char i; assert(!runtime.graphics && !runtime.audio && registers[13]==0x60);
     for(i=0;i<64;++i) assert(psg[i]==0);
+    for(i=0;i<4;++i) assert(sprite[app_vera_app_sprite_index(i)*8+6]==0);
+    for(i=8;i<16;++i) assert(sprite[i]==0xA5);
 }
 static void run(void) {
     unsigned int i,writes;
+    memset(sprite+8,0xA5,8);
     /* Exercise the actual shared helpers with both production compilers,
      * including high-bit bytes and punctuation around ASCII letter ranges. */
     for(i=0;i<256;++i) {
@@ -134,12 +137,7 @@ static void run(void) {
     command("SOUND 16,1181,32",BASIC_RANGE); check_stopped();
     command("SCREEN 1",0); command("SOUND 1,1181,32,63,1",0); assert(psg[6]==0x60);
     command("SCREEN 0",0); check_stopped();
-    command("SPRITE 1,2",BASIC_UNSUPPORTED); check_stopped();
-    command("SCREEN 1",0); command("SPRITE 1,2",BASIC_UNSUPPORTED); check_stopped();
-    command("SCREEN 1",0); runtime.graphics=3;
-    command("SPRITE 23,45",0); assert(sprite[0]==0x80 && sprite[1]==14 && sprite[2]==23 && sprite[4]==45 && sprite[6]==12 && sprite[7]==0x50);
-    command("SPRITE 23,45,0",0); assert(!sprite[6]);
-    command("SPRITE 320,0",BASIC_RANGE); check_stopped();
+    /* SPRITE parsing lives in BASICMEM and is covered by both CPU guests. */
     command("SCREEN 1:CLS 2:COLOR 10:PSET 0,0:PSET 1,0,7",0);
     assert(bitmap[0]==0xA7 && !*runtime.interpreter.cursor);
     command("PSET 2,0,6:PRINT 1",0);

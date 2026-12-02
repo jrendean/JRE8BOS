@@ -6,7 +6,27 @@ tasks are not proof of missing implementations. Sizes below describe relative
 scope, not time estimates or guaranteed hardware outcomes. Each row has its
 own completion boundary; completing one does not close the whole BASIC plan.
 
+## Current batch boundary
+
+The [current batch](basic/completed/BASIC_VALIDATION_BATCH.md) reaches six distinct manual
+scenarios per CPU: two string checks, graphical output/normal exit, graphical
+Ctrl-C, four sprite instances and one direct native-game check. The user confirms that list passes on both CPUs (2026-12-02). Compiler artifact containment adds no
+hardware test. Initial PRINT/LOCATE and four shared-image instances are now
+implemented; scrolling, multiple images and the rest of the non-audio backlog
+remain future work. All 140 final frozen emulator cases pass; both staged packages/images match.
+Physical acceptance passes on both systems by user report (2026-12-02).
+
 ## Next measured optimization
+
+Current candidate: [shared comparisons and string-commit placement](basic/completed/STRING_PLACEMENT.md).
+Both CPU builds and language/compiler/memory checks pass; paired profiles show
+12-13% fewer warm string cycles and 39-40% fewer LET string cycles. The tradeoff
+is a larger control module and about 3-4% more cycles in short scalar/PRINT
+samples. The intermediate 130-case sweep passes; the final combined batch passes 140.
+Use BATCHCHK.BAS through the six-scenario guide above instead of the earlier
+typed checks. No wider manual regression is requested. Audio remains paused.
+After this bounded pass, use the [ordered non-audio BASIC backlog](basic/BASIC_NEXT_WORK.md),
+starting with graphical PRINT/LOCATE and preserving direct native-app performance.
 
 Sector-aligned overlay reads are implemented. Two-compiler boundary/fault
 fixtures and all 126 frozen guests pass. Both SD packages/images are updated;
@@ -61,7 +81,7 @@ in other samples; startup grew about 2%. Its accepted 6502 engine reserve was
 
 A bounded shared lexer recovery is implemented: five overlays each shrink
 20/22 bytes on 6502/Z80 (100/110 total stored payload bytes). The 6502 engine
-now has 138 bytes free and BASICSTR gains 20; frontend reserves stay 28/322.
+now has 140 bytes free and BASICSTR gains 20; frontend reserves stay 28/322.
 All 128 frozen guests, 256-byte helper checks with both compilers, language/media
 suites, profiling and memory gates pass. Sampled stack margins remain 145/66.
 Both SD packages/images are refreshed; [both-board hardware checks](basic/completed/CODE_SPACE.md#hardware-checks)
@@ -158,7 +178,9 @@ standing workstream and publish their individual completion evidence.
   CRC work, expression/string reparsing, bank-service calls/copies and time spent
   servicing input or waiting for devices. Separate first-launch and steady-state
   costs; preserve readable workloads and before/after results on both CPUs.
-- Review code and memory sprawl: duplicated app/module code, unnecessary always-
+- System-wide sharing review is tracked in
+  [General Cleanup Items](ROADMAP.md#general-cleanup-items), including direct
+  native-game paths alongside BASIC bindings. Review code and memory sprawl: duplicated app/module code, unnecessary always-
   linked helpers, repeated conversions/parsing, large live buffers, private
   caches and object lifetimes. Share behavior where consumers actually agree;
   measure abstraction overhead as well as savings. Prefer measured changes to

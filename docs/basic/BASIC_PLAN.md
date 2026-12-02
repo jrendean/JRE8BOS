@@ -1,3 +1,4 @@
+<!-- Current implementation/acceptance: BASIC_VALIDATION_BATCH.md; future work: BASIC_NEXT_WORK.md. -->
 # Portable General-Purpose BASIC Plan
 
 The current format-13 performance candidate, stack samples and compression
@@ -187,7 +188,7 @@ Keep familiar core statements recognizable; document extensions separately.
 | Capabilities | `DEVICE(0..6)` implemented; `SYSINFO$(...)` proposed | Shared app-linked board declarations; richer information/probes remain future work |
 | LEDs | `LED index,state` | Existing LED driver/platform adapter; preserve other UART MCR bits |
 | LCD | `LCD CLEAR`, `LCD LOCATE x,y`, `LCD PRINT expr` | Existing HD44780 driver with explicit geometry, bounded busy wait |
-| VERA graphics | SCREEN/CLS/COLOR/PSET/LINE/CIRCLE implemented; LOCATE proposed | Shared 320x240 bitmap primitives and session cleanup; see language reference |
+| VERA graphics | SCREEN/CLS/COLOR/PSET/LINE/CIRCLE implemented; LOCATE implemented with bounded graphical PRINT | Shared 320x240 bitmap primitives and session cleanup; see language reference |
 | VERA assets | PALETTE, bounded SPRLOAD/SPRITE implemented; BLOAD/TILE and multiple images proposed | Shared app-linked upload/graphics code and explicit VRAM allocation |
 | VERA low level | `VPEEK(address)`, `VPOKE address,value` | Validated VRAM access independent of CPU MMIO/port addressing |
 | Audio | SOUND/MUTE implemented; PLAY/PCM proposed | Checked raw PSG values and cleanup; no PC sound equivalence |

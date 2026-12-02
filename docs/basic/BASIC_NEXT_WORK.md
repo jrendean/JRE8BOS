@@ -1,0 +1,53 @@
+# BASIC remaining work, excluding PSG/audio
+
+Updated 2026-12-02. Current [six-scenario batch](completed/BASIC_VALIDATION_BATCH.md)
+implements initial graphical PRINT/LOCATE and four instances of one sprite image;
+hardware acceptance passes on both systems by user report (2026-12-02). This orders remaining work after the current code-space,
+string-commit and preparation pass. Existing syntax, limits and acceptance are
+in the [reference](BASIC_REFERENCE.md), [compatibility matrix](BASIC_COMPATIBILITY.md)
+and [release checklist](BASIC_RELEASE_CHECKLIST.md). The larger [language plan](BASIC_PLAN.md)
+contains proposals, not a requirement to implement every feature for release.
+
+## Recommended sequence
+
+| Order | Work | Completion boundary |
+|---|---|---|
+| 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; define scrolling and richer formatting/layout as later slices |
+| 2 | More sprite/asset bindings | Four logical instances of one image are implemented in the current batch; multiple image resources, sizes, formats and VRAM/palette allocation remain later shared-C extensions |
+| 3 | String DATA/READ and array extensions | Add string DATA/READ first; define multidimensional arrays, OPTION BASE and explicit bounds/capacity/error semantics as separate bounded slices |
+| 4 | File/directory APIs | Define FILES and sequential read/write channels, EOF, errors, handle lifetime, cancellation and failed-write behavior; build on shared FAT/file services; random records are later |
+| 5 | Numeric/math feasibility | Measure a shared software real-number backend on both compilers before integration; define precision, integer/real conversion, division, overflow, formatting and useful math functions, MOD/integer division and explicit type/suffix rules; then build the trajectory example |
+| 6 | Structured execution/source | Separately specify multiline IF, CONT and edit invalidation, structured loops/error handling, longer variable names/types, unnumbered source and procedures; preserve current numbered-source compatibility |
+| 7 | Remaining board bindings | Define LCD geometry/commands, RTC DATE$/TIME$, seeded random generation and richer capability information; use shared services and explicit missing-device behavior |
+| 8 | Editing/tooling and compatibility research | Extend the existing VI/edit/save/run workflow through a separately scoped EDIT/IDE; compare pinned/licensed C interpreters and dialect/file compatibility only against explicit requirements |
+
+This is a recommended order, not a commitment to one large implementation.
+Raw VERA access/PEEK/POKE/port access, tiles/BLOAD and compressed/resource formats
+need explicit portability and ownership contracts before exposing spellings.
+Larger strings/dynamic reclamation remain deferred unless a measured use case
+changes the current 255-byte contract. String INPUT/mutation, inline/nested IF,
+core graphics TEXT, one-image sprites, input and ordinary LOAD/SAVE already exist.
+
+## Release closure and ongoing work
+
+- Reconcile remaining non-audio release acceptance with the final package,
+  reusing accepted unchanged behavior. The open graphics/editor reconciliation
+  gate is not a request to replay earlier hardware scripts after every patch.
+- Retain sampled stack gates, then investigate worst-case depth and reproducible
+  physical timing without conflating emulator cycles with hardware measurements.
+- Continue measured startup/runtime, copy/overlay, input-latency and memory/code
+  reductions. Audit duplicated helpers, unnecessary linked functions and data
+  lifetimes; preserve source/string capacities, bank/catalog limits and errors.
+- Keep the reference, feature matrix, fixtures and examples current for every
+  language feature. Add boundary, allocation/I/O failure, cancellation and
+  future-CPU coverage where relevant, with minimum change-specific manual checks.
+- Compare an equivalent BASIC and native C example for shared graphics/input
+  contracts and cleanup; native execution keeps its direct performance path.
+- Numeric/dialect promotion needs explicit semantics and conformance fixtures;
+  present integer BASIC accurately rather than implying general dialect support.
+
+The system-wide sharing review is in [ROADMAP](../ROADMAP.md#general-cleanup-items).
+Native games/apps call shared services directly and incur no BASIC interpreter
+cost; see [SDK](../SDK.md#basic-and-native-applications). Host-only measurements
+and documentation work require no hardware testing. Audio/PSG work remains
+separate and paused as requested.

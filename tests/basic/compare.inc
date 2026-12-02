@@ -1,5 +1,9 @@
 static void comparisons(void) {
     submit("NEW",0);
+    submit("PRINT -32768<32767,-32768>32767,32767>=32767,-32768<=-32768,0<>0,0=0",0);
+    CHECK(!strcmp(output,"-1 0 -1 -1 0 -1\n"));
+    submit("PRINT 32767<-32768,32767>-32768,1>=2,2<=1,-1<>0,-1=0",0);
+    CHECK(!strcmp(output,"0 -1 0 0 -1 0\n"));
     submit("N=(\"a\")=(\"a\"):PRINT N;(\"b\")>(\"a\")",0); CHECK(!strcmp(output,"-1-1\n"));
     submit("PRINT \"abc\"=\"abc\";\"abc\"<>\"abc\";\"abc\"<\"abd\"",0); CHECK(!strcmp(output,"-10-1\n"));
     submit("PRINT \"\"<\"a\";\"a\">\"\";\"a\"<=\"a\";\"a\">=\"a\"",0); CHECK(!strcmp(output,"-1-1-1-1\n"));

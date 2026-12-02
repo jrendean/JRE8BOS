@@ -9,7 +9,7 @@
 #endif
 unsigned char basic_format_number(int,char*);
 unsigned char basic_string_start(const char*);
-void basic_string_print(basic*);
+unsigned int basic_string_format(basic*);
 void basic_string_assign(basic*);
 void basic_string_execute(basic*);
 void basic_input_cache_reset(const char*);
@@ -19,7 +19,7 @@ unsigned char basic_string_value(basic*);
 unsigned char basic_needs_prepare(basic*);
 void basic_prepare(basic*);
 /* Shared transient editor/evaluation buffer; never part of fixed context. */
-#if !defined(JRE8BOS_APP) || defined(BASIC_MEMORY_MODULE)
+#if !defined(JRE8BOS_APP) || defined(BASIC_MEMORY_MODULE) || defined(BASIC_CONTROL_MODULE)
 extern char basic_string_buffer[256];
 #else
 #define basic_string_buffer (basic_string_message.value)
@@ -31,6 +31,8 @@ typedef struct {
     unsigned char mid;
     char value[256];
 } basic_string_mail;
+/* The same mailbox carries one formatted PRINT item after evaluation unwinds. */
+enum { BASIC_STRING_DISPLAY=2,BASIC_STRING_DISPLAY_READY };
 /* LOAD owns the same 512-byte scratch only when no commit is pending. */
 typedef char basic_string_mail_fits[(sizeof(basic_string_mail)<=BASIC_STRING_WORK_LIMIT)?1:-1];
 #ifdef JRE8BOS_APP
@@ -44,7 +46,7 @@ void basic_string_stage(basic*,const basic_string_target*,unsigned int,unsigned 
 void basic_memory_execute(basic*);
 void basic_string_dimension(basic*,unsigned char,unsigned int);
 void basic_string_commit(basic*,const basic_string_target*,unsigned int);
-/* Commit buffer bytes, with the selector published after the data record. */
-void basic_string_store(basic*,unsigned char,unsigned int);
+/* Apply one staged assignment after its evaluator has unwound. */
+void basic_string_apply(basic*);
 
 #endif

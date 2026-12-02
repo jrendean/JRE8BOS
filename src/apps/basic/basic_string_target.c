@@ -1,16 +1,5 @@
 #include "basic_string.h"
 #include "basic_value.h"
-unsigned char basic_string_record(basic* b,const basic_string_target* t,unsigned int* at,unsigned char* size) {
-    unsigned char selector=0; *size=0; *at=0;
-    if(b->string_store==BASIC_NO_STORE) return 1;
-    if(!b->host.read(b,b->string_store,t->selector,(char*)&selector,1)) goto io;
-    if(selector>2) goto io;
-    if(!selector) return 1;
-    *at=t->records+(unsigned int)(selector-1)*256;
-    if(!b->host.read(b,b->string_store,*at,(char*)size,1)) goto io;
-    return 1;
-io: b->error=BASIC_IO; return 0;
-}
 unsigned char basic_string_target_parse(basic* b,basic_string_target* t) {
     unsigned char variable,d[5]; unsigned int base,limit; int index;
     basic_spaces(b);

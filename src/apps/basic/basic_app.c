@@ -1,4 +1,5 @@
 #include "basic_runtime.h"
+typedef char basic_control_cache_fits[(BASIC_CONTROL_BYTES<=BASIC_INPUT_OFFSET-BASIC_CONTROL_OFFSET)?1:-1];
 #include "app_common.h"
 #include "platform.h"
 #include "basic_overlay.h"
@@ -259,10 +260,11 @@ void transient_main(void) {
     state_store=BASIC_NO_STORE;
     runtime.event=event;
     for(;;) {
-        if(interpreter.request && !interpreter.error) {
+        if(interpreter.request && interpreter.request!=BASIC_REQUEST_COMMIT && !interpreter.error) {
             runtime.module_kind=3+(interpreter.request>>4);
             operation=interpreter.request==BASIC_REQUEST_DEVICE?BASIC_OP_DEVICE:BASIC_OP_IO;
-        } else if(runtime.operation==BASIC_OP_IO || runtime.operation==BASIC_OP_DEVICE) operation=BASIC_OP_RESUME;
+        } else if((runtime.operation==BASIC_OP_IO || runtime.operation==BASIC_OP_DEVICE) &&
+                interpreter.request!=BASIC_REQUEST_COMMIT) operation=BASIC_OP_RESUME;
         else {
             control=(const basic_control_api*)load_module(0);
             if(!control) { failed=1; break; }

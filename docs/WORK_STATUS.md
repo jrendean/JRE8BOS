@@ -1,5 +1,39 @@
 # Work status and completion boundaries
 
+BASIC six-scenario batch implemented (2026-12-02), hardware-accepted on both systems by user report (2026-12-02).
+Includes shared comparison/argument helpers, string/control placement and LET
+preparation avoidance; graphical PRINT/LOCATE; four instances of one sprite
+image using shared native helpers; and contained cc65 object generation.
+Logical sprite slots map to hardware 0,2,3,4, preserving the OS cursor at 1.
+The intermediate performance milestone passes all 130 frozen cases. Both CPU
+focused graphical/native tests, language/compiler fixtures and memory checks
+pass; all 140 final frozen cases pass. Final paired profiles retain zero
+warm SD reads: strings improve about 10%, LET strings 38%, with short scalar
+and PRINT samples costing about 4-7% more. Source/string limits, 14 banks/four
+slots, OS ABI and stack reservations are preserved; 6502 engine/frontend
+reserves are 30/nine bytes. Native apps remain direct C/platform consumers.
+Both SD packages/images are refreshed; 22 frozen and 28 staged hashes match.
+Sampled stack margins are 129/64 bytes, with unchanged reservations.
+Feature work stops at the user's six-scenario limit. Use
+[the combined batch guide](basic/completed/BASIC_VALIDATION_BATCH.md), replacing earlier
+manual lists for these changes. Audio/PSG work remains paused.
+
+BASIC shared-comparison/string-placement candidate implemented (2026-12-01),
+hardware-accepted on both CPUs by user report (2026-12-02). Comparisons share one result helper;
+string commits move to the smaller control overlay after evaluation unwinds,
+and LET string assignments skip redundant preparation. Warm string cycles fall
+12.2%/12.9%, LET string cycles 39.4%/40.1% on 6502/Z80. Short scalar/PRINT samples
+cost about 2.6-3.8% more cycles; total packages grow 1501/862 bytes. 6502 BASICSTR
+reserve rises from two to 159 bytes; fixed frontend reserve becomes 13/297.
+The control cache uses existing unused BASIC-A space before the input ring;
+source/string limits, peak banks/catalog slots, OS ABI and stack reservations
+are unchanged. Language/compiler, memory and 26 paired profile checks pass;
+the intermediate 130-case release sweep passes. See
+[tradeoffs and two focused hardware checks](basic/completed/STRING_PLACEMENT.md).
+The [non-audio backlog](basic/BASIC_NEXT_WORK.md) recommends graphical PRINT/LOCATE
+next. System-wide sharing review is tracked in ROADMAP; native games/apps
+remain direct shared-service clients, with no BASIC runtime dependency.
+
 Combined BASIC parser optimization complete, hardware-accepted on both systems
 by user report (2026-12-01), using the three focused interactive checks: shared C token matching plus internal Z80 compiler
 register calls reduce warm scalar cycles by 2.2% on 6502 and 7.2% on Z80.
@@ -15,7 +49,7 @@ Audio/PSG work remains paused.
 Shared BASIC lexer code-space recovery complete, hardware-accepted on both
 systems by user report (2026-12-01): ASCII checks and local whitespace scanning shrink
 five overlays by 20/22 bytes each on 6502/Z80, totaling 100/110 stored payload
-bytes. The 6502 engine reserve becomes 138 bytes and BASICSTR gains 20. BSS,
+bytes. The 6502 engine reserve becomes 140 bytes and BASICSTR gains 20. BSS,
 frontends, capacities, ABI, banks and stack reservations are unchanged. All 128
 frozen guests pass, including input/recovery and 70 module failures; all 256
 byte values are checked with both production compilers. Language/compiler/media,

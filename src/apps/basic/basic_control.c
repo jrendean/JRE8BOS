@@ -1,6 +1,16 @@
 #include "basic_runtime.h"
+#include "basic_io.h"
+#include "basic_string.h"
 #include "app_common.h"
 #include <string.h>
+#include <stddef.h>
+static basic* display_current;
+static unsigned char display_checkpoint(void) {
+    if(display_current->host.cancel && display_current->host.cancel()) {
+        display_current->error=BASIC_BREAK; return 1;
+    }
+    return 0;
+}
 
 static unsigned char prompt(basic_runtime* r) {
     const char* p;
@@ -14,6 +24,26 @@ static unsigned char prompt(basic_runtime* r) {
 }
 static unsigned char next(basic_runtime* r) {
     char arguments[APP_INPUT_BUFFER]; char* argv[APP_MAX_ARGS]; int argc;
+    if(r->interpreter.request==BASIC_REQUEST_COMMIT && !r->interpreter.error) {
+        basic* b=&r->interpreter;
+        b->host.read=basic_store_read; b->host.write=basic_store_write;
+        b->host.create=basic_store_create; b->host.release=basic_store_release;
+        b->request=0;
+        if(basic_string_message.mid==BASIC_STRING_DISPLAY) {
+            basic_string_message.mid=0; display_current=b;
+            if(r->graphics&4) { r->text_cursor.x=r->text_cursor.y=0; r->graphics&=251; }
+            if(!basic_store_read(b,r->service_store,BASIC_STATE_OFFSET+offsetof(basic_device_state,color),
+                                (char*)&r->text_cursor.foreground,2)) b->error=BASIC_IO;
+            if(!b->error && r->text_cursor.y<30 && !app_bitmap_text(&r->text_cursor,
+               (const unsigned char*)basic_string_message.value,basic_string_message.length,display_checkpoint) && !b->error)
+                b->error=BASIC_IO;
+            if(!b->error) {
+                basic_string_message.mid=BASIC_STRING_DISPLAY_READY;
+                b->request=BASIC_REQUEST_PRINT; r->module_kind=4; return BASIC_OP_IO;
+            }
+        } else basic_string_apply(b);
+        return BASIC_OP_RESUME;
+    }
     if(!r->phase) {
         if(app_get_version()<0x002E) {
             app_puts("BASIC requires OS ABI 002E\n"); r->interpreter.error=BASIC_UNSUPPORTED;
@@ -45,6 +75,7 @@ static unsigned char next(basic_runtime* r) {
         if(r->operation==BASIC_OP_IO || r->operation==BASIC_OP_DEVICE) return BASIC_OP_RESUME;
         if(r->graphics || r->audio) return BASIC_OP_STOP;
         if(r->save_pending && !r->interpreter.error) { r->save_pending=0; return BASIC_OP_WRITE; }
+        basic_string_message.mid=0;
         basic_report(&r->interpreter);
         if(r->phase==4) return BASIC_OP_DONE;
         return prompt(r);

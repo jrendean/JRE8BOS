@@ -18,15 +18,15 @@ $engineEntry=Address $engineMap '_app_overlay_api'
 $engineBytes=([IO.File]::ReadAllBytes((Join-Path $work 'BASIC.bin'))).Length
 $engineBss=Address $engineMap $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
 $engineBssBytes=if($Machine -eq '6502'){Address $engineMap '__BSS_SIZE__'}else{(Address $engineMap '__BSS_UNINITIALIZED_head')-$engineBss}
-if(!$FrontendOnly) { Build 'BASICCTL' @($syscall,'src/apps/basic/basic_control.c','src/apps/basic/basic_report.c','src/apps/app_overlay_cache.c') @() $false }
+if(!$FrontendOnly) { Build 'BASICCTL' (@($syscall,'src/apps/basic/basic_control.c','src/apps/basic/basic_report.c','src/apps/basic/basic_string_commit.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_store.c','src/apps/app_bitmap_text.c','src/apps/app_platform_vera.c','src/apps/app_overlay_cache.c')+$io) @('-DBASIC_CONTROL_MODULE') $false }
 $controlMap=Get-Content (Join-Path $work 'BASICCTL.map') -Raw
 $controlBytes=([IO.File]::ReadAllBytes((Join-Path $work 'BASICCTL.bin'))).Length
 $controlBss=Address $controlMap $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
 $controlBssBytes=if($Machine -eq '6502'){Address $controlMap '__BSS_SIZE__'}else{(Address $controlMap '__BSS_UNINITIALIZED_head')-$controlBss}
 $controlEntry=Address $controlMap '_app_overlay_api'
 if(!$FrontendOnly) {
-    Build 'BASICDEV' (@($syscall,'src/apps/app_overlay_cache.c','src/apps/basic/basic_device.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c',
-        'src/apps/app_input_state.c','src/apps/app_vera_gfx.c','src/apps/app_graphics_session.c',
+    Build 'BASICDEV' (@($syscall,'src/apps/app_overlay_cache.c','src/apps/basic/basic_device.c','src/apps/basic/basic_arguments.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c',
+        'src/apps/app_input_state.c','src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c','src/apps/app_graphics_session.c',
         'src/apps/app_frame.c','src/apps/app_vera_audio.c','src/apps/app_bitmap.c','src/apps/app_platform_vera.c')+$io) @('-DBASIC_IO_MODULE','-DBASIC_DEVICE_MODULE') $false
 }
 $deviceMap=Get-Content (Join-Path $work 'BASICDEV.map') -Raw
@@ -34,10 +34,11 @@ $deviceBytes=([IO.File]::ReadAllBytes((Join-Path $work 'BASICDEV.bin'))).Length
 $deviceBss=Address $deviceMap $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
 $deviceBssBytes=if($Machine -eq '6502'){Address $deviceMap '__BSS_SIZE__'}else{(Address $deviceMap '__BSS_UNINITIALIZED_head')-$deviceBss}
 $deviceEntry=Address $deviceMap '_app_overlay_api'
-if($controlBytes -gt 4096 -or $deviceBytes -gt 16383) { throw 'BASIC module exceeds its private cache slot' }
-if(!$FrontendOnly) { Build 'BASICIO' (@('src/apps/basic/basic_io.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c','src/apps/app_overlay_cache.c','src/apps/app_platform_led.c','src/drivers/driver_led_bank.c','src/apps/app_sprite_load.c','src/apps/app_vera_gfx.c','src/apps/app_platform_vera.c')+$io) @('-DBASIC_IO_MODULE','-DAPP_VERA_TRANSFER_ONLY') $false }
+# Existing BASIC-A gap: CONTROL_OFFSET 33792 through INPUT_OFFSET 40960.
+if($controlBytes -gt 7168 -or $deviceBytes -gt 16383) { throw 'BASIC module exceeds its private cache slot' }
+if(!$FrontendOnly) { Build 'BASICIO' (@('src/apps/basic/basic_io.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c','src/apps/app_overlay_cache.c','src/apps/app_platform_led.c','src/drivers/driver_led_bank.c','src/apps/app_sprite_load.c','src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c','src/apps/app_platform_vera.c')+$io) @('-DBASIC_IO_MODULE','-DAPP_VERA_TRANSFER_ONLY') $false }
 if(!$FrontendOnly) { Build 'BASICSTR' @('src/apps/app_capabilities.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_string_execute.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c','src/apps/app_overlay_cache.c') @('-DBASIC_STRING_MODULE') $false }
-if(!$FrontendOnly) { Build 'BASICMEM' (@('src/apps/basic/basic_memory.c','src/apps/app_bitmap_text.c','src/apps/app_platform_vera.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c','src/apps/app_overlay_cache.c')+$io) @('-DBASIC_MEMORY_MODULE') $false }
+if(!$FrontendOnly) { Build 'BASICMEM' (@('src/apps/basic/basic_memory.c','src/apps/basic/basic_sprite.c','src/apps/basic/basic_arguments.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c','src/apps/app_bitmap_text.c','src/apps/app_platform_vera.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/basic/basic_io_overlay.c','src/apps/app_overlay_cache.c')+$io) @('-DBASIC_MEMORY_MODULE') $false }
 $cacheDefines=@()
 foreach($pair in @(@('BASICIO','IO'),@('BASICSTR','STR'),@('BASICMEM','MEM'))) {
     $map=Get-Content (Join-Path $work ($pair[0]+'.map')) -Raw

@@ -20,6 +20,9 @@ const char* basic_token(const char*,const char*);
 unsigned char BASIC_VALUE_CALL basic_boundary(const char*) BASIC_VALUE_CALL_END;
 int basic_checked(basic*,long);
 int basic_expression(basic*);
+/* Apply a parsed relation to an ordering sign; callers avoid signed subtraction. */
+int basic_compare(int,char,char);
+unsigned char basic_arguments(basic*,int*,unsigned char);
 unsigned char basic_numeric_function(const char**);
 unsigned char basic_input_kind(basic*);
 unsigned char basic_parse_target(basic*,basic_target*);

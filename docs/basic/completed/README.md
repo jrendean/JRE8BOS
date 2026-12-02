@@ -7,6 +7,8 @@ binaries and full logs remain under `output/`.
 
 | Report | Completed scope | Physical acceptance |
 |---|---|---|
+| [Six-scenario batch](BASIC_VALIDATION_BATCH.md) | Strings, graphical PRINT/LOCATE, four sprite instances, native reuse and contained build objects | Both CPUs; accepted 2026-12-02 |
+| [String placement](STRING_PLACEMENT.md) | Shared comparisons and string/control placement | Accepted through the combined batch |
 | [Parser calls and token matching](CALL_CONVENTION.md) | Shared token matching and internal register calls | Both CPUs; three focused commands |
 | [Lexer code-space recovery](CODE_SPACE.md) | Shared ASCII/whitespace helpers | Both CPUs |
 | [Array writes](ARRAY_WRITE.md) | Remove engine/memory overlay round trips | Both CPUs |

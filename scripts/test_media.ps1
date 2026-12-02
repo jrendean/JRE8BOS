@@ -8,7 +8,7 @@ $compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $sources = @('tests/control/media_test.c','src/apps/app_input.c','src/apps/app_input_state.c','src/apps/app_input_actions.c',
     'src/apps/app_capabilities.c','src/apps/app_frame.c','src/apps/app_graphics_session.c',
-    'src/apps/app_vera_gfx.c','src/apps/app_vera_audio.c','src/apps/app_control.c','src/apps/app_serial_debug.c')
+    'src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c','src/apps/app_vera_audio.c','src/apps/app_control.c','src/apps/app_serial_debug.c')
 $objects = @()
 foreach ($source in $sources) {
     $object = Join-Path $testRoot ([IO.Path]::GetFileNameWithoutExtension($source)+'.o')

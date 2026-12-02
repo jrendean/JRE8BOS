@@ -158,11 +158,11 @@ APP_SRCS_GAME = src/apps/game.c src/apps/app_sprite_load.c src/apps/app_input.c 
 	src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_capabilities.c \
 	src/apps/app_frame.c \
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
-	src/apps/app_vera_gfx.c src/apps/app_platform_vera.c
+	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
 
 APP_SRCS_TEXTDEMO = src/apps/textdemo.c src/apps/app_bitmap_text.c src/apps/app_bitmap.c \
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
-	src/apps/app_vera_gfx.c src/apps/app_platform_vera.c
+	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
 
 APP_CONTROL_APPS = INPUT GAME TEXTDEMO BANK VERA BENCH COPY MOVE TYPE HEXDUMP
 $(foreach app,$(APP_CONTROL_APPS),$(eval APP_SRCS_$(app) += src/apps/app_control.c))
@@ -258,7 +258,9 @@ size: size_6502 size_z80
 
 validate: validate_6502 validate_z80
 
-.PHONY: test_control test_basic test_input test_media test_vi
+.PHONY: test_control test_basic test_input test_media test_vi test_compiler_paths
+test_compiler_paths:
+	$(PS_SCRIPT) scripts/test_compiler_paths.ps1 -ToolRoot "$(TOOLROOT)"
 test_vi:
 	$(PS_SCRIPT) scripts/test_vi.ps1 -ToolRoot "$(TOOLROOT)" -Guest
 test_media:

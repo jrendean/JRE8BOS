@@ -42,29 +42,6 @@ void app_vera_restore_display(const app_vera_display_state_t* state) {
 }
 
 #endif
-void app_vera_set_vram_addr(unsigned long address, unsigned char increment) {
-    app_platform_vera_write_reg(VERA_CTRL, 0);
-    app_platform_vera_write_reg(VERA_ADDR_L, (unsigned char)address);
-    app_platform_vera_write_reg(VERA_ADDR_M, (unsigned char)(address >> 8));
-    app_platform_vera_write_reg(VERA_ADDR_H,
-                                (unsigned char)(increment | ((address >> 16) & 1)));
-}
-
-void app_vera_write_vram(const unsigned char* data, unsigned int length) {
-    unsigned int i;
-
-    for (i = 0; i < length; i++) {
-        app_platform_vera_write_reg(VERA_DATA0, data[i]);
-    }
-}
-
-unsigned char app_vera_read_vram_byte(unsigned long address) {
-    /* Z80 hardware can read the addressed byte correctly while DATA0 reads
-     * leave the counter unchanged. Do not rely on read auto-increment. */
-    app_vera_set_vram_addr(address, 0);
-    return app_platform_vera_read_reg(VERA_DATA0);
-}
-
 #ifndef APP_VERA_TRANSFER_ONLY
 void app_vera_set_bitmap_mode(unsigned long address) {
     app_platform_vera_write_reg(VERA_CTRL, 0);
@@ -107,27 +84,6 @@ void app_vera_enable_sprites(void) {
     app_platform_vera_write_reg(VERA_CTRL, 0);
     video = app_platform_vera_read_reg(VERA_DC_VIDEO);
     app_platform_vera_write_reg(VERA_DC_VIDEO, (unsigned char)(video | VERA_VIDEO_SPRITES));
-}
-
-void app_vera_sprite_set(unsigned char index, unsigned long image_addr,
-                         unsigned int x, unsigned int y, unsigned char enabled) {
-    app_vera_sprite_set_format(index, image_addr, x, y, enabled, 0);
-}
-
-void app_vera_sprite_set_format(unsigned char index, unsigned long image_addr,
-                                unsigned int x, unsigned int y,
-                                unsigned char enabled, unsigned char size_palette) {
-    unsigned long attr = APP_VERA_SPRITE_ATTR_ADDR + ((unsigned long)index * 8UL);
-
-    app_vera_set_vram_addr(attr, VERA_ADDR_INC_1);
-    app_platform_vera_write_reg(VERA_DATA0, (unsigned char)(image_addr >> 5));
-    app_platform_vera_write_reg(VERA_DATA0, (unsigned char)((image_addr >> 13) & 0x0F));
-    app_platform_vera_write_reg(VERA_DATA0, (unsigned char)x);
-    app_platform_vera_write_reg(VERA_DATA0, (unsigned char)(x >> 8));
-    app_platform_vera_write_reg(VERA_DATA0, (unsigned char)y);
-    app_platform_vera_write_reg(VERA_DATA0, (unsigned char)(y >> 8));
-    app_platform_vera_write_reg(VERA_DATA0, enabled ? 0x0C : 0x00);
-    app_platform_vera_write_reg(VERA_DATA0, size_palette);
 }
 
 #endif

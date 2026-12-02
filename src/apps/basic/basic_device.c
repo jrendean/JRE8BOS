@@ -9,7 +9,7 @@
 #include "app_bitmap.h"
 #include <string.h>
 
-typedef struct { app_input_state_t input; app_graphics_session_t display; unsigned char color; } device_state;
+typedef basic_device_state device_state;
 typedef char device_state_fits[(sizeof(device_state)<=BASIC_STATE_BYTES)?1:-1];
 static device_state state;
 static basic_runtime* current;
@@ -24,17 +24,7 @@ static void stop(basic_runtime* r) {
     else if(r->audio) app_vera_psg_stop_all();
     r->graphics=r->audio=0;
 }
-static unsigned char arguments(basic* b,int* values,unsigned char maximum) {
-    unsigned char count=0; basic_spaces(b);
-    if(basic_boundary(b->cursor)) return 0;
-    for(;;) {
-        if(count==maximum) { b->error=BASIC_SYNTAX; return count; }
-        values[count++]=basic_expression(b); basic_spaces(b);
-        if(b->error || *b->cursor!=',') return count;
-        ++b->cursor;
-    }
-}
-static unsigned char coordinate(int x,int y) { return x>=0 && x<320 && y>=0 && y<240; }
+static unsigned char coordinate(int x,int y) { return (unsigned int)x<320 && (unsigned int)y<240; }
 static void palette(unsigned char index,unsigned int rgb) {
     app_vera_set_vram_addr(APP_VERA_PALETTE_ADDR+(unsigned int)index*2,0x10);
     app_platform_vera_write_reg(3,(unsigned char)rgb);
@@ -56,7 +46,7 @@ static void execute(basic_runtime* r) {
                                          0x555,0x55F,0x5F5,0x5FF,0xF55,0xF5F,0xFF5,0xFFF};
     basic* b=&r->interpreter; int v[5]; unsigned char n,i,valid=1;
     const char *name,*scan,*resume=0;
-    static const char names[]="POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0CIRCLE\0PALETTE\0SOUND\0MUTE\0SPRITE\0";
+    static const char names[]="POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0CIRCLE\0PALETTE\0SOUND\0MUTE\0";
     /* Keep dispatch reads explicit for the Z80 compiler's switch optimizer. */
     volatile unsigned char command=0;
     current=r;
@@ -86,13 +76,13 @@ static void execute(basic_runtime* r) {
                   !(basic_letter(*scan) && basic_letter(scan[1]))) ++scan;
             if(*scan && *scan!=':') { b->cursor=resume; break; }
         }
-        n=arguments(b,v,5);
+        n=basic_arguments(b,v,5);
         if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
         if(!b->error) {
             if(command==1 || command==11) valid=n==0;
             else if(command==2 || command==4) valid=n<=1;
             else if(command==3 || command==5) valid=n==1;
-            else if(command==6 || command==12) valid=n==2 || n==3;
+            else if(command==6) valid=n==2 || n==3;
             else if(command==7) valid=n==4 || n==5;
             else if(command==8) valid=n==3 || n==4;
             else if(command==9) valid=n==2;
@@ -115,10 +105,10 @@ static void execute(basic_runtime* r) {
             if(v[0]<0 || v[0]>1) { b->error=BASIC_RANGE; break; }
             if(!v[0]) stop(r);
             else if(!r->graphics) {
-                if(!app_graphics_capture(&state.display,1)) { b->error=BASIC_IO; break; }
-                r->graphics=1; state.color=15;
+                if(!app_graphics_capture(&state.display,APP_GRAPHICS_OWN_PSG|APP_GRAPHICS_FOUR_SPRITES)) { b->error=BASIC_IO; break; }
+                r->graphics=5; state.color=15;
+                state.background=0;
                 for(i=0;i<16;++i) palette(i,colors[i]);
-                app_vera_sprite_set(0,0,0,0,0);
                 app_vera_set_bitmap_mode(0x10000UL);
                 (void)app_bitmap_clear(0,checkpoint);
             }
@@ -126,7 +116,10 @@ static void execute(basic_runtime* r) {
         case 4:
             if(n==0) v[0]=0;
             if(v[0]<0 || v[0]>15) b->error=BASIC_RANGE;
-            else (void)app_bitmap_clear((unsigned char)v[0],checkpoint);
+            else {
+                r->graphics|=4; state.background=(unsigned char)v[0];
+                (void)app_bitmap_clear((unsigned char)v[0],checkpoint);
+            }
             break;
         case 5:
             if(v[0]<0 || v[0]>15) b->error=BASIC_RANGE;
@@ -155,12 +148,6 @@ static void execute(basic_runtime* r) {
             else r->audio=1;
             break;
         case 11: app_vera_psg_stop_all(); r->audio=0; break;
-        case 12:
-            if(n==2) v[2]=1;
-            if(!coordinate(v[0],v[1]) || v[2]<0 || v[2]>1) b->error=BASIC_RANGE;
-            else if(!(r->graphics&2)) b->error=BASIC_UNSUPPORTED;
-            else app_vera_sprite_set_format(0,0x1D000UL,(unsigned int)v[0],(unsigned int)v[1],(unsigned char)v[2],0x50);
-            break;
         }
         if(b->error || *b->cursor!=':' || checkpoint()) break;
         resume=b->cursor++;

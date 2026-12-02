@@ -1,48 +1,70 @@
 #include "basic_string.h"
 #include "basic_value.h"
-#include <string.h>
-static void io_number(basic *b,int n)
-{
-    unsigned char i=basic_format_number(n,basic_string_buffer);
-    while(i) b->host.putc(basic_string_buffer[--i]);
-}
-static void print_statement(basic *b)
-{
-    unsigned char newline=1; basic_spaces(b);
-    while(!basic_boundary(b->cursor)) {
-        if(basic_string_value(b)==1) { basic_string_print(b); if(b->error) return; }
-        else { int n=basic_expression(b); if(b->error) return; io_number(b,n); }
-        basic_spaces(b); newline=1;
-        if(*b->cursor!=',' && *b->cursor!=';') break;
-        if(*b->cursor==',') b->host.putc(' ');
-        ++b->cursor; basic_spaces(b); newline=0;
+#ifdef JRE8BOS_APP
+#include "basic_runtime.h"
+#endif
+/* Format once for both output paths. A full string plus its separator/newline
+ * fits the existing 256-byte mailbox; no evaluator frame survives a swap. */
+static void print_item(basic* b) {
+    basic_string_mail* m=&basic_string_message;
+    unsigned int length=0,i; unsigned char newline=1; char digits[7]; int number;
+    m->count=0;
+    if(!basic_boundary(b->cursor)) {
+        if(basic_string_value(b)==1) length=basic_string_format(b);
+        else {
+            number=basic_expression(b);
+            if(!b->error) {
+                length=basic_format_number(number,digits);
+                for(i=0;i<length;++i) basic_string_buffer[i]=digits[length-1-i];
+            }
+        }
+        if(b->error) return;
+        basic_spaces(b);
+        if(*b->cursor==',' || *b->cursor==';') {
+            if(*b->cursor==',') basic_string_buffer[length++]=' ';
+            ++b->cursor; basic_spaces(b); newline=0;
+            m->count=(unsigned int)!basic_boundary(b->cursor);
+        }
     }
-    if(newline) b->host.putc('\n');
+    if(newline) basic_string_buffer[length++]='\n';
+    m->length=length;
+#ifdef JRE8BOS_APP
+    if(((basic_runtime*)b)->graphics) {
+        m->mid=BASIC_STRING_DISPLAY; b->request=BASIC_REQUEST_COMMIT; return;
+    }
+#endif
+    for(i=0;i<length;++i) b->host.putc(basic_string_buffer[i]);
 }
 void basic_string_execute(basic* b) {
     unsigned char request=b->request; b->request=0;
-    basic_input_cache_reset(b->cursor);
     if(request==BASIC_REQUEST_PRINT) {
-        const char* next;
+        const char* next; unsigned char resumed=0;
+#ifdef JRE8BOS_APP
+        resumed=(unsigned char)(basic_string_message.mid==BASIC_STRING_DISPLAY_READY);
+#endif
+        if(!resumed) basic_input_cache_reset(b->cursor);
         for(;;) {
-            print_statement(b); next=b->cursor;
-            if(b->error || *next++!=':') break;
+            if(!resumed || basic_string_message.count) {
+                print_item(b);
+                if(b->error || b->request) return;
+                if(basic_string_message.count) continue;
+            }
+            resumed=0; basic_string_message.mid=0; next=b->cursor;
+            if(*next++!=':') break;
             while(*next==' ' || *next=='\t') ++next;
             next=basic_token(next,"PRINT"); if(!next) break;
             b->cursor=next;
             if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; break; }
             basic_input_cache_reset(b->cursor);
         }
+    } else {
+        basic_input_cache_reset(b->cursor);
+        if(request==BASIC_REQUEST_PREPARE) { basic_prepare(b); return; }
+        /* The engine routes only string/MID$ targets here; numeric array
+         * assignments already have their own engine request. */
+        if(request==BASIC_REQUEST_ASSIGN) basic_string_assign(b);
+        else b->error=BASIC_UNSUPPORTED;
     }
-    else if(request==BASIC_REQUEST_PREPARE) { basic_prepare(b); return; }
-
-    else if(request==BASIC_REQUEST_ASSIGN) {
-        const char* start;
-        basic_spaces(b); start=b->cursor;
-        if((basic_letter(*start) && start[1]=='$') || basic_word(b,"MID$")) {
-            b->cursor=start; basic_string_assign(b);
-        } else { b->request=BASIC_REQUEST_NUMASSIGN; return; }
-    } else b->error=BASIC_UNSUPPORTED;
     basic_spaces(b);
     if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
 }

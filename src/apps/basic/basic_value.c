@@ -99,7 +99,7 @@ int basic_value_get(basic* b,const basic_target* target) {
     if(!b->host.read(b,b->array_store,target->offset,bytes,2)) { b->error=BASIC_IO; return 0; }
     return decode(bytes);
 }
-#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_DEVICE_MODULE)
+#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_DEVICE_MODULE) && !defined(BASIC_MEMORY_MODULE)
 void basic_value_set(basic* b,const basic_target* target,int value) {
     unsigned char bytes[2]; unsigned int encoded=(unsigned int)value;
     if(target->offset==BASIC_SCALAR_OFFSET) { b->variables[target->variable]=value; return; }
@@ -200,7 +200,7 @@ static int product(basic *b)
         if(b->error) return 0;
         if(op=='/' && !v) { b->error=BASIC_DIVZERO; return 0; }
         if(op=='*') a=checked(b,(long)a*v);
-        else if(a==-32768L && v==-1) { b->error=BASIC_RANGE; return 0; }
+        else if(a==(-32767-1) && v==-1) { b->error=BASIC_RANGE; return 0; }
         else a=a/v;
     }
 }
@@ -214,6 +214,10 @@ static int sum(basic *b)
         if(!b->error) a=checked(b,op=='+'?(long)a+v:(long)a-v);
     }
 }
+int basic_compare(int order,char op,char second) {
+    if(!order) return (op=='=' || second=='=')?-1:0;
+    return (order<0?op=='<':(op=='>' || second=='>'))?-1:0;
+}
 int expression(basic *b)
 {
     int a=sum(b),v; char op,second=0;
@@ -222,9 +226,7 @@ int expression(basic *b)
     ++b->cursor;
     if(*b->cursor=='=' || (op=='<' && *b->cursor=='>')) second=*b->cursor++;
     v=sum(b);
-    if(op=='=') return a==v?-1:0;
-    if(op=='<') return (second=='='?a<=v:second=='>'?a!=v:a<v)?-1:0;
-    return (second=='='?a>=v:a>v)?-1:0;
+    return basic_compare(a<v?-1:a>v?1:0,op,second);
 }
 
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
@@ -242,7 +244,7 @@ void basic_assignment(basic* b) {
     if(!b->error) b->variables[variable]=value;
 }
 #endif
-#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE)
+#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 void basic_numeric_assign(basic* b) {
     int value; basic_target target;
     if(!basic_parse_target(b,&target)) return; spaces(b);

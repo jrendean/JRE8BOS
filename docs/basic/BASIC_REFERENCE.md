@@ -448,7 +448,7 @@ without LET and numbered-line editing are also supported syntax.
 | INKEY$ | `INKEY$` or `INKEY$()` | Nonblocking character read |
 | POLL, FRAME | `POLL`, `FRAME [count]` | Sample input or wait bounded frame flags |
 | SCREEN, CLS, COLOR, PSET, LINE, CIRCLE, PALETTE, TEXT | Bitmap statements | See drawing/text contracts below |
-| SPRLOAD, SPRITE | `SPRLOAD "path"`, `SPRITE x,y[,visible]` | One leased 16x16 sprite; see below |
+| SPRLOAD, SPRITE | `SPRLOAD "path"`, `SPRITE x,y[,visible[,slot]]` | Four logical instances of one 16x16 image; see below |
 | SOUND, MUTE | PSG statements | See sound contracts below |
 
 NEW, LIST, RUN, LOAD and SAVE are not executable program statements and cannot
@@ -1227,6 +1227,7 @@ enable CPU interrupts or alter VERA's interrupt-enable register.
 | `LINE x1,y1,x2,y2[,color]` | Draw an inclusive integer line |
 | `CIRCLE x,y,radius[,color]` | Draw an integer circle, clipped at bitmap edges |
 | `TEXT x,y,text[,foreground[,background]]` | Opaque 8x8 glyphs in 40x30 character cells; see below |
+| `LOCATE x,y` | Position graphical PRINT at cells 0..39,0..29; see below |
 | `PALETTE index,rgb` | Set palette entry 0..15; rgb is 0..4095, packed R*256+G*16+B |
 
 Coordinates and line endpoints must lie within x=0..319, y=0..239. Radius is
@@ -1234,9 +1235,9 @@ Coordinates and line endpoints must lie within x=0..319, y=0..239. Radius is
 SCREEN 1; invalid arguments report an error before drawing. The bitmap avoids
 the console map, font and shell cursor storage.
 
-PRINT and INPUT are text-console operations. Use SCREEN 0 before them;
-attempting them in bitmap mode reports Unsupported and restores text instead
-of mirroring graphical output into the serial terminal. Graphics/audio leases
+PRINT supports console and bitmap output. In SCREEN 1 it uses the shared bitmap
+font renderer and does not mirror the text to serial. INPUT remains a console
+operation: use SCREEN 0 before it; graphical INPUT reports Unsupported. Graphics/audio leases
 end on program completion, error, Ctrl-C or return to Ready. Normal cleanup
 restores the saved palette/viewport. If saved state cannot be read, recovery
 returns to the canonical text console and mutes PSG.
@@ -1260,7 +1261,17 @@ text mode reports Unsupported. Errors restore the console as usual.
 Values are length counted, including NUL/high bytes, which select font glyphs.
 CR returns to column zero; LF starts the next row. Text wraps at column 40,
 clips after row 29 and never scrolls. Rendering checks Ctrl-C per character.
-Normal console PRINT/INPUT and graphical LOCATE remain separate.
+`LOCATE x,y` positions the graphical PRINT cursor at zero-based cells x=0..39,
+y=0..29; it requires SCREEN 1. PRINT accepts the same numeric/string expressions,
+comma (one space), semicolon and trailing-newline suppression as console PRINT.
+COLOR sets its foreground; the last CLS color supplies its opaque background.
+SCREEN 1 initializes white on black and homes the cursor; CLS homes it again.
+TEXT has its own explicit cursor/colors and does not move the PRINT cursor.
+CR returns to column zero; LF starts the next row. Glyph wrapping and LF each
+advance a row. Output clips after row 29 until LOCATE/CLS repositions it; this
+bounded slice does not scroll. Each character checks Ctrl-C. LOCATE validates
+all operands before moving the cursor. See `BASIC BASIC\PRINTGFX.BAS`: wait for
+the labels and Q exits; rerunning and pressing Ctrl-C also returns to the shell.
 
 Run `BASIC BASIC\TEXT.BAS`: wait for white/yellow labels on blue, then press Q
 to return to the console. Ctrl-C also exits. `GAMES\TEXTDEMO` shows the shared
@@ -1276,21 +1287,24 @@ compressed images are outside this slice. File/path/read errors and short or
 oversized files report File error; missing graphics ownership reports Unsupported.
 Files are closed on completion, failure and Ctrl-C.
 
-`SPRITE x,y[,visible]` positions sprite zero, using the most recently loaded
+`SPRITE x,y[,visible[,slot]]` positions a logical sprite slot, using the most recently loaded
 image. x=0..319 and y=0..239 are the image's top-left pixel; visible defaults
-to 1, or use 0 to hide. The right/bottom edges clip at the bitmap boundary.
+to 1, or use 0 to hide. slot defaults to 0 and accepts 0..3; each instance
+has independent position/visibility but shares the loaded image. Logical slots
+map to hardware 0,2,3,4, preserving hardware sprite 1 for the OS cursor.
+The right/bottom edges clip at the bitmap boundary.
 Integer expressions (including prepared numeric functions) are accepted.
-Invalid coordinates/visibility report Range/depth error; using SPRITE without
+Invalid coordinates/visibility/slot report Range/depth error; using SPRITE without
 a successful SPRLOAD in this graphics session reports Unsupported.
 
 Both statements require SCREEN 1 in the same direct submission or running
 program. The private image allocation is $1D000..$1D07F; programs supply no
-native address. Only sprite zero is leased. Loading hides it before transfer;
-partial bytes may remain after an error, but the image becomes usable only
+native address. Four app slots are leased and hidden at session entry. A failed
+load unwinds the graphics session; partial bytes may remain, but the image is usable only
 after a successful exact-size load. Completion, SCREEN 0, error, Ctrl-C and
-return to Ready hide the sprite and restore the console/palette. Source, string
-limits, bank reservations and the OS ABI are unchanged. Multiple images/sprites,
-sizes, flips and palette banks remain future extensions.
+return to Ready hide all four app slots and restore the console/palette. Source, string
+limits, bank reservations and the OS ABI are unchanged. Multiple image resources, sizes, flips and palette banks remain future extensions.
+Run `BASIC BASIC\SPRITES.BAS` for four instances; Q returns to the shell.
 
 Run `BASIC BASIC\SPRITE.BAS` with `GAMES\GAME.SPR` present. Wait for labels
 and a white diamond on blue; it moves right in discrete steps and wraps.
@@ -1308,7 +1322,7 @@ waveform is 0..255 (default 63). Route is 0=mute, 1=left, 2=right, 3=both
 Run `BASIC BASIC\MEDIA.BAS` to draw lines and a circle, play a short tone,
 wait for a key and restore text. Ctrl-C also exits. Audible output still
 depends on the physical audio path; register checks do not prove it.
-PCM, PLAY, graphical PRINT/LOCATE, further sprite/resource formats and other VERA modes remain
+PCM, PLAY, graphical scrolling, further sprite/resource formats and other VERA modes remain
 future extensions.
 
 ## Planned features
@@ -1321,7 +1335,7 @@ These spellings are targets/proposals, not currently accepted syntax:
 | Further control flow | Multiline IF, structured loops/procedures, continuation semantics |
 | Further input | INPUT lists/channels, LINE INPUT and additional raw-key bindings |
 | Values | Real numbers, multidimensional arrays, OPTION BASE, math functions |
-| Console/graphics | Graphical PRINT/LOCATE and further modes; bounded TEXT is implemented |
+| Console/graphics | Scrolling, richer layout and further modes; bounded TEXT and graphical PRINT/LOCATE are implemented |
 | VERA resources and access | BLOAD, SPRITE, TILE, VPEEK/VPOKE |
 | Sound | PCM, sequencing and PLAY |
 | Board devices | LCD CLEAR/LOCATE/PRINT and additional device queries |

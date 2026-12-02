@@ -367,3 +367,16 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Document paused ideas instead of deleting the context. Extended banking,
   deeper paths, resident overlay services and compatibility shims remain future
   work; BASIC's private app-local overlays already exist in APP_OVERLAYS.md.
+
+## Compiler artifact containment
+
+Keep all compiler objects, listings and temporary work under output, including
+failed/interrupted builds. The shared `cc65_compile.ps1` runner supplies explicit
+per-target object paths before source arguments (cl65 processes -o in order)
+and uses that target's object directory as its working directory. Native
+6502 Make/ROM wrappers and BASIC/VI overlay builds use it. Source/include/output
+paths are resolved before changing directories, with compiler switches treated
+case-sensitively (-C configuration differs from -c compile-only). Run
+`scripts/test_compiler_paths.ps1` for the deliberate failure/spaced-path check;
+byte-identical app, writer, ROM and kernel comparisons verify the build-only
+change. Apply this containment rule to new toolchain entry points as ports grow.

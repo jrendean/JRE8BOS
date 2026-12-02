@@ -253,8 +253,8 @@ This does not model ATtiny ISR timing or replace physical acceptance. See
 
 For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
 `scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
-It snapshots the eight BASIC files, records the source revision and SHA-256
-manifest, and runs 29 functional cases plus all five header/load faults for
+It snapshots eight BASIC files, the kernel, GAME and TEXTDEMO; records revision and SHA-256
+manifest, and runs 35 functional cases plus all five header/load faults for
 each of seven modules on both CPUs. Read-only stack tracing is enabled throughout.
 Per-case logs/results and stack observations go under `output/tests/basic/release`;
 the candidate hashes must remain unchanged. `-ResumeRoot <evidence-directory>`
@@ -383,3 +383,33 @@ Use automated regressions for unchanged behavior; do not carry earlier manual
 checklists into every optimization. Label broader hardware regressions optional
 unless the change or a specific unresolved risk requires them. Revisit the
 matrix as more CPU ports are added, keeping human testing bounded.
+
+The `string-commit` guest case checks LET/MID$ assignments, nested LEN indexes,
+warm reruns, failure preservation, trailing syntax, IF/ELSE and signed numeric
+comparison boundaries. `profile_basic.ps1 -IncludeStrings` adds a cold/warm
+LET string workload (two rows per CPU), with the same result, cycle, cache-byte
+and zero-warm-SD assertions. Run the same harness against both snapshots.
+The current [string placement report](../../docs/basic/completed/STRING_PLACEMENT.md)
+records the per-workload speed/code tradeoffs and minimum hardware checks.
+
+Batch related work until it adds at most six distinct manual scenarios per CPU,
+then stop for user validation. Track which changes each scenario covers; do not
+carry accepted scenarios into later batches. Automated tests and headless,
+isolated-SD emulator runs cover the wider matrix without requiring an open GUI.
+Native games/apps share relevant service fixtures and retain direct execution.
+
+The current `graphics-print` and `multi-sprites` cases check real VERA pixels,
+formatted values, cursor resets/wrapping/clipping, slot ranges, reserved cursor
+ownership and normal/Ctrl-C cleanup. Fresh-label markers ensure a rerun waits
+for new rendering. `c-game` and `c-text` exercise direct native consumers; their
+binaries are frozen with the release package. The full matrix has 70 cases per
+CPU (35 functional and 35 module faults). The [batch guide](../../docs/basic/completed/BASIC_VALIDATION_BATCH.md)
+contains the six manual scenarios and final package/measurement evidence.
+
+Prefer self-checking .BAS programs with clear PASS/FAIL messages for hardware
+validation. Ask for typed BASIC statements only when specifically testing direct
+mode. BATCHCHK.BAS covers string/commit/comparison checks and prompts for one
+word to exercise INPUT; PRINTGFX.BAS and SPRITES.BAS provide visual scenarios.
+The `batch-script` guest checks both the successful path and the wrong-input
+failure message. Resume the frozen sweep to append new example cases instead
+of replaying already-passing cases when production binaries are unchanged.

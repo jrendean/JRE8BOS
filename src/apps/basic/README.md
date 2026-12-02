@@ -114,12 +114,22 @@ See APP_OVERLAYS.md for contracts and recovery rules.
 
 String support also includes unsigned byte comparisons, DIM A$(upper), INPUT
 to string elements, and MID$ assignment. Values retain the 255-byte limit; the
-shared pool holds 101 array elements. BASICMEM commits results after the
+shared pool holds 101 array elements. BASICCTL commits results after the
 string evaluator returns. See STREXT.BAS and the language reference.
-Performance pass: the fixed frontend restores a command-local engine snapshot
-from inactive source workspace using a fixed 192-byte transfer buffer. Edits
-and LOAD invalidate it; transfer failure falls back to the checked SD loader.
-DIM/numeric array writes route directly and bare string/MID$ assignments avoid
-no-op preparation. No extra bank/catalog slot is consumed. BASICIO owns LED
-binding through the same shared driver. Run scripts/profile_basic.ps1 for
-asserted before/after workloads; the delivery plan records the measured gains.
+The fixed frontend restores validated module caches through fixed workspace:
+6502 restores use resident copies of at most 512 bytes; Z80 uses a dedicated
+256-byte restore buffer. Source/value transfers remain 64/96 bytes on
+6502/Z80. Edits and LOAD invalidate source-workspace caches; failed restores
+fall back to checked SD loading. Bare and LET-prefixed string/MID$ assignments
+avoid no-op preparation. String commits run in BASICCTL after evaluation has
+unwound; its cache fits the existing gap before the retained-input ring.
+No extra bank/catalog slot is consumed. BASICIO owns LED binding through the
+shared driver. Run scripts/profile_basic.ps1 for asserted before/after workloads.
+
+Graphical PRINT and LOCATE use the shared 40x30 renderer. PRINT evaluates one
+item into its existing mailbox before yielding to BASICCTL, then resumes in
+BASICSTR for another item. Console output uses the same formatter. The runtime
+adds only its four-byte cursor. SPRITE accepts four logical instances of one
+image; BASICMEM and BASICDEV reuse the same checked argument parser. Shared
+VERA helpers skip the OS cursor at hardware sprite 1. See the language reference
+and the current six-scenario batch guide for exact limits and deployment.

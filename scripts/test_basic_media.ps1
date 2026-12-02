@@ -5,9 +5,9 @@ $testRoot=Join-Path (Split-Path $PSScriptRoot -Parent) 'output/tests/basic-media
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
-$sources=@('tests/basic/device_test.c','src/apps/basic/basic_device.c',
+$sources=@('tests/basic/device_test.c','src/apps/basic/basic_device.c','src/apps/basic/basic_arguments.c',
     'src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/app_overlay_cache.c',
-    'src/apps/app_input_state.c','src/apps/app_vera_gfx.c','src/apps/app_graphics_session.c',
+    'src/apps/app_input_state.c','src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c','src/apps/app_graphics_session.c',
     'src/apps/app_frame.c','src/apps/app_vera_audio.c','src/apps/app_bitmap.c')
 $objects=@()
 foreach($source in $sources) {

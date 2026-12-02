@@ -21,8 +21,8 @@ static void sprite_load(basic* b) {
     ++b->cursor; basic_spaces(b);
     if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
     if(!r->graphics) { b->error=BASIC_UNSUPPORTED; return; }
-    r->graphics=1; *last=0; loading=b;
-    if(app_sprite_load_16(start,0x1D000UL,(unsigned char*)b->io,load_cancel)) r->graphics=3;
+    *last=0; loading=b;
+    if(app_sprite_load_16(start,0x1D000UL,(unsigned char*)b->io,load_cancel)) r->graphics|=2;
     else if(!b->error) b->error=BASIC_IO;
     *last='"';
 }

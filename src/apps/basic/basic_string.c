@@ -167,10 +167,8 @@ static unsigned int expression(basic* b,unsigned char depth,unsigned int skip,un
         ++b->cursor;
     }
 }
-void basic_string_print(basic* b) {
-    unsigned int length,i;
-    length=expression(b,b->depth,0,255,basic_string_buffer);
-    if(!b->error) for(i=0;i<length;++i) b->host.putc(basic_string_buffer[i]);
+unsigned int basic_string_format(basic* b) {
+    return expression(b,b->depth,0,255,basic_string_buffer);
 }
 void basic_string_assign(basic* b) {
     unsigned int length,start=1,count=255; int number; unsigned char mid=0;
@@ -279,7 +277,5 @@ unsigned char basic_string_value(basic* b) {
     b->cursor=end;
     if(b->error) return 0;
     if(!order) order=a<z?-1:a>z?1:0;
-    if(op=='=') return order==0?-1:0;
-    if(op=='<') return (extra=='='?order<=0:extra=='>'?order!=0:order<0)?-1:0;
-    return (extra=='='?order>=0:order>0)?-1:0;
+    return basic_compare(order,op,extra);
 }

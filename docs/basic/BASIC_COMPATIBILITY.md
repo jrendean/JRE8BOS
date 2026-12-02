@@ -21,9 +21,9 @@ small existing C engine before committing to the long-term implementation.
 | Board capabilities | `DEVICE(0..6)` wraps shared app capability declarations, returning -1/0; checked selectors, no attachment probes; see language reference |
 | Shared input | Nonblocking INKEY$, bounded POLL, STICK/STRIG ports 1..4, signed mouse/wheel/buttons/loss samples |
 | Frames | FRAME 1..60, bounded VERA polling and Ctrl-C, explicit Frame timeout |
-| Bitmap graphics | SCREEN 0/1, CLS/COLOR, checked PSET/LINE/CIRCLE, PALETTE, opaque 40x30 TEXT (literal/scalar/string-array); shared cleanup on completion/error/break |
+| Bitmap graphics | SCREEN 0/1, CLS/COLOR, checked PSET/LINE/CIRCLE, PALETTE, opaque 40x30 TEXT, graphical PRINT/LOCATE with clipping; shared cleanup on completion/error/break |
 | PSG audio | SOUND with checked raw frequency/volume/waveform/route; MUTE and automatic ownership cleanup |
-| Sprite resource | SPRLOAD quoted path, exact 128-byte raw 16x16 4bpp image; SPRITE x,y[,visible] leases sprite zero, checked coordinates and shared cleanup; hardware-accepted on both CPUs (2026-11-29) |
+| Sprite resource | SPRLOAD quoted path, exact 128-byte raw 16x16 4bpp image; SPRITE x,y[,visible[,slot]] positions four logical instances (hardware 0,2,3,4) of one image, with checked coordinates and shared cleanup; extension hardware-accepted on both systems by user report (2026-12-02) |
 | Execution from file | `BASIC file.bas`; runs then returns to shell, nonzero on error |
 | Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST`, `NEW`, `RUN` |
 | Numbers | Signed 16-bit checked integers; single-letter A..Z scalars; initially zero, reset on RUN |
@@ -50,6 +50,10 @@ Statement syntax errors are reported when executed. Runtime errors return to
 Ready. Strings support A$..Z$, literals, parentheses, + concatenation and INPUT; 255 bytes per value. Numbered source is the initial format,
 not a permanent restriction on the final language. Host callback tests exercise
 SAVE behavior; guest acceptance also exercises actual VERA SPI/SD writes.
+
+The ordered non-audio backlog is maintained in
+[BASIC_NEXT_WORK](BASIC_NEXT_WORK.md); completed performance evidence is archived
+separately from active release gates.
 
 ## Required later slices
 
@@ -79,11 +83,11 @@ use logical offsets and are not saved. Deploy all eight matching module files.
   real arithmetic, math functions, structured source and procedures.
 - Real arithmetic is needed by the trajectory-game goal; this prototype's
   integer division is not the proposed final default `/` behavior.
-- Remaining device extensions: graphical PRINT/LOCATE, multiple sprites/resource formats, richer audio,
+- Remaining device extensions: graphical scrolling/layout, multiple images/resource formats, richer audio,
   LCD and RTC bindings. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-13 caches.
+  Separate historical version-10 measurements from the current format-14 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

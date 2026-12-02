@@ -4,6 +4,25 @@ This guide is the practical starting point for a JRE8BOS `.COM` application.
 It complements [ABI.md](ABI.md), which remains the authoritative reference
 for vector layout, structures, limits, and ABI-version history.
 
+## BASIC and native applications
+
+BASIC offers a low barrier to writing games and applications. Native
+`<game-name>.COM` and other `.COM` programs remain an equally supported path
+for developers who need close control of CPU time, memory and hardware.
+They do not run through BASIC or inherit its interpreter and private overlay
+costs. The existing GAME.COM is one demonstration consumer, not a special
+runtime required by native games.
+
+Implement common device behavior once in the shared C app/platform services;
+let BASIC bindings and native apps call that implementation directly. Keep
+language parsing, numeric/string storage and BASIC-specific module scheduling
+inside BASIC. Shared OS/driver optimizations can benefit both paths; parser-only
+optimizations do not imply a native-app speedup. Retain low-level platform
+interfaces for measured hot paths, with explicit ownership, bounds and cleanup.
+Measure helper/call/copy overhead before adding a layer to a native game loop.
+Selective processor-specific routines may sit behind the shared C interface
+when justified by measurements and the project's assembly approval rules.
+
 ## Targets And Build Output
 
 JRE8BOS currently builds for Z80 and 65C02 systems:
@@ -17,8 +36,14 @@ The resulting SD-card trees are `output/sd/z80/` and `output/sd/6502/`.
 Shell commands are copied under `OS/`; diagnostic and validation apps are copied
 under `UTILS/`; games are copied under `GAMES/`. Build products, maps, listings, and temporary
 cc65 object files are created under `output/`, never at the repository root.
-`make clean_6502` also removes any stale source-tree `.o` files left by a manual
-direct compiler invocation.
+The shared cc65 runner writes explicit objects under per-target folders such
+as `output/6502/GAME-objects` or `basic-build/BASIC-objects`, and executes there.
+Failed/interrupted builds therefore leave diagnostic artifacts under output.
+Both native Make wrappers and BASIC/VI overlay builds use this runner; it needs
+no source/output junctions. `scripts/test_compiler_paths.ps1` verifies failure
+containment, spaced paths and working-directory restoration. Manual compiler
+commands must also name their output paths; clean_6502 can remove older source
+objects left by legacy commands.
 
 Planned 6809, 8088/8086, and 68000 ports are tracked in
 [Planned CPU Toolchains](PLANNED_CPU_TOOLCHAINS.md). Compiler discovery support
@@ -220,6 +245,16 @@ VRAM `$10000`, followed by bitmap Layer 0 configuration. VERA has 128 KiB of
 VRAM, so an app must reserve addresses for its own bitmap, tile, sprite, palette,
 and attribute data. It must also avoid the OS console cursor's private sprite
 slot 1 and image data at `$1C020` while the resident text console is active.
+
+Shared VERA code is partitioned by dependency: `app_vera_transfer.c` owns
+addressed byte/stream transfers, `app_vera_sprite.c` owns attribute writes and
+app-slot mapping, and `app_vera_gfx.c` owns display/palette/mode operations.
+Link the pieces needed by the native app; BASIC bindings use these same bodies.
+A graphics session leases sprite zero by default. Pass
+`APP_GRAPHICS_OWN_PSG | APP_GRAPHICS_FOUR_SPRITES` to opt into four app slots
+(hardware 0,2,3,4), hidden at entry and cleanup. Hardware sprite 1 remains reserved.
+Native games may still use direct validated platform/VERA interfaces and their
+own explicit ownership policy; no BASIC parser, mailbox or overlay is involved.
 
 ## Game Helper And Demo
 

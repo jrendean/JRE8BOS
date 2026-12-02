@@ -5,9 +5,20 @@
 - [Language reference](BASIC_REFERENCE.md): syntax, behavior, limits and examples.
 - [Compatibility matrix](BASIC_COMPATIBILITY.md): implemented and remaining features.
 - [Release checklist](BASIC_RELEASE_CHECKLIST.md): finite integer-release gates.
+- [Ordered non-audio backlog](BASIC_NEXT_WORK.md): remaining features, release
+  closure and ongoing performance/code-sharing work.
 - [Language plan](BASIC_PLAN.md): broader future work.
 - [Build/run guide](../../src/apps/basic/README.md) and
   [test guide](../../tests/basic/README.md).
+
+## Recent accepted work
+
+- [Current batch and six hardware scenarios](completed/BASIC_VALIDATION_BATCH.md): string
+  performance, graphical PRINT/LOCATE, four sprite instances, native reuse and
+  compiler artifact containment. Use this combined guide for validation.
+
+- [String placement and shared comparisons](completed/STRING_PLACEMENT.md): accepted
+  performance milestone, code/cycle tradeoffs and scripted batch checks.
 
 ## Evidence and archives
 

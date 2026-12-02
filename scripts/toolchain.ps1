@@ -1,3 +1,4 @@
+. (Join-Path $PSScriptRoot 'cc65_compile.ps1')
 # Shared discovery for build/test scripts: optional portable root, then PATH.
 function Resolve-ToolchainTool {
     param(

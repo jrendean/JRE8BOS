@@ -171,33 +171,35 @@ static void file(basic* b,unsigned char saving) {
 #endif
     } else { strcpy(b->text,name); b->pending=BASIC_PENDING_LOAD; }
 }
-static void commit(basic* b) {
-    unsigned int at,n,count,i; unsigned char size;
-    basic_string_mail* m=&basic_string_message;
-    if(!m->mid) {
-        memcpy(basic_string_buffer,m->value,m->length);
-        basic_string_commit(b,&m->target,m->length); return;
-    }
-    if(!basic_string_record(b,&m->target,&at,&size)) return;
-    if(m->start>size || !m->count || !m->length) return;
-    n=size;
-    if(!b->host.read(b,b->string_store,at+1,basic_string_buffer,n)) { b->error=BASIC_IO; return; }
-    count=n-(m->start-1); if(count>m->count) count=m->count;
-    if(count>m->length) count=m->length;
-    for(i=0;i<count;++i) basic_string_buffer[m->start-1+i]=m->value[i];
-    basic_string_commit(b,&m->target,n);
-}
 void basic_memory_execute(basic* b) {
     unsigned char request=b->request; b->request=0;
 #ifdef JRE8BOS_APP
+    if(request==BASIC_REQUEST_SPRITE) { basic_sprite_execute((basic_runtime*)b); return; }
+    if(request==BASIC_REQUEST_LOCATE) {
+        int x,y;
+        x=basic_expression(b); if(b->error || !comma(b)) return;
+        y=basic_expression(b); basic_spaces(b);
+        if(b->error) return;
+        if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+        if((unsigned int)x>=40 || (unsigned int)y>=30) { b->error=BASIC_RANGE; return; }
+        if(!((basic_runtime*)b)->graphics) { b->error=BASIC_UNSUPPORTED; return; }
+        ((basic_runtime*)b)->text_cursor.x=(unsigned char)x;
+        ((basic_runtime*)b)->text_cursor.y=(unsigned char)y;
+        ((basic_runtime*)b)->graphics&=251; return;
+    }
     if(request==BASIC_REQUEST_TEXT) { text_statement(b); return; }
 #endif
     if(request==BASIC_REQUEST_FALSE || request==BASIC_REQUEST_ELSE) {
         branch(b,(unsigned char)(request==BASIC_REQUEST_ELSE)); return;
     }
-    if(request==BASIC_REQUEST_COMMIT) commit(b);
-    else if(request==BASIC_REQUEST_DIMENSION) dimension(b);
+#ifndef JRE8BOS_APP
+    if(request==BASIC_REQUEST_COMMIT) basic_string_apply(b);
+    else
+#endif
+    if(request==BASIC_REQUEST_DIMENSION) dimension(b);
+#ifndef JRE8BOS_APP
     else if(request==BASIC_REQUEST_NUMASSIGN) basic_numeric_assign(b);
+#endif
     else if(request==BASIC_REQUEST_LOAD || request==BASIC_REQUEST_SAVE) { file(b,(unsigned char)(request==BASIC_REQUEST_SAVE)); return; }
     else b->error=BASIC_UNSUPPORTED;
     basic_spaces(b); if(!b->error && !end(b->cursor)) b->error=BASIC_SYNTAX;

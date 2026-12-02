@@ -254,7 +254,7 @@ This does not model ATtiny ISR timing or replace physical acceptance. See
 For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
 `scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
 It snapshots the eight BASIC files, records the source revision and SHA-256
-manifest, and runs 23 functional cases plus all five header/load faults for
+manifest, and runs 29 functional cases plus all five header/load faults for
 each of seven modules on both CPUs. Read-only stack tracing is enabled throughout.
 Per-case logs/results and stack observations go under `output/tests/basic/release`;
 the candidate hashes must remain unchanged. `-ResumeRoot <evidence-directory>`
@@ -328,6 +328,8 @@ from the existing engine map/payload. Use a complete build after engine changes.
 The default suite also runs test_basic_media.ps1 on both CPU compilers. It
 exhaustively checks uppercase, letter classification, token boundaries and
 whitespace cursor positions for all 256 byte values using the shared helpers.
+It also checks direct ELSE boundaries and first-byte keyword matching across
+all byte values, including the register-call declarations used by Z80.
 See [code-space measurements](../../docs/basic/CODE_SPACE.md). It also
 checks graphics bounds, frame timeout, input/loss, PSG bytes, Ctrl-C and failed
 state-transfer cleanup. After building the guest harness, run smoke.ps1 -Case
@@ -372,3 +374,12 @@ running the adapter-recovery guest case to require the diagnostic banner,
 invalid-frame label and absence of a false adapter-overflow label. Use the
 current matching SYSTEM.BIN; changing this optional frontend build flag alone
 does not require a new system image. Omit InputDiagnostics for a normal build.
+
+## Hardware validation scope
+
+Keep manual checks proportional to the changed behavior. For each patch, state
+the minimum commands, expected output and which CPU ports need testing.
+Use automated regressions for unchanged behavior; do not carry earlier manual
+checklists into every optimization. Label broader hardware regressions optional
+unless the change or a specific unresolved risk requires them. Revisit the
+matrix as more CPU ports are added, keeping human testing bounded.

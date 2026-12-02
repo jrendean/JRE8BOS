@@ -1,12 +1,23 @@
 #ifndef BASIC_VALUE_H
 #define BASIC_VALUE_H
 #include "basic.h"
-void basic_spaces(basic*);
-char basic_upper(char);
-unsigned char basic_letter(char);
+/* Direct calls within each overlay; API callbacks retain their convention. */
+#if defined(__CC65__)
+#define BASIC_VALUE_CALL __fastcall__
+#define BASIC_VALUE_CALL_END
+#elif defined(_Z80) && defined(__SDCC)
+#define BASIC_VALUE_CALL
+#define BASIC_VALUE_CALL_END __z88dk_fastcall
+#else
+#define BASIC_VALUE_CALL
+#define BASIC_VALUE_CALL_END
+#endif
+void BASIC_VALUE_CALL basic_spaces(basic*) BASIC_VALUE_CALL_END;
+char BASIC_VALUE_CALL basic_upper(char) BASIC_VALUE_CALL_END;
+unsigned char BASIC_VALUE_CALL basic_letter(char) BASIC_VALUE_CALL_END;
 unsigned char basic_word(basic*,const char*);
 const char* basic_token(const char*,const char*);
-unsigned char basic_boundary(const char*);
+unsigned char BASIC_VALUE_CALL basic_boundary(const char*) BASIC_VALUE_CALL_END;
 int basic_checked(basic*,long);
 int basic_expression(basic*);
 unsigned char basic_numeric_function(const char**);

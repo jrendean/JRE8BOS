@@ -226,13 +226,17 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
 | stub | 4326/510; $3FE4 | 3646/896; $3EBE |
-| BASIC | 14966/0; $7C76 | 13108/2; $7536 |
+| BASIC | 14984/0; $7C88 | 13037/2; $74EF |
 | BASICCTL | 2927/0; $4D6F | 1995/2; $49CD |
-| BASICDEV | 14440/634; $7CE2 | 12662/636; $75F2 |
-| BASICIO | 15071/10; $7CE9 | 13735/12; $77B3 |
-| BASICSTR | 15084/0; $7CEC | 13285/2; $75E7 |
-| BASICMEM | 14721/258; $7C83 | 12254/260; $72E2 |
+| BASICDEV | 14458/634; $7CF4 | 12595/636; $75AF |
+| BASICIO | 15089/10; $7CFB | 13634/12; $774E |
+| BASICSTR | 15102/0; $7CFE | 13167/2; $7571 |
+| BASICMEM | 14739/258; $7C95 | 12147/260; $7277 |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
 The fixed frontend has 28/322 bytes of space on 6502/Z80; further growth requires space
 recovery. The builder enforces these boundaries rather than reducing the stack.
+
+The combined [parser optimization](basic/CALL_CONVENTION.md) is hardware-accepted
+on both CPUs by user report (2026-12-01). The 6502 string overlay has two bytes free; preserve
+all region limits and recover space before further growth.

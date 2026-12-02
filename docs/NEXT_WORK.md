@@ -69,6 +69,15 @@ pass by user report (2026-12-01). This bounded recovery is complete.
 The tradeoff is 1.6% higher warm scalar cycles on 6502, while sampled
 Z80 warm cases improve up to 1.2%. Language behavior and all reservations are unchanged.
 
+The combined parser optimization is complete and hardware-accepted on both CPUs
+by user report (2026-12-01), with three focused interactive checks: shared C inline token matching and four internal
+register-call annotations reduce warm scalar cycles 2.2%/7.2% on 6502/Z80.
+Z80 recovers 464 stored payload bytes; 6502 spends 90 and BASICSTR has two
+bytes free. No reservations or capacities change. All 128 frozen guests and
+language/compiler, profile and memory checks pass; sampled stack margins remain
+145/66 bytes. Both SD packages/images are refreshed with matching hashes. See
+[measurements and both-board checks](basic/CALL_CONVENTION.md).
+
 Larger code-space recovery and string-commit/preparation placement remain
 measured future work. Preserve the writer's 64-byte workspace, source/string/bank
 limits, stack gates, errors and input/Ctrl-C checkpoints. Performance, code-size

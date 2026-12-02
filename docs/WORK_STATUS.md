@@ -1,5 +1,17 @@
 # Work status and completion boundaries
 
+Combined BASIC parser optimization complete, hardware-accepted on both systems
+by user report (2026-12-01), using the three focused interactive checks: shared C token matching plus internal Z80 compiler
+register calls reduce warm scalar cycles by 2.2% on 6502 and 7.2% on Z80.
+Z80 recovers 464 stored payload bytes; 6502 spends 90 across five overlays,
+leaving two bytes in BASICSTR. Existing region limits, capacities, callbacks,
+OS ABI and stack reservations are preserved. All 128 frozen guests pass;
+language/compiler, profiling and memory checks pass. Sampled stack margins
+remain 145/66 bytes. Both SD folders/images are refreshed and all 18 staged
+hashes match. See
+[measurements, validation and both-board checks](basic/CALL_CONVENTION.md).
+Audio/PSG work remains paused.
+
 Shared BASIC lexer code-space recovery complete, hardware-accepted on both
 systems by user report (2026-12-01): ASCII checks and local whitespace scanning shrink
 five overlays by 20/22 bytes each on 6502/Z80, totaling 100/110 stored payload

@@ -79,15 +79,22 @@ static void run(void) {
         unsigned char expected=(unsigned char)i;
         unsigned char alphabet=(unsigned char)((i>='A' && i<='Z') || (i>='a' && i<='z'));
         char token[7]="pRiNt";
+        char branch[6]="eLsE";
         char whitespace[4]={' ','\t',0,0};
         if(i>='a' && i<='z') expected=(unsigned char)(i-32);
         assert((unsigned char)basic_upper((char)i)==expected);
         assert(basic_letter((char)i)==alphabet);
         token[5]=(char)i; token[6]=0;
         assert((basic_token(token,"PRINT")!=0)==(!alphabet && !(i>='0' && i<='9') && i!='$'));
+        branch[4]=(char)i; branch[5]=0;
+        assert(basic_boundary(branch)==(!alphabet && !(i>='0' && i<='9') && i!='$'));
         whitespace[2]=(char)i; runtime.interpreter.cursor=whitespace;
         basic_spaces(&runtime.interpreter);
         assert(runtime.interpreter.cursor==whitespace+((i==' ' || i=='\t')?3:2));
+        assert(basic_boundary(whitespace)==(i==0 || i==':' || i==' ' || i=='\t'));
+        token[0]=(char)i; token[5]=0;
+        assert((basic_token(token,"PRINT")!=0)==(i=='P' || i=='p'));
+        assert(!basic_token(token,"print"));
     }
     os->mem_bank_object_read=read_object; os->mem_bank_object_write=write_object; os->vera_clear=clear;
     runtime.service_store=1; runtime.event=next_event; runtime.interpreter.host.cancel=checkpoint;

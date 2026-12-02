@@ -2,19 +2,25 @@
 #include "basic_value.h"
 #include "basic_string.h"
 #include <string.h>
-void spaces(basic *b) {
+void BASIC_VALUE_CALL spaces(basic *b) BASIC_VALUE_CALL_END {
     const char* p=b->cursor;
     while(*p==' ' || *p=='\t') ++p;
     b->cursor=p;
 }
-/* ASCII case folding; the byte-sized range checks exclude nonletters. */
-char upper(char c) { return (unsigned char)(c-'a')<26?(char)(c&0xDF):c; }
-unsigned char letter(char c) { return (unsigned char)((c&0xDF)-'A')<26; }
+/* Use the same ASCII conversion in token matching and filename normalization. */
+/* Pass stable byte expressions: this macro may evaluate its argument again. */
+#define ASCII_UPPER(c) ((unsigned char)((c)-'a')<26?(char)((c)&0xDF):(c))
+char BASIC_VALUE_CALL upper(char c) BASIC_VALUE_CALL_END { return ASCII_UPPER(c); }
+unsigned char BASIC_VALUE_CALL letter(char c) BASIC_VALUE_CALL_END { return (unsigned char)((c&0xDF)-'A')<26; }
 const char* basic_token(const char* p,const char* text) {
-    while(*text && upper(*p)==*text) { ++p; ++text; }
-    return !*text && !letter(*p) && (unsigned char)(*p-'0')>9 && *p!='$'?p:0;
+    while(*text) {
+        if(ASCII_UPPER(*p)!=*text) return 0;
+        ++p; ++text;
+    }
+    if(letter(*p) || (unsigned char)(*p-'0')<10 || *p=='$') return 0;
+    return p;
 }
-unsigned char basic_boundary(const char* p) {
+unsigned char BASIC_VALUE_CALL basic_boundary(const char* p) BASIC_VALUE_CALL_END {
     while(*p==' ' || *p=='\t') ++p;
     return (unsigned char)(!*p || *p==':' || basic_token(p,"ELSE"));
 }

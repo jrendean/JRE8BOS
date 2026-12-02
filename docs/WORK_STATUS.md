@@ -1,5 +1,12 @@
 # Work status and completion boundaries
 
+[BASIC command dispatch recovery](basic/completed/COMMAND_DISPATCH.md) implemented
+(2026-12-02), hardware-accepted on both systems by user report (2026-12-02).
+CMDCHK.BAS passed; this bounded milestone is complete. Engine payloads
+shrink by 387 bytes on 6502 and 558 on Z80; remaining engine space is 398/2,563
+bytes. Warm scalar benchmarks use 6.28%/8.17% fewer cycles. Context, capacity,
+bank/catalog limits, OS ABI and stack reservations are unchanged.
+
 [FILES and shared parser recovery](basic/completed/FILE_SERVICES.md) implemented
 (2026-12-02), hardware-accepted on both systems by user report (2026-12-02).
 FILECHK.BAS passed; this bounded milestone is complete. Directory listing

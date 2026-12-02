@@ -36,23 +36,50 @@ static void next_statement(basic* b) {
         b->pc=frame->resume; b->flow=1;
     } else --b->for_count;
 }
+/* The service IDs are the existing requests; local actions occupy a separate
+ * range. Generate names and actions from one list so they cannot drift. */
+enum { COMMAND_REM=64,COMMAND_END,COMMAND_GOTO,COMMAND_NEXT,COMMAND_DATA,
+       COMMAND_IF,COMMAND_ELSE,COMMAND_LET };
+#define BASIC_COMMANDS(X) \
+    X("PRINT",BASIC_REQUEST_PRINT) X("REM",COMMAND_REM) \
+    X("END",COMMAND_END) X("STOP",COMMAND_END) X("GOTO",COMMAND_GOTO) \
+    X("GOSUB",BASIC_REQUEST_GOSUB) X("RETURN",BASIC_REQUEST_RETURN) X("FOR",BASIC_REQUEST_FOR) \
+    X("NEXT",COMMAND_NEXT) X("INPUT",BASIC_REQUEST_INPUT) \
+    X("READ",BASIC_REQUEST_READ) X("RESTORE",BASIC_REQUEST_RESTORE) \
+    X("DIM",BASIC_REQUEST_DIMENSION) X("DATA",COMMAND_DATA) \
+    X("IF",COMMAND_IF) X("ELSE",COMMAND_ELSE) X("LED",BASIC_REQUEST_LED) \
+    X("TEXT",BASIC_REQUEST_TEXT) X("LOCATE",BASIC_REQUEST_LOCATE) \
+    X("SPRITE",BASIC_REQUEST_SPRITE) X("SPRLOAD",BASIC_REQUEST_SPRLOAD) \
+    X("LET",COMMAND_LET)
+#define COMMAND_NAME(name,action) name "\0"
+#define COMMAND_ACTION(name,action) action,
+static const char command_names[]=BASIC_COMMANDS(COMMAND_NAME);
+static const unsigned char command_actions[]={BASIC_COMMANDS(COMMAND_ACTION)};
+#undef COMMAND_NAME
+#undef COMMAND_ACTION
+#undef BASIC_COMMANDS
+static unsigned char command(basic* b) {
+    const char *name=command_names,*end; unsigned char index=0;
+    /* Single-letter references are much more common than keywords. */
+    if(!letter(b->cursor[1])) return 0;
+    while(*name) {
+        end=basic_token(b->cursor,name);
+        if(end) { b->cursor=end; return command_actions[index]; }
+        while(*name++) {} ++index;
+    }
+    return 0;
+}
 static unsigned char statement(basic *b)
 {
-    int value;
-    if(word(b,"REM")) { while(*b->cursor) ++b->cursor; }
-    else if(word(b,"PRINT")) b->request=BASIC_REQUEST_PRINT;
-    else if(word(b,"END") || word(b,"STOP")) b->stopped=1;
-    else if(word(b,"GOTO")) b->jump=basic_line_number(b);
-    else if(word(b,"GOSUB")) b->request=BASIC_REQUEST_GOSUB;
-    else if(word(b,"RETURN")) b->request=BASIC_REQUEST_RETURN;
-    else if(word(b,"FOR")) b->request=BASIC_REQUEST_FOR;
-    else if(word(b,"NEXT")) next_statement(b);
-    else if(word(b,"INPUT")) b->request=BASIC_REQUEST_INPUT;
-    else if(word(b,"READ")) b->request=BASIC_REQUEST_READ;
-    else if(word(b,"RESTORE")) b->request=BASIC_REQUEST_RESTORE;
-    else if(word(b,"DIM")) b->request=BASIC_REQUEST_DIMENSION;
-    else if(word(b,"DATA")) skip_statement(b);
-    else if(word(b,"IF")) {
+    int value; unsigned char action=command(b);
+    if(action && action<COMMAND_REM) { b->request=action; return 0; }
+    switch(action) {
+    case COMMAND_REM: while(*b->cursor) ++b->cursor; break;
+    case COMMAND_END: b->stopped=1; break;
+    case COMMAND_GOTO: b->jump=basic_line_number(b); break;
+    case COMMAND_NEXT: next_statement(b); break;
+    case COMMAND_DATA: skip_statement(b); break;
+    case COMMAND_IF:
         if(!b->running) b->pc.column=1;
         value=expression(b);
         if(!word(b,"THEN")) b->error=BASIC_SYNTAX;
@@ -63,19 +90,16 @@ static unsigned char statement(basic *b)
             else if(*b->cursor>='0' && *b->cursor<='9') b->jump=basic_line_number(b);
             else return 1;
         }
-    } else if(word(b,"ELSE")) {
+        break;
+    case COMMAND_ELSE:
         if(!b->running && !b->pc.column) b->error=BASIC_SYNTAX;
         else b->request=BASIC_REQUEST_ELSE;
-    } else if(word(b,"LED")) b->request=BASIC_REQUEST_LED;
-    else if(word(b,"TEXT")) b->request=BASIC_REQUEST_TEXT;
-    else if(word(b,"LOCATE")) b->request=BASIC_REQUEST_LOCATE;
-    else if(word(b,"SPRITE")) b->request=BASIC_REQUEST_SPRITE;
-    else if(word(b,"SPRLOAD")) b->request=BASIC_REQUEST_SPRLOAD;
-    else if(word(b,"LET")) basic_assignment(b);
-    else if(letter(*b->cursor) && letter(b->cursor[1]) && !basic_token(b->cursor,"MID$"))
-        b->request=BASIC_REQUEST_DEVICE;
-    else {
-        basic_assignment(b);
+        break;
+    case COMMAND_LET: basic_assignment(b); break;
+    default:
+        if(letter(*b->cursor) && letter(b->cursor[1]) && !basic_token(b->cursor,"MID$"))
+            b->request=BASIC_REQUEST_DEVICE;
+        else basic_assignment(b);
     }
     return 0;
 }

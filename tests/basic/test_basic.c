@@ -80,7 +80,7 @@ static const basic_host host={put,cancel,load,save,led,create,release,read_store
 static void submit(const char *s,unsigned char error)
 { unsigned char result; used=steps=0; output[0]=0; result=basic_submit(&b,s);
   while(b.request && !b.error) { basic_io_execute(&b,read_store); if(!b.request || b.error) result=basic_resume(&b); }
-  if(result!=error) printf("Input: %s; result %u, expected %u\n",s,(unsigned int)result,(unsigned int)error);
+  if(result!=error) printf("Input: %s; result %u, expected %u; line %u: %s\n",s,(unsigned int)result,(unsigned int)error,b.line,b.text);
   CHECK(result==error); }
 #if defined(BASIC_INPUT_TESTS) || defined(BASIC_FUNCTION_TESTS) || defined(BASIC_FLOW_TESTS) || defined(BASIC_STRING_TESTS) || defined(BASIC_ARRAY_TESTS) || defined(BASIC_COMPARE_TESTS) || defined(BASIC_DEVICE_TESTS) || defined(BASIC_IF_TESTS)
 static void flow_program(const char* text,unsigned char error,const char* expected) {
@@ -577,6 +577,15 @@ int main(void)
     submit("PRINT 1<2;1>=2;2<>3",0); CHECK(!strcmp(output,"-10-1\n"));
     submit("PRINT \"a:b\";:PRINT \"c\"",0); CHECK(!strcmp(output,"a:bc\n"));
     submit("AB=1",BASIC_SYNTAX); submit("PRINTX 1",BASIC_SYNTAX);
+    submit("PRINT1 1",BASIC_SYNTAX); submit("REM2",BASIC_SYNTAX);
+    submit("END1",BASIC_SYNTAX); submit("STOPX",BASIC_SYNTAX);
+    submit("READ1 A",BASIC_SYNTAX); submit("GOTOX 10",BASIC_SYNTAX);
+    submit("NEXT1",BASIC_SYNTAX); submit("RETURN2",BASIC_SYNTAX);
+    submit("pRiNt\t7",0); CHECK(!strcmp(output,"7\n"));
+    submit("lEt Z=8:PRINT Z",0); CHECK(!strcmp(output,"8\n"));
+    for(i=0;i<26;++i) {
+        sprintf(line,"%c=%u",'a'+i,i); submit(line,0); CHECK(b.variables[i]==(int)i);
+    }
     submit("GOTO 10",BASIC_UNSUPPORTED);
     submit("FILES",BASIC_UNSUPPORTED); submit("FILES \"GAMES\"",BASIC_UNSUPPORTED);
     submit("FILES A$",BASIC_SYNTAX); submit("FILES \"\"",BASIC_SYNTAX);

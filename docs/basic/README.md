@@ -18,6 +18,9 @@
 
 ## Recent accepted work
 
+- [Command dispatch recovery](completed/COMMAND_DISPATCH.md): engine space recovered and
+  CMDCHK.BAS passed on both systems (2026-12-02).
+
 - [FILES and shared parser recovery](completed/FILE_SERVICES.md): FILECHK.BAS passed on
   both physical systems (2026-12-02).
 

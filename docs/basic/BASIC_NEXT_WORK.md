@@ -11,8 +11,10 @@ contains proposals, not a requirement to implement every feature for release.
 ## Recommended sequence
 
 Accepted on both systems: [FILES and shared parser recovery](completed/FILE_SERVICES.md).
-Next recover engine/overlay code space, then implement bounded sequential read
-channels. Earlier guides are not a cumulative validation list.
+Accepted on both systems: [command dispatch recovery](completed/COMMAND_DISPATCH.md),
+freeing 387/558 engine bytes on 6502/Z80 (2026-12-02). Next design bounded
+sequential read channels and recover space in their owning overlay as needed.
+Earlier guides are not a cumulative validation list.
 
 | Order | Work | Completion boundary |
 |---|---|---|

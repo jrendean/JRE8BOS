@@ -652,6 +652,17 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"-3276832767") && !strstr(serial+offset,"? "));
         goto finished;
     }
+    if(!strcmp(test,"dispatch")) {
+        offset=command("pRiNt\t7\r","Ready"); CHECK(strstr(serial+offset,"7\r\n"));
+        offset=command("PRINT1 1\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("REM2\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\CMDCHK.BAS\r","A:\\>");
+        CHECK(strstr(serial+offset,"PASS: ASSIGNMENTS, LOOPS AND MIXED READ"));
+        CHECK(strstr(serial+offset,"PASS: IF, GOTO, GOSUB/RETURN AND RESTORE"));
+        CHECK(strstr(serial+offset,"COMMAND CHECK COMPLETE") && !strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
+        goto finished;
+    }
     if(!strcmp(test,"files")) {
         offset=command("FILES \"GAMES\"\r","Ready");
         CHECK(strstr(serial+offset,"GAME.COM\r\n") && strstr(serial+offset,"TEXTDEMO.COM\r\n"));

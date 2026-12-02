@@ -1,5 +1,11 @@
 # BASIC prototype checks
 
+Accepted on both systems (2026-12-02): [command dispatch recovery](../../docs/basic/completed/COMMAND_DISPATCH.md).
+Update OS/BASIC.COM, OS/BASIC.OVL and BASIC/CMDCHK.BAS from the matching CPU's
+staged SD folder, then run `BASIC BASIC/CMDCHK.BAS`. Expect two PASS lines and
+`COMMAND CHECK COMPLETE`. CMDCHK.BAS has passed on both systems; this procedure
+is retained for reference, not as a recurring hardware request.
+
 Accepted on both systems (2026-12-02): [FILES and shared parser recovery](../../docs/basic/completed/FILE_SERVICES.md).
 Install the matching package and run `BASIC BASIC/FILECHK.BAS` on each CPU.
 No input is needed. Check GAME.COM and TEXTDEMO.COM in the short listing, two
@@ -272,7 +278,7 @@ This does not model ATtiny ISR timing or replace physical acceptance. See
 For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
 `scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
 It snapshots eight BASIC files, the kernel, GAME and TEXTDEMO; records revision and SHA-256
-manifest, and runs 37 functional cases plus all five header/load faults for
+manifest, and runs 38 functional cases plus all five header/load faults for
 each of seven modules on both CPUs. Read-only stack tracing is enabled throughout.
 Per-case logs/results and stack observations go under `output/tests/basic/release`;
 the candidate hashes must remain unchanged. `-ResumeRoot <evidence-directory>`
@@ -420,8 +426,8 @@ The current `graphics-print` and `multi-sprites` cases check real VERA pixels,
 formatted values, cursor resets/wrapping/clipping, slot ranges, reserved cursor
 ownership and normal/Ctrl-C cleanup. Fresh-label markers ensure a rerun waits
 for new rendering. `c-game` and `c-text` exercise direct native consumers; their
-binaries are frozen with the release package. The full matrix has 72 cases per
-CPU (37 functional and 35 module faults). The [batch guide](../../docs/basic/completed/BASIC_VALIDATION_BATCH.md)
+binaries are frozen with the release package. The full matrix has 73 cases per
+CPU (38 functional and 35 module faults). The [batch guide](../../docs/basic/completed/BASIC_VALIDATION_BATCH.md)
 contains the six manual scenarios and final package/measurement evidence.
 
 Prefer self-checking .BAS programs with clear PASS/FAIL messages for hardware

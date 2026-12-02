@@ -223,7 +223,7 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
 | stub | 4341/514; $3FF7 | 3671/900; $3EDB |
-| BASIC | 15093/0; $7CF5 | 13097/2; $752B |
+| BASIC | 14706/0; $7B72 | 12539/2; $72FD |
 | BASICCTL | 7065/258; $5E9B | 5116/260; $5700 |
 | BASICDEV | 14336/636; $7C7C | 12440/638; $7516 |
 | BASICIO | 14967/10; $7C81 | 13268/12; $75E0 |

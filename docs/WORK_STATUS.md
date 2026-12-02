@@ -1,5 +1,30 @@
 # Work status and completion boundaries
 
+Shared BASIC numeric-array write optimization complete, hardware-accepted on
+6502 and Z80 by user report (2026-12-01): unwind to the guest adapter, reuse target/write
+helpers and resume without a BASICMEM swap. Warm array cycles fall 49%/47%
+on 6502/Z80, with restores reduced 16→8. All 128 frozen guests pass (64 per CPU),
+including nested targets, trailing syntax, IF/ELSE, failure preservation,
+input/Ctrl-C and 70 module-failure cases. Language/compiler/media checks and
+both memory gates pass; sampled stack margins remain 145/66 bytes. Engine code
+grows 453/463 bytes, leaving 118/1972 bytes; other sampled workloads cost
+0.2–2.6% more cycles and startup about 2% more. All capacities, banks, ABI and
+stack reservations are unchanged. Only BASIC.COM/BASIC.OVL change per CPU;
+both SD packages/images match frozen hashes. See
+[measurements, tradeoffs and both-board steps](basic/ARRAY_WRITE.md).
+Audio remains paused; code-space recovery is ongoing.
+
+Shared BASIC module-transition profile complete (2026-12-01), baseline 5f82e1c:
+host-only counters record 148 aggregated transfer rows and 116 function-entry rows across
+22 passing workloads. Transfer payloads and cycle conservation pass; command
+cycles/SD reads match untraced runs. The original five-workload mode also passes.
+All 18 production files match accepted hashes; no hardware update is needed.
+No same-module reloads occur in these samples. Four numeric array assignments
+consume roughly half the warm array case in engine/memory copy round trips;
+reusing existing write helpers inside the engine is the next experiment, within
+its 571-byte 6502 reserve and unchanged stack/input limits. See
+[measurements and scope](basic/MODULE_TRANSITIONS.md). Audio remains paused.
+
 6502 resident bank-copy C optimization complete, hardware-accepted by user
 report (2026-12-01): advancing flat pointers/remaining length and narrowing the
 16-byte chunk local reduces warm BASIC language cycles by 10–13% and graphics

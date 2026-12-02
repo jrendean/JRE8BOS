@@ -39,9 +39,29 @@ updated. The user reports all supplied
 [6502 hardware checks](basic/BANK_COPY_6502.md#hardware-checks) pass (2026-12-01).
 This bounded optimization is complete.
 
-Next, profile shared module-transition reductions. Preserve input retention,
-the writer's 64-byte minimum workspace and all source/string/bank/stack limits.
-Performance, code-size recovery and selective CPU-specific work remain ongoing.
+Shared module-transition profiling is complete: all 22 workloads pass on both
+accepted packages, with identical traced/untraced totals and unchanged binaries.
+No same-module reloads occur in these samples. Repeated engine/service round
+trips dominate; numeric array writes are the strongest bounded first target.
+See [transition counts, copy budgets and scope limits](basic/MODULE_TRANSITIONS.md).
+
+The numeric-array write experiment is implemented in shared C. Requests unwind
+to the guest adapter, which reuses the target/write helpers and resumes in the
+same engine. Warm array cycles fall 49%/47% on 6502/Z80; restores fall 16→8.
+All 128 frozen guests pass (64 per CPU), plus language/compiler/media and memory
+checks. Overall sampled stack margins remain 145/66 bytes. The new focused case
+also checks trailing syntax, IF/ELSE, nested targets and input/Ctrl-C.
+Only BASIC.COM/BASIC.OVL change per CPU; both packages/images are refreshed.
+[Hardware checks on both boards](basic/ARRAY_WRITE.md#hardware-checks) pass by
+user report (2026-12-01). This bounded optimization is complete.
+
+The tradeoff is 453/463 more engine bytes and 0.2–2.6% higher cycles in the
+other sampled workloads; startup is about 2% slower. The 6502 engine now has
+118 bytes free and its frontend retains 28. Recover code space before moving
+more functionality. String commits and preparation remain later measured
+candidates. Preserve the writer's 64-byte workspace, source/string/bank limits,
+stack gates, errors and input/Ctrl-C checkpoints. Performance, code-size recovery
+and selective CPU-specific work remain ongoing.
 
 ## Delivered baseline
 

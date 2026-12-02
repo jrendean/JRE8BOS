@@ -1,5 +1,6 @@
 #include "basic.h"
 #include "basic_io.h"
+#include "basic_value.h"
 #include "app_common.h"
 #include "platform.h"
 #include "app_overlay.h"
@@ -44,11 +45,21 @@ void basic_guest_init(basic* b,const basic_host* frontend) {
     basic_init(b,&host);
 }
 
+/* Array targets can recurse. Unwind the interpreter before evaluating them,
+ * then resume in the same engine image instead of swapping BASICMEM twice. */
+static unsigned char finish(basic* b) {
+    while(b->request==BASIC_REQUEST_NUMASSIGN && !b->error) {
+        b->request=0; basic_numeric_assign(b); basic_spaces(b);
+        if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
+        (void)basic_resume(b);
+    }
+    return b->error;
+}
 unsigned char basic_guest_resume(basic* b) {
     bind(&b->host);
-    return basic_resume(b);
+    (void)basic_resume(b); return finish(b);
 }
 unsigned char basic_guest_submit(basic* b,const char* text) {
     bind(&b->host);
-    return basic_submit(b,text);
+    (void)basic_submit(b,text); return finish(b);
 }

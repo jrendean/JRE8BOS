@@ -96,8 +96,9 @@ enum { BASIC_PENDING_NONE,BASIC_PENDING_PREPARE,BASIC_PENDING_LOAD,BASIC_PENDING
 void basic_init(basic *b,const basic_host *host);
 void basic_destroy(basic *b);
 unsigned char basic_submit(basic *b,const char *text);
-/* A request yields with fixed execution state intact. The frontend must run
- * BASICIO, restore the engine and resume, including after an I/O error. */
+/* Service requests preserve fixed execution state. The guest engine adapter
+ * completes NUMASSIGN after unwinding; other requests yield to the frontend,
+ * which restores/resumes the engine even after a service error. */
 unsigned char basic_resume(basic* b);
 unsigned char basic_load(basic *b,const char *name);
 void basic_report(basic *b);

@@ -24,7 +24,7 @@ foreach($entry in $manifest) {
 }
 $manifest | Export-Csv (Join-Path $runRoot 'manifest.csv') -NoTypeInformation
 Set-Content (Join-Path $runRoot 'revision.txt') $revision
-$cases=@('normal','flow','io','arrays','strings','string-input','functions','conversions','string-depth','extended-strings','devices','conditionals','services','controls','controls-steady','controls-long','controls-cold-long','controls-sustained','retention-overflow','loss-burst','adapter-recovery','transport','graphics-text','sprites','device-batch','memory-context','stack-stress','print-speed')
+$cases=@('normal','flow','io','arrays','array-write','strings','string-input','functions','conversions','string-depth','extended-strings','devices','conditionals','services','controls','controls-steady','controls-long','controls-cold-long','controls-sustained','retention-overflow','loss-burst','adapter-recovery','transport','graphics-text','sprites','device-batch','memory-context','stack-stress','print-speed')
 foreach($module in @('engine','ctl','dev','io','str','mem','writer')) {
     foreach($fault in @('missing','corrupt','wrongcpu','truncated','oldversion')) { $cases += "$module-$fault" }
 }

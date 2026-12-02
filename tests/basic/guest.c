@@ -72,6 +72,7 @@ static unsigned int command(const char *text,const char *prompt)
         if(prof_enabled || stack_enabled) runner.trace=inspect_trace;
     }
     memcpy(attribution,prof_cycles,sizeof attribution); memcpy(calls,prof_calls,sizeof calls);
+    prof_step_begin();
     for(i=0;text[i];++i) {
         send_byte((uint8_t)text[i]);
     }
@@ -674,6 +675,70 @@ int main(int argc,char **argv)
         offset=command("BASIC BASIC\\STRINGS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
         offset=command("BASIC BASIC\\STRINGS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
         goto finished;
+    }
+    if(!strcmp(test,"array-write")) {
+        command("DIM A(2):A(0)=0:A(1)=1:A(2)=2\r","Ready");
+        offset=command("A(A(A(A(2))))=1234:PRINT A(2)\r","Ready");
+        CHECK(strstr(serial+offset,"1234\r\n") && !strstr(serial+offset,"? "));
+        command("A(2)=2\r","Ready");
+        offset=command("A(A(A(A(A(2)))))=9\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT A(2)\r","Ready"); CHECK(strstr(serial+offset,"2\r\n"));
+        command("A(1)=123\r","Ready");
+        offset=command("A(1)=1/0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
+        offset=command("A(1)=32767+1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("A(1) 5\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("PRINT A(1)\r","Ready"); CHECK(strstr(serial+offset,"123\r\n"));
+        offset=command("A(1)=7 PRINT 987\r","Ready");
+        CHECK(strstr(serial+offset,"Syntax error") && !strstr(serial+offset,"\r\n987\r\n"));
+        offset=command("A(1)=8 Z=99\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("PRINT A(1);\",\";Z\r","Ready"); CHECK(strstr(serial+offset,"8,0\r\n"));
+        offset=command("IF 1 THEN A(1)=9 ELSE A(1)=1/0\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("PRINT A(1)\r","Ready"); CHECK(strstr(serial+offset,"9\r\n"));
+        offset=command("IF 0 THEN A(-1)=9 ELSE A(1)=10\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("PRINT A(1)\r","Ready"); CHECK(strstr(serial+offset,"10\r\n"));
+        offset=command("B(0)=1\r","Ready"); CHECK(strstr(serial+offset,"Array not dimensioned"));
+        offset=command("A(LEN(\"x\"))=LEN(\"hello\"):PRINT A(1)\r","Ready");
+        CHECK(strstr(serial+offset,"5\r\n") && !strstr(serial+offset,"? "));
+        command("NEW\r","Ready");
+        command("10 DIM A(0):PRINT \"ARRAY WRITES ACTIVE\"\r","Ready");
+        command("20 A(0)=A(0)+1:A(0)=0:GOTO 20\r","Ready");
+        offset=command("RUN\r","ARRAY WRITES ACTIVE"); cycles(40000000);
+        adapter_timing_begin(); runner.trace=adapter_trace;
+        for(unsigned int sample=0;sample<300;++sample) { adapter(0x30,5,1,1); cycles(125000); }
+        cycles(2000000); send_byte(3); wait(offset,"Ready"); CHECK(strstr(serial+offset,"Break in 20"));
+        CHECK(adapter_phase_min>=1200);
+        adapter_observe=0; runner.trace=inspect_trace;
+        offset=command("POLL:PRINT MOUSE(0);\",\";MOUSE(1);\",\";MOUSE(4)\r","Ready");
+        CHECK(strstr(serial+offset,"300,300,0\r\n") && !strstr(serial+offset,"? "));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"array-write")) {
+        command("DIM A(2):A(0)=0:A(1)=1:A(2)=2\r","Ready");
+        offset=command("A(A(A(A(2))))=1234:PRINT A(2)\r","Ready");
+        CHECK(strstr(serial+offset,"1234\r\n") && !strstr(serial+offset,"? "));
+        command("A(2)=2\r","Ready");
+        offset=command("A(A(A(A(A(2)))))=9\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT A(2)\r","Ready"); CHECK(strstr(serial+offset,"2\r\n"));
+        command("A(1)=123\r","Ready");
+        offset=command("A(1)=1/0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
+        offset=command("A(1)=32767+1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("A(1) 5\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("PRINT A(1)\r","Ready"); CHECK(strstr(serial+offset,"123\r\n"));
+        offset=command("B(0)=1\r","Ready"); CHECK(strstr(serial+offset,"Array not dimensioned"));
+        offset=command("A(LEN(\"x\"))=LEN(\"hello\"):PRINT A(1)\r","Ready");
+        CHECK(strstr(serial+offset,"5\r\n") && !strstr(serial+offset,"? "));
+        command("NEW\r","Ready");
+        command("10 DIM A(0):PRINT \"ARRAY WRITES ACTIVE\"\r","Ready");
+        command("20 A(0)=A(0)+1:A(0)=0:GOTO 20\r","Ready");
+        offset=command("RUN\r","ARRAY WRITES ACTIVE"); cycles(40000000);
+        adapter_timing_begin(); runner.trace=adapter_trace;
+        for(unsigned int sample=0;sample<300;++sample) { adapter(0x30,5,1,1); cycles(125000); }
+        cycles(2000000); send_byte(3); wait(offset,"Ready"); CHECK(strstr(serial+offset,"Break in 20"));
+        CHECK(adapter_phase_min>=1200);
+        adapter_observe=0; runner.trace=inspect_trace;
+        offset=command("POLL:PRINT MOUSE(0);\",\";MOUSE(1);\",\";MOUSE(4)\r","Ready");
+        CHECK(strstr(serial+offset,"300,300,0\r\n") && !strstr(serial+offset,"? "));
+        command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"arrays")) {
         command("LOAD \"BASIC\\ARRAYS.BAS\"\r","Ready");

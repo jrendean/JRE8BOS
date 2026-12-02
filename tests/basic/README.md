@@ -306,6 +306,21 @@ are the comparison metrics.
 See [the warm profile](../../docs/basic/BASIC_WARM_PROFILE.md) for results and the
 ranked next experiments. This instrumentation does not change guest binaries.
 
+The profiler also writes `<label>-transitions.csv` with completed module
+load/restore edges, counts, inclusive cycles and mapped bytes, plus
+`<label>-entries.csv` with selected expression/preparation function counts.
+Each cached edge is checked against its module payload size; transfer scopes
+must fit within command cycles. Transfer cycles overlap the exclusive buckets,
+so do not add the two measurements. See
+[the transition profile](../../docs/basic/MODULE_TRANSITIONS.md) for findings
+and scope limits. Editing/NEW command records are excluded from workload CSVs.
+
+The `array-write` guest case covers engine-side numeric array writes, nested
+targets, preparation, failure preservation, trailing syntax, IF/ELSE and Ctrl-C
+with 300 retained reports at 80 Hz. It passes on both the accepted baseline and
+the optimized candidate. It is included in the frozen release sweep (64 cases
+per CPU); see [measurements and hardware steps](../../docs/basic/ARRAY_WRITE.md).
+
 For a frontend-only iteration after a complete matching engine build,
 scripts/build_basic.ps1 -Machine 6502 -FrontendOnly rebuilds the fixed image
 from the existing engine map/payload. Use a complete build after engine changes.

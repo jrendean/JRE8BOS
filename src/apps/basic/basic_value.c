@@ -88,7 +88,7 @@ int basic_value_get(basic* b,const basic_target* target) {
     if(!b->host.read(b,b->array_store,target->offset,bytes,2)) { b->error=BASIC_IO; return 0; }
     return decode(bytes);
 }
-#if !defined(BASIC_ENGINE) && !defined(BASIC_STRING_MODULE) && !defined(BASIC_DEVICE_MODULE)
+#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_DEVICE_MODULE)
 void basic_value_set(basic* b,const basic_target* target,int value) {
     unsigned char bytes[2]; unsigned int encoded=(unsigned int)value;
     if(target->offset==BASIC_SCALAR_OFFSET) { b->variables[target->variable]=value; return; }
@@ -231,7 +231,7 @@ void basic_assignment(basic* b) {
     if(!b->error) b->variables[variable]=value;
 }
 #endif
-#if !defined(BASIC_ENGINE) && !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE)
+#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE)
 void basic_numeric_assign(basic* b) {
     int value; basic_target target;
     if(!basic_parse_target(b,&target)) return; spaces(b);

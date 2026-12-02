@@ -11,6 +11,10 @@
 
 ## Performance and acceptance reports
 
+- [Numeric array writes in the engine](ARRAY_WRITE.md): shared C copy reduction,
+  performance tradeoffs and hardware checks; accepted on both boards.
+- [Shared module transitions](MODULE_TRANSITIONS.md): measured copy paths and
+  the next numeric-array assignment experiment; no guest binary changes.
 - [6502 resident bank-copy loop](BANK_COPY_6502.md): C optimization, measurements
   and hardware checks; accepted on 6502 hardware.
 - [Z80 restore buffer](BASIC_RESTORE_BUFFER.md): hardware-accepted optimization,

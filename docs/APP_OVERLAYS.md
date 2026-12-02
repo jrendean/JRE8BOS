@@ -117,6 +117,11 @@ to the current engine code; other modules bind only the adapters they use.
 Fixed console, character, cancellation and query callbacks remain callable
 throughout. No callback may return into an overwritten overlay.
 
+Numeric array assignments unwind to the engine's guest adapter, which reuses
+the numeric target/write helpers and resumes without a BASICMEM swap. It keeps
+the memory service's trailing-syntax check and error cleanup. DIM and string
+commits still use BASICMEM. See [measurements and acceptance](basic/ARRAY_WRITE.md).
+
 SAVE defers the writer switch until parsing returns. The fixed command buffer
 holds the filename; FWRITE's object-source adapter reads through 64 bytes of
 fixed workspace. A compile-time check keeps BASIC I/O scratch at least 64 bytes. Active source bytes are streamed, never private cache bytes.
@@ -221,7 +226,7 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
 | stub | 4326/510; $3FE4 | 3646/896; $3EBE |
-| BASIC | 14533/0; $7AC5 | 12667/2; $737D |
+| BASIC | 14986/0; $7C8A | 13130/2; $754C |
 | BASICCTL | 2927/0; $4D6F | 1995/2; $49CD |
 | BASICDEV | 14460/634; $7CF6 | 12684/636; $7608 |
 | BASICIO | 15091/10; $7CFD | 13757/12; $77C9 |

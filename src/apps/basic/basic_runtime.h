@@ -6,10 +6,12 @@
 #include "app_bitmap_text.h"
 #include "app_input.h"
 #include "app_graphics_session.h"
+#include "app_psg_effect.h"
 typedef struct {
     app_input_state_t input;
     app_graphics_session_t display;
     unsigned char color,background;
+    app_psg_effect effect;
 } basic_device_state;
 /* Shared version-12 FWRITE reads object data through 64 fixed bytes. */
 typedef char basic_writer_buffer_fits[(BASIC_IO_BYTES>=64)?1:-1];

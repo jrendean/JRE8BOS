@@ -4,7 +4,7 @@
 > the recorded candidate, not a request to install or retest an older package.
 > Historical hardware checks are retained as evidence, not recurring gates.
 > Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
-> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+> are in the [release checklist](BASIC_RELEASE_CHECKLIST.md).
 
 Measured 2026-12-01 against hardware-accepted commit `7592b28`. This bounded
 shared C change shrinks five BASIC overlays on each CPU, without changing

@@ -40,7 +40,7 @@ Host checks: `make test_control` covers input/cancellation/VERA regressions;
 compilers. `make test_psg` checks audio diagnostic programming and cleanup on
 both compilers. `make size` reports resident room and the tightest 6502 app reserves.
 
-Portable BASIC is now in its first integer prototype stage. See its
+The selected portable integer BASIC milestone is hardware-accepted on both systems (2026-12-02). See its
 [build/run instructions](src/apps/basic/README.md) and
 [implemented/planned language profile](docs/basic/BASIC_COMPATIBILITY.md).
 It includes string/array and shared input, frame, bitmap and PSG bindings;
@@ -64,6 +64,8 @@ output/              generated binaries and staged SD-card trees
 ```
 
 ## Documentation
+
+- **[New contributor: understand the project without an AI assistant](docs/CONTRIBUTOR_GUIDE.md)**: reading path, source map, reproducible checks, evidence and human handoffs.
 
 - [BASIC documentation and evidence](docs/basic/README.md): language, release
   scope, input and performance reports, and measurement CSVs.

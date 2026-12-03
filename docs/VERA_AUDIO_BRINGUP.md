@@ -14,7 +14,7 @@ on 2026-11-29. Start with the [one-channel hookup](VERA_AUDIO_QUICKSTART.md),
 then add stereo after the voltage and tone checks pass. This document retains
 the earlier diagnosis and full stereo wiring reference.
 
-Status: software audit and diagnostic implementation, 2026-11-16. Host tests
+Historical snapshot (superseded by the accepted 2026-12-02 status above): software audit and diagnostic implementation, 2026-11-16. Host tests
 and both CPU builds pass. Single-channel audible BASIC cleanup is now accepted;
 actual supply measurements remain unrecorded. Both channels now work by user report. Audio checks
 are confirmed on Z80 only; 6502 audible acceptance remains open.

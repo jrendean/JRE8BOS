@@ -1,8 +1,18 @@
 # Work status and completion boundaries
 
-[Scrolling and sprite resources](basic/GRAPHICS_RESOURCES.md) implemented and emulator-validated on both CPUs (2026-12-02). One GFXCHK.BAS hardware scenario remains. BASIC audio normal END, deliberate error, Ctrl-C mute and recovery are now hardware-accepted on both systems; initial audio bring-up is complete. Shared timed PSG effects are the next sound slice.
+2026-12-03 [PSG effects accepted](completed/PSG_EFFECTS.md): shared presets/core now have BASIC EFFECT/FRAME and native SFXDEMO consumers. Both builds and focused BASIC/native emulator checks pass; twelve focused guests, shared-media/language regressions, sampled stack checks and both memory gates pass. All four focused hardware checks now pass on both boards by user report (2026-12-03); this milestone is complete; matching SD trees/images are refreshed. CIRCLE moves to FILE for device code space without changing the shared implementation or resource limits. Earlier 'integration next' notes describe the preceding core-only checkpoint.
 
-[BASIC math helpers](basic/completed/MATH_HELPERS.md) implemented (2026-12-02), automated checks pass on both CPUs; hardware-accepted on both systems (2026-12-02). Next commit is scrolling and sprite resources. User confirms LM324 left/right audio output on both CPUs with one shared amp; remaining sound work resumes after these BASIC batches.
+2026-12-02: [repository-wide code/reuse and language/framework audit](CODE_AUDIT.md) requested and planned; no whole-repository audit or migration is claimed complete. Permanent reuse/human-handoff rules are in DEVELOPMENT and CODEX_NOTES. The [contributor guide](CONTRIBUTOR_GUIDE.md) provides a reading/source/test/evidence map without requiring AI access.
+
+[MOD corpus assessment](MOD_ASSESSMENT.md), 2026-12-02: four supplied M.K. files inspected read-only (3,073..196,625 bytes). Layout/sample/effect inventory and unchanged input hashes recorded; shared nine-byte trailers noted. Mixer/PCM throughput and playback remain unimplemented and unmeasured.
+
+Current snapshot (2026-12-02): selected integer BASIC gates, stereo amplifier bring-up and BASIC audio cleanup are accepted on both systems. PSG sequencer core/tests are complete locally; consumer integration is held for the next session. Dated entries below retain earlier measurements and superseded acceptance requests; they are not a cumulative test list.
+
+[Timed PSG core](completed/PSG_EFFECTS.md) implemented (2026-12-02): caller-clocked finite sequences, channel isolation and cleanup; both production compiler fixtures pass. BASIC/native integration and audible effect checks remain next; no installed binaries changed. MOD player/tracker is added to NEXT_WORK as separate playback/PCM feasibility and later editing work.
+
+[Scrolling and sprite resources](basic/completed/GRAPHICS_RESOURCES.md) implemented, emulator-validated and hardware-accepted on both CPUs (GFXCHK.BAS, 2026-12-02). This closes the selected integer BASIC milestone. BASIC audio normal END, deliberate error, Ctrl-C mute and recovery are now hardware-accepted on both systems; initial audio bring-up is complete. Shared timed PSG effects are the next sound slice.
+
+[BASIC math helpers](basic/completed/MATH_HELPERS.md) implemented (2026-12-02), automated checks pass on both CPUs; hardware-accepted on both systems (2026-12-02). Scrolling and sprite resources are also accepted; see the current status above. User confirms LM324 left/right audio output on both CPUs with one shared amp; remaining sound work resumes after these BASIC batches.
 
 [BASIC session/parser and loader recovery](basic/completed/SESSION_SPACE.md) completed automated validation (2026-12-02). Frontend free space is now 87/257 bytes and engine free space 56/2,303 bytes on 6502/Z80. Both memory gates and 12 final guest checks pass; no new hardware scenario. Near-term work is small math/random bindings, scrolling and sprites; storage/array extensions and larger language designs are deferred unless the demo needs them.
 
@@ -20,18 +30,17 @@ bank/catalog limits, OS ABI and stack reservations are unchanged.
 FILECHK.BAS passed; this bounded milestone is complete. Directory listing
 uses the OS ABI, closes on success/error/Break, and shares literal-path parsing
 with LOAD/SAVE. Line-number parsing and SAVE protection share existing helpers;
-the SAVE buffer is removed. Sequential file channels remain future work.
+the SAVE buffer is removed. Read-only channels were delivered and accepted later; write/append remains future work.
 
 [String DATA/READ](basic/completed/STRING_DATA.md) implemented (2026-12-02): mixed typed
 literals and existing scalar/array targets use the shared DATA scanner and string
 commit path. STRDATA.BAS passed on both physical systems by user report
 (2026-12-02); this bounded feature is complete.
 
-Separate [bitmap-clear follow-up](basic/SCREEN_CLEAR.md): initial framebuffer
+Separate [bitmap-clear follow-up](basic/completed/SCREEN_CLEAR.md): initial framebuffer
 clear now precedes bitmap display, and shared clears use about 38% fewer warm
 command cycles on both CPUs. Compiler models, twelve focused guest checks and
-memory gates pass. One change-specific hardware scenario per CPU is pending;
-the accepted batch below does not need to be repeated.
+memory gates pass. The change-specific check was accepted on both CPUs; no repeat is pending.
 
 BASIC six-scenario batch implemented (2026-12-02), hardware-accepted on both systems by user report (2026-12-02).
 Includes shared comparison/argument helpers, string/control placement and LET
@@ -199,7 +208,7 @@ is not accepted. The remaining BASIC capture/buffering investigation stays open.
 
 Historical release sweep and audio preparation (2026-11-29): frozen source `8551581`
 has SHA-256 package manifests and a repeatable full guest/fault runner in
-[BASIC_RELEASE_EVIDENCE.md](basic/BASIC_RELEASE_EVIDENCE.md). Broader stack measurements
+[BASIC_RELEASE_EVIDENCE.md](basic/completed/BASIC_RELEASE_EVIDENCE.md). Broader stack measurements
 follow a 116-case matrix: 114 pass, including all 70 module-fault cases; the
 two findings and cancellation follow-up are recorded separately. Measurements
 leave 130 bytes of 6502 C stack and 26 bytes of Z80 shared system stack. A Z80
@@ -252,7 +261,7 @@ NEXT_WORK.md. This completes the bounded performance/memory milestone, not the
 full release; audible PSG and final-candidate gates remain open.
 
 Initial integer BASIC release scope is defined in
-[BASIC_RELEASE_CHECKLIST.md](basic/BASIC_RELEASE_CHECKLIST.md). Features are implemented;
+[BASIC_RELEASE_CHECKLIST.md](basic/completed/BASIC_RELEASE_CHECKLIST.md). Features are implemented;
 the input-rate finding, final physical candidate checks and audible PSG remain
 open. Stack/performance evidence is recorded separately from those acceptance
 gates. Real arithmetic and broader language extensions are later releases.
@@ -290,9 +299,7 @@ Close individual improvements with before/after evidence; never mark general
 optimization permanently complete. See NEXT_WORK.md for measurements and the
 connection to hardware-backed emulator accuracy checks; emulator work stays paused.
 
-Audio remains explicitly open: on 2026-11-29 the user confirms the alternate
-amplifier still needs building and VERA PSG testing is pending. Keep that
-hardware work separate from implemented PSG bindings and automated tests.
+Audio bring-up is complete: stereo LM324 output and BASIC normal/error/Ctrl-C mute and recovery are accepted on both CPUs (2026-12-02). Timed-effect consumer integration and its audible acceptance remain separate work.
 
 ## Current physical investigations
 

@@ -6,9 +6,9 @@ tasks are not proof of missing implementations. Sizes below describe relative
 scope, not time estimates or guaranteed hardware outcomes. Each row has its
 own completion boundary; completing one does not close the whole BASIC plan.
 
-Current milestone: math helpers and BASIC audio cleanup are accepted on both CPUs. Scrolling/four-image sprites are implemented; GFXCHK.BAS is the only remaining focused hardware scenario. Then move to the remaining shared sound work. Historical checks below are not cumulative.
+Current milestone complete (2026-12-02): math helpers, scrolling/four-image sprites and BASIC audio cleanup are accepted on both CPUs. Shared timed PSG effects are also hardware-accepted on both CPUs (2026-12-03); the complete game is the next planned feature milestone. Historical checks below are not cumulative.
 
-## Current batch boundary
+## Historical accepted six-scenario batch
 
 The [current batch](basic/completed/BASIC_VALIDATION_BATCH.md) reaches six distinct manual
 scenarios per CPU: two string checks, graphical output/normal exit, graphical
@@ -18,7 +18,7 @@ implemented; scrolling, multiple images and the rest of the non-audio backlog
 remain future work. All 140 final frozen emulator cases pass; both staged packages/images match.
 Physical acceptance passes on both systems by user report (2026-12-02).
 
-## Next measured optimization
+## Accepted optimization history
 
 Current candidate: [shared comparisons and string-commit placement](basic/completed/STRING_PLACEMENT.md).
 Both CPU builds and language/compiler/memory checks pass; paired profiles show
@@ -127,8 +127,8 @@ The C TEXTDEMO uses the same renderer. Current cold/warm measurements are in
 drawing loops, while cold overlay traffic remains a major cost. Earlier
 feature-by-feature measurements remain historical evidence in BASIC_PLAN.md.
 The initial integer BASIC release profile is defined in
-[BASIC_RELEASE_CHECKLIST.md](basic/BASIC_RELEASE_CHECKLIST.md); broader language
-extensions are explicitly later work. Release acceptance remains separate.
+[BASIC_RELEASE_CHECKLIST.md](basic/completed/BASIC_RELEASE_CHECKLIST.md); broader language
+extensions are explicitly later work. The selected release gates are complete on both systems.
 
 ## Quick, bounded wins
 
@@ -137,6 +137,14 @@ extensions are explicitly later work. Release acceptance remains separate.
 | Common command-option helper | Small to medium | Agree existing command conventions; add an app-linked helper and migrate two appropriate consumers with error/help tests | Consistent options for diagnostics, editors and later apps; avoid a generic framework without consumers |
 | VI search or bounded undo | Separate small to medium features | One feature with documented limits, dirty/save behavior and both-CPU tests | Useful editor improvement and possible EDIT reuse; optional, not an unfinished initial VI requirement |
 | Focused hardware evidence | Small test session; diagnosis size unknown | Record repeated VERA version reads and current GAME verification on each board; give retained issues an explicit disposition | Can close individual investigation items; do not promise every VERA fault is a quick fix |
+
+## Repository-wide audit and human maintainability
+
+- [ ] Audit **all maintained code** for duplication/redundancy, fix confirmed findings in bounded changes, and record intentional exceptions with evidence. Include guest OS/apps, drivers/CPU backends, firmware/logic, emulator, tooling, generators and tests; inventory third-party/generated provenance too.
+- [ ] Evaluate language/framework suitability separately for guest and host code, including C# (user preference), Rust and a browser emulator. Require a concrete problem, prototype/measurement and documented keep/change decision; no wholesale rewrite is selected.
+- [ ] Make architecture, public contracts, workarounds, build/test reproduction and acceptance understandable without Codex or chat history. The [contributor guide](CONTRIBUTOR_GUIDE.md) is the entry point; fix gaps discovered during each audit slice.
+
+The [audit plan](CODE_AUDIT.md) defines full coverage, findings/fix records and completion criteria. The permanent reuse/handoff rule is recorded in DEVELOPMENT and CODEX_NOTES. This audit is planned, not completed by this documentation change.
 
 ## Standing performance, memory and code-size workstream
 
@@ -214,7 +222,8 @@ emulator feature development remains paused until explicitly resumed.
 | --- | --- | --- | --- |
 | Further graphics text | Medium | Extend the shared TEXT renderer to graphical PRINT/LOCATE and richer layout | Bounded literal/scalar/array TEXT and C TEXTDEMO are implemented and hardware smoke steps are accepted. Define cursor/formatting semantics and budgets before further expansion |
 | Further sprite/resource bindings | Medium | Expand beyond the delivered one-image, 16x16 SPRLOAD/SPRITE slice | Initial BASIC and C GAME consumers share checked loading; both-CPU guest checks and physical acceptance are complete (2026-11-29). Multiple sprites, sizes, resource formats and compression remain separate extensions |
-| Timed PSG effects | Medium | Shared nonblocking effect sequencing for BASIC and the complete game | Define channel ownership, timing/mute/cancel semantics; demonstrate one BASIC and one C consumer; check audible output separately from register writes; PCM/music remain later |
+| MOD player/tracker | Large; begin with feasibility | Shared sample playback/mixing for native apps, then a tracker application | Investigate CPU/RAM/SD bandwidth and VERA PCM buffering on both systems; choose an initial MOD compatibility scope; deliver file validation, playback/stop and underrun recovery before tracker editing. Keep the mixer/player reusable; no BASIC dependency. Local samples: tests/fixtures/mod/local/ (Git-ignored); [initial four-file assessment](MOD_ASSESSMENT.md) and read-only inspector are available. Playback/mixing throughput remains unmeasured. The assessment explicitly covers CPU-specific arithmetic/I/O, bank access, actual PCM/music clocks and game CPU budgets; FIFO buffering alone is insufficient. |
+| Timed PSG effects | Medium | Shared nonblocking effect sequencing for BASIC and the complete game | Shared caller-clocked finite sequencer, presets, BASIC EFFECT/FRAME and native SFXDEMO are implemented. Automated checks and all four focused physical checks pass on both CPUs (2026-12-03); this bounded item is complete; see completed/PSG_EFFECTS.md. PCM/music and MOD tracker work stay separate |
 | Stack and I/O performance measurements | Medium, bounded measurement pass | BASIC, VI/EDIT, GAME, file commands and future ports | Measure worst-case stack, cold/warm overlay/SD costs and input latency on both CPUs; compare copying with compression including decompression/scratch cost; publish results and optimize only proven bottlenecks |
 | Text-buffer/file/UI reuse for EDIT | Medium to large | Existing VI gap buffer, terminal view and checked writer are foundations | Deliver the distinct EDIT interaction model and documented capacity with save/error/cancel/dirty-state acceptance; remeasure before adopting the older 64 KiB target |
 | Real-number/math backend | Large; start with feasibility measurements | General-purpose BASIC and the planned trajectory example | Choose numeric semantics/precision/overflow and measure code/BSS/stack/runtime on both compilers before broad language integration; not a quick parser patch |
@@ -225,21 +234,16 @@ use normal console PRINT. Future cursor/layout support can build on TEXT, and
 the complete game can use the existing C renderer for HUD/menu labels. Keep
 graphics/session policy app-linked and preserve console/font/VRAM ownership.
 
-Audio amplifier bring-up is complete by user report, 2026-11-30: both LM324
-channels work after correction of a likely bad connection. Audible normal/error/
-Ctrl-C mute and recovery are accepted on Z80. Repeat those audio checks on
-6502 as separate release acceptance. The LM324AN DIP-14/+5 V/powered-speaker
-setup has a [short stereo hookup guide](VERA_AUDIO_QUICKSTART.md); the earlier
-diagnosis and scope procedure remain in VERA_AUDIO_BRINGUP.md.
+Audio amplifier bring-up, stereo output and BASIC normal/error/Ctrl-C mute and recovery are accepted on both CPUs (2026-12-02). One LM324 amplifier is shared between boards. Keep the [stereo hookup reference](VERA_AUDIO_QUICKSTART.md); the earlier investigation is retained in VERA_AUDIO_BRINGUP.md. The BASIC/native timed-effect consumer checks are also accepted on both systems (2026-12-03).
 
 ## Remaining product and platform milestones
 
 | Area | Remaining work / disposition |
 | --- | --- |
-| BASIC language | Beyond IF: real math, multidimensional arrays/OPTION BASE, string READ/DATA, further INPUT/file features, CONT semantics, structured source/procedures and formatted output. Select v1 requirements rather than treating every proposal as mandatory. |
+| BASIC language | Selected integer milestone is complete: math/random, strings and arrays, IF, read channels, graphics text/scrolling and four sprite resources. Later real math, multidimensional arrays, write/append, CONT, structured source and richer formatting remain optional/deferred. |
 | BASIC device surface | Graphics text/assets above; LCD and RTC/string-time bindings, validated low-level access and richer audio remain separate proposed extensions. Core input/frame/bitmap/PSG bindings are already delivered. |
 | Complete game | Original Breakout-style model, collision/scoring/serve/lives, five levels, menus/HUD, three controls, PSG effects/mute, assets, tests, cleanup and physical acceptance. Existing GAME.COM is a diagnostic foundation. Large, finite deliverable. |
-| Filesystem/shell | Random/in-place write semantics and BASIC file channels, mid-file COPY/MOVE cancellation with FAT cleanup/source preservation, broader shell features and portability review. File-boundary cancellation and current mutation commands are complete. |
+| Filesystem/shell | Random/in-place write semantics and BASIC write/append channels (read-only channels are implemented), mid-file COPY/MOVE cancellation with FAT cleanup/source preservation, broader shell features and portability review. File-boundary cancellation and current mutation commands are complete. |
 | VERA/physical investigations | Exact installed firmware identity, SPI Slow Clock/Auto-TX discrepancy, retained banked-loading/read-counter issues, and missing explicit physical acceptance of particular audio/transfer paths. Keep confirmed fixes separate from electrical hypotheses. |
 | Memory/build/portability | Measured stack/bank/cache/compression work and representative ABI/serialized-format/driver builds before new ports. Data banks and private overlays exist; do not reopen them as missing primitives. |
 | Ctrl-C | Initial milestone complete. Remaining work is adverse-I/O/latency coverage, safe mid-file writes/copies and adoption as new long-running features arrive. VI deliberately returns to normal mode instead of discarding its document. |
@@ -250,16 +254,11 @@ diagnosis and scope procedure remain in VERA_AUDIO_BRINGUP.md.
 
 ## Suggested sequence
 
-Start a measured BASIC responsiveness pass now and keep performance/memory/code-
-size improvements running alongside the feature sequence below. Identify the
-largest current cold/warm bottleneck before choosing the first optimization.
+The selected integer BASIC milestone is hardware-accepted on both systems. Keep performance/memory/code-size measurement ongoing, with bounded workloads rather than reopening completed hardware gates.
 
-1. Close the remaining gates in basic/BASIC_RELEASE_CHECKLIST.md on a frozen candidate.
-   The first performance/memory pass is complete and hardware-accepted on both
-   systems; finish the release test/fault/capacity sweep and stack coverage, plus
-   the alternate amplifier and audible PSG checks. Further optimization remains ongoing.
-2. Add timed PSG effects and complete the relevant physical checks.
-3. Deliver the complete first game using those foundations.
+1. Shared timed PSG core, BASIC/native integration and physical acceptance are complete (2026-12-03). Reuse this accepted foundation without repeating its hardware checks.
+2. Deliver the complete first game using those foundations.
+3. Separately investigate MOD playback/mixing and VERA PCM streaming; tracker editing follows a working reusable player.
 
 Continue performance/memory/code-size work alongside this sequence, beginning
 with BASIC's reported slowness; each change needs a bounded workload and measured

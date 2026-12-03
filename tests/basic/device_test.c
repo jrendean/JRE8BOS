@@ -136,11 +136,32 @@ static void run(void) {
     assert(bitmap[0]==0xA7);
     command("PSET 319,239,15",0); assert(bitmap[511]==0x2F);
     command("LINE 0,1,3,1,3",0); assert(bitmap[160]==0x33 && bitmap[161]==0x33);
-    command("CIRCLE 0,0,2,4",0); command("PALETTE 1,4095",0); assert(palette[2]==255 && palette[3]==15);
+    assert(app_bitmap_circle(0,0,2,4,0)); command("PALETTE 1,4095",0); assert(palette[2]==255 && palette[3]==15);
     writes=bitmap_writes; command("PSET 320,0",BASIC_RANGE); assert(bitmap_writes==writes); check_stopped();
     assert(!memcmp(palette,original,512));
     command("SOUND 0,1181,32",0); assert(runtime.audio && psg[0]==0x9D && psg[1]==4 && psg[2]==0xE0 && psg[3]==63);
     command("SOUND 16,1181,32",BASIC_RANGE); check_stopped();
+    command("EFFECT 0,1",0); assert(psg[0]==0x9D && psg[1]==4 && psg[2]==0xD8);
+    command("FRAME 11",0); command("POLL",0); assert(psg[0]==0x9D && psg[1]==4);
+    command("FRAME",0); assert(psg[0]==0x3A && psg[1]==9);
+    command("SOUND 1,1181,16",0); command("FRAME 12",0);
+    assert(!psg[0] && !psg[2] && psg[6]==0xD0); /* Other channels survive completion. */
+    command("EFFECT 0,3:FRAME 24",0); assert(psg[2]==0x98);
+    command("FRAME 24",0); assert(!psg[2]);
+    command("EFFECT 0,3:FRAME 1:SOUND 0,2362,24",0);
+    command("FRAME 60",0); assert(psg[0]==0x3A && psg[1]==9 && psg[2]==0xD8);
+    command("EFFECT 2,2",0); assert(psg[11]==0xC0);
+    command("EFFECT 4,1",0); assert(!psg[10] && psg[18]==0xD8);
+    command("MUTE:FRAME 60",0); assert(!psg[2] && !psg[6] && !psg[18]);
+    command("EFFECT 0,4",BASIC_RANGE); check_stopped();
+    command("EFFECT 16,1",BASIC_RANGE); check_stopped();
+    command("EFFECT -1,1",BASIC_RANGE); check_stopped();
+    command("EFFECT 0",BASIC_SYNTAX); check_stopped();
+    command("EFFECT 0,1",0); ready_after=0;
+    command("FRAME",BASIC_FRAME_TIMEOUT); check_stopped(); ready_after=3;
+    command("FRAME 60",0); assert(!psg[2]); /* A failed wait cannot resurrect it. */
+    command("EFFECT 0,1",0); checks=0; abort_after=2;
+    command("FRAME 60",BASIC_BREAK); check_stopped(); abort_after=0;
     command("SCREEN 1",0); command("SOUND 1,1181,32,63,1",0); assert(psg[6]==0x60);
     command("SCREEN 0",0); check_stopped();
     /* SPRITE parsing lives in BASICMEM and is covered by both CPU guests. */

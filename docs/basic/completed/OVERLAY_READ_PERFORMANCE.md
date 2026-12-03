@@ -4,7 +4,7 @@
 > the recorded candidate, not a request to install or retest an older package.
 > Historical hardware checks are retained as evidence, not recurring gates.
 > Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
-> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+> are in the [release checklist](BASIC_RELEASE_CHECKLIST.md).
 
 Follow-up to hardware-accepted commit `04aad86`, 2026-11-30. Automated final
 validation is complete; both SD packages and managed emulator images are updated.

@@ -1,9 +1,11 @@
 # Integer BASIC candidate evidence
 
+Archived 2026-12-02: the selected integer milestone is now accepted on both systems. This earlier candidate's hashes, failures and requests remain historical; later completed reports resolve them.
+
 This is historical evidence for an earlier candidate, not the current hardware
 test request. Input findings recorded here were resolved by later
-[completed milestones](completed/README.md). The [release checklist](BASIC_RELEASE_CHECKLIST.md)
-is the authority for remaining gates; reuse accepted unchanged behavior instead
+[completed milestones](README.md). The [release checklist](BASIC_RELEASE_CHECKLIST.md)
+records the now-completed gates; reuse accepted unchanged behavior instead
 of repeating this report's old procedures after every patch.
 
 Candidate source: `8551581afdfb2a79eabc9826cfc803db993f5094`, 2026-11-29.
@@ -119,7 +121,7 @@ The frontend key callback now discards its pending edit characters when INPUT
 consumes Ctrl-C. The prior value remains intact. The existing test cancels
 `changed`, then enters 255 bytes; it guards this regression without changing
 the accepted limit or weakening an assertion. Hardware reproduction steps are
-in [the INPUT reference](BASIC_REFERENCE.md#input).
+in [the INPUT reference](../BASIC_REFERENCE.md#input).
 
 The [follow-up package manifest](BASIC_INPUT_CANCEL_MANIFEST.csv) identifies the
 parent revision above plus this `basic_app.c` fix. Only BASIC.COM changes on
@@ -144,7 +146,7 @@ establish sustained input throughput, a physical 255-byte boundary test or audio
 
 ## Timing, memory and remaining acceptance
 
-[MEMORY_REVIEW.md](../MEMORY_REVIEW.md) publishes this format-13 candidate's
+[MEMORY_REVIEW.md](../../MEMORY_REVIEW.md) publishes this format-13 candidate's
 before/after cold/warm cycles, module/SD/copy counts, COM/overlay/BSS sizes,
 14-bank/four-slot peak and rejected RLE experiment. Reproduce timing with
 `scripts/profile_basic.ps1 -IncludeDevice`; retain the before-memory snapshot.
@@ -157,4 +159,4 @@ is still paused.
 Amplifier bring-up is complete by user report, 2026-11-30: both channels work
 after correction of a likely bad connection. Normal/error/Ctrl-C mute and
 recovery are accepted on Z80; repeat on 6502. The
-[short guide](../VERA_AUDIO_QUICKSTART.md) retains the final hookup and test steps.
+[short guide](../../VERA_AUDIO_QUICKSTART.md) retains the final hookup and test steps.

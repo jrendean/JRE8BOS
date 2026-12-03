@@ -4,6 +4,7 @@
 #include "app_input.h"
 #include "app_graphics_session.h"
 #include "app_vera_audio.h"
+#include "app_psg_presets.h"
 #include "app_platform_vera.h"
 #include "app_frame.h"
 #include "app_bitmap.h"
@@ -20,6 +21,7 @@ static unsigned char checkpoint(void) {
     return 0;
 }
 static void stop(basic_runtime* r) {
+    app_psg_effect_stop(&state.effect);
     if(state.display.captured) app_graphics_restore(&state.display);
     else if(r->audio) app_vera_psg_stop_all();
     r->graphics=r->audio=0;
@@ -46,7 +48,7 @@ static void execute(basic_runtime* r) {
                                          0x555,0x55F,0x5F5,0x5FF,0xF55,0xF5F,0xFF5,0xFFF};
     basic* b=&r->interpreter; int v[5]; unsigned char n,i,valid=1;
     const char *name,*scan,*resume=0;
-    static const char names[]="POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0CIRCLE\0PALETTE\0SOUND\0MUTE\0";
+    static const char names[]="POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0PALETTE\0SOUND\0MUTE\0EFFECT\0";
     /* Keep dispatch reads explicit for the Z80 compiler's switch optimizer. */
     volatile unsigned char command=0;
     current=r;
@@ -68,6 +70,7 @@ static void execute(basic_runtime* r) {
             if(resume) b->cursor=resume; else b->error=BASIC_SYNTAX;
             break;
         }
+        if(command>=8) ++command; /* CIRCLE now runs in the file/media role. */
         if(resume) {
             /* Functions/string operands require the engine's preparation pass.
              * Scalar/array integer arguments can stay in this overlay. */
@@ -85,7 +88,7 @@ static void execute(basic_runtime* r) {
             else if(command==6) valid=n==2 || n==3;
             else if(command==7) valid=n==4 || n==5;
             else if(command==8) valid=n==3 || n==4;
-            else if(command==9) valid=n==2;
+            else if(command==9 || command==12) valid=n==2;
             else if(command==10) valid=n>=3;
             else valid=0;
             if(!valid) b->error=BASIC_SYNTAX;
@@ -99,6 +102,7 @@ static void execute(basic_runtime* r) {
             for(i=0;i<(unsigned char)v[0] && !b->error;++i) {
                 n=app_frame_wait(4096u,checkpoint);
                 if(n==APP_FRAME_TIMEOUT) b->error=BASIC_FRAME_TIMEOUT;
+                else if(n==APP_FRAME_OK) app_psg_effect_tick(&state.effect,1);
             }
             break;
         case 3:
@@ -125,15 +129,13 @@ static void execute(basic_runtime* r) {
             if(v[0]<0 || v[0]>15) b->error=BASIC_RANGE;
             else state.color=(unsigned char)v[0];
             break;
-        case 6: case 7: case 8:
-            i=command==6?2:command==7?4:3;
+        case 6: case 7:
+            i=command==6?2:4;
             if(n==i) v[i]=state.color;
             if(!coordinate(v[0],v[1]) || v[i]<0 || v[i]>15 ||
-               (command==7 && !coordinate(v[2],v[3])) ||
-               (command==8 && (v[2]<0 || v[2]>319))) { b->error=BASIC_RANGE; break; }
+               (command==7 && !coordinate(v[2],v[3]))) { b->error=BASIC_RANGE; break; }
             if(command==6) app_bitmap_pixel(v[0],v[1],(unsigned char)v[2]);
-            else if(command==7) (void)app_bitmap_line(v[0],v[1],v[2],v[3],(unsigned char)v[4],checkpoint);
-            else (void)app_bitmap_circle(v[0],v[1],v[2],(unsigned char)v[3],checkpoint);
+            else (void)app_bitmap_line(v[0],v[1],v[2],v[3],(unsigned char)v[4],checkpoint);
             break;
         case 9:
             if(v[0]<0 || v[0]>15 || v[1]<0 || v[1]>4095) b->error=BASIC_RANGE;
@@ -143,11 +145,21 @@ static void execute(basic_runtime* r) {
             if(n<4) v[3]=63; if(n<5) v[4]=3;
             if(v[0]<0 || v[0]>15 || v[1]<0 || v[2]<0 || v[2]>63 ||
                v[3]<0 || v[3]>255 || v[4]<0 || v[4]>3) b->error=BASIC_RANGE;
-            else if(!app_vera_psg_set((unsigned char)v[0],(unsigned int)v[1],(unsigned char)v[2],
+            else {
+                if(state.effect.count && state.effect.channel==(unsigned char)v[0]) app_psg_effect_stop(&state.effect);
+                if(!app_vera_psg_set((unsigned char)v[0],(unsigned int)v[1],(unsigned char)v[2],
                                     (unsigned char)v[3],(unsigned char)(v[4]<<6))) b->error=BASIC_RANGE;
-            else r->audio=1;
+                else r->audio=1;
+            }
             break;
-        case 11: app_vera_psg_stop_all(); r->audio=0; break;
+        case 11: app_psg_effect_stop(&state.effect); app_vera_psg_stop_all(); r->audio=0; break;
+        case 12:
+            if((unsigned int)v[0]>15 || (unsigned int)v[1]-1U>=3) b->error=BASIC_RANGE;
+            else {
+                app_psg_effect_start(&state.effect,(unsigned char)v[0],app_psg_preset((unsigned char)v[1]),APP_PSG_PRESET_STEPS);
+                r->audio=1;
+            }
+            break;
         }
         if(b->error || *b->cursor!=':' || checkpoint()) break;
         resume=b->cursor++;

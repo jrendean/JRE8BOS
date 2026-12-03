@@ -6,7 +6,7 @@ finished game; keep it as a diagnostic reference.
 
 Reviewed 2026-11-29: shared input/actions, frame polling, bitmap/sprite/resource
 helpers, session cleanup and raw PSG APIs already exist. Build the game on
-those services; graphics text and timed effects are the next shared slices in
+those services; graphics text, scrolling and four sprite resources are accepted on both CPUs; timed PSG core and BASIC/native consumers are hardware-accepted on both CPUs (2026-12-03) in
 [NEXT_WORK.md](NEXT_WORK.md). The alternate amplifier/physical PSG test is still
 open. None of this marks the complete game below as implemented.
 

@@ -6,8 +6,8 @@ New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 $sources=@('tests/control/sprite_load_test.c','src/apps/app_sprite_load.c')
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
-& $compiler -t sim65c02 -Os -Isrc/include -Isrc/apps @sources -o "$testRoot/model-test"
-if($LASTEXITCODE -ne 0) { throw 'sprite loader compilation failed' }
+$result=Invoke-Cc65Build -Compiler $compiler -CompilerArguments (@('-t','sim65c02','-Os','-Isrc/include','-Isrc/apps')+$sources+@('-o',"$testRoot/model-test")) -BaseDirectory (Split-Path $PSScriptRoot -Parent)
+if($result -ne 0) { throw 'sprite loader compilation failed' }
 & $simulator "$testRoot/model-test"
 if($LASTEXITCODE -ne 0) { throw 'sprite loader tests failed' }
 $zcc=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc

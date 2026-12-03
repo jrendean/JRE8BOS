@@ -438,3 +438,14 @@ app_vera_hide_app_sprites(count) for up to four leased slots, preserving the
 OS cursor slot. app_sprite_load_16 performs only the checked 128-byte transfer;
 callers own visibility and enable sprites only after a successful load. BASIC
 uses these same helpers for its four image resources and four instances.
+## Finite PSG effects
+
+Link app_psg_effect.c with the existing PSG/VERA backend for caller-owned,
+nonblocking effect state. Call init once, start with an immutable step array,
+tick with elapsed units and stop on every exit/error/cancellation path. A state
+owns one channel; callers arbitrate channels when running several states or raw
+PSG writes. Completion clears only that channel. No BASIC or resident ABI is
+required. app_psg_presets.c supplies three two-step resources shared with BASIC:
+IDs 1 pulse, 2 noise, 3 stereo ping. See [PSG_EFFECTS](completed/PSG_EFFECTS.md) for timing,
+limits, reproduction commands and recorded both-board physical acceptance. GAMES/SFXDEMO.COM
+is the direct native consumer and returns to the shell automatically or on Ctrl-C.

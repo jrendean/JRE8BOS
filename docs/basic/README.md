@@ -4,7 +4,7 @@
 
 - [Language reference](BASIC_REFERENCE.md): syntax, behavior, limits and examples.
 - [Compatibility matrix](BASIC_COMPATIBILITY.md): implemented and remaining features.
-- [Release checklist](BASIC_RELEASE_CHECKLIST.md): finite integer-release gates.
+- [Release checklist](completed/BASIC_RELEASE_CHECKLIST.md): finite integer-release gates.
 - [Ordered non-audio backlog](BASIC_NEXT_WORK.md): remaining features, release
   closure and ongoing performance/code-sharing work.
 - [Language plan](BASIC_PLAN.md): broader future work.
@@ -13,11 +13,13 @@
 
 ## Current follow-up
 
-[Scrolling and sprite resources](GRAPHICS_RESOURCES.md) pass automated checks on both CPUs. Only GFXCHK.BAS remains for hardware acceptance. Math and BASIC audio cleanup/recovery are accepted on both systems; do not repeat them.
+[Shared PSG effects](../completed/PSG_EFFECTS.md): BASIC EFFECT/FRAME and native SFXDEMO are implemented and hardware-accepted on both CPUs (all four focused checks, 2026-12-03). The previous integer milestone below remains accepted.
 
-[Session/parser and loader recovery](completed/SESSION_SPACE.md) is complete with automated validation. No new hardware scenario; the [active priorities](BASIC_NEXT_WORK.md#near-term-priority-user-direction-2026-12-02) focus on small additions, scrolling and sprites.
+[Scrolling and sprite resources](completed/GRAPHICS_RESOURCES.md) passed GFXCHK.BAS on both systems (2026-12-02). The selected integer BASIC milestone is complete, including math and audio cleanup/recovery. Shared timed PSG effects are also accepted; no hardware checks remain for this batch.
 
-- [Bitmap entry and faster clears](SCREEN_CLEAR.md): hardware-accepted; retained as historical evidence.
+[Session/parser and loader recovery](completed/SESSION_SPACE.md) is complete with automated validation. No new hardware scenario; the [active priorities](BASIC_NEXT_WORK.md#near-term-priority-user-direction-2026-12-02) now move to shared sound integration; small additions, scrolling and sprites are accepted.
+
+- [Bitmap entry and faster clears](completed/SCREEN_CLEAR.md): hardware-accepted; retained as historical evidence.
 
 ## Recent accepted work
 
@@ -43,9 +45,9 @@
 
 - [Completed milestones](completed/README.md): accepted performance/input work
   and completed host profiles, with their manifests, results and measurements.
-- [Initial release evidence](BASIC_RELEASE_EVIDENCE.md): historical frozen sweep
+- [Initial release evidence](completed/BASIC_RELEASE_EVIDENCE.md): historical frozen sweep
   and cancellation follow-up. Retained failures are superseded by later reports;
-  the overall release checklist remains open.
+  the selected integer release checklist is complete.
 
 Completed reports are archived, not deleted. Keep references, compatibility,
 plans and open release gates here. Only move a bounded milestone after its

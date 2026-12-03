@@ -4,14 +4,13 @@ Initial reusable slice, 2026-11-28; status reviewed 2026-11-29. Public C interfa
 optional `src/apps/app_media.h`; each consumer links only the implementations
 it needs. GAME uses capabilities, retained input, session cleanup and frame
 polling. BASIC consumes the same capabilities, retained input, frame clock,
-graphics ownership and PSG services through its private format-13 device overlay.
+graphics ownership and PSG services through its private format-16 device overlay.
 The shared bitmap primitives provide checked pixel, line, circle and clear
 operations. See basic/BASIC_REFERENCE.md for BASIC binding semantics; EDIT remains
 a later consumer.
 VI already uses shared text-buffer/terminal/file services; its initial scope
 is accepted. Bounded bitmap text now shares one renderer between BASIC TEXT
-and the C TEXTDEMO consumer. Graphical PRINT/LOCATE, further sprite/resource formats in BASIC
-and timed PSG effects remain future slices; see NEXT_WORK.md.
+and the C TEXTDEMO consumer. Graphical PRINT/LOCATE, explicit bitmap scrolling and four sprite image resources are implemented and hardware-accepted on both CPUs. The [timed PSG effect core](completed/PSG_EFFECTS.md) now has both-compiler tests; BASIC/native consumers and all four focused hardware checks are accepted on both CPUs (2026-12-03). Further resource formats remain future slices.
 No new OS vectors, loader regions or CPU interrupt wires are introduced.
 
 ## Sprite resource loading
@@ -27,12 +26,12 @@ destination must be 32-byte aligned in $1C040..$1F940: this excludes bitmap,
 console map/font/cursor and PSG/palette/attribute storage. Supply at least 64
 bytes of flat scratch; it must remain visible during resident file operations.
 The caller owns the graphics lease and must enable the sprite only on success.
-The helper hides sprite zero before opening the file. It accepts short reads,
+Visibility belongs to the caller; the loader does not hide or enable any sprite. It accepts short reads,
 checks EOF/oversize, closes every successfully opened handle, and checks the
 optional cancellation callback between reads. Return is 1 on success, 0 on
 range/I/O/cancellation failure. Failure may leave partial image bytes.
 
-BASIC owns one image at $1D000, uses palette bank zero and SPRITE x,y[,visible].
+BASIC owns four 128-byte images at $1D000..$1D1FF, uses palette bank zero and SPRITE x,y[,visible[,slot[,image]]]. Four logical instances map to hardware 0,2,3,4, preserving cursor slot 1. SPRLOAD hides all leased instances before replacing a resource.
 SCREEN 0, completion, error and Ctrl-C use the existing session cleanup. See
 basic/BASIC_REFERENCE.md and SPRITE.BAS for syntax, limits and hardware steps.
 Sprite-loader tests run with both compilers through make test_media; GAME's
@@ -168,7 +167,7 @@ It assumes the boot-initialized UART with DLAB clear, as do current UART apps.
 `app_vera_psg_set` validates channel 0..15, volume 0..63 and stereo route bits,
 mutes the channel before updating raw frequency/waveform, then applies volume.
 `app_vera_psg_stop_all` is explicit cleanup for an app owning all PSG channels.
-PCM, sequencing/music and hardware audio acceptance remain separate work.
+The finite [PSG sequencer core](completed/PSG_EFFECTS.md) is implemented; BASIC/native integration is implemented with focused emulator validation; physical effect acceptance is complete on both CPUs (2026-12-03). Initial stereo and BASIC audio cleanup are hardware-accepted on both CPUs. PCM/music and acceptance of new effect consumers remain separate work.
 
 ## Sources and checks
 

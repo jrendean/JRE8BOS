@@ -1,8 +1,7 @@
 # JRE8BOS BASIC prototype
 
 One C engine and one OS adapter build for both 65C02 and Z80; future ports use
-the same language code when their C app runtime exists. This is the first
-integer feasibility slice. See [the full language reference](../../../docs/basic/BASIC_REFERENCE.md),
+the same language code when their C app runtime exists. The selected integer milestone is hardware-accepted on both systems (2026-12-02); broader language features remain separate work. See [the full language reference](../../../docs/basic/BASIC_REFERENCE.md),
 [the current profile](../../../docs/basic/BASIC_COMPATIBILITY.md)
 and [delivery plan](../../../docs/basic/BASIC_PLAN.md) for implemented versus planned work.
 

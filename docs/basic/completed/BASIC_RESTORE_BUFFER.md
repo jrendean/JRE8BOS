@@ -4,7 +4,7 @@
 > the recorded candidate, not a request to install or retest an older package.
 > Historical hardware checks are retained as evidence, not recurring gates.
 > Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
-> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+> are in the [release checklist](BASIC_RELEASE_CHECKLIST.md).
 
 The warm profile identified repeated cached module copies as the largest
 language-workload cost. A dedicated 256-byte flat buffer now replaces the

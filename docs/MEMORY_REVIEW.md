@@ -238,7 +238,7 @@ memory-context or device-batch guest cases. The stress case includes nested
 logical calls/loops, deep numeric expressions, strings/arrays, INPUT, LOAD/SAVE,
 graphics/errors and cancellation. These are representative samples, not a proof
 of worst-case use for every accepted expression or I/O path. The later
-[release sweep](basic/BASIC_RELEASE_EVIDENCE.md#observed-stack-limits) expands coverage:
+[release sweep](basic/completed/BASIC_RELEASE_EVIDENCE.md#observed-stack-limits) expands coverage:
 function/depth cases reach 382 bytes of 6502 C stack and Z80 minimum SP `$801A`, leaving
 130 and 26 bytes respectively. Use those broader maxima for current planning.
 

@@ -4,7 +4,7 @@
 > the recorded candidate, not a request to install or retest an older package.
 > Historical hardware checks are retained as evidence, not recurring gates.
 > Current priorities are in [NEXT_WORK](../../NEXT_WORK.md); active release gates
-> are in the [release checklist](../BASIC_RELEASE_CHECKLIST.md).
+> are in the [release checklist](BASIC_RELEASE_CHECKLIST.md).
 
 This report records accepted baseline 04aad86. Current staged loader follow-up
 measurements, hashes and hardware steps are in

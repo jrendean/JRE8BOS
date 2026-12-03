@@ -5,6 +5,18 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## Core Direction
 
+- Before implementation, search for existing OS/SDK/platform/build/test helpers.
+  Reuse or extend them when contracts agree. Put genuinely shared behavior in
+  one maintained implementation with thin consumer/CPU adapters; document
+  intentional separation and measure costs on constrained targets. Do not merge
+  independent test oracles into the implementation they validate. The full
+  [code/reuse and technology audit](CODE_AUDIT.md) has a separate coverage and
+  findings ledger; ordinary review remains ongoing after that audit closes.
+- Make every change understandable without an AI assistant: keep contracts,
+  ownership/cleanup, rationale, reproduction commands, evidence and limitations
+  in the repository. Use the [human contributor guide](CONTRIBUTOR_GUIDE.md).
+  Chat history must not be the only source of a required explanation.
+
 - Every BASIC feature, keyword, syntax or semantic change must update
   `docs/basic/BASIC_REFERENCE.md`, `docs/basic/BASIC_COMPATIBILITY.md` and relevant examples
   in the same change. Include contexts, arguments/ranges/units, side effects,
@@ -13,7 +25,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   Keep source in bank objects and variables/transfer buffers below `$4000`;
   switch code only after
   the engine returns. Deploy BASIC.COM/BASIC.OVL/BASICCTL.OVL/BASICDEV.OVL/
-  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/FWRITE.OVL together (private format 14); preserve
+  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/BASICFIL.OVL/FWRITE.OVL together (BASIC private format 16; shared FWRITE format 12); preserve
   the per-region build/CRC checks and 512-byte stack gate. See APP_OVERLAYS.md.
 
 - Performance, memory reduction and code-sprawl review are ongoing alongside

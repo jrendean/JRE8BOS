@@ -1,4 +1,6 @@
-# Documentation review — 2026-11-29
+# Documentation review
+
+2026-12-02 refresh: selected integer BASIC gates and stereo/BASIC audio cleanup are accepted on both systems. Completed release checklist/evidence and bitmap-clear report now live under basic/completed. Shared PSG core/tests are local and ready for later consumer integration. Current guides/backlogs are reconciled; earlier review notes below are historical. The local MOD corpus belongs in tests/fixtures/mod/local (Git-ignored, never automatically staged).
 
 2026-12-01: BASIC language/release guides, input-performance and retention
 evidence, and overlay-read reports are grouped under [basic](basic/README.md).
@@ -10,6 +12,8 @@ app/firmware guides, test guides and emulator documentation. Generated output
 and vendored third-party documentation are excluded from edits. This is a status,
 deployment-instruction and link cleanup; it does not establish new hardware
 acceptance, complete future features or rerun unchanged software suites.
+
+2026-12-02 verification: scanned 98 repository-owned Markdown files and checked 558 local link targets; all resolve after archival. Completed BASIC release checklist/evidence CSVs and SCREEN_CLEAR report moved together. Active references, standing performance/memory/code-sharing work and genuinely open platform investigations stay outside completed folders. Earlier dated hardware requests are historical; no new hardware run is requested by this documentation refresh.
 
 ## Current navigation and status
 

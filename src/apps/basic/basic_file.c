@@ -118,6 +118,19 @@ static void execute(basic* b) {
         else if(request==BASIC_REQUEST_CLOSE) close_channel(b);
         else if(request==BASIC_REQUEST_LINE_INPUT) line_input(b);
         else if(request==BASIC_REQUEST_SPRLOAD) sprite_load(b);
+        else if(request==BASIC_REQUEST_CIRCLE) {
+            basic_runtime* r=(basic_runtime*)b;
+            int v[4]; unsigned char n=basic_arguments(b,v,4),color;
+            if(!b->error && (n<3 || !boundary(b))) b->error=BASIC_SYNTAX;
+            if(!b->error && ((unsigned int)v[0]>=320 || (unsigned int)v[1]>=240 ||
+               (unsigned int)v[2]>319 || (n==4 && (unsigned int)v[3]>15))) b->error=BASIC_RANGE;
+            if(!b->error && !(r->graphics&1)) b->error=BASIC_UNSUPPORTED;
+            if(!b->error) {
+                if(n==4) color=(unsigned char)v[3];
+                else if(!basic_store_read(b,r->service_store,BASIC_STATE_OFFSET+offsetof(basic_device_state,color),(char*)&color,1)) b->error=BASIC_IO;
+                if(!b->error) (void)app_bitmap_circle(v[0],v[1],v[2],color,checkpoint);
+            }
+        }
         else if(request==BASIC_REQUEST_SCROLL) {
             basic_runtime* r=(basic_runtime*)b;
             int v[2]; unsigned char n=basic_arguments(b,v,2),background;

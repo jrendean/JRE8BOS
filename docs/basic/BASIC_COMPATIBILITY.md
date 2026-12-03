@@ -1,7 +1,7 @@
 # BASIC feasibility profile
 
 The finite initial integer release scope and acceptance gates are defined in
-[BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
+[BASIC_RELEASE_CHECKLIST.md](completed/BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
 
 For complete current keyword syntax, execution rules, examples, errors and
 limits, see the [BASIC language reference](BASIC_REFERENCE.md). This matrix is
@@ -23,7 +23,7 @@ small existing C engine before committing to the long-term implementation.
 | Frames | FRAME 1..60, bounded VERA polling and Ctrl-C, explicit Frame timeout |
 | Bitmap graphics | SCREEN 0/1, CLS/COLOR, checked PSET/LINE/CIRCLE, PALETTE, opaque 40x30 TEXT, graphical PRINT/LOCATE with clipping and explicit SCROLL; shared cleanup on completion/error/break |
 | PSG audio | SOUND with checked raw frequency/volume/waveform/route; MUTE and automatic ownership cleanup |
-| Sprite resource | SPRLOAD quoted path[,image] loads four exact 128-byte raw 16x16 4bpp resources; SPRITE x,y[,visible[,slot[,image]]] selects one of four resources for four logical instances (hardware 0,2,3,4), with checked coordinates and shared cleanup. Initial one-image instances are hardware-accepted; four-resource extension awaits GFXCHK.BAS |
+| Sprite resource | SPRLOAD quoted path[,image] loads four exact 128-byte raw 16x16 4bpp resources; SPRITE x,y[,visible[,slot[,image]]] selects one of four resources for four logical instances (hardware 0,2,3,4), with checked coordinates and shared cleanup. Initial one-image instances are hardware-accepted; four-resource extension also hardware-accepted on both systems (GFXCHK.BAS, 2026-12-02) |
 | Execution from file | `BASIC file.bas`; runs then returns to shell, nonzero on error |
 | Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST`, `NEW`, `RUN` |
 | Numbers | Signed 16-bit checked integers; single-letter A..Z scalars; initially zero, reset on RUN |
@@ -114,3 +114,5 @@ source workspace. It uses no extra bank/catalog slot and preserves source,
 array and string limits. Performance numbers and remaining work are recorded
 in BASIC_PLAN.md. Deploy the complete matching package; engine layout bounds
 are compiled into its frontend. BASICIO binds the shared LED driver callback.
+
+Timed effects accepted on both systems (2026-12-03): EFFECT channel,id selects three shared finite presets, advanced by FRAME. One active effect per session; SOUND on its channel takes over, MUTE/error/exit/Break cancel it. Shared SDK/native consumer and emulator checks are described in [PSG_EFFECTS](../completed/PSG_EFFECTS.md); all four focused hardware checks passed on both CPUs.

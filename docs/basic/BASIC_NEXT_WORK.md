@@ -5,7 +5,7 @@ implements initial graphical PRINT/LOCATE and four instances of one sprite image
 hardware acceptance passes on both systems by user report (2026-12-02). This orders remaining work after the current code-space,
 string-commit and preparation pass. Existing syntax, limits and acceptance are
 in the [reference](BASIC_REFERENCE.md), [compatibility matrix](BASIC_COMPATIBILITY.md)
-and [release checklist](BASIC_RELEASE_CHECKLIST.md). The larger [language plan](BASIC_PLAN.md)
+and [release checklist](completed/BASIC_RELEASE_CHECKLIST.md). The larger [language plan](BASIC_PLAN.md)
 contains proposals, not a requirement to implement every feature for release.
 
 ## Recommended sequence
@@ -18,9 +18,8 @@ Earlier guides are not a cumulative validation list.
 ## Near-term priority (user direction, 2026-12-02)
 
 Code-space recovery and [math helpers](completed/MATH_HELPERS.md) are accepted
-on both systems. [Scrolling and sprite resources](GRAPHICS_RESOURCES.md) are
-implemented and emulator-validated; the one GFXCHK.BAS hardware scenario remains.
-After that acceptance, the selected BASIC feature milestone is complete. RTC,
+on both systems. [Scrolling and sprite resources](completed/GRAPHICS_RESOURCES.md) are
+implemented, emulator-validated and hardware-accepted on both systems (GFXCHK.BAS, 2026-12-02). The selected BASIC feature milestone is complete. RTC,
 further formats and broader language features below remain later work. Native
 applications use the same shared graphics/media helpers directly. Amplifier and
 BASIC normal/error/Ctrl-C/recovery audio checks now pass on both CPUs; remaining
@@ -34,8 +33,8 @@ not an instruction to implement the deferred items next. Audio hardware output n
 
 | Order | Work | Completion boundary |
 |---|---|---|
-| 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; explicit SCROLL is implemented in the current candidate; richer formatting/layout is deferred |
-| 2 | More sprite/asset bindings | Four image resources and four logical instances are implemented in the current candidate; further sizes/formats and VRAM/palette allocation are deferred |
+| 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; explicit SCROLL is implemented and hardware-accepted on both systems; richer formatting/layout is deferred |
+| 2 | More sprite/asset bindings | Four image resources and four logical instances are implemented and hardware-accepted on both systems; further sizes/formats and VRAM/palette allocation are deferred |
 | 3 | Array extensions | [String DATA/READ](completed/STRING_DATA.md) is implemented and accepted on both systems (2026-12-02); one-dimensional numeric/string arrays already exist. Define multidimensional arrays, OPTION BASE and explicit bounds/capacity/error semantics as separate bounded slices |
 | 4 | File/directory APIs | FILES is implemented and hardware-accepted on both systems (2026-12-02). Two read-only channels, LINE INPUT, EOF and handle cleanup are implemented and accepted on both systems; writes need a separate failed-write contract using shared services. Random records are later |
 | 5 | Numeric/math feasibility | Measure a shared software real-number backend on both compilers before integration; define precision, integer/real conversion, division, overflow, formatting and useful math functions and explicit type/suffix rules (integer MOD is already implemented); then build the trajectory example |
@@ -48,13 +47,11 @@ Raw VERA access/PEEK/POKE/port access, tiles/BLOAD and compressed/resource forma
 need explicit portability and ownership contracts before exposing spellings.
 Larger strings/dynamic reclamation remain deferred unless a measured use case
 changes the current 255-byte contract. String INPUT/mutation, inline/nested IF,
-core graphics TEXT, one-image sprites, input and ordinary LOAD/SAVE already exist.
+core graphics TEXT, four-image sprites, input and ordinary LOAD/SAVE already exist.
 
 ## Release closure and ongoing work
 
-- Reconcile remaining non-audio release acceptance with the final package,
-  reusing accepted unchanged behavior. The open graphics/editor reconciliation
-  gate is not a request to replay earlier hardware scripts after every patch.
+- The selected integer release gates are complete. Reuse accepted unchanged behavior; new features receive only change-specific hardware checks.
 - Retain sampled stack gates, then investigate worst-case depth and reproducible
   physical timing without conflating emulator cycles with hardware measurements.
 - Continue measured startup/runtime, copy/overlay, input-latency and memory/code
@@ -71,5 +68,4 @@ core graphics TEXT, one-image sprites, input and ordinary LOAD/SAVE already exis
 The system-wide sharing review is in [ROADMAP](../ROADMAP.md#general-cleanup-items).
 Native games/apps call shared services directly and incur no BASIC interpreter
 cost; see [SDK](../SDK.md#basic-and-native-applications). Host-only measurements
-and documentation work require no hardware testing. Audio/PSG work remains
-separate and paused as requested.
+and documentation work require no hardware testing. Audio acceptance is complete. The shared PSG sequencer core is tested; BASIC/native integration is the next feature slice, held until the next work session.

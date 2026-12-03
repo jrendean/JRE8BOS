@@ -1,5 +1,9 @@
 # Completed BASIC milestones
 
+[Integer release checklist](BASIC_RELEASE_CHECKLIST.md): selected gates complete on both systems (2026-12-02). [Earlier candidate evidence](BASIC_RELEASE_EVIDENCE.md) retains its frozen manifests/results and resolved findings. [Bitmap entry/clear](SCREEN_CLEAR.md) is also accepted; its hardware procedure is historical.
+
+[Scrolling and sprite resources](GRAPHICS_RESOURCES.md): explicit SCROLL, four independent sprite images and shared native services. GFXCHK.BAS passed on both physical systems (2026-12-02); implementation commit 282af2a. This closes the selected integer BASIC milestone.
+
 [Math helpers](MATH_HELPERS.md): ABS, SGN, MOD, seeded RND/RANDOMIZE and parser/code-space recovery. MATHCHK.BAS passed on both physical systems (2026-12-02); commit 8720e4b.
 
 [Session/parser and loader recovery](SESSION_SPACE.md): smaller fixed frontends and engines on both CPUs, decoder validation and matching emulator packages. Automated cleanup complete (2026-12-02); no additional hardware scenario.

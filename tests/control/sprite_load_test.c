@@ -37,7 +37,9 @@ static void run(void) {
     unsigned int i;
     os->file_open_read=open_file; os->file_read=read_file; os->file_close=close_file;
     reset(128); CHECK(app_sprite_load_16("ok",0x1D000UL,scratch,cancel));
-    CHECK(opened==1 && closed==1 && hidden && written==128);
+    /* Visibility belongs to the caller; loading must not hide hardware slot 0
+     * when another slot/resource is the one being replaced. */
+    CHECK(opened==1 && closed==1 && !hidden && written==128);
     for(i=0;i<128;++i) CHECK(image[i]==(unsigned char)(i^0x5A));
     reset(128); chunk=17; CHECK(app_sprite_load_16("partial",0x1D000UL,scratch,cancel) && closed==1 && written==128);
     reset(127); CHECK(!app_sprite_load_16("short",0x1D000UL,scratch,cancel) && closed==1);

@@ -652,6 +652,43 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"-3276832767") && !strstr(serial+offset,"? "));
         goto finished;
     }
+    if(!strcmp(test,"effects") || !strcmp(test,"c-effects")) {
+        unsigned int i,seen=0; uint64_t started; unsigned char volume,wave;
+        int native=!strcmp(test,"c-effects");
+        command("BYE\r","A:\\>");
+        offset=command(native?"GAMES/SFXDEMO\r":"BASIC BASIC/SFXCHK.BAS\r",native?"SFXDEMO: shared effects":"SHARED EFFECTS:");
+        started=runner.cycles;
+        while(!strstr(serial+offset,"A:\\>") && runner.cycles-started<UINT64_C(1200000000)) {
+            cycles(10000); volume=machine->vera.vram[0x1f9c2]; wave=machine->vera.vram[0x1f9c3];
+            if(volume==0xd8 && wave==63) seen|=1;
+            if(volume==0xd8 && wave==0xc0) seen|=2;
+            if(volume==0x58) seen|=4;
+            if(volume==0x98) seen|=8;
+        }
+        CHECK(strstr(serial+offset,"A:\\>") && !strstr(serial+offset,"? ") && seen==15);
+        CHECK(strstr(serial+offset,native?"SFXDEMO complete":"EFFECT CHECK COMPLETE"));
+        for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
+        offset=command(native?"GAMES/SFXDEMO\r":"BASIC BASIC/SFXBRK.BAS\r",native?"SFXDEMO: shared effects":"REPEATED EFFECTS:");
+        started=runner.cycles;
+        while(!machine->vera.vram[0x1f9c2] && runner.cycles-started<UINT64_C(1200000000)) cycles(10000);
+        CHECK(machine->vera.vram[0x1f9c2]); send_byte(3); wait(offset,"A:\\>");
+        CHECK(strstr(serial+offset,native?"SFXDEMO stopped":"Break"));
+        for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
+        if(!native) {
+            command("BASIC\r","Ready");
+            offset=command("EFFECT 0,1:A=1/0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
+            for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
+            offset=command("EFFECT 0,1:FRAME 24\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+            offset=command("EFFECT 16,1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+            offset=command("EFFECT 0,0\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+            offset=command("SCREEN 1:COLOR 7:CIRCLE 10,10,2:SCREEN 0\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+            CHECK((machine->vera.vram[0x10000+10*160+6]&0xf0)==0x70);
+            offset=command("CIRCLE 10,10,2\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
+            offset=command("SCREEN 1:CIRCLE 10,10,-1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+            command("BYE\r","A:\\>");
+        }
+        goto finished;
+    }
     if(!strcmp(test,"audio-fixtures")) {
         unsigned int i; uint64_t started;
         command("BYE\r","A:\\>");

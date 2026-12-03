@@ -115,17 +115,13 @@ accepted milestones and evidence boundaries are in [WORK_STATUS.md](WORK_STATUS.
 
 - Initial VI.COM and its typing fix are accepted; undo/search and EDIT remain
   distinct optional/future work. See [VI.md](VI.md).
-- BASIC's integer/string/array and shared input/frame/bitmap/PSG bindings are
-  delivered in the matching eight-file format-13 package. The broader BASIC
-  language profile is incomplete; inline/nested IF and bounded graphics TEXT are implemented, and the user accepts the supplied hardware smoke steps (2026-11-29).
+- The selected integer BASIC milestone is accepted on both CPUs (2026-12-02): math/random, strings/arrays, IF, read-only channels, graphical text/scrolling, four sprite resources and audio cleanup. Deploy nine matching files: BASIC private format 16, shared FWRITE format 12. The broader language plan remains optional/deferred.
 - Performance, memory reduction and code-sprawl review are standing work alongside
   feature delivery. BASIC remains slow. Publish bounded before/after results;
   hardware measurements can also expose emulator timing/model gaps.
-- The highest shared-feature opportunities are further graphics layout, additional BASIC sprite/asset
-  bindings over existing C helpers, and timed PSG effects. The complete game is
+- Shared timed PSG consumer integration is complete: the sequencer core, BASIC EFFECT/FRAME and native SFXDEMO are implemented and automated checks pass; all four focused hardware checks pass on both CPUs (2026-12-03). MOD player/tracker is a separate playback/PCM feasibility project before editing. The complete game is
   still a separate large deliverable; GAME.COM remains a diagnostic demo.
-- Audio hardware is open: the user still needs to build the alternate amplifier
-  and test VERA PSG. Register/cleanup tests do not establish audible output.
+- Stereo LM324 output and BASIC END/error/Ctrl-C mute/recovery are hardware-accepted on both CPUs. New timed-effect consumers need focused audible validation.
 - Existing CPLD JTAG programming is sufficient; no on-board GAL programmer is
   planned. ATtiny programming requirements are documented for later in
   [IN_SYSTEM_PROGRAMMING.md](IN_SYSTEM_PROGRAMMING.md).

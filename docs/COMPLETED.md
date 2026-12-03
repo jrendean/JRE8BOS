@@ -6,6 +6,8 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Selected integer BASIC milestone accepted on both CPUs (2026-12-02): math/random, read channels, graphical text/scrolling, four sprite images and audible cleanup. See the [completed checklist](basic/completed/BASIC_RELEASE_CHECKLIST.md). Shared timed PSG core, BASIC/native consumers and all four focused physical checks are also accepted on both CPUs (2026-12-03); see [the effect report](completed/PSG_EFFECTS.md).
+
 - [x] 2026-11-28 mouse/wheel regression resolved and accepted on both Z80 and
   6502 after flashing the main `input_adapter_attiny861a.hex`. Corrected PS/2
   low-phase command transmission and ACK-to-response handoff; hardware evidence

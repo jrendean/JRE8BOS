@@ -7,3 +7,6 @@ emulator/settings.local.ini
 
 # kicad lock files
 ~*.lck
+
+# Local MOD player/tracker test corpus (kept out of commits and SD staging)
+/tests/fixtures/mod/local/

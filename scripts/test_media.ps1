@@ -63,3 +63,5 @@ if ($line -ne 0 -or $result[(Address '_media_test_finished')] -ne 1) { throw "Z8
 Write-Host 'Z80 shared media tests passed'
 & (Join-Path $PSScriptRoot 'test_bitmap_text.ps1') -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_sprite_load.ps1') -ToolRoot $ToolRoot
+
+& (Join-Path $PSScriptRoot 'test_psg_effect.ps1') -ToolRoot $ToolRoot

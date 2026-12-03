@@ -18,11 +18,11 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 | BASIC.COM | Fixed context, character/event queues, cancellation, module loading/restoration and final object release |
 | BASIC.OVL | Editing, RUN, NEXT, numeric execution, IF dispatch and source LOAD |
 | BASICCTL.OVL | Launch/prompt lifecycle, request scheduling, reporting, string commits/MID$ and deferred SAVE decisions |
-| BASICDEV.OVL | Shared retained input, frames, bitmap drawing, PSG and graphics/audio cleanup |
+| BASICDEV.OVL | Shared retained input, frames, bitmap clear/pixel/line, raw PSG/effects and graphics/audio cleanup |
 | BASICIO.OVL | FOR setup/zero-trip scanning, GOSUB/RETURN, INPUT, DATA/READ/RESTORE, LIST and LED |
 | BASICSTR.OVL | String evaluation, INKEY$, numeric device queries, PRINT and numeric preparation and common console/graphics PRINT formatting |
 | BASICMEM.OVL | DIM, sprite positioning, LOCATE, IF branch scanning, graphics TEXT and file-command parsing/protection |
-| BASICFIL.OVL | Two sequential read channels, bitmap scrolling and sprite image loading using shared native services |
+| BASICFIL.OVL | Two sequential read channels, CIRCLE, bitmap scrolling and sprite image loading using shared native services |
 | FWRITE.OVL | FAT replacement from a callback or bank object through fixed workspace |
 
 ## Memory and ownership
@@ -223,13 +223,13 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
 | stub | 4723/56; $3FAB | 4194/415; $3F01 |
-| BASIC | 14980/0; $7C84 | 12833/2; $7423 |
+| BASIC | 14988/0; $7C8C | 12841/2; $742B |
 | BASICCTL | 7122/258; $5ED4 | 5195/260; $574F |
-| BASICDEV | 14181/636; $7BE1 | 12443/638; $7519 |
+| BASICDEV | 14398/643; $7CC1 | 12536/645; $757D |
 | BASICIO | 13598/8; $7726 | 12330/10; $7234 |
 | BASICSTR | 15097/0; $7CF9 | 14050/2; $78E4 |
 | BASICMEM | 14689/2; $7B63 | 12481/4; $72C5 |
-| BASICFIL | 11626/69; $6FAF | 9448/71; $672F |
+| BASICFIL | 12846/69; $7473 | 10528/71; $6B67 |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
 The fixed frontend has 85/255 bytes of space on 6502/Z80; further growth requires space
@@ -242,3 +242,5 @@ The combined [six-scenario batch](basic/completed/BASIC_VALIDATION_BATCH.md) add
 PRINT/LOCATE and four sprite instances. The 6502 string overlay has 7 bytes free;
 all region limits remain enforced. BASICCTL owns deferred formatted PRINT items
 as well as string commits, and BASICMEM owns checked sprite positioning.
+
+2026-12-03 effect candidate: retained device state appends seven bytes for one sequencer, below the existing 768-byte boundary before channel state. CIRCLE moves to FILE using the same shared bitmap source with per-consumer feature selection. Device code/BSS has 63 bytes remaining on 6502; stack reservations, source capacity, bank allocation and private format stay unchanged. Exact module tuples/CRC bind matching packages; older matching-format files must not be mixed.

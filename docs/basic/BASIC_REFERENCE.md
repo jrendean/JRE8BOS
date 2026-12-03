@@ -1,8 +1,8 @@
 # JRE8BOS BASIC language reference
 
-Reference for the **current integer prototype**, reviewed against
+Reference for the **current integer BASIC milestone**, hardware-accepted on both CPUs (2026-12-02), reviewed against
 the current engine, frontend and private control/device/string/I/O modules,
-reviewed 2026-11-29. The shared
+reviewed 2026-12-02. The shared
 engine builds for 65C02 and Z80. Future CPU ports must supply the same app
 interfaces and pass the same acceptance checks. This is not a claim of
 Microsoft BASIC, QBasic, GW-BASIC, or Commander X16 dialect compatibility.
@@ -454,7 +454,7 @@ without LET and numbered-line editing are also supported syntax.
 | POLL, FRAME | `POLL`, `FRAME [count]` | Sample input or wait bounded frame flags |
 | SCREEN, CLS, COLOR, PSET, LINE, CIRCLE, PALETTE, TEXT | Bitmap statements | See drawing/text contracts below |
 | SPRLOAD, SPRITE | `SPRLOAD "path"[,image]`, `SPRITE x,y[,visible[,slot[,image]]]` | Four images and four logical 16x16 sprite instances; see below |
-| SOUND, MUTE | PSG statements | See sound contracts below |
+| SOUND, EFFECT, MUTE | PSG statements | See sound contracts below |
 
 NEW, LIST, RUN, LOAD and SAVE are not executable program statements and cannot
 be combined with other commands using colons. LIST ranges, RUN start-line
@@ -1393,7 +1393,7 @@ program. Image data occupies $1D000..$1D1FF. Logical slots map to hardware
 SCREEN 0, error and Ctrl-C hide leased sprites and restore the console/palette.
 No RAM bank or catalog slot was added. Sizes, flips, palette banks and larger
 resource pools remain deferred. BASIC BASIC/GFXCHK.BAS demonstrates explicit
-scrolling and four distinct images; see [its scoped hardware check](GRAPHICS_RESOURCES.md).
+scrolling and four distinct images; see [its scoped hardware check](completed/GRAPHICS_RESOURCES.md).
 
 Run `BASIC BASIC\SPRITES.BAS` for four instances; Q returns to the shell.
 
@@ -1408,7 +1408,29 @@ smoke test, not a smooth-animation claim. The user confirms these steps work on 
 Channels are 0..15, frequency is 0..32767 raw units, volume is 0..63, and
 waveform is 0..255 (default 63). Route is 0=mute, 1=left, 2=right, 3=both
 (default). This is not a frequency-in-hertz or music-sequencing interface.
-`MUTE` stops all PSG channels. Cleanup also stops owned sound.
+`EFFECT channel,id` starts one shared preset on channel 0..15. IDs are 1=rising
+pulse (24 frames), 2=noise hit (12 frames), 3=left/right ping (48 frames).
+Both operands are integer expressions. Out-of-range channel/ID reports
+Range/depth error; missing/extra operands report Syntax error. There is one active
+effect per BASIC session: a new effect replaces the previous one, muting its old
+channel. Other channels are untouched. The statement starts immediately and
+returns; successful `FRAME` waits advance it once per requested frame. `POLL`,
+ordinary statements and time spent loading overlays do not advance it. This is
+cooperative sequencing, not IRQ/background playback or wall-clock timing.
+
+Use `EFFECT 0,1:FRAME 24` for a complete pulse. While running a program, alternate
+`FRAME 1` with game logic/input. Raw `SOUND` on the effect's channel cancels that
+effect before taking over; SOUND on another channel leaves it active. `MUTE`
+cancels the effect and stops all PSG channels. SCREEN 0, END/STOP, error, Ctrl-C
+and returning to Ready cancel it through existing device cleanup. Completion
+clears only the effect's channel. No effect resumes after mute or cancellation.
+Preset waveforms/routes are fixed; user-defined sequences and music files are
+not exposed by this keyword.
+
+`BASIC BASIC/SFXCHK.BAS` exercises all presets, SOUND takeover, mute and the
+relocated CIRCLE operation; no input is needed. `BASIC BASIC/SFXBRK.BAS` repeats
+until Ctrl-C. Native `SFXDEMO.COM` uses the same SDK core/resources directly.
+See [the current effect report](../completed/PSG_EFFECTS.md) for deployment and acceptance.
 
 Run `BASIC BASIC\MEDIA.BAS` to draw lines and a circle, play a short tone,
 wait for a key and restore text. Ctrl-C also exits. Audible output still
@@ -1428,9 +1450,9 @@ These spellings are targets/proposals, not currently accepted syntax:
 | Values | Real numbers, multidimensional arrays, OPTION BASE, math functions |
 | Console/graphics | Richer layout and further modes; explicit SCROLL, bounded TEXT and graphical PRINT/LOCATE are implemented |
 | VERA resources and access | BLOAD, further sprite sizes/formats, TILE, VPEEK/VPOKE |
-| Sound | PCM, sequencing and PLAY |
+| Sound | PCM, song sequencing/PLAY and user-defined effect resources |
 | Board devices | LCD CLEAR/LOCATE/PRINT and additional device queries |
-| Files/time/capabilities | FILES, file channels, DATE$/TIME$, RANDOMIZE, SYSINFO$ and richer device information |
+| Files/time/capabilities | Write/append channels, DATE$/TIME$, SYSINFO$ and richer device information |
 | Editing/runtime | Unnumbered structured source, EDIT.COM workflow, error handling, continuation semantics where useful |
 
 Raw PEEK/POKE and INP/OUT semantics have not been chosen; native addresses

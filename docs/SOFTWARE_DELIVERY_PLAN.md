@@ -1,7 +1,6 @@
 # BASIC, Complete Games, And Whole-System Emulation
 
-2026-11-29: BASIC language/performance and shared-app work remain active; initial
-VI is delivered. See [NEXT_WORK.md](NEXT_WORK.md) for the current priorities and
+2026-12-02: the selected integer BASIC milestone and initial VI are hardware-accepted on both CPUs. Shared timed PSG core, BASIC/native consumers and physical acceptance are complete on both CPUs (2026-12-03). Broader language, EDIT and complete-game targets remain separate. See [NEXT_WORK.md](NEXT_WORK.md) for the current priorities and
 ongoing performance/memory/code-size work. Emulator feature work is paused;
 see its [checkpoint and resume backlog](../emulator/docs/PAUSED.md).
 

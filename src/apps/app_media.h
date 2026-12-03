@@ -9,5 +9,7 @@
 #include "app_bitmap_text.h"
 #include "app_sprite_load.h"
 #include "app_vera_audio.h"
+#include "app_psg_effect.h"
+#include "app_psg_presets.h"
 #include "app_serial_debug.h"
 #endif

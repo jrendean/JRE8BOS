@@ -19,8 +19,8 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.OVL"),(Join-Path $BasicRoot "$board/BASICIO.OVL"),(Join-Path $BasicRoot "$board/BASICSTR.OVL"),(Join-Path $BasicRoot "$board/BASICMEM.OVL"),(Join-Path $BasicRoot "$board/BASICCTL.OVL"),(Join-Path $BasicRoot "$board/BASICDEV.OVL"),(Join-Path $BasicRoot "$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
     $fileModule=Join-Path $BasicRoot "$board/BASICFIL.OVL"
     if(Test-Path -LiteralPath $fileModule) { Copy-Item -LiteralPath $fileModule -Destination (Join-Path $staged 'OS') }
-    if($case -eq 'c-text' -or $case -eq 'c-game') {
-        $native=if($case -eq 'c-text'){'TEXTDEMO.COM'}else{'GAME.COM'}
+    if($case -eq 'c-text' -or $case -eq 'c-game' -or $case -eq 'c-effects') {
+        $native=if($case -eq 'c-text'){'TEXTDEMO.COM'}elseif($case -eq 'c-effects'){'SFXDEMO.COM'}else{'GAME.COM'}
         $nativePath=Join-Path $BasicRoot "$board/$native"
         if(!(Test-Path -LiteralPath $nativePath)) { $nativePath=Join-Path $repoRoot "output/$board/$native" }
         Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'GAMES')

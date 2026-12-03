@@ -1,7 +1,6 @@
 # BASIC scrolling and sprite resources
 
-Implemented and automated checks passed on both CPUs (2026-12-02).
-One hardware scenario remains: GFXCHK.BAS on each system. Math helpers and
+Implemented and automated checks passed on both CPUs (2026-12-02). GFXCHK.BAS also passed on both physical systems by user report (2026-12-02); this milestone is complete. Math helpers and
 BASIC audio END/error/Ctrl-C mute and recovery already pass on both physical
 systems; those checks do not need repeating.
 
@@ -13,7 +12,7 @@ fills the exposed area and adjusts the graphical PRINT cursor. Four independent
 The loader accepts literal image IDs; positioning accepts numeric expressions.
 Loading hides all four leased sprites; invalid or incomplete loads cannot be
 selected. The OS cursor remains reserved and sprites do not move with scrolling.
-See the [reference](BASIC_REFERENCE.md) for the full language contract.
+See the [reference](../BASIC_REFERENCE.md) for the full language contract.
 
 The bitmap copier, sprite loader and sprite visibility helper are shared C SDK
 services, directly usable by native games without BASIC. Cancellation is checked
@@ -40,11 +39,11 @@ required; FWRITE remains version 12.
 Detailed logs remain under ignored `output/`; reproduce with
 `scripts/test_basic.ps1`, `scripts/test_bitmap_scroll.ps1` and
 `tests/basic/smoke.ps1 -Case graphics-resources` after building both targets.
-Current sizes are recorded in [APP_OVERLAYS](../APP_OVERLAYS.md).
+Current sizes are recorded in [APP_OVERLAYS](../../APP_OVERLAYS.md).
 The 6502 string overlay has only seven bytes free; future additions still require
 measured placement or space recovery.
 
-## Only new hardware check
+## Recorded hardware acceptance (passed on both systems)
 
 From the matching `output/sd/<cpu>` folder, update these files under `OS`:
 `BASIC.COM`, `BASIC.OVL`, `BASICCTL.OVL`, `BASICIO.OVL`, `BASICMEM.OVL`,
@@ -64,6 +63,6 @@ becomes the top line and new text appears at the bottom. Four distinct images
 bitmap scrolls. After several seconds, text mode returns and prints
 `GRAPHICS CHECK COMPLETE`. Report any missing image, incorrect scroll or error.
 
-After acceptance, this closes the selected BASIC feature milestone. Remaining
+This acceptance closes the selected BASIC feature milestone. The procedure above is retained for reference, not a recurring hardware request. Remaining
 sound work starts with shared timed PSG effects; larger language/storage features
-remain explicitly deferred in [BASIC_NEXT_WORK](BASIC_NEXT_WORK.md).
+remain explicitly deferred in [BASIC_NEXT_WORK](../BASIC_NEXT_WORK.md).

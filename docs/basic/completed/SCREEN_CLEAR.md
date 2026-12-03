@@ -39,7 +39,7 @@ Local evidence: `output/screen-clear-*.log` and
 `output/tests/basic/screen-clear/` baseline/candidate snapshots. Both staged
 SD packages and managed emulator images contain the new files.
 
-## One hardware scenario per CPU
+## Recorded hardware procedure (accepted on both CPUs)
 
 Update OS/BASIC.COM and OS/BASICDEV.OVL together from the matching CPU's
 `output/sd` directory. Other BASIC files are unchanged from the accepted batch.

@@ -1,16 +1,16 @@
 <!-- Current implementation/acceptance: BASIC_VALIDATION_BATCH.md; future work: BASIC_NEXT_WORK.md. -->
 # Portable General-Purpose BASIC Plan
 
-Current user priorities: finish code-space recovery, then small additions, graphical scrolling and sprites. Write channels, multidimensional arrays and larger language designs are deferred unless a demo requirement needs them; see [the active backlog](BASIC_NEXT_WORK.md#near-term-priority-user-direction-2026-12-02).
+Current user priorities (2026-12-02): the selected integer milestone is accepted on both systems, including math/random, read channels, scrolling and four sprite resources. Shared timed PSG core, BASIC/native consumers and all four physical checks are accepted on both CPUs (2026-12-03). Write channels, multidimensional arrays and larger language designs remain deferred unless a concrete demo requirement needs them; see [the active backlog](BASIC_NEXT_WORK.md).
 
 Current bounded file slice: [FILES and parser recovery](completed/FILE_SERVICES.md).
 FILES is implemented and hardware-accepted on both systems (2026-12-02); the [read channels](completed/READ_CHANNELS.md) implements bounded OPEN/CLOSE, LINE INPUT and EOF, accepted on both systems (2026-12-02).
 
-The current format-14 performance candidate, stack samples and compression
+The historical format-14 performance candidate, stack samples and compression
 experiment are measured in [MEMORY_REVIEW.md](../MEMORY_REVIEW.md). The user accepts the hardware smoke on both systems (2026-11-29); physical timing comparisons remain open, and older results below are historical.
 
 The finite initial integer release scope and acceptance gates are defined in
-[BASIC_RELEASE_CHECKLIST.md](BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
+[BASIC_RELEASE_CHECKLIST.md](completed/BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
 
 Status: active language/performance work, reviewed 2026-11-29. Tracked by [NEXT_WORK.md](../NEXT_WORK.md); shared work and layout
 are in [SOFTWARE_DELIVERY_PLAN.md](../SOFTWARE_DELIVERY_PLAN.md).

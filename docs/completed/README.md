@@ -1,5 +1,7 @@
 # Completed Plans
 
+- [Shared timed PSG effects](PSG_EFFECTS.md): shared core/presets, BASIC EFFECT/FRAME and native SFXDEMO; all four physical checks passed on both CPUs (2026-12-03). Manifest and automated/hardware results are archived beside the report.
+
 Plans move here when their implementation and required hardware acceptance are
 complete. Writing a plan alone does not qualify it. Active follow-up projects
 remain in [WORK_STATUS.md](../WORK_STATUS.md) and [ROADMAP.md](../ROADMAP.md).

@@ -1,3 +1,17 @@
 # Development notes
 
 Project conventions for all contributors now live in [DEVELOPMENT.md](DEVELOPMENT.md).
+
+Before writing or changing code, search for existing implementations and reusable
+OS/SDK/build/test helpers. Reuse or extend an appropriate contract; when behavior
+belongs to multiple consumers, maintain one reusable implementation with thin
+adapters. If sharing would change semantics or hurt a constrained target, document
+why the separation is intentional. Do not add abstraction merely to remove
+similar-looking lines, or share an implementation with its independent oracle.
+
+The requested **all-code duplication/redundancy audit and fixes**, plus the
+language/framework suitability review, are tracked in [CODE_AUDIT](CODE_AUDIT.md).
+Review guest, firmware, emulator and tooling; C#, Rust and a web emulator are
+candidates to assess, not approved rewrites. Keep measured tradeoffs and decisions
+in repository documents. Follow [CONTRIBUTOR_GUIDE](CONTRIBUTOR_GUIDE.md) so humans
+can understand, build, validate and continue the work without Codex or chat history.

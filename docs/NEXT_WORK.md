@@ -6,7 +6,7 @@ tasks are not proof of missing implementations. Sizes below describe relative
 scope, not time estimates or guaranteed hardware outcomes. Each row has its
 own completion boundary; completing one does not close the whole BASIC plan.
 
-Latest accepted milestone: [BASIC read channels](basic/completed/READ_CHANNELS.md). READCHK.BAS passed on both physical systems (2026-12-02); its hardware procedure is historical. Earlier accepted scenarios below are historical. Audio remains paused.
+Current milestone: math helpers and BASIC audio cleanup are accepted on both CPUs. Scrolling/four-image sprites are implemented; GFXCHK.BAS is the only remaining focused hardware scenario. Then move to the remaining shared sound work. Historical checks below are not cumulative.
 
 ## Current batch boundary
 

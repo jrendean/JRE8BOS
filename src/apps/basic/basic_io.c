@@ -3,31 +3,7 @@
 #include "basic_string.h"
 #include "basic_read.h"
 #include <string.h>
-#ifdef JRE8BOS_APP
-#include "basic_runtime.h"
-#include "app_sprite_load.h"
-static basic* loading;
-static unsigned char load_cancel(void) {
-    if(loading->host.cancel && loading->host.cancel()) { loading->error=BASIC_BREAK; return 1; }
-    return 0;
-}
-static void sprite_load(basic* b) {
-    char *start,*last;
-    basic_runtime* r=(basic_runtime*)b;
-    basic_spaces(b); if(*b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
-    start=(char*)++b->cursor;
-    while(*b->cursor && *b->cursor!='"') ++b->cursor;
-    last=(char*)b->cursor;
-    if(*last!='"' || last==start) { b->error=BASIC_SYNTAX; return; }
-    ++b->cursor; basic_spaces(b);
-    if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
-    if(!r->graphics) { b->error=BASIC_UNSUPPORTED; return; }
-    *last=0; loading=b;
-    if(app_sprite_load_16(start,0x1D000UL,(unsigned char*)b->io,load_cancel)) r->graphics|=2;
-    else if(!b->error) b->error=BASIC_IO;
-    *last='"';
-}
-#endif
+
 
 /* Source scans use the mailbox value; resolved READ targets survive string
  * commits in separate, bounded flat scratch. No evaluator stack survives. */
@@ -307,9 +283,7 @@ void basic_io_execute(basic* b,basic_source_read read) {
         }
         return;
     }
-#ifdef JRE8BOS_APP
-    if(request==BASIC_REQUEST_SPRLOAD) { sprite_load(b); return; }
-#endif
+
     if(request==BASIC_REQUEST_INPUT) input(b);
     else if(request==BASIC_REQUEST_READ || request==BASIC_REQUEST_READ_MORE)
         read_values(b,read,(unsigned char)(request==BASIC_REQUEST_READ_MORE));

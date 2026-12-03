@@ -6,8 +6,8 @@
 #define VERA_DATA0 3
 #define VERA_CTRL 5
 #define VERA_ADDR_INC_1 0x10
-#ifndef APP_VERA_TRANSFER_ONLY
 unsigned char app_vera_app_sprite_index(unsigned char slot) { return slot?(unsigned char)(slot+1):0; }
+#ifndef APP_VERA_TRANSFER_ONLY
 void app_vera_sprite_set(unsigned char index, unsigned long image_addr,
                          unsigned int x, unsigned int y, unsigned char enabled) {
     app_vera_sprite_set_format(index, image_addr, x, y, enabled, 0);

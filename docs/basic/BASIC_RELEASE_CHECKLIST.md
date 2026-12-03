@@ -34,7 +34,7 @@ Audio update (2026-12-02): left/right LM324 output is confirmed on both CPUs. On
 - [x] ASCII LOAD/SAVE with failed-LOAD preservation, checked replacement,
   protected module names and documented variable/object lifecycles.
 - [x] DEVICE and LED; retained keyboard/SNES/mouse/wheel input, bounded POLL/FRAME;
-  SCREEN, bitmap primitives/palette, opaque TEXT and one-image SPRLOAD/SPRITE.
+  SCREEN, bitmap primitives/palette, opaque TEXT, explicit SCROLL and four-image SPRLOAD/SPRITE.
 - [x] Checked raw SOUND/MUTE bindings with channel/argument validation and
   mute/display cleanup on completion, error and cancellation.
 - [x] Cooperative Ctrl-C, retained ordinary input, no replay of a consumed
@@ -96,19 +96,21 @@ the final-candidate and hardware gates below remain open.
   Both LM324 channels work by user report (2026-11-30), after a likely bad
   connection was corrected. Normal/error/Ctrl-C mute and recovery are accepted
   on Z80. This closes amplifier bring-up; CPU coverage remains separate below.
-- [ ] Repeat the audible tone, normal/error/Ctrl-C mute and recovery checks on
-  6502. Both left/right output paths are now confirmed (2026-12-02); the remaining item is explicit normal/error/Ctrl-C/recovery acceptance.
-  Parts have arrived; resume remaining audio work after the math/graphics batches, using the shared amp on one system at a time.
+- [x] Repeat the audible tone, normal/error/Ctrl-C mute and recovery checks on
+  6502. Both left/right output paths are now confirmed (2026-12-02); the user also confirms the BASIC normal/error/Ctrl-C/recovery fixtures pass on both systems (2026-12-02).
+  Initial BASIC audio acceptance is complete; resume remaining shared sound features after the graphics batch.
 - [x] Check reference/matrix/examples against the candidate, publish matching
   SD packages and test instructions, refresh managed emulator images, and record
   known limitations and physical acceptance in WORK_STATUS. Mark this checklist
   complete only when the remaining gates have evidence.
 
+- [ ] Run the focused GFXCHK.BAS check on both CPUs for explicit bitmap scrolling and four sprite images. This is the only remaining hardware scenario for the selected BASIC milestone; MATHCHK and audio cleanup already pass on both systems.
+
 ## Explicitly later work
 
 Real numbers/math and the trajectory example; multidimensional arrays/OPTION BASE;
-file channels/random records; multiline IF, CONT, procedures and
-unnumbered source; richer formatted output and graphical scrolling; multiple sprite images,
+write/append channels/random records; multiline IF, CONT, procedures and
+unnumbered source; richer formatted output and automatic scrolling; further sprite
 sizes and tile/resource formats; timed PSG effects, PCM/music; LCD/RTC language
 bindings; a BASIC IDE or EDIT; historical dialect/tokenized-file compatibility and
 future CPU ports. None is silently required to close this initial integer release.

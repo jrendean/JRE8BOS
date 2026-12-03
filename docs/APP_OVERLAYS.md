@@ -19,10 +19,10 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 | BASIC.OVL | Editing, RUN, NEXT, numeric execution, IF dispatch and source LOAD |
 | BASICCTL.OVL | Launch/prompt lifecycle, request scheduling, reporting, string commits/MID$ and deferred SAVE decisions |
 | BASICDEV.OVL | Shared retained input, frames, bitmap drawing, PSG and graphics/audio cleanup |
-| BASICIO.OVL | FOR setup/zero-trip scanning, GOSUB/RETURN, INPUT, DATA/READ/RESTORE, LIST, SPRLOAD and LED |
+| BASICIO.OVL | FOR setup/zero-trip scanning, GOSUB/RETURN, INPUT, DATA/READ/RESTORE, LIST and LED |
 | BASICSTR.OVL | String evaluation, INKEY$, numeric device queries, PRINT and numeric preparation and common console/graphics PRINT formatting |
 | BASICMEM.OVL | DIM, sprite positioning, LOCATE, IF branch scanning, graphics TEXT and file-command parsing/protection |
-| BASICFIL.OVL | Two sequential read channels using the shared native text reader |
+| BASICFIL.OVL | Two sequential read channels, bitmap scrolling and sprite image loading using shared native services |
 | FWRITE.OVL | FAT replacement from a callback or bank object through fixed workspace |
 
 ## Memory and ownership
@@ -38,7 +38,7 @@ BASICIO's lexical source line and READ target list now share the value scratch
 while no string evaluation/commit is live. Their combined size is checked against
 256 bytes; targets retain the full accepted count. This recovers 198 bytes of
 private BSS on each CPU. BASIC's graphics flag also records whether a successful
-SPRLOAD validated its one sprite image.
+SPRLOAD validated each of four sprite image resources.
 
 BASIC-A and BASIC-B each reserve 65,535 bytes. Source still uses only the
 first 32 KiB of either object: the maximum remains 32,767 ASCII bytes. Edits
@@ -223,13 +223,13 @@ the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
 | stub | 4723/56; $3FAB | 4194/415; $3F01 |
-| BASIC | 14972/0; $7C7C | 12825/2; $741B |
+| BASIC | 14980/0; $7C84 | 12833/2; $7423 |
 | BASICCTL | 7122/258; $5ED4 | 5195/260; $574F |
 | BASICDEV | 14181/636; $7BE1 | 12443/638; $7519 |
-| BASICIO | 14774/10; $7BC0 | 13271/12; $75E3 |
+| BASICIO | 13598/8; $7726 | 12330/10; $7234 |
 | BASICSTR | 15097/0; $7CF9 | 14050/2; $78E4 |
-| BASICMEM | 14567/2; $7AE9 | 12356/4; $7248 |
-| BASICFIL | 8835/69; $64C8 | 7109/71; $5E0C |
+| BASICMEM | 14689/2; $7B63 | 12481/4; $72C5 |
+| BASICFIL | 11626/69; $6FAF | 9448/71; $672F |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
 The fixed frontend has 85/255 bytes of space on 6502/Z80; further growth requires space
@@ -239,6 +239,6 @@ The combined [parser optimization](basic/completed/CALL_CONVENTION.md) is hardwa
 on both CPUs by user report (2026-12-01). That report describes the accepted baseline. The current string/control
 placement candidate is described in [STRING_PLACEMENT](basic/completed/STRING_PLACEMENT.md).
 The combined [six-scenario batch](basic/completed/BASIC_VALIDATION_BATCH.md) adds graphical
-PRINT/LOCATE and four sprite instances. The 6502 string overlay has 98 bytes free;
+PRINT/LOCATE and four sprite instances. The 6502 string overlay has 7 bytes free;
 all region limits remain enforced. BASICCTL owns deferred formatted PRINT items
 as well as string commits, and BASICMEM owns checked sprite positioning.

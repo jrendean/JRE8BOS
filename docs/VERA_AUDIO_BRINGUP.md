@@ -1,12 +1,11 @@
 # VERA Audio Bring-up
 
-**2026-12-02 update:** the user confirms audible left and right VERA outputs through the LM324 on both 6502 and Z80. One amplifier circuit is shared between systems, so further checks can run sequentially. This confirms both hardware output paths; the earlier Z80 normal/error/Ctrl-C/recovery acceptance remains recorded, while the matching 6502 cleanup checks have not yet been explicitly reported. Resume the remaining audio audit after the current BASIC math/graphics batches.
+**2026-12-02 update:** the user confirms left/right VERA output through the shared LM324 on both CPUs, utility normal/Ctrl-C stopping, and BASIC normal END, error mute, Ctrl-C mute and successful recovery on both systems. Amplifier bring-up and BASIC audible cleanup acceptance are complete. Remaining shared sound features are separate work.
 
 
 **Amplifier bring-up complete, 2026-11-30.** The user reports both channels
 working after correcting a likely bad connection. Z80 audible normal/error/
-Ctrl-C mute and recovery checks are accepted. Repeat audio acceptance on 6502
-separately; actual DC measurements have not been reported. The
+Ctrl-C mute and recovery checks are accepted. Both CPU audio paths and BASIC cleanup are now accepted (2026-12-02); actual DC measurements have not been reported. The
 [short guide](VERA_AUDIO_QUICKSTART.md) now presents the final stereo wiring.
 The dated notes below preserve the investigation history.
 

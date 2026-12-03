@@ -1,4 +1,4 @@
-Math helpers: [validation and MATHCHK.BAS](../../docs/basic/MATH_HELPERS.md). One new hardware command per CPU; no interaction or previous suite replay is required.
+Current hardware check: [scrolling and sprite resources](../../docs/basic/GRAPHICS_RESOURCES.md). Run GFXCHK.BAS once per CPU; no interaction or previous suite replay is required. Math and BASIC audio normal/error/Ctrl-C/recovery checks already pass on both systems.
 
 Hardware-accepted read channels (both systems, 2026-12-02): [validation and recorded hardware procedure](../../docs/basic/completed/READ_CHANNELS.md). READCHK.BAS passed; no further read-channel hardware testing is pending.
 

@@ -453,7 +453,7 @@ without LET and numbered-line editing are also supported syntax.
 | INKEY$ | `INKEY$` or `INKEY$()` | Nonblocking character read |
 | POLL, FRAME | `POLL`, `FRAME [count]` | Sample input or wait bounded frame flags |
 | SCREEN, CLS, COLOR, PSET, LINE, CIRCLE, PALETTE, TEXT | Bitmap statements | See drawing/text contracts below |
-| SPRLOAD, SPRITE | `SPRLOAD "path"`, `SPRITE x,y[,visible[,slot]]` | Four logical instances of one 16x16 image; see below |
+| SPRLOAD, SPRITE | `SPRLOAD "path"[,image]`, `SPRITE x,y[,visible[,slot[,image]]]` | Four images and four logical 16x16 sprite instances; see below |
 | SOUND, MUTE | PSG statements | See sound contracts below |
 
 NEW, LIST, RUN, LOAD and SAVE are not executable program statements and cannot
@@ -1214,7 +1214,7 @@ representation in the working line; stored source and saved files stay ASCII.
 ```
 
 Run BASIC BASIC/MATHCHK.BAS for two PASS lines and MATH CHECK COMPLETE;
-no interaction is required. See [math validation](MATH_HELPERS.md).
+no interaction is required. See [math validation](completed/MATH_HELPERS.md).
 
 ## Board capabilities
 
@@ -1341,7 +1341,7 @@ text mode reports Unsupported. Errors restore the console as usual.
 
 Values are length counted, including NUL/high bytes, which select font glyphs.
 CR returns to column zero; LF starts the next row. Text wraps at column 40,
-clips after row 29 and never scrolls. Rendering checks Ctrl-C per character.
+clips after row 29; use explicit SCROLL to move the bitmap. Rendering checks Ctrl-C per character.
 `LOCATE x,y` positions the graphical PRINT cursor at zero-based cells x=0..39,
 y=0..29; it requires SCREEN 1. PRINT accepts the same numeric/string expressions,
 comma (one space), semicolon and trailing-newline suppression as console PRINT.
@@ -1349,8 +1349,7 @@ COLOR sets its foreground; the last CLS color supplies its opaque background.
 SCREEN 1 initializes white on black and homes the cursor; CLS homes it again.
 TEXT has its own explicit cursor/colors and does not move the PRINT cursor.
 CR returns to column zero; LF starts the next row. Glyph wrapping and LF each
-advance a row. Output clips after row 29 until LOCATE/CLS repositions it; this
-bounded slice does not scroll. Each character checks Ctrl-C. LOCATE validates
+advance a row. Output clips after row 29 until LOCATE/CLS or SCROLL repositions it. Each character checks Ctrl-C. LOCATE validates
 all operands before moving the cursor. See `BASIC BASIC\PRINTGFX.BAS`: wait for
 the labels and Q exits; rerunning and pressing Ctrl-C also returns to the shell.
 
@@ -1358,33 +1357,44 @@ Run `BASIC BASIC\TEXT.BAS`: wait for white/yellow labels on blue, then press Q
 to return to the console. Ctrl-C also exits. `GAMES\TEXTDEMO` shows the shared
 C renderer; Q, Esc or Ctrl-C returns to the shell. The user reports all supplied hardware smoke steps worked (2026-11-29).
 
+### Explicit bitmap scrolling
+
+SCROLL rows[,color] requires SCREEN 1 in the same submission or running
+program. rows is 1..30 text rows (eight pixels each); color is 0..15 and
+defaults to the last CLS background. Both accept integer expressions.
+The whole bitmap moves upward and exposed pixels receive the fill color.
+The graphical PRINT cursor moves upward by that many rows, saturating at row
+zero and retaining its column. Output clipping remains the default; SCROLL is
+explicit. Hardware sprites stay in place. Invalid arguments give Range/depth
+error; missing graphics ownership gives Unsupported. Cancellation can leave a
+partially scrolled bitmap, then normal BASIC cleanup restores the text console.
+This copies bitmap data; it is not a hardware camera-scrolling API.
+
 ### Sprite image and positioning
 
-`SPRLOAD "path"` loads exactly 128 raw bytes: a 16x16 image with two 4-bit
-palette indices per byte, left pixel in the high nibble. Index zero is
-transparent; indices 1..15 use the current bitmap palette. A quoted, nonempty
-literal path is required; expressions, string variables, file headers and
-compressed images are outside this slice. File/path/read errors and short or
-oversized files report File error; missing graphics ownership reports Unsupported.
-Files are closed on completion, failure and Ctrl-C.
+SPRLOAD "path"[,image] loads exactly 128 raw bytes: a 16x16 image with two
+4-bit palette indices per byte, left pixel first. Zero is transparent and
+1..15 use the current palette. A quoted literal filename is required. The
+optional image ID is a literal 0..3, defaulting to zero. Short/long/missing
+files give File error and all handles are closed. Loading hides all four
+leased sprite slots; position/enable them again afterward. A failed transfer
+may leave partial image bytes but never validates the target image.
 
-`SPRITE x,y[,visible[,slot]]` positions a logical sprite slot, using the most recently loaded
-image. x=0..319 and y=0..239 are the image's top-left pixel; visible defaults
-to 1, or use 0 to hide. slot defaults to 0 and accepts 0..3; each instance
-has independent position/visibility but shares the loaded image. Logical slots
-map to hardware 0,2,3,4, preserving hardware sprite 1 for the OS cursor.
-The right/bottom edges clip at the bitmap boundary.
-Integer expressions (including prepared numeric functions) are accepted.
-Invalid coordinates/visibility/slot report Range/depth error; using SPRITE without
-a successful SPRLOAD in this graphics session reports Unsupported.
+SPRITE x,y[,visible[,slot[,image]]] positions one of four logical slots.
+x=0..319 and y=0..239 select its top-left; visible is 0/1 (default 1), slot
+is 0..3 (default 0), and image is 0..3 (default 0). Integer expressions are
+accepted. The selected image must have loaded successfully in this graphics
+session, otherwise Unsupported is reported. Out-of-range arguments give
+Range/depth error. Multiple slots can select the same image or distinct ones.
 
 Both statements require SCREEN 1 in the same direct submission or running
-program. The private image allocation is $1D000..$1D07F; programs supply no
-native address. Four app slots are leased and hidden at session entry. A failed
-load unwinds the graphics session; partial bytes may remain, but the image is usable only
-after a successful exact-size load. Completion, SCREEN 0, error, Ctrl-C and
-return to Ready hide all four app slots and restore the console/palette. Source, string
-limits, bank reservations and the OS ABI are unchanged. Multiple image resources, sizes, flips and palette banks remain future extensions.
+program. Image data occupies $1D000..$1D1FF. Logical slots map to hardware
+0,2,3,4, preserving hardware sprite 1 for the OS cursor. Session completion,
+SCREEN 0, error and Ctrl-C hide leased sprites and restore the console/palette.
+No RAM bank or catalog slot was added. Sizes, flips, palette banks and larger
+resource pools remain deferred. BASIC BASIC/GFXCHK.BAS demonstrates explicit
+scrolling and four distinct images; see [its scoped hardware check](GRAPHICS_RESOURCES.md).
+
 Run `BASIC BASIC\SPRITES.BAS` for four instances; Q returns to the shell.
 
 Run `BASIC BASIC\SPRITE.BAS` with `GAMES\GAME.SPR` present. Wait for labels
@@ -1403,7 +1413,7 @@ waveform is 0..255 (default 63). Route is 0=mute, 1=left, 2=right, 3=both
 Run `BASIC BASIC\MEDIA.BAS` to draw lines and a circle, play a short tone,
 wait for a key and restore text. Ctrl-C also exits. Audible output still
 depends on the physical audio path; register checks do not prove it.
-PCM, PLAY, graphical scrolling, further sprite/resource formats and other VERA modes remain
+PCM, PLAY, further sprite/resource formats and other VERA modes remain
 future extensions.
 
 ## Planned features
@@ -1416,8 +1426,8 @@ These spellings are targets/proposals, not currently accepted syntax:
 | Further control flow | Multiline IF, structured loops/procedures, continuation semantics |
 | Further input | INPUT lists/numeric channels and additional raw-key bindings |
 | Values | Real numbers, multidimensional arrays, OPTION BASE, math functions |
-| Console/graphics | Scrolling, richer layout and further modes; bounded TEXT and graphical PRINT/LOCATE are implemented |
-| VERA resources and access | BLOAD, SPRITE, TILE, VPEEK/VPOKE |
+| Console/graphics | Richer layout and further modes; explicit SCROLL, bounded TEXT and graphical PRINT/LOCATE are implemented |
+| VERA resources and access | BLOAD, further sprite sizes/formats, TILE, VPEEK/VPOKE |
 | Sound | PCM, sequencing and PLAY |
 | Board devices | LCD CLEAR/LOCATE/PRINT and additional device queries |
 | Files/time/capabilities | FILES, file channels, DATE$/TIME$, RANDOMIZE, SYSINFO$ and richer device information |

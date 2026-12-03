@@ -13,12 +13,11 @@
 
 ## Current follow-up
 
-[Math helpers](MATH_HELPERS.md) are implemented and emulator-validated. MATHCHK.BAS is the only new math hardware scenario per CPU; scrolling/sprites follow as a separate commit.
+[Scrolling and sprite resources](GRAPHICS_RESOURCES.md) pass automated checks on both CPUs. Only GFXCHK.BAS remains for hardware acceptance. Math and BASIC audio cleanup/recovery are accepted on both systems; do not repeat them.
 
 [Session/parser and loader recovery](completed/SESSION_SPACE.md) is complete with automated validation. No new hardware scenario; the [active priorities](BASIC_NEXT_WORK.md#near-term-priority-user-direction-2026-12-02) focus on small additions, scrolling and sprites.
 
-- [Bitmap entry and faster clears](SCREEN_CLEAR.md): focused emulator checks
-  pass; one hardware scenario per CPU awaits acceptance.
+- [Bitmap entry and faster clears](SCREEN_CLEAR.md): hardware-accepted; retained as historical evidence.
 
 ## Recent accepted work
 

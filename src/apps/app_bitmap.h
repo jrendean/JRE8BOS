@@ -5,6 +5,10 @@
  * Radius is 0..319. Zero return means invalid arguments or checkpoint stop. */
 void app_bitmap_pixel(int x,int y,unsigned char color);
 unsigned char app_bitmap_clear(unsigned char color,unsigned char (*checkpoint)(void));
+/* Shift up 1..240 pixel rows, filling the exposed bottom with color.
+ * Checkpoints occur at most 256 copied/filled bytes apart; cancellation can
+ * leave a partial result. The caller owns the bitmap/VERA address ports. */
+unsigned char app_bitmap_scroll_up(unsigned char pixels,unsigned char color,unsigned char (*checkpoint)(void));
 unsigned char app_bitmap_line(int x,int y,int x2,int y2,unsigned char color,unsigned char (*checkpoint)(void));
 unsigned char app_bitmap_circle(int x,int y,int radius,unsigned char color,unsigned char (*checkpoint)(void));
 #endif

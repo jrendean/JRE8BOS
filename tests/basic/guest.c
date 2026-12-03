@@ -652,6 +652,83 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"-3276832767") && !strstr(serial+offset,"? "));
         goto finished;
     }
+    if(!strcmp(test,"audio-fixtures")) {
+        unsigned int i; uint64_t started;
+        command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\AUDIOEND.BAS\r","A:\\>"); CHECK(!strstr(serial+offset,"? "));
+        for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
+        offset=command("BASIC BASIC\\AUDIOERR.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Division by zero in 30"));
+        for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
+        offset=command("BASIC BASIC\\AUDIOBRK.BAS\r","PRESS CTRL-C DURING THE TONE"); started=runner.cycles;
+        while(machine->vera.vram[0x1f9c2]!=0xd8 && runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
+        CHECK(machine->vera.vram[0x1f9c2]==0xd8); send_byte(3); wait(offset,"A:\\>"); CHECK(strstr(serial+offset,"Break"));
+        for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
+        offset=command("BASIC BASIC\\AUDIOEND.BAS\r","A:\\>"); CHECK(!strstr(serial+offset,"? "));
+        for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
+        goto finished;
+    }
+    if(!strcmp(test,"graphics-resources")) {
+        unsigned int j; unsigned long attribute; unsigned char slot,hardware;
+        offset=command("SCREEN 1:SPRITE 1,1,1,0,3\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
+        offset=command("SCREEN 1:SPRITE 1,1,1,0,4\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCREEN 1:SPRLOAD \"BASIC/ICON0.SPR\",4\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCREEN 1:CLS 2:PSET 0,8,3:PSET 319,239,4:SCROLL 1\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        CHECK(machine->vera.vram[0x10000]==0x32);
+        for(j=0;j<1280;++j) CHECK(machine->vera.vram[0x10000+37120+j]==0x22);
+        offset=command("SCREEN 1:CLS 2:SCROLL 30,1\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        for(j=0;j<38400;++j) CHECK(machine->vera.vram[0x10000+j]==0x11);
+        command("10 PRINT \"RESOURCE ACTIVE\"\r","Ready");
+        command("20 SCREEN 1\r","Ready");
+        command("30 SPRLOAD \"BASIC/ICON0.SPR\",0\r","Ready");
+        command("40 SPRLOAD \"BASIC/ICON1.SPR\",1\r","Ready");
+        command("50 SPRLOAD \"BASIC/ICON2.SPR\",2\r","Ready");
+        command("60 SPRLOAD \"BASIC/ICON3.SPR\",3\r","Ready");
+        command("70 FOR I=0 TO 3:SPRITE 10+I*20,50,1,I,3-I:NEXT I\r","Ready");
+        command("80 GOTO 80\r","Ready");
+        memset(machine->vera.vram+0x1fc28,0xa5,8);
+        offset=command("RUN\r","RESOURCE ACTIVE");
+        { uint64_t started=runner.cycles;
+          while(machine->vera.vram[0x1fc26]!=12 && runner.cycles-started<UINT64_C(1200000000)) cycles(50000); }
+        for(slot=0;slot<4;++slot) {
+            unsigned int image=(unsigned int)(0x1D000UL+(3-slot)*128UL);
+            hardware=(unsigned char)(slot?slot+1:0); attribute=0x1FC00+hardware*8;
+            CHECK(machine->vera.vram[attribute]==(unsigned char)(image>>5));
+            CHECK(machine->vera.vram[attribute+1]==0x0E && machine->vera.vram[attribute+6]==12);
+            CHECK(machine->vera.vram[attribute+2]==10+slot*20 && machine->vera.vram[attribute+7]==0x50);
+        }
+        CHECK(machine->vera.vram[0x1fc08]==1 && machine->vera.vram[0x1fc09]==14);
+        for(j=0;j<8;++j) CHECK(machine->vera.vram[0x1fc28+j]==0xa5);
+        for(slot=0;slot<4;++slot) {
+            char path[64]; unsigned char expected[128]; FILE* file;
+            snprintf(path,sizeof path,"assets/basic/ICON%u.SPR",slot); file=fopen(path,"rb"); CHECK(file);
+            CHECK(fread(expected,1,sizeof expected,file)==sizeof expected); CHECK(fclose(file)==0);
+            CHECK(!memcmp(machine->vera.vram+0x1d000+slot*128,expected,sizeof expected));
+        }
+        send_byte(3); wait(offset,"Ready");
+        command("80 SPRLOAD \"BASIC/ICON2.SPR\",2\r","Ready");
+        command("90 PSET 10,10,14\r","Ready"); command("100 GOTO 100\r","Ready");
+        offset=command("RUN\r","RESOURCE ACTIVE");
+        { uint64_t started=runner.cycles;
+          while(machine->vera.vram[0x10645]!=0xe0 && runner.cycles-started<UINT64_C(1200000000)) cycles(50000); }
+        CHECK(machine->vera.vram[0x10645]==0xe0);
+        for(slot=0;slot<4;++slot) CHECK(!machine->vera.vram[0x1FC06+(slot?slot+1:0)*8]);
+        send_byte(3); wait(offset,"Ready");
+        offset=command("SCROLL 1\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
+        offset=command("SCROLL 0\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCROLL 31\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCROLL 1,16\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        command("NEW\r","Ready"); command("10 PRINT \"SCROLL ACTIVE\"\r","Ready");
+        command("20 SCREEN 1:CLS 2\r","Ready"); command("30 SCROLL 1:GOTO 30\r","Ready");
+        offset=command("RUN\r","SCROLL ACTIVE");
+        { uint64_t started=runner.cycles;
+          while(machine->vera.regs[13]!=6 && runner.cycles-started<UINT64_C(1200000000)) cycles(50000); }
+        cycles(40000000); send_byte(3); wait(offset,"Ready");
+        CHECK(strstr(serial+offset,"Break") && machine->vera.regs[13]==0x60);
+        offset=command("POLL\r","Ready"); CHECK(!strstr(serial+offset,"Break"));
+        command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\GFXCHK.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"GRAPHICS CHECK COMPLETE") && !strstr(serial+offset,"? "));
+        goto finished;
+    }
     if(!strcmp(test,"math")) {
         offset=command("PRINT ABS(-32767);\",\";SGN(-20);\",\";SGN(0);\",\";SGN(20)\r","Ready");
         CHECK(strstr(serial+offset,"32767,-1,0,1\r\n"));

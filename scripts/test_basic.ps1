@@ -26,6 +26,7 @@ foreach($fixture in @('basic','if','flow','flow-io','data','input','functions','
     if($LASTEXITCODE -ne 0) { throw "BASIC tests failed: $fixture" }
 }
 & (Join-Path $PSScriptRoot 'test_basic_media.ps1') -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_bitmap_scroll.ps1') -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_overlay_read.ps1') -ToolRoot $ToolRoot
 $filesFixture=Join-Path $testRoot 'files-tests'
 $filesBuild=Invoke-Cc65Build -Compiler $compiler -CompilerArguments @('-t','sim65c02','-Os','-Isrc/include','-Isrc/apps','tests/basic/files_test.c','-o',$filesFixture) -BaseDirectory $repoRoot

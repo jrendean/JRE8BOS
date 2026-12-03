@@ -22,7 +22,7 @@ typedef struct {
     basic interpreter;
     /* module_kind is an edit flag for SUBMIT, then an overlay index for I/O. */
     unsigned char phase, file_mode,operation,save_pending,module_kind;
-    /* Graphics bits: 0 owns the session, 1 validates the sprite, 2 homes PRINT. */
+    /* Graphics bits: 0 owns, 2 homes PRINT; image validity uses bits 1,3,4,5. */
     unsigned char graphics, audio, service_ready, service_operation,service_store;
     /* Input values 0..12 and EOF flags 13..14. */
     int values[15];
@@ -43,4 +43,6 @@ void basic_sprite_execute(basic_runtime*);
 #define BASIC_INPUT_BYTES 8192U
 #define BASIC_CONTROL_OFFSET 33792U
 #define BASIC_DEVICE_OFFSET 49152U
+#define BASIC_SPRITE_IMAGE_MASK(n) ((unsigned char)((n)?(4u<<(n)):2u))
+#define BASIC_SPRITE_IMAGE_ADDRESS(n) (0x1D000UL+(unsigned int)(n)*128U)
 #endif

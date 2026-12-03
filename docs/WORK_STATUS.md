@@ -1,6 +1,8 @@
 # Work status and completion boundaries
 
-[BASIC math helpers](basic/MATH_HELPERS.md) implemented (2026-12-02), automated checks pass on both CPUs; hardware acceptance pending. Next commit is scrolling and sprite resources. User confirms LM324 left/right audio output on both CPUs with one shared amp; remaining sound work resumes after these BASIC batches.
+[Scrolling and sprite resources](basic/GRAPHICS_RESOURCES.md) implemented and emulator-validated on both CPUs (2026-12-02). One GFXCHK.BAS hardware scenario remains. BASIC audio normal END, deliberate error, Ctrl-C mute and recovery are now hardware-accepted on both systems; initial audio bring-up is complete. Shared timed PSG effects are the next sound slice.
+
+[BASIC math helpers](basic/completed/MATH_HELPERS.md) implemented (2026-12-02), automated checks pass on both CPUs; hardware-accepted on both systems (2026-12-02). Next commit is scrolling and sprite resources. User confirms LM324 left/right audio output on both CPUs with one shared amp; remaining sound work resumes after these BASIC batches.
 
 [BASIC session/parser and loader recovery](basic/completed/SESSION_SPACE.md) completed automated validation (2026-12-02). Frontend free space is now 87/257 bytes and engine free space 56/2,303 bytes on 6502/Z80. Both memory gates and 12 final guest checks pass; no new hardware scenario. Near-term work is small math/random bindings, scrolling and sprites; storage/array extensions and larger language designs are deferred unless the demo needs them.
 

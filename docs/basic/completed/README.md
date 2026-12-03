@@ -1,5 +1,7 @@
 # Completed BASIC milestones
 
+[Math helpers](MATH_HELPERS.md): ABS, SGN, MOD, seeded RND/RANDOMIZE and parser/code-space recovery. MATHCHK.BAS passed on both physical systems (2026-12-02); commit 8720e4b.
+
 [Session/parser and loader recovery](SESSION_SPACE.md): smaller fixed frontends and engines on both CPUs, decoder validation and matching emulator packages. Automated cleanup complete (2026-12-02); no additional hardware scenario.
 
 [Sequential read channels](READ_CHANNELS.md): OPEN/CLOSE, LINE INPUT and EOF; READCHK.BAS passed on both physical systems by user report (2026-12-02).

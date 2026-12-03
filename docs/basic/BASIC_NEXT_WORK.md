@@ -17,12 +17,14 @@ Earlier guides are not a cumulative validation list.
 
 ## Near-term priority (user direction, 2026-12-02)
 
-Code-space recovery and [math helpers](MATH_HELPERS.md) are implemented; hardware acceptance for math is pending. Next implement graphical text scrolling and sprite/image resources.
-Share graphics and resource implementations with native applications. RTC
-DATE$/TIME$ can follow as a small board binding when useful to the examples.
-The existing `/` already performs integer division; a separate spelling is
-unnecessary while all numbers are integers. Define MOD and any ABS/SGN/RND
-semantics before adding them.
+Code-space recovery and [math helpers](completed/MATH_HELPERS.md) are accepted
+on both systems. [Scrolling and sprite resources](GRAPHICS_RESOURCES.md) are
+implemented and emulator-validated; the one GFXCHK.BAS hardware scenario remains.
+After that acceptance, the selected BASIC feature milestone is complete. RTC,
+further formats and broader language features below remain later work. Native
+applications use the same shared graphics/media helpers directly. Amplifier and
+BASIC normal/error/Ctrl-C/recovery audio checks now pass on both CPUs; remaining
+shared sound features follow this graphics batch.
 
 Defer write/append channels, multidimensional arrays and larger language designs
 (floating point, multiline IF, CONT, procedures and broader source changes)
@@ -32,13 +34,13 @@ not an instruction to implement the deferred items next. Audio hardware output n
 
 | Order | Work | Completion boundary |
 |---|---|---|
-| 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; define scrolling and richer formatting/layout as later slices |
-| 2 | More sprite/asset bindings | Four logical instances of one image are implemented in the current batch; multiple image resources, sizes, formats and VRAM/palette allocation remain later shared-C extensions |
+| 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; explicit SCROLL is implemented in the current candidate; richer formatting/layout is deferred |
+| 2 | More sprite/asset bindings | Four image resources and four logical instances are implemented in the current candidate; further sizes/formats and VRAM/palette allocation are deferred |
 | 3 | Array extensions | [String DATA/READ](completed/STRING_DATA.md) is implemented and accepted on both systems (2026-12-02); one-dimensional numeric/string arrays already exist. Define multidimensional arrays, OPTION BASE and explicit bounds/capacity/error semantics as separate bounded slices |
 | 4 | File/directory APIs | FILES is implemented and hardware-accepted on both systems (2026-12-02). Two read-only channels, LINE INPUT, EOF and handle cleanup are implemented and accepted on both systems; writes need a separate failed-write contract using shared services. Random records are later |
-| 5 | Numeric/math feasibility | Measure a shared software real-number backend on both compilers before integration; define precision, integer/real conversion, division, overflow, formatting and useful math functions, MOD/integer division and explicit type/suffix rules; then build the trajectory example |
+| 5 | Numeric/math feasibility | Measure a shared software real-number backend on both compilers before integration; define precision, integer/real conversion, division, overflow, formatting and useful math functions and explicit type/suffix rules (integer MOD is already implemented); then build the trajectory example |
 | 6 | Structured execution/source | Separately specify multiline IF, CONT and edit invalidation, structured loops/error handling, longer variable names/types, unnumbered source and procedures; preserve current numbered-source compatibility |
-| 7 | Remaining board bindings | Define LCD geometry/commands, RTC DATE$/TIME$, seeded random generation and richer capability information; use shared services and explicit missing-device behavior |
+| 7 | Remaining board bindings | Define LCD geometry/commands, RTC DATE$/TIME$ and richer capability information (seeded random generation is implemented); use shared services and explicit missing-device behavior |
 | 8 | Editing/tooling and compatibility research | Extend the existing VI/edit/save/run workflow through a separately scoped EDIT/IDE; compare pinned/licensed C interpreters and dialect/file compatibility only against explicit requirements |
 
 This is a recommended order, not a commitment to one large implementation.

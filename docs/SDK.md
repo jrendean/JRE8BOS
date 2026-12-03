@@ -414,3 +414,27 @@ callers must define their own recovery/commit contract. This app-linked C helper
 adds no resident ABI or BASIC dependency, and native games call it directly.
 
 Native games can link app_random.c and include app_random.h for the same deterministic 16-bit generator as BASIC. Callers own an unsigned-int state; zero seeds map to one. app_random_next updates that state and returns the next 16-bit value. No interpreter or resident ABI is involved.
+
+## BASIC and native service boundaries
+
+Use resident OS interfaces where they exist: console, file reads, directories,
+input polling and bank allocation/registration/transfers. BASIC-specific files
+should implement language syntax, interpreter state and thin adapters. Shared
+app-linked graphics, PSG, text, scrolling and asset helpers are also available
+to native games directly, without an interpreter or mandatory OS round trip.
+FWRITE remains a common app overlay until a resident write API exists; it uses
+the shared FAT sources rather than a BASIC-specific filesystem. Overlay builds
+may contain repeated compiled helpers; keep their maintained source shared.
+
+Native apps can link app_bitmap_scroll.c and app_platform_vera_fill.c for
+app_bitmap_scroll_up(pixels,color,checkpoint): a 320x240 4bpp bitmap copy upward
+by 1..240 pixel rows, with an exposed-area fill. It supports incrementing and
+stalled DATA0 reads, checks cancellation every 256 bytes and leaves partial
+output on cancellation. The caller owns the surface and both VERA address ports.
+This full-surface copy is distinct from a hardware scrolling/camera facility.
+
+Native sprite loaders can link app_sprite_visibility.c and call
+app_vera_hide_app_sprites(count) for up to four leased slots, preserving the
+OS cursor slot. app_sprite_load_16 performs only the checked 128-byte transfer;
+callers own visibility and enable sprites only after a successful load. BASIC
+uses these same helpers for its four image resources and four instances.

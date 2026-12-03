@@ -51,7 +51,7 @@ foreach($board in $Machine) {
         }
     }
     Copy-Item -LiteralPath (Join-Path $repoRoot 'assets/basic/COUNT.BAS') -Destination $staged
-    Copy-Item -Path (Join-Path $repoRoot 'assets/basic/*.BAS'),(Join-Path $repoRoot 'assets/basic/*.TXT') -Destination (Join-Path $staged 'BASIC') -Force
+    Copy-Item -Path (Join-Path $repoRoot 'assets/basic/*.BAS'),(Join-Path $repoRoot 'assets/basic/*.TXT'),(Join-Path $repoRoot 'assets/basic/*.SPR') -Destination (Join-Path $staged 'BASIC') -Force
     if($case -eq 'files') {
         New-Item -ItemType Directory -Force -Path (Join-Path $staged 'FSDIR/EMPTY') | Out-Null
         [IO.File]::WriteAllText((Join-Path $staged 'FSDIR/ONE.TXT'),"fixture`n",[Text.Encoding]::ASCII)

@@ -7,7 +7,6 @@ unsigned char app_sprite_load_16(const char* path,unsigned long address,unsigned
     unsigned char handle,ok=0,total=0,n;
     unsigned int count;
     if(!scratch || address<0x1C040UL || address>0x1F940UL || ((unsigned char)address&31)) return 0;
-    app_vera_set_vram_addr(0x1FC06UL,0x10); app_platform_vera_write_reg(3,0);
     if(app_file_open_read(path,&handle)!=FAT_OK) return 0;
     for(;;) {
         if(checkpoint && checkpoint()) break;

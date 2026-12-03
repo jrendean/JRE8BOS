@@ -24,7 +24,7 @@ foreach($entry in $manifest) {
 }
 $manifest | Export-Csv (Join-Path $runRoot 'manifest.csv') -NoTypeInformation
 Set-Content (Join-Path $runRoot 'revision.txt') $revision
-$cases=@('math','channels','channels-break','dispatch','normal','flow','io','string-data','files','arrays','array-write','string-commit','batch-script','strings','string-input','functions','conversions','string-depth','extended-strings','devices','conditionals','services','controls','controls-steady','controls-long','controls-cold-long','controls-sustained','retention-overflow','loss-burst','adapter-recovery','transport','graphics-text','graphics-print','sprites','multi-sprites','c-game','c-text','device-batch','memory-context','stack-stress','print-speed')
+$cases=@('audio-fixtures','graphics-resources','math','channels','channels-break','dispatch','normal','flow','io','string-data','files','arrays','array-write','string-commit','batch-script','strings','string-input','functions','conversions','string-depth','extended-strings','devices','conditionals','services','controls','controls-steady','controls-long','controls-cold-long','controls-sustained','retention-overflow','loss-burst','adapter-recovery','transport','graphics-text','graphics-print','sprites','multi-sprites','c-game','c-text','device-batch','memory-context','stack-stress','print-speed')
 foreach($module in @('engine','ctl','dev','io','str','mem','fil','writer')) {
     foreach($fault in @('missing','corrupt','wrongcpu','truncated','oldversion')) { $cases += "$module-$fault" }
 }

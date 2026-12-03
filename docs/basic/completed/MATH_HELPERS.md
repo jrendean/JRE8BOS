@@ -1,14 +1,13 @@
 # BASIC integer math helpers
 
-Implemented 2026-12-02 with code-space recovery against bdb6ee3. Automated
-checks pass on both emulated CPUs; MATHCHK.BAS hardware acceptance is pending.
+Implemented 2026-12-02 with code-space recovery against bdb6ee3. Automated checks pass and the user confirms MATHCHK.BAS passes on both physical systems (2026-12-02).
 This is the first of the two requested commits. Scrolling/sprite work follows.
 
 ABS, SGN and MOD(a,b) are checked numeric functions. MOD has the dividend's
 sign; divisor zero errors, and MOD(-32768,-1) is zero. RANDOMIZE seed and
 RND(limit) provide repeatable bounded game/example values, with zero seed
 mapped to one. There is no new infix MOD spelling or real-number arithmetic.
-See the [reference](BASIC_REFERENCE.md#integer-math-and-seeded-random-numbers).
+See the [reference](../BASIC_REFERENCE.md#integer-math-and-seeded-random-numbers).
 
 RND results reuse prepared numbers in the working line, avoiding duplicate
 stream advances during string sizing/reparsing. Stored/saved source is unchanged.
@@ -22,7 +21,7 @@ slots were added. All matching BASIC package files must be installed together.
 Parser/loader checks are shared, bounded string lengths use byte temporaries,
 and cc65 register variables retain context pointers in selected shared routines.
 Code-space-only measurements from the preceding pass are archived in
-[SESSION_SPACE](completed/SESSION_SPACE.md); those hashes describe that snapshot.
+[SESSION_SPACE](SESSION_SPACE.md); those hashes describe that snapshot.
 
 Z80 needs explicit dividend-sign remainder handling and unsigned string-byte
 comparison to retain the same behavior as 6502/native fixtures. These small
@@ -42,7 +41,9 @@ See [results](MATH_HELPERS_RESULTS.csv), [hashes](MATH_HELPERS_MANIFEST.csv) and
 [bounded emulator profiles](MATH_HELPERS_PROFILE.csv). Existing warm workloads
 retain zero SD reads; this feature addition is not a universal speedup claim.
 
-## One hardware scenario per CPU
+## Accepted hardware scenario per CPU
+
+Both systems passed this scenario by user report (2026-12-02). The procedure is retained for reference, not as a recurring test request.
 
 Update the nine matching BASIC package files in OS from output/sd/<cpu>, plus
 BASIC/MATHCHK.BAS. No ROM, OS or ATtiny update is needed. Run:

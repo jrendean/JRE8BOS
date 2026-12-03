@@ -24,6 +24,9 @@ void app_vera_set_text_mode(void);
 void app_vera_enable_sprites(void);
 /* Four app slots map to hardware 0,2,3,4; hardware 1 is the OS cursor. */
 unsigned char app_vera_app_sprite_index(unsigned char slot);
+/* Disable up to four leased app slots without changing their image/position;
+ * hardware sprite one is reserved for the OS cursor. */
+void app_vera_hide_app_sprites(unsigned char count);
 void app_vera_sprite_set(unsigned char index, unsigned long image_addr,
                          unsigned int x, unsigned int y, unsigned char enabled);
 void app_vera_sprite_set_format(unsigned char index, unsigned long image_addr,

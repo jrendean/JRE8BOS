@@ -1,12 +1,11 @@
 # VERA audio: LM324AN, +5 V, powered speakers
 
-**2026-12-02 update:** the user confirms audible left and right VERA outputs through the LM324 on both 6502 and Z80. One amplifier circuit is shared between systems, so further checks can run sequentially. This confirms both hardware output paths; the earlier Z80 normal/error/Ctrl-C/recovery acceptance remains recorded, while the matching 6502 cleanup checks have not yet been explicitly reported. Resume the remaining audio audit after the current BASIC math/graphics batches.
+**2026-12-02 update:** the user confirms left/right VERA output through the shared LM324 on both CPUs, utility normal/Ctrl-C stopping, and BASIC normal END, error mute, Ctrl-C mute and successful recovery on both systems. Amplifier bring-up and BASIC audible cleanup acceptance are complete. Remaining shared sound features are separate work.
 
 
 **Amplifier bring-up complete, 2026-11-30:** the user reports both channels
 working after correcting a likely bad connection. Normal completion, error,
-Ctrl-C mute and recovery are accepted on Z80. Repeat the audio checks on 6502;
-that separate acceptance remains open.
+Ctrl-C mute and recovery are accepted on Z80. Both CPU audio paths and BASIC cleanup are now accepted (2026-12-02).
 
 This is the final stereo hookup. Earlier diagnosis and scope instructions are
 in [VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md).
@@ -92,25 +91,22 @@ the input capacitor, amplifier and output capacitor to the speaker jack.
 The second-channel fault during bring-up was reported resolved after a likely
 bad connection; no failed speaker or IC was established.
 
-## 5. Check BASIC's sound cleanup on each CPU
+## 5. Accepted BASIC cleanup checks
 
-Run `basic`, then enter:
+Both systems passed these checks by user report (2026-12-02). This records
+acceptance; it is not a request to repeat them after unrelated changes. One
+shared amp is sufficient to check systems sequentially.
 
-```basic
-10 SOUND 0,1181,24:FRAME 30
-20 FRAME 60:FRAME 60
-30 END
-RUN
+The files in output/sd/<cpu>/BASIC provide paste-free checks:
+
+```text
+BASIC BASIC/AUDIOEND.BAS
+BASIC BASIC/AUDIOERR.BAS
+BASIC BASIC/AUDIOBRK.BAS
+BASIC BASIC/AUDIOEND.BAS
 ```
 
-Expect a tone, then silence. FRAME accepts 1..60 per statement.
-
-1. Replace line 20 with `20 PRINT 1/0`, then RUN: expect an error and silence.
-2. Replace it with `20 GOTO 20`, then RUN. Press Ctrl-C while the tone plays:
-   expect Break and silence.
-3. Restore `20 FRAME 60:FRAME 60` and RUN to confirm recovery.
-4. Type `BYE` at Ready to return to the shell.
-
-Z80 passes these checks. Record the same results on 6502 in the
-[release checklist](basic/BASIC_RELEASE_CHECKLIST.md). For an explicit MUTE check,
-insert `25 MUTE` before a normal RUN.
+AUDIOEND plays a short tone and ends in silence. AUDIOERR intentionally raises
+Division by zero in line 30 and must stop the tone. AUDIOBRK holds a tone until
+Ctrl-C; it must report Break and stop. The final normal run confirms recovery.
+These exact files also pass automated register/mute checks on both CPU targets.

@@ -1,6 +1,6 @@
 # BASIC bitmap entry and clear performance
 
-Implemented 2026-12-02; physical acceptance pending. Baseline: `c74880b`,
+Implemented 2026-12-02; hardware-accepted on both systems by user report in the bitmap-entry follow-up. Baseline: `c74880b`,
 the preceding batch accepted on both systems. This is a separate follow-up.
 
 `SCREEN 1` now clears the framebuffer before enabling bitmap display. This

@@ -1,5 +1,9 @@
 # Remaining work: quick wins and shared foundations
 
+2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Future work includes shared persistent SDK game preferences, stronger worst-case pacing/collision evidence and difficulty/release polish; these do not reopen the accepted fixes.
+
+2026-12-03: [BRICK RUN](BRICKRUN.md) is a first playable standalone candidate: five embedded levels, integer model, menus, all three input paths, shared graphics/audio and both-CPU emulator checks. Physical play, pacing and further collision stress remain open; the complete-game milestone is not closed.
+
 Reviewed 2026-11-29 against WORK_STATUS, BASIC/GAME/CTRL-C plans, ROADMAP,
 memory/VERA investigations and current app sources. Older unchecked design
 tasks are not proof of missing implementations. Sizes below describe relative
@@ -7,6 +11,23 @@ scope, not time estimates or guaranteed hardware outcomes. Each row has its
 own completion boundary; completing one does not close the whole BASIC plan.
 
 Current milestone complete (2026-12-02): math helpers, scrolling/four-image sprites and BASIC audio cleanup are accepted on both CPUs. Shared timed PSG effects are also hardware-accepted on both CPUs (2026-12-03); the complete game is the next planned feature milestone. Historical checks below are not cumulative.
+
+## Shared persistent game settings (backlog)
+
+- [ ] Add one reusable SDK service for loading/saving game preferences, using
+  existing shared path/FAT/file-writing helpers. Native games must not each
+  implement their own settings parser, persistence or input preference logic.
+- [ ] Define versioned defaults, validation/ranges, per-game identity and the
+  relationship between common device defaults and game-specific overrides.
+  Cover missing/corrupt settings and failed writes without preventing play;
+  preserve the last valid file when replacing it.
+- [ ] Include mouse axis inversion/gain, keyboard and SNES/controller movement
+  speeds, with room for other game preferences. Reuse shared input helpers;
+  keep game physics separate from control speed and expose effective settings.
+- [ ] Wire BRICKRUN as the first consumer and test save/reload across launches
+  on both CPUs. Current mouse gain remains session-only; Y is reversed at the
+  user's request until this service offers a saved choice. Do not add per-frame
+  file access or require persistent storage for native games to run.
 
 ## Historical accepted six-scenario batch
 
@@ -257,8 +278,13 @@ Audio amplifier bring-up, stereo output and BASIC normal/error/Ctrl-C mute and r
 The selected integer BASIC milestone is hardware-accepted on both systems. Keep performance/memory/code-size measurement ongoing, with bounded workloads rather than reopening completed hardware gates.
 
 1. Shared timed PSG core, BASIC/native integration and physical acceptance are complete (2026-12-03). Reuse this accepted foundation without repeating its hardware checks.
-2. Deliver the complete first game using those foundations.
-3. Separately investigate MOD playback/mixing and VERA PCM streaming; tracker editing follows a working reusable player.
+2. BRICKRUN's playable implementation and current hardware feedback batch are
+   accepted. Next, add the shared persistent SDK settings service above and
+   adopt it in BRICKRUN for input speeds and inversion.
+3. Schedule remaining game release hardening separately: worst-case pacing,
+   collision stress, layout/difficulty review and final release evidence.
+4. Investigate MOD playback/mixing and VERA PCM throughput on both CPUs before
+   building a reusable player. Tracker editing follows a working player.
 
 Continue performance/memory/code-size work alongside this sequence, beginning
 with BASIC's reported slowness; each change needs a bounded workload and measured

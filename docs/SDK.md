@@ -1,5 +1,12 @@
 # JRE8BOS Application SDK
 
+For games, also follow the [game development rules](GAME_DEVELOPMENT.md).
+
+Shared persistent game preferences are [planned](NEXT_WORK.md#shared-persistent-game-settings-backlog),
+including input speeds, mouse gain/inversion and per-game overrides. No shared
+settings persistence API is implemented yet; do not create separate settings
+stacks in each game.
+
 This guide is the practical starting point for a JRE8BOS `.COM` application.
 It complements [ABI.md](ABI.md), which remains the authoritative reference
 for vector layout, structures, limits, and ABI-version history.
@@ -110,6 +117,14 @@ Shell/text-mode output mirrors to serial and VERA. Shared app-linked
 [media services](APP_MEDIA.md) now provide capabilities, retained input/actions,
 bounded frame waits, protected graphics-session cleanup, PSG controls and an
 optional UART-only diagnostic writer. GAME consumes the first shared slice.
+`app_frame_next` (link `app_frame_next.c`) consumes and acknowledges a pending
+VSYNC, preserving a deadline crossed during caller work. `app_frame_wait`
+instead clears the flag on entry and waits for a fresh one. Both have bounded
+poll counts, not millisecond deadlines; neither counts multiple missed frames.
+The caller owns input dispatch and must service input even if a frame is already
+pending. `app_vera_sprite_move` (link `app_vera_sprite_move.c`) changes only the
+four position bytes; image, visibility, size and palette remain unchanged.
+Cache unchanged positions and use the full-format setter only when needed.
 Its movement now uses shared actions and bounded coordinates, including mouse/
 wheel, held-key release and explicit input-loss recovery. Text apps continue
 to process original events rather than treating frame state as a text queue.
@@ -449,3 +464,11 @@ required. app_psg_presets.c supplies three two-step resources shared with BASIC:
 IDs 1 pulse, 2 noise, 3 stereo ping. See [PSG_EFFECTS](completed/PSG_EFFECTS.md) for timing,
 limits, reproduction commands and recorded both-board physical acceptance. GAMES/SFXDEMO.COM
 is the direct native consumer and returns to the shell automatically or on Ctrl-C.
+`app_bitmap_rect` (app_bitmap_rect.c plus the existing bitmap/VERA helpers) fills
+an opaque on-screen rectangle on the shared 320x240 4bpp surface. Width/height
+must be nonzero, the whole rectangle must fit, and color must be 0..15. Invalid
+arguments return zero before writes; cancellation can leave a partial fill.
+Adjacent packed nibbles are preserved; cancellation is checked once per row.
+[BRICK RUN](BRICKRUN.md) is a native game consumer of these and the existing
+input/session/text/sprite/frame/PSG services, without BASIC or a new resident ABI.
+The rectangle fill links app_platform_vera_span.c for bounded DATA0 bulk writes. It is separate from the fixed 256-byte clear helper so tight overlay users do not acquire unused code. Count zero is a no-op; the backend uses existing Z80 I/O transport or unindexed 6502 stores. Both-compiler pixel/guard fixtures and the native game contact probe cover the service.

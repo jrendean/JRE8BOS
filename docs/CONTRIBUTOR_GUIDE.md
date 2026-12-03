@@ -7,6 +7,9 @@ intent, and tests/evidence state what has actually been checked.
 
 ## Start here
 
+Game contributors must also follow [GAME_DEVELOPMENT](GAME_DEVELOPMENT.md),
+including dirty rendering and sustained-input timing checks.
+
 1. Read [Getting started](../GETTING_STARTED.md) for tools and builds, then
    [ARCHITECTURE](ARCHITECTURE.md) for the system boundaries.
 2. Read [DEVELOPMENT](DEVELOPMENT.md) before changing code. Use [ABI](ABI.md),
@@ -85,6 +88,8 @@ should be able to locate a feature, build it, run a relevant test, understand wh
 its constraints exist and identify the next unresolved task. If that requires
 asking the original author or assistant, record the missing explanation as a
 documentation defect and fix it with the relevant work.
+
+Current native game candidate: [BRICK RUN](BRICKRUN.md) documents model/render/controller boundaries, editable embedded assets, exact test commands and the remaining physical/pacing gates.
 
 Current handoff: [PSG_EFFECTS](completed/PSG_EFFECTS.md) records the shared core, BASIC/native consumers and their validation/acceptance. [MOD_ASSESSMENT](MOD_ASSESSMENT.md) records
 read-only corpus findings, not a working player. [CODE_AUDIT](CODE_AUDIT.md)

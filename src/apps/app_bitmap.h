@@ -1,5 +1,8 @@
 #ifndef APP_BITMAP_H
 #define APP_BITMAP_H
+/* Checked opaque fill; preserves adjacent packed pixels. Checkpoint per row. */
+unsigned char app_bitmap_rect(unsigned int x,unsigned int y,unsigned int width,
+    unsigned int height,unsigned char color,unsigned char (*checkpoint)(void));
 /* Shared 320x240 4bpp surface at $10000, with palette entries 0..15. */
 /* Line endpoints/centers must be on-screen; circles clip at the edges.
  * Radius is 0..319. Zero return means invalid arguments or checkpoint stop. */

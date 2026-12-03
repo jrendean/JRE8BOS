@@ -1,5 +1,9 @@
 # Work status and completion boundaries
 
+2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Future work includes shared persistent SDK game preferences, stronger worst-case pacing/collision evidence and difficulty/release polish; these do not reopen the accepted fixes.
+
+Initial prototype evidence (superseded by the acceptance above): 2026-12-03 [BRICK RUN candidate](BRICKRUN.md): native game builds on both CPUs and is staged as GAMES/BRICKRUN.COM. Both production model/rectangle fixtures and emulator controls/help/restart/mute/input-loss/cleanup checks pass. Initial measured emulator play interval is 49/31 steps per second at 10 MHz on 6502/Z80; equal wall-clock speed and physical gameplay are not accepted yet. Full game release gates remain open. The preceding accepted PSG/docs work is committed as ba49f6c.
+
 2026-12-03 [PSG effects accepted](completed/PSG_EFFECTS.md): shared presets/core now have BASIC EFFECT/FRAME and native SFXDEMO consumers. Both builds and focused BASIC/native emulator checks pass; twelve focused guests, shared-media/language regressions, sampled stack checks and both memory gates pass. All four focused hardware checks now pass on both boards by user report (2026-12-03); this milestone is complete; matching SD trees/images are refreshed. CIRCLE moves to FILE for device code space without changing the shared implementation or resource limits. Earlier 'integration next' notes describe the preceding core-only checkpoint.
 
 2026-12-02: [repository-wide code/reuse and language/framework audit](CODE_AUDIT.md) requested and planned; no whole-repository audit or migration is claimed complete. Permanent reuse/human-handoff rules are in DEVELOPMENT and CODEX_NOTES. The [contributor guide](CONTRIBUTOR_GUIDE.md) provides a reading/source/test/evidence map without requiring AI access.

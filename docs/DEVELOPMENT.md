@@ -5,6 +5,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## Core Direction
 
+- Games must follow [GAME_DEVELOPMENT.md](GAME_DEVELOPMENT.md): affected-area
+  redraws, bounded input, sustained-input timing checks, visible settings,
+  nonblocking audio and complete resource restoration apply from the first build.
+
 - Before implementation, search for existing OS/SDK/platform/build/test helpers.
   Reuse or extend them when contracts agree. Put genuinely shared behavior in
   one maintained implementation with thin consumer/CPU adapters; document

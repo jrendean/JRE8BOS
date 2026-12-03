@@ -13,5 +13,7 @@ void app_platform_vera_write_reg(unsigned char reg, unsigned char value);
 unsigned char app_platform_vera_read_reg(unsigned char reg);
 /* Write exactly 256 DATA0 bytes with the caller's current VRAM increment. */
 void app_platform_vera_fill_block(unsigned char value);
+/* Bounded DATA0 span, 0..255 bytes; zero writes nothing. */
+void app_platform_vera_fill_span(unsigned char value,unsigned char count);
 
 #endif

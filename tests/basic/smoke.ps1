@@ -1,8 +1,10 @@
-param([string]$Executable,[string]$BasicRoot,[string]$SystemRoot,[Alias('Case')][string[]]$OnlyCase,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$StringsOnly,[switch]$FunctionsOnly,[switch]$ConversionsOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
+param([string]$Executable,[string]$BasicRoot,[string]$SystemRoot,[string]$NativeRoot,[Alias('Case')][string[]]$OnlyCase,[switch]$Faults,[switch]$FlowOnly,[switch]$IoOnly,[switch]$ArraysOnly,[switch]$StringsOnly,[switch]$FunctionsOnly,[switch]$ConversionsOnly,[switch]$Full,[switch]$Benchmark,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
 $ErrorActionPreference='Stop'
+$nativeExplicit=$PSBoundParameters.ContainsKey('NativeRoot')
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if(!$BasicRoot) { $BasicRoot=Join-Path $repoRoot 'output' }
 if(!$SystemRoot) { $SystemRoot=Join-Path $repoRoot 'output' }
+if(!$NativeRoot) { $NativeRoot=$BasicRoot }
 if(!$Executable) { $Executable=Join-Path $repoRoot 'output/tests/basic/basic-guest.exe' }
 $runRoot=Join-Path $repoRoot ('output/tests/basic/smoke/'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
@@ -19,10 +21,10 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.OVL"),(Join-Path $BasicRoot "$board/BASICIO.OVL"),(Join-Path $BasicRoot "$board/BASICSTR.OVL"),(Join-Path $BasicRoot "$board/BASICMEM.OVL"),(Join-Path $BasicRoot "$board/BASICCTL.OVL"),(Join-Path $BasicRoot "$board/BASICDEV.OVL"),(Join-Path $BasicRoot "$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
     $fileModule=Join-Path $BasicRoot "$board/BASICFIL.OVL"
     if(Test-Path -LiteralPath $fileModule) { Copy-Item -LiteralPath $fileModule -Destination (Join-Path $staged 'OS') }
-    if($case -eq 'c-text' -or $case -eq 'c-game' -or $case -eq 'c-effects') {
-        $native=if($case -eq 'c-text'){'TEXTDEMO.COM'}elseif($case -eq 'c-effects'){'SFXDEMO.COM'}else{'GAME.COM'}
-        $nativePath=Join-Path $BasicRoot "$board/$native"
-        if(!(Test-Path -LiteralPath $nativePath)) { $nativePath=Join-Path $repoRoot "output/$board/$native" }
+    if($case -eq 'c-text' -or $case -eq 'c-game' -or $case -eq 'c-effects' -or $case.StartsWith('brickrun')) {
+        $native=if($case -eq 'c-text'){'TEXTDEMO.COM'}elseif($case -eq 'c-effects'){'SFXDEMO.COM'}elseif($case.StartsWith('brickrun')){'BRICKRUN.COM'}else{'GAME.COM'}
+        $nativePath=Join-Path $NativeRoot "$board/$native"
+        if(!(Test-Path -LiteralPath $nativePath)) { if($nativeExplicit){throw "Missing requested native fixture: $nativePath"}; $nativePath=Join-Path $repoRoot "output/$board/$native" }
         Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'GAMES')
     }
     if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-') -or $case.StartsWith('fil-')) {
@@ -105,8 +107,14 @@ foreach($board in $Machine) {
     $before=(Get-FileHash -LiteralPath $image).Hash
     Write-Host "RUN: $board BASIC $case (unthrottled, simulated 10 MHz)"
     $caseTimer=[Diagnostics.Stopwatch]::StartNew()
-    & $Executable $board (Join-Path $repoRoot "output/rom/$board/rom_burn.bin") $image $case
-    $caseExit=$LASTEXITCODE
+    if($case.StartsWith('brickrun')){$env:JRE8BOS_BRICKRUN_MAP=Join-Path (Split-Path $nativePath -Parent) 'BRICKRUN.map'}
+    $nativePreference=$ErrorActionPreference
+    try {
+        # Preserve the whole native failure/serial trace before checking its exit.
+        $ErrorActionPreference='Continue'
+        & $Executable $board (Join-Path $repoRoot "output/rom/$board/rom_burn.bin") $image $case
+        $caseExit=$LASTEXITCODE
+    } finally { $ErrorActionPreference=$nativePreference }
     $caseTimer.Stop()
     Write-Host ("TIMING {0} {1}: {2:N2} seconds" -f $board,$case,$caseTimer.Elapsed.TotalSeconds)
     if($caseExit -ne 0) { throw "BASIC guest smoke failed: $board; $runRoot" }

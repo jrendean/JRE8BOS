@@ -2,6 +2,10 @@
 
 Project conventions for all contributors now live in [DEVELOPMENT.md](DEVELOPMENT.md).
 
+For every game, follow [GAME_DEVELOPMENT.md](GAME_DEVELOPMENT.md). Carry forward
+the dirty rendering, bounded input/timing, mouse, audio and cleanup rules rather
+than rediscovering these fixes in each game.
+
 Before writing or changing code, search for existing implementations and reusable
 OS/SDK/build/test helpers. Reuse or extend an appropriate contract; when behavior
 belongs to multiple consumers, maintain one reusable implementation with thin

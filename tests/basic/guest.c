@@ -109,6 +109,7 @@ static void forget_label(const char* text) {
     /* Require a fresh render, rather than accepting pixels from the last RUN. */
     for(row=0;row<8;++row) memset(machine->vera.vram+0x10000+(96+row)*160+x*4,0,4);
 }
+#include "../games/brickrun/guest.inc"
 int main(int argc,char **argv)
 {
     unsigned int offset; const char* test=argc==5?argv[4]:"normal";
@@ -123,6 +124,7 @@ int main(int argc,char **argv)
     stack_enabled=(unsigned char)(getenv("JRE8BOS_BASIC_STACK")!=NULL);
     wait(0,"A:\\>");
     offset=command("BNKTEST\r","A:\\>"); CHECK(strstr(serial+offset,"PASS BANK WRITE") && !machine->mmu.bank_enabled);
+    if(!strcmp(test,"brickrun") || !strcmp(test,"brickrun-profile")) { test_brickrun(argv[1],(unsigned char)!strcmp(test,"brickrun-profile"));goto finished; }
     if(!strcmp(test,"c-game")) {
         unsigned int run,i; uint64_t started;
         for(run=0;run<2;++run) {

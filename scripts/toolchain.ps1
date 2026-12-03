@@ -1,5 +1,15 @@
 . (Join-Path $PSScriptRoot 'cc65_compile.ps1')
 # Shared discovery for build/test scripts: optional portable root, then PATH.
+function Enter-HostCompilerEnvironment {
+    if(Get-Command cl -CommandType Application -ErrorAction SilentlyContinue){return}
+    $finder=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+    if(!(Test-Path $finder)){throw 'Host guest tests require Visual Studio C++ tools; see GETTING_STARTED.md'}
+    $installation=& $finder -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if(!$installation){throw 'Visual Studio C++ tools not found'}
+    Import-Module (Join-Path $installation 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+    Enter-VsDevShell -VsInstallPath $installation -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
+}
+
 function Resolve-ToolchainTool {
     param(
         [string]$ToolRoot,

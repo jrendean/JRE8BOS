@@ -1,14 +1,15 @@
 # Complete Game Delivery Plan
 
-Status: proposed. See [delivery overview](SOFTWARE_DELIVERY_PLAN.md) for shared
-dependencies. Existing `src/apps/game.c` is a sprite/asset demonstration, not a
-finished game; keep it as a diagnostic reference.
+2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Future work includes shared persistent SDK game preferences, stronger worst-case pacing/collision evidence and difficulty/release polish; these do not reopen the accepted fixes.
 
-Reviewed 2026-11-29: shared input/actions, frame polling, bitmap/sprite/resource
-helpers, session cleanup and raw PSG APIs already exist. Build the game on
-those services; graphics text, scrolling and four sprite resources are accepted on both CPUs; timed PSG core and BASIC/native consumers are hardware-accepted on both CPUs (2026-12-03) in
-[NEXT_WORK.md](NEXT_WORK.md). The alternate amplifier/physical PSG test is still
-open. None of this marks the complete game below as implemented.
+Status (2026-12-03): the first playable native candidate is [BRICK RUN](BRICKRUN.md),
+with five embedded levels, menus, all three inputs and shared audio/graphics.
+Both production compiler model/rectangle fixtures and emulator lifecycle/control
+checks pass, and the current hardware gameplay/mouse batch is accepted on both
+boards. Worst-case pacing and deeper collision stress remain future release
+work; this document still defines the full boundary. Existing GAME.COM
+remains a hardware diagnostic. The shared PSG/amplifier milestone is accepted on
+both boards; no older sound bring-up test is pending.
 
 ## First Game Choice
 
@@ -28,7 +29,7 @@ levels rather than depending on commercial game assets.
 
 ## Finished Release Scope
 
-`GAMES/BREAKOUT.COM` should launch without a user-supplied bitmap and include:
+`GAMES/BRICKRUN.COM` should launch without a user-supplied bitmap and include:
 
 - Original title screen, control/help screen, readable score/lives/level HUD,
   complete playfield, paddle, ball, bricks, and visual collision feedback.
@@ -47,39 +48,33 @@ complete baseline works within both current CPU budgets.
 ## Files And Rendering Plan
 
 ```text
-src/apps/games/breakout/breakout.c  App lifecycle, scene transitions, resource ownership
-src/apps/games/breakout/model.*    Fixed-step physics, collisions, score/lives/levels
-src/apps/games/breakout/render.*   VERA updates, HUD, menus, animation
-src/apps/games/breakout/audio.*    Bounded PSG effect sequencer and mute
-src/apps/games/breakout/assets.h   Generated asset identifiers/layout constants
-assets/games/breakout/            Editable original artwork, palettes, levels, sound data
-scripts/generate_breakout_assets.ps1  Deterministic asset conversion and validation
-tests/games/breakout/             Pure-model tests, scripted inputs, expected state hashes
+src/apps/games/brickrun/brickrun.c  Lifecycle, input/menu policy, original sound data
+src/apps/games/brickrun/model.*    Pure fixed-step physics and deterministic state
+src/apps/games/brickrun/render.*   Shared bitmap/sprite/text service consumers
+src/apps/games/brickrun/assets.h   Generated palette and packed sprites
+src/apps/games/brickrun/levels.h   Generated five-level health maps
+assets/games/brickrun/game.json    Editable original palette/art/levels/attribution
+scripts/generate_brickrun_assets.ps1  Validated deterministic conversion
+scripts/test_brickrun.ps1         Both-compiler fixtures and optional guest tests
+tests/games/brickrun/             Physics, rectangle guards and UI/input guest cases
 ```
 
 Reuse the current 320x240 4bpp display path initially. Prefer a static playfield
 uploaded once, ball/paddle sprites updated each frame, and dirty brick/HUD
 updates; never re-upload a 38,400-byte background every frame. Measure bitmap
 patch cost against a small tile renderer before adding tile complexity.
-Extend `app_vera_gfx.*` only where another app can use the behavior. Current
-helpers only configure 8x8 sprites; implement and measure a wider paddle using
-multiple sprites or a generalized size-aware sprite helper.
+Extend `app_vera_gfx.*` only where another app can use the behavior. The current size-aware sprite helper supports the 16x16 ball and three paddle segments; use the four leased slots while preserving OS cursor slot 1.
 
-- [ ] Commit editable art and level sources, a palette, and a manifest with
-  dimensions, pixel packing, transparency index, lengths, VRAM regions, and
-  attribution. Generate all distributable binary assets automatically.
-- [ ] Use short filenames such as `BRKBG.BIN`, `BRKSPR.BIN`, `BRKPAL.BIN`,
-  `BRKLEVEL.BIN`, and optional `BRKSFX.BIN`. Stage them beside the executable.
-- [ ] Validate VERA alignment, non-overlap, sprite count/size, palette indices,
-  and exact asset lengths. Record reserved device regions and OS cursor state.
-  Do not assume all 128 KiB is freely usable image storage.
-- [ ] Load through `app_resource.*`, upload, then release banked copies that
-  no longer need to remain resident. Validate manifests and unwind partial loads.
-- [ ] Maintain an explicit graphics-session policy: suppress ordinary console
-  mirrored console writes while graphics owns VERA; allow a serial-only debug
-  path that cannot modify the graphical scene. Restore text/font/palette/cursor and audio on
-  exit, and defer error printing until restoration. Simply setting text mode
-  does not restore data overwritten by game assets.
+- [x] Original editable art, five layouts, palette and attribution are in game.json;
+  the generator emits checked headers. Resource ranges/packing are documented
+  in assets/games/brickrun/README.md and candidate hashes in BRICKRUN_MANIFEST.csv.
+- [x] Initial resources are embedded in the 8.3-named BRICKRUN.COM. The current
+  616 bytes of raw art/palette/level data do not justify external files or bank
+  allocation. Revisit shared app_resource only if larger resources require it.
+- [x] Renderer uses existing session capture/restore, four leased sprite slots,
+  protected font/cursor regions and a clear before bitmap display. Console
+  messages occur before capture/after cleanup. Host/guest bounds and restoration
+  checks pass; physical gameplay remains the separate gate below.
 
 ## Input And Timing
 
@@ -88,8 +83,7 @@ BASIC's device bindings: extend `app_input.h`, `app_vera_gfx.h`, and resource
 helpers, then add focused action/session/timing/audio interfaces. An optional
 `app_media.h` can group includes without becoming a monolithic driver. Expose
 general drawing/input primitives separately from Breakout-specific actions so
-an original Gorilla-style BASIC game can use them too. First complete Ctrl-C
-and isolate the current VERA PSG/amplifier issue before claiming sound works.
+an original Gorilla-style BASIC game can use them too. The initial Ctrl-C and VERA audio milestones are accepted on both boards.
 
 Use `app_input_poll` and app-linked action mapping. Maintain key down/up state
 for held movement, SNES state plus button edges, signed mouse movement with
@@ -125,17 +119,17 @@ the ball cannot get stuck in repeated overlap or nearly horizontal motion.
 
 ## Delivery Tasks And Acceptance
 
-1. [ ] Prototype the pure C model with placeholder geometry; compile a guest
+1. [x] Prototype the pure C model with placeholder geometry; compile a guest
    sprite/paddle slice on both targets and record code/BSS/stack/frame budget.
-2. [ ] Implement complete collision, scoring, five levels, serve/lives, win/loss,
+2. [x] Implement complete collision, scoring, five levels, serve/lives, win/loss,
    and deterministic replay with a fixed seed.
-3. [ ] Finish all three control paths, menus, pause/restart/quit, and serial
+3. [x] Finish all three control paths, menus, pause/restart/quit, and serial
    fallback; test held controls, button edges, mouse sign/clamping, and overflow.
-4. [ ] Build original final assets and effects; replace every placeholder and
-   integrate generation/staging in the existing make targets for both CPUs.
-5. [ ] Add Ctrl-C checkpoints and a single cleanup path covering normal exit,
-   missing assets, allocation/upload failure, and input loss. Release owned
-   banks and restore the shell display/audio without clobbering OS state.
+4. [x] Build original embedded art/levels and effect data;
+   generation/staging is integrated in the existing make targets for both CPUs.
+5. [x] Add Ctrl-C checkpoints and one cleanup path for normal exit, setup/video
+   failure and input loss. Restore owned display/audio without clobbering OS
+   state. Embedded assets require no runtime asset files or allocated banks.
 6. [ ] Test model edge cases and deterministic state hashes on a host build.
    Smoke-test real SD launch, complete wins/losses, restart, and quit on both
    physical boards. Compare frame pacing on each; run emulator replay when
@@ -156,8 +150,9 @@ line clears, score, progression, loss, and pause before implementation. Test
 rotations at walls and stacks, multi-line clears, and deterministic piece
 generation. Ship its own original tiles, menus, sounds, and complete lifecycle.
 
-Questions: Is Breakout the preferred first release? What are the actual CPU
-clocks and minimum acceptable frame rate? Should mouse movement be relative
-only, or have adjustable sensitivity? Are sound hardware and mouse present on
-both target boards? Should high scores persist? Default to Breakout, adjustable
-relative mouse input, optional sound capability, and session-only best score.
+Current choices: BRICK RUN brick breaker, both CPUs at 10 MHz, relative mouse
+movement with implemented 1..4 sensitivity, shared PSG sound and session-only
+best score. Both boards already have accepted input and stereo audio paths.
+The current physical gameplay/mouse batch is accepted on both boards. The final
+minimum-frame-rate/equal-wall-clock contract remains future work. Persistent
+SDK settings/scores and the second game are later work.

@@ -17,6 +17,11 @@ static unsigned char statement_end(basic* b) {
     if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return 0; }
     return (unsigned char)!b->error;
 }
+static unsigned char BASIC_VALUE_CALL direct_end(basic* b) BASIC_VALUE_CALL_END {
+    spaces(b);
+    if(*b->cursor) { b->error=BASIC_SYNTAX; return 0; }
+    return 1;
+}
 
 static void next_statement(basic* b) {
     unsigned char variable=255; int value; basic_for_frame* frame;
@@ -50,7 +55,7 @@ enum { COMMAND_REM=64,COMMAND_END,COMMAND_GOTO,COMMAND_NEXT,COMMAND_DATA,
     X("IF",COMMAND_IF) X("ELSE",COMMAND_ELSE) X("LED",BASIC_REQUEST_LED) \
     X("TEXT",BASIC_REQUEST_TEXT) X("LOCATE",BASIC_REQUEST_LOCATE) \
     X("SPRITE",BASIC_REQUEST_SPRITE) X("SPRLOAD",BASIC_REQUEST_SPRLOAD) \
-    X("LET",COMMAND_LET) X("CLOSE",BASIC_REQUEST_CLOSE) X("LINE",COMMAND_LINE)
+    X("LET",COMMAND_LET) X("CLOSE",BASIC_REQUEST_CLOSE) X("LINE",COMMAND_LINE) X("RANDOMIZE",BASIC_REQUEST_RANDOMIZE)
 #define COMMAND_NAME(name,action) name "\0"
 #define COMMAND_ACTION(name,action) action,
 static const char command_names[]=BASIC_COMMANDS(COMMAND_NAME);
@@ -250,7 +255,7 @@ void basic_destroy(basic* b) {
 #endif
 void basic_init(basic* b,const basic_host* host) {
     unsigned char id;
-    memset(b,0,sizeof *b); b->host=*host; b->active=b->spare=b->array_store=b->string_store=BASIC_NO_STORE;
+    memset(b,0,sizeof *b); b->host=*host; b->random_seed=1; b->active=b->spare=b->array_store=b->string_store=BASIC_NO_STORE;
     if(!b->host.create("BASIC-A",BASIC_SOURCE_A_BYTES,&id)) { b->error=BASIC_FULL; return; }
     b->active=id;
     if(!b->host.create("BASIC-B",BASIC_SOURCE_A_BYTES,&id)) { b->host.release(b->active); b->active=BASIC_NO_STORE; b->error=BASIC_FULL; return; }
@@ -271,9 +276,9 @@ unsigned char basic_submit(basic *b,const char *text)
     }
     else if(word(b,"LOAD")) b->request=BASIC_REQUEST_LOAD;
     else if(word(b,"SAVE")) b->request=BASIC_REQUEST_SAVE;
-    else if(word(b,"RUN")) { spaces(b); if(*b->cursor) b->error=BASIC_SYNTAX; else run(b); }
-    else if(word(b,"LIST")) { spaces(b); if(*b->cursor) b->error=BASIC_SYNTAX; else b->request=BASIC_REQUEST_LIST; }
-    else if(word(b,"NEW")) { spaces(b); if(*b->cursor) b->error=BASIC_SYNTAX; else { b->used=0; reset_data(b); basic_arrays_clear(b); } }
+    else if(word(b,"RUN")) { if(direct_end(b)) run(b); }
+    else if(word(b,"LIST")) { if(direct_end(b)) b->request=BASIC_REQUEST_LIST; }
+    else if(word(b,"NEW")) { if(direct_end(b)) { b->used=0; reset_data(b); basic_arrays_clear(b); } }
     else if(*b->cursor) { execute(b); if(!b->error && b->jump) b->error=BASIC_UNSUPPORTED; }
     return b->error;
 }

@@ -55,7 +55,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-15 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-16 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -442,6 +442,8 @@ without LET and numbered-line editing are also supported syntax.
 | RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
 | FILES | `FILES ["directory"]` | Direct/stored; text-console directory listing, current directory by default; see the [file-service contract](completed/FILE_SERVICES.md) |
 | OPEN, CLOSE, LINE INPUT | Read-only #1/#2 file channels | Direct/stored; literal filenames, scalar/string-array record targets |
+| RANDOMIZE | `RANDOMIZE seed` | Direct/stored; repeatable random stream, zero maps to one |
+| ABS, SGN, MOD, RND | Numeric functions | See integer math and seeded-random contracts |
 | EOF | `EOF(channel)` | -1 if closed/at end, otherwise 0; channel 1 or 2 |
 | IF, THEN, ELSE | `IF expression THEN arm [ELSE arm]` | Direct/stored inline statements; jumps require stored source |
 | END | `END` | Direct execution or stored program; stops statement execution |
@@ -1185,6 +1187,35 @@ IF. Run `BASIC BASIC\STRALL.BAS`. It prints LEN=7, ASC=74, CHR=A, STR=-32768,
 VAL=-123, ARRAY=90, SUM=509 and FUNCTIONS OK. SAVE/LOAD preserve the function
 calls as ordinary ASCII source.
 
+## Integer math and seeded random numbers
+
+ABS(n) returns the magnitude; ABS(-32768) gives Range/depth error. SGN(n)
+returns -1, 0 or 1. MOD(dividend,divisor) is a two-argument function: its
+remainder has the dividend's sign, and a zero divisor gives Division by zero.
+MOD(-32768,-1) returns zero. This slice does not add an infix MOD operator.
+Existing / continues to truncate integer division toward zero.
+
+RANDOMIZE seed accepts a signed 16-bit integer expression and restarts the
+random stream. Seed bits are interpreted as a 16-bit value; zero maps to one.
+RND(limit) accepts 1..32767 and returns an integer from zero through limit-1.
+A fresh BASIC session starts with seed one. RUN/NEW/LOAD do not reseed it;
+use RANDOMIZE explicitly when repeatable results are wanted. This is a small
+65535-state game/example generator, with modulo bias rather than a promise
+of uniform distribution or cryptographic randomness.
+
+Each source occurrence advances the stream once, even when string sizing or
+comparison reparses it. Retained results use the existing prepared-number
+representation in the working line; stored source and saved files stay ASCII.
+
+```basic
+10 RANDOMIZE 12345
+20 A=RND(320):B=RND(240)
+30 PRINT ABS(-20);SGN(-20);MOD(-7,3);A;B
+```
+
+Run BASIC BASIC/MATHCHK.BAS for two PASS lines and MATH CHECK COMPLETE;
+no interaction is required. See [math validation](MATH_HELPERS.md).
+
 ## Board capabilities
 
 `DEVICE(selector)` returns -1 when the shared board profile declares the
@@ -1220,7 +1251,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-15 package: BASIC.COM,
+services as GAME. Install the complete matching format-16 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input

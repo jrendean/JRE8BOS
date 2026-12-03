@@ -1,5 +1,6 @@
 #include "basic.h"
 #include "basic_io.h"
+#include "basic_value.h"
 #if !defined(BASIC_INPUT_TESTS) && !defined(BASIC_FUNCTION_TESTS) && !defined(BASIC_FLOW_TESTS) && !defined(BASIC_STRING_TESTS) && !defined(BASIC_ARRAY_TESTS) && !defined(BASIC_COMPARE_TESTS) && !defined(BASIC_MUTATION_TESTS) && !defined(BASIC_STRARRAY_TESTS) && !defined(BASIC_DEVICE_TESTS) && !defined(BASIC_IF_TESTS)
 #include "app_overlay_crc.h"
 #define BASIC_CORE_TESTS
@@ -117,9 +118,20 @@ int main(void) {
 #ifdef BASIC_ARRAY_TESTS
 static void array_tests(void) {
     char command[80]; unsigned int maximum=BASIC_ARRAY_BYTES/2-2;
+    static const unsigned char lows[]={0,1,127,128,255};
+    unsigned int high,low; basic_target target; int expected;
     submit("NEW",0);
     submit("PRINT A(0)",BASIC_ARRAY); submit("A(0)=3",BASIC_ARRAY);
     submit("DIM A(2)",0); submit("PRINT A(0);A(1);A(2)",0); CHECK(!strcmp(output,"000\n"));
+    target.variable=0; target.offset=b.arrays[0]+1;
+    /* Exercise every high byte and low-byte boundaries through the real
+     * bank-value decoder, including native hosts whose int is wider. */
+    for(high=0;high<256;++high) for(low=0;low<sizeof lows;++low) {
+        stores[b.array_store][target.offset]=(char)lows[low];
+        stores[b.array_store][target.offset+1]=(char)high;
+        expected=(high<128?(int)high:(int)high-256)*256+lows[low];
+        CHECK(basic_value_get(&b,&target)==expected);
+    }
     submit("A=9:A(0)=-32768:A(2)=32767:PRINT A;A(0);A(2)",0);
     CHECK(!strcmp(output,"9-3276832767\n"));
     submit("DIM A(3)",BASIC_REDIM); submit("PRINT A(0)",0); CHECK(!strcmp(output,"-32768\n"));
@@ -573,6 +585,20 @@ int main(void)
     submit("pRiNt 2+3*4;(2+3)*4",0); CHECK(!strcmp(output,"1420\n"));
     submit("PRINT -32768;32767;(-7/2)",0); CHECK(!strcmp(output,"-3276832767-3\n"));
     submit("PRINT 32767+1",BASIC_RANGE); submit("PRINT -32768/-1",BASIC_RANGE);
+    submit("PRINT ABS(-32767);SGN(-1);SGN(0);SGN(1)",0); CHECK(!strcmp(output,"32767-101\n"));
+    submit("PRINT MOD(7,3);MOD(-7,3);MOD(7,-3);MOD(-32768,-1)",0); CHECK(!strcmp(output,"1-110\n"));
+    submit("PRINT ABS(-32768)",BASIC_RANGE); submit("PRINT MOD(1,0)",BASIC_DIVZERO);
+    submit("PRINT MOD(1)",BASIC_SYNTAX); submit("PRINT SGN(1,2)",BASIC_SYNTAX);
+    submit("PRINT RND(0)",BASIC_RANGE); submit("PRINT RND(-1)",BASIC_RANGE);
+    submit("RANDOMIZE 1:A=RND(100):B=RND(100)",0); CHECK(b.variables[0]==80 && b.variables[1]==40);
+    submit("RANDOMIZE 1:PRINT STR$(RND(100));RND(100)",0); CHECK(!strcmp(output,"8040\n"));
+    submit("RANDOMIZE 1:PRINT LEN(STR$(RND(100)));RND(100)",0); CHECK(!strcmp(output,"240\n"));
+    submit("RANDOMIZE 0:A=RND(100)",0); CHECK(b.variables[0]==80);
+    submit("RANDOMIZE 1:A=RND(32767):RANDOMIZE 1:B=RND(32767)",0); CHECK(b.variables[0]==b.variables[1]);
+    submit("PRINT RND(RND(1)+1)",0); CHECK(!strcmp(output,"0\n"));
+    submit("PRINT MOD(ABS(-9),SGN(2)+1)",0); CHECK(!strcmp(output,"1\n"));
+    submit(" run X",BASIC_SYNTAX); submit("LiSt:PRINT 1",BASIC_SYNTAX);
+    submit("nEw X",BASIC_SYNTAX);
     submit("PRINT 1/0",BASIC_DIVZERO); submit("PRINT (((((1)))))",BASIC_RANGE);
     submit("PRINT 1<2;1>=2;2<>3",0); CHECK(!strcmp(output,"-10-1\n"));
     submit("PRINT \"a:b\";:PRINT \"c\"",0); CHECK(!strcmp(output,"a:bc\n"));

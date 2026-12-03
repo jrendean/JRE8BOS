@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI stays 0x002E;
-module format 15 is private to this app; the shared FWRITE and VI modules remain version 12. CPU interrupts remain disconnected.
+module format 16 is private to this app; the shared FWRITE and VI modules remain version 12. CPU interrupts remain disconnected.
 
 VI.COM also uses the checked loader and FWRITE.OVL, with a separate kind-8
 VI.OVL and fixed editor context. Its code cache and document have their own
@@ -162,14 +162,14 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 15
+## Private module format, version 16
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | BASIC role versions 15; shared writer and VI remain 12 |
+| 4 | BASIC role versions 16; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
 | 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices, 8 VI, 9 sequential files |
 | 7 | Reserved zero |
@@ -183,7 +183,7 @@ The 20-byte header uses explicit little-endian unsigned words.
 The loader checks all identity/range fields, API size/address, exact read/EOF
 and CRC before publishing an API pointer. Cached modules additionally match the
 frontend's expected layout tuple. Older versions and wrong-CPU modules are
-rejected. Format 15 adds two EOF flags and owned read handles to the private context; format 14 added the fixed transfer-capture callback and uses 64/96-byte
+rejected. Format 16 adds the BASIC random seed; format 15 added two EOF flags and owned read handles to the private context; format 14 added the fixed transfer-capture callback and uses 64/96-byte
 source/value and snapshot transfers on 6502/Z80. Z80 restores use a separate
 256-byte buffer without changing the format. FWRITE retains its version-12 ABI for VI compatibility; all
 nine matching BASIC files must be deployed together.
@@ -218,21 +218,21 @@ unchanged. Physical acceptance and worst-case stack high-water remain separate.
 Further code-load optimization, graphical scrolling/layout, further sprite/resource formats, PCM/music and
 the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 
-## Current measured regions (2026-12-02, format 15)
+## Current measured regions (2026-12-02, format 16)
 
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
-| stub | 4806/56; $3FFE | 4203/415; $3F0A |
-| BASIC | 15103/0; $7CFF | 12815/2; $7411 |
+| stub | 4723/56; $3FAB | 4194/415; $3F01 |
+| BASIC | 14972/0; $7C7C | 12825/2; $741B |
 | BASICCTL | 7122/258; $5ED4 | 5195/260; $574F |
-| BASICDEV | 14336/636; $7C7C | 12440/638; $7516 |
-| BASICIO | 14967/10; $7C81 | 13268/12; $75E0 |
-| BASICSTR | 15098/0; $7CFA | 13293/2; $75EF |
-| BASICMEM | 14628/2; $7B26 | 12140/4; $7170 |
-| BASICFIL | 9055/69; $65A4 | 7106/71; $5E09 |
+| BASICDEV | 14181/636; $7BE1 | 12443/638; $7519 |
+| BASICIO | 14774/10; $7BC0 | 13271/12; $75E3 |
+| BASICSTR | 15097/0; $7CF9 | 14050/2; $78E4 |
+| BASICMEM | 14567/2; $7AE9 | 12356/4; $7248 |
+| BASICFIL | 8835/69; $64C8 | 7109/71; $5E0C |
 | FWRITE | 14234/559; $7BC9 | 12564/563; $7547 |
 
-The fixed frontend has 2/246 bytes of space on 6502/Z80; further growth requires space
+The fixed frontend has 85/255 bytes of space on 6502/Z80; further growth requires space
 recovery. The builder enforces these boundaries rather than reducing the stack.
 
 The combined [parser optimization](basic/completed/CALL_CONVENTION.md) is hardware-accepted

@@ -652,6 +652,24 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"-3276832767") && !strstr(serial+offset,"? "));
         goto finished;
     }
+    if(!strcmp(test,"math")) {
+        offset=command("PRINT ABS(-32767);\",\";SGN(-20);\",\";SGN(0);\",\";SGN(20)\r","Ready");
+        CHECK(strstr(serial+offset,"32767,-1,0,1\r\n"));
+        offset=command("PRINT MOD(7,3);\",\";MOD(-7,3);\",\";MOD(7,-3)\r","Ready");
+        CHECK(strstr(serial+offset,"1,-1,1\r\n"));
+        command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\MATHCHK.BAS\r","A:\\>");
+        CHECK(strstr(serial+offset,"PASS: ABS, SGN AND SIGNED MOD"));
+        CHECK(strstr(serial+offset,"PASS: SEEDED RANDOM AND STRING REPARSE"));
+        CHECK(strstr(serial+offset,"MATH CHECK COMPLETE") && !strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
+        command("BASIC\r","Ready");
+        offset=command("PRINT ABS(-32768)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT MOD(1,0)\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
+        offset=command("PRINT RND(0)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("RANDOMIZE 1:PRINT STR$(RND(100));RND(100)\r","Ready"); CHECK(strstr(serial+offset,"8040\r\n"));
+        offset=command("PRINT CHR$(255)>CHR$(0);CHR$(128)<CHR$(255)\r","Ready"); CHECK(strstr(serial+offset,"-1-1\r\n"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"channels-break")) {
         command("10 OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
         command("20 PRINT \"CHANNEL ACTIVE\"\r","Ready");

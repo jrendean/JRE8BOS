@@ -66,13 +66,13 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
     basic_input_capture();
 #endif
 #ifdef BASIC_CACHE_INPUT
-    if(app_file_read(handle,header,sizeof header,&got)!=FAT_OK || got!=sizeof header) { app_file_close(handle); return 0; }
+    if(app_file_read(handle,header,sizeof header,&got)!=FAT_OK || got!=sizeof header) goto failed;
 #if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
     basic_input_capture();
 #endif
 #else
     status=app_file_read(handle,header,sizeof header,&got);
-    if(status!=FAT_OK || got!=sizeof header) { app_file_close(handle); return 0; }
+    if(status!=FAT_OK || got!=sizeof header) goto failed;
 #endif
 #ifndef BASIC_CACHE_INPUT
     size=word(header+10); entry=word(header+12); bss=word(header+14); bss_size=word(header+16);
@@ -99,16 +99,16 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
        size>APP_OVERLAY_LIMIT-APP_OVERLAY_BASE || entry<APP_OVERLAY_BASE ||
        api_size>size || entry-APP_OVERLAY_BASE>size-api_size ||
        bss<APP_OVERLAY_BASE+size || bss>APP_OVERLAY_LIMIT || bss_size>APP_OVERLAY_LIMIT-bss) {
-        app_file_close(handle); return 0;
+        goto failed;
     }
     /* These two CPUs store the four native 16-bit metadata words in the same
      * little-endian order as the checked header. Keep the byte-decoding path
      * for future targets. */
 #ifdef BASIC_CACHE_INPUT
-    if(exact && memcmp(header+10,exact,8)) { app_file_close(handle); return 0; }
+    if(exact && memcmp(header+10,exact,8)) goto failed;
 #else
     if(exact) for(i=0;i<4;++i) if(word(header+10+i*2)!=exact[i]) {
-        app_file_close(handle); return 0;
+        goto failed;
     }
 #endif
     for(i=0;i<18;++i) check=app_overlay_crc16(check,header[i]);
@@ -119,12 +119,12 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
     for(i=0;i<size;limit=512) {
         count=size-i; if(count>limit) count=limit;
         status=app_file_read(handle,(unsigned char*)APP_OVERLAY_BASE+i,count,&got);
-        if(status!=FAT_OK || got!=count) { app_file_close(handle); return 0; }
+        if(status!=FAT_OK || got!=count) goto failed;
         i+=count; basic_input_capture();
     }
 #else
     status=app_file_read(handle,(unsigned char*)APP_OVERLAY_BASE,size,&got);
-    if(status!=FAT_OK || got!=size) { app_file_close(handle); return 0; }
+    if(status!=FAT_OK || got!=size) goto failed;
 #endif
     for(i=0;i<size;++i) {
         check=app_overlay_crc16(check,((unsigned char*)APP_OVERLAY_BASE)[i]);
@@ -142,4 +142,6 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
        ) return 0;
     memset((void*)bss,0,bss_size);
     return (void*)entry;
+failed:
+    app_file_close(handle); return 0;
 }

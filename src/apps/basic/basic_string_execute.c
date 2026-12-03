@@ -1,11 +1,15 @@
+#if defined(__CC65__) && defined(BASIC_CACHE_INPUT)
+#pragma register-vars (on)
+#endif
 #include "basic_string.h"
 #include "basic_value.h"
+#include <string.h>
 #ifdef JRE8BOS_APP
 #include "basic_runtime.h"
 #endif
 /* Format once for both output paths. A full string plus its separator/newline
  * fits the existing 256-byte mailbox; no evaluator frame survives a swap. */
-static void print_item(basic* b) {
+static void print_item(register basic* b) {
     basic_string_mail* m=&basic_string_message;
     unsigned int length=0,i; unsigned char newline=1; char digits[7]; int number;
     m->count=0;
@@ -35,8 +39,16 @@ static void print_item(basic* b) {
 #endif
     for(i=0;i<length;++i) b->host.putc(basic_string_buffer[i]);
 }
-void basic_string_execute(basic* b) {
+void basic_string_execute(register basic* b) {
     unsigned char request=b->request; b->request=0;
+#ifndef JRE8BOS_APP
+    /* Hosted direct-mode callers may pass read-only source. RND preparation
+     * rewrites only this working copy; stored lines are already writable. */
+    if(!b->running) {
+        if(strlen(b->cursor)>=sizeof b->text) { b->error=BASIC_FULL; return; }
+        memmove(b->text,b->cursor,strlen(b->cursor)+1); b->cursor=b->text;
+    }
+#endif
     if(request==BASIC_REQUEST_PRINT) {
         const char* next; unsigned char resumed=0;
 #ifdef JRE8BOS_APP

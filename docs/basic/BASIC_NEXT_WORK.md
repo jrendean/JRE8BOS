@@ -15,6 +15,21 @@ Accepted on both systems: [command dispatch recovery](completed/COMMAND_DISPATCH
 freeing 387/558 engine bytes on 6502/Z80 (2026-12-02). [Read channels](completed/READ_CHANNELS.md) implement two read-only channels; READCHK.BAS passed on both systems (2026-12-02). Writes remain a separate slice.
 Earlier guides are not a cumulative validation list.
 
+## Near-term priority (user direction, 2026-12-02)
+
+Code-space recovery and [math helpers](MATH_HELPERS.md) are implemented; hardware acceptance for math is pending. Next implement graphical text scrolling and sprite/image resources.
+Share graphics and resource implementations with native applications. RTC
+DATE$/TIME$ can follow as a small board binding when useful to the examples.
+The existing `/` already performs integer division; a separate spelling is
+unnecessary while all numbers are integers. Define MOD and any ABS/SGN/RND
+semantics before adding them.
+
+Defer write/append channels, multidimensional arrays and larger language designs
+(floating point, multiline IF, CONT, procedures and broader source changes)
+unless a concrete demo-game requirement needs them. Existing arrays and read
+channels cover the current demo scope. The table below is a longer-term backlog,
+not an instruction to implement the deferred items next. Audio hardware output now works on both CPUs; resume remaining sound work after the math/graphics batches.
+
 | Order | Work | Completion boundary |
 |---|---|---|
 | 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; define scrolling and richer formatting/layout as later slices |

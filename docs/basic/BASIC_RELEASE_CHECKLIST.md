@@ -16,7 +16,9 @@ profiling and documentation changes need no hardware session. Automated
 regressions cover the wider matrix. A final release check addresses remaining
 acceptance gaps and interactions, rather than restarting every past milestone.
 New CPU ports need their own initial bring-up; later patches use the same
-change-specific approach. Audio gates below remain explicitly paused.
+change-specific approach. Audio hardware output is now confirmed on both CPUs (2026-12-02); finish the current math/graphics batches, then resume the remaining audio gates.
+
+Audio update (2026-12-02): left/right LM324 output is confirmed on both CPUs. One amplifier is shared, so remaining lifecycle checks can run sequentially after the current BASIC batches.
 
 ## Required feature scope
 
@@ -95,9 +97,8 @@ the final-candidate and hardware gates below remain open.
   connection was corrected. Normal/error/Ctrl-C mute and recovery are accepted
   on Z80. This closes amplifier bring-up; CPU coverage remains separate below.
 - [ ] Repeat the audible tone, normal/error/Ctrl-C mute and recovery checks on
-  6502. Z80 acceptance does not establish the 6502 audio path.
-  On hold pending connection parts (user request, 2026-11-30); defer audio/PSG
-  feature work while input and memory work proceeds.
+  6502. Both left/right output paths are now confirmed (2026-12-02); the remaining item is explicit normal/error/Ctrl-C/recovery acceptance.
+  Parts have arrived; resume remaining audio work after the math/graphics batches, using the shared amp on one system at a time.
 - [x] Check reference/matrix/examples against the candidate, publish matching
   SD packages and test instructions, refresh managed emulator images, and record
   known limitations and physical acceptance in WORK_STATUS. Mark this checklist

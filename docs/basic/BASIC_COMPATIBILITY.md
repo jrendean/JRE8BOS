@@ -32,6 +32,7 @@ small existing C engine before committing to the long-term implementation.
 | Strings | A$..Z$, initially empty; [LET] assignment, + concatenation, parentheses; 255-byte checked values; one lazy four-bank string pool, no implicit conversion |
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
 | String functions | LEN/ASC/VAL return integers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
+| Integer math/random | ABS/SGN, two-argument MOD, RANDOMIZE and bounded RND; deterministic 16-bit stream, checked errors, prepared results retained during reparsing |
 | Output | `PRINT` numeric and string expressions; semicolon concatenates/suppresses final newline; comma inserts one space |
 | Flow | `REM`, colon-separated statements, `GOTO line`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
 | Loops | `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
@@ -59,7 +60,7 @@ separately from active release gates.
 
 ## Required later slices
 
-The nine-file format-15 package is documented in APP_OVERLAYS.md. Source
+The nine-file format-16 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -89,7 +90,7 @@ use logical offsets and are not saved. Deploy all nine matching package files.
   LCD and RTC bindings. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-14 caches.
+  Separate historical version-10 measurements from the current format-16 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

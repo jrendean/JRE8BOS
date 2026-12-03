@@ -188,6 +188,14 @@ ready:
 }
 void basic_memory_execute(basic* b) {
     unsigned char request=b->request; b->request=0;
+    if(request==BASIC_REQUEST_RANDOMIZE) {
+        int seed=basic_expression(b); basic_spaces(b);
+        if(b->error) return;
+        if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+        b->random_seed=(unsigned int)seed&65535U;
+        if(!b->random_seed) b->random_seed=1;
+        return;
+    }
 #ifdef JRE8BOS_APP
     if(request==BASIC_REQUEST_SPRITE) { basic_sprite_execute((basic_runtime*)b); return; }
     if(request==BASIC_REQUEST_LOCATE) {

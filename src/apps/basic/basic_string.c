@@ -1,6 +1,10 @@
+#if defined(__CC65__) && defined(BASIC_CACHE_INPUT)
+#pragma register-vars (on)
+#endif
 #include "basic_string.h"
 #include "basic_value.h"
 #include "app_capabilities.h"
+#include "app_random.h"
 /* Reversed decimal bytes shared by PRINT and STR$; at most six bytes. */
 unsigned char basic_format_number(int number,char* digits) {
     unsigned int magnitude; unsigned char i=0;
@@ -24,7 +28,7 @@ void basic_input_cache_reset(const char* base) {
  * validated first, then reparsed for their selected bytes. This avoids a
  * second 255-byte buffer per nesting level and preserves concatenation space. */
 static unsigned int expression(basic*,unsigned char,unsigned int,unsigned int,char*);
-static unsigned char expect(basic* b,char c) {
+static unsigned char expect(register basic* b,char c) {
     basic_spaces(b);
     if(*b->cursor!=c) { b->error=BASIC_SYNTAX; return 0; }
     ++b->cursor; return 1;
@@ -38,7 +42,7 @@ unsigned char basic_string_start(const char* p) {
     while(basic_letter(*p)) ++p;
     return (unsigned char)(*p=='$');
 }
-static unsigned char read_bytes(basic* b,unsigned int at,char* data,unsigned int n) {
+static unsigned char read_bytes(register basic* b,unsigned int at,char* data,unsigned int n) {
     if(!b->host.read(b,b->string_store,at,data,n)) { b->error=BASIC_IO; return 0; }
     return 1;
 }
@@ -53,16 +57,16 @@ static unsigned int clipped(unsigned int length,unsigned int skip,unsigned int c
     if(count>255U || (unsigned char)count>=n) return n;
     return (unsigned char)count;
 }
-static int numeric(basic* b,unsigned char depth) {
+static int numeric(register basic* b,unsigned char depth) {
     unsigned char old=b->depth; int result;
     b->depth=(unsigned char)(depth+1); result=basic_expression(b); b->depth=old;
     return result;
 }
-static unsigned int function(basic* b,unsigned char depth,unsigned char kind,
+static unsigned int function(register basic* b,unsigned char depth,unsigned char kind,
                              unsigned int skip,unsigned int count,char* out) {
-    const char *argument,*end; unsigned int length,start=0,n; int first,amount=32767;
+    const char *argument,*end; unsigned int start=0; unsigned char length,n; int first,amount=32767;
     if(!expect(b,'(')) return 0;
-    argument=b->cursor; length=expression(b,(unsigned char)(depth+1),0,0,0);
+    argument=b->cursor; length=(unsigned char)expression(b,(unsigned char)(depth+1),0,0,0);
     if(b->error || !expect(b,',')) return 0;
     first=numeric(b,depth); if(b->error) return 0;
     if(kind==3) {
@@ -76,7 +80,7 @@ static unsigned int function(basic* b,unsigned char depth,unsigned char kind,
         if(kind==2 && (unsigned int)amount<length) start=length-(unsigned int)amount;
     }
     if(!expect(b,')')) return 0;
-    end=b->cursor; n=clipped(length,start,(unsigned int)amount);
+    end=b->cursor; n=(unsigned char)clipped(length,start,(unsigned int)amount);
     count=clipped(n,skip,count);
     if(count) {
         b->cursor=argument;
@@ -85,12 +89,12 @@ static unsigned int function(basic* b,unsigned char depth,unsigned char kind,
     }
     return n;
 }
-static unsigned char constructor(basic* b) {
+static unsigned char constructor(register basic* b) {
     if(basic_word(b,"CHR$")) return 1;
     if(basic_word(b,"STR$")) return 2;
     return 0;
 }
-static unsigned int inkey(basic* b,unsigned int skip,unsigned int count,char* out) {
+static unsigned int inkey(register basic* b,unsigned int skip,unsigned int count,char* out) {
     unsigned int offset=(unsigned int)(b->cursor-6-key_cache.base);
     unsigned char mask,index; int key;
     if(offset>=80) { b->error=BASIC_FULL; return 0; }
@@ -109,7 +113,7 @@ static unsigned int inkey(basic* b,unsigned int skip,unsigned int count,char* ou
     if(clipped(1,skip,count)) *out=(char)key_cache.sample[offset];
     return 1;
 }
-static unsigned int atom(basic* b,unsigned char depth,unsigned int skip,unsigned int count,char* out) {
+static unsigned int atom(register basic* b,unsigned char depth,unsigned int skip,unsigned int count,char* out) {
     const char* start; unsigned int length=0,at,n; unsigned char size,kind=0; basic_string_target reference;
     basic_spaces(b);
     if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return 0; }
@@ -154,7 +158,7 @@ static unsigned int atom(basic* b,unsigned char depth,unsigned int skip,unsigned
     }
     return length;
 }
-static unsigned int expression(basic* b,unsigned char depth,unsigned int skip,unsigned int count,char* out) {
+static unsigned int expression(register basic* b,unsigned char depth,unsigned int skip,unsigned int count,char* out) {
     unsigned int used=0,offset,n,take;
     for(;;) {
         offset=skip>used?skip-used:0;
@@ -167,10 +171,10 @@ static unsigned int expression(basic* b,unsigned char depth,unsigned int skip,un
         ++b->cursor;
     }
 }
-unsigned int basic_string_format(basic* b) {
+unsigned int basic_string_format(register basic* b) {
     return expression(b,b->depth,0,255,basic_string_buffer);
 }
-void basic_string_assign(basic* b) {
+void basic_string_assign(register basic* b) {
     unsigned int length,start=1,count=255; int number; unsigned char mid=0;
     basic_string_target target;
     basic_spaces(b);
@@ -190,31 +194,65 @@ void basic_string_assign(basic* b) {
         if(!expect(b,')')) return;
     }
     if(!expect(b,'=')) return;
-    length=expression(b,b->depth,0,255,basic_string_buffer); basic_spaces(b);
+    length=expression(b,b->depth,0,255,basic_string_buffer);
     if(b->error) return;
-    if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+    /* The request driver validates the ending before any staged value is
+     * committed; share that check with PRINT rather than checking twice. */
     basic_string_stage(b,&target,length,start,count,mid);
 }
-int basic_string_number(basic* b,unsigned char kind) {
-    /* LEN/ASC share this recursive path with VAL. A 32-byte conversion window
-     * retains bounded streaming without reserving 64 bytes at every level. */
-    char buffer[32]; const char *argument,*end; unsigned int length,i,n=0;
-    unsigned char negative=0,state=0,c,d;
+static int numeric_function(register basic* b,unsigned char kind) {
+    unsigned int n; const char* start=b->cursor-3;
+    unsigned char peak=b->eval_peak;
+    if(kind==11) b->eval_peak=b->depth;
     if(!expect(b,'(')) return 0;
-    if(kind>=4) {
-        n=(unsigned int)basic_expression(b);
+
+    n=(unsigned int)basic_expression(b);
+    if(kind==12 && !b->error) {
+        int divisor;
+        if(!expect(b,',')) return 0;
+        divisor=basic_expression(b);
         if(b->error || !expect(b,')')) return 0;
-        if(kind==4) {
-            if(n>6) goto range;
-            return app_capabilities_default()->declared & (1u<<n) ? -1 : 0;
-        }
-        if(n>4 || (!n && kind!=7) || (kind==8 && n>2)) goto range;
-        if(!b->host.device) { b->error=BASIC_UNSUPPORTED; return 0; }
-        if(kind==5) --n; else if(kind==6) n+=3; else n+=kind==8?12:8;
-        return b->host.device((unsigned char)n);
+        if(!divisor) { b->error=BASIC_DIVZERO; return 0; }
+        if(divisor==-1) return 0;
+        /* The Z80 runtime returns a magnitude remainder for signed %. */
+#ifdef _Z80
+        return (int)n-((int)n/divisor)*divisor;
+#else
+        return (int)n%divisor;
+#endif
     }
+    if(b->error || !expect(b,')')) return 0;
+    if(kind==9) {
+        if((int)n==(-32767-1)) goto range;
+        return (int)n<0?-(int)n:(int)n;
+    }
+    if(kind==10) return (int)n<0?-1:n?1:0;
+    if(kind==11) {
+        if(!n || n>32767U) goto range;
+        n=app_random_next(&b->random_seed)%n;
+        basic_inline_number((char*)start,b->cursor,(int)n,
+            (unsigned char)(BASIC_DEPTH-b->eval_peak+b->depth));
+        if(peak>b->eval_peak) b->eval_peak=peak;
+        return (int)n;
+    }
+    if(kind==4) {
+        if(n>6) goto range;
+        return app_capabilities_default()->declared & (1u<<n) ? -1 : 0;
+    }
+    if(n>4 || (!n && kind!=7) || (kind==8 && n>2)) goto range;
+    if(!b->host.device) { b->error=BASIC_UNSUPPORTED; return 0; }
+    if(kind==5) --n; else if(kind==6) n+=3; else n+=kind==8?12:8;
+    return b->host.device((unsigned char)n);
+
+range: b->error=BASIC_RANGE; return 0;
+}
+int basic_string_number(register basic* b,unsigned char kind) {
+    char buffer[32]; const char *argument,*end; unsigned int n=0;
+    unsigned char length,i,negative=0,state=0,c,d;
+    if(kind>=4) return numeric_function(b,kind);
+    if(!expect(b,'(')) return 0;
     argument=b->cursor;
-    length=expression(b,b->depth,0,kind==1?0:kind==2?1:sizeof buffer,buffer);
+    length=(unsigned char)expression(b,b->depth,0,kind==1?0:kind==2?1:sizeof buffer,buffer);
     if(b->error || !expect(b,')')) return 0;
     end=b->cursor;
     if(kind==1) return (int)length;
@@ -246,7 +284,7 @@ range: b->error=BASIC_RANGE; return 0;
 
 /* Probe without allocating or emitting bytes. A grouped comparison belongs to
  * the numeric parser; a grouped string remains a string PRINT item. */
-unsigned char basic_string_value(basic* b) {
+unsigned char basic_string_value(register basic* b) {
     const char* start=b->cursor; unsigned char error,peak=b->eval_peak,result=0;
     if(!basic_string_start(start)) return 0;
     (void)expression(b,b->depth,0,0,0); basic_spaces(b);
@@ -254,24 +292,34 @@ unsigned char basic_string_value(basic* b) {
     if(!error) result=(*b->cursor=='=' || *b->cursor=='<' || *b->cursor=='>')?2:1;
     if(error==BASIC_SYNTAX || error==BASIC_TYPE) b->error=0;
     b->cursor=start; b->eval_peak=peak; return result;
-}int basic_string_compare(basic* b) {
+}int basic_string_compare(register basic* b) {
     const char *left=b->cursor,*right,*end; char first[32],second[32];
-    unsigned int a,z,i,n,at=0; int order=0; char op,extra=0;
-    a=expression(b,b->depth,0,0,0); basic_spaces(b);
+    /* Completed string expressions are bounded to 255 bytes. Keep only
+     * their lengths/chunk indexes narrow; user offsets stay full width. */
+    unsigned char a,z,n,at=0; int order=0; char op,extra=0;
+#ifdef _Z80
+    unsigned char i;
+#endif
+    a=(unsigned char)expression(b,b->depth,0,0,0); basic_spaces(b);
     if(b->error) return 0;
     op=*b->cursor;
     if(op!='=' && op!='<' && op!='>') { b->error=BASIC_TYPE; return 0; }
     ++b->cursor;
     if(*b->cursor=='=' || (op=='<' && *b->cursor=='>')) extra=*b->cursor++;
-    right=b->cursor; z=expression(b,b->depth,0,0,0); end=b->cursor;
+    right=b->cursor; z=(unsigned char)expression(b,b->depth,0,0,0); end=b->cursor;
     while(!b->error && !order && at<a && at<z) {
         n=a-at; if(n>z-at) n=z-at; if(n>32) n=32;
         b->cursor=left; (void)expression(b,b->depth,at,n,first);
         if(b->error) break;
         b->cursor=right; (void)expression(b,b->depth,at,n,second);
+#ifdef _Z80
+        /* Retain explicit unsigned ordering with the Z80 C runtime. */
         for(i=0;i<n && !order;++i)
             if((unsigned char)first[i]!=(unsigned char)second[i])
                 order=(unsigned char)first[i]<(unsigned char)second[i]?-1:1;
+#else
+        order=memcmp(first,second,n);
+#endif
         at+=n;
     }
     b->cursor=end;

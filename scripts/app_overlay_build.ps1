@@ -58,7 +58,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         $entry=Address $text '_app_overlay_api'
         if($entry -lt $base -or $entry -ge $base+$bytes.Length) { throw 'Overlay API outside image' }
         $kind=if($name -eq 'BASIC'){1}elseif($name -eq 'BASICIO'){3}elseif($name -eq 'BASICSTR'){4}elseif($name -eq 'BASICMEM'){5}elseif($name -eq 'BASICCTL'){6}elseif($name -eq 'BASICDEV'){7}elseif($name -eq 'VI'){8}elseif($name -eq 'BASICFIL'){9}else{2}; $cpu=if($Machine -eq '6502'){1}else{2}
-        $version=if($name -like 'BASIC*'){15}else{12}
+        $version=if($name -like 'BASIC*'){16}else{12}
         $header=[byte[]](74,56,79,86,$version,$cpu,$kind,0,0,0,0,0,0,0,0,0,0,0,0,0)
         $fields=@($base,$bytes.Length,$entry,$bss,$bssSize)
         for($i=0;$i -lt $fields.Count;$i++) { $header[8+$i*2]=[byte]($fields[$i] -band 255); $header[9+$i*2]=[byte](($fields[$i] -shr 8) -band 255) }

@@ -1,6 +1,8 @@
 <!-- Current implementation/acceptance: BASIC_VALIDATION_BATCH.md; future work: BASIC_NEXT_WORK.md. -->
 # Portable General-Purpose BASIC Plan
 
+Current user priorities: finish code-space recovery, then small additions, graphical scrolling and sprites. Write channels, multidimensional arrays and larger language designs are deferred unless a demo requirement needs them; see [the active backlog](BASIC_NEXT_WORK.md#near-term-priority-user-direction-2026-12-02).
+
 Current bounded file slice: [FILES and parser recovery](completed/FILE_SERVICES.md).
 FILES is implemented and hardware-accepted on both systems (2026-12-02); the [read channels](completed/READ_CHANNELS.md) implements bounded OPEN/CLOSE, LINE INPUT and EOF, accepted on both systems (2026-12-02).
 

@@ -1,3 +1,6 @@
+#if defined(__CC65__) && defined(BASIC_CACHE_INPUT)
+#pragma register-vars (on)
+#endif
 #include "basic_string.h"
 #include "basic_value.h"
 #include <string.h>
@@ -6,7 +9,7 @@
  * The value overlay owns parsing; READY prevents a false positive from yielding
  * the same unchanged statement indefinitely. Stored source is never modified. */
 #ifndef BASIC_STRING_MODULE
-unsigned char basic_needs_prepare(basic* b) {
+unsigned char basic_needs_prepare(register basic* b) {
     const char* saved=b->cursor; const char* p;
 #ifdef BASIC_ENGINE
     const char* start; unsigned char kind;
@@ -48,6 +51,12 @@ unsigned char basic_needs_prepare(basic* b) {
 }
 #endif
 #ifndef BASIC_ENGINE
+void basic_inline_number(char* target,const char* end,int value,unsigned char depth) {
+    unsigned int encoded=(unsigned int)value;
+    *target++=BASIC_INLINE_NUMBER; *target++=(char)encoded; *target++=(char)(encoded>>8);
+    *target++=(char)depth;
+    while(target<end) *target++=' ';
+}
 /* Target mode: 0=ordinary expression, 1=DIM bounds, 2=READ list. */
 static unsigned char next_value(const char** scan,unsigned char dimension) {
     const char *p=*scan,*start,*q; unsigned char kind;
@@ -75,9 +84,9 @@ static unsigned char next_value(const char** scan,unsigned char dimension) {
     }
     *scan=p; return 0;
 }
-void basic_prepare(basic* b) {
+void basic_prepare(register basic* b) {
     const char* start=b->cursor; const char* p=start; const char* end;
-    unsigned char kind,dimension=0; int value; unsigned int encoded; char* target;
+    unsigned char kind,dimension=0; int value;
     /* String assignments are evaluated entirely by BASICSTR, including indexes
      * and MID$ arguments. INPUT's literal prompt is not a numeric operand. */
     (void)basic_word(b,"LET"); basic_spaces(b); p=b->cursor;
@@ -113,10 +122,8 @@ void basic_prepare(basic* b) {
             } else value=basic_string_compare(b);
             b->depth=0;
             if(b->error) goto done;
-            end=b->cursor; target=(char*)p; encoded=(unsigned int)value;
-            *target++=BASIC_INLINE_NUMBER; *target++=(char)encoded; *target++=(char)(encoded>>8);
-            *target++=(char)(BASIC_DEPTH-b->eval_peak+1);
-            while(target<end) *target++=' ';
+            end=b->cursor;
+            basic_inline_number((char*)p,end,value,(unsigned char)(BASIC_DEPTH-b->eval_peak+1));
             p=end;
             /* A following DIM declaration is outside the completed bound. */
             if(dimension==1) {

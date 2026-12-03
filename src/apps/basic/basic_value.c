@@ -1,8 +1,11 @@
+#if defined(__CC65__) && defined(BASIC_CACHE_INPUT)
+#pragma register-vars (on)
+#endif
 #define BASIC_VALUE_ALIASES
 #include "basic_value.h"
 #include "basic_string.h"
 #include <string.h>
-void BASIC_VALUE_CALL spaces(basic *b) BASIC_VALUE_CALL_END {
+void BASIC_VALUE_CALL spaces(register basic *b) BASIC_VALUE_CALL_END {
     const char* p=b->cursor;
     while(*p==' ' || *p=='\t') ++p;
     b->cursor=p;
@@ -24,26 +27,25 @@ unsigned char BASIC_VALUE_CALL basic_boundary(const char* p) BASIC_VALUE_CALL_EN
     while(*p==' ' || *p=='\t') ++p;
     return (unsigned char)(!*p || *p==':' || basic_token(p,"ELSE"));
 }
-unsigned char word(basic *b,const char *s)
+unsigned char word(register basic *b,const char *s)
 {
     const char* end; spaces(b); end=basic_token(b->cursor,s);
     if(!end) return 0;
     b->cursor=end; return 1;
 }
-int checked(basic *b,long n)
-{
+int checked(register basic* b,long n) {
     if(n < -32768L || n > 32767L) { b->error=BASIC_RANGE; return 0; }
     return (int)n;
 }
-int expression(basic *b);
+int expression(register basic *b);
 #ifdef BASIC_ENGINE
-unsigned char basic_input_kind(basic* b) {
+unsigned char basic_input_kind(register basic* b) {
     return word(b,"STICK")?5:word(b,"STRIG")?6:word(b,"MOUSE")?7:0;
 }
 #endif
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 unsigned char basic_numeric_function(const char** cursor) {
-static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0EOF\0";
+static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0EOF\0ABS\0SGN\0RND\0MOD\0";
     const char *name=names,*p; unsigned char kind=1;
     while(*name) {
         p=basic_token(*cursor,name);
@@ -56,7 +58,7 @@ static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0EOF\0";
 }
 #endif
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
-void basic_arrays_clear(basic* b) {
+void basic_arrays_clear(register basic* b) {
 #ifdef JRE8BOS_APP
     basic_channels_reset(b);
 #endif
@@ -67,7 +69,7 @@ void basic_arrays_clear(basic* b) {
     memset(b->arrays,0,sizeof b->arrays);
 }
 #endif
-unsigned char basic_parse_target(basic* b,basic_target* target) {
+unsigned char basic_parse_target(register basic* b,basic_target* target) {
     unsigned char bytes[2]; unsigned int base,limit; int index;
     spaces(b);
     if(!letter(*b->cursor)) { b->error=BASIC_SYNTAX; return 0; }
@@ -92,18 +94,17 @@ unsigned char basic_parse_target(basic* b,basic_target* target) {
     target->offset=base+2+(unsigned int)index*2; return 1;
 }
 static int decode(const char* bytes) {
-    unsigned int value=(unsigned char)bytes[0]|((unsigned int)(unsigned char)bytes[1]<<8);
-    if((unsigned char)bytes[1]&128) return (int)(value&0x7FFFU)+(-32767-1);
-    return (int)value;
+    /* Sign-extend explicitly, including on wider host ints. */
+    return (int)(signed char)bytes[1]*256+(unsigned char)bytes[0];
 }
-int basic_value_get(basic* b,const basic_target* target) {
+int basic_value_get(register basic* b,const basic_target* target) {
     char bytes[2];
     if(target->offset==BASIC_SCALAR_OFFSET) return b->variables[target->variable];
     if(!b->host.read(b,b->array_store,target->offset,bytes,2)) { b->error=BASIC_IO; return 0; }
     return decode(bytes);
 }
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_DEVICE_MODULE) && !defined(BASIC_MEMORY_MODULE)
-void basic_value_set(basic* b,const basic_target* target,int value) {
+void basic_value_set(register basic* b,const basic_target* target,int value) {
     unsigned char bytes[2]; unsigned int encoded=(unsigned int)value;
     if(target->offset==BASIC_SCALAR_OFFSET) { b->variables[target->variable]=value; return; }
     bytes[0]=(unsigned char)encoded; bytes[1]=(unsigned char)(encoded>>8);
@@ -114,12 +115,12 @@ void basic_value_set(basic* b,const basic_target* target,int value) {
  * every recursive numeric/string atom's stack frame. The cc65 build keeps
  * the inline form: its string overlay cannot afford the extra helper code. */
 #ifdef _Z80
-static int reference(basic* b) {
+static int reference(register basic* b) {
     basic_target target;
     return basic_parse_target(b,&target)?basic_value_get(b,&target):0;
 }
 #endif
-static int atom(basic *b)
+static int atom(register basic *b)
 {
     unsigned int n=0; int value=0; char c; unsigned char negative=0,d;
 #ifndef _Z80
@@ -193,7 +194,7 @@ static int atom(basic *b)
     }
     return value;
 }
-static int product(basic *b)
+static int product(register basic *b)
 {
     int a=atom(b),v; char op;
     for(;;) {
@@ -207,7 +208,7 @@ static int product(basic *b)
         else a=a/v;
     }
 }
-static int sum(basic *b)
+static int sum(register basic *b)
 {
     int a=product(b),v; char op;
     for(;;) {
@@ -221,7 +222,7 @@ int basic_compare(int order,char op,char second) {
     if(!order) return (op=='=' || second=='=')?-1:0;
     return (order<0?op=='<':(op=='>' || second=='>'))?-1:0;
 }
-int expression(basic *b)
+int expression(register basic *b)
 {
     int a=sum(b),v; char op,second=0;
     spaces(b); op=*b->cursor;
@@ -233,7 +234,7 @@ int expression(basic *b)
 }
 
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
-void basic_assignment(basic* b) {
+void basic_assignment(register basic* b) {
     int value; unsigned char variable; const char* p;
     spaces(b); p=b->cursor;
     if(word(b,"MID$")) { b->cursor=p; b->request=BASIC_REQUEST_ASSIGN; return; }
@@ -248,7 +249,7 @@ void basic_assignment(basic* b) {
 }
 #endif
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
-void basic_numeric_assign(basic* b) {
+void basic_numeric_assign(register basic* b) {
     int value; basic_target target;
     if(!basic_parse_target(b,&target)) return; spaces(b);
     if(*b->cursor!='=') { b->error=BASIC_SYNTAX; return; }

@@ -1,5 +1,9 @@
 # Work status and completion boundaries
 
+[BASIC math helpers](basic/MATH_HELPERS.md) implemented (2026-12-02), automated checks pass on both CPUs; hardware acceptance pending. Next commit is scrolling and sprite resources. User confirms LM324 left/right audio output on both CPUs with one shared amp; remaining sound work resumes after these BASIC batches.
+
+[BASIC session/parser and loader recovery](basic/completed/SESSION_SPACE.md) completed automated validation (2026-12-02). Frontend free space is now 87/257 bytes and engine free space 56/2,303 bytes on 6502/Z80. Both memory gates and 12 final guest checks pass; no new hardware scenario. Near-term work is small math/random bindings, scrolling and sprites; storage/array extensions and larger language designs are deferred unless the demo needs them.
+
 [BASIC read channels](basic/completed/READ_CHANNELS.md) implemented (2026-12-02); hardware-accepted on both systems by user report (2026-12-02). Two read-only channels, LINE INPUT/EOF and shared native text-reader services. Both emulator targets and physical systems pass; no further file-channel hardware check is pending.
 
 [BASIC command dispatch recovery](basic/completed/COMMAND_DISPATCH.md) implemented

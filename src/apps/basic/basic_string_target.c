@@ -1,6 +1,9 @@
+#if defined(__CC65__) && defined(BASIC_CACHE_INPUT)
+#pragma register-vars (on)
+#endif
 #include "basic_string.h"
 #include "basic_value.h"
-unsigned char basic_string_target_parse(basic* b,basic_string_target* t) {
+unsigned char basic_string_target_parse(register basic* b,basic_string_target* t) {
     unsigned char variable,d[5]; unsigned int base,limit; int index;
     basic_spaces(b);
     if(!basic_letter(*b->cursor) || b->cursor[1]!='$') { b->error=BASIC_TYPE; return 0; }

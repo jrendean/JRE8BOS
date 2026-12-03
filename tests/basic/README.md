@@ -1,3 +1,5 @@
+Math helpers: [validation and MATHCHK.BAS](../../docs/basic/MATH_HELPERS.md). One new hardware command per CPU; no interaction or previous suite replay is required.
+
 Hardware-accepted read channels (both systems, 2026-12-02): [validation and recorded hardware procedure](../../docs/basic/completed/READ_CHANNELS.md). READCHK.BAS passed; no further read-channel hardware testing is pending.
 
 # BASIC prototype checks
@@ -25,10 +27,10 @@ compilers: aligned/exact payload requests around 492/512-byte boundaries,
 payload/BSS guards, fault rejection, close-on-error and capture checkpoints.
 See [overlay-read measurements](../../docs/basic/completed/OVERLAY_READ_PERFORMANCE.md).
 
-## Performance/memory candidate: private format 15
+## Performance/memory candidate: private format 16
 
 Install all nine matching BASIC files from output/sd/<cpu>/OS together. BASIC's
-seven code modules use header version 15; the shared FWRITE remains version 12.
+seven code modules use header version 16; the shared FWRITE remains version 12.
 VI files, OS ABI, ROM and ATtiny firmware are unchanged. Old BASIC modules are
 rejected even with valid CRCs. Source stays ordinary ASCII with the same limits.
 

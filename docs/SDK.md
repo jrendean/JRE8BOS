@@ -412,3 +412,5 @@ is checked before each OS refill; callers needing an immediate operation-boundar
 check should check there too. File offsets may advance on failed operations;
 callers must define their own recovery/commit contract. This app-linked C helper
 adds no resident ABI or BASIC dependency, and native games call it directly.
+
+Native games can link app_random.c and include app_random.h for the same deterministic 16-bit generator as BASIC. Callers own an unsigned-int state; zero seeds map to one. app_random_next updates that state and returns the next 16-bit value. No interpreter or resident ABI is involved.

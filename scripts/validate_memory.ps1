@@ -96,7 +96,7 @@ function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor) {
         Assert-Ok (Test-Path -LiteralPath $path) "Missing app overlay: $path"
         $data=[IO.File]::ReadAllBytes($path)
         Assert-Ok ($data.Length -ge 20) "Truncated overlay header: $path"
-        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($Editor -or $role[1] -eq 2){12}else{15}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
+        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($Editor -or $role[1] -eq 2){12}else{16}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
         $words=@(); foreach($at in @(8,10,12,14,16,18)) { $words+=([int]$data[$at]+256*[int]$data[$at+1]) }
         $base=$words[0]; $size=$words[1]; $api=$words[2]; $bss=$words[3]; $bssSize=$words[4]
         Assert-Ok ($base -eq 0x4200 -and $size -gt 0 -and $data.Length -eq $size+20 -and $base+$size -le 0x7D00) "Invalid overlay payload bounds: $path"

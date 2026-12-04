@@ -75,3 +75,15 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
     }
     Write-Output ('{0} {1}: image {2}, BSS {3}, end ${4:X4}, region limit ${5:X4}' -f $Machine,$name,$bytes.Length,$bssSize,($bss+$bssSize),$limit)
 }
+
+# One source/flag recipe for the file writer shared by BASIC, VI and GAMECFG.
+function Build-SharedFileWriter {
+    $rtc=if($Machine -eq '6502'){'src/platform/6502/app/rtc_timestamp_6502.s'}else{'src/platform/z80/app/rtc_timestamp_z80.asm'}
+    $read=if($Machine -eq '6502'){'src/platform/6502/common/vera_sd_read_6502.s'}else{'src/platform/z80/common/vera_sd_read_z80.asm'}
+    $write=if($Machine -eq '6502'){'src/platform/6502/common/vera_sd_write_6502.s'}else{'src/platform/z80/common/vera_sd_write_z80.asm'}
+    $writerIo=if($Machine -eq 'z80'){@('src/platform/z80/common/io_z80.asm')}else{@()}
+    Build 'FWRITE' (@('src/apps/app_file_overlay.c','src/apps/app_fat_file_write.c','src/apps/app_platform_block.c',
+        'src/drivers/driver_vera_sd.c','src/drivers/driver_vera_sd_write.c','src/drivers/block_device.c','src/drivers/block_device_write.c',
+        'src/drivers/fat_read.c','src/drivers/fat_write_common.c','src/drivers/fat_timestamp.c','src/drivers/fat_file_write.c',
+        $rtc,$read,$write)+$writerIo) @('-DFAT_MUTATION_ONLY','-DFAT_FILE_STREAM') $false
+}

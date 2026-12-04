@@ -1,5 +1,10 @@
 # Initial local MOD corpus assessment
 
+Current playback work is documented in [MODPLAY](MODPLAY.md). A limited native
+proof player now has both-CPU emulator evidence and accepted physical playback/stop checks.
+The assessment below records the earlier investigation, not current implementation status.
+The inventory and unmeasured statements below describe the original assessment.
+
 Read-only inspection, 2026-12-02. Four original files were inspected and their
 SHA-256 hashes were unchanged afterward. No playback, decoder conformance,
 CPU throughput or audible test has been performed. The 694 KB example is not

@@ -113,6 +113,14 @@ function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor) {
         Assert-Ok ($crc -eq $words[5]) "Overlay CRC mismatch: $path"
     }
 }
+function Validate-Resource-Workspace($mapPath) {
+    $text=Get-Content -LiteralPath $mapPath -Raw
+    $match=[regex]::Match($text,'_app_resource_workspace\s+(?:=\s*\$)?([0-9A-Fa-f]{4,6})\b')
+    Assert-Ok $match.Success "Missing native resource workspace in $mapPath"
+    $address=[Convert]::ToInt32($match.Groups[1].Value,16)
+    Assert-Ok ($address -ge 0x2D00 -and $address+128 -le 0x4000) 'Native resource workspace overlaps mapped bank window'
+}
+
 function Validate-6502-App-Maps($dir) {
     $expected = @($AppComs -split '\s+' | Where-Object { $_ })
     $stackTop = 0x7F00
@@ -121,6 +129,7 @@ function Validate-6502-App-Maps($dir) {
         $base = [IO.Path]::GetFileNameWithoutExtension($name)
         $mapPath = Join-Path $dir ($base + ".map")
         $segments = Read-Segments $mapPath
+        if($name -eq 'MODPLAY.COM') {Validate-Resource-Workspace $mapPath}
         $startup = Require-Segment $segments "STARTUP" $mapPath
         $imageEnd = $startup.End
         Assert-Ok ($startup.Start -eq 0x2D00) ("6502 {0} STARTUP starts at `${1:X4}, expected `$2D00" -f $name, $startup.Start)
@@ -134,7 +143,9 @@ function Validate-6502-App-Maps($dir) {
         }
         $stackMargin = $stackTop - $imageEnd - 1
         Assert-Ok ($stackMargin -ge $minStackMargin) ("6502 {0} leaves only {1} bytes before app stack/guard `$7F00; minimum is {2}" -f $name, $stackMargin, $minStackMargin)
-        if($name -eq 'VI.COM') {
+        if($name -eq 'GAMECFG.COM') {
+            Assert-Ok ($imageEnd -lt 0x4000) 'GAMECFG frontend overlaps the writer overlay window'
+        } elseif($name -eq 'VI.COM') {
             Assert-Ok ($imageEnd -lt 0x4000 -and $segments['BSS'].End -lt 0x4000) 'VI fixed frontend/buffers overlap the bank window'
             Validate-App-Overlays $dir 1 -Editor
         } elseif($name -eq 'BASIC.COM') {
@@ -153,8 +164,15 @@ function Validate-Z80-App-Maps($dir) {
         $head = Require-Symbol $symbols "__head" $mapPath
         $tail = Require-Symbol $symbols "__tail" $mapPath
         $bss = Require-Symbol $symbols "__BSS_head" $mapPath
+        if($name -eq 'MODPLAY.COM') {
+            Validate-Resource-Workspace $mapPath
+            $strings=Require-Symbol $symbols '__rocode_crt_common_tail' $mapPath
+            Assert-Ok ($strings -le $bss) 'MODPLAY initialized strings lie after BSS and would not be loaded'
+        }
         Assert-Ok ($head -eq 0x2D00) ("Z80 {0} image starts at `${1:X4}, expected `$2D00" -f $name, $head)
-        if($name -eq 'VI.COM') {
+        if($name -eq 'GAMECFG.COM') {
+            Assert-Ok ($bss -ge $head -and $tail -le 0x4000) 'GAMECFG frontend overlaps the writer overlay window'
+        } elseif($name -eq 'VI.COM') {
             Assert-Ok ($bss -ge $head -and $tail -le 0x4000) 'VI fixed frontend/buffers overlap the bank window'
             Validate-App-Overlays $dir 2 -Editor
         } elseif($name -eq 'BASIC.COM') {

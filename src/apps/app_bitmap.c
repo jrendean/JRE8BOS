@@ -22,6 +22,7 @@ unsigned char app_bitmap_clear(unsigned char color,unsigned char (*checkpoint)(v
     }
     return 1;
 }
+#ifndef APP_BITMAP_NO_LINE
 unsigned char app_bitmap_line(int x,int y,int x2,int y2,unsigned char color,unsigned char (*checkpoint)(void)) {
     int dx,dy,sx=1,sy=1,error,two;
     if(x<0 || x>=320 || y<0 || y>=240 || x2<0 || x2>=320 || y2<0 || y2>=240 || color>15) return 0;
@@ -36,6 +37,7 @@ unsigned char app_bitmap_line(int x,int y,int x2,int y2,unsigned char color,unsi
         if(two<dx) { error+=dx; y+=sy; }
     }
 }
+#endif /* APP_BITMAP_NO_LINE */
 #endif
 #ifndef APP_BITMAP_NO_CIRCLE
 unsigned char app_bitmap_circle(int x,int y,int radius,unsigned char color,unsigned char (*checkpoint)(void)) {

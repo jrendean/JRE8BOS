@@ -5,9 +5,11 @@
 #include "app_control.h"
 #include "app_input.h"
 #include "app_frame.h"
+#include "app_game_settings.h"
 #include "app_psg_effect.h"
 br_model br_game; /* Named for native debugger inspection; not a serialized ABI. */
 static app_input_state_t input;
+static app_game_settings preferences;
 static app_psg_effect effect;
 static br_mouse_axis mouse;
 static br_menu_repeat menu_keys;
@@ -69,10 +71,12 @@ static void show(unsigned char scene,unsigned char selection) {
     collecting=was_collecting;
 }
 void transient_main(void) {
-    unsigned char old_selection,directions,event,i,failed=0,flags,lost,active_owner,navigation;
+    unsigned char old_selection,directions,event,i,failed=0,flags,lost,active_owner,navigation,settings_mask;
     int mouse_dx;
     unsigned int position;
     app_puts("BRICKRUN: original brick breaker; Ctrl-C exits at any time\n");
+    app_game_settings_load("BRICKRUN",&preferences,&settings_mask);
+    sensitivity=preferences.value[APP_GAME_MOUSE];
     app_input_reset(&input); app_psg_effect_init(&effect); budget=64;
     if(!br_view_begin(checkpoint)) { failed=(unsigned char)!done; goto cleanup; }
     show(scene,selection);
@@ -94,7 +98,7 @@ void transient_main(void) {
         mouse_dx=input.mouse_x;lost=input.input_lost;flags=extras;extras=0;
         pointer_x=app_input_move_axis(pointer_x,input.mouse_x,319);
         /* Reverse Y through mirrored coordinates: no negation of INT_MIN. */
-        pointer_y=239-app_input_move_axis(239-pointer_y,input.mouse_y,239);
+        pointer_y=preferences.value[APP_GAME_INVERT_Y]?239-app_input_move_axis(239-pointer_y,input.mouse_y,239):app_input_move_axis(pointer_y,input.mouse_y,239);
         /* Consume before drawing: events captured by renderer checkpoints now
          * remain pending for the next step instead of being cleared/lost. */
         app_input_begin_frame(&input);
@@ -116,8 +120,8 @@ void transient_main(void) {
                 position=br_mouse_step(&mouse,position,mouse_dx,sensitivity);
             }
             else {
-                if((directions&(APP_ACTION_LEFT|APP_ACTION_RIGHT))==APP_ACTION_LEFT) position=app_input_move_axis(position,-5,256);
-                if((directions&(APP_ACTION_LEFT|APP_ACTION_RIGHT))==APP_ACTION_RIGHT) position=app_input_move_axis(position,5,256);
+                if((directions&(APP_ACTION_LEFT|APP_ACTION_RIGHT))==APP_ACTION_LEFT) position=app_input_move_axis(position,-(int)preferences.value[active_owner==2?APP_GAME_SNES:APP_GAME_KEYS],256);
+                if((directions&(APP_ACTION_LEFT|APP_ACTION_RIGHT))==APP_ACTION_RIGHT) position=app_input_move_axis(position,preferences.value[active_owner==2?APP_GAME_SNES:APP_GAME_KEYS],256);
             }
             last_owner=active_owner;
             br_move(&br_game,(int)position+32);

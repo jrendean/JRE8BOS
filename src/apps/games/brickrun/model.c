@@ -11,15 +11,18 @@ static void board(br_model* m) {
 }
 void br_new(br_model* m) { memset(m,0,sizeof *m); m->paddle=160; m->lives=3; m->level=1; board(m); }
 void br_move(br_model* m,int position) {
-    m->paddle=position<32?32:position>288?288:position;
+    m->paddle=(int16_t)(position<32?32:position>288?288:position);
     if(m->mode==BR_SERVE) m->x=m->paddle*16;
 }
 void br_launch(br_model* m) {
     if(m->mode==BR_SERVE) { m->mode=BR_PLAY; m->dx=(m->level&1)?20:-20; m->dy=-(32+m->level*4); }
 }
 static unsigned char hit(br_model* m,int oldx,int oldy) {
-    int x=m->x/16,y=m->y/16,r0,r1,c0,c1,row,col,left,top; unsigned char at;
-    if(y+BR_RADIUS<BR_BRICK_Y || y-BR_RADIUS>=BR_BRICK_Y+(BR_ROWS-1)*BR_BRICK_DY+BR_BRICK_H) return 0;
+    int x,y,r0,r1,c0,c1,row,col,left,top; unsigned char at;
+    /* Reject in Q4 before dividing: most flight is below the brick band.
+     * Walls clamp x/y before this call, so these coordinate shifts are unsigned. */
+    if(m->y<(BR_BRICK_Y-BR_RADIUS)*16 || m->y>=(BR_BRICK_Y+(BR_ROWS-1)*BR_BRICK_DY+BR_BRICK_H+BR_RADIUS)*16) return 0;
+    x=(unsigned int)m->x>>4;y=(unsigned int)m->y>>4;
     r0=y-BR_RADIUS<BR_BRICK_Y?0:(y-BR_RADIUS-BR_BRICK_Y)/BR_BRICK_DY;
     r1=(y+BR_RADIUS-BR_BRICK_Y)/BR_BRICK_DY; if(r1>=BR_ROWS) r1=BR_ROWS-1;
     c0=(x-BR_RADIUS-BR_BRICK_X)/BR_BRICK_DX; if(c0<0) c0=0;
@@ -28,10 +31,10 @@ static unsigned char hit(br_model* m,int oldx,int oldy) {
         at=(unsigned char)(row*BR_COLS+col); if(!m->bricks[at]) continue;
         left=BR_BRICK_X+col*BR_BRICK_DX; top=BR_BRICK_Y+row*BR_BRICK_DY;
         if(x+BR_RADIUS<left || x-BR_RADIUS>=left+BR_BRICK_W || y+BR_RADIUS<top || y-BR_RADIUS>=top+BR_BRICK_H) continue;
-        if(oldx/16+BR_RADIUS<=left) { m->dx=-m->dx; m->x=(left-BR_RADIUS-1)*16; }
-        else if(oldx/16-BR_RADIUS>=left+BR_BRICK_W) { m->dx=-m->dx; m->x=(left+BR_BRICK_W+BR_RADIUS)*16; }
-        else if(oldy/16+BR_RADIUS<=top) { m->dy=-m->dy; m->y=(top-BR_RADIUS-1)*16; }
-        else { m->dy=-m->dy; m->y=(top+BR_BRICK_H+BR_RADIUS)*16; }
+        if(oldx/16+BR_RADIUS<=left) { m->dx=-m->dx; m->x=(int16_t)((left-BR_RADIUS-1)*16); }
+        else if(oldx/16-BR_RADIUS>=left+BR_BRICK_W) { m->dx=-m->dx; m->x=(int16_t)((left+BR_BRICK_W+BR_RADIUS)*16); }
+        else if(oldy/16+BR_RADIUS<=top) { m->dy=-m->dy; m->y=(int16_t)((top-BR_RADIUS-1)*16); }
+        else { m->dy=-m->dy; m->y=(int16_t)((top+BR_BRICK_H+BR_RADIUS)*16); }
         --m->bricks[at]; m->score+=10; if(!m->bricks[at]) --m->remaining;
         m->dirty[at>>3]|=(unsigned char)(1<<(at&7)); return BR_HIT;
     }
@@ -65,6 +68,7 @@ unsigned char br_tick(br_model* m) {
     }
     return m->event;
 }
+#ifndef BR_NO_REPLAY_HASH
 static uint16_t hash_byte(uint16_t h,unsigned char v) { return (uint16_t)((h^v)*251U); }
 uint16_t br_hash(const br_model* m) {
     uint16_t h=1; unsigned char i;
@@ -77,3 +81,5 @@ uint16_t br_hash(const br_model* m) {
     h=hash_byte(h,(unsigned char)m->paddle); h=hash_byte(h,(unsigned char)(m->paddle>>8));
     h=hash_byte(h,m->remaining); for(i=0;i<BR_CELLS;++i) h=hash_byte(h,m->bricks[i]); return h;
 }
+
+#endif /* BR_NO_REPLAY_HASH */

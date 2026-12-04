@@ -60,3 +60,7 @@ depend on BASIC.
 
 See [BRICKRUN](BRICKRUN.md) for the implementation and evidence. It remains a
 candidate with open release gates, not proof that every timing goal is met.
+
+## Capture ownership and fresh-state tests
+
+A reduced APP_VERA_SAVE_COLORS prefix requires agreement across all translation units and modification of only that prefix. Keep the SDK default at 256; verify full palette restoration. When testing relaunch, wait for fresh rendering rather than accepting a label retained in VRAM. Reuse shared settings rather than adding per-game formats.

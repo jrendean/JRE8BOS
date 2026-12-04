@@ -50,7 +50,10 @@ both-CPU model and guest checks using the existing emulator library.
 `make test_basic` runs the shared engine fixtures. Emulator feature work is
 [paused with a resume backlog](emulator/docs/PAUSED.md).
 
-[BRICK RUN](docs/BRICKRUN.md) is the first playable standalone game candidate for both CPUs. It uses shared native SDK services directly and ships as one GAMES/BRICKRUN.COM; hardware play/pacing acceptance remains open.
+[MODPLAY](docs/MODPLAY.md) is a minimal native MOD/PCM proof player; both-CPU tests and physical playback/stop checks pass.
+[GAMECFG](docs/GAME_SETTINGS.md) supplies shared saved control preferences; its persistence/reset check is accepted on both boards.
+
+[BRICK RUN](docs/BRICKRUN.md) is the first playable standalone game candidate for both CPUs. It uses shared native SDK services directly and ships as one GAMES/BRICKRUN.COM; the current hardware gameplay/mouse batch is accepted; release hardening remains.
 
 ## Repository Layout
 

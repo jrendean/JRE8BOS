@@ -21,11 +21,28 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.OVL"),(Join-Path $BasicRoot "$board/BASICIO.OVL"),(Join-Path $BasicRoot "$board/BASICSTR.OVL"),(Join-Path $BasicRoot "$board/BASICMEM.OVL"),(Join-Path $BasicRoot "$board/BASICCTL.OVL"),(Join-Path $BasicRoot "$board/BASICDEV.OVL"),(Join-Path $BasicRoot "$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
     $fileModule=Join-Path $BasicRoot "$board/BASICFIL.OVL"
     if(Test-Path -LiteralPath $fileModule) { Copy-Item -LiteralPath $fileModule -Destination (Join-Path $staged 'OS') }
-    if($case -eq 'c-text' -or $case -eq 'c-game' -or $case -eq 'c-effects' -or $case.StartsWith('brickrun')) {
-        $native=if($case -eq 'c-text'){'TEXTDEMO.COM'}elseif($case -eq 'c-effects'){'SFXDEMO.COM'}elseif($case.StartsWith('brickrun')){'BRICKRUN.COM'}else{'GAME.COM'}
+    if($case -eq 'c-text' -or $case -eq 'c-game' -or $case -eq 'c-effects' -or $case.StartsWith('brickrun') -or $case -eq 'modplay') {
+        $native=if($case -eq 'c-text'){'TEXTDEMO.COM'}elseif($case -eq 'c-effects'){'SFXDEMO.COM'}elseif($case.StartsWith('brickrun')){'BRICKRUN.COM'}elseif($case -eq 'modplay'){'MODPLAY.COM'}else{'GAME.COM'}
         $nativePath=Join-Path $NativeRoot "$board/$native"
         if(!(Test-Path -LiteralPath $nativePath)) { if($nativeExplicit){throw "Missing requested native fixture: $nativePath"}; $nativePath=Join-Path $repoRoot "output/$board/$native" }
         Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'GAMES')
+    }
+    if($case.StartsWith('brickrun') -or $case -eq 'gamecfg') {
+        foreach($name in @('GAMES/BRICKRUN.CFG','GAMES/J8GAME.CFG')) { $testConfig=Join-Path $staged $name;if(Test-Path -LiteralPath $testConfig){Remove-Item -LiteralPath $testConfig} }
+    }
+    if($case -eq 'gamecfg') {
+        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/GAMECFG.COM") -Destination (Join-Path $staged 'OS/GAMECFG.COM')
+        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/BRICKRUN.COM") -Destination (Join-Path $staged 'GAMES/BRICKRUN.COM')
+        $env:JRE8BOS_BRICKRUN_MAP=Join-Path $NativeRoot "$board/BRICKRUN.map"
+    }
+    if($case -eq 'modplay') {
+        & (Join-Path $repoRoot 'tests/mod/create_fixtures.ps1') -Destination (Join-Path $staged 'MODS')
+        $local=Join-Path $repoRoot 'tests/fixtures/mod/local'
+        foreach($name in @('1979AA.MOD','STARWAR.MOD')) {
+            if(Test-Path -LiteralPath (Join-Path $local $name)) {Copy-Item -LiteralPath (Join-Path $local $name) -Destination (Join-Path $staged 'MODS')}
+        }
+        $env:JRE8BOS_MOD_CORPUS=if((Test-Path (Join-Path $staged 'MODS/1979AA.MOD')) -and (Test-Path (Join-Path $staged 'MODS/STARWAR.MOD'))){'1'}else{'0'}
+        $env:JRE8BOS_MODPLAY_MAP=Join-Path (Split-Path $nativePath -Parent) 'MODPLAY.map'
     }
     if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-') -or $case.StartsWith('fil-')) {
         $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}elseif($case.StartsWith('dev-')){'BASICDEV.OVL'}elseif($case.StartsWith('ctl-')){'BASICCTL.OVL'}elseif($case.StartsWith('fil-')){'BASICFIL.OVL'}else{'BASIC.OVL'}

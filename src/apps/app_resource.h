@@ -17,6 +17,14 @@ typedef enum {
 app_resource_status_t app_resource_load_file(const char* filename,
                                              unsigned char* object_id);
 void app_resource_release(unsigned char object_id);
+/* Strict native flat-cache transfers. Nonreentrant; app_resource_transfer.c
+ * requires its private 128-byte workspace below $4000 (map/runtime checked).
+ * Returns zero on error; earlier chunks may already have been transferred. */
+unsigned char app_resource_read(unsigned char object,unsigned int offset,
+    unsigned char* data,unsigned int length);
+
+unsigned char app_resource_write(unsigned char object,unsigned int offset,
+    const unsigned char* data,unsigned int length);
 const char* app_resource_status_text(app_resource_status_t status);
 /* Raw memory-bank error from the most recent load, for diagnostics. */
 unsigned char app_resource_bank_status(void);

@@ -37,6 +37,34 @@ static void run(void) {
     lone_brick(2);event=br_tick(&m);assert(event&BR_HIT);
     assert(m.bricks[0]==1 && m.remaining==1 && m.dirty[0]==1 && m.dy<0);
     assert(m.score==10);br_tick(&m);assert(!m.dirty[0] && m.score==10);
+    /* Maximum-speed top contacts at every grid cell: one damage/dirty bit,
+     * then separation. Other cells are empty, so rows cannot mask a miss. */
+    for(i=0;i<BR_CELLS;++i) {
+        br_new(&m);memset(m.bricks,0,sizeof m.bricks);m.bricks[i]=2;m.remaining=1;m.mode=BR_PLAY;
+        m.x=(int16_t)((BR_BRICK_X+(i%BR_COLS)*BR_BRICK_DX+BR_BRICK_W/2)*16);
+        m.y=(int16_t)((BR_BRICK_Y+(i/BR_COLS)*BR_BRICK_DY-BR_RADIUS-1)*16);m.dx=0;m.dy=52;
+        assert(br_tick(&m)&BR_HIT);assert(m.bricks[i]==1 && m.score==10 && m.dy<0);
+        for(n=0;n<5;++n) assert(m.dirty[n]==(n==(i>>3)?1<<(i&7):0));
+        assert(!(br_tick(&m)&BR_HIT) && m.score==10);
+    }
+    /* Both side normals, including maximum horizontal speed. */
+    for(i=0;i<2;++i) {
+        br_new(&m);memset(m.bricks,0,sizeof m.bricks);m.bricks[1]=2;m.remaining=1;m.mode=BR_PLAY;
+        m.x=(i?86:42)*16;m.y=45*16;m.dx=i?-40:40;m.dy=0;
+        assert(br_tick(&m)&BR_HIT);assert(m.bricks[1]==1 && m.score==10 && (i?m.dx>0:m.dx<0));
+    }
+    /* Narrow adjacent-brick gap still produces one top contact at full speed. */
+    br_new(&m);memset(m.bricks,0,sizeof m.bricks);m.bricks[0]=m.bricks[1]=3;m.remaining=2;
+    m.mode=BR_PLAY;m.x=45*16;m.y=36*16;m.dx=0;m.dy=52;
+    assert(br_tick(&m)&BR_HIT);assert(m.score==10 && m.bricks[0]==2 && m.bricks[1]==3 && m.dy<0);
+    /* Simultaneous wall/top normals and exact paddle overlap limits. */
+    br_new(&m);m.mode=BR_PLAY;m.x=11*16;m.y=27*16;m.dx=-40;m.dy=-52;
+    assert(br_tick(&m)&BR_BOUNCE);assert(m.dx>0 && m.dy>0 && !m.score);
+    for(i=0;i<4;++i) {
+        br_new(&m);m.mode=BR_PLAY;m.y=212*16;m.dy=52;m.dx=0;
+        m.x=(i==0?133:i==1?132:i==2?186:187)*16;
+        event=br_tick(&m);assert((event&BR_BOUNCE)==((i==0 || i==2)?BR_BOUNCE:0));
+    }
     /* Sweep all designed levels through their last contact, then victory. */
     br_new(&m);
     for(i=1;i<=5;++i) {

@@ -2,10 +2,16 @@
 
 For games, also follow the [game development rules](GAME_DEVELOPMENT.md).
 
-Shared persistent game preferences are [planned](NEXT_WORK.md#shared-persistent-game-settings-backlog),
-including input speeds, mouse gain/inversion and per-game overrides. No shared
-settings persistence API is implemented yet; do not create separate settings
-stacks in each game.
+[Shared saved preferences](GAME_SETTINGS.md) provide common and per-game mouse
+gain/inversion and keyboard/SNES speeds. Games load once through the SDK;
+GAMECFG saves through the existing FWRITE module from a fixed frontend below
+$4000. Do not link the writer into game code occupying its overlay window or
+create separate settings stacks.
+
+The current service has four fixed shared fields, not game-defined options.
+A game ID selects the override filename, not a schema. Generic per-game option
+discovery/types/ranges and extensible storage are deferred in
+[GAME_SETTINGS](GAME_SETTINGS.md#deferred-game-defined-options-and-discovery).
 
 This guide is the practical starting point for a JRE8BOS `.COM` application.
 It complements [ABI.md](ABI.md), which remains the authoritative reference
@@ -130,6 +136,22 @@ wheel, held-key release and explicit input-loss recovery. Text apps continue
 to process original events rather than treating frame state as a text queue.
 Graphics apps avoid mirrored output while displaying graphics and restore before
 printing errors. This is an app lifecycle contract, not global OS routing.
+
+Native sampled audio is now available through the [MODPLAY proof](MODPLAY.md):
+`app_pcm.h` owns a stopped PCM FIFO session, exposes low/empty status and stops
+without modifying PSG or IRQ enables. The thin platform writer accepts bounded
+bytes only when the caller has reserved FIFO space. `app_pcm_mix.h` supplies a
+nonreentrant four-voice, Q8 nearest-neighbor block mixer with 17 volume levels;
+`app_mod.h` validates and clocks the limited tracker format. This is app-linked
+native code, not a new resident ABI vector or BASIC binding.
+
+`app_resource_read/write` share a fixed 128-byte workspace below the mapped
+window, allowing native caches anywhere in flat RAM. Link
+`app_resource_transfer.c` first; MODPLAY's Z80 data section options and map gate
+show the placement contract. Transfers return zero on error, possibly after
+prior chunks completed. Do not call concurrently or from an interrupt. Overlay
+consumers must keep their existing fixed-workspace contracts unless their own
+link layout provides this native helper's required placement.
 
 The reusable app-linked I2C master is declared in `src/include/i2c.h`. Platform
 adapters provide drive-low, release, sense, and delay callbacks, keeping the bus

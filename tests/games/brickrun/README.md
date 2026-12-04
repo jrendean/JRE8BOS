@@ -49,3 +49,5 @@ baseline runs set JRE8BOS_BRICKRUN_BASELINE=1 to record the old failing behavior
 without enforcing new redraw/timing assertions. Default candidate tests always
 enforce the new assertions. Never interpret that baseline-capture mode as
 acceptance of a candidate. All emulator/device models remain unchanged.
+
+The stress fixture clears all five layouts through normal simulation with a bounded paddle bot: 32,354 steps, three lives, score 2460, hash 32403, on both production toolchains. Geometry tests cover every brick at maximum vertical speed, side normals, narrow gaps, wall/top and paddle edges. Saved settings have a separate test_game_settings.ps1 -Guest suite and an accepted scoped hardware scenario.

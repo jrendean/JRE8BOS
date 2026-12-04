@@ -30,3 +30,5 @@
 "z80","mouse-vertical-direction","PASS","output/brickrun-mouse-y-tests.log","Signed Y reports reverse pointer direction and return to origin; full native controls, handoff and sustained pacing pass. Physical preference recheck pending."
 "6502","current-hardware-batch","PASS","User report: mouse fix validated on 6502; full game including mouse fix validated on Z80","Latest mouse fixes accepted alongside prior gameplay/redraw validation; no further batch checks requested"
 "z80","current-hardware-batch","PASS","User report: mouse fix validated on 6502; full game including mouse fix validated on Z80","Full game including latest mouse fix accepted; no further batch checks requested"
+"6502","bounded-hardening-and-five-layout-bot","PASS","output/brickrun-hardening-tests.log","All 40 cells/max speed/edges; 32354-step normal-simulation victory hash32403; bounded phase/input probes; no worst-case timing claim"
+"z80","bounded-hardening-and-five-layout-bot","PASS","output/brickrun-hardening-tests.log","All 40 cells/max speed/edges; 32354-step normal-simulation victory hash32403; bounded phase/input probes; no worst-case timing claim"

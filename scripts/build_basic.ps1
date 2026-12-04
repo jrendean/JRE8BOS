@@ -55,9 +55,4 @@ $diagDefines=if($InputDiagnostics){@('-DBASIC_INPUT_DIAGNOSTICS')}else{@()}
 $frontendInput=if($Machine -eq 'z80'){@('src/apps/basic/basic_mouse_queue.c')}else{@()}
 Build 'stub' (@($startup,$syscall,'src/apps/basic/basic_app.c','src/apps/app_overlay.c')+$io+$frontendInput) (@("-DAPP_OVERLAY_VERSION=16","-DBASIC_ENGINE_BYTES=$engineBytes","-DBASIC_ENGINE_ENTRY=$engineEntry","-DBASIC_ENGINE_BSS=$engineBss","-DBASIC_ENGINE_BSS_BYTES=$engineBssBytes","-DBASIC_CONTROL_BYTES=$controlBytes","-DBASIC_CONTROL_BSS=$controlBss","-DBASIC_CONTROL_BSS_BYTES=$controlBssBytes","-DBASIC_CONTROL_ENTRY=$controlEntry","-DBASIC_DEVICE_BYTES=$deviceBytes","-DBASIC_DEVICE_BSS=$deviceBss","-DBASIC_DEVICE_BSS_BYTES=$deviceBssBytes","-DBASIC_DEVICE_ENTRY=$deviceEntry")+$cacheDefines+$diagDefines) $true
 if($FrontendOnly) { return }
-$rtc=if($Machine -eq '6502'){'src/platform/6502/app/rtc_timestamp_6502.s'}else{'src/platform/z80/app/rtc_timestamp_z80.asm'}
-$read=if($Machine -eq '6502'){'src/platform/6502/common/vera_sd_read_6502.s'}else{'src/platform/z80/common/vera_sd_read_z80.asm'}
-$write=if($Machine -eq '6502'){'src/platform/6502/common/vera_sd_write_6502.s'}else{'src/platform/z80/common/vera_sd_write_z80.asm'}
-Build 'FWRITE' (@('src/apps/app_file_overlay.c','src/apps/app_fat_file_write.c','src/apps/app_platform_block.c',
-    'src/drivers/driver_vera_sd.c','src/drivers/driver_vera_sd_write.c','src/drivers/block_device.c','src/drivers/block_device_write.c',
-    'src/drivers/fat_read.c','src/drivers/fat_write_common.c','src/drivers/fat_timestamp.c','src/drivers/fat_file_write.c',$rtc,$read,$write)+$io) @('-DFAT_MUTATION_ONLY','-DFAT_FILE_STREAM') $false
+Build-SharedFileWriter

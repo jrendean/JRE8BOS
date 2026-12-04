@@ -1,6 +1,8 @@
 # Remaining work: quick wins and shared foundations
 
-2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Future work includes shared persistent SDK game preferences, stronger worst-case pacing/collision evidence and difficulty/release polish; these do not reopen the accepted fixes.
+2026-12-03: MODPLAY playback and stopping are accepted on both physical boards. Shared saved settings and bounded BRICKRUN hardening pass automatic checks on both CPUs. The saved-setting/relaunch/reset scenario is now accepted on both boards; no repeat audio or full-game suite is requested. See GAME_SETTINGS.md and BRICKRUN.md. MOD quality, larger files and tracker editing remain separate work.
+
+2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Shared SDK settings and bounded collision/pacing evidence are now implemented; settings persistence/reset is also accepted on both boards. Strict worst-case timing and difficulty/release polish remain future work.
 
 2026-12-03: [BRICK RUN](BRICKRUN.md) is a first playable standalone candidate: five embedded levels, integer model, menus, all three input paths, shared graphics/audio and both-CPU emulator checks. Physical play, pacing and further collision stress remain open; the complete-game milestone is not closed.
 
@@ -14,20 +16,25 @@ Current milestone complete (2026-12-02): math helpers, scrolling/four-image spri
 
 ## Shared persistent game settings (backlog)
 
-- [ ] Add one reusable SDK service for loading/saving game preferences, using
-  existing shared path/FAT/file-writing helpers. Native games must not each
-  implement their own settings parser, persistence or input preference logic.
-- [ ] Define versioned defaults, validation/ranges, per-game identity and the
-  relationship between common device defaults and game-specific overrides.
-  Cover missing/corrupt settings and failed writes without preventing play;
-  preserve the last valid file when replacing it.
-- [ ] Include mouse axis inversion/gain, keyboard and SNES/controller movement
-  speeds, with room for other game preferences. Reuse shared input helpers;
-  keep game physics separate from control speed and expose effective settings.
-- [ ] Wire BRICKRUN as the first consumer and test save/reload across launches
-  on both CPUs. Current mouse gain remains session-only; Y is reversed at the
-  user's request until this service offers a saved choice. Do not add per-frame
-  file access or require persistent storage for native games to run.
+Implemented boundary: [GAMECFG and shared SDK settings](GAME_SETTINGS.md).
+
+- [x] One versioned codec, validated defaults/common/per-game overrides and OS reader.
+- [x] Save through existing FWRITE from a safe fixed frontend; consolidate its build recipe for BASIC, VI and GAMECFG.
+- [x] Mouse gain/inversion and keyboard/SNES speeds, independent of game physics.
+- [x] BRICKRUN startup integration, native memory gates and unused-code/RAM recovery.
+- [x] Both-CPU automatic persistence, corruption, reset, failure and control tests.
+- [x] Accept the single saved-default/relaunch/reset physical scenario on both boards.
+
+Graphical settings UI, extra preferences and persistent scores remain future
+extensions. In-game bracket changes remain session-only.
+
+- [ ] Generalize GAMECFG beyond its current four shared control fields. Each
+  game must declare its options/types/defaults/ranges/choices once, discoverable
+  by the generic utility and reused by the game. Define bounded metadata and
+  extensible storage, inheritance/reset, schema evolution and version-1 migration;
+  test two different game schemas without adding per-game utility code. Preserve
+  existing writer reuse and measure both-CPU memory costs before integration.
+  See [current contract and deferred design](GAME_SETTINGS.md#deferred-game-defined-options-and-discovery).
 
 ## Historical accepted six-scenario batch
 
@@ -243,7 +250,7 @@ emulator feature development remains paused until explicitly resumed.
 | --- | --- | --- | --- |
 | Further graphics text | Medium | Extend the shared TEXT renderer to graphical PRINT/LOCATE and richer layout | Bounded literal/scalar/array TEXT and C TEXTDEMO are implemented and hardware smoke steps are accepted. Define cursor/formatting semantics and budgets before further expansion |
 | Further sprite/resource bindings | Medium | Expand beyond the delivered one-image, 16x16 SPRLOAD/SPRITE slice | Initial BASIC and C GAME consumers share checked loading; both-CPU guest checks and physical acceptance are complete (2026-11-29). Multiple sprites, sizes, resource formats and compression remain separate extensions |
-| MOD player/tracker | Large; begin with feasibility | Shared sample playback/mixing for native apps, then a tracker application | Investigate CPU/RAM/SD bandwidth and VERA PCM buffering on both systems; choose an initial MOD compatibility scope; deliver file validation, playback/stop and underrun recovery before tracker editing. Keep the mixer/player reusable; no BASIC dependency. Local samples: tests/fixtures/mod/local/ (Git-ignored); [initial four-file assessment](MOD_ASSESSMENT.md) and read-only inspector are available. Playback/mixing throughput remains unmeasured. The assessment explicitly covers CPU-specific arithmetic/I/O, bank access, actual PCM/music clocks and game CPU budgets; FIFO buffering alone is insufficient. |
+| MOD player/tracker | Limited native proof accepted on both boards | Shared PCM, cached mixer and tracker core for native apps | [MODPLAY](MODPLAY.md) builds on both CPUs; sustained four-voice and two small corpus emulator checks pass. Output is low-fidelity 3052/2289-Hz mono, M.K. files below 64 KiB and a limited effect set. Physical playback/stop is accepted. Larger files, quality, dialect compatibility and tracker editing remain future work; do not mark the whole item complete. |
 | Timed PSG effects | Medium | Shared nonblocking effect sequencing for BASIC and the complete game | Shared caller-clocked finite sequencer, presets, BASIC EFFECT/FRAME and native SFXDEMO are implemented. Automated checks and all four focused physical checks pass on both CPUs (2026-12-03); this bounded item is complete; see completed/PSG_EFFECTS.md. PCM/music and MOD tracker work stay separate |
 | Stack and I/O performance measurements | Medium, bounded measurement pass | BASIC, VI/EDIT, GAME, file commands and future ports | Measure worst-case stack, cold/warm overlay/SD costs and input latency on both CPUs; compare copying with compression including decompression/scratch cost; publish results and optimize only proven bottlenecks |
 | Text-buffer/file/UI reuse for EDIT | Medium to large | Existing VI gap buffer, terminal view and checked writer are foundations | Deliver the distinct EDIT interaction model and documented capacity with save/error/cancel/dirty-state acceptance; remeasure before adopting the older 64 KiB target |
@@ -275,16 +282,13 @@ Audio amplifier bring-up, stereo output and BASIC normal/error/Ctrl-C mute and r
 
 ## Suggested sequence
 
-The selected integer BASIC milestone is hardware-accepted on both systems. Keep performance/memory/code-size measurement ongoing, with bounded workloads rather than reopening completed hardware gates.
+1. MODPLAY feasibility is accepted on both boards at the documented limited quality.
+2. Shared SDK settings are implemented; the [saved-setting hardware check](GAME_SETTINGS.md) is accepted on both boards.
+3. BRICKRUN bounded collision/layout stress and phase/pacing probes pass. A strict worst-case wall-clock contract and subjective difficulty/release polish remain future work.
+4. Revisit MOD quality, larger-file loading and compatibility as separately measured work; tracker editing follows a useful player.
 
-1. Shared timed PSG core, BASIC/native integration and physical acceptance are complete (2026-12-03). Reuse this accepted foundation without repeating its hardware checks.
-2. BRICKRUN's playable implementation and current hardware feedback batch are
-   accepted. Next, add the shared persistent SDK settings service above and
-   adopt it in BRICKRUN for input speeds and inversion.
-3. Schedule remaining game release hardening separately: worst-case pacing,
-   collision stress, layout/difficulty review and final release evidence.
-4. Investigate MOD playback/mixing and VERA PCM throughput on both CPUs before
-   building a reusable player. Tracker editing follows a working player.
+Shared PSG and the current BRICKRUN hardware batch are already accepted;
+none of their old manual checks is reopened by this sequence.
 
 Continue performance/memory/code-size work alongside this sequence, beginning
 with BASIC's reported slowness; each change needs a bounded workload and measured

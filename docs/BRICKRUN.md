@@ -57,7 +57,7 @@ deliver the exact expected paddle displacement after settling. The fixture
 models the installed ATtiny's accumulation of unserved relative counts; it does
 not change the emulator or discard motion. A raw uncoalesced 80-Hz probe had
 nine pending packets after one second on 6502: link capacity is a real limit,
-not a reason to drop input. Physical smoothness remains to be checked.
+not a reason to drop input. Physical mouse smoothness was subsequently accepted on both boards.
 Controlled brick intervals now measure about 16.9 ms on 6502 and 18.6 ms on
 Z80; both contact probes enforce a 22-ms bound. These bounded probes do not
 establish a worst-case or missed-frame guarantee.
@@ -83,10 +83,7 @@ BRICKRUN preference; raw OS input and horizontal paddle movement are unchanged.
 Both-CPU guest checks verify signed Y reports move the pointer in opposite
 screen directions and return it to its starting position.
 
-[Shared persistent game settings](NEXT_WORK.md#shared-persistent-game-settings-backlog)
-are planned in the SDK for mouse gain/inversion, keyboard/SNES/controller speed
-and game-specific overrides. Current mouse gain is session-only. Preserve game
-physics; do not treat held digital controls as relative mouse deltas.
+[Shared saved settings](GAME_SETTINGS.md) now supply common/per-game mouse gain/inversion and keyboard/SNES speeds at startup. GAMECFG changes saved defaults; brackets still change only this session. Code defaults remain mouse 1/4, keyboard/SNES 5 pixels per step and reversed menu Y. Only the new saved-default hardware scenario remains to be accepted.
 
 Copy only `output/sd/<cpu>/GAMES/BRICKRUN.COM` to the matching board's `GAMES`
 folder. Art, palette, levels and sounds are embedded; there are no other runtime
@@ -143,7 +140,7 @@ game over/victory offer play again, title and quit.
 Input state/actions, bank-safe VERA access, bitmap clear/text, sprites, frame
 waits, PSG sequencing and graphics restoration use existing SDK services. Short
 game-specific sound data/policy stays with the game. The application allocates
-no banks or heap and performs no runtime SD reads after executable loading.
+no banks or heap. It reads optional settings once at startup; no gameplay SD reads or writes occur.
 One bounded event consumer services input inside frame waits and during full
 transitions. Short dirty paints leave new events queued for the next step.
 
@@ -198,8 +195,8 @@ establish exhaustive corner-contact and all-layout difficulty coverage.
 - [ ] Profile frame phases and achieve an explicit cross-platform timing contract
   with bounded missed-frame behavior, leaving CPU time for input and audio.
 - [x] Close this batch's physical gameplay/mouse validation on both boards.
-- [ ] Extend corner/multiple-contact/max-speed collision stress and replay
-  coverage in a future hardening pass.
+- [x] Extend corner/multiple-contact/max-speed collision stress and replay
+  coverage on both production compilers; see the bounded hardening evidence below.
 - [ ] Review difficulty, serve angles, lives and all five layouts through actual
   play, including full victory/game-over/restart flow.
 - [ ] Record final code/BSS/stack/cycle margins, accepted screenshots/controls,
@@ -209,10 +206,32 @@ The [delivery plan](GAME_PLAN.md) retains the larger completion boundary.
 MOD/PCM playback, other games, persistent scores and a level editor remain
 separate projects. Ongoing performance, memory and reuse review applies here too.
 
-Current executable sizes: 19,721 bytes (6502), 17,883 (Z80). Code+BSS memory
+Current executable sizes: 19,843 bytes (6502), 18,063 (Z80). Code+BSS memory
 gates pass with the existing 512-byte C-stack reserve. This is static layout
 evidence, not a measured worst-case runtime stack bound.
 
 These lessons are required for subsequent games in
 [GAME_DEVELOPMENT](GAME_DEVELOPMENT.md), linked from DEVELOPMENT, CODEX_NOTES
 and the SDK.
+
+## Bounded hardening and settings follow-up
+
+Both production compilers pass maximum-speed contacts across all 40 brick cells,
+side normals, narrow gaps, simultaneous wall/top contact and exact paddle edges.
+A bounded paddle bot clears all five layouts through normal simulation in
+32,354 steps with three lives, score 2460 and final hash 32403. The old replay
+hash remains 20327. This verifies reachable completion, not subjective difficulty.
+
+The unchanged emulator runs real COMs: idle play reaches 60 steps per simulated
+second; coalesced 80/100-Hz mouse traffic reaches 59 with exact displacement and
+an empty queue after settling. Warm wall intervals are 16.8 ms on both CPUs;
+brick intervals are 16.8/18.6 ms. Contact probes enforce 22 ms at simulated
+10 MHz. First samples depend on pending-frame phase. These bounded measurements
+do not promise worst-case 60-Hz wall-clock pacing; overload can slow simulation.
+See output/brickrun-hardening-tests.log for final phase costs and test evidence.
+
+Unused line/circle drawing and replay hashing are excluded from the native link.
+Capturing only the 16 modified palette entries saves 480 bytes of session RAM;
+full palette restoration is verified. Other SDK consumers retain the 256-entry
+default. Settings, failure/reset/inversion and exact keyboard/SNES speeds pass
+both native guests in output/game-settings-acceptance.log. The [saved-default check](GAME_SETTINGS.md) is accepted on both boards.

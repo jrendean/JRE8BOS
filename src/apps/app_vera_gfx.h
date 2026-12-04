@@ -7,9 +7,18 @@
 #define APP_VERA_PALETTE_ADDR 0x1FA00UL
 #define APP_VERA_SPRITE_ATTR_ADDR 0x1FC00UL
 
+/* App-linked capture contract: all units use the same prefix count. A caller
+ * selecting fewer colors must modify only that palette prefix. */
+#ifndef APP_VERA_SAVE_COLORS
+#define APP_VERA_SAVE_COLORS 256
+#endif
+#if APP_VERA_SAVE_COLORS < 16 || APP_VERA_SAVE_COLORS > 256
+#error Invalid captured palette prefix
+#endif
+
 typedef struct {
     unsigned char registers[11]; /* DCSEL 0: $09-$13, including scale/scroll. */
-    unsigned char palette[512];
+    unsigned char palette[APP_VERA_SAVE_COLORS*2];
 } app_vera_display_state_t;
 
 void app_vera_save_display(app_vera_display_state_t* state);

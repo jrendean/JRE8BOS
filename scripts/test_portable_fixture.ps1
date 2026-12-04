@@ -1,5 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$Name,[Parameter(Mandatory=$true)][string[]]$Sources,
       [Parameter(Mandatory=$true)][string]$SymbolPrefix,[Parameter(Mandatory=$true)][string]$Z80Define,
+      [ValidateSet(0,1,2,3)][int]$Z80Optimization=3,
+      [ValidateRange(1,2000000000)][long]$MaxCycles=500000000,
       [string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{''}))
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference='Stop'
@@ -17,15 +19,20 @@ try {
     [IO.File]::WriteAllText($startup,(Get-Content src/platform/z80/sys/system_image_start.asm -Raw).Replace('0x83FF','0xEFFF'))
     $text=(Get-Content src/platform/z80/app/transient_memory.asm -Raw) -replace '(?im)^org 0x7800\r?\n',''
     [IO.File]::WriteAllText($layout,$text.Replace('section code_l_sdcc',"section code_l`nsection code_l_sdcc"))
-    & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt -SO3 --opt-code-size "-D$Z80Define" -D_Z80 -Isrc/apps -Isrc/include $layout $startup @Sources -bn $binary -m
-    if($LASTEXITCODE){throw "$Name Z80 fixture build failed"}
+    $compilePreference=$ErrorActionPreference
+    try {
+        $ErrorActionPreference='Continue'
+        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt "-SO$Z80Optimization" --opt-code-size "-D$Z80Define" -D_Z80 -Isrc/apps -Isrc/include $layout $startup @Sources -bn $binary -m 2>&1 | ForEach-Object { Write-Output "$_" }
+        $compileExit=$LASTEXITCODE
+    } finally {$ErrorActionPreference=$compilePreference}
+    if($compileExit){throw "$Name Z80 fixture build failed"}
     $map=Get-Content (Join-Path $root 'model-z80.map') -Raw
     function Symbol([string]$name){$m=[regex]::Match($map,'(?m)^'+[regex]::Escape($name)+'\s*= \$([0-9A-F]+)');if(!$m.Success){throw "Missing $name"};return [Convert]::ToInt32($m.Groups[1].Value,16)}
     if((Symbol '__BSS_UNINITIALIZED_head') -gt 0xE000){throw 'Fixture overlaps test stack'}
     $memory=New-Object byte[] 65536;$program=[IO.File]::ReadAllBytes($binary)
     [Array]::Copy($program,0,$memory,0x2D00,$program.Length)
     $inputFile=Join-Path $root 'input.bin';$outputFile=Join-Path $root 'output.bin';[IO.File]::WriteAllBytes($inputFile,$memory)
-    & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks) -pc 2d00 -end ((Symbol "_${SymbolPrefix}_stop").ToString('X')) -counter 500000000 -output $outputFile $inputFile | Out-Null
+    & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks) -pc 2d00 -end ((Symbol "_${SymbolPrefix}_stop").ToString('X')) -counter $MaxCycles -output $outputFile $inputFile | Out-Null
     if($LASTEXITCODE){throw "$Name Z80 simulation failed"}
     $result=[IO.File]::ReadAllBytes($outputFile);$line=[BitConverter]::ToUInt16($result,(Symbol "_${SymbolPrefix}_failure"))
     if($line -or !$result[(Symbol "_${SymbolPrefix}_finished")]){throw "$Name Z80 assertion at $line or timeout"}

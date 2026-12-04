@@ -1,6 +1,6 @@
 # Complete Game Delivery Plan
 
-2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Future work includes shared persistent SDK game preferences, stronger worst-case pacing/collision evidence and difficulty/release polish; these do not reopen the accepted fixes.
+2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Shared SDK settings and bounded collision/pacing evidence are now implemented; settings persistence/reset is also accepted on both boards. Strict worst-case timing and difficulty/release polish remain future work.
 
 Status (2026-12-03): the first playable native candidate is [BRICK RUN](BRICKRUN.md),
 with five embedded levels, menus, all three inputs and shared audio/graphics.
@@ -155,4 +155,6 @@ movement with implemented 1..4 sensitivity, shared PSG sound and session-only
 best score. Both boards already have accepted input and stereo audio paths.
 The current physical gameplay/mouse batch is accepted on both boards. The final
 minimum-frame-rate/equal-wall-clock contract remains future work. Persistent
-SDK settings/scores and the second game are later work.
+SDK settings are implemented; scores and the second game are later work.
+
+Current follow-up: shared settings are implemented (physical persistence/reset accepted on both boards). Both production compilers pass bounded maximum-speed/corner tests and a normal-simulation five-layout bot. See BRICKRUN.md for phase costs and the remaining worst-case timing boundary.

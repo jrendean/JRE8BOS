@@ -67,7 +67,7 @@ DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
 APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI
-APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH INPUT I2C
+APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH INPUT I2C MODPLAY GAMECFG
 APP_GAME_NAMES = GAME TEXTDEMO SFXDEMO BRICKRUN
 APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_GAME_NAMES)
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
@@ -160,9 +160,17 @@ APP_SRCS_GAME = src/apps/game.c src/apps/app_sprite_load.c src/apps/app_input.c 
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
 	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
 
-APP_SRCS_BRICKRUN = src/apps/games/brickrun/brickrun.c src/apps/games/brickrun/model.c src/apps/games/brickrun/motion.c src/apps/games/brickrun/render.c src/apps/app_bitmap.c src/apps/app_bitmap_rect.c src/apps/app_platform_vera_span.c src/apps/app_platform_vera_fill.c src/apps/app_bitmap_text.c src/apps/app_input.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_frame_next.c src/apps/app_psg_effect.c src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_vera_sprite_move.c src/apps/app_platform_vera.c src/apps/app_control.c
+APP_DEFS_BRICKRUN = -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DBR_NO_REPLAY_HASH -DAPP_VERA_SAVE_COLORS=16
+APP_SRCS_BRICKRUN = src/apps/app_game_settings.c src/apps/app_game_settings_load.c src/apps/games/brickrun/brickrun.c src/apps/games/brickrun/model.c src/apps/games/brickrun/motion.c src/apps/games/brickrun/render.c src/apps/app_bitmap.c src/apps/app_bitmap_rect.c src/apps/app_platform_vera_span.c src/apps/app_platform_vera_fill.c src/apps/app_bitmap_text.c src/apps/app_input.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_frame_next.c src/apps/app_psg_effect.c src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_vera_sprite_move.c src/apps/app_platform_vera.c src/apps/app_control.c
 
 APP_SRCS_SFXDEMO = src/apps/sfxdemo.c src/apps/app_psg_effect.c src/apps/app_psg_presets.c src/apps/app_frame.c src/apps/app_vera_audio.c src/apps/app_vera_transfer.c src/apps/app_platform_vera.c src/apps/app_control.c
+
+APP_SRCS_MODPLAY = src/apps/app_resource_transfer.c src/apps/modplay.c src/apps/app_mod.c src/apps/app_mod_prepare.c src/apps/app_pcm_mix.c src/apps/app_pcm.c src/apps/app_platform_vera_pcm.c src/apps/app_platform_vera.c src/apps/app_resource.c src/apps/app_control.c src/apps/app_frame_next.c
+# zsdcc's SO3 peephole pass recurses/crashes for this mixer's cache loop; SO2
+# preserves the same C implementation and is measured/tested for this app.
+# MODPLAY keeps the bank-transfer workspace first in initialized DATA; its
+# associated rocode_crt_common strings must remain before fixed BSS.
+APP_Z80_OPT_MODPLAY = -SO2 --dataseg code_crt_common --constseg rodata_compiler
 
 APP_SRCS_TEXTDEMO = src/apps/textdemo.c src/apps/app_bitmap_text.c src/apps/app_bitmap.c src/apps/app_platform_vera_fill.c \
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
@@ -211,7 +219,7 @@ all: 6502 z80
 .PHONY: help test test_tools emulator test_emulator
 help:
 	@echo Build: make 6502, make z80, make attiny_input_adapter
-	@echo Test: make test, make test_input, make test_media, make test_basic, make test_vi, make test_control, make test_fat, make test_psg, make test_brickrun
+	@echo Test: make test, make test_input, make test_media, make test_basic, make test_vi, make test_control, make test_fat, make test_psg, make test_brickrun, make test_mod, make test_game_settings
 	@echo Emulator: make emulator, make test_emulator
 	@echo Inspect: make validate, make size
 	@echo Clean generated files: make clean
@@ -227,6 +235,8 @@ test:
 	$(MAKE) test_psg
 	$(MAKE) test_tools
 	$(MAKE) test_brickrun
+	$(MAKE) test_mod
+	$(MAKE) test_game_settings
 
 test_tools:
 	$(PS_SCRIPT) tests/tools/test_emulator_sd.ps1
@@ -433,14 +443,14 @@ app_6502_$(1): system_6502
 		-I src/include \
 		-I src/apps \
 		src/platform/6502/app/transient_start.s \
-		src/platform/6502/app/app_syscall.s $$(APP_6502_SRCS_$(1)) $$(APP_SRCS_$(1)) \
+		src/platform/6502/app/app_syscall.s $$(APP_DEFS_$(1)) $$(APP_6502_SRCS_$(1)) $$(APP_SRCS_$(1)) \
 		-C src/platform/6502/app/transient.cfg \
 		-l $(OUT6502)/$(1).lst \
 		-m $(OUT6502)/$(1).map -vm \
 		-o $(OUT6502)/$(1).COM
 endef
 
-$(foreach app,$(filter-out BASIC VI,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
+$(foreach app,$(filter-out BASIC VI GAMECFG,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
 
 app_6502_VI: system_6502
 	$(PS_SCRIPT) scripts/build_vi.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
@@ -526,7 +536,7 @@ apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 define APP_Z80_RULE
 app_z80_$(1): system_z80
 	$(Z88DK) +z80 --no-crt \
-		$(Z88DK_OPT_FLAGS) \
+		$(Z88DK_OPT_FLAGS) $$(APP_Z80_OPT_$(1)) $$(APP_DEFS_$(1)) \
 		-D_Z80 \
 		$(DEBUG_DEFS) \
 		-DJRE8BOS_APP \
@@ -539,7 +549,7 @@ app_z80_$(1): system_z80
 		-m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 endef
 
-$(foreach app,$(filter-out BASIC VI,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
+$(foreach app,$(filter-out BASIC VI GAMECFG,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
 
 app_z80_VI: system_z80
 	$(PS_SCRIPT) scripts/build_vi.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
@@ -582,3 +592,16 @@ brickrun_assets:
 app_6502_BRICKRUN app_z80_BRICKRUN: brickrun_assets
 test_brickrun:
 	$(PS_SCRIPT) scripts/test_brickrun.ps1 -ToolRoot "$(TOOLROOT)"
+
+.PHONY: test_mod
+test_mod:
+	$(PS_SCRIPT) scripts/test_mod.ps1
+
+.PHONY: test_game_settings
+test_game_settings:
+	$(PS_SCRIPT) scripts/test_game_settings.ps1
+
+app_6502_GAMECFG: system_6502
+	$(PS_SCRIPT) scripts/build_gamecfg.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+app_z80_GAMECFG: system_z80
+	$(PS_SCRIPT) scripts/build_gamecfg.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"

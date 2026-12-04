@@ -1,6 +1,8 @@
 # Work status and completion boundaries
 
-2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Future work includes shared persistent SDK game preferences, stronger worst-case pacing/collision evidence and difficulty/release polish; these do not reopen the accepted fixes.
+2026-12-03: MODPLAY playback and stopping are accepted on both physical boards. Shared saved settings and bounded BRICKRUN hardening pass automatic checks on both CPUs. The saved-setting/relaunch/reset scenario is now accepted on both boards; no repeat audio or full-game suite is requested. See GAME_SETTINGS.md and BRICKRUN.md. MOD quality, larger files and tracker editing remain separate work.
+
+2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Shared SDK settings and bounded collision/pacing evidence are now implemented; settings persistence/reset is also accepted on both boards. Strict worst-case timing and difficulty/release polish remain future work.
 
 Initial prototype evidence (superseded by the acceptance above): 2026-12-03 [BRICK RUN candidate](BRICKRUN.md): native game builds on both CPUs and is staged as GAMES/BRICKRUN.COM. Both production model/rectangle fixtures and emulator controls/help/restart/mute/input-loss/cleanup checks pass. Initial measured emulator play interval is 49/31 steps per second at 10 MHz on 6502/Z80; equal wall-clock speed and physical gameplay are not accepted yet. Full game release gates remain open. The preceding accepted PSG/docs work is committed as ba49f6c.
 

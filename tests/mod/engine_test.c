@@ -1,0 +1,63 @@
+#include "app_mod.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+static unsigned char file[2149];
+static app_mod_song song;
+#ifdef MOD_ENGINE_Z80_TEST
+volatile unsigned int mod_engine_test_failure;
+volatile unsigned char mod_engine_test_finished;
+void mod_engine_test_stop(void) {for(;;) {}}
+#undef assert
+#define assert(e) do {if(!(e)){mod_engine_test_failure=__LINE__;mod_engine_test_stop();}} while(0)
+#endif
+static unsigned char read_file(unsigned long at,unsigned char* out,unsigned int n) {
+    if(at+n>sizeof file) return 0;memcpy(out,file+(unsigned int)at,n);return 1;
+}
+static unsigned char write_file(unsigned long at,const unsigned char* in,unsigned int n) {
+    if(at+n>sizeof file) return 0;memcpy(file+(unsigned int)at,in,n);return 1;
+}
+static unsigned char cancel_prepare(void) {return 1;}
+static void fixture(void) {
+    unsigned char i;
+    memset(file,0,sizeof file);memcpy(file+1080,"M.K.",4);file[950]=1;
+    file[43]=16;file[45]=64;file[49]=16;
+    for(i=0;i<4;++i) {file[1084+i*4]=1;file[1085+i*4]=0xAC;file[1086+i*4]=0x10;}
+    file[1102]=15; /* Row one, F00 stops after the six initial ticks. */
+    for(i=0;i<32;++i) file[2108+i]=(unsigned char)(i*8);
+}
+static void run(void) {
+    unsigned char i;unsigned int total=0;
+    fixture();assert(app_mod_open(&song,sizeof file,8,read_file));
+    for(i=0;i<6;++i) total+=app_mod_tick(&song,read_file);
+    assert(total==366 && song.voice[0].active && song.voice[0].step==695);
+    assert(!app_mod_tick(&song,read_file) && song.ended);
+    fixture();file[1086]=0x13;assert(!app_mod_open(&song,sizeof file,8,read_file)); /* Unsupported portamento. */
+    fixture();file[45]=65;assert(!app_mod_open(&song,sizeof file,8,read_file));
+    fixture();file[49]=17;assert(!app_mod_open(&song,sizeof file,8,read_file)); /* Loop exceeds sample. */
+    fixture();assert(!app_mod_open(&song,2139,8,read_file));
+    fixture();file[1080]='X';assert(!app_mod_open(&song,sizeof file,8,read_file));
+    fixture();file[1086]=0x1F;file[1087]=3;assert(app_mod_open(&song,sizeof file,8,read_file));
+    total=0;for(i=0;i<3;++i) total+=app_mod_tick(&song,read_file);
+    assert(total==183 && !app_mod_tick(&song,read_file));
+    fixture();file[1086]=0x1F;file[1087]=250;assert(app_mod_open(&song,sizeof file,8,read_file));
+    assert(app_mod_tick(&song,read_file)==30); /* Tempo, not CPU speed. */
+    fixture();file[1086]=0x19;file[1087]=1;assert(app_mod_open(&song,sizeof file,8,read_file));
+    assert(app_mod_tick(&song,read_file) && !song.voice[0].active); /* Offset past end. */
+    fixture();assert(app_mod_open(&song,sizeof file,8,read_file));
+    assert(app_mod_prepare(&song,read_file,write_file,0));
+    assert(song.sample[0].length==8 && song.sample[0].loop_length==8 && song.sample_shift==2);
+    assert(file[2108]==12 && file[2109]==44 && file[2112]==140);
+    assert(app_mod_tick(&song,read_file) && song.voice[0].step==173);
+    assert(!app_mod_prepare(&song,read_file,write_file,0));
+    fixture();assert(app_mod_open(&song,sizeof file,8,read_file));
+    assert(!app_mod_prepare(&song,read_file,write_file,cancel_prepare) && !file[2108]);
+    fixture();assert(app_mod_open(&song,sizeof file,6,read_file));
+    total=0;for(i=0;i<6;++i) total+=app_mod_tick(&song,read_file);
+    assert(total==274 && song.voice[0].step==926);
+}
+#ifdef MOD_ENGINE_Z80_TEST
+void system_main(void){run();mod_engine_test_finished=1;mod_engine_test_stop();}
+#else
+int main(void){run();puts("PASS: MOD validation, notes, timing, stop, offset and malformed input");return 0;}
+#endif

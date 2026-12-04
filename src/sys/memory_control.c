@@ -43,7 +43,7 @@ unsigned char memory_bank_6502_count;
 #endif
 
 #if defined(_6502) && MEMORY_BANK_HAS_BACKEND
-void memory_bank_6502_read_asm(void);
+void __fastcall__ memory_bank_6502_read_asm(unsigned char* destination);
 void memory_bank_6502_write_asm(void);
 #endif
 #endif
@@ -300,16 +300,25 @@ static unsigned char memory_bank_read_raw(unsigned char bank,
     memory_bank_6502_address = (unsigned int)(MEMORY_BANK_WINDOW_BASE + offset);
     memory_bank_6502_control = memory_bank_control_value(bank);
     count = length;
-    while (length) {
+    /* The resident loop can write directly below the mapped window. A zero
+     * byte count represents 256, never an empty read (handled above). Other
+     * destinations retain the small bounce buffer and existing mapping rules. */
+    if((unsigned int)buffer<0x4000 && length<=256 &&
+       length<=0x4000-(unsigned int)buffer) {
+        memory_bank_6502_count=(unsigned char)length;
+        memory_bank_6502_read_asm(buffer);
+    } else {
+      while (length) {
         unsigned char chunk = sizeof(memory_bank_6502_buffer);
 
         if (length < sizeof(memory_bank_6502_buffer)) chunk = (unsigned char)length;
         memory_bank_6502_count = (unsigned char)chunk;
-        memory_bank_6502_read_asm();
+        memory_bank_6502_read_asm(memory_bank_6502_buffer);
         memcpy(buffer,memory_bank_6502_buffer,chunk);
         buffer += chunk;
         length = (unsigned int)(length - chunk);
         memory_bank_6502_address = (unsigned int)(memory_bank_6502_address + chunk);
+      }
     }
 #else
     {
@@ -605,6 +614,11 @@ static unsigned char memory_bank_object_transfer(unsigned char object_id,
 #else
     memory_bank_object_info_t* object;
     unsigned int count = 0;
+    /* Keep the computed high byte observable. The current Z80 SO3 optimizer
+     * otherwise drops its reload in the 16-bit EOF comparison: available
+     * $7E00 versus length $0100 incorrectly clips a 256-byte read to $7E00.
+     * Reuse one calculation for write validation and read clipping. */
+    volatile unsigned int available;
 
     if (bytes_read != 0) {
         *bytes_read = 0;
@@ -623,14 +637,15 @@ static unsigned char memory_bank_object_transfer(unsigned char object_id,
     if (offset > object->size) {
         return MEMORY_BANK_BAD_RANGE;
     }
+    available=object->size-offset;
     /* Validate the entire write before touching any bank. Legacy reads still
      * clip at object EOF; writes must never silently truncate an edit. */
-    if(writing && (length>object->size-offset ||
+    if(writing && (length>available ||
        !memory_bank_buffer_outside_window(buffer,length) ||
        (length && ((unsigned int)(offset+length-1)>>14)>=object->bank_count)))
         return MEMORY_BANK_BAD_RANGE;
-    if (length > (unsigned int)(object->size - offset)) {
-        length = (unsigned int)(object->size - offset);
+    if (length > available) {
+        length = available;
     }
 
     while (count < length) {

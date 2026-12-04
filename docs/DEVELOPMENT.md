@@ -37,6 +37,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   work, parsing/copies, binary/BSS/stack/bank use and latency before/after a
   bounded change on both CPUs. Keep hardware timing distinct from emulated
   cycle totals; see NEXT_WORK.md. A passing size gate is not an optimization result.
+  Plan dedicated optimization reviews too, before memory/deadline failures force
+  them. Cover the feature and its shared backing services, inspect generated code
+  where profiles point, record rejected tradeoffs, and reserve measured CPU time
+  for future consumers such as game music. See MODPLAY_OPTIMIZATION.md.
 
 - Any update to `output/sd/<cpu>` must also refresh its managed emulator image
   `output/images/<cpu>/sdcard.img` using `scripts/update_emulator_sd.ps1`.

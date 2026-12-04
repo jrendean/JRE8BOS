@@ -4,6 +4,7 @@
 #include "app_mod.h"
 #include "app_pcm.h"
 #include "app_frame.h"
+#include "app_mod_ui.h"
 #ifndef MODPLAY_RATE
 #ifdef _Z80
 #define MODPLAY_RATE 16
@@ -48,8 +49,9 @@ static unsigned char store(unsigned long at,const unsigned char* data,unsigned i
     return app_resource_file_write(&modplay_file,at,data,n);
 }
 static unsigned char cancel(void) {
-    if(app_frame_next(1,0)==APP_FRAME_OK && ++frames>=6) {
-        frames=0;return app_control_poll_abort();
+    if(app_frame_next(1,0)==APP_FRAME_OK) {
+        app_mod_ui_request();
+        if(++frames>=6) {frames=0;return app_control_poll_abort();}
     }
     return app_control_aborted();
 }
@@ -59,12 +61,12 @@ void transient_main(void) {
     app_resource_status_t status;
     if(app_get_version()<0x002F) {app_puts("Needs SYSTEM ABI 002F\n");failed=1;goto done;}
     if(app_get_args(workspace.arguments,argv,3)!=2) {
-        app_puts("MODPLAY <file.mod>\n4ch M.K., max 262140 bytes\n");goto done;
+        app_puts("MODPLAY <file.mod>\n");goto done;
     }
     app_puts("MODPLAY: loading; Ctrl-C stops\n");
     status=app_resource_file_load(argv[1],&modplay_file);
     if(status!=APP_RESOURCE_OK) {
-        if(status!=APP_RESOURCE_ABORTED) {app_puts(status==APP_RESOURCE_TOO_LARGE?"MODPLAY: segmented capacity exceeded ":"MODPLAY: load error ");app_put_dec16(status);app_putc('\n');failed=1;}
+        if(status!=APP_RESOURCE_ABORTED) {app_puts(status==APP_RESOURCE_TOO_LARGE?"MODPLAY: file too large ":"MODPLAY: load error ");app_put_dec16(status);app_putc('\n');failed=1;}
         goto done;
     }
     if(!app_mod_open(&song,modplay_file.size,MODPLAY_RATE,source)) {
@@ -78,11 +80,13 @@ void transient_main(void) {
     }
     if(!app_resource_file_trim(&modplay_file,song.sample[30].source+song.sample[30].length)) {failed=1;goto done;}
     if(!app_pcm_begin(12)) {app_puts("MODPLAY: PCM busy\n");failed=1;goto done;}
+    app_mod_ui_begin();
     app_puts("MODPLAY: playing ");app_put_dec16(MODPLAY_HZ);app_puts(" Hz stereo\n");
     for(;;) {
         if(cancel()) break;
         if(!capacity) {
             if(started && !app_pcm_low()) {
+                app_mod_ui_step(&song);
                 if(!--waits) {app_puts("MODPLAY: PCM FIFO timeout\n");failed=1;break;}
                 continue;
             }
@@ -115,6 +119,7 @@ void transient_main(void) {
     }
 done:
     modplay_running=0;app_pcm_stop();
+    app_mod_ui_end();
     app_resource_file_release(&modplay_file);
     app_puts(failed?"MODPLAY failed\n":"MODPLAY stopped\n");app_exit(failed?1:0);
 }

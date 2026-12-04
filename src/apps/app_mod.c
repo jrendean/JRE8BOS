@@ -1,14 +1,25 @@
 #include "app_mod.h"
+#ifdef __CC65__
+#pragma register-vars(push,on)
+#endif
 #include <string.h>
 /* PAL sample clock, nearest-neighbor Q8 stepping at the fixed PCM rate.
  * This is a deliberately bounded first player, not an Amiga hardware emulator. */
 static const unsigned int semitone[16]={4096,4340,4598,4871,5161,5468,5793,6137,6502,6889,7298,7732,8192,8679,9195,9742};
-static const unsigned int fine[16]={4096,4126,4156,4186,4216,4247,4277,4308,3866,3894,3923,3951,3980,4008,4037,4067};
-static unsigned int word(const unsigned char* p) {return (unsigned int)p[0]*256+p[1];}
-static unsigned char supported(unsigned char effect) {
-    return effect<=2 || effect==9 || effect==10 || effect==11 || effect==12 || effect==13 || effect==15;
+static const unsigned char fine_delta[16]={0,30,60,90,120,151,181,212,230,202,173,145,116,88,59,29};
+/* The Q12 correction is at most 230/4096. Its product fits even at rate 1;
+ * negative corrections use the opposite tie rule to round the final factor. */
+static unsigned long tuned(unsigned long factor,unsigned char fine) {
+    unsigned long delta=factor*fine_delta[fine]+2047;
+    if(fine<8) ++delta;
+    delta>>=12;return fine<8?factor+delta:factor-delta;
 }
-unsigned char app_mod_open(app_mod_song* s,unsigned long size,unsigned char rate,
+static unsigned int word(const unsigned char* p) {return (unsigned int)p[0]*256+p[1];}
+static unsigned char supported(unsigned char effect,unsigned char parameter) {
+    if(effect==14) return (parameter&224)==160 || (parameter&240)==224;
+    return effect<=4 || effect>=9; /* The caller supplies a masked four-bit effect. */
+}
+unsigned char app_mod_open(register app_mod_song* s,unsigned long size,unsigned char rate,
     unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
     unsigned char data[16],i,max_pattern=0,pattern,row,c,instrument,e;
     unsigned int n,at;unsigned long source;
@@ -30,6 +41,7 @@ unsigned char app_mod_open(app_mod_song* s,unsigned long size,unsigned char rate
         if(n>32767 || data[2]>15 || data[3]>64) return 0;
         sample->source=source;sample->length=n*2;
         sample->finetune=data[2];sample->volume=data[3];
+        sample->tuned_factor=tuned(s->pitch_factor,sample->finetune);
         if(word(data+4)>32767 || word(data+6)>32767) return 0;
         sample->loop_start=word(data+4)*2;sample->loop_length=word(data+6)*2;
         if(sample->loop_length>2) {
@@ -45,27 +57,24 @@ unsigned char app_mod_open(app_mod_song* s,unsigned long size,unsigned char rate
         for(c=0;c<4;++c) {
             at=(unsigned int)c*4;instrument=(data[at]&0xF0)|(data[at+2]>>4);
             n=((unsigned int)(data[at]&15)<<8)|data[at+1];e=data[at+2]&15;
-            if(instrument>31 || (n && n<28) || !supported(e)) return 0;
+            if(instrument>31 || (n && n<28) || !supported(e,data[at+3])) return 0;
             if(e==13 && ((data[at+3]&15)>9 || (data[at+3]>>4)*10+(data[at+3]&15)>63)) return 0;
         }
     }
     s->error=0;return 1;
 }
-static void pitch(app_mod_song* s,unsigned char c,unsigned char arpeggio) {
-    unsigned long period;unsigned char instrument=s->selected[c];
-    if(!instrument || !s->period[c]) return;
-    period=s->period[c];
-    if(s->sample[instrument-1].finetune)
-        period=period*4096/fine[s->sample[instrument-1].finetune];
+static void pitch(register app_mod_song* s,unsigned char c,unsigned int base,unsigned char arpeggio) {
+    unsigned long period=base;unsigned char instrument=s->selected[c];
+    if(!instrument || !base) return;
     if(arpeggio) period=period*4096/semitone[arpeggio];
     if(!period) period=1;
     /* Nearest Q8 step avoids the systematic flat pitch from truncation. */
-    period=(s->pitch_factor+((unsigned int)period>>1))/period;if(period>65535UL) period=65535UL;
+    period=(s->sample[instrument-1].tuned_factor+((unsigned int)period>>1))/period;if(period>65535UL) period=65535UL;
     s->voice[c].step=(unsigned int)period;
 }
-static unsigned char row(app_mod_song* s,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
+static unsigned char row(register app_mod_song* s,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
     unsigned char data[16],c,at,instrument,e,p,reset_pitch,jumped=0,broken=0,jump_order=0,break_row=0;unsigned int period;
-    app_pcm_voice* v;app_mod_sample* sample;
+    register app_pcm_voice* v;app_mod_sample* sample;register app_mod_channel_fx* fx;
     if(s->order>=s->length) {s->ended=1;return 0;}
     if(!read(1084UL+(unsigned long)s->orders[s->order]*1024+(unsigned int)s->row*16,data,16)) {s->error=1;return 0;}
     s->next_order=s->order;s->next_row=s->row+1;
@@ -73,12 +82,21 @@ static unsigned char row(app_mod_song* s,unsigned char (*read)(unsigned long,uns
     for(c=0;c<4;++c) {
         at=c*4;instrument=(data[at]&0xF0)|(data[at+2]>>4);
         period=((unsigned int)(data[at]&15)<<8)|data[at+1];
-        e=data[at+2]&15;p=data[at+3];v=&s->voice[c];
+        e=data[at+2]&15;p=data[at+3];v=&s->voice[c];fx=&s->fx[c];
         /* A preceding arpeggio may leave the last tick above the base note.
          * Otherwise the last computed step already matches an unchanged note. */
-        reset_pitch=(unsigned char)(s->effect[c]==0 && s->parameter[c]!=0);
+        reset_pitch=(unsigned char)((s->effect[c]==0 && s->parameter[c]!=0) || s->effect[c]==4);
         s->effect[c]=e;s->parameter[c]=p;
         if(instrument) {s->selected[c]=instrument;v->volume=s->sample[instrument-1].volume;}
+        if(e==3) {
+            if(p) fx->slide=p;
+            if(period) fx->target=period;
+            period=0; /* A target note never retriggers the playing sample. */
+        }
+        if(e==4) {
+            if(p&15) fx->vibrato=(fx->vibrato&240)|(p&15);
+            if(p&240) fx->vibrato=(fx->vibrato&15)|(p&240);
+        }
         if(e==9 && p) s->offset[c]=p;
         if(period && s->selected[c]) {
             s->period[c]=period;sample=&s->sample[s->selected[c]-1];
@@ -86,32 +104,35 @@ static unsigned char row(app_mod_song* s,unsigned char (*read)(unsigned long,uns
             v->position=e==9?((unsigned int)s->offset[c]<<8)>>s->sample_shift:0;
             v->loop_start=sample->loop_start;v->loop_length=sample->loop_length;
             v->phase=v->cache_count=0;v->active=(unsigned char)(v->position<v->end);
+            fx->phase=0;
         }
         if(e==12) v->volume=p>64?64:p;
         if(e==15) {if(!p) s->ended=1;else if(p<32) s->speed=p;else s->tempo=p;}
         if(e==11) {jumped=1;jump_order=p;}
         if(e==13) {broken=1;break_row=(p>>4)*10+(p&15);}
-        if(instrument || period || reset_pitch) pitch(s,c,0);
+        if(e==14 && (p>>4)==14) s->delay=p&15;
+        if(instrument || period || reset_pitch) pitch(s,c,s->period[c],0);
     }
     if(jumped) {s->next_order=jump_order;s->next_row=0;}
     if(broken) {s->next_order=jumped?jump_order:s->order+1;s->next_row=break_row;}
     return (unsigned char)!s->ended;
 }
-unsigned int app_mod_tick(app_mod_song* s,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
-    unsigned char c,e,p,a;unsigned int n,f;
-    app_pcm_voice* v;unsigned long duration;
+unsigned int app_mod_tick(register app_mod_song* s,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
+    unsigned char c,e,p,a;unsigned int n,f,period;
+    unsigned long duration;
     if(s->ended || s->error) return 0;
-    if(!s->tick) {if(!row(s,read)) return 0;}
-    else for(c=0;c<4;++c) {
-        e=s->effect[c];p=s->parameter[c];v=&s->voice[c];a=0;
-        if(e==1) s->period[c]=s->period[c]>p+28?s->period[c]-p:28;
-        if(e==2) {s->period[c]+=p;if(s->period[c]>4095) s->period[c]=4095;}
-        if(e==10) {
-            if(p&0xF0) {n=v->volume+(p>>4);v->volume=n>64?64:(unsigned char)n;}
-            else v->volume=v->volume>(p&15)?v->volume-(p&15):0;
+    if(!s->tick && !s->delayed) {if(!row(s,read)) return 0;}
+    for(c=0;c<4;++c) {
+        e=s->effect[c];p=s->parameter[c];a=0;
+        if(!e && !p) continue;
+        if(e>4 && e!=10 && e!=14) continue;
+        if(!s->tick && !s->delayed && e!=14) continue;
+        period=app_mod_fx_tick(s,c);
+        if(e==0 && p && (s->tick || s->delayed)) {
+            a=s->tick%3;if(a) a=a==1?p>>4:p&15;
+            period=s->period[c];
         }
-        if(e==0 && p) {a=s->tick%3;if(a) a=a==1?p>>4:p&15;}
-        if((e==0 || e==1 || e==2) && p) pitch(s,c,a);
+        if(period) pitch(s,c,period,a);
     }
     /* Q8 tracker tick length from the actual selected VERA rate, not CPU or
      * VSYNC timing. Carry fractional samples across tempo changes. */
@@ -126,6 +147,14 @@ unsigned int app_mod_tick(app_mod_song* s,unsigned char (*read)(unsigned long,un
     s->remainder_phase=(unsigned char)f;
     f=s->tick_part+s->tick_fraction+n;
     s->tick_fraction=f&255;n=s->tick_samples+(f>>8);
-    if(++s->tick>=s->speed) {s->tick=0;s->order=s->next_order;s->row=s->next_row;}
+    if(++s->tick>=s->speed) {
+        s->tick=0;
+        if(s->delay) {--s->delay;s->delayed=1;}
+        else {s->delayed=0;s->order=s->next_order;s->row=s->next_row;}
+    }
     return n;
 }
+
+#ifdef __CC65__
+#pragma register-vars(pop)
+#endif

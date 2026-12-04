@@ -11,6 +11,9 @@ FLAT = $01
 .segment "CODE"
 
 _memory_bank_6502_read_asm:
+        ; Private cc65 fastcall destination in A/X; resident writable code.
+        sta     read_target+1
+        stx     read_target+2
         lda     _memory_bank_6502_address
         sta     read_byte+1
         lda     _memory_bank_6502_address+1
@@ -22,7 +25,8 @@ _memory_bank_6502_read_asm:
         ldy     #$00
 read_byte:
         lda     $FFFF,y
-        sta     _memory_bank_6502_buffer,y
+read_target:
+        sta     $FFFF,y
         iny
         cpy     _memory_bank_6502_count
         bne     read_byte

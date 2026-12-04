@@ -1,60 +1,52 @@
 # MODPLAY: native sampled music
 
-The mono baseline is committed as 64dacd6 and hardware-accepted on both boards,
-including full TAKME playback/natural completion. The stereo/rate update passes
-both-CPU full-song emulator checks and is hardware-accepted on both systems
-(2026-12-04). See [measurements and limits](MODPLAY_PERFORMANCE.md). This is a
-standalone player, not background game music or a complete tracker.
-
-The Z80 hardware check accepted PAN but found that a following bare MODPLAY
-command failed with "read failed" before audio started. The shell reuses the
-loaded COM; FIFO credit had retained its previous initialized-DATA value.
-The corrected build puts that counter in BSS and safely acquires the first
-credit before playback. Exact bare PAN/TAKME/PAN sequences now pass on both
-emulated CPUs, including warm cancellation and another successful launch;
-reference PCM hashes and memory guards still pass. This corrects launch state,
-not disk contents or playback rate. The user confirms the Z80 warm-launch fix
-works, then confirms 6502 stereo works too (2026-12-04). The bounded stereo
-hardware batch is closed; no additional hardware tests are requested for this
-change. Individual track details beyond the user reports are not inferred.
+The accepted stereo baseline is e42898f: 12207 Hz on 6502 and 6104 Hz on Z80,
+including the corrected cached launch. This change adds 3/4/EA/EB/EE effects,
+a bounded live VERA text panel and a dedicated optimization pass. Its focused
+hardware checks passed on both boards by user report (2026-12-04), closing this
+bounded batch. Earlier stereo/mono evidence remains scoped to those builds. See [measurements](MODPLAY_PERFORMANCE.md) and the
+[optimization review](MODPLAY_OPTIMIZATION.md). This is a standalone player;
+background game music and tracker editing remain future work.
 
 ## Install and check this change
 
-For an installation already running the accepted mono upgrade, copy only the
-matching output/sd/<cpu>/UTILS/MODPLAY.COM and MODS/PAN.MOD. SYSTEM ABI 002F,
-ROM, BASIC, game and ATtiny files are unchanged by this stereo pass. A fresh
-installation also needs the matching SYSTEM.BIN and staged MODS folder.
-Both managed emulator images are refreshed when staging changes. If replacing
-an already-loaded COM, reboot once after copying it so the old cached image is
-not reused. For this launch-state correction only MODPLAY.COM changes; PAN.MOD
-from the previous stereo test is unchanged.
+Copy matching `output/sd/<cpu>/SYSTEM.BIN`, `UTILS/MODPLAY.COM` and the staged
+`MODS` folder. Both systems need the updated SYSTEM: 6502 gains a direct bank
+read path; both builds share the corrected object EOF check. ABI stays 002F.
+No ROM, BASIC, game or ATtiny update is needed. Managed emulator images are
+refreshed with staging. Reboot once after copying so the old SYSTEM/cached COM
+cannot be reused.
 
-Accepted hardware check, retained for reproduction; no repeat is requested.
-Run these two bare commands consecutively on each board, without a reset or
-another application between them:
+Accepted checks, retained for reproduction; no repeat is requested. The user
+confirmed both worked on both systems (2026-12-04). These bare commands run
+consecutively, without a reset or another app between them:
 
 ```text
-MODPLAY MODS/PAN.MOD
+MODPLAY MODS/BLADERAV.MOD
 MODPLAY MODS/TAKME.MOD
 ```
 
-PAN plays four separated notes in about four seconds: **left, right, right,
-left**, then stops. Listen with both amplifier/speaker channels connected;
-a missing side or swapped speakers would obscure the result. This tests the
-new panning/output path, not another amplifier construction task.
+1. Let BLADERAV play for about 30 seconds. Music should continue while the VERA
+   panel changes order/row, instrument numbers, volumes, effect codes and level
+   bars. Press Ctrl-C: audio stops and the prompt returns. These are sampled
+   amplitude bars, not peak/RMS meters; they may miss a short sound. There are
+   no new keys, pause controls or browser yet. The display scans at most one
+   field per observed VSYNC (18 fields, roughly three complete scans/second
+   when idle time permits), and leaves unchanged fields alone.
+2. Run TAKME immediately afterward and let it finish naturally, about 4 minutes
+   25 seconds, without an underrun/read error. This covers the shared read path,
+   the previously difficult late passage and cached relaunch. The status line
+   remains **12207 Hz stereo on 6502**, **6104 Hz stereo on Z80**.
 
-Let TAKME reach its natural end, about 4 minutes 25 seconds, with recognizable
-music, stereo separation, no underrun and a clean prompt. The status line should
-report **12207 Hz stereo on 6502**, **6104 Hz stereo on Z80**. No old mono,
-PROBE/AIRWOLF, BASIC, game or PSG hardware suite is requested. Ctrl-C remains
-available if needed; cancellation/error/cleanup paths are covered automatically.
-The user can move the one amplifier between boards as before.
+No repeat PAN, amplifier, BASIC, game or PSG hardware suite is requested. Full
+BLADERAV and other corpus playback are checked automatically; physical audible
+quality is not inferred from emulator output. Move the single amplifier between
+boards as before.
 
 Loading, validation and sample preparation finish before playback starts.
 Stereo uses classic MOD hard panning: voices 1/4 left and 2/3 right. Additional
-local examples are inventoried in [MOD_ASSESSMENT](MOD_ASSESSMENT.md); six new
-files fit the current effect set, while BLADERAV uses unsupported 3/4/E effects.
-Their playback is not inferred from layout inspection. Supplied music stays
+local examples are inventoried in [MOD_ASSESSMENT](MOD_ASSESSMENT.md); BLADERAV
+now fits the implemented effect subset. Supplied music stays
 local and ignored by Git.
 AIRWOLF is a byte-identical staged alias for local `AIRWOLF!.MOD`; the image
 builder's filename policy excludes `!`. Originals remain unchanged and ignored
@@ -69,7 +61,8 @@ by Git; the supplied music is not included in public source/fixture commits.
   free catalog slots and app banks. Each sample is at most 65,534 bytes.
   AIRWOLF (121,555) and TAKME (196,625) now fit. A 694 KiB module still needs a
   streaming/preparation design; four segmented objects do not make it fit RAM.
-- Effects **0, 1, 2, 9, A, B, C, D, F**. Other effects/signatures fail before PCM
+- Effects **0, 1, 2, 3, 4, 9, A, B, C, D, F**, plus **EA, EB, EE**. Other
+  E subcommands and unsupported effects/signatures fail before PCM
   starts. Instrument/period/volume/loop bounds, all stored patterns, break BCD
   and at most 256 trailer bytes are checked. Periods 28..4095 and finetune
   nibbles 0..15 are accepted. This is not full ProTracker dialect/hardware fidelity.
@@ -86,17 +79,20 @@ by Git; the supplied music is not included in public source/fixture commits.
   bytes remain intact; disk files are never rewritten. Two-to-one preparation
   preserves the original word-based sample and loop lengths exactly.
 - Playback refuses an already-running PCM session. Cleanup stops/resets the
-  owned FIFO, restores its previous stopped control, releases only its objects
-  and leaves PSG/video/IRQ enables alone. Previous FIFO contents are not restored.
+  owned FIFO, restores its previous stopped control and releases only its objects.
+  The text panel clears once before audio and positions the shell cursor on exit;
+  it does not change graphics/PSG/IRQ enables. Previous FIFO contents are not restored.
   Observed underrun or a bounded FIFO timeout stops with an error.
 
 ## Shared implementation and placement
 
-- `app_mod.c/.h`: validation, notes/effects, tracker ticks and wide file positions.
+- `app_mod.c/.h`, `app_mod_fx.c`: shared validation, notes/effects, tracker ticks
+  and wide file positions. Finetune factors are prepared once per sample.
+- `app_mod_ui.c/.h`: bounded dirty VERA text fields through existing OS services.
 - `app_mod_prepare.c`: cancellable, forward-safe filtering/packing; metadata
   points at the packed samples before any original tail objects are released.
 - `app_pcm_mix.c/.h`: nonreentrant four-voice mixer, 256-byte raw caches and
-  bounded 96-frame blocks (192 stereo bytes). Short loops reuse complete loop bytes already
+  bounded 128-frame blocks (256 stereo bytes). Short loops reuse complete loop bytes already
   in the cache; no overlapping memcpy or repeated bank fetch is needed. Fully
   consumed one-shot voices become inactive. Volume changes still use raw caches.
 - `app_pcm.c/.h`: shared FIFO ownership/status; APP_PCM_CHANNELS selects the
@@ -127,9 +123,18 @@ Initialized strings and compiler `code_l` helpers must precede BSS to enter the
 COM. New long-value initialization exposed a missing helper section; the linker
 metadata and placement gate now cover it. Both CPUs use private native span
 kernels behind the C API. The portable C span remains a fallback and test
-reference. Native/C parity covers 720 span cases per CPU; a complete portable C
+reference. Native/C parity covers 1080 span cases per CPU; a complete portable C
 render checks the native player's output hash. See the performance guide for
 kernel layout, register rules and measured benefit.
+
+3xx slides toward a target without retriggering the sample and remembers its
+speed; 4xy remembers speed/depth nibbles independently and applies sine vibrato
+without changing the stored base period. EA/EB adjust volume at tick zero and
+clamp to 0..64. EE repeats a row for the requested additional cycles without
+retriggering notes, while ongoing effects continue. These bounded semantics are
+tested against the documented behavior in the
+[ProTracker replayer reference](https://github.com/8bitbubsy/pt2-clone/blob/master/src/pt2_replayer.c);
+full Amiga/ProTracker quirk compatibility is not claimed.
 
 VERA PCM register behavior follows the
 [VERA programmer reference](https://github.com/X16Community/x16-docs/blob/master/X16%20Reference%20-%2009%20-%20VERA%20Programmer%27s%20Reference.md).
@@ -157,6 +162,11 @@ the local files; generated probes and portable tests require no copyrighted musi
 Tests reuse the existing emulator core without device changes. The FAT cursor
 fixture independently checks a generated 70,003-byte stream, actual EOF and a
 backward read crossing 64 KiB on both production compilers.
+
+`-Guest -LargeOnly -LargeSeconds 300 -LargeSong BLADERAV.MOD` checks the complete
+roughly 210.31-second new-effects song. `-Guest -CorpusOnly -LargeSeconds 30`
+checks all seven additions on each CPU, stopping earlier on natural completion.
+Thirty-second previews are not full-song acceptance for the six other additions.
 
 [Results](MODPLAY_RESULTS.csv) distinguish old accepted hardware from the upgrade;
 [staged hashes](MODPLAY_MANIFEST.csv) identify deployment artifacts. Detailed

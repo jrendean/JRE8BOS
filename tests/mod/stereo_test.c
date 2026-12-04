@@ -49,6 +49,19 @@ static void run(void) {
         assert(output[side*2]==(volume?63:192) && output[side*2+1]==(volume?63:192));
         assert(!output[(1-side)*2] && !output[(1-side)*2+1]);
     }
+    /* Exhaust the gain dispatch with every signed sample and public volume. */
+    for(volume=0;volume<=64;++volume) {
+        memset(voices,0,sizeof voices);
+        for(i=0;i<512;++i) samples[i]=(unsigned char)i;
+        voices[0].active=1;voices[0].volume=volume;voices[0].end=512;voices[0].step=256;
+        for(k=0;k<4;++k) {
+            assert(app_pcm_mix(voices,output,64,read_sample));
+            for(i=0;i<64;++i) {
+                assert(output[i]==(unsigned char)contribution((unsigned char)(k*64+i),volume));
+                assert(!output[64+i]);
+            }
+        }
+    }
 }
 #ifdef MOD_STEREO_Z80_TEST
 void system_main(void){run();mod_stereo_test_finished=1;mod_stereo_test_stop();}

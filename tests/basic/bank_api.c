@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include <string.h>
 #define CHECK(c) do { if(!(c)) { failure=__LINE__; goto failed; } } while(0)
 #ifdef __CC65__
 #pragma data-name(push,"BANKDATA")
@@ -13,7 +14,7 @@ static unsigned char reused=1;
 #pragma data-name(pop)
 #endif
 void transient_main(void) {
-    unsigned int i,j,n;
+    unsigned int i,j,n,at;
     /* Services map $4000-$7FFF; both probe buffers must remain flat. */
     CHECK((unsigned int)source+sizeof source<=0x4000U);
     CHECK((unsigned int)copy+sizeof copy<=0x4000U);
@@ -30,17 +31,31 @@ void transient_main(void) {
     CHECK(status==MEMORY_BANK_OK && count==64);
     CHECK(app_mem_bank_object_read(id,0x3FF0,copy,64,&count)==MEMORY_BANK_OK && count==64);
     for(i=0;i<64;++i) CHECK(copy[i]==source[i]);
-    /* Cover 16-byte chunk edges, the 8-bit length boundary and 512-byte
-     * frontend requests, crossing the physical bank boundary each time. */
-    for(j=0;j<sizeof lengths/sizeof lengths[0];++j) {
+    /* Contiguous 256-byte reads exercise the resident direct path; larger
+     * reads and physical-boundary splits cover the retained bounce path. */
+    for(at=0x200;at<=0x3FF0;at+=0x3DF0) for(j=0;j<sizeof lengths/sizeof lengths[0];++j) {
         n=lengths[j];
-        CHECK(app_mem_bank_object_write(id,0x3FF0,source,n,&count)==MEMORY_BANK_OK && count==n);
+        status=app_mem_bank_object_write(id,at,source,n,&count);
+        if(status!=MEMORY_BANK_OK || count!=n) {
+            app_puts("BANK write at/count/status: ");app_put_dec16(at);app_putc('/');
+            app_put_dec16(n);app_putc('/');app_put_dec16(status);app_putc('\n');
+            app_puts("source/id/done: ");app_put_dec16((unsigned int)source);app_putc('/');
+            app_put_dec16(id);app_putc('/');app_put_dec16(count);app_putc('\n');
+            app_mem_bank_object_get(id,&info);app_puts("size/banks: ");app_put_dec16(info.size);app_putc('/');app_put_dec16(info.bank_count);app_putc('\n');
+        }
+        CHECK(status==MEMORY_BANK_OK && count==n);
         for(i=0;i<sizeof copy;++i) copy[i]=0xA5;
-        CHECK(app_mem_bank_object_read(id,0x3FF0,copy,n,&count)==MEMORY_BANK_OK && count==n);
+        CHECK(app_mem_bank_object_read(id,at,copy,n,&count)==MEMORY_BANK_OK && count==n);
         for(i=0;i<n;++i) CHECK(copy[i]==source[i]);
         CHECK(copy[n]==0xA5);
     }
     CHECK(app_mem_bank_object_write(id,0x7FF0,source,64,&count)==MEMORY_BANK_BAD_RANGE && count==0);
+    CHECK(app_mem_bank_object_write(id,0x7F00,source,256,&count)==MEMORY_BANK_OK && count==256);
+    CHECK(app_mem_bank_object_write(id,0x7F00,source,257,&count)==MEMORY_BANK_BAD_RANGE && count==0);
+    memset(copy,0xA5,sizeof copy);
+    CHECK(app_mem_bank_object_read(id,0x7F00,copy,513,&count)==MEMORY_BANK_OK && count==256);
+    for(i=0;i<256;++i) CHECK(copy[i]==source[i]);
+    CHECK(copy[256]==0xA5);
     CHECK(app_mem_bank_object_write(id,0, (const unsigned char*)0x4000,1,&count)==MEMORY_BANK_BAD_RANGE && count==0);
     CHECK(app_mem_bank_object_write(id,0, (const unsigned char*)0x3FFF,2,&count)==MEMORY_BANK_BAD_RANGE && count==0);
     CHECK(app_mem_bank_object_write(id,0, (const unsigned char*)0xFFF0,64,&count)==MEMORY_BANK_BAD_RANGE && count==0);

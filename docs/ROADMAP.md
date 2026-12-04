@@ -16,7 +16,10 @@ completion are now hardware-accepted on both CPUs (2026-12-04). See [MODPLAY](MO
 
 The new stereo pass raises rates to 12207/6104 Hz on 6502/Z80. Both full-song
 emulator checks pass; the bounded physical stereo batch is accepted on both systems.
-The live display and richer effects remain future work.
+The current change adds a bounded live text display, 3/4/EA/EB/EE and a dedicated
+MOD/backing-service optimization review; both scoped hardware checks pass on both systems (2026-12-04).
+See [MODPLAY_OPTIMIZATION](MODPLAY_OPTIMIZATION.md). Additional tracker effects,
+streaming, interactive UI/editing and background game music remain future work.
 
 ## Status And Documentation Policy
 

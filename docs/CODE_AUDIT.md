@@ -5,6 +5,14 @@ not complete. This work runs alongside bounded feature delivery, with separate
 commits for independently reviewable findings. It does not authorize an emulator
 rewrite or resume paused emulator feature development.
 
+First review slice: [MODPLAY optimization and backing services](MODPLAY_OPTIMIZATION.md),
+2026-12-04. Its coverage/decision ledger includes engine, mixer, transport,
+resources, relevant resident bank/FAT/text/input paths and native kernels.
+Buffer reuse, gain-table tradeoffs, direct bank reads and a compiler EOF-check
+correction are included in the current change; software evidence and scoped
+hardware status remain in MODPLAY_RESULTS.csv. This does not close the broader
+all-code reuse/technology audit.
+
 ## Scope and deliverables
 
 Inventory **all maintained code**: ROM/stage/system, apps and overlays, drivers,

@@ -33,7 +33,7 @@ $exact=New-Object byte[] 65535
 $exact[42]=0x7B;$exact[43]=0xE1 # 63,426 sample bytes + pattern/header + one trailer byte.
 for($i=0;$i -lt 63426;$i++) {$exact[2108+$i]=$bytes[2108+($i -band 255)]}
 [IO.File]::WriteAllBytes((Join-Path $Destination 'EXACT.MOD'),$exact)
-$bytes[1086]=19 # Unsupported effect 3 must be rejected before audio starts.
+$bytes[1086]=23 # Unsupported effect 7 must be rejected before audio starts.
 [IO.File]::WriteAllBytes((Join-Path $Destination 'BADFX.MOD'),$bytes)
 [IO.File]::WriteAllBytes((Join-Path $Destination 'SHORT.MOD'),$bytes[0..1079])
 [IO.File]::WriteAllBytes((Join-Path $Destination 'BIG.MOD'),(New-Object byte[] 65536))

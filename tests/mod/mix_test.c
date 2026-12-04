@@ -27,10 +27,17 @@ static unsigned char read_sample(unsigned long offset,unsigned char* dest,unsign
 #ifdef APP_PCM_SPAN_REFERENCE
 static void span_parity(void) {
     unsigned int j;unsigned char p,s,c,m;
-    for(j=0;j<256;++j) {samples[j]=(unsigned char)(j*73+19);span_levels[j]=(signed char)(unsigned char)(j^0xA5);}
-    for(m=0;m<2;++m) for(p=0;p<8;++p) for(s=0;s<9;++s) for(c=0;c<5;++c) {
+    for(j=0;j<256;++j) samples[j]=(unsigned char)(j*73+19);
+    for(j=0;j<256;++j) span_levels[j]=(signed char)(unsigned char)(j^0xA5);
+    for(m=0;m<3;++m) for(p=0;p<8;++p) for(s=0;s<9;++s) for(c=0;c<5;++c) {
         for(j=0;j<sizeof span_actual;++j) span_actual[j]=span_expected[j]=(unsigned char)(j*61+7);
-        app_pcm_mix_work.cache=samples;app_pcm_mix_work.level=m?span_levels:0;
+        app_pcm_mix_work.cache=samples;app_pcm_mix_work.level=m==1?span_levels:0;
+        app_pcm_mix_work.gain_shift=m==2?(s%6)+1:0;
+#ifdef _Z80
+        app_pcm_mix_work.bias=0;
+#else
+        app_pcm_mix_work.bias=64;
+#endif
         app_pcm_mix_work.phase=phases[p];app_pcm_mix_work.step=steps[s];
         app_pcm_mix_work.remaining=counts[c];app_pcm_mix_work.wrapped=0;app_pcm_mix_work.output=span_expected+1;
         app_pcm_mix_span_reference();span_result=app_pcm_mix_work;
@@ -97,7 +104,39 @@ static void run(void) {
         assert(app_pcm_mix(voices,output,APP_PCM_BLOCK,read_sample));
         for(c=0;c<APP_PCM_BLOCK;++c) {j=i*APP_PCM_BLOCK+c;if(j>=10) j=2+(j-10)%4;assert(output[c]==j*2);}
     }
-    assert(read_calls==4);
+    assert(read_calls<=6); /* Reuse loops instead of fetching each repetition. */
+    /* Every volume and signed byte exercises both the shift and table paths.
+     * Use explicit floor division as an oracle, independent of gain dispatch. */
+    for(c=0;c<=64;++c) {
+        memset(voices,0,sizeof voices);
+        for(i=0;i<512;++i) samples[i]=(unsigned char)i;
+        voices[0].active=1;voices[0].volume=c;voices[0].end=512;voices[0].step=256;
+        for(i=0;i<4;++i) {
+            assert(app_pcm_mix(voices,output,64,read_sample));
+            for(j=0;j<64;++j) {
+                expected=i*64+j;if(expected>=128) expected-=256;
+                expected*=((c+2)/4);
+                expected=expected<0?-((-expected+63)/64):expected/64;
+                assert(output[j]==(unsigned char)expected);
+            }
+        }
+    }
+    /* Odd short loops cover doubling, a partial final copy and the next refill. */
+    for(c=3;c<=7;c+=2) {
+        memset(voices,0,sizeof voices);
+        for(i=0;i<512;++i) samples[i]=(unsigned char)(i*8);
+        voices[0].active=1;voices[0].volume=64;voices[0].end=10;
+        voices[0].loop_start=2;voices[0].loop_length=c;voices[0].step=256;
+        read_calls=0;
+        for(i=0;i<12;++i) {
+            assert(app_pcm_mix(voices,output,APP_PCM_BLOCK,read_sample));
+            for(j=0;j<APP_PCM_BLOCK;++j) {
+                expected=i*APP_PCM_BLOCK+j;
+                if(expected>=10) expected=2+(expected-10)%c;
+                assert(output[j]==expected*2);
+            }
+        }
+    }
 }
 #ifdef MOD_Z80_TEST
 void system_main(void){run();mod_test_finished=1;mod_test_stop();}

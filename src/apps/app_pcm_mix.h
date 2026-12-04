@@ -1,7 +1,7 @@
 #ifndef APP_PCM_MIX_H
 #define APP_PCM_MIX_H
 #include "app_pcm.h"
-#define APP_PCM_BLOCK 96
+#define APP_PCM_BLOCK 128
 #define APP_PCM_CACHE 256
 typedef struct {
     unsigned char cache[APP_PCM_CACHE];
@@ -10,7 +10,8 @@ typedef struct {
     unsigned char volume,active;
 } app_pcm_voice;
 /* Signed 8-bit nearest-neighbor, four voices, volume 0..64 (17 levels); Q8 steps.
- * One producer, nonreentrant. Uses 4 KiB shared nonzero volume maps; mute still
+ * One producer, nonreentrant. Uses 1408-byte (6502) or 2816-byte (Z80) gain maps;
+ * mute still
  * advances phase and source position.
  * position is the next source-cache fill offset, phase is Q8 within the cache.
  * Set phase/cache_count to zero when triggering a note or sample offset.

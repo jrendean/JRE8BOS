@@ -150,6 +150,38 @@ app_pcm_mix_span.c for portable C, or the platform pcm_mix_span_6502.s /
 pcm_mix_span_z80.asm. Native rates assume measured kernels; a C-only target
 must select a measured sustainable rate. See [measurements](MODPLAY_PERFORMANCE.md).
 
+The current mixer uses 128-frame blocks, 1408/2816 bytes of gain tables on
+6502/Z80 and exact
+arithmetic shifts for power-of-two gains; its 17 volume levels and signed PCM
+results are unchanged. The private span work record is 14 bytes: cache/table/
+output pointers at 0/2/4, Q8 phase/step at 6/8, remaining/wrapped at 10/11,
+negative-sample bias at 12 and arithmetic shift count at 13. A nonzero shift
+selects direct signed scaling; otherwise a null table means mute. With a table,
+nonzero bias selects a 128-entry half map, while zero bias selects a complete
+256-entry signed map. Native kernels
+and the portable reference advance phase identically, including muted voices.
+This layout is private, not a new resident OS ABI. The native shift paths patch
+one private branch operand per span in writable app RAM; the portable C backend
+is required for ROM-only code. Both remain single-producer and nonreentrant.
+
+The shared MOD engine supports tone portamento (3), sine vibrato (4), fine
+volume slides (EA/EB) and pattern delay (EE), in addition to its previous effects.
+Other E subcommands still fail preflight. Finetune factors are calculated once
+per sample during open and adjusted during preparation; sample metadata remains
+immutable during playback. The bounded engine does not promise every ProTracker
+quirk. See [MODPLAY](MODPLAY.md) for precise scope.
+Preparation must precede the first tick: it borrows 128 bytes from the unused
+voice-zero cache, eliminating a buffer without a new caller-facing API.
+
+`app_mod_ui.c` is an optional app-linked consumer of the existing OS VERA text
+services. Call begin before starting the PCM clock, request one field grant per
+observed VSYNC, and step only when audio has spare FIFO time. Grants coalesce;
+each permits at most one changed field (four characters), so the complete
+18-field scan takes at least 18 frames. End positions the cursor for the
+shell. Instrument numbers, volumes, effects and sampled-amplitude bars are
+diagnostics, not an RMS/peak meter or sample-accurate playback cursor. No game or
+BASIC dependency, resident audio service, or private display driver is added.
+
 A bare shell command can relaunch a cached COM without reloading its initialized
 DATA. Put per-run counters/flags in BSS or explicitly reset them at entry; do
 not assume a C initializer runs again. MODPLAY's FIFO credit now starts as zero

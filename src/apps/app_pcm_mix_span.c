@@ -9,10 +9,15 @@ void app_pcm_mix_span(void) {
 #endif
     register unsigned int phase=app_pcm_mix_work.phase,step=app_pcm_mix_work.step;
     register unsigned char* destination=app_pcm_mix_work.output;
-    unsigned char left=app_pcm_mix_work.remaining;unsigned int before;
+    unsigned char left=app_pcm_mix_work.remaining,sample;unsigned int before;
     app_pcm_mix_work.wrapped=0;
     do {
-        if(app_pcm_mix_work.level) *destination+=app_pcm_mix_work.level[app_pcm_mix_work.cache[phase>>8]];
+        if(app_pcm_mix_work.gain_shift) {
+            *destination+=((int)(signed char)app_pcm_mix_work.cache[phase>>8])>>app_pcm_mix_work.gain_shift;
+        } else if(app_pcm_mix_work.level) {
+            sample=app_pcm_mix_work.cache[phase>>8];
+            *destination+=app_pcm_mix_work.level[app_pcm_mix_work.bias?sample&127:sample]-(sample&128?app_pcm_mix_work.bias:0);
+        }
         ++destination;before=phase;phase+=step;--left;
         if(phase<before) {app_pcm_mix_work.wrapped=1;break;}
     } while(left);

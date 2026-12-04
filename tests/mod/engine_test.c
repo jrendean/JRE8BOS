@@ -38,7 +38,7 @@ static void fixture(void) {
     for(i=0;i<32;++i) file[2108+i]=(unsigned char)(i*8);
 }
 static void run(void) {
-    unsigned char i;unsigned int total=0;
+    unsigned char i,j,original[32];unsigned int total=0;int sum;
     fixture();assert(app_mod_open(&song,sizeof file,8,read_file));
     for(i=0;i<6;++i) total+=app_mod_tick(&song,read_file);
     assert(total==366 && song.voice[0].active && song.voice[0].step==695);
@@ -48,7 +48,7 @@ static void run(void) {
     for(i=0;i<6;++i) assert(app_mod_tick(&song,read_file));
     assert(song.voice[0].step!=695);
     assert(app_mod_tick(&song,read_file) && song.voice[0].step==695 && song.voice[0].volume==32);
-    fixture();file[1086]=0x13;assert(!app_mod_open(&song,sizeof file,8,read_file)); /* Unsupported portamento. */
+    fixture();file[1086]=0x17;assert(!app_mod_open(&song,sizeof file,8,read_file)); /* Unsupported tremolo. */
     fixture();file[45]=65;assert(!app_mod_open(&song,sizeof file,8,read_file));
     fixture();file[49]=17;assert(!app_mod_open(&song,sizeof file,8,read_file)); /* Loop exceeds sample. */
     fixture();assert(!app_mod_open(&song,2139,8,read_file));
@@ -72,6 +72,15 @@ static void run(void) {
     assert(app_mod_tick(&song,read_file) && song.voice[0].step==348);
 #endif
     assert(!app_mod_prepare(&song,read_file,write_file,0));
+    fixture();
+    for(i=0;i<32;++i) file[2108+i]=original[i]=(unsigned char)(i*73+128);
+    assert(app_mod_open(&song,sizeof file,8,read_file));
+    assert(app_mod_prepare(&song,read_file,write_file,0));
+    for(i=0;i<(32>>APP_MOD_PREPARE_SHIFT);++i) {
+        sum=0;
+        for(j=0;j<(1<<APP_MOD_PREPARE_SHIFT);++j) sum+=(signed char)original[(i<<APP_MOD_PREPARE_SHIFT)+j];
+        assert(file[2108+i]==(unsigned char)(sum/(1<<APP_MOD_PREPARE_SHIFT)));
+    }
     fixture();assert(app_mod_open(&song,sizeof file,8,read_file));
     assert(!app_mod_prepare(&song,read_file,write_file,cancel_prepare) && !file[2108]);
     fixture();assert(app_mod_open(&song,sizeof file,6,read_file));

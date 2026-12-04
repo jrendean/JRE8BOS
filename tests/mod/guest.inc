@@ -8,23 +8,34 @@ static unsigned char mod_channels;
 static unsigned char mod_pan;
 static unsigned int mod_pan_activity[2];
 static unsigned int mod_fifo_min,mod_fifo_peak;
-static unsigned int mod_pc[3],mod_ret[3];
-static uint64_t mod_begin[3],mod_time[3],mod_calls[3];
-static uint64_t mod_max[3];
+static unsigned int mod_ui_address;
+static unsigned char mod_cell(unsigned int x,unsigned int y) {
+    return machine->vera.vram[((unsigned int)machine->vera.regs[14]<<9)+y*256+x*2];
+}
+static unsigned int mod_pc[8],mod_ret[8];
+static uint64_t mod_begin[8],mod_time[8],mod_calls[8];
+static uint64_t mod_max[8],mod_prepare_cycles;
+static unsigned char mod_profile_started;
 static void mod_trace(void* context,const emu_cpu_cycle* cycle,emu_result result) {
     const emu_bus_access* bus=&cycle->bus;
     unsigned char pcm=(unsigned char)(machine->board->id==EMU_6502?
         bus->space==EMU_MEMORY && bus->address==0xFE7D:
         bus->space==EMU_IO && (bus->address&255)==0x7D);
     inspect_trace(context,cycle,result);
+    if(machine->ram[mod_running_address] && !mod_profile_started) {
+        mod_profile_started=1;
+        memset(mod_time,0,sizeof mod_time);memset(mod_calls,0,sizeof mod_calls);
+        memset(mod_ret,0,sizeof mod_ret);memset(mod_max,0,sizeof mod_max);
+    }
     if(machine->vera.audio.rate) mod_output_rate=machine->vera.audio.rate;
     if(machine->vera.audio.rate) CHECK((machine->vera.audio.control&48)==(mod_channels==2?16:0));
     if(cycle->sync && cycle->active) {
         unsigned int k;
-        for(k=0;k<3;++k) {
+        for(k=0;k<8;++k) {
             if(bus->address==mod_pc[k]) {mod_ret[k]=prof_return();mod_begin[k]=runner.cycles;}
             else if(mod_ret[k] && bus->address==mod_ret[k]) {
                 uint64_t elapsed=runner.cycles-mod_begin[k];mod_time[k]+=elapsed;
+                if(k==7) mod_prepare_cycles=elapsed;
                 if(elapsed>mod_max[k]) mod_max[k]=elapsed;
                 ++mod_calls[k];mod_ret[k]=0;
             }
@@ -67,6 +78,7 @@ static unsigned int mod_start(const char* text) {
     while(!strstr(serial+offset,"MODPLAY: playing") && !strstr(serial+offset,"A:\\>") && runner.cycles-started<UINT64_C(1200000000)) cycles(10000);
     if(!strstr(serial+offset,"MODPLAY: playing")) stack_report();
     CHECK(strstr(serial+offset,"MODPLAY: playing"));
+    if(mod_ui_address) CHECK(mod_cell(0,2)=='O' && mod_cell(0,3)=='C');
     mod_channels=machine->ram[prof_symbol(getenv("JRE8BOS_MODPLAY_MAP"),"_modplay_channels")];
     CHECK(mod_channels==1 || mod_channels==2);return offset;
 }
@@ -76,17 +88,28 @@ static void test_modplay(const char* cpu) {
     CHECK(map);mod_running_address=prof_symbol(map,"_modplay_running");CHECK(mod_running_address);
     CHECK(prof_symbol(map,"_modplay_preparation_shift"));
     CHECK(prof_symbol(map,"_modplay_channels"));
+    mod_ui_address=prof_symbol(map,"_app_mod_ui_begin");
     mod_pc[0]=prof_symbol(map,"_app_pcm_mix");mod_pc[1]=prof_symbol(map,"_app_resource_read");mod_pc[2]=prof_symbol(map,"_app_mod_tick");
+    mod_pc[3]=prof_symbol(map,"_app_mod_ui_step");mod_pc[4]=prof_symbol(map,"_app_control_poll_abort");
+    mod_pc[5]=prof_symbol(map,"_app_pcm_mix_span");mod_pc[6]=prof_symbol(map,"_app_resource_file_read");
+    mod_pc[7]=prof_symbol(map,"_app_mod_prepare");
     memcpy(psg,machine->vera.vram+0x1F9C0,64);
     if(getenv("JRE8BOS_MOD_WARM_ONLY")) goto warm;
-    if(getenv("JRE8BOS_MOD_LARGE_ONLY")) goto corpus;
+    if(getenv("JRE8BOS_MOD_LARGE_ONLY") || getenv("JRE8BOS_MOD_CORPUS_ONLY")) goto corpus;
     for(i=0;i<2;++i) {
         mod_bytes=mod_empty_samples=mod_nonzero=0;mod_output_rate=0;mod_hash=2166136261u;
         memset(mod_time,0,sizeof mod_time);memset(mod_calls,0,sizeof mod_calls);memset(mod_ret,0,sizeof mod_ret);
         stack_enabled=stack_armed=1;runner.trace=mod_trace;
         offset=mod_start("GAMES/MODPLAY MODS/PROBE.MOD\r");
         started=runner.cycles;
-        if(i) {cycles(15000000);send_byte(3);}
+        if(i) {
+            char image_path[100];cycles(15000000);
+            if(mod_ui_address) {
+                CHECK(mod_cell(7,4)=='0' && mod_cell(8,4)=='1' && mod_cell(12,4)=='6' && mod_cell(13,4)=='4');
+                snprintf(image_path,sizeof image_path,"output/tests/basic/modplay-%s.bmp",cpu);frame(image_path);
+            }
+            send_byte(3);
+        }
         wait(offset,"A:\\>");runner.trace=NULL;
         printf("MODPROFILE cpu=%s bytes=%llu mix=%llu/%llu read=%llu/%llu tick=%llu/%llu\n",cpu,(unsigned long long)mod_bytes,
             (unsigned long long)mod_time[0],(unsigned long long)mod_calls[0],(unsigned long long)mod_time[1],(unsigned long long)mod_calls[1],
@@ -145,7 +168,7 @@ warm:
     offset=command("GAMES/MODPLAY MODS/SHORT.MOD\r","A:\\>");CHECK(strstr(serial+offset,"truncated"));mod_clean(control,psg);
     offset=command("GAMES/MODPLAY MODS/ABSENT.MOD\r","A:\\>");CHECK(strstr(serial+offset,"failed"));mod_clean(control,psg);
     offset=command("GAMES/MODPLAY MODS/BIG.MOD\r","A:\\>");CHECK(strstr(serial+offset,"failed") && !strstr(serial+offset,"playing"));mod_clean(control,psg);
-    offset=command("GAMES/MODPLAY MODS/TOOBIG.MOD\r","A:\\>");CHECK(strstr(serial+offset,"segmented capacity") && !strstr(serial+offset,"playing"));mod_clean(control,psg);
+    offset=command("GAMES/MODPLAY MODS/TOOBIG.MOD\r","A:\\>");CHECK(strstr(serial+offset,"file too large") && !strstr(serial+offset,"playing"));mod_clean(control,psg);
     /* A full-size part must not reserve an empty EOF object. All other catalog
      * slots stay owned, and cancellation must preserve those unrelated owners. */
     for(i=0;i<3;++i) {offset=command("BANK LOAD MODS/PROBE.MOD\r","A:\\>");CHECK(strstr(serial+offset,"Loaded"));}
@@ -172,7 +195,7 @@ corpus:
     if(getenv("JRE8BOS_MOD_LARGE_ONLY")) CHECK(getenv("JRE8BOS_MOD_LARGE") && !strcmp(getenv("JRE8BOS_MOD_LARGE"),"1"));
     if(getenv("JRE8BOS_MOD_CORPUS") && !strcmp(getenv("JRE8BOS_MOD_CORPUS"),"1")) {
         const char* names[]={"GAMES/MODPLAY MODS/1979AA.MOD\r","GAMES/MODPLAY MODS/STARWAR.MOD\r"};
-        for(i=0;i<(getenv("JRE8BOS_MOD_LARGE_ONLY")?0u:2u);++i) {
+        for(i=0;i<((getenv("JRE8BOS_MOD_LARGE_ONLY") || getenv("JRE8BOS_MOD_CORPUS_ONLY"))?0u:2u);++i) {
             mod_bytes=mod_empty_samples=mod_nonzero=0;mod_hash=2166136261u;runner.trace=mod_trace;
             offset=mod_start(names[i]);started=runner.cycles;
             while(!machine->ram[mod_running_address] && !strstr(serial+offset,"A:\\>") && runner.cycles-started<100000000) cycles(1000);
@@ -186,12 +209,15 @@ corpus:
             printf("MODPLAY %s local-corpus-%u full-song cycles=%llu no FIFO empties\n",cpu,i,(unsigned long long)(runner.cycles-started));
         }
         {
-            const char* large[]={"AIRWOLF.MOD","TAKME.MOD","TAKHOT.MOD"};char cmd[80];
-            for(i=0;i<3;++i) {
+            const char* large[]={"AIRWOLF.MOD","TAKME.MOD","TAKHOT.MOD","KRULL.MOD","MACGYVER.MOD","RED.MOD","RIGITAL.MOD","ROCKYTOP.MOD","T2.MOD","BLADERAV.MOD"};char cmd[80];
+            if(getenv("JRE8BOS_MOD_CORPUS_ONLY")) CHECK(getenv("JRE8BOS_MOD_EXTRA_CORPUS"));
+            for(i=0;i<10;++i) {
                 const char* selected=getenv("JRE8BOS_MOD_LARGE_SONG");
                 const char* seconds=getenv("JRE8BOS_MOD_LARGE_SECONDS");
                 unsigned long duration=seconds?strtoul(seconds,NULL,10):30;
                 CHECK(duration>=30 && duration<=1800);
+                if(getenv("JRE8BOS_MOD_CORPUS_ONLY") && i<3) continue;
+                if(!getenv("JRE8BOS_MOD_CORPUS_ONLY") && i>=3 && (!selected || !*selected)) continue;
                 if(selected && *selected && strcmp(selected,large[i])) continue;
                 if(i==2 && (!selected || !*selected)) continue;
                 /* The staging driver enables these only when local files exist. */
@@ -201,15 +227,22 @@ corpus:
                 mod_fifo_min=4095;mod_fifo_peak=0;
                 memset(mod_time,0,sizeof mod_time);memset(mod_calls,0,sizeof mod_calls);memset(mod_ret,0,sizeof mod_ret);
                 memset(mod_max,0,sizeof mod_max);
+                mod_profile_started=0;
                 stack_enabled=stack_armed=1;
                 offset=mod_start(cmd);started=runner.cycles;
                 mod_prepare_shift=machine->ram[prof_symbol(map,"_modplay_preparation_shift")];
                 CHECK(prof_symbol(map,"_modplay_file"));
-                CHECK(machine->ram[prof_symbol(map,"_modplay_file")+4]==(i || mod_prepare_shift==1?2:1));
+                {
+                    unsigned int at=prof_symbol(map,"_modplay_file");
+                    uint32_t size=(uint32_t)machine->ram[at]|((uint32_t)machine->ram[at+1]<<8)|((uint32_t)machine->ram[at+2]<<16)|((uint32_t)machine->ram[at+3]<<24);
+                    CHECK(size && (uint32_t)machine->ram[at+4]==(size+65534u)/65535u);
+                }
                 while(!strstr(serial+offset,"A:\\>") && runner.cycles-started<(uint64_t)duration*10000000) cycles(10000);
                 if(!strstr(serial+offset,"A:\\>")) {send_byte(3);wait(offset,"A:\\>");}
                 runner.trace=NULL;
-                printf("MODMAX mix=%llu read=%llu tick=%llu\n",(unsigned long long)mod_max[0],(unsigned long long)mod_max[1],(unsigned long long)mod_max[2]);
+                printf("MODMAX mix=%llu read=%llu tick=%llu ui=%llu poll=%llu\n",(unsigned long long)mod_max[0],(unsigned long long)mod_max[1],(unsigned long long)mod_max[2],(unsigned long long)mod_max[3],(unsigned long long)mod_max[4]);
+                printf("MODCOST span=%llu view=%llu ui=%llu poll=%llu\n",(unsigned long long)mod_time[5],(unsigned long long)mod_time[6],(unsigned long long)mod_time[3],(unsigned long long)mod_time[4]);
+                printf("MODPREP cpu=%s file=%s cycles=%llu\n",cpu,large[i],(unsigned long long)mod_prepare_cycles);
                 printf("MODLONG cpu=%s file=%s seconds=%.3f fifo_min=%u peak=%u mix=%llu/%llu read=%llu/%llu tick=%llu/%llu\n",cpu,large[i],
                     (double)(runner.cycles-started)/10000000,mod_fifo_min,mod_fifo_peak,
                     (unsigned long long)mod_time[0],(unsigned long long)mod_calls[0],

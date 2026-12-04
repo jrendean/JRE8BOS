@@ -1,9 +1,11 @@
 # Initial local MOD corpus assessment
 
-Current playback work is documented in [MODPLAY](MODPLAY.md). A limited native
-proof player now has both-CPU emulator evidence and accepted physical playback/stop checks.
-The newer quality/wider-file candidate passes automatic checks and awaits its own listening checks; see [performance](MODPLAY_PERFORMANCE.md). The assessment below records the earlier investigation, not current implementation status.
-The inventory and unmeasured statements below describe the original assessment.
+Current playback work is documented in [MODPLAY](MODPLAY.md). The wider-file
+mono and stereo baselines are hardware-accepted on both boards. The current
+3/4/EA/EB/EE, live-display and optimization batch is also accepted for its two
+focused hardware checks on both systems (2026-12-04); see [performance](MODPLAY_PERFORMANCE.md). The inventory and
+unmeasured statements below describe the original assessment, not current
+implementation status. Software evidence is tracked in MODPLAY_RESULTS.csv.
 
 Read-only inspection, 2026-12-02. Four original files were inspected and their
 SHA-256 hashes were unchanged afterward. No playback, decoder conformance,
@@ -126,14 +128,19 @@ to output/tests/mod-inspect/inventory.json and inventory.csv.
 
 | New file | Bytes | Effects observed | Current scope |
 | --- | ---: | --- | --- |
-| BLADERAV.MOD | 163018 | 0,1,2,3,4,A,C,E,F | Unsupported 3,4,E; player should reject until those effects are implemented |
-| KRULL.MOD | 122385 | C,D,F | Candidate within current effect/file limits; playback unverified |
-| MACGYVER.MOD | 53310 | C,D,F | Candidate; playback unverified |
-| RED.MOD | 58815 | C,F | Candidate; playback unverified |
-| RIGITAL.MOD | 125791 | No nonzero effects | Candidate; playback unverified |
-| ROCKYTOP.MOD | 40797 | C,D,F | Candidate; playback unverified |
-| T2.MOD | 50263 | C,D,F | Candidate; playback unverified |
+| BLADERAV.MOD | 163018 | 0,1,2,3,4,A,C,E,F | 3/4 and the used EA/EB/EE commands implemented; full-song software check; focused hardware checks accepted on both systems |
+| KRULL.MOD | 122385 | C,D,F | Both-CPU 30-second software preview passes |
+| MACGYVER.MOD | 53310 | C,D,F | Both-CPU 30-second software preview passes |
+| RED.MOD | 58815 | C,F | Both-CPU 30-second software preview passes |
+| RIGITAL.MOD | 125791 | No nonzero effects | Both-CPU software check reaches natural end before 30 seconds |
+| ROCKYTOP.MOD | 40797 | C,D,F | Both-CPU 30-second software preview passes |
+| T2.MOD | 50263 | C,D,F | Both-CPU 30-second software preview passes |
+
+Current playback checks are tracked separately in MODPLAY_RESULTS.csv;
+a preview does not establish full-song compatibility. BLADERAV uses EA1, EB1,
+EB2 and EE5; other E subcommands still fail before playback.
 
 All seven use M.K. signatures and fit the current raw-file capacity. Other
 validation and throughput limits still apply. These add no requested hardware
-checks to the TAKME stability fix. Do not publish the supplied songs/excerpts.
+checks to the older TAKME stability fix. Only the current change-specific steps
+in MODPLAY.md are requested. Do not publish the supplied songs/excerpts.

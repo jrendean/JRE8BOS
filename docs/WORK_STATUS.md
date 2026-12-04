@@ -1,5 +1,13 @@
 # Work status and completion boundaries
 
+2026-12-04 current MOD batch: 3/4/EA/EB/EE, a dirty-field VERA text panel and
+the dedicated [MOD optimization review](MODPLAY_OPTIMIZATION.md) are implemented.
+The review covers the engine and backing services, including shared resident
+read/range fixes, measured native kernels and preparation-buffer reuse. The user
+confirms both change-specific MODPLAY checks pass on both systems (2026-12-04),
+closing this batch. Older stereo evidence below retains its original scope.
+Background game music is a future task with a separate worst-case timing budget.
+
 2026-12-04 stereo update accepted: MODPLAY now runs at 12207/6104 Hz stereo on 6502/Z80, one third above the hardware-accepted mono rates. Both full-song TAKME emulator runs and portable reference hashes pass. Thin bulk writers retain shared mixer/FIFO/storage policy. Hardware found retained FIFO credit on a bare cached launch after PAN; that is corrected, exact cached relaunch tests pass on both CPUs, and the Z80 hardware fix is confirmed (2026-12-04). The user subsequently confirms 6502 stereo too, closing this bounded hardware batch; no further hardware checks are requested. See [MODPLAY](MODPLAY.md).
 
 2026-12-03 MOD quality upgrade: both CPU native mixer kernels, two-to-one sample preparation, 9155/4578-Hz profiles and shared ABI-002F wide reads/tail-bank reclamation pass automatic tests. The late 6502 TAKME underrun is reproduced and corrected in automatic full-song testing; full TAKME playback/natural completion is hardware-accepted on both CPUs (2026-12-04), closing this bounded regression; original low-rate playback and saved game settings remain hardware-accepted. See [MODPLAY](MODPLAY.md) and [measurements](MODPLAY_PERFORMANCE.md).

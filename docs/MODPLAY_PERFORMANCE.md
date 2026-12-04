@@ -1,5 +1,53 @@
 # MOD playback: performance and memory
 
+## Effects, live display and optimization review, 2026-12-04
+
+Current hardware status: both change-specific checks in
+[MODPLAY](MODPLAY.md) passed on both systems by user report (2026-12-04). The accepted stereo baseline is e42898f; dated evidence
+below belongs to that baseline or earlier builds. The complete
+[optimization review](MODPLAY_OPTIMIZATION.md) records coverage, accepted and
+rejected changes, assembly rationale and the future background-game budget.
+
+The current player retains rates 32/16 (12207/6104 Hz stereo), adds 3/4/EA/EB/EE
+and the live text panel, and retains the original PROBE hashes D4169492/83CF5B26.
+No output-rate reduction or emulator device change is used to make the corpus fit.
+The 6502 COM shrinks from 20237 to 20019 bytes; Z80 grows from 17659 to 18393
+because its faster complete signed maps deliberately spend more RAM than the
+half-map experiment. Total volume-table storage is 1408/2816 bytes, both below
+the old 4096. Preparation reuses a voice cache instead of retaining 128 bytes.
+The 6502 guard margin rises from 515 to 631 bytes; the mandatory limit stays 512.
+
+The initial combined implementation underruns on BLADERAV and in TAKME's late
+passage. Larger 128-frame blocks reduce shared C setup frequency. Both native
+spans use exact power-of-two shift paths; remaining gains use signed maps,
+with a negative-sample correction only on the constrained 6502. Short-loop
+cache repetition doubles an already cached span with nonoverlapping copies.
+Per-sample finetune factors avoid another divide during each modulated tick;
+tick effects with no ongoing work skip dispatch. These changes retain the
+portable gain/phase/output oracles.
+
+The decisive 6502 improvement is shared resident bank reads: requests up to
+256 bytes into buffers wholly below $4000 skip sixteen-byte bounce iterations.
+The old path remains for other buffers/lengths. The expanded tests additionally
+found a Z80 compiler error in object EOF clipping; one observable available-
+length value now preserves the high-byte comparison and shares the validation
+calculation. SYSTEM.BIN changes on both CPUs, without an ABI version change.
+
+UI work is bounded by both FIFO state and coalescing VSYNC grants, not just a
+nominal refresh period. At most one field/four characters is written per grant;
+unchanged fields do no VERA writes. The 18-field scan runs at roughly 3 Hz when
+the audio loop has idle time. Order/row describe queued rendering, and bars
+sample a cached amplitude scaled by volume; neither is sample-accurate audible
+position nor a peak/RMS level. Display activity has lower priority than audio.
+
+Evidence is recorded in MODPLAY_RESULTS.csv and output/modplay-release-*.log.
+Additional-corpus checks are 30-second previews unless a natural end is reached;
+the full BLADERAV and TAKME checks cover their complete songs separately.
+The isolated final preparation review saves 13.9%/20.1% of preparation cycles
+on 6502/Z80, using the same BLADERAV bytes and corrected SYSTEM on both sides;
+the optimization review retains the exact counts. Full BLADERAV has no FIFO
+empties, with minimum reserves 618/366 bytes at the unchanged stereo rates.
+
 Historical baseline: commit 09e05ee, hardware-accepted low-rate proof. The mono
 quality pass below is committed as 64dacd6. The current stereo candidate is
 documented in the next section; its focused hardware batch is accepted on both
@@ -66,9 +114,10 @@ No emulator/OS/ROM changes are required for stereo.
 
 Mono remains the SDK default. APP_PCM_CHANNELS must agree across the producer,
 mixer and PCM ownership code; MODPLAY's build explicitly selects 2. Raw byte
-transport remains distinct from the planar frame-count transport. A UI, panning
-preferences/crossfeed, interpolation, richer effects and streaming remain future
-work. The additional corpus does not establish new compatibility acceptance.
+transport remains distinct from the planar frame-count transport. The following
+measurements describe the earlier stereo baseline, before the current effects/
+display review. Panning preferences/crossfeed, interpolation and streaming remain
+future work.
 ### Cached launch regression
 
 The first stereo hardware sequence exposed retained FIFO credit across bare
@@ -163,16 +212,19 @@ Keep map validation and dynamic stack checks; do not spend that reserve on featu
 ## Kernel contract and handoff
 
 app_pcm_mix.c owns refill/voice policy; app_pcm_mix_span.h defines a private
-12-byte work record: cache pointer at 0, volume-table pointer at 2, output pointer
-at 4, phase at 6, step at 8, remaining count at 10 and wrap flag at 11. Compile-time
-checks enforce offsets on both targets. The kernel advances phase/output/count,
-adds signed samples modulo 256 and returns at a cache boundary. A null table
-mutes addition while still advancing playback. No OS calls or bank switches
-occur inside the kernel. This private API is single-producer, not reentrant.
+14-byte work record: cache pointer at 0, volume-table pointer at 2, output pointer
+at 4, phase at 6, step at 8, remaining count at 10, wrap flag at 11, bias at 12
+and gain shift at 13. Compile-time checks enforce offsets on both targets. Shift
+1..6 selects direct signed scaling; otherwise a null table means mute. Nonzero
+bias selects a 128-entry half map with a negative-sample correction; zero bias
+selects a complete 256-entry signed map (Z80). The kernel advances phase/output/
+count, adds samples modulo 256 and returns at the first cache wrap, even on the
+last frame. No OS calls or bank switches occur inside this single-producer span.
 
 The 6502 backend uses ptr1/ptr2/ptr3 and tmp1..4 scratch, preserving the C stack
 and register bank. The Z80 backend preserves alternate BC/DE/HL and does not
-modify IX/IY. Select exactly one backend: the platform assembly span or
+modify IX/IY. Native shift paths patch one private branch operand in writable
+app RAM per span; ROM-only consumers use C. Select exactly one backend: the platform assembly span or
 app_pcm_mix_span.c, the portable fallback. Native production rates assume the
 measured kernels; a C-only port must measure/select its own sustainable rate.
 Decoder/effects, cache/refill, storage and cleanup remain common C. Public OS and
@@ -225,9 +277,9 @@ priority. Neither is part of this stability correction.
 
 ## Remaining quality limits
 
-Mono signed 8-bit PCM, nearest-neighbor Q8 resampling, 17 volume levels and
+Signed 8-bit stereo PCM, nearest-neighbor Q8 resampling, 17 volume levels and
 half-sized sample preparation remain audible limits. Supported effects and
 validation limits are listed in MODPLAY.md. A 694 KiB source still requires
-streamed preparation/loading. Richer effects, stereo/interpolation, broader
-compatibility, background-game CPU reserve and player/tracker UI remain future
+streamed preparation/loading. Additional effects, interpolation, broader
+compatibility, background-game CPU reserve and interactive player/tracker UI remain future
 work. Measure each before raising rates or reducing memory/stack guards.

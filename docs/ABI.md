@@ -311,10 +311,15 @@ a bounded copy, not an atomic multi-bank transaction. Flat mapping is restored
 before returning. The catalog is global, without per-process access control;
 apps must operate only on objects they own or intentionally share.
 
-Both current CPU backends implement this service. The 6502 uses the existing
-16-byte resident bounce/assembly helper (its patched write operand is corrected
-in this change); Z80 copies while resident code/stack remain outside the window.
-The new write path is emulator-tested; physical-hardware acceptance is pending.
+Both current CPU backends implement this service. 6502 writes retain the
+16-byte resident bounce/assembly helper. Reads of 1..256 bytes into a destination
+wholly below $4000 now use the same resident loop directly; larger/other reads
+retain bouncing. Its private zero count denotes 256, not a public zero-length
+request. Z80 copies while resident code/stack remain outside the window.
+The shared EOF check retains a volatile computed available length to prevent a
+current Z80 optimizer high-byte reload error. Public ranges/counts and flat-map
+restoration are unchanged; [current scoped evidence](MODPLAY.md) distinguishes
+software tests from the accepted scoped physical checks of these refinements.
 
 Banked RAM is a resident-OS-managed data store, not a second directly addressable
 heap for transient apps. Both current backends expose 24 app banks (`$08-$1F`)

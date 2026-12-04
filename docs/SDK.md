@@ -150,6 +150,25 @@ app_pcm_mix_span.c for portable C, or the platform pcm_mix_span_6502.s /
 pcm_mix_span_z80.asm. Native rates assume measured kernels; a C-only target
 must select a measured sustainable rate. See [measurements](MODPLAY_PERFORMANCE.md).
 
+A bare shell command can relaunch a cached COM without reloading its initialized
+DATA. Put per-run counters/flags in BSS or explicitly reset them at entry; do
+not assume a C initializer runs again. MODPLAY's FIFO credit now starts as zero
+BSS and acquires its first safe credit through the normal refill path. Regression
+checks must use consecutive bare names with no other transient between them;
+see DEVELOPMENT.md. This does not change low-RAM placement requirements.
+Sampled-audio format is app-linked configuration: define APP_PCM_CHANNELS=2
+consistently for the producer, app_pcm.c and app_pcm_mix.c to select stereo;
+SDK default 1 preserves mono. app_pcm_mix still takes a frame count, but stereo
+output needs twice that storage and contains left-plane bytes followed by right.
+Voices 0/3 route left, 1/2 right, with two-voice signed 8-bit headroom per side.
+Reserve 2*frames FIFO bytes before app_platform_vera_pcm_write_planar(buffer,
+frames), which interleaves L,R. The original raw writer counts bytes, not frames.
+Select exactly one planar writer backend: app_pcm_planar.c or the platform
+pcm_planar_6502.s / pcm_planar_z80.asm. The C fallback remains a reference;
+production rate/space guarantees require measured transport performance.
+The format, mixer and ownership settings must agree; changing only the VERA
+stereo bit is insufficient. No new resident OS vector or BASIC dependency is
+introduced. See [MODPLAY](MODPLAY.md) for the measured native stereo example.
 `app_resource_read/write` share a fixed 128-byte workspace below the mapped
 window, allowing native caches anywhere in flat RAM. Link
 `app_resource_transfer.c` first; MODPLAY's Z80 data section options and map gate

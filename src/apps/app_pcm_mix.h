@@ -1,5 +1,6 @@
 #ifndef APP_PCM_MIX_H
 #define APP_PCM_MIX_H
+#include "app_pcm.h"
 #define APP_PCM_BLOCK 96
 #define APP_PCM_CACHE 256
 typedef struct {
@@ -14,7 +15,10 @@ typedef struct {
  * position is the next source-cache fill offset, phase is Q8 within the cache.
  * Set phase/cache_count to zero when triggering a note or sample offset.
  * Reader supplies immutable sample bytes, including bank/cache boundaries.
- * Count must be 1..APP_PCM_BLOCK. Returns zero on invalid arguments or source failure. */
+ * Count is 1..APP_PCM_BLOCK frames; output holds count*APP_PCM_CHANNELS bytes.
+ * Stereo is planar L then R, voices 0/3 left and 1/2 right. Each stereo side
+ * sums two voices at twice the mono gain, retaining signed 8-bit headroom.
+ * Returns zero on invalid arguments or source failure. */
 unsigned char app_pcm_mix(app_pcm_voice* voices,unsigned char* output,
     unsigned char count,unsigned char (*read)(unsigned long,unsigned char*,unsigned int));
 #endif

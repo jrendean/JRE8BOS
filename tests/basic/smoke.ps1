@@ -26,6 +26,7 @@ foreach($board in $Machine) {
         $nativePath=Join-Path $NativeRoot "$board/$native"
         if(!(Test-Path -LiteralPath $nativePath)) { if($nativeExplicit){throw "Missing requested native fixture: $nativePath"}; $nativePath=Join-Path $repoRoot "output/$board/$native" }
         Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'GAMES')
+        if($case -eq 'modplay') {Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'UTILS')}
     }
     if($case.StartsWith('brickrun') -or $case -eq 'gamecfg') {
         foreach($name in @('GAMES/BRICKRUN.CFG','GAMES/J8GAME.CFG')) { $testConfig=Join-Path $staged $name;if(Test-Path -LiteralPath $testConfig){Remove-Item -LiteralPath $testConfig} }

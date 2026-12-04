@@ -4,6 +4,9 @@ static uint32_t mod_hash;
 static unsigned int mod_nonzero;
 static unsigned char mod_output_rate;
 static unsigned char mod_prepare_shift;
+static unsigned char mod_channels;
+static unsigned char mod_pan;
+static unsigned int mod_pan_activity[2];
 static unsigned int mod_fifo_min,mod_fifo_peak;
 static unsigned int mod_pc[3],mod_ret[3];
 static uint64_t mod_begin[3],mod_time[3],mod_calls[3];
@@ -15,6 +18,7 @@ static void mod_trace(void* context,const emu_cpu_cycle* cycle,emu_result result
         bus->space==EMU_IO && (bus->address&255)==0x7D);
     inspect_trace(context,cycle,result);
     if(machine->vera.audio.rate) mod_output_rate=machine->vera.audio.rate;
+    if(machine->vera.audio.rate) CHECK((machine->vera.audio.control&48)==(mod_channels==2?16:0));
     if(cycle->sync && cycle->active) {
         unsigned int k;
         for(k=0;k<3;++k) {
@@ -27,6 +31,20 @@ static void mod_trace(void* context,const emu_cpu_cycle* cycle,emu_result result
         }
     }
     if(pcm && cycle->active && bus->direction==EMU_WRITE) {
+        if(mod_pan) {
+            uint64_t frame=mod_bytes/2,slot=frame*65536/((uint64_t)mod_output_rate*24000000);
+            uint64_t edge=slot*mod_output_rate*24000000/65536;
+            uint64_t next_edge=(slot+1)*mod_output_rate*24000000/65536;
+            unsigned int side=(unsigned int)(mod_bytes&1);
+            if(bus->data) ++mod_pan_activity[side];
+            /* Independent rational-time oracle: allow two rounding samples
+             * on either side of the tracker tick boundary. */
+            if(slot<4 && frame>edge+1 && frame+2<next_edge && bus->data && side!=(unsigned int)(slot==1 || slot==2)) {
+                fprintf(stderr,"PAN mismatch frame=%llu slot=%llu edge=%llu rate=%u side=%u value=%u\n",
+                    (unsigned long long)frame,(unsigned long long)slot,(unsigned long long)edge,mod_output_rate,side,bus->data);
+                CHECK(0);
+            }
+        }
         /* The candidate stays below full, so no PCM write can be discarded. */
         CHECK(machine->vera.audio.count<4095);
         if(machine->vera.audio.count>mod_fifo_peak) mod_fifo_peak=machine->vera.audio.count;
@@ -48,15 +66,19 @@ static unsigned int mod_start(const char* text) {
     unsigned int offset=command(text,"MODPLAY");uint64_t started=runner.cycles;
     while(!strstr(serial+offset,"MODPLAY: playing") && !strstr(serial+offset,"A:\\>") && runner.cycles-started<UINT64_C(1200000000)) cycles(10000);
     if(!strstr(serial+offset,"MODPLAY: playing")) stack_report();
-    CHECK(strstr(serial+offset,"MODPLAY: playing"));return offset;
+    CHECK(strstr(serial+offset,"MODPLAY: playing"));
+    mod_channels=machine->ram[prof_symbol(getenv("JRE8BOS_MODPLAY_MAP"),"_modplay_channels")];
+    CHECK(mod_channels==1 || mod_channels==2);return offset;
 }
 static void test_modplay(const char* cpu) {
     const char* map=getenv("JRE8BOS_MODPLAY_MAP");unsigned int offset,i,j;
     unsigned char psg[64],control=machine->vera.audio.control;uint64_t started;
     CHECK(map);mod_running_address=prof_symbol(map,"_modplay_running");CHECK(mod_running_address);
     CHECK(prof_symbol(map,"_modplay_preparation_shift"));
+    CHECK(prof_symbol(map,"_modplay_channels"));
     mod_pc[0]=prof_symbol(map,"_app_pcm_mix");mod_pc[1]=prof_symbol(map,"_app_resource_read");mod_pc[2]=prof_symbol(map,"_app_mod_tick");
     memcpy(psg,machine->vera.vram+0x1F9C0,64);
+    if(getenv("JRE8BOS_MOD_WARM_ONLY")) goto warm;
     if(getenv("JRE8BOS_MOD_LARGE_ONLY")) goto corpus;
     for(i=0;i<2;++i) {
         mod_bytes=mod_empty_samples=mod_nonzero=0;mod_output_rate=0;mod_hash=2166136261u;
@@ -73,20 +95,46 @@ static void test_modplay(const char* cpu) {
         CHECK(mod_bytes>1024 && mod_nonzero && !mod_empty_samples);
         mod_prepare_shift=machine->ram[prof_symbol(map,"_modplay_preparation_shift")];
         if(!i) {
-            CHECK(mod_output_rate && mod_bytes==(uint64_t)mod_output_rate*180000000/65536);
-            if(mod_prepare_shift==1 && mod_output_rate==24) CHECK(mod_hash==0xC958C5C9u);
-            if(mod_prepare_shift==1 && mod_output_rate==12) CHECK(mod_hash==0xA9847260u);
+            CHECK(mod_output_rate && mod_bytes==((uint64_t)mod_output_rate*180000000/65536)*mod_channels);
+            if(mod_channels==1 && mod_prepare_shift==1 && mod_output_rate==24) CHECK(mod_hash==0xC958C5C9u);
+            if(mod_channels==1 && mod_prepare_shift==1 && mod_output_rate==12) CHECK(mod_hash==0xA9847260u);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==32) CHECK(mod_hash==0xD4169492u);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==16) CHECK(mod_hash==0x83CF5B26u);
         }
         printf("MODPLAY %s %s bytes=%llu hash=%08X empty_observations=%llu cycles=%llu\n",cpu,i?"cancel":"natural",
             (unsigned long long)mod_bytes,(unsigned int)mod_hash,(unsigned long long)mod_empty_samples,(unsigned long long)(runner.cycles-started));
         mod_clean(control,psg);
     }
     if(getenv("JRE8BOS_MOD_PROBE_ONLY")) return;
+warm:
+    if(mod_channels==2 || getenv("JRE8BOS_MOD_WARM_ONLY")) {
+        /* Real shell spelling: consecutive bare names reuse initialized DATA.
+         * No BANK/other transient between runs: that would hide the bug. */
+        for(i=0;i<3;++i) {
+            unsigned int cache=machine->board->id==EMU_6502?0x80E0:0xFE80;
+            if(i) CHECK(machine->ram[cache+15] && !memcmp(machine->ram+cache,"MODPLAY.COM",11));
+            mod_bytes=mod_empty_samples=mod_nonzero=0;mod_pan=0;mod_hash=2166136261u;runner.trace=mod_trace;
+            offset=mod_start(i==1?"MODPLAY MODS/TAKME.MOD\r":"MODPLAY MODS/PAN.MOD\r");
+            if(i==1) {cycles(100000000);send_byte(3);}
+            wait(offset,"A:\\>");runner.trace=NULL;
+            CHECK(!strstr(serial+offset,"failed") && mod_nonzero && !mod_empty_samples);
+        }
+        mod_clean(control,psg);printf("MODPLAY %s bare cached PAN/TAKME/PAN relaunch PASS\n",cpu);
+        if(getenv("JRE8BOS_MOD_WARM_ONLY")) return;
+    }
+    if(mod_channels==2) {
+        mod_bytes=mod_empty_samples=mod_nonzero=0;mod_pan_activity[0]=mod_pan_activity[1]=0;
+        mod_pan=1;runner.trace=mod_trace;
+        offset=mod_start("GAMES/MODPLAY MODS/PAN.MOD\r");wait(offset,"A:\\>");
+        runner.trace=NULL;mod_pan=0;
+        CHECK(!strstr(serial+offset,"failed") && !mod_empty_samples && mod_pan_activity[0] && mod_pan_activity[1]);
+        mod_clean(control,psg);printf("MODPLAY %s stereo L,R,R,L isolation PASS\n",cpu);
+    }
     mod_bytes=mod_empty_samples=mod_nonzero=0;mod_hash=2166136261u;runner.trace=mod_trace;
     offset=mod_start("GAMES/MODPLAY MODS/STRESS.MOD\r");started=runner.cycles;
     wait(offset,"A:\\>");runner.trace=NULL;
     CHECK(!strstr(serial+offset,"failed") && !mod_empty_samples && mod_nonzero);
-    CHECK(mod_bytes==(uint64_t)mod_output_rate*46875/4);
+    CHECK(mod_bytes==((uint64_t)mod_output_rate*46875/4)*mod_channels);
     printf("MODPLAY %s four-voice-30.72s bytes=%llu hash=%08X no FIFO empties\n",cpu,(unsigned long long)mod_bytes,(unsigned int)mod_hash);
     mod_clean(control,psg);
     offset=command("GAMES/MODPLAY MODS/PROBE.MOD\r","MODPLAY: loading");send_byte(3);wait(offset,"A:\\>");

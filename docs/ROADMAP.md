@@ -14,6 +14,10 @@ reader/truncate improvements and both-CPU native mixer kernels. Initial low-rate
 hardware acceptance remains recorded; corrected full TAKME playback and natural
 completion are now hardware-accepted on both CPUs (2026-12-04). See [MODPLAY](MODPLAY.md).
 
+The new stereo pass raises rates to 12207/6104 Hz on 6502/Z80. Both full-song
+emulator checks pass; the bounded physical stereo batch is accepted on both systems.
+The live display and richer effects remain future work.
+
 ## Status And Documentation Policy
 
 Reviewed 2026-11-29. Completed milestones are indexed in

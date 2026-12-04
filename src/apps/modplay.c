@@ -6,9 +6,9 @@
 #include "app_frame.h"
 #ifndef MODPLAY_RATE
 #ifdef _Z80
-#define MODPLAY_RATE 12
+#define MODPLAY_RATE 16
 #else
-#define MODPLAY_RATE 24
+#define MODPLAY_RATE 32
 #endif
 #endif
 #if MODPLAY_RATE < 1 || MODPLAY_RATE > 128
@@ -29,11 +29,14 @@ unsigned char modplay_song_end=1; /* Low-RAM placement gate, includes all caches
 #endif
 app_resource_file modplay_file; /* Native guest ownership/compaction observation. */
 const unsigned char modplay_preparation_shift=APP_MOD_PREPARE_SHIFT;
+const unsigned char modplay_channels=APP_PCM_CHANNELS;
 static unsigned char frames,reads;
-static unsigned int capacity=4095U; /* Guaranteed FIFO space, single producer. */
-static unsigned char block[APP_PCM_BLOCK];
-static char arguments[APP_INPUT_BUFFER];
-static char* argv[APP_MAX_ARGS];
+/* BSS is reset even on a cached shell launch; initialized DATA is not. */
+static unsigned int capacity; /* Guaranteed FIFO space in frames, single producer. */
+/* Command parsing ends before mixing starts; share their scratch storage. */
+static union {char arguments[APP_INPUT_BUFFER];unsigned char block[APP_PCM_BLOCK*APP_PCM_CHANNELS];} workspace;
+
+static char* argv[3];
 unsigned char modplay_running; /* Native guest timing/underrun observation. */
 static unsigned char source(unsigned long at,unsigned char* data,unsigned int n) {
     if(!modplay_running && ++reads==32) {
@@ -54,8 +57,8 @@ void transient_main(void) {
     unsigned char n,started=0,failed=0;
     unsigned int remaining=0,prefill=0,waits=60000U;
     app_resource_status_t status;
-    if(app_get_version()<0x002F) {app_puts("MODPLAY needs SYSTEM ABI 002F\n");failed=1;goto done;}
-    if(app_get_args(arguments,argv,APP_MAX_ARGS)!=2) {
+    if(app_get_version()<0x002F) {app_puts("Needs SYSTEM ABI 002F\n");failed=1;goto done;}
+    if(app_get_args(workspace.arguments,argv,3)!=2) {
         app_puts("MODPLAY <file.mod>\n4ch M.K., max 262140 bytes\n");goto done;
     }
     app_puts("MODPLAY: loading; Ctrl-C stops\n");
@@ -75,11 +78,11 @@ void transient_main(void) {
     }
     if(!app_resource_file_trim(&modplay_file,song.sample[30].source+song.sample[30].length)) {failed=1;goto done;}
     if(!app_pcm_begin(12)) {app_puts("MODPLAY: PCM busy\n");failed=1;goto done;}
-    app_puts("MODPLAY: playing ");app_put_dec16(MODPLAY_HZ);app_puts(" Hz mono; Ctrl-C\n");
+    app_puts("MODPLAY: playing ");app_put_dec16(MODPLAY_HZ);app_puts(" Hz stereo\n");
     for(;;) {
         if(cancel()) break;
-        if(started && !capacity) {
-            if(!app_pcm_low()) {
+        if(!capacity) {
+            if(started && !app_pcm_low()) {
                 if(!--waits) {app_puts("MODPLAY: PCM FIFO timeout\n");failed=1;break;}
                 continue;
             }
@@ -87,19 +90,19 @@ void transient_main(void) {
              * Consumption can only increase that space. Track this guaranteed
              * credit instead of waiting at the low watermark after every block.
              * No FIFO-full writes or estimated wall-clock occupancy needed. */
-            capacity=3072U;
+            capacity=3072U/APP_PCM_CHANNELS;
         }
         waits=60000U;
         if(!remaining) {remaining=app_mod_tick(&song,source);if(!remaining) {failed=song.error;break;}}
         n=remaining>APP_PCM_BLOCK?APP_PCM_BLOCK:(unsigned char)remaining;
         if(n>capacity) n=(unsigned char)capacity;
-        if(!app_pcm_mix(song.voice,block,n,source)) {
+        if(!app_pcm_mix(song.voice,workspace.block,n,source)) {
             if(!app_control_aborted()) {app_puts("MODPLAY: read failed\n");failed=1;}
             break;
         }
         if(started && app_pcm_empty()) {app_puts("MODPLAY: underrun\n");failed=1;break;}
-        app_platform_vera_pcm_write(block,n);remaining-=n;capacity-=n;
-        if(!started) {prefill+=n;if(prefill>=3072) {app_pcm_rate(MODPLAY_RATE);started=modplay_running=1;}}
+        app_platform_vera_pcm_write_planar(workspace.block,n);remaining-=n;capacity-=n;
+        if(!started) {prefill+=n;if(prefill>=3072U/APP_PCM_CHANNELS) {app_pcm_rate(MODPLAY_RATE);started=modplay_running=1;}}
     }
     modplay_running=0;
     if(!started && prefill && !failed && !app_control_aborted()) {app_pcm_rate(MODPLAY_RATE);started=1;}

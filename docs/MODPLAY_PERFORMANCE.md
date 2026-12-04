@@ -1,13 +1,90 @@
 # MOD playback: performance and memory
 
-Baseline: commit 09e05ee, hardware-accepted low-rate proof. Current candidate:
+Historical baseline: commit 09e05ee, hardware-accepted low-rate proof. The mono
+quality pass below is committed as 64dacd6. The current stereo candidate is
+documented in the next section; its focused hardware batch is accepted on both
+systems (2026-12-04).
+Mono pass:
 OS ABI 002F, shared C refactoring, native mixer spans on both CPUs and two-to-one
 sample preparation. Corrected full-song TAKME playback/natural completion is
 hardware-accepted on both CPUs (2026-12-04). Emulator checks alone
 are not hardware acceptance. See [deployment/checks](MODPLAY.md) and
 [results](MODPLAY_RESULTS.csv).
 
-## Measurements
+## Stereo and higher-rate candidate, 2026-12-04
+
+Both CPUs complete the entire roughly 264.56-second TAKME song in the unchanged
+10 MHz emulator with no FIFO empties or full writes:
+
+| CPU | Accepted mono | Stereo candidate | Minimum FIFO reserve | PROBE PCM hash |
+| --- | ---: | ---: | ---: | --- |
+| 6502 | 9155 Hz | 12207 Hz | 522 bytes | D4169492 |
+| Z80 | 4578 Hz | 6104 Hz | 730 bytes | 83CF5B26 |
+
+Each frame rate rises by one third; stereo doubles bytes per frame, for about
+2.67 times the prior output byte rate. PROBE produces 175780/87890 bytes on
+6502/Z80 respectively, matching a complete portable C render on both production
+compilers. Independent stereo fixtures check changing volumes, signed extrema,
+phase/loops, guards and each voice's left/right isolation; native guest PAN
+checks L,R,R,L output with a rational-time oracle. Full song evidence:
+output/modplay-stereo-full-song.log. Regression/portable evidence:
+output/modplay-stereo-acceptance.log and modplay-stereo-portable-acceptance.log.
+Physical stereo acceptance is separately recorded from emulator evidence:
+Z80 PAN/cached-launch correction and 6502 stereo are user-confirmed. The
+bounded hardware batch is closed; reproduction steps remain in MODPLAY.md. Rates are not guarantees for arbitrary modules or games.
+
+The mixer still processes each source voice once. With APP_PCM_CHANNELS=2 it
+accumulates voices 0/3 into the left plane and 1/2 into the right, then a thin
+writer interleaves L,R into VERA. Each side sums two -64..63 contributions,
+retaining signed 8-bit headroom. The 17 quantized volume levels remain unchanged.
+The RAM-only mixing span and its portable/native parity contract are unchanged;
+no per-sample stride branch, second decode pass or interleave buffer is added.
+
+The initial C output transport could not sustain the 6502 target rate even on
+PROBE (output/modplay-stereo-c-probe.log). The corresponding Z80 C writer also
+underruns at the target rate (output/modplay-stereo-c-z80-probe.log). Both native
+writers complete the same probe with the reference hash. Native bulk writers replace repeated
+C bus calls while preserving the shared C signature and space policy. The
+6502 writer accepts cc65 fastcall arguments, consumes the stacked pointer and
+uses indexed RAM reads plus unindexed PCM stores. The Z80 writer uses the z88dk
+SDCC stack ABI and low-byte-decoded PCM port, preserving IX/IY and alternate
+registers. Zero frames perform no I/O. Caller owns space for both bytes of each
+frame; these writers do not poll, allocate, map banks or own PCM lifecycle.
+Keep app_pcm_planar.c as the portable fallback/reference; a new CPU must measure
+its sustainable rate rather than inherit these native defaults.
+
+The shared FIFO-credit policy counts frames. Credit starts as zero BSS on
+every launch, including cached launches. The first fill safely reserves 1536
+stereo frames while PCM is stopped; later fills reserve 1536 frames after
+AFLOW. Playback starts after at least 1536 queued frames. Block size remains 96 frames. Parsing
+arguments and audio rendering share a union because their lifetimes do not
+overlap; a three-pointer argv retains rejection of extra arguments. Preparation
+and sample bank reclamation are unchanged. The 512-byte memory guard remains
+mandatory (6502 has 515 bytes before the guard). Stereo COM sizes are 20237
+bytes on 6502 and 17659 on Z80, versus 20209/17626 for the accepted mono build.
+No emulator/OS/ROM changes are required for stereo.
+
+Mono remains the SDK default. APP_PCM_CHANNELS must agree across the producer,
+mixer and PCM ownership code; MODPLAY's build explicitly selects 2. Raw byte
+transport remains distinct from the planar frame-count transport. A UI, panning
+preferences/crossfeed, interpolation, richer effects and streaming remain future
+work. The additional corpus does not establish new compatibility acceptance.
+### Cached launch regression
+
+The first stereo hardware sequence exposed retained FIFO credit across bare
+MODPLAY launches. Before the fix, the exact PAN/TAKME sequence fails on Z80 in
+output/modplay-warm-before.log; passing tests had used qualified app paths and
+intervening BANK commands, which bypassed/replaced the cache. The counter now
+uses startup-cleared BSS, and the ordinary refill path grants initial credit
+even before playback starts. No OS cache policy, mixer or rate change is needed.
+Both CPUs pass warm PAN/TAKME/PAN including cancellation in
+output/modplay-warm-acceptance.log, unchanged reference hashes in
+output/modplay-warm-reference.log and memory gates in modplay-warm-memory.log.
+The earlier full-song rate evidence is retained; this fix targets launch state.
+The user confirms the corrected Z80 hardware relaunch works and subsequently
+confirms 6502 stereo too (2026-12-04). This closes the bounded hardware batch;
+individual track details not stated by the user are not inferred.
+## Mono quality pass measurements (64dacd6)
 
 All profiles use the unchanged emulator core at 10 MHz and the same original
 7.2-second four-voice PROBE. Intermediate profiles isolate the kernel benefit:

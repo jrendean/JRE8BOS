@@ -16,11 +16,18 @@ for($i=0;$i -lt 256;$i++) {$sample=[int][Math]::Round(100*[Math]::Sin(2*[Math]::
 [IO.File]::WriteAllBytes((Join-Path $Destination 'PROBE.MOD'),$bytes)
 $stress=$bytes.Clone();$stress[1084+60*16+2]=0;$stress[950]=4
 [IO.File]::WriteAllBytes((Join-Path $Destination 'STRESS.MOD'),$stress)
-$exact=New-Object byte[] 65535
-[Array]::Copy($bytes,$exact,$bytes.Length)
-$exact[42]=0x7B;$exact[43]=0xE1 # 63,426 sample bytes + pattern/header + one trailer byte.
-for($i=0;$i -lt 63426;$i++) {$exact[2108+$i]=$bytes[2108+($i -band 255)]}
-[IO.File]::WriteAllBytes((Join-Path $Destination 'EXACT.MOD'),$exact)
+$pan=$bytes.Clone()
+[Array]::Clear($pan,1084,1024)
+for($slot=0;$slot -lt 4;$slot++) {
+    foreach($row in @((8*$slot),(8*$slot+6))) {
+        for($voice=0;$voice -lt 4;$voice++) {$pan[1084+$row*16+$voice*4+2]=12}
+    }
+    $at=1084+$slot*8*16+$slot*4
+    $pan[$at]=1;$pan[$at+1]=172 # period 428
+    $pan[$at+2]=28;$pan[$at+3]=64 # instrument 1, C40
+}
+$pan[1084+32*16+2]=15 # F00 after four separated L,R,R,L notes.
+[IO.File]::WriteAllBytes((Join-Path $Destination 'PAN.MOD'),$pan)
 $exact=New-Object byte[] 65535
 [Array]::Copy($bytes,$exact,$bytes.Length)
 $exact[42]=0x7B;$exact[43]=0xE1 # 63,426 sample bytes + pattern/header + one trailer byte.

@@ -4,7 +4,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-static unsigned char file[2364],output[APP_PCM_BLOCK];
+static unsigned char file[2364],output[APP_PCM_BLOCK*APP_PCM_CHANNELS];
 static app_mod_song song;
 static const signed char wave[32]={0,20,38,56,71,83,92,98,100,98,92,83,71,56,38,20,
     0,-20,-38,-56,-71,-83,-92,-98,-100,-98,-92,-83,-71,-56,-38,-20};
@@ -42,12 +42,27 @@ static void render(unsigned char rate,unsigned long expected_bytes,unsigned long
     while((left=app_mod_tick(&song,read_file))!=0) while(left) {
         n=left>APP_PCM_BLOCK?APP_PCM_BLOCK:(unsigned char)left;
         assert(app_pcm_mix(song.voice,output,n,read_file));
-        for(i=0;i<n;++i) hash=(hash^output[i])*16777619UL;
-        bytes+=n;left-=n;
+        for(i=0;i<n;++i) {
+            hash=(hash^output[i])*16777619UL;
+#if APP_PCM_CHANNELS == 2
+            hash=(hash^output[n+i])*16777619UL;
+#endif
+        }
+        bytes+=(unsigned int)n*APP_PCM_CHANNELS;left-=n;
     }
-    assert(song.ended && !song.error && bytes==expected_bytes && hash==expected_hash);
+    assert(song.ended && !song.error && bytes==expected_bytes);
+    assert(hash==expected_hash);
+#ifndef MOD_RENDER_Z80_TEST
+    printf("C render rate=%u channels=%u bytes=%lu hash=%08lX\n",rate,APP_PCM_CHANNELS,bytes,hash);
+#endif
 }
-static void run(void) {render(24,65917UL,0xC958C5C9UL);render(12,32958UL,0xA9847260UL);}
+static void run(void) {
+#if APP_PCM_CHANNELS == 2
+    render(32,175780UL,0xD4169492UL);render(16,87890UL,0x83CF5B26UL);
+#else
+    render(24,65917UL,0xC958C5C9UL);render(12,32958UL,0xA9847260UL);
+#endif
+}
 #ifdef MOD_RENDER_Z80_TEST
 void system_main(void){run();mod_render_test_finished=1;mod_render_test_stop();}
 #else

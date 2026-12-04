@@ -50,7 +50,7 @@ both-CPU model and guest checks using the existing emulator library.
 `make test_basic` runs the shared engine fixtures. Emulator feature work is
 [paused with a resume backlog](emulator/docs/PAUSED.md).
 
-[MODPLAY](docs/MODPLAY.md) plays native MOD/PCM music. The low-rate proof is hardware-accepted; the higher-rate, wider-file upgrade passes both-CPU automatic tests and full TAKME hardware playback/natural completion.
+[MODPLAY](docs/MODPLAY.md) plays native MOD/PCM music. The low-rate proof is hardware-accepted; the wider-file mono upgrade is hardware-accepted on both boards. The 12207/6104-Hz stereo update passes full-song automatic tests and its bounded hardware checks are accepted on both systems.
 [GAMECFG](docs/GAME_SETTINGS.md) supplies shared saved control preferences; its persistence/reset check is accepted on both boards.
 
 [BRICK RUN](docs/BRICKRUN.md) is the first playable standalone game candidate for both CPUs. It uses shared native SDK services directly and ships as one GAMES/BRICKRUN.COM; the current hardware gameplay/mouse batch is accepted; release hardening remains.

@@ -22,11 +22,17 @@ static void run(void) {
     regs[6]=0xA5;regs[7]=0xAB;regs[0x1B]=0x3F;
     regs[0x1C]=8;assert(!app_pcm_begin(12) && !writes);regs[0x1C]=0;
     assert(!app_pcm_begin(16) && !writes);
-    assert(app_pcm_begin(12) && regs[0x1B]==12 && !regs[0x1C]);
+    assert(app_pcm_begin(12) && regs[0x1B]==(12|((APP_PCM_CHANNELS-1)<<4)) && !regs[0x1C]);
     assert(!app_pcm_begin(12));app_pcm_rate(8);assert(regs[0x1C]==8);
     assert(app_pcm_low());regs[0x1B]|=64;assert(app_pcm_empty());
+#if APP_PCM_CHANNELS == 2
+    app_platform_vera_pcm_write_planar(data,2);
+    assert(used==4 && bytes[0]==0 && bytes[1]==128 && bytes[2]==127 && bytes[3]==255);
+    count=writes;app_platform_vera_pcm_write_planar(data,0);assert(writes==count);
+#else
     app_platform_vera_pcm_write(data,4);assert(used==4 && !memcmp(bytes,data,4));
     count=writes;app_platform_vera_pcm_write(data,0);assert(writes==count);
+#endif
     app_pcm_stop();assert(!regs[0x1C] && regs[0x1B]==0x3F);
     assert(regs[6]==0xA5 && regs[7]==0xAB);count=writes;app_pcm_stop();assert(writes==count);
 }

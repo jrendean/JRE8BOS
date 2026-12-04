@@ -1,47 +1,61 @@
 # MODPLAY: native sampled music
 
-The original low-rate proof is hardware-accepted on both boards. The current
-quality/memory upgrade passes automatic checks and full TAKME playback through
-natural completion on both physical boards (2026-12-04). See
-[performance and limits](MODPLAY_PERFORMANCE.md).
-This is a standalone player, not background game music or a complete tracker.
+The mono baseline is committed as 64dacd6 and hardware-accepted on both boards,
+including full TAKME playback/natural completion. The stereo/rate update passes
+both-CPU full-song emulator checks and is hardware-accepted on both systems
+(2026-12-04). See [measurements and limits](MODPLAY_PERFORMANCE.md). This is a
+standalone player, not background game music or a complete tracker.
 
-The first 6502 quality check passed PROBE/AIRWOLF, but TAKME underran around
-2:23 on hardware; the initial emulator profile also failed near 144.8 seconds.
-The earlier 30-second checks missed that passage. More FIFO reserve alone
-still failed near the same time. The 6502 sample caches now sit below the bank
-window so shared OS reads can fill them directly, removing bounce copies/calls.
-A placement gate protects that layout. The refill correction also
-prefills at least 3072 bytes and tracks guaranteed free-space credits after
-AFLOW, rather than keeping only about 1024 bytes queued. It retains the selected
-sample rate, exact PCM output and bounded writes. Full-song automatic validation
-now passes on both CPUs. The user also confirms complete corrected TAKME
-playback and expected natural completion on both physical boards. No additional
-hardware check is requested for this change. See the results file for scope.
+The Z80 hardware check accepted PAN but found that a following bare MODPLAY
+command failed with "read failed" before audio started. The shell reuses the
+loaded COM; FIFO credit had retained its previous initialized-DATA value.
+The corrected build puts that counter in BSS and safely acquires the first
+credit before playback. Exact bare PAN/TAKME/PAN sequences now pass on both
+emulated CPUs, including warm cancellation and another successful launch;
+reference PCM hashes and memory guards still pass. This corrects launch state,
+not disk contents or playback rate. The user confirms the Z80 warm-launch fix
+works, then confirms 6502 stereo works too (2026-12-04). The bounded stereo
+hardware batch is closed; no additional hardware tests are requested for this
+change. Individual track details beyond the user reports are not inferred.
 
 ## Install and check this change
 
-Copy these files from the matching `output/sd/<cpu>` tree:
+For an installation already running the accepted mono upgrade, copy only the
+matching output/sd/<cpu>/UTILS/MODPLAY.COM and MODS/PAN.MOD. SYSTEM ABI 002F,
+ROM, BASIC, game and ATtiny files are unchanged by this stereo pass. A fresh
+installation also needs the matching SYSTEM.BIN and staged MODS folder.
+Both managed emulator images are refreshed when staging changes. If replacing
+an already-loaded COM, reboot once after copying it so the old cached image is
+not reused. For this launch-state correction only MODPLAY.COM changes; PAN.MOD
+from the previous stereo test is unchanged.
 
-- Root `SYSTEM.BIN` (OS ABI 002F or later is required).
-- `UTILS/MODPLAY.COM`.
-- The staged `MODS` folder.
+Accepted hardware check, retained for reproduction; no repeat is requested.
+Run these two bare commands consecutively on each board, without a reset or
+another application between them:
 
-No ROM, ATtiny, BASIC or BRICKRUN update is required. Use the working VERA/LM324
-hookup; the one amplifier can be moved between boards as before.
+```text
+MODPLAY MODS/PAN.MOD
+MODPLAY MODS/TAKME.MOD
+```
 
-The corrected 6502 build is hardware-accepted: prior PROBE/AIRWOLF checks and
-the full TAKME natural-end rerun pass. No further 6502 hardware checks are
-requested for this change. The old failure was near 2:23; the corrected song
-plays through its roughly 4-minute-25-second duration and stops as expected.
+PAN plays four separated notes in about four seconds: **left, right, right,
+left**, then stops. Listen with both amplifier/speaker channels connected;
+a missing side or swapped speakers would obscure the result. This tests the
+new panning/output path, not another amplifier construction task.
 
-The Z80 full TAKME playback/natural-end check is also accepted. Its additional
-PROBE/AIRWOLF hardware runs are not claimed as performed; automated checks cover
-those songs and cancellation/cleanup. The agreed full-song regression is closed
-on both CPUs. No repeated hardware suite is requested.
+Let TAKME reach its natural end, about 4 minutes 25 seconds, with recognizable
+music, stereo separation, no underrun and a clean prompt. The status line should
+report **12207 Hz stereo on 6502**, **6104 Hz stereo on Z80**. No old mono,
+PROBE/AIRWOLF, BASIC, game or PSG hardware suite is requested. Ctrl-C remains
+available if needed; cancellation/error/cleanup paths are covered automatically.
+The user can move the one amplifier between boards as before.
 
-Loading, validation and sample preparation finish before playback starts. Mono
-is sent to both VERA output channels. STARWAR remains another supported song.
+Loading, validation and sample preparation finish before playback starts.
+Stereo uses classic MOD hard panning: voices 1/4 left and 2/3 right. Additional
+local examples are inventoried in [MOD_ASSESSMENT](MOD_ASSESSMENT.md); six new
+files fit the current effect set, while BLADERAV uses unsupported 3/4/E effects.
+Their playback is not inferred from layout inspection. Supplied music stays
+local and ignored by Git.
 AIRWOLF is a byte-identical staged alias for local `AIRWOLF!.MOD`; the image
 builder's filename policy excludes `!`. Originals remain unchanged and ignored
 by Git; the supplied music is not included in public source/fixture commits.
@@ -59,11 +73,11 @@ by Git; the supplied music is not included in public source/fixture commits.
   starts. Instrument/period/volume/loop bounds, all stored patterns, break BCD
   and at most 256 trailer bytes are checked. Periods 28..4095 and finetune
   nibbles 0..15 are accepted. This is not full ProTracker dialect/hardware fidelity.
-- Candidate rates at 10 MHz: **6502 about 9,155 Hz (VERA rate 24)**;
-  **Z80 about 4,578 Hz (rate 12)**. The format engine and mixer policy are shared.
+- Candidate rates at 10 MHz: **6502 about 12,207 Hz (VERA rate 32)**;
+  **Z80 about 6,104 Hz (rate 16)**. The format engine and mixer policy are shared.
   Pitch/ticks derive from the selected PCM clock, not CPU loop speed or VSYNC;
   fractional samples/division remainders carry across ticks and tempo changes.
-- Signed 8-bit mono, nearest-neighbor resampling, 17 volume levels and PCM
+- Signed 8-bit stereo, nearest-neighbor resampling, 17 volume levels and PCM
   volume 12/15 remain quality limits. Two-to-one box averaging still limits
   instrument bandwidth; raising the output rate does not restore discarded
   source detail. These are measured workloads, not arbitrary-MOD guarantees.
@@ -82,11 +96,15 @@ by Git; the supplied music is not included in public source/fixture commits.
 - `app_mod_prepare.c`: cancellable, forward-safe filtering/packing; metadata
   points at the packed samples before any original tail objects are released.
 - `app_pcm_mix.c/.h`: nonreentrant four-voice mixer, 256-byte raw caches and
-  bounded 96-output-sample blocks. Short loops reuse complete loop bytes already
+  bounded 96-frame blocks (192 stereo bytes). Short loops reuse complete loop bytes already
   in the cache; no overlapping memcpy or repeated bank fetch is needed. Fully
   consumed one-shot voices become inactive. Volume changes still use raw caches.
-- `app_pcm.c/.h`, `app_platform_vera_pcm.c`: FIFO ownership/status and thin bus
-  transports. The 6502 DATA writer remains a direct unindexed MMIO store.
+- `app_pcm.c/.h`: shared FIFO ownership/status; APP_PCM_CHANNELS selects the
+  producer format at build time (SDK default mono, native MODPLAY stereo).
+- `app_pcm_planar.c`: portable planar-to-interleaved writer reference. Native
+  pcm_planar_6502.s / pcm_planar_z80.asm writers use the same C signature and
+  reserve-space contract. The 6502 stores remain unindexed MMIO; Z80 uses the
+  existing low-byte-decoded PCM port. No mapper/FAT/audio policy lives here.
 - `app_resource.c`, `app_resource_file.c`, `app_resource_position.c`: one stream
   loader, a bounded wider file view over existing 16-bit objects, checked segment
   splitting and physical tail-bank trimming. No new mapper or private FAT implementation.
@@ -125,7 +143,9 @@ scripts/test_fat.ps1
 scripts/validate_memory.ps1 -Platform all -AppComs MODPLAY.COM
 ```
 
-`-Guest -ProbeOnly` runs the short natural/cancel profile on each selected CPU;
+`-Guest -WarmOnly` checks real cached bare PAN/TAKME/PAN launches, without BANK
+or another transient between them; TAKME runs for ten simulated seconds then
+Ctrl-C verifies a subsequent launch. `-Guest -ProbeOnly` runs the short natural/cancel profile on each selected CPU;
 `-Guest -LargeOnly` runs the two locally supplied larger songs for 30 simulated
 seconds each. Use `-LargeSeconds 300 -LargeSong TAKME.MOD` to cover the entire
 song and the reported late underrun; the run ends early at a normal song end.

@@ -64,6 +64,13 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   update pollable status flags such as VERA VSYNC; CPU interrupt routing belongs
   only in explicitly connected test fixtures or a future documented hardware revision.
 
+- Bare shell commands may reuse the loaded COM image. Mutable initialized DATA
+  is not restored on that path: explicitly reset per-run state or place ordinary
+  zero-initialized state in BSS, which startup clears each launch. Low-RAM loader
+  state still follows its placement contract and must reset at its entry points.
+  Include consecutive bare-name launches without another COM between them;
+  qualified paths and BANK diagnostics can force reloads and hide cached-launch
+  bugs. Test the command spelling that users actually run.
 - Keep 6502 and Z80 behavior aligned at the OS and app level. Platform-specific
   code is fine for startup, linker maps, CPU trampolines, and hardware access,
   but avoid separate user-visible features or divergent command semantics.

@@ -18,6 +18,17 @@ static unsigned char write_file(unsigned long at,const unsigned char* in,unsigne
     if(at+n>sizeof file) return 0;memcpy(file+(unsigned int)at,in,n);return 1;
 }
 static unsigned char cancel_prepare(void) {return 1;}
+/* Sparse virtual file: patterns exceed 64 KiB; source samples are mapped to the
+ * small fixture buffer. Exercises wide arithmetic without a host-sized array. */
+static unsigned char read_wide(unsigned long at,unsigned char* out,unsigned int n) {
+    if(at<2108UL) return read_file(at,out,n);
+    if(at>=67644UL && at+n<=67676UL) return read_file(2108UL+at-67644UL,out,n);
+    memset(out,0,n);return 1;
+}
+static unsigned char write_wide(unsigned long at,const unsigned char* in,unsigned int n) {
+    if(at<67644UL || at+n>67676UL) return 0;
+    return write_file(2108UL+at-67644UL,in,n);
+}
 static void fixture(void) {
     unsigned char i;
     memset(file,0,sizeof file);memcpy(file+1080,"M.K.",4);file[950]=1;
@@ -32,6 +43,11 @@ static void run(void) {
     for(i=0;i<6;++i) total+=app_mod_tick(&song,read_file);
     assert(total==366 && song.voice[0].active && song.voice[0].step==695);
     assert(!app_mod_tick(&song,read_file) && song.ended);
+    fixture();file[1087]=0x37;file[1102]=12;file[1103]=32;
+    assert(app_mod_open(&song,sizeof file,8,read_file));
+    for(i=0;i<6;++i) assert(app_mod_tick(&song,read_file));
+    assert(song.voice[0].step!=695);
+    assert(app_mod_tick(&song,read_file) && song.voice[0].step==695 && song.voice[0].volume==32);
     fixture();file[1086]=0x13;assert(!app_mod_open(&song,sizeof file,8,read_file)); /* Unsupported portamento. */
     fixture();file[45]=65;assert(!app_mod_open(&song,sizeof file,8,read_file));
     fixture();file[49]=17;assert(!app_mod_open(&song,sizeof file,8,read_file)); /* Loop exceeds sample. */
@@ -46,15 +62,45 @@ static void run(void) {
     assert(app_mod_tick(&song,read_file) && !song.voice[0].active); /* Offset past end. */
     fixture();assert(app_mod_open(&song,sizeof file,8,read_file));
     assert(app_mod_prepare(&song,read_file,write_file,0));
+#if APP_MOD_PREPARE_SHIFT == 2
     assert(song.sample[0].length==8 && song.sample[0].loop_length==8 && song.sample_shift==2);
     assert(file[2108]==12 && file[2109]==44 && file[2112]==140);
-    assert(app_mod_tick(&song,read_file) && song.voice[0].step==173);
+    assert(app_mod_tick(&song,read_file) && song.voice[0].step==174);
+#else
+    assert(song.sample[0].length==16 && song.sample[0].loop_length==16 && song.sample_shift==1);
+    assert(file[2108]==4 && file[2109]==20);
+    assert(app_mod_tick(&song,read_file) && song.voice[0].step==348);
+#endif
     assert(!app_mod_prepare(&song,read_file,write_file,0));
     fixture();assert(app_mod_open(&song,sizeof file,8,read_file));
     assert(!app_mod_prepare(&song,read_file,write_file,cancel_prepare) && !file[2108]);
     fixture();assert(app_mod_open(&song,sizeof file,6,read_file));
     total=0;for(i=0;i<6;++i) total+=app_mod_tick(&song,read_file);
-    assert(total==274 && song.voice[0].step==926);
+    assert(total==274 && song.voice[0].step==927);
+    fixture();file[1079]=64;
+    assert(app_mod_open(&song,67685UL,8,read_wide));
+    assert(song.sample[0].source==67644UL);
+    assert(app_mod_prepare(&song,read_wide,write_wide,0));
+#if APP_MOD_PREPARE_SHIFT == 2
+    assert(file[2108]==12 && app_mod_tick(&song,read_wide));
+    assert(song.voice[0].source==67644UL && song.voice[0].end==8);
+#else
+    assert(file[2108]==4 && app_mod_tick(&song,read_wide));
+    assert(song.voice[0].source==67644UL && song.voice[0].end==16);
+#endif
+    fixture();file[73]=4;file[75]=64;
+    memset(file+2140,64,4);memset(file+2144,192,4);
+    assert(app_mod_open(&song,sizeof file,8,read_file));
+    assert(song.sample[1].source==2140UL);
+    assert(app_mod_prepare(&song,read_file,write_file,0));
+#if APP_MOD_PREPARE_SHIFT == 2
+    assert(song.sample[1].source==2116UL && song.sample[1].length==2);
+    assert(file[2116]==64 && file[2117]==192 && song.sample[30].source==2118UL);
+#else
+    assert(song.sample[1].source==2124UL && song.sample[1].length==4);
+    assert(file[2124]==64 && file[2125]==64 && file[2126]==192 && file[2127]==192);
+    assert(song.sample[30].source==2128UL);
+#endif
 }
 #ifdef MOD_ENGINE_Z80_TEST
 void system_main(void){run();mod_engine_test_finished=1;mod_engine_test_stop();}

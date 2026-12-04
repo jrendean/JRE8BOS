@@ -66,6 +66,8 @@ unsigned char memory_bank_object_register(const char* name,
                                           unsigned char* object_id);
 unsigned char memory_bank_object_get(unsigned char index, memory_bank_object_info_t* info);
 unsigned char memory_bank_object_release(unsigned char object_id);
+/* Shrink only. Preserve id/data prefix; release unused trailing banks. */
+unsigned char memory_bank_object_truncate(unsigned char object_id,unsigned int size);
 unsigned char memory_bank_object_read(unsigned char object_id,
                                       unsigned int offset,
                                       unsigned char* buffer,

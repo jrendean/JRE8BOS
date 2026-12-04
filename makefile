@@ -165,12 +165,15 @@ APP_SRCS_BRICKRUN = src/apps/app_game_settings.c src/apps/app_game_settings_load
 
 APP_SRCS_SFXDEMO = src/apps/sfxdemo.c src/apps/app_psg_effect.c src/apps/app_psg_presets.c src/apps/app_frame.c src/apps/app_vera_audio.c src/apps/app_vera_transfer.c src/apps/app_platform_vera.c src/apps/app_control.c
 
-APP_SRCS_MODPLAY = src/apps/app_resource_transfer.c src/apps/modplay.c src/apps/app_mod.c src/apps/app_mod_prepare.c src/apps/app_pcm_mix.c src/apps/app_pcm.c src/apps/app_platform_vera_pcm.c src/apps/app_platform_vera.c src/apps/app_resource.c src/apps/app_control.c src/apps/app_frame_next.c
+APP_SRCS_MODPLAY = src/apps/app_resource_transfer.c src/apps/app_resource.c src/apps/app_resource_file.c src/apps/app_resource_position.c src/apps/modplay.c src/apps/app_mod.c src/apps/app_mod_prepare.c src/apps/app_pcm_mix.c src/apps/app_pcm.c src/apps/app_platform_vera_pcm.c src/apps/app_platform_vera.c src/apps/app_control.c src/apps/app_frame_next.c
 # zsdcc's SO3 peephole pass recurses/crashes for this mixer's cache loop; SO2
 # preserves the same C implementation and is measured/tested for this app.
 # MODPLAY keeps the bank-transfer workspace first in initialized DATA; its
 # associated rocode_crt_common strings must remain before fixed BSS.
 APP_Z80_OPT_MODPLAY = -SO2 --dataseg code_crt_common --constseg rodata_compiler
+APP_6502_SRCS_MODPLAY = src/platform/6502/app/pcm_mix_span_6502.s
+APP_Z80_SRCS_MODPLAY = src/platform/z80/app/pcm_mix_span_z80.asm
+APP_DEFS_MODPLAY = -DAPP_MOD_PREPARE_SHIFT=1
 
 APP_SRCS_TEXTDEMO = src/apps/textdemo.c src/apps/app_bitmap_text.c src/apps/app_bitmap.c src/apps/app_platform_vera_fill.c \
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \

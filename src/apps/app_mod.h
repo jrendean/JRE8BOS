@@ -2,8 +2,15 @@
 #define APP_MOD_H
 #include "app_pcm_mix.h"
 #define APP_MOD_RATE 8 /* 25 MHz * 8 / 65536 = 3051.7578125 samples/s. */
+#ifndef APP_MOD_PREPARE_SHIFT
+#define APP_MOD_PREPARE_SHIFT 2
+#endif
+#if APP_MOD_PREPARE_SHIFT != 1 && APP_MOD_PREPARE_SHIFT != 2
+#error APP_MOD_PREPARE_SHIFT_must_be_1_or_2
+#endif
 typedef struct {
-    unsigned int source,length,loop_start,loop_length;
+    unsigned long source;
+    unsigned int length,loop_start,loop_length;
     unsigned char volume,finetune;
 } app_mod_sample;
 typedef struct {
@@ -21,11 +28,11 @@ typedef struct {
 /* Bounded four-channel M.K. proof player. Reader must fill exactly count bytes.
  * Open validates all stored patterns/effects before any sound is started.
  * Supported effects: 0,1,2,9,A,B,C,D,F; unsupported features fail explicitly.
- * Sample lengths and total file size must fit 16 bits. No dynamic allocation. */
-unsigned char app_mod_open(app_mod_song* song,unsigned int size,unsigned char rate,
+ * Sample lengths fit 16 bits; file positions/sizes are 32-bit. No heap. */
+unsigned char app_mod_open(app_mod_song* song,unsigned long size,unsigned char rate,
     unsigned char (*read)(unsigned long,unsigned char*,unsigned int));
 /* Low-fidelity preparation of the private RAM copy, never the original file:
- * box-average groups of four sample bytes, retain offsets, correct pitch and
+ * box-average groups of two/four sample bytes, pack source offsets, correct pitch and
  * sample-offset commands. Bounded chunks allow cooperative cancellation. */
 unsigned char app_mod_prepare(app_mod_song* song,
     unsigned char (*read)(unsigned long,unsigned char*,unsigned int),

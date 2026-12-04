@@ -1,23 +1,23 @@
 # Local MOD test corpus
 
-Put original MOD files in `tests/fixtures/mod/local/`. That directory is ignored
-by Git; normal SD staging does not redistribute it. MODPLAY tests may copy the
-two small fixtures into ignored private images. Keep the originals
-and their names; no renaming or conversion is required yet. Subfolders are fine.
+Put original MOD files in tests/fixtures/mod/local/. That directory is ignored
+by Git. Keep the originals and names; tests and explicit local staging copy
+supported files to ignored images/SD trees. Do not commit or publish supplied
+music without separate authorization.
 
-The available 4 KB to 694 KB range is useful. Include a few small files and some
-larger examples so later work can distinguish loading, memory and streaming
-costs. If known, add a short local note with channel count, tracker/format,
-expected playback and any unusual effects. Unknown files are still useful.
+The current [MODPLAY](../../../docs/MODPLAY.md) candidate tests 1979AA and
+STARWAR to completion and AIRWOLF/TAKME for 30 seconds per CPU. AIRWOLF!.MOD
+is staged as AIRWOLF.MOD because the image builder excludes !; bytes do not
+change. Native builds support raw files up to 262140 bytes, with a limited
+M.K. effect set. The larger 694 KB example still needs streaming work.
 
-The initial inventory records sizes, hashes and signatures. The current proof
-selects 1979AA and STARWAR because they fit its below-64-KiB scope. Share or
-commit individual fixtures only deliberately.
+Generated PROBE and STRESS are original deterministic fixtures created by
+tests/mod/create_fixtures.ps1; they require no supplied music. Other generated
+fixtures exercise invalid files, exact segment size and capacity failures and
+are kept in private test images, rather than the hardware test folder.
 
-A bounded native [MODPLAY proof player](../../../docs/MODPLAY.md) now exists.
-Private guest images and explicitly staged local test folders may copy the two
-small files. Originals remain ignored and unchanged; do not commit or publish
-the supplied music. Higher-quality playback, large files and a tracker remain
-separate future work.
-
-Initial results for the four supplied files are in [MOD_ASSESSMENT](../../../docs/MOD_ASSESSMENT.md). Re-run the read-only inventory with scripts/inspect_mod.ps1 after adding files.
+Initial read-only inventory and original hashes are in
+[MOD_ASSESSMENT](../../../docs/MOD_ASSESSMENT.md). Re-run scripts/inspect_mod.ps1
+after adding files. Useful local notes include expected sound, channel count,
+tracker dialect and unusual effects. Higher quality, broader compatibility and
+tracker editing remain separate measured work.

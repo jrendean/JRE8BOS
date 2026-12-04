@@ -8,12 +8,13 @@ static unsigned int word(const unsigned char* p) {return (unsigned int)p[0]*256+
 static unsigned char supported(unsigned char effect) {
     return effect<=2 || effect==9 || effect==10 || effect==11 || effect==12 || effect==13 || effect==15;
 }
-unsigned char app_mod_open(app_mod_song* s,unsigned int size,unsigned char rate,
+unsigned char app_mod_open(app_mod_song* s,unsigned long size,unsigned char rate,
     unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
     unsigned char data[16],i,max_pattern=0,pattern,row,c,instrument,e;
     unsigned int n,at;unsigned long source;
     app_mod_sample* sample;
     memset(s,0,sizeof *s);s->speed=6;s->tempo=125;
+    s->error=1; /* Cleared only after full preflight. */
     if(!rate || rate>128) return 0;
     s->pitch_factor=(2380278UL+(rate>>1))/rate;
     s->tick_factor=(1953125UL*rate+4)/8;
@@ -27,7 +28,7 @@ unsigned char app_mod_open(app_mod_song* s,unsigned int size,unsigned char rate,
         if(!read(42UL+(unsigned int)i*30,data,8)) return 0;
         sample=&s->sample[i];n=word(data);
         if(n>32767 || data[2]>15 || data[3]>64) return 0;
-        sample->source=(unsigned int)source;sample->length=n*2;
+        sample->source=source;sample->length=n*2;
         sample->finetune=data[2];sample->volume=data[3];
         if(word(data+4)>32767 || word(data+6)>32767) return 0;
         sample->loop_start=word(data+4)*2;sample->loop_length=word(data+6)*2;
@@ -48,19 +49,22 @@ unsigned char app_mod_open(app_mod_song* s,unsigned int size,unsigned char rate,
             if(e==13 && ((data[at+3]&15)>9 || (data[at+3]>>4)*10+(data[at+3]&15)>63)) return 0;
         }
     }
-    return 1;
+    s->error=0;return 1;
 }
 static void pitch(app_mod_song* s,unsigned char c,unsigned char arpeggio) {
     unsigned long period;unsigned char instrument=s->selected[c];
     if(!instrument || !s->period[c]) return;
-    period=(unsigned long)s->period[c]*4096/fine[s->sample[instrument-1].finetune];
+    period=s->period[c];
+    if(s->sample[instrument-1].finetune)
+        period=period*4096/fine[s->sample[instrument-1].finetune];
     if(arpeggio) period=period*4096/semitone[arpeggio];
     if(!period) period=1;
-    period=s->pitch_factor/period;if(period>65535UL) period=65535UL;
+    /* Nearest Q8 step avoids the systematic flat pitch from truncation. */
+    period=(s->pitch_factor+((unsigned int)period>>1))/period;if(period>65535UL) period=65535UL;
     s->voice[c].step=(unsigned int)period;
 }
 static unsigned char row(app_mod_song* s,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
-    unsigned char data[16],c,at,instrument,e,p,jumped=0,broken=0,jump_order=0,break_row=0;unsigned int period;
+    unsigned char data[16],c,at,instrument,e,p,reset_pitch,jumped=0,broken=0,jump_order=0,break_row=0;unsigned int period;
     app_pcm_voice* v;app_mod_sample* sample;
     if(s->order>=s->length) {s->ended=1;return 0;}
     if(!read(1084UL+(unsigned long)s->orders[s->order]*1024+(unsigned int)s->row*16,data,16)) {s->error=1;return 0;}
@@ -70,6 +74,9 @@ static unsigned char row(app_mod_song* s,unsigned char (*read)(unsigned long,uns
         at=c*4;instrument=(data[at]&0xF0)|(data[at+2]>>4);
         period=((unsigned int)(data[at]&15)<<8)|data[at+1];
         e=data[at+2]&15;p=data[at+3];v=&s->voice[c];
+        /* A preceding arpeggio may leave the last tick above the base note.
+         * Otherwise the last computed step already matches an unchanged note. */
+        reset_pitch=(unsigned char)(s->effect[c]==0 && s->parameter[c]!=0);
         s->effect[c]=e;s->parameter[c]=p;
         if(instrument) {s->selected[c]=instrument;v->volume=s->sample[instrument-1].volume;}
         if(e==9 && p) s->offset[c]=p;
@@ -84,7 +91,7 @@ static unsigned char row(app_mod_song* s,unsigned char (*read)(unsigned long,uns
         if(e==15) {if(!p) s->ended=1;else if(p<32) s->speed=p;else s->tempo=p;}
         if(e==11) {jumped=1;jump_order=p;}
         if(e==13) {broken=1;break_row=(p>>4)*10+(p&15);}
-        pitch(s,c,0);
+        if(instrument || period || reset_pitch) pitch(s,c,0);
     }
     if(jumped) {s->next_order=jump_order;s->next_row=0;}
     if(broken) {s->next_order=jumped?jump_order:s->order+1;s->next_row=break_row;}

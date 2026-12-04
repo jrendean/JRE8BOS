@@ -143,12 +143,21 @@ without modifying PSG or IRQ enables. The thin platform writer accepts bounded
 bytes only when the caller has reserved FIFO space. `app_pcm_mix.h` supplies a
 nonreentrant four-voice, Q8 nearest-neighbor block mixer with 17 volume levels;
 `app_mod.h` validates and clocks the limited tracker format. This is app-linked
-native code, not a new resident ABI vector or BASIC binding.
+native code. Native span kernels now accelerate both CPUs behind the same C API;
+the C fallback and complete C render remain tested references. Decoder/effects,
+bank/cache policy and cleanup stay shared. Link exactly one span backend:
+app_pcm_mix_span.c for portable C, or the platform pcm_mix_span_6502.s /
+pcm_mix_span_z80.asm. Native rates assume measured kernels; a C-only target
+must select a measured sustainable rate. See [measurements](MODPLAY_PERFORMANCE.md).
 
 `app_resource_read/write` share a fixed 128-byte workspace below the mapped
 window, allowing native caches anywhere in flat RAM. Link
 `app_resource_transfer.c` first; MODPLAY's Z80 data section options and map gate
-show the placement contract. Transfers return zero on error, possibly after
+show the placement contract. For throughput-sensitive native PCM, keep the
+voice caches below $4000 too: MODPLAY uses BANKDATA on 6502 and enforces the
+song/cache end marker on both CPUs, allowing direct OS reads. This avoids
+bounce copies without introducing another storage implementation.
+Transfers return zero on error, possibly after
 prior chunks completed. Do not call concurrently or from an interrupt. Overlay
 consumers must keep their existing fixed-workspace contracts unless their own
 link layout provides this native helper's required placement.
@@ -250,13 +259,30 @@ VERA BITMAP SHOW $10000
 the equivalent lifecycle through the app APIs, retain the returned object id for
 as long as the asset is needed, and release it before loading another asset.
 
-`app_resource.h` packages that lifecycle for transient apps. Its
-`app_resource_load_file()` function opens a file, allocates as many 16 KiB
-app banks as needed, uses the resident direct file-to-bank service, and registers
-the resulting object. It supports files up to 65535 bytes, the current catalog's
-four-bank maximum. Call `app_resource_release()` when the asset is no longer
-needed. The helper is app-linked code, so it consumes no resident `SYSTEM.BIN`
-space.
+`app_resource.h` packages that lifecycle for native apps. The legacy
+`app_resource_load_file()` adapter (link `app_resource_single.c` and
+`app_resource.c`) keeps one <=65535-byte object. The wider `app_resource_file_*`
+view uses up to four existing objects, supporting <=262140 bytes without a new
+mapper or private FAT implementation. It returns a fresh view; release an old
+view before reusing it. Empty files need no catalog slot. A full-size segment
+followed by EOF does not reserve an empty extra object, including when all other
+slots are occupied. Loads cancel/close/release owned parts on failure.
+
+Use `app_resource_file_read/write` for checked 32-bit logical positions and
+16-bit transfer lengths; segment splitting handles unaligned 65535-byte
+boundaries. `app_resource_file_trim` uses the ABI-002F truncate service on the
+last retained object, then releases whole unused tail objects, without copying
+or allocating another object. Call `app_resource_file_release` after use.
+`app_resource_position.c` supplies the shared bounded split arithmetic.
+
+These helpers are app-linked single-producer code. Their initialized loader
+state and the transfer workspace require nonbanked placement below $4000;
+MODPLAY's source order/data-section options and memory gates show the required
+layout. This applies to the optional legacy loader too, not just the wider
+view. Default large-app Z80 DATA/BSS placement is insufficient. Buffers already
+below the window transfer directly; other buffers use the safe workspace.
+See [MODPLAY](MODPLAY.md) for build/deployment and the [ABI](ABI.md) for the
+new system requirement and unchanged per-object limits.
 
 ## VERA And Asset Conventions
 

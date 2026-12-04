@@ -4,6 +4,11 @@ This document describes the current runtime memory layout by platform. It is the
 place to check before moving linker origins, stacks, transient app space, OS
 vectors, or hardware decode.
 
+2026-12-03 MOD upgrade: ABI 002F widens private sequential file positions and
+adds shrink-only bank-object truncation. MODPLAY retains the 512-byte stack
+gate, places loader state/workspace below $4000 and releases unused packed
+sample banks. See [measurements and placement](MODPLAY_PERFORMANCE.md).
+
 ## 6502
 
 Current 6502 boot artifacts:

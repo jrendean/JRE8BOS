@@ -2,7 +2,7 @@
 
 Current playback work is documented in [MODPLAY](MODPLAY.md). A limited native
 proof player now has both-CPU emulator evidence and accepted physical playback/stop checks.
-The assessment below records the earlier investigation, not current implementation status.
+The newer quality/wider-file candidate passes automatic checks and awaits its own listening checks; see [performance](MODPLAY_PERFORMANCE.md). The assessment below records the earlier investigation, not current implementation status.
 The inventory and unmeasured statements below describe the original assessment.
 
 Read-only inspection, 2026-12-02. Four original files were inspected and their
@@ -115,3 +115,25 @@ Originals remain in the [local corpus folder](../tests/fixtures/mod/README.md),
 outside commits and SD staging. This report records an initial sample set;
 rerun the inventory when files are added. Nothing in this assessment changes
 the current hardware test list or implements playback.
+
+## Additional local examples, 2026-12-04
+
+Read-only inventory now covers eleven files; originals remain ignored and
+unchanged. Seven additions are listed below. This is format/layout evidence,
+not validation of audible output or sustainable playback. Reproduce with
+scripts/inspect_mod.ps1; complete hashes and sample/effect details are written
+to output/tests/mod-inspect/inventory.json and inventory.csv.
+
+| New file | Bytes | Effects observed | Current scope |
+| --- | ---: | --- | --- |
+| BLADERAV.MOD | 163018 | 0,1,2,3,4,A,C,E,F | Unsupported 3,4,E; player should reject until those effects are implemented |
+| KRULL.MOD | 122385 | C,D,F | Candidate within current effect/file limits; playback unverified |
+| MACGYVER.MOD | 53310 | C,D,F | Candidate; playback unverified |
+| RED.MOD | 58815 | C,F | Candidate; playback unverified |
+| RIGITAL.MOD | 125791 | No nonzero effects | Candidate; playback unverified |
+| ROCKYTOP.MOD | 40797 | C,D,F | Candidate; playback unverified |
+| T2.MOD | 50263 | C,D,F | Candidate; playback unverified |
+
+All seven use M.K. signatures and fit the current raw-file capacity. Other
+validation and throughput limits still apply. These add no requested hardware
+checks to the TAKME stability fix. Do not publish the supplied songs/excerpts.

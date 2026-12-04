@@ -90,8 +90,8 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
 /* Optional sequential reader (system/FAT_READ_CURSOR builds). Zero a separate
  * cursor for each opened entry. Backward reads restart safely; the ordinary
  * stateless reader and its entry metadata retain their existing contract. */
-typedef struct { unsigned int cluster,offset; } fat_read_cursor_t;
-fat_status_t fat_read_file_bytes_cursor(fat_dirent_t* entry,unsigned int offset,unsigned char* buffer,unsigned int max_bytes,unsigned int* bytes_read,fat_read_cursor_t* cursor);
+typedef struct { unsigned int cluster;unsigned long offset; } fat_read_cursor_t;
+fat_status_t fat_read_file_bytes_cursor(fat_dirent_t* entry,unsigned long offset,unsigned char* buffer,unsigned int max_bytes,unsigned int* bytes_read,fat_read_cursor_t* cursor);
 #if defined(JRE8BOS_ROM)
 fat_status_t fat_build_sector_list(fat_dirent_t* entry, unsigned int* sectors, unsigned int max_sectors, unsigned int* sector_count);
 #endif

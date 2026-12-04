@@ -16,14 +16,18 @@ unsigned char os_transient_return_code;
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
-typedef struct {
+typedef union {
     fat_dirent_t entry;
-    unsigned int offset;
+    fat_read_cursor_t cursor;
+} os_file_storage_t;
+typedef struct {
+    os_file_storage_t storage;
+    unsigned long offset;
     unsigned char valid;
 } os_file_handle_t;
-/* After open, reads need the entry's size/cluster/flags, never its filename.
- * Reuse those private bytes for a cursor without growing resident BSS.
- * memcpy avoids alignment and aliasing assumptions about the byte storage. */
+/* After open, reads need size/cluster/flags, never the filename. The aligned
+ * union overlays the cursor on those unused bytes, avoiding extra storage and
+ * per-read cursor copies. Reader metadata lies beyond the cursor. */
 typedef char file_cursor_fits[(sizeof(fat_read_cursor_t)<=FAT_MAX_FILENAME)?1:-1];
 
 static os_file_handle_t os_file_handles[OS_MAX_FILE_HANDLES];
@@ -442,17 +446,17 @@ static fat_status_t os_file_open_read(const char* filename, unsigned char* handl
         return FAT_ERR_DENIED;
     }
 
-    status = fat_find_path(os_path_buffer, &os_file_handles[i].entry);
+    status = fat_find_path(os_path_buffer, &os_file_handles[i].storage.entry);
     if (status != FAT_OK) {
         return status;
     }
-    if (os_file_handles[i].entry.is_dir) {
-        os_file_handles[i].entry.is_valid = 0;
+    if (os_file_handles[i].storage.entry.is_dir) {
+        os_file_handles[i].storage.entry.is_valid = 0;
         return FAT_ERR_NOTFOUND;
     }
 
     os_file_handles[i].offset = 0;
-    memset(os_file_handles[i].entry.filename,0,sizeof(fat_read_cursor_t));
+    os_file_handles[i].storage.cursor.cluster=0; /* Invalid sentinel; offset is set on first read. */
     os_file_handles[i].valid = 1;
     *handle = i;
     return FAT_OK;
@@ -461,8 +465,6 @@ static fat_status_t os_file_open_read(const char* filename, unsigned char* handl
 static fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
     fat_status_t status;
     os_file_handle_t* file;
-    fat_read_cursor_t cursor;
-    unsigned int max_read;
 
     if (bytes_read != 0) {
         *bytes_read = 0;
@@ -471,17 +473,8 @@ static fat_status_t os_file_read(unsigned char handle, unsigned char* buffer, un
         return FAT_ERR_FORMAT;
     }
     file = &os_file_handles[handle];
-    if (file->offset == 0xFFFFU) {
-        return FAT_OK;
-    }
-    max_read = (unsigned int)(0xFFFFU - file->offset);
-    if (max_bytes > max_read) {
-        max_bytes = max_read;
-    }
 
-    memcpy(&cursor,file->entry.filename,sizeof cursor);
-    status = fat_read_file_bytes_cursor(&file->entry,file->offset,buffer,max_bytes,bytes_read,&cursor);
-    memcpy(file->entry.filename,&cursor,sizeof cursor);
+    status = fat_read_file_bytes_cursor(&file->storage.entry,file->offset,buffer,max_bytes,bytes_read,&file->storage.cursor);
     if (status == FAT_OK) {
         file->offset += *bytes_read;
     }
@@ -769,6 +762,7 @@ void os_init(void) {
     os->mem_bank_file_read = os_file_read_bank;
     os->input_poll = sys_input_poll_event;
     os->mem_bank_object_write = memory_bank_object_write;
+    os->mem_bank_object_truncate = memory_bank_object_truncate;
     os_install_call_gate();
     cache->valid = 0;
     os_current_dir[0] = '\0';

@@ -62,7 +62,8 @@ foreach ($mode in $Cases) {
     $inputMemory = Join-Path $testOutput 'fat_z80_input.bin'
     $outputMemory = Join-Path $testOutput 'fat_z80_output.bin'
     [IO.File]::WriteAllBytes($inputMemory, $memory)
-    & $z80Simulator -pc 8400 -end $stop -counter 100000000 -output $outputMemory $inputMemory | Out-Null
+    $cycleLimit=if($mode -eq 26){500000000}else{100000000}
+    & $z80Simulator -pc 8400 -end $stop -counter $cycleLimit -output $outputMemory $inputMemory | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Z80 FAT simulation failed: $($scenarios[$mode])" }
     $result = [IO.File]::ReadAllBytes($outputMemory)
     $line = [BitConverter]::ToUInt16($result, $failure)

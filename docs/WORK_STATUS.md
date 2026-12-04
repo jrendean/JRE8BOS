@@ -1,6 +1,6 @@
 # Work status and completion boundaries
 
-2026-12-03: MODPLAY playback and stopping are accepted on both physical boards. Shared saved settings and bounded BRICKRUN hardening pass automatic checks on both CPUs. The saved-setting/relaunch/reset scenario is now accepted on both boards; no repeat audio or full-game suite is requested. See GAME_SETTINGS.md and BRICKRUN.md. MOD quality, larger files and tracker editing remain separate work.
+2026-12-03 MOD quality upgrade: both CPU native mixer kernels, two-to-one sample preparation, 9155/4578-Hz profiles and shared ABI-002F wide reads/tail-bank reclamation pass automatic tests. The late 6502 TAKME underrun is reproduced and corrected in automatic full-song testing; full TAKME playback/natural completion is hardware-accepted on both CPUs (2026-12-04), closing this bounded regression; original low-rate playback and saved game settings remain hardware-accepted. See [MODPLAY](MODPLAY.md) and [measurements](MODPLAY_PERFORMANCE.md).
 
 2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Shared SDK settings and bounded collision/pacing evidence are now implemented; settings persistence/reset is also accepted on both boards. Strict worst-case timing and difficulty/release polish remain future work.
 
@@ -10,7 +10,7 @@ Initial prototype evidence (superseded by the acceptance above): 2026-12-03 [BRI
 
 2026-12-02: [repository-wide code/reuse and language/framework audit](CODE_AUDIT.md) requested and planned; no whole-repository audit or migration is claimed complete. Permanent reuse/human-handoff rules are in DEVELOPMENT and CODEX_NOTES. The [contributor guide](CONTRIBUTOR_GUIDE.md) provides a reading/source/test/evidence map without requiring AI access.
 
-[MOD corpus assessment](MOD_ASSESSMENT.md), 2026-12-02: four supplied M.K. files inspected read-only (3,073..196,625 bytes). Layout/sample/effect inventory and unchanged input hashes recorded; shared nine-byte trailers noted. Mixer/PCM throughput and playback remain unimplemented and unmeasured.
+[MOD corpus assessment](MOD_ASSESSMENT.md), 2026-12-02: four supplied M.K. files inspected read-only (3,073..196,625 bytes). Layout/sample/effect inventory and unchanged input hashes recorded; shared nine-byte trailers noted. Those unmeasured statements describe the initial assessment; current playback evidence is in MODPLAY.md.
 
 Current snapshot (2026-12-02): selected integer BASIC gates, stereo amplifier bring-up and BASIC audio cleanup are accepted on both systems. PSG sequencer core/tests are complete locally; consumer integration is held for the next session. Dated entries below retain earlier measurements and superseded acceptance requests; they are not a cumulative test list.
 

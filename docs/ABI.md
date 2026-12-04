@@ -118,7 +118,7 @@ ROM boot-services table after handoff.
 
 The OS ABI is the resident-system service table used by transient apps.
 
-- ABI version: `0x002E`
+- ABI version: `0x002F`
 - C declaration: `os_vector_table_t` in `include/os.h`
 - 6502 OS vector table address: `0x8000`
 - 6502 OS machine call address: `0x8078`
@@ -180,6 +180,7 @@ The OS vector order is part of the ABI:
 51. `mem_bank_file_read`
 52. `input_poll`
 53. `mem_bank_object_write`
+54. `mem_bank_object_truncate`
 
 LCD, LED, raw block operations, register dumps, and memory dump formatting are not
 part of OS ABI `0x001D`. `LCD.COM`, `LED.COM`, `SD.COM`, `DEBUG.COM`,
@@ -200,6 +201,15 @@ is recomputed when needed.
 ABI `0x0018` changes the resident sequential-read API from one implicit open
 file to up to four explicit read-only handles. `file_open_read` writes a handle,
 `file_read` takes that handle, and `file_close` closes that handle.
+ABI `0x002F` preserves that file handle/count calling convention and widens the
+private sequential position/cursor to 32 bits: `file_read` and
+`mem_bank_file_read` reach actual EOF above 64 KiB. Each request/count is still
+16-bit; catalog object sizes and offsets stay 16-bit. The ROM's stateless
+16-bit read interface is unchanged. The resident cursor overlays unused filename
+storage through an aligned union, avoiding extra per-handle cursor storage and
+per-read copies. New MODPLAY requires this system; older ABI-002E apps remain
+compatible with the existing table prefix.
+
 ABI `0x0019` through `0x001C` move the remaining app path helpers into the OS
 table, remove resident volume-label/media-info query vectors, and add resident
 file create/replace/append calls. `LABEL.COM` carries the local media-info stack
@@ -276,6 +286,16 @@ Ctrl-C is character `0x03`, not asynchronous termination. App-linked
 system and apps together for serial cancellation.
 
 ### Banked App Contract
+
+ABI `0x002F` appends `mem_bank_object_truncate(object_id, size)`. It shrinks a
+live object only, preserving its id and data prefix while releasing unused tail
+banks and clearing their ownership/allocation bits. Growing or an invalid id
+returns BAD_RANGE; a released id returns NOT_FOUND. Same-size truncation succeeds.
+Size zero leaves a live empty object with no banks until release. No data copy,
+allocation or extra catalog slot is needed. Boundary, prefix, failure and bank
+reuse checks run in the shared native bank probe on both CPUs. The C vector and
+both BDOS version constants are checked together, and the vector must fit before
+the fixed machine-call gate.
 
 ABI `0x002E` appends `mem_bank_object_write(object_id, offset, buffer, length,
 bytes_written)` after `input_poll`, preserving the existing table prefix. It
@@ -742,8 +762,9 @@ plus the bank list it used. `BANK LIST` shows resident catalog objects, and
 object block-read ABI instead of raw bank numbers. With an explicit bank,
 `BANK LOAD` writes to consecutive raw banks starting there and does not claim
 allocator state or register an object. This is the first app-facing data
-workflow for banked RAM. It uses the existing sequential file-read ABI, so the
-current practical file size ceiling is 64 KiB.
+workflow for banked RAM. BANK LOAD retains its single-object 65535-byte limit;
+ABI 002F sequential reads themselves no longer impose that ceiling. MODPLAY uses
+the shared segmented resource adapter for larger files.
 `TYPE.COM @<id>` is the first normal app consumer of that catalog path; it
 streams a loaded object without knowing the object's physical bank list.
 `BANK DUMP <bank> [offset] [len]` uses BANK's local raw helper, while destructive

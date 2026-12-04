@@ -119,6 +119,12 @@ function Validate-Resource-Workspace($mapPath) {
     Assert-Ok $match.Success "Missing native resource workspace in $mapPath"
     $address=[Convert]::ToInt32($match.Groups[1].Value,16)
     Assert-Ok ($address -ge 0x2D00 -and $address+128 -le 0x4000) 'Native resource workspace overlaps mapped bank window'
+    foreach($name in @('_app_resource_part_loader_end','_app_resource_file_loader_end','_modplay_song_end')) {
+        $marker=[regex]::Match($text,[regex]::Escape($name)+'\s+(?:=\s*\$)?([0-9A-Fa-f]{4,6})\b')
+        Assert-Ok $marker.Success "Missing native loader marker $name"
+        $end=[Convert]::ToInt32($marker.Groups[1].Value,16)
+        Assert-Ok ($end -ge 0x2D00 -and $end -lt 0x4000) 'Native loader state overlaps mapped bank window'
+    }
 }
 
 function Validate-6502-App-Maps($dir) {
@@ -168,6 +174,8 @@ function Validate-Z80-App-Maps($dir) {
             Validate-Resource-Workspace $mapPath
             $strings=Require-Symbol $symbols '__rocode_crt_common_tail' $mapPath
             Assert-Ok ($strings -le $bss) 'MODPLAY initialized strings lie after BSS and would not be loaded'
+            $helpers=Require-Symbol $symbols '__code_l_tail' $mapPath
+            Assert-Ok ($helpers -le $bss) 'MODPLAY compiler helpers lie after BSS and would not be loaded'
         }
         Assert-Ok ($head -eq 0x2D00) ("Z80 {0} image starts at `${1:X4}, expected `$2D00" -f $name, $head)
         if($name -eq 'GAMECFG.COM') {
@@ -276,6 +284,17 @@ function Validate-Z80 {
     Validate-App-Sizes $dir 0x4B00
     Validate-Z80-App-Maps $dir
     Write-Host "Z80 memory validation ok"
+}
+
+# The C vector and both BDOS version replies must advertise the same capability.
+$repoRoot=Split-Path $PSScriptRoot -Parent
+$header=Get-Content (Join-Path $repoRoot 'src/include/os.h') -Raw
+$abi=[regex]::Match($header,'#define OS_ABI_VERSION 0x([0-9A-Fa-f]+)')
+Assert-Ok $abi.Success 'Missing C OS ABI version'
+foreach($relative in @('src/platform/6502/sys/os_call_entry.s','src/platform/z80/sys/os_call_entry.asm')) {
+    $entry=Get-Content (Join-Path $repoRoot $relative) -Raw
+    $version=[regex]::Match($entry,'OS_ABI_VERSION\s+(?:=|EQU)\s+(?:0x|\$)([0-9A-Fa-f]+)')
+    Assert-Ok ($version.Success -and $version.Groups[1].Value -eq $abi.Groups[1].Value) "OS ABI reply mismatch in $relative"
 }
 
 if ($Platform -eq "6502" -or $Platform -eq "all") {

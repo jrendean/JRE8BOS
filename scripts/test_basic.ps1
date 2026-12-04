@@ -44,19 +44,7 @@ if($textBuild -ne 0) { throw 'Shared text reader fixture build failed' }
 & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) $textFixture
 if($LASTEXITCODE -ne 0) { throw 'Shared text reader fixture failed' }
 if($Guest) {
-    foreach($board in $Machine) {
-        $probe=Join-Path $testRoot "$board-bank.COM"
-        if($board -eq '6502') {
-            & $compiler --cpu 65C02 -t none -Os -D_6502 -DJRE8BOS_APP -Isrc/include -Isrc/apps `
-                src/platform/6502/app/transient_start.s src/platform/6502/app/app_syscall.s tests/basic/bank_api.c `
-                -C src/platform/6502/app/transient.cfg -o $probe
-        } else {
-            & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DJRE8BOS_APP -Isrc/include -Isrc/apps `
-                output/z80/basic-build/stub-memory.asm src/platform/z80/app/transient_start.asm src/platform/z80/app/app_syscall.asm `
-                tests/basic/bank_api.c -bn $probe
-        }
-        if($LASTEXITCODE -ne 0) { throw "Bank API probe build failed: $board" }
-    }
+    & (Join-Path $PSScriptRoot 'build_bank_probe.ps1') -Machine $Machine -ToolRoot $ToolRoot
     $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
     if(!(Test-Path -LiteralPath $library)) { throw 'Guest acceptance needs the emulator core library. Run make emulator first; see tests/basic/README.md.' }
     $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'

@@ -9,6 +9,11 @@ This is a working todo list for larger system direction. The current shape is:
 - `SYSTEM.BIN` owns the shell, OS vectors, shared utilities, FAT access, and transient app dispatch.
 - `.COM` apps use the OS vector surface instead of linking repeated helper code.
 
+MODPLAY now has a wider-file and quality upgrade candidate with shared OS
+reader/truncate improvements and both-CPU native mixer kernels. Initial low-rate
+hardware acceptance remains recorded; corrected full TAKME playback and natural
+completion are now hardware-accepted on both CPUs (2026-12-04). See [MODPLAY](MODPLAY.md).
+
 ## Status And Documentation Policy
 
 Reviewed 2026-11-29. Completed milestones are indexed in

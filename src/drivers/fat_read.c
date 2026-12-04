@@ -817,7 +817,7 @@ fat_status_t fat_next_cluster(unsigned int cluster, unsigned int* next_cluster) 
 
 #if !defined(FAT_MUTATION_ONLY)
 #if defined(JRE8BOS_SYSTEM) || defined(FAT_READ_CURSOR)
-fat_status_t fat_read_file_bytes_cursor(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read,fat_read_cursor_t* cursor) {
+fat_status_t fat_read_file_bytes_cursor(fat_dirent_t* entry, unsigned long offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read,fat_read_cursor_t* cursor) {
 #else
 fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsigned char* buffer, unsigned int max_bytes, unsigned int* bytes_read) {
 #endif
@@ -828,8 +828,11 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
     unsigned int copy_count;
     unsigned int i;
     unsigned int total_read;
-    unsigned int file_size16;
-    unsigned int skip_bytes;
+#if defined(JRE8BOS_SYSTEM) || defined(FAT_READ_CURSOR)
+    unsigned long skip_bytes,remaining;
+#else
+    unsigned int file_size16,skip_bytes;
+#endif
     unsigned int cluster_bytes;
     unsigned int bytes_left;
     fat_status_t status;
@@ -842,6 +845,11 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
     if (max_bytes == 0) {
         return FAT_OK;
     }
+#if defined(JRE8BOS_SYSTEM) || defined(FAT_READ_CURSOR)
+    if(offset>=entry->file_size) return FAT_OK;
+    remaining=entry->file_size-offset;
+    bytes_left=remaining<max_bytes?(unsigned int)remaining:max_bytes;
+#else
     if (entry->file_size <= 0xFFFFUL) {
         file_size16 = (unsigned int)entry->file_size;
         if (offset >= file_size16) {
@@ -854,6 +862,7 @@ fat_status_t fat_read_file_bytes(fat_dirent_t* entry, unsigned int offset, unsig
     } else {
         bytes_left = max_bytes;
     }
+#endif
 
     if (bytes_left == 0) {
         return FAT_OK;

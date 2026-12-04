@@ -150,16 +150,8 @@ static void memory_bank_copy_object_name(char* dst, const char* src) {
 }
 
 static void memory_bank_object_clear(unsigned char index) {
-    unsigned char i;
-
+    memset(&memory_bank_objects[index],0,sizeof memory_bank_objects[index]);
     memory_bank_objects[index].id = index;
-    memory_bank_objects[index].used = 0;
-    memory_bank_objects[index].name[0] = '\0';
-    memory_bank_objects[index].size = 0;
-    memory_bank_objects[index].bank_count = 0;
-    for (i = 0; i < MEMORY_BANK_OBJECT_MAX_BANKS; i++) {
-        memory_bank_objects[index].banks[i] = 0;
-    }
 }
 
 #endif
@@ -569,21 +561,29 @@ unsigned char memory_bank_object_release(unsigned char object_id) {
     (void)object_id;
     return MEMORY_BANK_UNSUPPORTED;
 #else
-    unsigned char i;
-
-    if (object_id >= MEMORY_BANK_OBJECT_MAX) {
-        return MEMORY_BANK_BAD_RANGE;
-    }
-    if (!memory_bank_objects[object_id].used) {
-        return MEMORY_BANK_NOT_FOUND;
-    }
-
-    for (i = 0; i < memory_bank_objects[object_id].bank_count; i++) {
-        memory_bank_object_release_bank(memory_bank_objects[object_id].banks[i]);
-        memory_bank_bitmap_clear(memory_bank_objects[object_id].banks[i]);
-    }
+    unsigned char status=memory_bank_object_truncate(object_id,0);
+    if(status!=MEMORY_BANK_OK) return status;
     memory_bank_object_clear(object_id);
     return MEMORY_BANK_OK;
+#endif
+}
+
+unsigned char memory_bank_object_truncate(unsigned char object_id,unsigned int size) {
+#if defined(JRE8BOS_STAGE0) || !MEMORY_BANK_HAS_BACKEND
+    (void)object_id;(void)size;return MEMORY_BANK_UNSUPPORTED;
+#else
+    memory_bank_object_info_t* object;unsigned char needed,bank;
+    if(object_id>=MEMORY_BANK_OBJECT_MAX) return MEMORY_BANK_BAD_RANGE;
+    object=&memory_bank_objects[object_id];
+    if(!object->used) return MEMORY_BANK_NOT_FOUND;
+    if(size>object->size) return MEMORY_BANK_BAD_RANGE;
+    needed=(unsigned char)(size>>14);if(size&0x3FFFU) ++needed;
+    while(object->bank_count>needed) {
+        bank=object->banks[--object->bank_count];
+        memory_bank_object_release_bank(bank);memory_bank_bitmap_clear(bank);
+        object->banks[object->bank_count]=0;
+    }
+    object->size=size;return MEMORY_BANK_OK;
 #endif
 }
 

@@ -4,31 +4,45 @@
 #include "app_mod.h"
 #include "app_pcm.h"
 #include "app_frame.h"
+#ifndef MODPLAY_RATE
 #ifdef _Z80
-#define MODPLAY_RATE 6
-#define MODPLAY_HZ 2289
+#define MODPLAY_RATE 12
 #else
-#define MODPLAY_RATE 8
-#define MODPLAY_HZ 3052
+#define MODPLAY_RATE 24
 #endif
+#endif
+#if MODPLAY_RATE < 1 || MODPLAY_RATE > 128
+#error MODPLAY_RATE_must_be_1_to_128
+#endif
+#define MODPLAY_HZ ((unsigned int)((25000000UL*MODPLAY_RATE+32768UL)/65536UL))
 /* Initialized DATA avoids overflowing the native Z80 high-BSS area. No private
  * memory mapper, FAT implementation or BASIC overlays are used. */
+#ifdef __CC65__
+#pragma data-name(push,"BANKDATA")
+#endif
+/* Keep the embedded voice caches below the bank window: OS reads can fill
+ * them directly rather than bouncing every cache through 128-byte workspace. */
 static app_mod_song song={{{{1}}}};
-static unsigned char object=255,frames,reads;
+unsigned char modplay_song_end=1; /* Low-RAM placement gate, includes all caches. */
+#ifdef __CC65__
+#pragma data-name(pop)
+#endif
+app_resource_file modplay_file; /* Native guest ownership/compaction observation. */
+const unsigned char modplay_preparation_shift=APP_MOD_PREPARE_SHIFT;
+static unsigned char frames,reads;
+static unsigned int capacity=4095U; /* Guaranteed FIFO space, single producer. */
 static unsigned char block[APP_PCM_BLOCK];
 static char arguments[APP_INPUT_BUFFER];
 static char* argv[APP_MAX_ARGS];
 unsigned char modplay_running; /* Native guest timing/underrun observation. */
 static unsigned char source(unsigned long at,unsigned char* data,unsigned int n) {
-    if(at>65535UL || n>65535U-(unsigned int)at) return 0;
     if(!modplay_running && ++reads==32) {
         reads=0;if(app_control_poll_abort()) return 0;
     }
-    return app_resource_read(object,(unsigned int)at,data,n);
+    return app_resource_file_read(&modplay_file,at,data,n);
 }
 static unsigned char store(unsigned long at,const unsigned char* data,unsigned int n) {
-    if(at>65535UL || n>65535U-(unsigned int)at) return 0;
-    return app_resource_write(object,(unsigned int)at,data,n);
+    return app_resource_file_write(&modplay_file,at,data,n);
 }
 static unsigned char cancel(void) {
     if(app_frame_next(1,0)==APP_FRAME_OK && ++frames>=6) {
@@ -39,41 +53,53 @@ static unsigned char cancel(void) {
 void transient_main(void) {
     unsigned char n,started=0,failed=0;
     unsigned int remaining=0,prefill=0,waits=60000U;
-    memory_bank_object_info_t info;
     app_resource_status_t status;
+    if(app_get_version()<0x002F) {app_puts("MODPLAY needs SYSTEM ABI 002F\n");failed=1;goto done;}
     if(app_get_args(arguments,argv,APP_MAX_ARGS)!=2) {
-        app_puts("MODPLAY <file.mod>\n4-channel M.K.; under 64 KiB; low-rate mono proof player\n");goto done;
+        app_puts("MODPLAY <file.mod>\n4ch M.K., max 262140 bytes\n");goto done;
     }
     app_puts("MODPLAY: loading; Ctrl-C stops\n");
-    status=app_resource_load_file(argv[1],&object);
+    status=app_resource_file_load(argv[1],&modplay_file);
     if(status!=APP_RESOURCE_OK) {
-        if(status!=APP_RESOURCE_ABORTED) {app_puts(app_resource_status_text(status));app_putc('\n');failed=1;}
+        if(status!=APP_RESOURCE_ABORTED) {app_puts(status==APP_RESOURCE_TOO_LARGE?"MODPLAY: segmented capacity exceeded ":"MODPLAY: load error ");app_put_dec16(status);app_putc('\n');failed=1;}
         goto done;
     }
-    if(app_mem_bank_object_get(object,&info)!=MEMORY_BANK_OK || !app_mod_open(&song,info.size,MODPLAY_RATE,source)) {
-        if(!app_control_aborted()) {app_puts("MODPLAY: invalid/truncated or unsupported MOD/effects\n");failed=1;}
+    if(!app_mod_open(&song,modplay_file.size,MODPLAY_RATE,source)) {
+        if(!app_control_aborted()) {app_puts("MODPLAY: truncated/unsupported MOD\n");failed=1;}
         goto done;
     }
     if(app_control_poll_abort()) goto done;
-    app_puts("MODPLAY: preparing low-rate sample copies\n");
+    app_puts("MODPLAY: preparing\n");
     if(!app_mod_prepare(&song,source,store,app_control_poll_abort)) {
         if(!app_control_aborted()) failed=1;goto done;
     }
-    if(!app_pcm_begin(12)) {app_puts("MODPLAY: PCM busy/unavailable\n");failed=1;goto done;}
-    app_puts("MODPLAY: playing ");app_put_dec16(MODPLAY_HZ);app_puts(" Hz mono; Ctrl-C exits\n");
+    if(!app_resource_file_trim(&modplay_file,song.sample[30].source+song.sample[30].length)) {failed=1;goto done;}
+    if(!app_pcm_begin(12)) {app_puts("MODPLAY: PCM busy\n");failed=1;goto done;}
+    app_puts("MODPLAY: playing ");app_put_dec16(MODPLAY_HZ);app_puts(" Hz mono; Ctrl-C\n");
     for(;;) {
         if(cancel()) break;
-        if(started && !app_pcm_low()) {
-            if(!--waits) {app_puts("MODPLAY: PCM FIFO timeout\n");failed=1;break;}
-            continue;
+        if(started && !capacity) {
+            if(!app_pcm_low()) {
+                if(!--waits) {app_puts("MODPLAY: PCM FIFO timeout\n");failed=1;break;}
+                continue;
+            }
+            /* AFLOW means <1024 of 4096 bytes occupied: at least 3072 free.
+             * Consumption can only increase that space. Track this guaranteed
+             * credit instead of waiting at the low watermark after every block.
+             * No FIFO-full writes or estimated wall-clock occupancy needed. */
+            capacity=3072U;
         }
         waits=60000U;
         if(!remaining) {remaining=app_mod_tick(&song,source);if(!remaining) {failed=song.error;break;}}
         n=remaining>APP_PCM_BLOCK?APP_PCM_BLOCK:(unsigned char)remaining;
-        if(!app_pcm_mix(song.voice,block,n,source)) {app_puts("MODPLAY: sample read failed\n");failed=1;break;}
-        if(started && app_pcm_empty()) {app_puts("MODPLAY: PCM underrun\n");failed=1;break;}
-        app_platform_vera_pcm_write(block,n);remaining-=n;
-        if(!started) {prefill+=n;if(prefill>=1024) {app_pcm_rate(MODPLAY_RATE);started=modplay_running=1;}}
+        if(n>capacity) n=(unsigned char)capacity;
+        if(!app_pcm_mix(song.voice,block,n,source)) {
+            if(!app_control_aborted()) {app_puts("MODPLAY: read failed\n");failed=1;}
+            break;
+        }
+        if(started && app_pcm_empty()) {app_puts("MODPLAY: underrun\n");failed=1;break;}
+        app_platform_vera_pcm_write(block,n);remaining-=n;capacity-=n;
+        if(!started) {prefill+=n;if(prefill>=3072) {app_pcm_rate(MODPLAY_RATE);started=modplay_running=1;}}
     }
     modplay_running=0;
     if(!started && prefill && !failed && !app_control_aborted()) {app_pcm_rate(MODPLAY_RATE);started=1;}
@@ -86,6 +112,6 @@ void transient_main(void) {
     }
 done:
     modplay_running=0;app_pcm_stop();
-    if(object!=255) app_resource_release(object);
-    app_puts(failed?"MODPLAY failed; audio stopped\n":"MODPLAY stopped\n");app_exit(failed?1:0);
+    app_resource_file_release(&modplay_file);
+    app_puts(failed?"MODPLAY failed\n":"MODPLAY stopped\n");app_exit(failed?1:0);
 }

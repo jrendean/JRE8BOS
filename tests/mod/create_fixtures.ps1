@@ -14,7 +14,20 @@ foreach($row in @(0,8)) {for($voice=0;$voice -lt 4;$voice++) {
 $bytes[1084+60*16+2]=15 # F00: 7.2 seconds of four-voice playback.
 for($i=0;$i -lt 256;$i++) {$sample=[int][Math]::Round(100*[Math]::Sin(2*[Math]::PI*$i/32));$bytes[2108+$i]=($sample+256) -band 255}
 [IO.File]::WriteAllBytes((Join-Path $Destination 'PROBE.MOD'),$bytes)
+$stress=$bytes.Clone();$stress[1084+60*16+2]=0;$stress[950]=4
+[IO.File]::WriteAllBytes((Join-Path $Destination 'STRESS.MOD'),$stress)
+$exact=New-Object byte[] 65535
+[Array]::Copy($bytes,$exact,$bytes.Length)
+$exact[42]=0x7B;$exact[43]=0xE1 # 63,426 sample bytes + pattern/header + one trailer byte.
+for($i=0;$i -lt 63426;$i++) {$exact[2108+$i]=$bytes[2108+($i -band 255)]}
+[IO.File]::WriteAllBytes((Join-Path $Destination 'EXACT.MOD'),$exact)
+$exact=New-Object byte[] 65535
+[Array]::Copy($bytes,$exact,$bytes.Length)
+$exact[42]=0x7B;$exact[43]=0xE1 # 63,426 sample bytes + pattern/header + one trailer byte.
+for($i=0;$i -lt 63426;$i++) {$exact[2108+$i]=$bytes[2108+($i -band 255)]}
+[IO.File]::WriteAllBytes((Join-Path $Destination 'EXACT.MOD'),$exact)
 $bytes[1086]=19 # Unsupported effect 3 must be rejected before audio starts.
 [IO.File]::WriteAllBytes((Join-Path $Destination 'BADFX.MOD'),$bytes)
 [IO.File]::WriteAllBytes((Join-Path $Destination 'SHORT.MOD'),$bytes[0..1079])
 [IO.File]::WriteAllBytes((Join-Path $Destination 'BIG.MOD'),(New-Object byte[] 65536))
+[IO.File]::WriteAllBytes((Join-Path $Destination 'TOOBIG.MOD'),(New-Object byte[] 262141))

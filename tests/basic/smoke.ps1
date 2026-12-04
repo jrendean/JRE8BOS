@@ -38,11 +38,26 @@ foreach($board in $Machine) {
     if($case -eq 'modplay') {
         & (Join-Path $repoRoot 'tests/mod/create_fixtures.ps1') -Destination (Join-Path $staged 'MODS')
         $local=Join-Path $repoRoot 'tests/fixtures/mod/local'
-        foreach($name in @('1979AA.MOD','STARWAR.MOD')) {
-            if(Test-Path -LiteralPath (Join-Path $local $name)) {Copy-Item -LiteralPath (Join-Path $local $name) -Destination (Join-Path $staged 'MODS')}
+        foreach($name in @('1979AA.MOD','STARWAR.MOD','AIRWOLF!.MOD','TAKME.MOD')) {
+            $alias=$name.Replace('!','')
+            if(Test-Path -LiteralPath (Join-Path $local $name)) {Copy-Item -LiteralPath (Join-Path $local $name) -Destination (Join-Path $staged "MODS/$alias")}
         }
         $env:JRE8BOS_MOD_CORPUS=if((Test-Path (Join-Path $staged 'MODS/1979AA.MOD')) -and (Test-Path (Join-Path $staged 'MODS/STARWAR.MOD'))){'1'}else{'0'}
-        $env:JRE8BOS_MODPLAY_MAP=Join-Path (Split-Path $nativePath -Parent) 'MODPLAY.map'
+        # Private diagnostic excerpt, never rewrite or publish the supplied song.
+        # Start at orders 22..24 to reach the late failing passage quickly;
+        # preserve stored pattern/sample offsets and the unused order entries.
+        $takme=Join-Path $local 'TAKME.MOD'
+        if(Test-Path -LiteralPath $takme) {
+            $excerpt=[IO.File]::ReadAllBytes($takme);$excerpt[950]=3
+            for($order=0;$order -lt 3;$order++) {$excerpt[952+$order]=$excerpt[952+22+$order]}
+            [IO.File]::WriteAllBytes((Join-Path $staged 'MODS/TAKHOT.MOD'),$excerpt)
+        }
+        $env:JRE8BOS_MOD_LARGE=if((Test-Path (Join-Path $staged 'MODS/AIRWOLF.MOD')) -and (Test-Path (Join-Path $staged 'MODS/TAKME.MOD'))){'1'}else{''}
+        # Keep symbol lookups pinned to this run's copied app, even if another
+        # build later replaces the native output map during a long playback.
+        $mapSnapshot=Join-Path $runRoot "$board-$case-MODPLAY.map"
+        Copy-Item -LiteralPath (Join-Path (Split-Path $nativePath -Parent) 'MODPLAY.map') -Destination $mapSnapshot
+        $env:JRE8BOS_MODPLAY_MAP=$mapSnapshot
     }
     if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-') -or $case.StartsWith('fil-')) {
         $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}elseif($case.StartsWith('dev-')){'BASICDEV.OVL'}elseif($case.StartsWith('ctl-')){'BASICCTL.OVL'}elseif($case.StartsWith('fil-')){'BASICFIL.OVL'}else{'BASIC.OVL'}

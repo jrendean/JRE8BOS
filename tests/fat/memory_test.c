@@ -22,6 +22,10 @@ static unsigned char opened, closed, invalidated, mount_reads;
 static unsigned int source_offset, source_size;
 static unsigned int fail_read_lba=0xFFFF,fail_write_lba=0xFFFF;
 static unsigned int fat_sector_reads;
+static unsigned char wide_mode;
+static unsigned char wide_pattern(unsigned long offset) {
+    return (unsigned char)(17+(unsigned int)offset*13+(offset>>8)+(offset>>16)*7);
+}
 static fat_dirent_t source_entry;
 static const unsigned int source_clusters[] = { 3, 5, 7, 9 };
 
@@ -96,6 +100,12 @@ unsigned char block_device_set_backend(block_device_backend_t backend) {
 }
 block_device_status_t block_device_init(void) { return BD_OK; }
 block_device_status_t block_device_read(unsigned int lba, unsigned char* data) {
+    if(wide_mode && lba>=data_lba(2)) {
+        unsigned int i;unsigned long at=(unsigned long)(lba-data_lba(2))*512;
+        assert(lba<data_lba(2)+137);
+        for(i=0;i<512;++i) data[i]=wide_pattern(at+i);
+        return BD_OK;
+    }
     assert(lba < SECTORS);
     if(lba==volume+1 || lba==volume+2) ++fat_sector_reads;
     if(lba==fail_read_lba) { fail_read_lba=0xFFFF; return BD_ERR_IO; }
@@ -259,6 +269,21 @@ static void run_cursor(void) {
     assert(fat_read_file_bytes_cursor(&file,512,check_buffer,1,&n,&cursor)==FAT_OK && n==1);
     assert(check_buffer[0]==pattern(512));
     assert(!strcmp(file.filename,"SOURCE.BIN"));
+    {
+        unsigned long at;unsigned int cluster;
+        for(cluster=2;cluster<139;++cluster) set_cluster(cluster,cluster==138?0xFFFF:cluster+1);
+        file.start_cluster=2;file.file_size=70003UL;cursor.cluster=0;cursor.offset=0;
+        wide_mode=1;
+        for(at=0;at<file.file_size;at+=n) {
+            assert(fat_read_file_bytes_cursor(&file,at,check_buffer,511,&n,&cursor)==FAT_OK && n);
+            for(i=0;i<n;++i) assert(check_buffer[i]==wide_pattern(at+i));
+        }
+        assert(at==70003UL);
+        assert(fat_read_file_bytes_cursor(&file,at,check_buffer,511,&n,&cursor)==FAT_OK && !n);
+        assert(fat_read_file_bytes_cursor(&file,65530UL,check_buffer,32,&n,&cursor)==FAT_OK && n==32);
+        for(i=0;i<n;++i) assert(check_buffer[i]==wide_pattern(65530UL+i));
+        wide_mode=0;
+    }
 }
 static void run(void) {
     fat_status_t status;

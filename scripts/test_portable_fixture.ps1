@@ -1,5 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Name,[Parameter(Mandatory=$true)][string[]]$Sources,
       [Parameter(Mandatory=$true)][string]$SymbolPrefix,[Parameter(Mandatory=$true)][string]$Z80Define,
+      [string[]]$Definitions=@(),[string[]]$Sources6502=@(),[string[]]$SourcesZ80=@(),
       [ValidateSet(0,1,2,3)][int]$Z80Optimization=3,
       [ValidateRange(1,2000000000)][long]$MaxCycles=500000000,
       [string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{''}))
@@ -11,18 +12,19 @@ New-Item -ItemType Directory -Force -Path $root | Out-Null
 Push-Location $repoRoot
 try {
     $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
-    $args65=@('-t','sim65c02','-Os','-Isrc/apps','-Isrc/include')+$Sources+@('-o',"$root/model-test")
+    $extraDefines=@($Definitions | ForEach-Object {"-D$_"})
+    $args65=@('-t','sim65c02','-Os','-Isrc/apps','-Isrc/include')+$extraDefines+$Sources+$Sources6502+@('-o',"$root/model-test")
     if((Invoke-Cc65Build -Compiler $compiler -CompilerArguments $args65 -BaseDirectory $repoRoot)){throw "$Name 6502 fixture build failed"}
     & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) "$root/model-test"
     if($LASTEXITCODE){throw "$Name 6502 fixture failed"}
     $startup=Join-Path $root 'start.asm';$layout=Join-Path $root 'memory.asm';$binary=Join-Path $root 'model-z80.bin'
     [IO.File]::WriteAllText($startup,(Get-Content src/platform/z80/sys/system_image_start.asm -Raw).Replace('0x83FF','0xEFFF'))
     $text=(Get-Content src/platform/z80/app/transient_memory.asm -Raw) -replace '(?im)^org 0x7800\r?\n',''
-    [IO.File]::WriteAllText($layout,$text.Replace('section code_l_sdcc',"section code_l`nsection code_l_sdcc"))
+    [IO.File]::WriteAllText($layout,$text)
     $compilePreference=$ErrorActionPreference
     try {
         $ErrorActionPreference='Continue'
-        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt "-SO$Z80Optimization" --opt-code-size "-D$Z80Define" -D_Z80 -Isrc/apps -Isrc/include $layout $startup @Sources -bn $binary -m 2>&1 | ForEach-Object { Write-Output "$_" }
+        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt "-SO$Z80Optimization" --opt-code-size "-D$Z80Define" -D_Z80 -Isrc/apps -Isrc/include @extraDefines $layout $startup @Sources @SourcesZ80 -bn $binary -m 2>&1 | ForEach-Object { Write-Output "$_" }
         $compileExit=$LASTEXITCODE
     } finally {$ErrorActionPreference=$compilePreference}
     if($compileExit){throw "$Name Z80 fixture build failed"}

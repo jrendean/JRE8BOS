@@ -1,5 +1,6 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
+#include <avr/pgmspace.h>
 
 #include "adapter_protocol.h"
 #include "ps2_keymap_us.h"
@@ -77,11 +78,17 @@ static unsigned char mouse_last_motion;
 
 static unsigned int snes_last_state[SNES_PORTS];
 static unsigned char snes_resync_ports;
+/* Current non-modifier key states, normal and E0 banks, matching the host ABI.
+ * Replay is lazy after FIFO drain: it cannot overflow that FIFO or retype text. */
+static unsigned char keyboard_held[64];
+static unsigned char keyboard_replay_byte=64,keyboard_replay_bit,mouse_resync;
 static unsigned char ps2_break_pending;
 static unsigned char ps2_extended_pending;
 static unsigned char ps2_shift_down;
 static unsigned char ps2_ctrl_down;
 static unsigned char ps2_caps_lock;
+static unsigned char ps2_pause_index;
+static const unsigned char ps2_pause_sequence[7] PROGMEM={0x14,0x77,0xE1,0xF0,0x14,0xF0,0x77};
 static ps2_mouse_t mouse;
 static unsigned char mouse_enabled;
 static unsigned char mouse_retry_requested;
@@ -150,6 +157,36 @@ static unsigned char queue_pop(adapter_message_t* message) {
 static unsigned char mouse_pending_any(void) {
     return (unsigned char)(mouse_pending[0] || mouse_pending[1] || mouse_pending[2]);
 }
+static void keyboard_forget_state(void) {
+    unsigned char i;
+    for(i=0;i<sizeof keyboard_held;++i) keyboard_held[i]=0;
+    keyboard_replay_byte=64; keyboard_replay_bit=0;
+    ps2_break_pending=ps2_extended_pending=ps2_pause_index=ps2_shift_down=ps2_ctrl_down=0;
+    ps2_caps_lock&=1; /* Preserve known lock toggle, forget the physical hold. */
+}
+static void keyboard_mark(unsigned char value,unsigned char extended,unsigned char down) {
+    unsigned char index=(value>>3)+(extended?32:0),mask=1<<(value&7);
+    if(down) keyboard_held[index]|=mask; else keyboard_held[index]&=(unsigned char)~mask;
+}
+static unsigned char keyboard_snapshot(adapter_message_t* message) {
+    while(keyboard_replay_byte<sizeof keyboard_held) {
+        unsigned char index=keyboard_replay_byte,bit=keyboard_replay_bit;
+        unsigned char held=keyboard_held[index];
+        if(!held) {++keyboard_replay_byte;keyboard_replay_bit=0;continue;}
+        if(++keyboard_replay_bit==8) {keyboard_replay_bit=0;++keyboard_replay_byte;}
+        if(held&(1<<bit)) {
+            message->type=ADAPT_MSG_KEY_DOWN;message->device=ADAPT_DEV_KEYBOARD;
+            message->value_lo=((index&31)<<3)|bit;message->value_hi=index>>5;
+            return 1;
+        }
+    }
+    return 0;
+}
+static void mouse_forget_state(void) {
+    mouse.index=mouse.buttons=mouse.observed_buttons=0;
+    mouse_stream_bad=mouse_retry_requested=1;
+    mouse_pending[0]=mouse_pending[1]=mouse_pending[2]=0;
+}
 static void mouse_accumulate(unsigned char axis,unsigned char byte) {
     int delta=byte&128?(int)byte-256:byte;
     int old=mouse_pending[axis];
@@ -159,6 +196,11 @@ static void mouse_accumulate(unsigned char axis,unsigned char byte) {
 }
 static unsigned char mouse_emit(unsigned char type,unsigned char device,
                                 unsigned char lo,unsigned char hi) {
+    if(type==ADAPT_MSG_STATUS && device==ADAPT_DEV_MOUSE && lo==0xAA) {
+        /* A device self-test means it reverted to defaults (possibly 3-byte
+         * packets). Stop decoding until negotiation re-establishes packet size. */
+        mouse_forget_state();queue_overflow=1;
+    }
     if(device!=ADAPT_DEV_MOUSE ||
        (type!=ADAPT_MSG_MOUSE_MOVE && type!=ADAPT_MSG_MOUSE_WHEEL))
         return queue_push(type,device,lo,hi);
@@ -174,6 +216,12 @@ static unsigned char mouse_take(unsigned char axis) {
 }
 static unsigned char host_next_message(adapter_message_t* message) {
     unsigned char found=queue_pop(message);
+    if(!found && mouse_resync) {
+        message->type=ADAPT_MSG_MOUSE_BTN;message->device=ADAPT_DEV_MOUSE;
+        message->value_lo=mouse.buttons=mouse.observed_buttons;message->value_hi=0;
+        mouse_resync=0;found=1;
+    }
+    if(!found) found=keyboard_snapshot(message);
     if(!found && mouse_pending_any()) {
         message->device=ADAPT_DEV_MOUSE;
         if(mouse_pending[2] && (mouse_last_motion || (!mouse_pending[0] && !mouse_pending[1]))) {
@@ -252,10 +300,12 @@ static void host_update_ready(void) {
     if(lost) {
         if(!queue_push(ADAPT_MSG_STATUS,ADAPT_DEV_KEYBOARD,ADAPT_STATUS_INPUT_LOST,0))
             queue_overflow=1;
-        else
+        else {
             /* Clients clear held state on loss. Replay all ports after this
              * queued marker, including unchanged holds and released ports. */
             snes_resync_ports=(1U<<SNES_PORTS)-1U;
+            mouse_resync=1;keyboard_replay_byte=keyboard_replay_bit=0;
+        }
     }
     if(!host_prepared_ready && host_next_message(&next)) {
         saved=SREG; cli();
@@ -507,19 +557,22 @@ static void ps2_queue_key_down(unsigned char value) {
 
     ps2_extended_pending = 0;
 
-    if (!extended && (value == 0x12 || value == 0x59)) {
-        ps2_shift_down = 1;
+    if (value == 0x12 || value == 0x59) {
+        /* E0 12 is PrintScreen's fake Shift; real sides remain independent. */
+        if(!extended) ps2_shift_down |= value==0x59?2:1;
         return;
     }
     if (value == 0x14) {
-        ps2_ctrl_down = 1;
+        ps2_ctrl_down |= extended?2:1;
         return;
     }
     if (!extended && value == 0x58) {
-        ps2_caps_lock = (unsigned char)!ps2_caps_lock;
+        if(!(ps2_caps_lock&2)) ps2_caps_lock^=1;
+        ps2_caps_lock|=2; /* Typematic make codes must not retoggle Caps Lock. */
         return;
     }
 
+    keyboard_mark(value,extended,1);
     (void)queue_push(ADAPT_MSG_KEY_DOWN, ADAPT_DEV_KEYBOARD, value, extended);
     if (!extended && value == 0x07) { /* F12: repeatable mouse diagnostics. */
         mouse_report();
@@ -537,9 +590,9 @@ static void ps2_queue_key_down(unsigned char value) {
 
     ch = ps2_keymap_us_translate_set2(value,
                                       extended,
-                                      ps2_shift_down,
-                                      ps2_ctrl_down,
-                                      ps2_caps_lock);
+                                      ps2_shift_down!=0,
+                                      ps2_ctrl_down!=0,
+                                      ps2_caps_lock&1);
     if (ch != 0) {
         (void)queue_push(ADAPT_MSG_KEY_CHAR, ADAPT_DEV_KEYBOARD, ch, 0);
     }
@@ -550,23 +603,43 @@ static void ps2_queue_key_up(unsigned char value) {
 
     ps2_extended_pending = 0;
 
-    if (!extended && (value == 0x12 || value == 0x59)) {
-        ps2_shift_down = 0;
+    if (value == 0x12 || value == 0x59) {
+        if(!extended) ps2_shift_down &= (unsigned char)~(value==0x59?2:1);
         return;
     }
     if (value == 0x14) {
-        ps2_ctrl_down = 0;
+        ps2_ctrl_down &= (unsigned char)~(extended?2:1);
         return;
     }
     if (!extended && value == 0x58) {
+        ps2_caps_lock&=1;
         return;
     }
 
+    keyboard_mark(value,extended,0);
     (void)queue_push(ADAPT_MSG_KEY_UP, ADAPT_DEV_KEYBOARD, value, extended);
 }
 
 static void ps2_process_keyboard_byte(unsigned char value) {
-    if (value == 0xAA || value == 0xFA || value == 0xFE || value == 0xFC) {
+    /* Set-2 Pause is an E1 sequence with no break event. Consume its framing
+     * without exposing synthetic Ctrl/NumLock; a mismatch resumes at this byte.
+     * See the protocol references in README.md; no upstream driver is copied. */
+    if(ps2_pause_index) {
+        if(value==pgm_read_byte(&ps2_pause_sequence[ps2_pause_index-1])) {
+            if(++ps2_pause_index==8) ps2_pause_index=0;
+            return;
+        }
+        keyboard_forget_state();queue_overflow=1;
+    }
+    if(value==0xE1) {
+        ps2_pause_index=1;ps2_break_pending=ps2_extended_pending=0;return;
+    }
+    if(value==0xAA || value==0 || value==0xFF) {
+        keyboard_forget_state();queue_overflow=1;
+        if(value==0xAA) ps2_caps_lock=0;
+        (void)queue_push(ADAPT_MSG_STATUS,ADAPT_DEV_KEYBOARD,value,0);return;
+    }
+    if (value == 0xFA || value == 0xFE || value == 0xFC) {
         (void)queue_push(ADAPT_MSG_STATUS, ADAPT_DEV_KEYBOARD, value, 0);
         return;
     }
@@ -583,9 +656,8 @@ static void ps2_process_keyboard_byte(unsigned char value) {
     if (ps2_break_pending) {
         ps2_break_pending = 0;
         ps2_queue_key_up(value);
-    } else if ((value & 0x80) != 0) {
-        ps2_queue_key_up((unsigned char)(value & 0x7F));
     } else {
+        /* Set-2 releases use F0; high-bit make codes (F7=83) stay intact. */
         ps2_queue_key_down(value);
     }
 }
@@ -610,9 +682,8 @@ static void ps2_process_rx(void) {
             SREG=saved;
             if(bad) {
                 if(port==PS2_PORT_MOUSE) {
-                    mouse.index=0; mouse_stream_bad=mouse_retry_requested=1;
-                    mouse_pending[0]=mouse_pending[1]=mouse_pending[2]=0;
-                } else ps2_break_pending=ps2_extended_pending=ps2_shift_down=ps2_ctrl_down=0;
+                    mouse_forget_state();
+                } else keyboard_forget_state();
                 (void)queue_push(ADAPT_MSG_STATUS,port==PS2_PORT_MOUSE?ADAPT_DEV_MOUSE:ADAPT_DEV_KEYBOARD,
                                 ADAPT_STATUS_PS2_RX_ERROR,bad);
                 queue_overflow=1;
@@ -782,6 +853,7 @@ static void host_service(unsigned char pins_b) {
 
     if (host_active) {
         if (host_latch_last && !latch_now) {
+            if(host_bit_index<32 && host_message.type!=ADAPT_MSG_NONE) queue_overflow=1;
             host_active = 0;
             host_set_data(0);
         } else if (!host_clock_last && clock_now) {
@@ -810,6 +882,7 @@ static void host_service_timeout(void) {
     unsigned char saved=SREG;
     cli();
     if(host_active && ++host_idle_ticks>=HOST_TRANSACTION_TIMEOUT) {
+        if(host_bit_index<32 && host_message.type!=ADAPT_MSG_NONE) queue_overflow=1;
         host_active=0; host_idle_ticks=0; host_set_data(0);
     }
     SREG=saved;

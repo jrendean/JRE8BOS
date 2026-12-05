@@ -1,5 +1,15 @@
 # Work status and completion boundaries
 
+2026-12-05 [combined ATtiny recovery](ATTINY_INPUT_RECOVERY.md) is implemented
+and automatically validated in standard/wheel profiles. Includes held-key/button
+replay after FIFO loss, independent modifiers/Caps repeat handling, Set-2 framing,
+device reset/RX invalidation and loss reporting for incomplete host transfers.
+Existing SNES and receive/motion tests pass; six new groups fail the old firmware
+and pass the combined build. Main image: 5394 flash bytes, 226 static RAM bytes.
+The user reports all three scoped hardware checks passed on both 6502 and Z80
+systems, 2026-12-05. This batch is committed; no hardware check remains.
+ROM, SYSTEM, SD files, pin map, clock delays and fuses are unchanged.
+
 2026-12-05 [output organization](BUILD_OUTPUT.md): existing clutter was grouped
 before validation. Root now has the normal 10 folders plus README; standalone
 logs, experiments and loose historical probes are separated. Audit/SIEVE profile

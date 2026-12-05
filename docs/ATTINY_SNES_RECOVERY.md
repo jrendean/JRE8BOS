@@ -4,6 +4,11 @@
 This is a separate ATtiny firmware batch after accepted OS/ROM commit `e8cfdf1`.
 The ROM, SYSTEM, app ABI, SD files, pin map and fuses are unchanged.
 
+This accepted image is now the historical baseline for the
+[combined keyboard/mouse/adapter update](ATTINY_INPUT_RECOVERY.md). Its hash
+below records that earlier acceptance; use the combined report for the current
+main HEX and its accepted hardware checks on both systems.
+
 ## Problem and change
 
 The event FIFO has 15 usable entries. Previously `snes_poll` updated its cached

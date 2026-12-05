@@ -5,7 +5,8 @@
 
 typedef struct {
     unsigned char packet[4];
-    unsigned char index, id, buttons;
+    /* buttons is last published; observed_buttons is latest complete packet. */
+    unsigned char index, id, buttons, observed_buttons;
 } ps2_mouse_t;
 
 /* command must validate the device's FA response, with bounded retry/wait. */

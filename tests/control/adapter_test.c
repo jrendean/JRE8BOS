@@ -6,26 +6,11 @@
 #undef main
 
 static adapter_message_t event;
-static void host_pins(unsigned char value) {
-    unsigned char changed=PINB^value,saved=SREG;
-    PINB=value;
-    if((saved&0x80) && (GIMSK&(1<<PCIE1)) && (changed&PCMSK1)) {
-        cli(); PCINT_vect(); assert(!(SREG&0x80)); SREG=saved;
-    }
-}
-static unsigned char read_message(adapter_message_t* message) {
-    unsigned char bit;
-    unsigned char* bytes=(unsigned char*)message;
-    host_update_ready();
-    if(!(PORTB&(1<<HOST_READY_BIT))) return 0;
-    memset(message,0,sizeof *message);
-    host_pins(1<<HOST_LATCH_BIT);
-    for(bit=0;bit<32;++bit) {
-        if(PORTB&(1<<HOST_DATA_BIT)) bytes[bit>>3]|=(1<<(bit&7));
-        host_pins(PINB|(1<<HOST_CLOCK_BIT));
-        host_pins(PINB&(unsigned char)~(1<<HOST_CLOCK_BIT));
-    }
-    host_pins(0); return 1;
+#include "adapter_host.inc"
+static void expect_empty_recovery(void) {
+    assert(read_message(&event) && event.type==ADAPT_MSG_STATUS && event.value_lo==ADAPT_STATUS_INPUT_LOST);
+    assert(read_message(&event) && event.type==ADAPT_MSG_MOUSE_BTN && !event.value_lo);
+    assert(!read_message(&event));
 }
 static void host_transaction(void) {
     unsigned char bit,packet,tail;
@@ -57,10 +42,11 @@ static void host_transaction(void) {
     for(ticks=0;ticks<HOST_TRANSACTION_TIMEOUT;++ticks) host_service_timeout();
     assert(!host_active && !(PORTB&(1<<HOST_DATA_BIT)) && (SREG&0x80));
     host_pins(0);
+    expect_empty_recovery(); /* Aborted packet now reports loss and replays state. */
     assert(queue_push(bytes[4],bytes[5],bytes[6],bytes[7]));
     host_update_ready();
     host_pins(1<<HOST_LATCH_BIT); assert(host_active); /* Recover after timeout. */
-    host_pins(0); assert(!host_active && queue_is_empty());
+    host_pins(0); assert(!host_active);expect_empty_recovery();
     bytes[2]=3; bytes[3]=254;
     assert(mouse_emit(bytes[0],bytes[1],bytes[2],bytes[3]));
     host_update_ready(); assert(PORTB&(1<<HOST_READY_BIT));
@@ -122,7 +108,8 @@ static void snes_fill(unsigned char count) {
 static void snes_queue_recovery(void) {
     unsigned char port;
     assert(!read_message(&event));
-    PINA=0xFC; snes_poll(); assert(!read_message(&event));
+    PINA=0xFC; snes_poll(); snes_drain(); /* Startup recovery snapshots. */
+    snes_messages=loss_messages=0;
     /* A rejected first press must stay pending instead of becoming cached. */
     snes_fill(QUEUE_SIZE-1); PINA=0xC0; snes_poll();
     assert(queue_overflow);
@@ -181,6 +168,7 @@ int main(void) {
     assert(!queue_overflow);
     for (i = 0; i < QUEUE_SIZE - 2; ++i) assert(read_message(&event));
     pop(ADAPT_MSG_STATUS,ADAPT_STATUS_INPUT_LOST,0);
+    pop(ADAPT_MSG_MOUSE_BTN,0,0);
     assert(!read_message(&event));
     /* A valid standard stream remains usable after missed startup ACK. Run
      * through production falling-edge assembly, RX queue and stream parser. */
@@ -220,6 +208,8 @@ int main(void) {
     pop(ADAPT_MSG_STATUS,0xFC,0);
     for (i = 0; i < 10; ++i) assert(read_message(&event));
     assert(!read_message(&event));
+    ps2_process_keyboard_byte(0xF0);ps2_process_keyboard_byte(0x07);pop(ADAPT_MSG_KEY_UP,0x07,0);
+    ps2_process_keyboard_byte(0xF0);ps2_process_keyboard_byte(0x78);pop(ADAPT_MSG_KEY_UP,0x78,0);
     /* A busy host must not lose hundreds of relative reports to a 15-slot FIFO. */
     mouse_enabled=1; mouse.index=mouse.buttons=0; mouse.id=ATTINY_MOUSE_WHEEL?3:0;
     for(i=0;i<100;++i) {
@@ -253,13 +243,19 @@ int main(void) {
     assert(mouse_pending[0]==32767);
     assert(mouse_emit(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,1,0) && queue_overflow);
     host_update_ready(); pop(ADAPT_MSG_STATUS,ADAPT_STATUS_INPUT_LOST,0);
-    x=0; while(read_message(&event)) x+=event.value_lo;
+    x=0; while(read_message(&event)) {
+        if(event.type==ADAPT_MSG_MOUSE_MOVE) x+=event.value_lo;
+        else assert(event.type==ADAPT_MSG_MOUSE_BTN && !event.value_lo);
+    }
     assert(x==32767 && !queue_overflow);
     for(n=0;n<256;++n) assert(mouse_emit(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,128,0));
     assert(mouse_pending[0]==(-32767-1) && !queue_overflow);
     assert(mouse_emit(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,128,0) && queue_overflow);
     host_update_ready(); pop(ADAPT_MSG_STATUS,ADAPT_STATUS_INPUT_LOST,0);
-    x=0; while(read_message(&event)) x+=(int)event.value_lo-256;
+    x=0; while(read_message(&event)) {
+        if(event.type==ADAPT_MSG_MOUSE_MOVE) x+=(int)event.value_lo-256;
+        else assert(event.type==ADAPT_MSG_MOUSE_BTN && !event.value_lo);
+    }
     assert(x==(-32767L-1) && !queue_overflow);
     puts("production adapter keyboard/wheel events passed"); return 0;
 }

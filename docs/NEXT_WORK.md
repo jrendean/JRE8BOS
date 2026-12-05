@@ -1,5 +1,13 @@
 # Remaining work: quick wins and shared foundations
 
+2026-12-05 [combined ATtiny recovery](ATTINY_INPUT_RECOVERY.md) bundles the
+confirmed keyboard/mouse state, modifier, framing, reset and host-abort fixes
+with accepted SNES recovery. Both firmware profiles pass automated checks.
+The user reports all three scoped checks passed on both systems, 2026-12-05;
+no further hardware check is pending. No ROM or SD update. Committed with the accepted ATtiny recovery batch.
+After this batch, continue the BASIC/VI and remaining manual code audit; read-only
+and insertion FAT scans remain separate measured-cleanup candidates.
+
 2026-12-05 [output layout](BUILD_OUTPUT.md) is organized and validated; logs and
 experiments no longer crowd the deployment folders. No hardware check is needed.
 This host-tooling change and the completed runtime provenance work are committed with

@@ -39,6 +39,7 @@ need their own transaction state. Sharing source does not imply sharing state.
 | A12 FAT mutation reuse (2026-12-05 follow-up) | DEL/REN/RMDIR reload and verify the located slot through one optional helper, preserving local permissions, deletion-before-free order and RMDIR's post-traversal reload. COPY/MOVE consume the same DEL implementation. | Fresh `ac7ed4d` baseline: 75–90 bytes saved per 6502 utility and 60–78 per Z80 utility; BSS unchanged. All 30 FAT cases, original contract comparisons, linked guest round trips and memory gates pass. [Report, hashes and one hardware round trip per CPU](FAT_MUTATION_REUSE.md); hardware-accepted on both CPUs by user report, 2026-12-05; committed with the runtime provenance and output-layout work. |
 | A13 6502 runtime provenance (2026-12-05) | Establish archive composition and an output-only reconstruction; retain the accepted production library. | 508/509 members exactly match installed `supervision.lib` at cc65 `cc3c40c`; only custom `crt0.o` differs. Reassembling checked-in startup produces the identical accepted ROM. [Full evidence and script](RUNTIME_6502_PROVENANCE.md); investigation complete, no hardware retest. |
 | A14 host output layout (2026-12-05) | Group historical root clutter into logs/experiments, preserve normal output folders, update audit/profile defaults and pass sweep OUTDIR through to make. | [Layout and retention policy](BUILD_OUTPUT.md); organizer regressions cover collisions, WhatIf, repeat runs, spaces and source-folder rejection. Fake sweeps verify output routing. Actual cleanup preceded tests; root stays at 10 folders plus README. Managed disks moved under emulator/images with default/legacy/custom-settings and refresh checks passing; hardware artifacts are unchanged. |
+| A15 combined ATtiny recovery (2026-12-05) | Review maintained adapter modules and bundle confirmed keyboard/mouse replay, modifier, scan-code, reset and short-transfer fixes. Preserve SNES recovery, protocol and transport timing. | Six new scenario groups fail the old firmware and pass standard/wheel builds; the complete prior input suite passes. Main HEX is 5394 flash/226 static RAM bytes. [Evidence, final image/hash and three checks per adapter](ATTINY_INPUT_RECOVERY.md); hardware-accepted on both systems by user report, 2026-12-05; committed with the accepted ATtiny recovery batch. |
 
 Size comparisons use fresh builds of `a0dcf23` with the same installed compiler
 and flags, not previously staged binaries. No global optimization flags changed.
@@ -93,7 +94,8 @@ that changes a guest binary belongs to a later batch with its own scoped tests.
 
 1. ATtiny SNES queue publication: implementation and deterministic tests are
    complete in the separate follow-up; the user reports the scoped hardware check passed, 2026-12-05. The firmware batch is committed after the reported hardware check. Broader keyboard/mouse held-state
-   resynchronization is separate from this SNES-specific fix.
+   resynchronization is now implemented in A15; the user reports all three scoped
+   hardware checks passed on both systems, 2026-12-05. Committed with the accepted ATtiny recovery batch.
 2. FAT mutation A12 is implemented and hardware-accepted on both CPUs by user report, 2026-12-05; committed with the runtime provenance and output-layout work. Read-only/insertion loop candidates remain; preserve ownership,
    transaction order and COPY/MOVE policy in any further measured refactor.
 3. Legacy runtime provenance/reconstruction A13 is complete. The output-only

@@ -2,7 +2,7 @@
 
 unsigned char ps2_mouse_init_standard(ps2_mouse_t* mouse,
     ps2_mouse_command_fn command) {
-    mouse->index = mouse->buttons = mouse->id = 0;
+    mouse->index = mouse->buttons = mouse->observed_buttons = mouse->id = 0;
     /* Preserve the original F6/F4 startup sequence. A missing defaults reply
      * must not prevent the enable command from being attempted. Cold power
      * cycling the mouse is required when switching from a wheel-mode image. */
@@ -13,7 +13,7 @@ unsigned char ps2_mouse_init_standard(ps2_mouse_t* mouse,
 unsigned char ps2_mouse_init(ps2_mouse_t* mouse,
     ps2_mouse_command_fn command, ps2_mouse_read_fn read) {
     unsigned char id;
-    mouse->index = mouse->buttons = 0;
+    mouse->index = mouse->buttons = mouse->observed_buttons = 0;
     mouse->id = 0;
     if (!command(0xF6)) return 0;
     /* IntelliMouse negotiation. A standard mouse retains ID 0. On command
@@ -43,6 +43,7 @@ void ps2_mouse_byte(ps2_mouse_t* mouse, unsigned char value,
     mouse->index = 0;
     buttons = mouse->packet[0] & 7;
     if (mouse->id == 4) buttons |= (mouse->packet[3] & 0x30) >> 1;
+    mouse->observed_buttons = buttons;
     if (buttons != mouse->buttons &&
         emit(ADAPT_MSG_MOUSE_BTN, ADAPT_DEV_MOUSE, buttons, 0))
         mouse->buttons = buttons;

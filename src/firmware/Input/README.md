@@ -3,9 +3,18 @@
 This folder is for firmware that runs on a small AVR input adapter, separate
 from the 6502/Z80 OS builds.
 
+2026-12-05 combined follow-up: [keyboard/mouse held-state and adapter recovery](../../../docs/ATTINY_INPUT_RECOVERY.md)
+is automatically validated in both profiles and hardware-accepted on both 6502
+and Z80 systems by user report, 2026-12-05. The
+single main wheel HEX is 5394 flash bytes, 4 initialized RAM bytes and 222 BSS
+bytes. It includes the accepted SNES fix plus modifier, scan-code, device-reset
+and host-abort corrections. Use its final image/hash and three scoped checks;
+no ROM or SD update is involved. The protocol references in that report cover
+the independently written Set-2 handling.
+
 2026-12-05 follow-up: [SNES FIFO retry and loss-marker recovery](../../../docs/ATTINY_SNES_RECOVERY.md)
-is implemented and automatically validated in both profiles. The user reports the SNES hardware check passed on 2026-12-05; adapter/board count was not specified. The new main wheel HEX uses 4812 flash bytes and 154 BSS bytes.
-It changes only ATtiny firmware; its focused hardware check does not require
+is implemented and automatically validated in both profiles. The user reports the SNES hardware check passed on 2026-12-05; adapter/board count was not specified. The accepted SNES baseline used 4812 flash bytes and 154 BSS bytes.
+That accepted baseline changes only ATtiny firmware; its focused hardware check does not require
 replacing ROM, SYSTEM or SD files. The accepted baseline below remains historical.
 
 Current acceptance, 2026-11-29: BASIC/input recovery works on both physical

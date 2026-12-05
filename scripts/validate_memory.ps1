@@ -113,6 +113,14 @@ function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor) {
         Assert-Ok ($crc -eq $words[5]) "Overlay CRC mismatch: $path"
     }
 }
+function Validate-Sieve-Workspace($mapPath) {
+    $text=Get-Content -LiteralPath $mapPath -Raw
+    $symbol=[regex]::Match($text,'_app_sieve_flags\s+(?:=\s*\$)?([0-9A-Fa-f]{4,6})\b')
+    Assert-Ok $symbol.Success 'Missing SIEVE bitmap'
+    $address=[Convert]::ToInt32($symbol.Groups[1].Value,16)
+    Assert-Ok ($address -ge 0x2D00 -and $address+4096 -le 0x4000) 'SIEVE bitmap escaped low initialized RAM'
+}
+
 function Validate-Resource-Workspace($mapPath) {
     $text=Get-Content -LiteralPath $mapPath -Raw
     $match=[regex]::Match($text,'_app_resource_workspace\s+(?:=\s*\$)?([0-9A-Fa-f]{4,6})\b')
@@ -145,6 +153,7 @@ function Validate-6502-App-Maps($dir) {
         $mapPath = Join-Path $dir ($base + ".map")
         $segments = Read-Segments $mapPath
         if($name -eq 'MODPLAY.COM') {Validate-Resource-Workspace $mapPath}
+        if($name -eq 'SIEVE.COM') {Validate-Sieve-Workspace $mapPath}
         $startup = Require-Segment $segments "STARTUP" $mapPath
         $imageEnd = $startup.End
         Assert-Ok ($startup.Start -eq 0x2D00) ("6502 {0} STARTUP starts at `${1:X4}, expected `$2D00" -f $name, $startup.Start)
@@ -179,6 +188,7 @@ function Validate-Z80-App-Maps($dir) {
         $head = Require-Symbol $symbols "__head" $mapPath
         $tail = Require-Symbol $symbols "__tail" $mapPath
         $bss = Require-Symbol $symbols "__BSS_head" $mapPath
+        if($name -eq 'SIEVE.COM') {Validate-Sieve-Workspace $mapPath}
         if($name -eq 'MODPLAY.COM') {
             Validate-Resource-Workspace $mapPath
             $strings=Require-Symbol $symbols '__rocode_crt_common_tail' $mapPath

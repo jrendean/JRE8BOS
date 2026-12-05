@@ -67,7 +67,7 @@ DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
 APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI
-APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH INPUT I2C MODPLAY GAMECFG
+APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH SIEVE INPUT I2C MODPLAY GAMECFG
 APP_GAME_NAMES = GAME TEXTDEMO SFXDEMO BRICKRUN
 APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_GAME_NAMES)
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
@@ -150,6 +150,26 @@ APP_SRCS_COPY = src/apps/copy.c src/apps/app_status.c $(APP_FAT_COPY_SRCS)
 APP_SRCS_MOVE = src/apps/move.c src/apps/app_status.c $(APP_FAT_MOVE_SRCS)
 APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_status.c $(APP_FAT_ATTR_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
+# Benchmark-only compiler experiments: never change SYSTEM/other app flags.
+ifneq ($(filter command environment,$(origin SIEVE_CC65_FLAGS) $(origin SIEVE_Z80_FLAGS)),)
+SIEVE_PROFILE ?= custom
+endif
+SIEVE_PROFILE ?= baseline
+ifeq ($(SIEVE_PROFILE),speed)
+SIEVE_CC65_FLAGS ?= -Oirs --codesize 200
+SIEVE_Z80_FLAGS ?= -SO3 --opt-code-speed
+else
+SIEVE_CC65_FLAGS ?= $(CL65_OPT_FLAGS)
+SIEVE_Z80_FLAGS ?= $(Z88DK_OPT_FLAGS)
+endif
+APP_DEFS_SIEVE = -DSIEVE_PROFILE=$(SIEVE_PROFILE)
+APP_6502_OPT_SIEVE = $(SIEVE_CC65_FLAGS)
+APP_Z80_BASE_SIEVE = $(SIEVE_Z80_FLAGS)
+APP_SRCS_SIEVE = src/apps/sieve.c src/apps/app_sieve.c src/apps/app_platform_bench.c src/apps/app_platform_vera.c src/apps/app_frame.c src/apps/app_frame_next.c src/apps/app_control.c
+APP_6502_SRCS_SIEVE = src/platform/6502/app/sieve_6502.s
+APP_Z80_OPT_SIEVE = --dataseg code_crt_common
+APP_Z80_SRCS_SIEVE = src/platform/z80/app/sieve_z80.asm
+
 APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_bench.c \
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_Z80_SRCS_INPUT += src/platform/z80/common/input_adapter_z80.asm
@@ -438,7 +458,7 @@ apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 define APP_6502_RULE
 app_6502_$(1): system_6502
 	$(CL65_6502) --cpu 65C02 -t none \
-		$(CL65_OPT_FLAGS) \
+		$$(or $$(APP_6502_OPT_$(1)),$(CL65_OPT_FLAGS)) \
 		-D _6502 \
 		$(DEBUG_DEFS) \
 		-D JRE8BOS_APP \
@@ -539,7 +559,7 @@ apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 define APP_Z80_RULE
 app_z80_$(1): system_z80
 	$(Z88DK) +z80 --no-crt \
-		$(Z88DK_OPT_FLAGS) $$(APP_Z80_OPT_$(1)) $$(APP_DEFS_$(1)) \
+		$$(or $$(APP_Z80_BASE_$(1)),$(Z88DK_OPT_FLAGS)) $$(APP_Z80_OPT_$(1)) $$(APP_DEFS_$(1)) \
 		-D_Z80 \
 		$(DEBUG_DEFS) \
 		-DJRE8BOS_APP \
@@ -598,6 +618,10 @@ brickrun_assets:
 app_6502_BRICKRUN app_z80_BRICKRUN: brickrun_assets
 test_brickrun:
 	$(PS_SCRIPT) scripts/test_brickrun.ps1 -ToolRoot "$(TOOLROOT)"
+
+.PHONY: test_sieve
+test_sieve:
+	$(PS_SCRIPT) scripts/test_sieve.ps1
 
 .PHONY: test_mod
 test_mod:

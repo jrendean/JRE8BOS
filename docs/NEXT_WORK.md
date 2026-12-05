@@ -35,25 +35,29 @@ own completion boundary; completing one does not close the whole BASIC plan.
 
 Current milestone complete (2026-12-02): math helpers, scrolling/four-image sprites and BASIC audio cleanup are accepted on both CPUs. Shared timed PSG effects are also hardware-accepted on both CPUs (2026-12-03); the complete game is the next planned feature milestone. Historical checks below are not cumulative.
 
-## Prime-sieve benchmarks (backlog)
+## Prime-sieve benchmarks (baseline hardware comparison complete)
 
-Requested 2026-12-04; future work, separate from the completed PCM hardware batch.
+Requested 2026-12-04; [SIEVE](SIEVE.md) now provides shared standard C and both native assembly passes, compact automatic repeated results and app-only compiler profiles. Baseline guest timing/correctness passes at 1, 10 and 20 MHz on both CPUs; speed-profile checks pass at 10 MHz. The one-command baseline hardware comparison matches every emulator frame count on both boards (2026-12-04); no timing-model adjustment is indicated.
 
-- [ ] Build a prime-sieve benchmark using [PlummersSoftwareLLC/Primes](https://github.com/PlummersSoftwareLLC/Primes)
+- [x] Build a prime-sieve benchmark using [PlummersSoftwareLLC/Primes](https://github.com/PlummersSoftwareLLC/Primes)
   as the reference: one shared standard-C implementation built for every
   supported system, followed by an assembly implementation for each CPU
   (initially 6502 and Z80; extend as platforms are added).
-- [ ] Use the same algorithm, sieve bounds, representation and verified prime
+- [x] Use the same algorithm, sieve bounds, representation and verified prime
   counts for comparable C/assembly runs. Document any intentional variants and
   memory-limit adaptations rather than presenting them as equivalent workloads.
-- [ ] Keep allocation/setup, serial output and timed sieve work clearly scoped.
+- [x] Keep allocation/setup, serial output and timed sieve work clearly scoped.
   Record CPU, measured/configured clock, crystal, compiler/options, revision,
   memory use, elapsed time and work completed. Use timing independent of CPU
   speed, or an external timing method, so crystal swaps do not invalidate results.
-- [ ] Validate automatically and document a short repeatable physical procedure
+- [x] Validate automatically and document a short repeatable physical procedure
   for comparing crystals, checking repeatability and spotting instability.
   Benchmark success alone is not whole-system timing or hardware qualification.
   Record upstream provenance/license terms for any reused implementation.
+
+- [x] Record the one-command physical results on both configured 10-MHz boards: repeated C/ASM counts match exactly, 514/159 on 6502 and 329/228 on Z80. No emulator timing correction is justified by this workload.
+- [ ] Extend the benchmark/timer backend and polling-gap validation as new CPU boards arrive.
+- [ ] Investigate app/overlay-specific compiler flags elsewhere using bounded profiles and memory gates. SIEVE's speed preset improves C by about 21% on 6502 and 2% on Z80; that is not evidence for a global flag change.
 
 ## Source attribution and human readability (backlog)
 

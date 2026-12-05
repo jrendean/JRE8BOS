@@ -20,6 +20,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   ownership/cleanup, rationale, reproduction commands, evidence and limitations
   in the repository. Use the [human contributor guide](CONTRIBUTOR_GUIDE.md).
   Chat history must not be the only source of a required explanation.
+- Attribute copied, adapted or externally inspired work in source comments or
+  nearby documentation, preserving applicable license/notice requirements.
+  Explain algorithms, invariants and unusual hardware/optimization choices for
+  human readers; avoid line-by-line narration and invented origins.
 
 - Every BASIC feature, keyword, syntax or semantic change must update
   `docs/basic/BASIC_REFERENCE.md`, `docs/basic/BASIC_COMPATIBILITY.md` and relevant examples
@@ -60,6 +64,11 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Both current CPU boards run at 10 MHz (user-confirmed). Default emulator
   profiles to 10 MHz and keep clock, ROM/SD/stage paths and desktop preferences
   separate per CPU. CPU changes restart the emulated system; serial is optional.
+- Revisit [SIEVE](SIEVE.md) on each new CPU/board, crystal change, or emulator
+  CPU/bus/wait-state/timer change. Compare matching compiler profiles and binary
+  identities; retain prior results rather than replacing them. Physical checks
+  stay one command per affected board. Passing this workload is not full CPU
+  conformance and is not permission to tune a model to one benchmark.
 - Desktop defaults: VERA requests 2x framebuffer size, panel to its right,
   optional half-height serial below the pair. Fit the layout to the work area.
   Keep information collapsible per CPU and native control backgrounds consistent.

@@ -112,6 +112,7 @@ static void forget_label(const char* text) {
 #include "../games/brickrun/guest.inc"
 #include "../mod/guest.inc"
 #include "../games/settings_guest.inc"
+#include "../sieve/guest.inc"
 int main(int argc,char **argv)
 {
     unsigned int offset; const char* test=argc==5?argv[4]:"normal";
@@ -120,7 +121,8 @@ int main(int argc,char **argv)
     CHECK(emu_board_find(argv[1])); emu_machine_init(machine,emu_board_find(argv[1]));
     CHECK(emu_rom_load(machine,argv[2])==EMU_OK);
     CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
-    CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK); machine->uart.output=output;
+    CHECK(emu_runner_init(&runner,machine,!strcmp(test,"sieve") && getenv("JRE8BOS_SIEVE_HZ")?
+        strtoull(getenv("JRE8BOS_SIEVE_HZ"),NULL,10):10000000)==EMU_OK); machine->uart.output=output;
     CHECK(!machine->vera_irq_connected && !machine->uart_irq_connected);
     basic_profile_init(argv[1]);
     stack_enabled=(unsigned char)(getenv("JRE8BOS_BASIC_STACK")!=NULL);
@@ -129,6 +131,7 @@ int main(int argc,char **argv)
     if(!strcmp(test,"brickrun") || !strcmp(test,"brickrun-profile")) { test_brickrun(argv[1],(unsigned char)!strcmp(test,"brickrun-profile"));goto finished; }
     if(!strcmp(test,"gamecfg")) {test_gamecfg();goto finished;}
     if(!strcmp(test,"modplay")) {test_modplay(argv[1]);goto finished;}
+    if(!strcmp(test,"sieve")) {test_sieve(argv[1]);goto finished;}
     if(!strcmp(test,"c-game")) {
         unsigned int run,i; uint64_t started;
         for(run=0;run<2;++run) {
@@ -1270,6 +1273,7 @@ int main(int argc,char **argv)
     offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5"));
     CHECK(!strstr(serial,"? Syntax error in"));
 finished:
-    printf("PASS: %s BASIC %s: SAVE/LOAD or overlay recovery at 10 MHz\n",argv[1],test);
+    if(!strcmp(test,"sieve")) printf("PASS: %s SIEVE at %s Hz\n",argv[1],getenv("JRE8BOS_SIEVE_HZ")?getenv("JRE8BOS_SIEVE_HZ"):"10000000");
+    else printf("PASS: %s BASIC %s: SAVE/LOAD or overlay recovery at 10 MHz\n",argv[1],test);
     emu_runner_destroy(&runner); emu_machine_destroy(machine); free(machine); return 0;
 }

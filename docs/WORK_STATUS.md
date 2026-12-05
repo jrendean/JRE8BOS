@@ -1,5 +1,7 @@
 # Work status and completion boundaries
 
+2026-12-04 [SIEVE benchmark](SIEVE.md) implemented: shared standard C and complete 65C02/Z80 assembly, automatic repeated compact results and app-specific compiler profiles. Correctness/bitmap/cancellation and unchanged-emulator comparisons pass at 1/10/20 MHz for baseline, 10 MHz for speed. Only the new UTILS/SIEVE.COM is staged; SYSTEM/ROM remain unchanged. The user supplies both baseline C/ASM pairs on both physical boards (2026-12-04): every frame count matches the emulator exactly, 514/159 on 6502 and 329/228 on Z80 at the established 10-MHz configuration. This bounded comparison is complete; no emulator timing correction is indicated. Speed-profile hardware and other crystal speeds remain untested. Source attribution and high-level explanation are recorded; the repository-wide audit remains open.
+
 2026-12-04 PCM hard scrub accepted: **19836/9155 Hz stereo on 6502/Z80**,
 up from the accepted 12207/6104-Hz `73612e0` baseline. Both full BLADERAV and
 TAKME runs pass in the unchanged 10-MHz emulator. Hot channel/pitch/cache paths,

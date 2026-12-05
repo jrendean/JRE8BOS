@@ -1,5 +1,7 @@
 # JRE8BOS Roadmap
 
+[SIEVE](SIEVE.md) is implemented for C and 65C02/Z80 assembly, including scoped compiler experiments and unchanged-emulator timing evidence. Its one-command baseline physical comparison matches every emulator frame count on both boards (2026-12-04), closing that bounded check. Broader attribution/readability review remains in CODE_AUDIT.md.
+
 2026-12-04 PCM hard scrub accepted: **19836/9155 Hz stereo on 6502/Z80**,
 up from the accepted 12207/6104-Hz `73612e0` baseline. Both full BLADERAV and
 TAKME runs pass in the unchanged 10-MHz emulator. Hot channel/pitch/cache paths,

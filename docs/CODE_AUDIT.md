@@ -20,6 +20,9 @@ The ledger records consolidation, intentional duplication of native kernels and
 independent oracles, memory/speed tradeoffs and rejected experiments. Shared
 validation remains authoritative; no private filesystem or mapper is added.
 This still does not close the all-code audit or authorize a framework rewrite.
+Third bounded slice: [SIEVE](SIEVE.md), 2026-12-04, against `e2a1e91`.
+New C/native kernels document conceptual Primes attribution, independent implementation, register ownership and timing limits. Existing frame/VERA/input/marker/fixture helpers are reused. Two app-only compiler profiles are measured without changing global defaults. This does not constitute the all-code attribution/readability audit or an emulator rewrite.
+
 ## Scope and deliverables
 
 Inventory **all maintained code**: ROM/stage/system, apps and overlays, drivers,

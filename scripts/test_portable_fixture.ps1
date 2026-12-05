@@ -2,6 +2,8 @@ param([Parameter(Mandatory=$true)][string]$Name,[Parameter(Mandatory=$true)][str
       [Parameter(Mandatory=$true)][string]$SymbolPrefix,[Parameter(Mandatory=$true)][string]$Z80Define,
       [string[]]$Definitions=@(),[string[]]$Sources6502=@(),[string[]]$SourcesZ80=@(),
       [ValidateSet(0,1,2,3)][int]$Z80Optimization=3,
+      [string[]]$Cc65Options=@('-Os'),
+      [ValidateSet('size','speed')][string]$Z80CodeGoal='size',
       [ValidateRange(1,2000000000)][long]$MaxCycles=500000000,
       [string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{''}))
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
@@ -13,7 +15,7 @@ Push-Location $repoRoot
 try {
     $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
     $extraDefines=@($Definitions | ForEach-Object {"-D$_"})
-    $args65=@('-t','sim65c02','-Os','-Isrc/apps','-Isrc/include')+$extraDefines+$Sources+$Sources6502+@('-o',"$root/model-test")
+    $args65=@('-t','sim65c02','-Isrc/apps','-Isrc/include')+$Cc65Options+$extraDefines+$Sources+$Sources6502+@('-o',"$root/model-test")
     if((Invoke-Cc65Build -Compiler $compiler -CompilerArguments $args65 -BaseDirectory $repoRoot)){throw "$Name 6502 fixture build failed"}
     & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) "$root/model-test"
     if($LASTEXITCODE){throw "$Name 6502 fixture failed"}
@@ -24,7 +26,7 @@ try {
     $compilePreference=$ErrorActionPreference
     try {
         $ErrorActionPreference='Continue'
-        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt "-SO$Z80Optimization" --opt-code-size "-D$Z80Define" -D_Z80 -Isrc/apps -Isrc/include @extraDefines $layout $startup @Sources @SourcesZ80 -bn $binary -m 2>&1 | ForEach-Object { Write-Output "$_" }
+        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt "-SO$Z80Optimization" "--opt-code-$Z80CodeGoal" "-D$Z80Define" -D_Z80 -Isrc/apps -Isrc/include @extraDefines $layout $startup @Sources @SourcesZ80 -bn $binary -m 2>&1 | ForEach-Object { Write-Output "$_" }
         $compileExit=$LASTEXITCODE
     } finally {$ErrorActionPreference=$compilePreference}
     if($compileExit){throw "$Name Z80 fixture build failed"}

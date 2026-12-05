@@ -28,6 +28,11 @@ foreach($board in $Machine) {
         Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'GAMES')
         if($case -eq 'modplay') {Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'UTILS')}
     }
+    if($case -eq 'sieve') {
+        $nativePath=Join-Path $NativeRoot "$board/SIEVE.COM"
+        Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'UTILS')
+        $env:JRE8BOS_SIEVE_MAP=[IO.Path]::ChangeExtension($nativePath,'.map')
+    }
     if($case.StartsWith('brickrun') -or $case -eq 'gamecfg') {
         foreach($name in @('GAMES/BRICKRUN.CFG','GAMES/J8GAME.CFG')) { $testConfig=Join-Path $staged $name;if(Test-Path -LiteralPath $testConfig){Remove-Item -LiteralPath $testConfig} }
     }
@@ -140,7 +145,8 @@ foreach($board in $Machine) {
     $image=Join-Path $runRoot "$board-$case.img"
     & (Join-Path $repoRoot 'scripts/create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
     $before=(Get-FileHash -LiteralPath $image).Hash
-    Write-Host "RUN: $board BASIC $case (unthrottled, simulated 10 MHz)"
+    $clockLabel=if($case -eq 'sieve' -and $env:JRE8BOS_SIEVE_HZ){"$env:JRE8BOS_SIEVE_HZ Hz"}else{'10 MHz'}
+    Write-Host "RUN: $board BASIC $case (unthrottled, simulated $clockLabel)"
     $caseTimer=[Diagnostics.Stopwatch]::StartNew()
     if($case.StartsWith('brickrun')){$env:JRE8BOS_BRICKRUN_MAP=Join-Path (Split-Path $nativePath -Parent) 'BRICKRUN.map'}
     $nativePreference=$ErrorActionPreference

@@ -1,14 +1,11 @@
-; Private bounded RAM span; no OS/bank calls. C owns refill and validation.
+; Bounded RAM span. C owns source refill, gain policy and argument validation.
+; X is the output index; all indexed loads/stores here address ordinary RAM.
 .export _app_pcm_mix_span
 .import _app_pcm_mix_work
-.importzp ptr1,ptr2,ptr3,tmp1,tmp2,tmp3,tmp4
+.importzp tmp1,tmp2,tmp3,tmp4
 .segment "CODE"
-; Source-level sharing keeps the three measured hot paths' phase rules identical.
-.macro advance next, phase_y
-        inc ptr3
-        bne :+
-        inc ptr3+1
-:       clc
+.macro advance next, phase_y, limit
+        clc
         lda tmp1
         adc tmp3
         sta tmp1
@@ -23,12 +20,14 @@
         .else
             sta tmp2
         .endif
-        dex
+        inx
         .if phase_y
             bcs @wrapped_y
         .else
             bcs @wrapped
         .endif
+limit:
+        cpx #0
         bne next
         .if phase_y
             sty tmp2
@@ -37,20 +36,29 @@
 .endmacro
 _app_pcm_mix_span:
         stz _app_pcm_mix_work+11
+        ; Private operands live in writable app RAM, one producer only.
         lda _app_pcm_mix_work
-        sta ptr1
+        sta @table_source+1
+        sta @shift_source+1
         lda _app_pcm_mix_work+1
-        sta ptr1+1
+        sta @table_source+2
+        sta @shift_source+2
         lda _app_pcm_mix_work+2
-        sta ptr2
+        sta @table_load+1
         lda _app_pcm_mix_work+3
-        sta ptr2+1
-        ora ptr2
+        sta @table_load+2
+        ora _app_pcm_mix_work+2
         tax
         lda _app_pcm_mix_work+4
-        sta ptr3
+        sta @table_sum+1
+        sta @table_store+1
+        sta @shift_sum+1
+        sta @shift_store+1
         lda _app_pcm_mix_work+5
-        sta ptr3+1
+        sta @table_sum+2
+        sta @table_store+2
+        sta @shift_sum+2
+        sta @shift_store+2
         lda _app_pcm_mix_work+6
         sta tmp1
         lda _app_pcm_mix_work+7
@@ -59,10 +67,12 @@ _app_pcm_mix_span:
         sta tmp3
         lda _app_pcm_mix_work+9
         sta tmp4
+        lda _app_pcm_mix_work+10
+        sta @table_limit+1
+        sta @shift_limit+1
+        sta @silent_limit+1
         lda _app_pcm_mix_work+13
         beq @select
-        ; The COM is writable RAM and this span has one nonreentrant producer.
-        ; Patch only the branch operand, once per span, to skip unused shifts.
         eor #$FF
         clc
         adc #7
@@ -75,26 +85,31 @@ _app_pcm_mix_span:
 @select:
         cpx #0
         beq @mute
-        ldx _app_pcm_mix_work+10
+        ldx #0
 @table:
         ldy tmp2
-        lda (ptr1),y
+@table_source:
+        lda $FFFF,y
         cmp #128
         and #127
         tay
-        lda (ptr2),y
+@table_load:
+        lda $FFFF,y
         bcc @sum
         sbc _app_pcm_mix_work+12
 @sum:
         clc
-        adc (ptr3)
-        sta (ptr3)
-        advance @table,0
+@table_sum:
+        adc $FFFF,x
+@table_store:
+        sta $FFFF,x
+        advance @table,0,@table_limit
 @shifted:
-        ldx _app_pcm_mix_work+10
+        ldx #0
         ldy tmp2
 @shift_sample:
-        lda (ptr1),y
+@shift_source:
+        lda $FFFF,y
 @scale_entry:
         bra *+2
         .repeat 6
@@ -102,24 +117,33 @@ _app_pcm_mix_span:
             ror
         .endrepeat
         clc
-        adc (ptr3)
-        sta (ptr3)
-        advance @shift_sample,1
+@shift_sum:
+        adc $FFFF,x
+@shift_store:
+        sta $FFFF,x
+        advance @shift_sample,1,@shift_limit
 @mute:
-        ldx _app_pcm_mix_work+10
+        ldx #0
         ldy tmp2
 @silent:
-        advance @silent,1
+        advance @silent,1,@silent_limit
 @wrapped_y:
         sty tmp2
 @wrapped:
         lda #1
         sta _app_pcm_mix_work+11
 @done:
-        stx _app_pcm_mix_work+10
-        lda ptr3
+        stx tmp3
+        lda _app_pcm_mix_work+10
+        sec
+        sbc tmp3
+        sta _app_pcm_mix_work+10
+        txa
+        clc
+        adc _app_pcm_mix_work+4
         sta _app_pcm_mix_work+4
-        lda ptr3+1
+        lda _app_pcm_mix_work+5
+        adc #0
         sta _app_pcm_mix_work+5
         lda tmp1
         sta _app_pcm_mix_work+6

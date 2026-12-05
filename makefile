@@ -170,9 +170,8 @@ APP_SRCS_MODPLAY = src/apps/app_resource_transfer.c src/apps/app_resource.c src/
 # preserves the same C implementation and is measured/tested for this app.
 # MODPLAY keeps the bank-transfer workspace first in initialized DATA; its
 # associated rocode_crt_common strings must remain before fixed BSS.
-APP_Z80_OPT_MODPLAY = -SO2 --dataseg code_crt_common --constseg rodata_compiler
 APP_6502_SRCS_MODPLAY = src/platform/6502/app/pcm_mix_span_6502.s src/platform/6502/app/pcm_planar_6502.s
-APP_Z80_SRCS_MODPLAY = src/platform/z80/app/pcm_mix_span_z80.asm src/platform/z80/app/pcm_planar_z80.asm
+APP_Z80_SRCS_MODPLAY = src/platform/z80/app/pcm_mix_span_z80.asm src/platform/z80/app/pcm_planar_z80.asm src/platform/z80/app/modplay_state.c
 APP_DEFS_MODPLAY = -DAPP_MOD_PREPARE_SHIFT=1 -DAPP_PCM_CHANNELS=2
 
 APP_SRCS_TEXTDEMO = src/apps/textdemo.c src/apps/app_bitmap_text.c src/apps/app_bitmap.c src/apps/app_platform_vera_fill.c \
@@ -494,6 +493,7 @@ system_z80: directories
 		-Isrc/include \
 		src/platform/z80/sys/system_image_memory.asm \
 		src/platform/z80/sys/system_image_start.asm \
+		src/platform/z80/sys/memory_bank_copy_z80.asm \
 		src/platform/z80/sys/os_call_entry.asm \
 		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \
@@ -552,7 +552,10 @@ app_z80_$(1): system_z80
 		-m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 endef
 
-$(foreach app,$(filter-out BASIC VI GAMECFG,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
+$(foreach app,$(filter-out BASIC VI GAMECFG MODPLAY,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
+
+app_z80_MODPLAY: system_z80
+	$(PS_SCRIPT) scripts/build_z80_modplay.ps1 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)" -Sources "$(APP_SRCS_MODPLAY)" -NativeSources "$(APP_Z80_SRCS_MODPLAY)" -Definitions "$(APP_DEFS_MODPLAY) $(DEBUG_DEFS)"
 
 app_z80_VI: system_z80
 	$(PS_SCRIPT) scripts/build_vi.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"

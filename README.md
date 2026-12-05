@@ -52,9 +52,12 @@ both-CPU model and guest checks using the existing emulator library.
 
 [MODPLAY](docs/MODPLAY.md) plays native MOD/PCM music. The low-rate proof is hardware-accepted; the wider-file mono upgrade is hardware-accepted on both boards. The 12207/6104-Hz stereo update passes full-song automatic tests and its bounded hardware checks are accepted on both systems.
 
-The current MOD batch adds tone slides/vibrato/fine volume/pattern delay, a live
+The preceding accepted MOD batch added tone slides/vibrato/fine volume/pattern delay, a live
 VERA text panel and a [dedicated optimization review](docs/MODPLAY_OPTIMIZATION.md).
 Its focused hardware checks pass on both systems (2026-12-04); background game music remains a future task.
+The accepted [PCM scrub](docs/PCM_PERFORMANCE.md) raises stereo rates to
+19836/9155 Hz on 6502/Z80; full-song automatic checks pass, with its small
+[hardware checks](docs/MODPLAY.md) accepted on both systems (2026-12-04).
 [GAMECFG](docs/GAME_SETTINGS.md) supplies shared saved control preferences; its persistence/reset check is accepted on both boards.
 
 [BRICK RUN](docs/BRICKRUN.md) is the first playable standalone game candidate for both CPUs. It uses shared native SDK services directly and ships as one GAMES/BRICKRUN.COM; the current hardware gameplay/mouse batch is accepted; release hardening remains.

@@ -150,7 +150,7 @@ app_pcm_mix_span.c for portable C, or the platform pcm_mix_span_6502.s /
 pcm_mix_span_z80.asm. Native rates assume measured kernels; a C-only target
 must select a measured sustainable rate. See [measurements](MODPLAY_PERFORMANCE.md).
 
-The current mixer uses 128-frame blocks, 1408/2816 bytes of gain tables on
+The current mixer uses 192-frame blocks, 1408/2816 bytes of gain tables on
 6502/Z80 and exact
 arithmetic shifts for power-of-two gains; its 17 volume levels and signed PCM
 results are unchanged. The private span work record is 14 bytes: cache/table/
@@ -163,6 +163,17 @@ and the portable reference advance phase identically, including muted voices.
 This layout is private, not a new resident OS ABI. The native shift paths patch
 one private branch operand per span in writable app RAM; the portable C backend
 is required for ROM-only code. Both remain single-producer and nonreentrant.
+
+The PCM scrub changes app-linked source layouts; rebuild SDK consumers. Each
+`app_pcm_voice.cache` must point to caller-owned 256-byte storage before an
+active voice is mixed, with `cache_valid=0` when retriggering or replacing data.
+Inactive voices need no cache. `app_mod_open` binds its own four caches and
+resets per-run metadata. Hot effect state is now `song.channel[c]`, a checked
+16-byte record. No OS ABI version changes. Gain maps are immutable; there is no
+runtime table initialization. The native Z80 MODPLAY build verifies cache and
+gain-map page alignment from the final map and omits the portable layout's
+255-byte rounding reserve. Do not define `APP_MOD_COMPACT_CACHE` in another app
+without providing and checking that placement. See [PCM review](PCM_PERFORMANCE.md).
 
 The shared MOD engine supports tone portamento (3), sine vibrato (4), fine
 volume slides (EA/EB) and pattern delay (EE), in addition to its previous effects.

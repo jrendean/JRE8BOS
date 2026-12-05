@@ -1,6 +1,11 @@
 #ifndef APP_MOD_H
 #define APP_MOD_H
 #include "app_pcm_mix.h"
+#if defined(_Z80) && !defined(APP_MOD_COMPACT_CACHE)
+#define APP_MOD_CACHE_ALIGNMENT 256
+#else
+#define APP_MOD_CACHE_ALIGNMENT 1
+#endif
 #define APP_MOD_RATE 8 /* 25 MHz * 8 / 65536 = 3051.7578125 samples/s. */
 #ifndef APP_MOD_PREPARE_SHIFT
 #define APP_MOD_PREPARE_SHIFT 2
@@ -14,22 +19,33 @@ typedef struct {
     unsigned int length,loop_start,loop_length;
     unsigned char volume,finetune;
 } app_mod_sample;
+/* One channel's frequently accessed state. Power-of-two stride keeps index
+ * arithmetic cheap on both compilers; the two reserved bytes are intentional. */
 typedef struct {
-    unsigned int target;
-    unsigned char slide,vibrato,phase;
-} app_mod_channel_fx;
+    unsigned int target,period,rendered_period;
+    unsigned char slide,vibrato,phase,selected,effect,parameter,offset,rendered_sample;
+    unsigned char reserved[2];
+} app_mod_channel;
+#if defined(__CC65__) || defined(_Z80)
+typedef char app_mod_channel_stride[(sizeof(app_mod_channel)==16)?1:-1];
+#endif
 typedef struct {
+#ifdef _Z80
+    unsigned char cache[4*APP_PCM_CACHE+APP_MOD_CACHE_ALIGNMENT-1];
+#endif
     app_pcm_voice voice[4];
     app_mod_sample sample[31];
-    unsigned char orders[128],selected[4],effect[4],parameter[4],offset[4];
-    unsigned int period[4];
-    app_mod_channel_fx fx[4];
+    unsigned char orders[128];
+    app_mod_channel channel[4];
     unsigned char order,row,tick,speed,tempo,length,ended,error,next_order,next_row;
     unsigned int tick_fraction;
     unsigned long pitch_factor,tick_factor;
     unsigned int tick_samples;
     unsigned char timing_tempo,tick_part,tick_remainder,remainder_phase;
     unsigned char sample_shift,delay,delayed;
+#ifndef _Z80
+    unsigned char cache[4*APP_PCM_CACHE+APP_MOD_CACHE_ALIGNMENT-1];
+#endif
 } app_mod_song;
 /* Bounded four-channel M.K. proof player. Reader must fill exactly count bytes.
  * Open validates all stored patterns/effects before any sound is started.

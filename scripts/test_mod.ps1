@@ -4,6 +4,7 @@ $ErrorActionPreference='Stop'
 if(($ProbeOnly -or $LargeOnly -or $WarmOnly -or $CorpusOnly) -and !$Guest){throw 'Focused modes require Guest'}
 if(([int][bool]$ProbeOnly+[int][bool]$LargeOnly+[int][bool]$WarmOnly+[int][bool]$CorpusOnly) -gt 1){throw 'Select only one focused guest mode'}
 if(!$WarmOnly) {
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name pcm-bank-copy -Sources @('tests/mod/bank_copy_test.c') -SourcesZ80 @('src/platform/z80/sys/memory_bank_copy_z80.asm') -SymbolPrefix bank_copy_test -Z80Define BANK_COPY_Z80_TEST -Z80Optimization 2
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-position -Sources @('tests/mod/position_test.c','src/apps/app_resource_position.c') -SymbolPrefix mod_position_test -Z80Define MOD_POSITION_Z80_TEST -Z80Optimization 2
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-mix -Sources @('tests/mod/mix_test.c','src/apps/app_pcm_mix.c','src/apps/app_pcm_mix_span.c') -SymbolPrefix mod_test -Z80Define MOD_Z80_TEST -Z80Optimization 2
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-mix-native -Sources @('tests/mod/mix_test.c','src/apps/app_pcm_mix.c','src/apps/app_pcm_mix_span.c') -Sources6502 @('src/platform/6502/app/pcm_mix_span_6502.s') -SourcesZ80 @('src/platform/z80/app/pcm_mix_span_z80.asm') -Definitions @('APP_PCM_SPAN_REFERENCE') -SymbolPrefix mod_test -Z80Define MOD_Z80_TEST -Z80Optimization 2
@@ -17,6 +18,15 @@ if(!$WarmOnly) {
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-stereo-native -Sources @('tests/mod/stereo_test.c','src/apps/app_pcm_mix.c') -Sources6502 @('src/platform/6502/app/pcm_mix_span_6502.s') -SourcesZ80 @('src/platform/z80/app/pcm_mix_span_z80.asm') -Definitions @('APP_PCM_CHANNELS=2') -SymbolPrefix mod_stereo_test -Z80Define MOD_STEREO_Z80_TEST -Z80Optimization 2
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-render-stereo -Sources @('tests/mod/render_test.c','src/apps/app_mod.c','src/apps/app_mod_fx.c','src/apps/app_mod_prepare.c','src/apps/app_pcm_mix.c','src/apps/app_pcm_mix_span.c') -Definitions @('APP_MOD_PREPARE_SHIFT=1','APP_PCM_CHANNELS=2') -SymbolPrefix mod_render_test -Z80Define MOD_RENDER_Z80_TEST -Z80Optimization 2 -MaxCycles 2000000000
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name pcm-stereo -Sources @('tests/mod/pcm_test.c','src/apps/app_pcm.c','src/apps/app_pcm_planar.c') -Definitions @('APP_PCM_CHANNELS=2') -SymbolPrefix pcm_test -Z80Define PCM_Z80_TEST -Z80Optimization 2
+}
+# Each current native rate also gets a complete portable render against a
+# separate mathematical oracle. One fixture per rate avoids the cycle cap.
+if(!$WarmOnly) {
+    $player=Get-Content (Join-Path $PSScriptRoot '../src/apps/modplay.c') -Raw
+    $rates=@([regex]::Matches($player,'(?m)^#define MODPLAY_RATE (\d+)') | ForEach-Object {[int]$_.Groups[1].Value})
+    foreach($reference in (& (Join-Path $PSScriptRoot '../tests/mod/reference_probe.ps1') -Rate ($rates | Select-Object -Unique))) {
+        & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name "mod-render-rate$($reference.Rate)" -Sources @('tests/mod/render_test.c','src/apps/app_mod.c','src/apps/app_mod_fx.c','src/apps/app_mod_prepare.c','src/apps/app_pcm_mix.c','src/apps/app_pcm_mix_span.c') -Definitions @('APP_MOD_PREPARE_SHIFT=1','APP_PCM_CHANNELS=2',"MOD_RENDER_RATE=$($reference.Rate)","MOD_RENDER_BYTES=$($reference.Bytes)UL","MOD_RENDER_HASH=0x$($reference.Hash)UL") -SymbolPrefix mod_render_test -Z80Define MOD_RENDER_Z80_TEST -Z80Optimization 2 -MaxCycles 2000000000
+    }
 }
 if($Guest) {
     & (Join-Path $PSScriptRoot 'build_bank_probe.ps1') -Machine $Machine

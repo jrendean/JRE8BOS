@@ -1,32 +1,42 @@
 #include "app_pcm_mix.h"
 #include "app_pcm_mix_span.h"
 #include <string.h>
-/* One audio producer, nonreentrant. Initialized DATA keeps the lookup maps out
- * of the native Z80's small high-BSS area. Volume is quantized to 17 levels. */
-/* Negative x is (x&127)-128. The 128*gain correction is integral, so this
- * half-table preserves every signed sample exactly, including -128. */
-/* Power-of-two gains use exact arithmetic shifts instead of stored rows. */
-static const unsigned char shape[17]={0,134,133,0,132,1,2,3,131,4,5,6,7,8,9,10,130};
+/* One producer, nonreentrant. The same gain list generates row identifiers
+ * and immutable maps: no runtime initialization or warm-launch map state. */
+#define NONPOWER_GAINS(X) X(3) X(5) X(6) X(7) X(9) X(10) X(11) X(12) X(13) X(14) X(15)
+#define GAIN_ENUM(v) GAIN_##v,
+enum { NONPOWER_GAINS(GAIN_ENUM) };
+static const unsigned char shape[17]={0,134,133,GAIN_3,132,GAIN_5,GAIN_6,GAIN_7,131,
+    GAIN_9,GAIN_10,GAIN_11,GAIN_12,GAIN_13,GAIN_14,GAIN_15,130};
 #ifdef _Z80
-/* Z80 has room for complete signed maps: avoid a sign correction per sample. */
 #define LEVEL_BYTES 256
 #else
 #define LEVEL_BYTES 128
 #endif
-static signed char levels[11][LEVEL_BYTES]={{1}};
-static unsigned char initialized,channel,selector;
+#define GAIN_DIVISOR (1<<(7-APP_PCM_CHANNELS))
+#define SIGNED_BYTE(n) ((n)<128?(n):(n)-256)
+/* Explicit floor division, including negative bytes, folded by the compiler. */
+#define GAIN_VALUE(v,n) ((signed char)((SIGNED_BYTE(n)*(v)-(SIGNED_BYTE(n)<0?GAIN_DIVISOR-1:0))/GAIN_DIVISOR))
+#define GAIN8(v,n) GAIN_VALUE(v,n),GAIN_VALUE(v,(n)+1),GAIN_VALUE(v,(n)+2),GAIN_VALUE(v,(n)+3),GAIN_VALUE(v,(n)+4),GAIN_VALUE(v,(n)+5),GAIN_VALUE(v,(n)+6),GAIN_VALUE(v,(n)+7)
+#define GAIN32(v,n) GAIN8(v,n),GAIN8(v,(n)+8),GAIN8(v,(n)+16),GAIN8(v,(n)+24)
+#define GAIN128(v,n) GAIN32(v,n),GAIN32(v,(n)+32),GAIN32(v,(n)+64),GAIN32(v,(n)+96)
+#ifdef _Z80
+#define GAIN_ROW(v) {GAIN128(v,0),GAIN128(v,128)},
+#else
+#define GAIN_ROW(v) {GAIN128(v,0)},
+#endif
+#ifdef _Z80
+#pragma constseg rodata_pcm_levels
+#endif
+static const signed char levels[11][LEVEL_BYTES]={NONPOWER_GAINS(GAIN_ROW)};
+#ifdef _Z80
+#pragma constseg rodata_compiler
+#endif
+static unsigned char channel,selector;
 static unsigned int filled,n,loop_at;
 app_pcm_mix_span_work app_pcm_mix_work;
 static app_pcm_voice* v;
 static unsigned char (*reader)(unsigned long,unsigned char*,unsigned int);
-static void initialize(void) {
-    unsigned int x;unsigned char volume;
-    for(volume=1;volume<=16;++volume) {
-        selector=shape[volume];if(selector&128) continue;
-        for(x=0;x<LEVEL_BYTES;++x) levels[selector][x]=(signed char)(((int)(signed char)x*volume)>>(7-APP_PCM_CHANNELS));
-    }
-    initialized=1;
-}
 static unsigned char refill(void) {
     filled=0;loop_at=APP_PCM_CACHE;
     while(filled<APP_PCM_CACHE) {
@@ -53,16 +63,16 @@ static unsigned char refill(void) {
         }
         v->position+=n;filled+=n;
     }
-    v->cache_count=APP_PCM_CACHE;return 1;
+    v->cache_valid=1;return 1;
 }
 unsigned char app_pcm_mix(app_pcm_voice* voices,unsigned char* output,
     unsigned char count,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
     unsigned char volume;
     if(!count || count>APP_PCM_BLOCK || !read) return 0;
-    reader=read;if(!initialized) initialize();memset(output,0,(unsigned int)count*APP_PCM_CHANNELS);
-    for(channel=0;channel<4;++channel) {
-        v=&voices[channel];if(!v->active) continue;
-        if(v->volume>64) return 0;
+    reader=read;memset(output,0,(unsigned int)count*APP_PCM_CHANNELS);
+    for(channel=0,v=voices;channel<4;++channel,++v) {
+        if(!v->active) continue;
+        if(v->volume>64 || !v->cache) return 0;
         app_pcm_mix_work.cache=v->cache;
         volume=(v->volume+2)>>2;
         selector=shape[volume];app_pcm_mix_work.gain_shift=0;app_pcm_mix_work.level=0;
@@ -70,16 +80,25 @@ unsigned char app_pcm_mix(app_pcm_voice* voices,unsigned char* output,
             if(selector&128) app_pcm_mix_work.gain_shift=(selector&127)-(APP_PCM_CHANNELS-1);
             else app_pcm_mix_work.level=levels[selector];
         }
-        app_pcm_mix_work.bias=LEVEL_BYTES==128?volume<<APP_PCM_CHANNELS:0;
+#if LEVEL_BYTES == 128
+        app_pcm_mix_work.bias=volume<<APP_PCM_CHANNELS;
+#else
+        app_pcm_mix_work.bias=0;
+#endif
         app_pcm_mix_work.phase=v->phase;app_pcm_mix_work.step=v->step;
-        if(!v->cache_count && !refill()) return 0;
+        if(!v->cache_valid && !refill()) return 0;
         app_pcm_mix_work.output=output;app_pcm_mix_work.remaining=count;
 #if APP_PCM_CHANNELS == 2
         if(channel==1 || channel==2) app_pcm_mix_work.output+=count;
 #endif
         do {
             app_pcm_mix_span();
-            if(app_pcm_mix_work.wrapped && !refill()) return 0;
+            if(app_pcm_mix_work.wrapped) {
+                /* A final-frame wrap needs no data until the next call. The
+                 * next tracker tick may retrigger this voice in the meantime. */
+                v->cache_valid=0;
+                if(app_pcm_mix_work.remaining && !refill()) return 0;
+            }
         } while(app_pcm_mix_work.remaining);
         v->phase=app_pcm_mix_work.phase;
     }

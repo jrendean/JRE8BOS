@@ -24,7 +24,12 @@ unsigned char app_mod_open(register app_mod_song* s,unsigned long size,unsigned 
     unsigned char data[16],i,max_pattern=0,pattern,row,c,instrument,e;
     unsigned int n,at;unsigned long source;
     app_mod_sample* sample;
+    unsigned char* cache=s->cache;
     memset(s,0,sizeof *s);s->speed=6;s->tempo=125;
+#if APP_MOD_CACHE_ALIGNMENT == 256
+    cache=(unsigned char*)(((unsigned int)cache+255)&0xFF00U);
+#endif
+    for(c=0;c<4;++c) {s->voice[c].cache=cache;cache+=APP_PCM_CACHE;}
     s->error=1; /* Cleared only after full preflight. */
     if(!rate || rate>128) return 0;
     s->pitch_factor=(2380278UL+(rate>>1))/rate;
@@ -64,17 +69,21 @@ unsigned char app_mod_open(register app_mod_song* s,unsigned long size,unsigned 
     s->error=0;return 1;
 }
 static void pitch(register app_mod_song* s,unsigned char c,unsigned int base,unsigned char arpeggio) {
-    unsigned long period=base;unsigned char instrument=s->selected[c];
+    register app_mod_channel* f=&s->channel[c];
+    unsigned int period=base;unsigned long numerator;unsigned char instrument=f->selected;
     if(!instrument || !base) return;
-    if(arpeggio) period=period*4096/semitone[arpeggio];
+    if(arpeggio) period=(unsigned long)period*4096/semitone[arpeggio];
     if(!period) period=1;
+    if(f->rendered_period==period && f->rendered_sample==instrument) return;
+    f->rendered_period=period;f->rendered_sample=instrument;
     /* Nearest Q8 step avoids the systematic flat pitch from truncation. */
-    period=(s->sample[instrument-1].tuned_factor+((unsigned int)period>>1))/period;if(period>65535UL) period=65535UL;
-    s->voice[c].step=(unsigned int)period;
+    numerator=s->sample[instrument-1].tuned_factor+(period>>1);
+    if(numerator<65536UL) s->voice[c].step=(unsigned int)numerator/period;
+    else {numerator/=period;s->voice[c].step=numerator>65535UL?65535U:(unsigned int)numerator;}
 }
 static unsigned char row(register app_mod_song* s,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
     unsigned char data[16],c,at,instrument,e,p,reset_pitch,jumped=0,broken=0,jump_order=0,break_row=0;unsigned int period;
-    register app_pcm_voice* v;app_mod_sample* sample;register app_mod_channel_fx* fx;
+    register app_pcm_voice* v;app_mod_sample* sample;register app_mod_channel* fx;
     if(s->order>=s->length) {s->ended=1;return 0;}
     if(!read(1084UL+(unsigned long)s->orders[s->order]*1024+(unsigned int)s->row*16,data,16)) {s->error=1;return 0;}
     s->next_order=s->order;s->next_row=s->row+1;
@@ -82,12 +91,12 @@ static unsigned char row(register app_mod_song* s,unsigned char (*read)(unsigned
     for(c=0;c<4;++c) {
         at=c*4;instrument=(data[at]&0xF0)|(data[at+2]>>4);
         period=((unsigned int)(data[at]&15)<<8)|data[at+1];
-        e=data[at+2]&15;p=data[at+3];v=&s->voice[c];fx=&s->fx[c];
+        e=data[at+2]&15;p=data[at+3];v=&s->voice[c];fx=&s->channel[c];
         /* A preceding arpeggio may leave the last tick above the base note.
          * Otherwise the last computed step already matches an unchanged note. */
-        reset_pitch=(unsigned char)((s->effect[c]==0 && s->parameter[c]!=0) || s->effect[c]==4);
-        s->effect[c]=e;s->parameter[c]=p;
-        if(instrument) {s->selected[c]=instrument;v->volume=s->sample[instrument-1].volume;}
+        reset_pitch=(unsigned char)((fx->effect==0 && fx->parameter!=0) || fx->effect==4);
+        fx->effect=e;fx->parameter=p;
+        if(instrument) {fx->selected=instrument;v->volume=s->sample[instrument-1].volume;}
         if(e==3) {
             if(p) fx->slide=p;
             if(period) fx->target=period;
@@ -97,13 +106,13 @@ static unsigned char row(register app_mod_song* s,unsigned char (*read)(unsigned
             if(p&15) fx->vibrato=(fx->vibrato&240)|(p&15);
             if(p&240) fx->vibrato=(fx->vibrato&15)|(p&240);
         }
-        if(e==9 && p) s->offset[c]=p;
-        if(period && s->selected[c]) {
-            s->period[c]=period;sample=&s->sample[s->selected[c]-1];
+        if(e==9 && p) fx->offset=p;
+        if(period && fx->selected) {
+            fx->period=period;sample=&s->sample[fx->selected-1];
             v->source=sample->source;v->end=sample->length;
-            v->position=e==9?((unsigned int)s->offset[c]<<8)>>s->sample_shift:0;
+            v->position=e==9?((unsigned int)fx->offset<<8)>>s->sample_shift:0;
             v->loop_start=sample->loop_start;v->loop_length=sample->loop_length;
-            v->phase=v->cache_count=0;v->active=(unsigned char)(v->position<v->end);
+            v->phase=0;v->cache_valid=0;v->active=(unsigned char)(v->position<v->end);
             fx->phase=0;
         }
         if(e==12) v->volume=p>64?64:p;
@@ -111,7 +120,7 @@ static unsigned char row(register app_mod_song* s,unsigned char (*read)(unsigned
         if(e==11) {jumped=1;jump_order=p;}
         if(e==13) {broken=1;break_row=(p>>4)*10+(p&15);}
         if(e==14 && (p>>4)==14) s->delay=p&15;
-        if(instrument || period || reset_pitch) pitch(s,c,s->period[c],0);
+        if(instrument || period || reset_pitch) pitch(s,c,fx->period,0);
     }
     if(jumped) {s->next_order=jump_order;s->next_row=0;}
     if(broken) {s->next_order=jumped?jump_order:s->order+1;s->next_row=break_row;}
@@ -119,18 +128,19 @@ static unsigned char row(register app_mod_song* s,unsigned char (*read)(unsigned
 }
 unsigned int app_mod_tick(register app_mod_song* s,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
     unsigned char c,e,p,a;unsigned int n,f,period;
+    register app_mod_channel* channel;
     unsigned long duration;
     if(s->ended || s->error) return 0;
     if(!s->tick && !s->delayed) {if(!row(s,read)) return 0;}
     for(c=0;c<4;++c) {
-        e=s->effect[c];p=s->parameter[c];a=0;
+        channel=&s->channel[c];e=channel->effect;p=channel->parameter;a=0;
         if(!e && !p) continue;
         if(e>4 && e!=10 && e!=14) continue;
         if(!s->tick && !s->delayed && e!=14) continue;
         period=app_mod_fx_tick(s,c);
         if(e==0 && p && (s->tick || s->delayed)) {
             a=s->tick%3;if(a) a=a==1?p>>4:p&15;
-            period=s->period[c];
+            period=channel->period;
         }
         if(period) pitch(s,c,period,a);
     }

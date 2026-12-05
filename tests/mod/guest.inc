@@ -123,6 +123,14 @@ static void test_modplay(const char* cpu) {
             if(mod_channels==1 && mod_prepare_shift==1 && mod_output_rate==12) CHECK(mod_hash==0xA9847260u);
             if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==32) CHECK(mod_hash==0xD4169492u);
             if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==16) CHECK(mod_hash==0x83CF5B26u);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==20) CHECK(mod_hash==0x462FE8E9u);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==24) CHECK(mod_hash==0x9CA6C8B9u);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==22) CHECK(mod_hash==0xB151B422u);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==36) CHECK(mod_hash==0xAC7A1E4Eu);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==40) CHECK(mod_hash==0xD4E264F8u);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==48) CHECK(mod_hash==0x14653607u);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==23) CHECK(mod_hash==0x35C50635u);
+            if(mod_channels==2 && mod_prepare_shift==1 && mod_output_rate==52) CHECK(mod_hash==0x843416E5u);
         }
         printf("MODPLAY %s %s bytes=%llu hash=%08X empty_observations=%llu cycles=%llu\n",cpu,i?"cancel":"natural",
             (unsigned long long)mod_bytes,(unsigned int)mod_hash,(unsigned long long)mod_empty_samples,(unsigned long long)(runner.cycles-started));

@@ -1,5 +1,11 @@
 #include "memory_control.h"
 #include <string.h>
+#if defined(_Z80) && defined(JRE8BOS_SYSTEM)
+void memory_bank_copy_z80(void* destination,const void* source,unsigned int count) __z88dk_callee;
+#define memory_bank_copy memory_bank_copy_z80
+#else
+#define memory_bank_copy memcpy
+#endif
 
 /*
  * This is the system-side policy hook for reclaiming boot ROM address space.
@@ -265,35 +271,21 @@ void memory_bank_os_workspace_map(void) {
 #endif
 
 #if MEMORY_BANK_HAS_BACKEND
-static unsigned char memory_bank_read_raw(unsigned char bank,
-                                          unsigned int offset,
-                                          unsigned char* buffer,
-                                          unsigned int length,
-                                          unsigned int* bytes_read) {
-    unsigned int count = 0;
-    unsigned char status;
-
-    if (bytes_read != 0) {
-        *bytes_read = 0;
-    }
-    if (buffer == 0 || bytes_read == 0 || offset >= MEMORY_BANK_WINDOW_SIZE
+/* Object transfer is the sole caller. It already validates the object, bank
+ * index, nonnull pointers and EOF, and bounds this positive chunk to one bank.
+ * Registered object banks are validated at registration and remain OS-owned.
+ * Keep Z80's per-chunk flat-destination check; 6502 retains its bounce fallback. */
+static unsigned char memory_bank_read_chunk(unsigned char bank,
+                                           unsigned int offset,
+                                           unsigned char* buffer,
+                                           unsigned int length,
+                                           unsigned int* bytes_read) {
+    unsigned int count;
 #if defined(_Z80)
-        || !memory_bank_buffer_outside_window(buffer, length)
+    if(!memory_bank_buffer_outside_window(buffer,length)) {
+        *bytes_read=0;return MEMORY_BANK_BAD_RANGE;
+    }
 #endif
-        ) {
-        return MEMORY_BANK_BAD_RANGE;
-    }
-    if (length > (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset)) {
-        length = (unsigned int)(MEMORY_BANK_WINDOW_SIZE - offset);
-    }
-    status = memory_bank_validate_app_bank(bank);
-    if (status != MEMORY_BANK_OK) {
-        return status;
-    }
-    if (length == 0) {
-        return MEMORY_BANK_OK;
-    }
-
 #if defined(_6502)
     /* Control is constant for this bank. Advance pointers and the remaining
      * length; a chunk is at most 16 bytes, so its local needs only one byte. */
@@ -325,7 +317,7 @@ static unsigned char memory_bank_read_raw(unsigned char bank,
         volatile unsigned char* p;
         memory_bank_select_raw(bank);
         p = (volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset);
-        memcpy(buffer,(const void*)p,length);
+        memory_bank_copy(buffer,(const void*)p,length);
         count=length;
         memory_bank_flat();
     }
@@ -375,7 +367,7 @@ unsigned char memory_bank_write_raw(unsigned char bank,
     if(length) {
         memory_bank_select_raw(bank);
         target=(volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE+offset);
-        memcpy((void*)target,buffer,length);
+        memory_bank_copy((void*)target,buffer,length);
         memory_bank_flat();
     }
     return MEMORY_BANK_OK;
@@ -666,7 +658,7 @@ static unsigned char memory_bank_object_transfer(unsigned char object_id,
         if(writing) {
             status=memory_bank_write_raw(object->banks[bank_index],bank_offset,&buffer[count],chunk);
             chunk_read=chunk;
-        } else status = memory_bank_read_raw(object->banks[bank_index],
+        } else status = memory_bank_read_chunk(object->banks[bank_index],
                                       bank_offset,
                                       &buffer[count],
                                       chunk,

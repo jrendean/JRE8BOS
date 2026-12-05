@@ -4,15 +4,21 @@
 #include <stdio.h>
 #include <string.h>
 static app_pcm_voice voices[4];
+static unsigned char voice_cache[4][APP_PCM_CACHE];
+static void reset_voices(void) {
+    unsigned char i;
+    memset(voices,0,sizeof voices);
+    for(i=0;i<4;++i) voices[i].cache=voice_cache[i];
+}
 static unsigned char samples[512],output[APP_PCM_BLOCK];
 static unsigned int read_calls;
 #ifdef APP_PCM_SPAN_REFERENCE
-static signed char span_levels[256];
+static signed char span_levels[512];
 static unsigned char span_expected[APP_PCM_BLOCK+2],span_actual[APP_PCM_BLOCK+2];
 static app_pcm_mix_span_work span_result;
 static const unsigned int phases[]={0,1,255,256,32767,65280U,65534U,65535U};
 static const unsigned int steps[]={0,1,255,256,257,32767,32768U,65535U,4660};
-static const unsigned char counts[]={1,2,31,64,APP_PCM_BLOCK};
+static const unsigned char counts[]={1,2,31,64,128,APP_PCM_BLOCK};
 #endif
 #ifdef MOD_Z80_TEST
 volatile unsigned int mod_test_failure;
@@ -26,12 +32,13 @@ static unsigned char read_sample(unsigned long offset,unsigned char* dest,unsign
 }
 #ifdef APP_PCM_SPAN_REFERENCE
 static void span_parity(void) {
-    unsigned int j;unsigned char p,s,c,m;
-    for(j=0;j<256;++j) samples[j]=(unsigned char)(j*73+19);
-    for(j=0;j<256;++j) span_levels[j]=(signed char)(unsigned char)(j^0xA5);
-    for(m=0;m<3;++m) for(p=0;p<8;++p) for(s=0;s<9;++s) for(c=0;c<5;++c) {
+    unsigned int j;unsigned char p,s,c,m,a;
+    for(j=0;j<512;++j) samples[j]=(unsigned char)(j*73+19);
+    for(j=0;j<512;++j) span_levels[j]=(signed char)(unsigned char)(j^0xA5);
+    for(a=0;a<2;++a) for(m=0;m<4;++m) for(p=0;p<8;++p) for(s=0;s<9;++s) for(c=0;c<6;++c) {
         for(j=0;j<sizeof span_actual;++j) span_actual[j]=span_expected[j]=(unsigned char)(j*61+7);
-        app_pcm_mix_work.cache=samples;app_pcm_mix_work.level=m==1?span_levels:0;
+        app_pcm_mix_work.cache=(unsigned char*)(((unsigned int)samples+255)&0xFF00U)+a;app_pcm_mix_work.level=0;
+        if(m==1 || m==3) app_pcm_mix_work.level=(signed char*)(((unsigned int)span_levels+255)&0xFF00U)+(m==1);
         app_pcm_mix_work.gain_shift=m==2?(s%6)+1:0;
 #ifdef _Z80
         app_pcm_mix_work.bias=0;
@@ -56,7 +63,7 @@ static void run(void) {
 #ifdef APP_PCM_SPAN_REFERENCE
     span_parity();
 #endif
-    memset(samples,64,sizeof samples);
+    reset_voices();memset(samples,64,sizeof samples);
     for(c=0;c<4;++c) {
         voices[c].active=1;voices[c].volume=64;voices[c].end=512;
         voices[c].loop_length=512;voices[c].step=384;
@@ -74,7 +81,7 @@ static void run(void) {
     assert(app_pcm_mix(voices,output,64,read_sample));
     for(c=0;c<64;++c) assert(output[c]==64);
     for(i=0;i<512;++i) samples[i]=(unsigned char)i;
-    memset(voices,0,sizeof voices);
+    reset_voices();
     for(c=0;c<4;++c) {voices[c].active=1;voices[c].volume=64;voices[c].end=512;voices[c].loop_length=512;voices[c].step=384;}
     for(i=0;i<8;++i) {
         assert(app_pcm_mix(voices,output,64,read_sample));
@@ -84,7 +91,7 @@ static void run(void) {
             assert(output[c]==(unsigned char)expected);
         }
     }
-    memset(samples,128,sizeof samples);memset(voices,0,sizeof voices);
+    memset(samples,128,sizeof samples);reset_voices();
     for(c=0;c<4;++c) {voices[c].active=1;voices[c].volume=64;voices[c].end=2;voices[c].step=256;}
     assert(app_pcm_mix(voices,output,4,read_sample));
     assert(output[0]==128 && output[1]==128 && !output[2] && !output[3]);
@@ -92,12 +99,12 @@ static void run(void) {
     assert(!voices[0].active && !voices[3].active);
     assert(app_pcm_mix(voices,output,APP_PCM_BLOCK,read_sample));
     assert(!app_pcm_mix(voices,output,(unsigned char)(APP_PCM_BLOCK+1),read_sample));
-    memset(voices,0,sizeof voices);samples[0]=64;samples[1]=128;
+    reset_voices();samples[0]=64;samples[1]=128;
     voices[0].active=1;voices[0].volume=64;voices[0].end=2;voices[0].loop_length=2;voices[0].step=256;
     read_calls=0;assert(app_pcm_mix(voices,output,APP_PCM_BLOCK,read_sample));
     assert(read_calls==1);
     for(i=0;i<APP_PCM_BLOCK;++i) assert(output[i]==(i&1?224:16));
-    memset(voices,0,sizeof voices);for(i=0;i<512;++i) samples[i]=(unsigned char)(i*8);
+    reset_voices();for(i=0;i<512;++i) samples[i]=(unsigned char)(i*8);
     voices[0].active=1;voices[0].volume=64;voices[0].end=10;voices[0].loop_start=2;voices[0].loop_length=4;voices[0].step=256;
     read_calls=0;
     for(i=0;i<4;++i) {
@@ -105,10 +112,19 @@ static void run(void) {
         for(c=0;c<APP_PCM_BLOCK;++c) {j=i*APP_PCM_BLOCK+c;if(j>=10) j=2+(j-10)%4;assert(output[c]==j*2);}
     }
     assert(read_calls<=6); /* Reuse loops instead of fetching each repetition. */
+    reset_voices();memset(samples,64,256);memset(samples+256,192,256);
+    voices[0].active=1;voices[0].volume=64;voices[0].end=voices[0].loop_length=256;voices[0].step=256;
+    read_calls=0;
+    assert(app_pcm_mix(voices,output,128,read_sample) && output[0]==16);
+    assert(app_pcm_mix(voices,output,128,read_sample) && read_calls==1 && !voices[0].cache_valid);
+    voices[0].source=256;voices[0].position=voices[0].phase=0;
+    assert(app_pcm_mix(voices,output,128,read_sample) && output[0]==240 && read_calls==2);
+    reset_voices();voices[0].active=1;voices[0].cache=0;
+    assert(!app_pcm_mix(voices,output,1,read_sample));
     /* Every volume and signed byte exercises both the shift and table paths.
      * Use explicit floor division as an oracle, independent of gain dispatch. */
     for(c=0;c<=64;++c) {
-        memset(voices,0,sizeof voices);
+        reset_voices();
         for(i=0;i<512;++i) samples[i]=(unsigned char)i;
         voices[0].active=1;voices[0].volume=c;voices[0].end=512;voices[0].step=256;
         for(i=0;i<4;++i) {
@@ -123,7 +139,7 @@ static void run(void) {
     }
     /* Odd short loops cover doubling, a partial final copy and the next refill. */
     for(c=3;c<=7;c+=2) {
-        memset(voices,0,sizeof voices);
+        reset_voices();
         for(i=0;i<512;++i) samples[i]=(unsigned char)(i*8);
         voices[0].active=1;voices[0].volume=64;voices[0].end=10;
         voices[0].loop_start=2;voices[0].loop_length=c;voices[0].step=256;

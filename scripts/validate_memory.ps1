@@ -119,6 +119,15 @@ function Validate-Resource-Workspace($mapPath) {
     Assert-Ok $match.Success "Missing native resource workspace in $mapPath"
     $address=[Convert]::ToInt32($match.Groups[1].Value,16)
     Assert-Ok ($address -ge 0x2D00 -and $address+128 -le 0x4000) 'Native resource workspace overlaps mapped bank window'
+    $song=[regex]::Match($text,'_modplay_song\s+(?:=\s*\$)?([0-9A-Fa-f]{4,6})\b')
+    if($song.Success) {
+        $songAddress=[Convert]::ToInt32($song.Groups[1].Value,16)
+        Assert-Ok (($songAddress -band 255) -eq 0) 'Native Z80 PCM cache storage is not page aligned'
+        $levels=[regex]::Match($text,'_levels\s+(?:=\s*\$)?([0-9A-Fa-f]{4,6})\b')
+        Assert-Ok $levels.Success 'Missing native Z80 gain maps'
+        $levelsAddress=[Convert]::ToInt32($levels.Groups[1].Value,16)
+        Assert-Ok (($levelsAddress -band 255) -eq 0) 'Native Z80 gain maps are not page aligned'
+    }
     foreach($name in @('_app_resource_part_loader_end','_app_resource_file_loader_end','_modplay_song_end')) {
         $marker=[regex]::Match($text,[regex]::Escape($name)+'\s+(?:=\s*\$)?([0-9A-Fa-f]{4,6})\b')
         Assert-Ok $marker.Success "Missing native loader marker $name"

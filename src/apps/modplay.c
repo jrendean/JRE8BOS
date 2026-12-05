@@ -7,9 +7,9 @@
 #include "app_mod_ui.h"
 #ifndef MODPLAY_RATE
 #ifdef _Z80
-#define MODPLAY_RATE 16
+#define MODPLAY_RATE 24
 #else
-#define MODPLAY_RATE 32
+#define MODPLAY_RATE 52
 #endif
 #endif
 #if MODPLAY_RATE < 1 || MODPLAY_RATE > 128
@@ -21,10 +21,15 @@
 #ifdef __CC65__
 #pragma data-name(push,"BANKDATA")
 #endif
-/* Keep the embedded voice caches below the bank window: OS reads can fill
+/* Keep the song-owned voice caches below the bank window: OS reads can fill
  * them directly rather than bouncing every cache through 128-byte workspace. */
-static app_mod_song song={{{{1}}}};
+#ifdef _Z80
+extern app_mod_song modplay_song;
+#define song modplay_song
+#else
+static app_mod_song song={{{(unsigned char*)1}}};
 unsigned char modplay_song_end=1; /* Low-RAM placement gate, includes all caches. */
+#endif
 #ifdef __CC65__
 #pragma data-name(pop)
 #endif

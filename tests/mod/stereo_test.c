@@ -3,6 +3,12 @@
 #include <stdio.h>
 #include <string.h>
 static app_pcm_voice voices[4];
+static unsigned char voice_cache[4][APP_PCM_CACHE];
+static void reset_voices(void) {
+    unsigned char i;
+    memset(voices,0,sizeof voices);
+    for(i=0;i<4;++i) voices[i].cache=voice_cache[i];
+}
 static unsigned char samples[512],output[APP_PCM_BLOCK*2+2];
 #ifdef MOD_STEREO_Z80_TEST
 volatile unsigned int mod_stereo_test_failure;
@@ -23,7 +29,7 @@ static void run(void) {
     unsigned int i,frame;unsigned char c,k,side,volume;int expected;
     assert(APP_PCM_CHANNELS==2);
     for(i=0;i<512;++i) samples[i]=(unsigned char)(i*37+i/128*19);
-    memset(voices,0,sizeof voices);
+    reset_voices();
     for(c=0;c<4;++c) {
         voices[c].source=(unsigned int)c*128;voices[c].active=1;
         voices[c].end=voices[c].loop_length=128;voices[c].step=384;
@@ -42,7 +48,7 @@ static void run(void) {
     }
     /* Solo each voice: independent left/right isolation and signed extrema. */
     for(c=0;c<4;++c) for(volume=0;volume<2;++volume) {
-        memset(voices,0,sizeof voices);memset(samples,volume?127:128,sizeof samples);
+        reset_voices();memset(samples,volume?127:128,sizeof samples);
         voices[c].active=1;voices[c].volume=64;voices[c].end=512;voices[c].step=256;
         assert(app_pcm_mix(voices,output,2,read_sample));
         side=(unsigned char)(c==1 || c==2);
@@ -51,7 +57,7 @@ static void run(void) {
     }
     /* Exhaust the gain dispatch with every signed sample and public volume. */
     for(volume=0;volume<=64;++volume) {
-        memset(voices,0,sizeof voices);
+        reset_voices();
         for(i=0;i<512;++i) samples[i]=(unsigned char)i;
         voices[0].active=1;voices[0].volume=volume;voices[0].end=512;voices[0].step=256;
         for(k=0;k<4;++k) {

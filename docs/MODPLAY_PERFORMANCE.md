@@ -1,14 +1,23 @@
 # MOD playback: performance and memory
 
+## Accepted PCM scrub
+
+The [dedicated PCM review](PCM_PERFORMANCE.md) supersedes the deployment rates
+and footprint below: **19836 Hz stereo on 6502, 9155 Hz on Z80**. Both full
+BLADERAV/TAKME emulator runs pass; the user confirms the scoped physical checks pass on both systems (2026-12-04). The
+following effects/display review and measurements describe the hardware-accepted
+`73612e0` batch or earlier builds. Do not carry their old hardware acceptance
+forward beyond its scope or repeat historical checklists cumulatively.
+
 ## Effects, live display and optimization review, 2026-12-04
 
-Current hardware status: both change-specific checks in
+Hardware status for that batch: both change-specific checks in
 [MODPLAY](MODPLAY.md) passed on both systems by user report (2026-12-04). The accepted stereo baseline is e42898f; dated evidence
 below belongs to that baseline or earlier builds. The complete
 [optimization review](MODPLAY_OPTIMIZATION.md) records coverage, accepted and
 rejected changes, assembly rationale and the future background-game budget.
 
-The current player retains rates 32/16 (12207/6104 Hz stereo), adds 3/4/EA/EB/EE
+That player retains rates 32/16 (12207/6104 Hz stereo), adds 3/4/EA/EB/EE
 and the live text panel, and retains the original PROBE hashes D4169492/83CF5B26.
 No output-rate reduction or emulator device change is used to make the corpus fit.
 The 6502 COM shrinks from 20237 to 20019 bytes; Z80 grows from 17659 to 18393

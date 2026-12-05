@@ -1,5 +1,9 @@
 # MODPLAY optimization review
 
+Historical completed review for the batch committed as `73612e0`. The newer
+[PCM hard scrub](PCM_PERFORMANCE.md) records current rates, placement, kernel
+and footprint changes, with separate hardware acceptance.
+
 Reviewed 2026-12-04 against the accepted stereo baseline, e42898f, and this
 working change. This is the MOD/audio slice of [CODE_AUDIT](CODE_AUDIT.md), not
 completion of the repository-wide audit. Background game music is a future

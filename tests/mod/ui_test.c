@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 static app_mod_song song;
+static unsigned char cache[APP_PCM_CACHE];
 static char cells[12][40];
 static unsigned char x,y,clears;
 static unsigned int writes,moves;
@@ -31,9 +32,9 @@ static void run(void) {
     unsigned int before;
     os->vera_clear=clear;os->vera_goto=position;os->vera_putc=put;
     app_mod_ui_end();assert(!moves);
-    song.order=127;song.row=63;song.selected[0]=31;song.effect[0]=14;
+    song.order=127;song.row=63;song.channel[0].selected=31;song.channel[0].effect=14;
     song.voice[0].active=1;song.voice[0].volume=64;song.voice[0].phase=1234;
-    song.voice[0].cache[1234>>8]=127;
+    song.voice[0].cache=cache;cache[1234>>8]=127;
     app_mod_ui_begin();refresh();
     assert(clears==1 && !memcmp(cells[2]+6,"127",3) && !memcmp(cells[2]+14,"63",2));
     assert(!memcmp(cells[4]+7,"31",2) && !memcmp(cells[4]+12,"64",2));

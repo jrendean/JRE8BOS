@@ -58,7 +58,11 @@ static void render(unsigned char rate,unsigned long expected_bytes,unsigned long
 }
 static void run(void) {
 #if APP_PCM_CHANNELS == 2
+#ifdef MOD_RENDER_RATE
+    render(MOD_RENDER_RATE,MOD_RENDER_BYTES,MOD_RENDER_HASH);
+#else
     render(32,175780UL,0xD4169492UL);render(16,87890UL,0x83CF5B26UL);
+#endif
 #else
     render(24,65917UL,0xC958C5C9UL);render(12,32958UL,0xA9847260UL);
 #endif
@@ -66,5 +70,5 @@ static void run(void) {
 #ifdef MOD_RENDER_Z80_TEST
 void system_main(void){run();mod_render_test_finished=1;mod_render_test_stop();}
 #else
-int main(void){run();puts("PASS: full portable C render matches final 9155/4578-Hz PCM hashes");return 0;}
+int main(void){run();puts("PASS: full portable C renders match independent PCM hashes");return 0;}
 #endif

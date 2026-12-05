@@ -11,9 +11,10 @@ static void volume(register app_pcm_voice* v,unsigned char up,unsigned char down
     else v->volume=v->volume>down?v->volume-down:0;
 }
 unsigned int app_mod_fx_tick(register app_mod_song* s,unsigned char c) {
-    unsigned char e=s->effect[c],p=s->parameter[c];
+    register app_mod_channel* f=&s->channel[c];
+    unsigned char e=f->effect,p=f->parameter;
     unsigned int period,delta;
-    register app_mod_channel_fx* f;register app_pcm_voice* v;
+    register app_pcm_voice* v;
     if(e==14) {
         if(!s->tick) {
             v=&s->voice[c];
@@ -24,24 +25,23 @@ unsigned int app_mod_fx_tick(register app_mod_song* s,unsigned char c) {
     }
     if(!s->tick && !s->delayed) return 0;
     if(e==10) {volume(&s->voice[c],p>>4,p&15);return 0;}
-    period=s->period[c];
+    period=f->period;
     if(!period) return 0;
     if(e==1 && p) period=period>p+28?period-p:28;
     else if(e==2 && p) {period+=p;if(period>4095) period=4095;}
     else if(e==3) {
-        f=&s->fx[c];if(!f->target || !f->slide) return 0;
+        if(!f->target || !f->slide) return 0;
         if(period<f->target) {
             period+=f->slide;if(period>=f->target) period=f->target;
         } else period=period-f->target>f->slide?period-f->slide:f->target;
         if(period==f->target) f->target=0;
     } else if(e==4) {
-        f=&s->fx[c];
         delta=((unsigned int)sine[(f->phase>>2)&31]*(f->vibrato&15))>>7;
         period=f->phase&128?(period>delta?period-delta:1):period+delta;
         f->phase+=(f->vibrato>>4)*4;
         return period;
     } else return 0;
-    s->period[c]=period;return period;
+    f->period=period;return period;
 }
 
 #ifdef __CC65__

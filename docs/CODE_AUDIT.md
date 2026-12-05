@@ -13,6 +13,13 @@ correction are included in the current change; software evidence and scoped
 hardware status remain in MODPLAY_RESULTS.csv. This does not close the broader
 all-code reuse/technology audit.
 
+Second bounded slice: [PCM hard scrub](PCM_PERFORMANCE.md), 2026-12-04,
+reviewed against `73612e0`: common engine/mixer/UI/preparation/resource paths,
+both native kernels, Z80 transport, shared bank transfer/copy and build placement.
+The ledger records consolidation, intentional duplication of native kernels and
+independent oracles, memory/speed tradeoffs and rejected experiments. Shared
+validation remains authoritative; no private filesystem or mapper is added.
+This still does not close the all-code audit or authorize a framework rewrite.
 ## Scope and deliverables
 
 Inventory **all maintained code**: ROM/stage/system, apps and overlays, drivers,
@@ -45,6 +52,28 @@ candidate for reuse, intended consumers, decision, cost/risk, evidence, fix comm
 and status. Link that ledger here when the first audit slice begins. Close the
 whole audit only when every maintained area has a recorded disposition; keep
 routine reuse review ongoing afterward.
+
+## Source attribution and human readability
+
+Requested 2026-12-04; extends the all-code audit, not just third-party vendored
+files. Include borrowed, adapted and online-inspired implementations throughout
+the scope above, including tests, scripts, generated-code inputs and assembly.
+
+- [ ] Inventory external origins and distinguish copied/adapted code, conceptual
+  inspiration, specifications and independently written implementations.
+- [ ] Add appropriate source comments and/or a nearby README identifying the
+  original author/project, direct source URL, revision/version when known,
+  affected files/concepts and significant local adaptations. Preserve required
+  copyright/license notices and check redistribution terms. A link alone does
+  not replace a license obligation; do not guess missing provenance.
+- [ ] Review every maintained area for comments that help a human understand
+  the design: module purpose, algorithm, invariants, ownership/lifetime,
+  memory/banking/ABI boundaries, hardware timing and nonobvious optimizations.
+  Explain why constraints or unusual choices exist, without narrating every
+  line or leaving stale comments that disagree with the implementation.
+- [ ] Record reviewed paths, attribution/readability fixes, intentional gaps and
+  unresolved provenance in the audit ledger. Update contributor navigation so
+  another human can follow the source and reproduce results without Codex.
 
 ## Language and framework review
 

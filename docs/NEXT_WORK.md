@@ -1,5 +1,15 @@
 # Remaining work: quick wins and shared foundations
 
+2026-12-04 PCM hard scrub accepted: **19836/9155 Hz stereo on 6502/Z80**,
+up from the accepted 12207/6104-Hz `73612e0` baseline. Both full BLADERAV and
+TAKME runs pass in the unchanged 10-MHz emulator. Hot channel/pitch/cache paths,
+native spans, Z80 interleaving/copy and checked placement are improved; 6502
+MODPLAY is 726 bytes smaller, while Z80 deliberately spends 292 bytes for speed.
+See [PCM review](PCM_PERFORMANCE.md), [results](MODPLAY_RESULTS.csv) and the
+scoped hardware checks in [MODPLAY](MODPLAY.md), accepted on both systems by user report (2026-12-04). Matching SYSTEM
+and MODPLAY files are required. Older accepted batches below retain their own
+scope; this does not implement background game music.
+
 2026-12-04 current MOD batch: 3/4/EA/EB/EE, a bounded live VERA text panel and
 the requested dedicated [optimization review](MODPLAY_OPTIMIZATION.md) are
 implemented together. Shared bank reads/range checks, mixer tables/loops and
@@ -24,6 +34,40 @@ scope, not time estimates or guaranteed hardware outcomes. Each row has its
 own completion boundary; completing one does not close the whole BASIC plan.
 
 Current milestone complete (2026-12-02): math helpers, scrolling/four-image sprites and BASIC audio cleanup are accepted on both CPUs. Shared timed PSG effects are also hardware-accepted on both CPUs (2026-12-03); the complete game is the next planned feature milestone. Historical checks below are not cumulative.
+
+## Prime-sieve benchmarks (backlog)
+
+Requested 2026-12-04; future work, separate from the completed PCM hardware batch.
+
+- [ ] Build a prime-sieve benchmark using [PlummersSoftwareLLC/Primes](https://github.com/PlummersSoftwareLLC/Primes)
+  as the reference: one shared standard-C implementation built for every
+  supported system, followed by an assembly implementation for each CPU
+  (initially 6502 and Z80; extend as platforms are added).
+- [ ] Use the same algorithm, sieve bounds, representation and verified prime
+  counts for comparable C/assembly runs. Document any intentional variants and
+  memory-limit adaptations rather than presenting them as equivalent workloads.
+- [ ] Keep allocation/setup, serial output and timed sieve work clearly scoped.
+  Record CPU, measured/configured clock, crystal, compiler/options, revision,
+  memory use, elapsed time and work completed. Use timing independent of CPU
+  speed, or an external timing method, so crystal swaps do not invalidate results.
+- [ ] Validate automatically and document a short repeatable physical procedure
+  for comparing crystals, checking repeatability and spotting instability.
+  Benchmark success alone is not whole-system timing or hardware qualification.
+  Record upstream provenance/license terms for any reused implementation.
+
+## Source attribution and human readability (backlog)
+
+- [ ] Audit all maintained code for borrowed, adapted or online-inspired work;
+  add source comments and/or nearby README attribution with links, authors,
+  upstream revision where known, license/notice requirements and local changes.
+- [ ] Review comments for human understanding: explain module responsibilities,
+  algorithms, invariants, memory/ABI ownership, hardware constraints and unusual
+  optimization decisions where useful. Avoid line-by-line narration. Record
+  uncertain provenance honestly rather than inventing an origin.
+
+Track coverage, fixes and remaining gaps in the existing
+[repository-wide code audit](CODE_AUDIT.md#source-attribution-and-human-readability).
+These tasks are recorded, not claimed complete.
 
 ## Shared persistent game settings (backlog)
 
@@ -261,8 +305,8 @@ emulator feature development remains paused until explicitly resumed.
 | --- | --- | --- | --- |
 | Further graphics text | Medium | Extend the shared TEXT renderer to graphical PRINT/LOCATE and richer layout | Bounded literal/scalar/array TEXT and C TEXTDEMO are implemented and hardware smoke steps are accepted. Define cursor/formatting semantics and budgets before further expansion |
 | Further sprite/resource bindings | Medium | Expand beyond the delivered one-image, 16x16 SPRLOAD/SPRITE slice | Initial BASIC and C GAME consumers share checked loading; both-CPU guest checks and physical acceptance are complete (2026-11-29). Multiple sprites, sizes, resource formats and compression remain separate extensions |
-| MOD player/tracker | Limited native proof accepted on both boards | Shared PCM, cached mixer and tracker core for native apps | [MODPLAY](MODPLAY.md) builds on both CPUs; sustained four-voice and two small corpus emulator checks pass. Original low-rate playback is accepted. The current 9155/4578-Hz mono candidate supports M.K. files up to 262140 bytes, retains half-sized samples and reclaims tail banks; mono automatic tests and full TAKME hardware playback/natural completion pass on both CPUs. The 12207/6104-Hz stereo update passes full-song automatic tests and the bounded hardware batch is accepted on both systems. 3/4/EA/EB/EE, a bounded live text panel and the dedicated optimization review are implemented; their scoped hardware checks pass on both systems (2026-12-04). Additional effects, streaming, interactive UI/editing and background game music remain future work; do not mark the whole item complete. |
-| MOD stereo and live channel display | Stereo implemented and hardware-accepted; display deferred | Reuse shared PCM/mixer/tracker state; no duplicate decoder | 8-bit stereo with classic MOD panning and measured 12207/6104-Hz rates is implemented; full-song emulator checks pass. The bounded hardware batch is now accepted on both systems. Stereo doubles FIFO bytes per frame. Add a bounded display of the four active voices: instrument/sample, level and volume, order/row and master controls. Update meters at a measured lower display rate, redraw affected fields only, prioritize audio, and preserve clean cancellation/resource restoration. Tracker editing remains a later milestone. |
+| MOD player/tracker | Standalone playback accepted on both boards | Shared PCM, cached mixer and tracker core for native apps | [MODPLAY](MODPLAY.md) supports bounded M.K. files up to 262140 bytes, 3/4/EA/EB/EE, stereo and a live text panel. The [PCM scrub](PCM_PERFORMANCE.md) and scoped hardware checks pass on both CPUs (2026-12-04), at 19836/9155 Hz on 6502/Z80. Additional effects, streaming, interactive UI/editing and background game music remain future work; the whole tracker item is not complete. |
+| MOD stereo and live channel display | Implemented and scoped hardware checks accepted | Reuse shared PCM/mixer/tracker state; no duplicate decoder | Classic stereo panning, bounded dirty text fields and sampled-amplitude bars are implemented. Both full-song emulator runs and the scoped PCM scrub hardware checks pass on both CPUs (2026-12-04). Pause/browser/master controls, richer meters and tracker editing remain later milestones. |
 | Timed PSG effects | Medium | Shared nonblocking effect sequencing for BASIC and the complete game | Shared caller-clocked finite sequencer, presets, BASIC EFFECT/FRAME and native SFXDEMO are implemented. Automated checks and all four focused physical checks pass on both CPUs (2026-12-03); this bounded item is complete; see completed/PSG_EFFECTS.md. PCM/music and MOD tracker work stay separate |
 | Stack and I/O performance measurements | Medium, bounded measurement pass | BASIC, VI/EDIT, GAME, file commands and future ports | Measure worst-case stack, cold/warm overlay/SD costs and input latency on both CPUs; compare copying with compression including decompression/scratch cost; publish results and optimize only proven bottlenecks |
 | Text-buffer/file/UI reuse for EDIT | Medium to large | Existing VI gap buffer, terminal view and checked writer are foundations | Deliver the distinct EDIT interaction model and documented capacity with save/error/cancel/dirty-state acceptance; remeasure before adopting the older 64 KiB target |

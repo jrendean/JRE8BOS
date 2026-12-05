@@ -29,12 +29,16 @@ void app_mod_ui_step(const app_mod_song* s) {
     if(i<2) {n=i?song->row:song->order;x=i?14:6;kind=0;}
     else {
         c=(i-2)>>2;kind=(i-2)&3;v=&song->voice[c];y=c+4;
-        if(kind==0) {n=song->selected[c];x=7;}
+        if(kind==0) {n=song->channel[c].selected;x=7;}
         else if(kind==1) {n=v->volume;x=12;}
         else if(kind==2) {
-            sample=(signed char)v->cache[v->phase>>8];if(sample<0) sample=-sample;
-            n=v->active?(unsigned char)(((unsigned int)sample*v->volume+2047)>>11):0;x=16;
-        } else {n=song->effect[c];x=22;}
+            n=0;
+            if(v->active && v->cache) {
+                sample=(signed char)v->cache[v->phase>>8];if(sample<0) sample=-sample;
+                n=(unsigned char)(((unsigned int)sample*v->volume+2047)>>11);
+            }
+            x=16;
+        } else {n=song->channel[c].effect;x=22;}
     }
     if(n==last[i]) return;
     last[i]=n;position(x,y);

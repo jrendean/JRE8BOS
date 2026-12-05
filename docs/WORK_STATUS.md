@@ -1,5 +1,15 @@
 # Work status and completion boundaries
 
+2026-12-04 PCM hard scrub accepted: **19836/9155 Hz stereo on 6502/Z80**,
+up from the accepted 12207/6104-Hz `73612e0` baseline. Both full BLADERAV and
+TAKME runs pass in the unchanged 10-MHz emulator. Hot channel/pitch/cache paths,
+native spans, Z80 interleaving/copy and checked placement are improved; 6502
+MODPLAY is 726 bytes smaller, while Z80 deliberately spends 292 bytes for speed.
+See [PCM review](PCM_PERFORMANCE.md), [results](MODPLAY_RESULTS.csv) and the
+scoped hardware checks in [MODPLAY](MODPLAY.md), accepted on both systems by user report (2026-12-04). Matching SYSTEM
+and MODPLAY files are required. Older accepted batches below retain their own
+scope; this does not implement background game music.
+
 2026-12-04 current MOD batch: 3/4/EA/EB/EE, a dirty-field VERA text panel and
 the dedicated [MOD optimization review](MODPLAY_OPTIMIZATION.md) are implemented.
 The review covers the engine and backing services, including shared resident

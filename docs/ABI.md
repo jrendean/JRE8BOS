@@ -845,3 +845,9 @@ value_lo E0, value_hi rejected message type identifies a malformed adapter read.
 The next adapter event is the existing INPUT_LOST status (01/00). Clients may
 ignore the diagnostic status and retain their normal loss handling. This host
 status does not change the ATtiny wire protocol.
+
+The 2026-12-04 [PCM scrub](PCM_PERFORMANCE.md) removes duplicate validation
+inside the private object-read chunk and accelerates resident Z80 bank copies.
+Public object/bank/range checks, EOF clipping, flat-destination restrictions,
+mapping restoration and ABI 002F remain unchanged. BASIC and native PCM share
+this implementation; CPU kernels contain no mapping or catalog policy.

@@ -7,6 +7,8 @@ section code_crt_exit
 section code_crt_exit_exit
 section code_crt_return
 section code_crt_common
+; Empty for other apps. MODPLAY contributes a page-aligned C state object here.
+section data_pcm_low
 section code_driver
 section code_font
 section code_clib
@@ -51,6 +53,7 @@ section rodata_font
 section rodata_clib
 section rodata_lib
 section rodata_compiler
+section rodata_pcm_levels
 ; zsdcc strings associated with initialized data in code_crt_common. Keep
 ; these initialized bytes before fixed BSS so they are included in the COM.
 section rocode_crt_common

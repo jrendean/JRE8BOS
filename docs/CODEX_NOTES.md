@@ -19,3 +19,11 @@ Review guest, firmware, emulator and tooling; C#, Rust and a web emulator are
 candidates to assess, not approved rewrites. Keep measured tradeoffs and decisions
 in repository documents. Follow [CONTRIBUTOR_GUIDE](CONTRIBUTOR_GUIDE.md) so humans
 can understand, build, validate and continue the work without Codex or chat history.
+
+For ongoing work, apply the cleanup rules in DEVELOPMENT: attribute external
+sources and preserve notices; explain high-level contracts and unusual choices;
+check touched code/callers for dead, duplicated, unsafe or wasteful behavior.
+Prefer existing shared implementations, but measure code/RAM/stack/timing on
+each affected CPU before accepting a refactor as an optimization. Preserve
+independent oracles, generated-source provenance and intentional CPU differences.
+Record unresolved findings honestly and keep validation specific to the change.

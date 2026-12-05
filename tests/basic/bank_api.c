@@ -1,4 +1,5 @@
 #include "app_common.h"
+#include "app_path.h"
 #include <string.h>
 #define CHECK(c) do { if(!(c)) { failure=__LINE__; goto failed; } } while(0)
 #ifdef __CC65__
@@ -10,6 +11,8 @@ static unsigned int count=1,failure=1;
 static memory_bank_object_info_t info={1};
 static unsigned char status=1;
 static unsigned char reused=1;
+/* Deliberately poison the byte after NUL: empty-path handling must not use it. */
+static char empty_drive[2]={0,':'};
 #ifdef __CC65__
 #pragma data-name(pop)
 #endif
@@ -19,6 +22,7 @@ void transient_main(void) {
     CHECK((unsigned int)source+sizeof source<=0x4000U);
     CHECK((unsigned int)copy+sizeof copy<=0x4000U);
     CHECK(app_get_version()>=0x002E);
+    CHECK(app_path_is_current_drive(empty_drive));
     CHECK(app_mem_bank_alloc(&banks[0])==MEMORY_BANK_OK);
     CHECK(app_mem_bank_alloc(&banks[1])==MEMORY_BANK_OK);
     CHECK(app_mem_bank_object_register("RWTEST",0x8000U,banks,2,&id)==MEMORY_BANK_OK);

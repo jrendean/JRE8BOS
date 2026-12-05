@@ -17,6 +17,11 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.COM") -Destination (Join-Path $staged 'OS/BASIC.COM')
     Copy-Item -LiteralPath (Join-Path $SystemRoot "$board/system.bin") -Destination (Join-Path $staged 'SYSTEM.BIN')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
+    if($case -eq 'audit-utilities') {
+        foreach($utility in @('COPY','MOVE','DIR','LABEL','DEL')) {
+            Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/$utility.COM") -Destination (Join-Path $staged "OS/$utility.COM")
+        }
+    }
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/tests/basic/$board-bank.COM") -Destination (Join-Path $staged 'OS/BNKTEST.COM')
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.OVL"),(Join-Path $BasicRoot "$board/BASICIO.OVL"),(Join-Path $BasicRoot "$board/BASICSTR.OVL"),(Join-Path $BasicRoot "$board/BASICMEM.OVL"),(Join-Path $BasicRoot "$board/BASICCTL.OVL"),(Join-Path $BasicRoot "$board/BASICDEV.OVL"),(Join-Path $BasicRoot "$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
     $fileModule=Join-Path $BasicRoot "$board/BASICFIL.OVL"

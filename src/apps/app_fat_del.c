@@ -1,20 +1,10 @@
 #include "app_common.h"
 #include "app_fat_write.h"
-#include "block_device.h"
-
-static fat_status_t app_fat_write_prepare(void) {
-    if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {
-        return FAT_ERR_MEDIA;
-    }
-    if (block_device_init() != BD_OK) {
-        return FAT_ERR_MEDIA;
-    }
-    return fat_init();
-}
+#include "app_fat_prepare.h"
 
 fat_status_t app_fat_delete_file_zero(const char* path) {
     char app_path_buffer[OS_PATH_MAX];
-    fat_status_t status = app_fat_write_prepare();
+    fat_status_t status = app_fat_prepare();
     if (status != FAT_OK) {
         return status;
     }

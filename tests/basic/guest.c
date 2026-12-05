@@ -120,13 +120,44 @@ int main(int argc,char **argv)
     CHECK(argc==4 || argc==5); machine=malloc(sizeof *machine); CHECK(machine);
     CHECK(emu_board_find(argv[1])); emu_machine_init(machine,emu_board_find(argv[1]));
     CHECK(emu_rom_load(machine,argv[2])==EMU_OK);
-    CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
+    /* No card deliberately exercises the ROM recovery monitor, not SYSTEM. */
+    if(strcmp(test,"rom-monitor")) CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
     CHECK(emu_runner_init(&runner,machine,!strcmp(test,"sieve") && getenv("JRE8BOS_SIEVE_HZ")?
         strtoull(getenv("JRE8BOS_SIEVE_HZ"),NULL,10):10000000)==EMU_OK); machine->uart.output=output;
     CHECK(!machine->vera_irq_connected && !machine->uart_irq_connected);
     basic_profile_init(argv[1]);
     stack_enabled=(unsigned char)(getenv("JRE8BOS_BASIC_STACK")!=NULL);
+    if(!strcmp(test,"rom-monitor")) {
+        wait(0,"\n> "); CHECK(strstr(serial,"Boot FAT:"));
+        offset=command("  help   \r","\n> "); CHECK(strstr(serial+offset,"help - list ROM commands"));
+        offset=command("unknown ignored\r","\n> "); CHECK(strstr(serial+offset,"Unknown command: unknown"));
+        offset=command("   \r","\n> "); CHECK(!strstr(serial+offset,"Unknown command:"));
+        offset=command("media init extra extra\r","\n> "); CHECK(strstr(serial+offset,"Usage: media init"));
+        goto finished;
+    }
     wait(0,"A:\\>");
+    if(!strcmp(test,"audit-palette")) {
+        unsigned char expected[512]; FILE* palette=fopen("assets/vera/default_palette.bin","rb");
+        CHECK(palette); CHECK(fread(expected,1,sizeof expected,palette)==sizeof expected); fclose(palette);
+        CHECK(!memcmp(machine->vera.vram+0x1fa00,expected,sizeof expected));
+        offset=command("VERA VRAM DUMP $1FBF0 16\r","A:\\>");
+        CHECK(strstr(serial+offset,"3C 0F 01 02 03 04 04 06 06 08 08 0A 09 0C 0B 0F"));
+        goto finished;
+    }
+    if(!strcmp(test,"audit-utilities")) {
+        /* Exercise the linked utilities, not just their C-level test fakes.
+         * The harness provides a private disposable FAT image for each run. */
+        offset=command("ECHO AUDIT OK >AUDIT.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"ECHO:"));
+        offset=command("COPY AUDIT.TXT AUDITCP.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"COPY:"));
+        offset=command("MOVE AUDITCP.TXT AUDITMV.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"MOVE:"));
+        offset=command("TYPE AUDITMV.TXT\r","A:\\>"); CHECK(strstr(serial+offset,"AUDIT OK"));
+        offset=command("DIR AUDIT*.TXT\r","A:\\>");
+        CHECK(strstr(serial+offset,"AUDIT.TXT") && strstr(serial+offset,"AUDITMV.TXT") && strstr(serial+offset,"2 entries"));
+        offset=command("LABEL /V\r","A:\\>"); CHECK(strstr(serial+offset,"Total ") && strstr(serial+offset,"Free "));
+        command("DEL AUDIT*.TXT\r","A:\\>");
+        offset=command("DIR AUDIT*.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"AUDITMV.TXT"));
+        goto finished;
+    }
     offset=command("BNKTEST\r","A:\\>"); CHECK(strstr(serial+offset,"PASS BANK WRITE") && !machine->mmu.bank_enabled);
     if(!strcmp(test,"brickrun") || !strcmp(test,"brickrun-profile")) { test_brickrun(argv[1],(unsigned char)!strcmp(test,"brickrun-profile"));goto finished; }
     if(!strcmp(test,"gamecfg")) {test_gamecfg();goto finished;}
@@ -565,15 +596,6 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"FAIL: EXPECTED hello") && !strstr(serial+offset,"BATCH CHECK COMPLETE"));
         command("BYE\r","A:\\>"); goto finished;
     }
-    if(!strcmp(test,"batch-script")) {
-        command("LOAD \"BASIC/BATCHCHK.BAS\"\r","Ready");
-        offset=command("RUN\r","? "); CHECK(strstr(serial+offset,"PASS: STRING/MID$/COMPARISON"));
-        offset=command("hello\r","Ready");
-        CHECK(strstr(serial+offset,"PASS: STRING INPUT/PRINT") && strstr(serial+offset,"BATCH CHECK COMPLETE") && !strstr(serial+offset,"FAIL:"));
-        command("RUN\r","? "); offset=command("wrong\r","Ready");
-        CHECK(strstr(serial+offset,"FAIL: EXPECTED hello") && !strstr(serial+offset,"BATCH CHECK COMPLETE"));
-        command("BYE\r","A:\\>"); goto finished;
-    }
     if(!strcmp(test,"performance-strings") || !strcmp(test,"string-commit")) {
         int profiling=!strcmp(test,"performance-strings");
         puts("WORKLOAD let_string");
@@ -933,13 +955,6 @@ int main(int argc,char **argv)
         offset=command("A=9:PRINT A\r","Ready"); CHECK(strstr(serial+offset,"9\r\n"));
         command("BYE\r","A:\\>"); goto finished;
     }
-    if(!strncmp(test,"fil-",4)) {
-        command("10 OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
-        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error in 10"));
-        offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1\r\n"));
-        offset=command("A=9:PRINT A\r","Ready"); CHECK(strstr(serial+offset,"9\r\n"));
-        command("BYE\r","A:\\>"); goto finished;
-    }
     if(!strncmp(test,"mem-",4)) {
         command("10 DIM A$(0)\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error in 10"));
@@ -1273,7 +1288,10 @@ int main(int argc,char **argv)
     offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5"));
     CHECK(!strstr(serial,"? Syntax error in"));
 finished:
-    if(!strcmp(test,"sieve")) printf("PASS: %s SIEVE at %s Hz\n",argv[1],getenv("JRE8BOS_SIEVE_HZ")?getenv("JRE8BOS_SIEVE_HZ"):"10000000");
+    if(!strcmp(test,"rom-monitor")) printf("PASS: %s ROM recovery monitor commands\n",argv[1]);
+    else if(!strcmp(test,"audit-palette")) printf("PASS: %s ROM uploaded all 512 palette bytes\n",argv[1]);
+    else if(!strcmp(test,"audit-utilities")) printf("PASS: %s utility file round trip and decimal output\n",argv[1]);
+    else if(!strcmp(test,"sieve")) printf("PASS: %s SIEVE at %s Hz\n",argv[1],getenv("JRE8BOS_SIEVE_HZ")?getenv("JRE8BOS_SIEVE_HZ"):"10000000");
     else printf("PASS: %s BASIC %s: SAVE/LOAD or overlay recovery at 10 MHz\n",argv[1],test);
     emu_runner_destroy(&runner); emu_machine_destroy(machine); free(machine); return 0;
 }

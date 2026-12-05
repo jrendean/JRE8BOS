@@ -1,3 +1,9 @@
+/* Imported glyph bytes match Adrian Black's agfa_compugraphics_9000ps repository,
+ * agfa-monitor/vera/font_code437_8x8.bin at c99f9e17acc412d7bef01c86533682d946224125.
+ * https://github.com/misterblack1/agfa_compugraphics_9000ps
+ * Original font author/license are not established by that source. See
+ * THIRD_PARTY.md for the verified hash and unresolved provenance; do not infer
+ * a license from the CP437 character encoding. Glyph data is unchanged. */
 #include "driver_vera_text.h"
 const unsigned char agfa_font_code437_8x8[2048] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3C, 0x42, 0xA5, 0x81, 0xA5, 0x99, 0x42, 0x3C,

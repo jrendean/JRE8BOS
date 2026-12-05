@@ -1,5 +1,13 @@
 # Remaining work: quick wins and shared foundations
 
+2026-12-04 attribution/reuse audit batch is committed at the user's request;
+the [three scoped hardware checks per CPU](CODE_AUDIT_HARDWARE.md) remain pending.
+It covers verified sources, readability/reuse rules, dead code, shared FAT setup
+and decimal formatting, string safety and the restored ROM palette. See the
+[coverage ledger](CODE_AUDIT_FINDINGS.md) for completed slices and remaining
+manual firmware, emulator, app/parser/editor and filesystem review. The broader
+all-code audit stays open; inventory/clone detection does not replace review.
+
 2026-12-04 PCM hard scrub accepted: **19836/9155 Hz stereo on 6502/Z80**,
 up from the accepted 12207/6104-Hz `73612e0` baseline. Both full BLADERAV and
 TAKME runs pass in the unchanged 10-MHz emulator. Hot channel/pitch/cache paths,

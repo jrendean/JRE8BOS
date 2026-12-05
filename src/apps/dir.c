@@ -1,56 +1,7 @@
 #include "app_common.h"
 #include "app_path.h"
 #include "app_status.h"
-
-static void dir_print_size(unsigned long size) {
-    static const unsigned long divisors[] = {
-        1000000000UL,
-        100000000UL,
-        10000000UL,
-        1000000UL,
-        100000UL,
-        10000UL,
-        1000UL,
-        100UL,
-        10UL
-    };
-    unsigned char i;
-    unsigned char started = 0;
-
-    for (i = 0; i < sizeof(divisors) / sizeof(divisors[0]); i++) {
-        unsigned char digit = 0;
-        while (size >= divisors[i]) {
-            size -= divisors[i];
-            digit++;
-        }
-        if (digit != 0 || started) {
-            app_putc((char)('0' + digit));
-            started = 1;
-        }
-    }
-
-    app_putc((char)('0' + (unsigned char)size));
-}
-
-static unsigned char dir_size_digits(unsigned long size) {
-    unsigned char digits = 1;
-
-    while (size >= 10UL) {
-        size /= 10UL;
-        digits++;
-    }
-    return digits;
-}
-
-static void dir_print_size_field(unsigned long size) {
-    unsigned char digits = dir_size_digits(size);
-
-    while (digits < 6) {
-        app_putc(' ');
-        digits++;
-    }
-    dir_print_size(size);
-}
+#include "app_decimal.h"
 
 static void dir_print_2digits(unsigned char value) {
     app_putc((char)('0' + (value / 10)));
@@ -90,7 +41,7 @@ static void dir_print_entry(const os_file_info_t* info) {
     if (info->is_dir) {
         app_puts("<DIR> ");
     } else {
-        dir_print_size_field(info->file_size);
+        app_print_dec32_field(info->file_size,6);
     }
     app_putc(' ');
     app_puts(info->filename);

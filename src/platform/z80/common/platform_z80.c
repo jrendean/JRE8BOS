@@ -1,8 +1,6 @@
+/* ROM/stage/SYSTEM bus adapters. Native apps use app_platform_* modules;
+ * obsolete no-role LCD/LED implementations were removed to keep one owner. */
 #include "driver_16550.h"
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
-#include "driver_hd44780.h"
-#include "driver_led_bank.h"
-#endif
 #if !defined(JRE8BOS_STAGE0)
 #include "driver_vera_text.h"
 #endif
@@ -63,76 +61,9 @@ static unsigned char vera_spi_transfer(unsigned char tx_byte) {
     return z80_io_read_asm((unsigned char)(VERA_BASE_PORT + VERA_SPI_DATA));
 }
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
-static void hd44780_bus_settle_hw(void) {
-    (void)z80_io_read_asm(LCD_PORT_A);
-    (void)z80_io_read_asm(LCD_PORT_A);
-}
-
-static void hd44780_bus_init_hw(void* context) {
-    (void)context;
-    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
-    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
-    z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
-}
-
-static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned char nibble) {
-    (void)context;
-    z80_port_write(LCD_CONTROL_PORT, rs ? LCD_DATA : LCD_COMMAND);
-    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
-    z80_port_write(LCD_PORT_A, (unsigned char)(nibble & 0x0f));
-    hd44780_bus_settle_hw();
-    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
-    hd44780_bus_settle_hw();
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
-    hd44780_bus_settle_hw();
-}
-
-static unsigned char hd44780_read_status_hw(void* context) {
-    unsigned char high_nibble;
-    unsigned char low_nibble;
-
-    (void)context;
-    z80_port_write(LCD_CONTROL_PORT, LCD_PORT_A_INPUT);
-    z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
-    z80_port_write(LCD_CONTROL_PORT, LCD_READ);
-    hd44780_bus_settle_hw();
-
-    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
-    hd44780_bus_settle_hw();
-    high_nibble = z80_io_read_asm(LCD_PORT_A);
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
-    hd44780_bus_settle_hw();
-
-    z80_port_write(LCD_CONTROL_PORT, LCD_ENABLE);
-    hd44780_bus_settle_hw();
-    low_nibble = z80_io_read_asm(LCD_PORT_A);
-    z80_port_write(LCD_CONTROL_PORT, LCD_DISABLE);
-    hd44780_bus_settle_hw();
-
-    z80_port_write(LCD_CONTROL_PORT, LCD_WRITE);
-    z80_port_write(LCD_CONTROL_PORT, LCD_ALL_OUTPUT);
-    z80_port_write(LCD_CONTROL_PORT, LCD_COMMAND);
-
-    return (unsigned char)(((unsigned char)(high_nibble & 0x0f) << 4) |
-                           (unsigned char)(low_nibble & 0x0f));
-}
-
-static void hd44780_delay_long_hw(void* context) {
-    (void)context;
-    volatile unsigned int delay;
-
-    for (delay = 0; delay < 0x0800; delay++) {
-    }
-}
-#endif
 
 static unsigned char uart16550_base_port;
 static uart16550_driver_t terminal_driver;
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
-static hd44780_driver_t lcd_driver;
-#endif
 static void vera_write_register_hw(void* context, unsigned char reg, unsigned char value) {
     unsigned char base_port = *((unsigned char*)context);
 
@@ -150,26 +81,6 @@ static unsigned char vera_base_port;
 static vera_text_driver_t vera_driver;
 #endif
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
-static void led_bank_apply_hw(unsigned char state) {
-    unsigned char mcr = uart16550_read_register(&terminal_driver, UART16550_REG_MCR);
-    unsigned char preserved = (unsigned char)(mcr & (unsigned char)~(UART16550_MCR_LED1 | UART16550_MCR_LED2));
-
-    unsigned char final = (unsigned char)(preserved | state);
-
-    uart16550_write_register(&terminal_driver, UART16550_REG_MCR, final);
-}
-
-static unsigned char led_bank_read_hw(void) {
-    unsigned char mcr = uart16550_read_register(&terminal_driver, UART16550_REG_MCR);
-
-    return (unsigned char)(mcr & (UART16550_MCR_LED1 | UART16550_MCR_LED2));
-}
-
-static const unsigned char led_masks[] = { UART16550_MCR_LED1, UART16550_MCR_LED2 };
-
-static led_bank_driver_t led_driver;
-#endif
 
 static void platform_configure_drivers(void) {
     uart16550_base_port = UART16550_BASE_PORT;
@@ -181,13 +92,6 @@ static void platform_configure_drivers(void) {
     terminal_driver.line_control = 0x03;
     terminal_driver.modem_control = UART16550_MCR_RTS;
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
-    lcd_driver.context = 0;
-    lcd_driver.init_bus = hd44780_bus_init_hw;
-    lcd_driver.write_nibble = hd44780_write_nibble_hw;
-    lcd_driver.read_status = hd44780_read_status_hw;
-    lcd_driver.delay_long = hd44780_delay_long_hw;
-#endif
 
     vera_base_port = VERA_BASE_PORT;
 #if !defined(JRE8BOS_STAGE0)
@@ -202,13 +106,6 @@ static void platform_configure_drivers(void) {
     vera_driver.l0_tilebase = 0x78;
 #endif
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
-    led_driver.count = 2;
-    led_driver.masks = led_masks;
-    led_driver.initial_state = 0;
-    led_driver.read = led_bank_read_hw;
-    led_driver.apply = led_bank_apply_hw;
-#endif
 }
 
 void platform_console_init(void) {
@@ -244,27 +141,6 @@ void platform_input_adapter_read_message(input_adapter_message_t* message) {
 }
 #endif
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
-void lcd_init(void) {
-    hd44780_init(&lcd_driver);
-}
-
-void lcd_putc(char c) {
-    hd44780_putc(&lcd_driver, c);
-}
-
-void lcd_clear(void) {
-    hd44780_clear(&lcd_driver);
-}
-
-void lcd_goto(unsigned char x, unsigned char y) {
-    hd44780_set_cursor(&lcd_driver, x, y);
-}
-
-void lcd_printstring(const char* s) {
-    hd44780_puts(&lcd_driver, s);
-}
-#endif
 
 #if !defined(JRE8BOS_STAGE0)
 void vera_init(void) {
@@ -317,19 +193,6 @@ unsigned char platform_vera_read_reg(unsigned char reg) {
     return vera_read_register_hw(&vera_base_port, reg);
 }
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
-void platform_led_init(void) {
-    led_bank_init(&led_driver);
-}
-
-unsigned char platform_led_count(void) {
-    return led_bank_count(&led_driver);
-}
-
-void platform_led_set(unsigned char led, unsigned char on) {
-    led_bank_set(&led_driver, led, on);
-}
-#endif
 
 void platform_spi_init(void) {
     vera_spi_set_cs(1);

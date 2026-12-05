@@ -1,3 +1,7 @@
+; Adapted/integrated from Bruce Reidenbach's cc65 custom-target guide.
+; https://cc65.github.io/doc/customizing.html
+; See README.md and LICENSE.cc65 here for source comparison and attribution.
+
 ; ---------------------------------------------------------------------------
 ; interrupt.s
 ; ---------------------------------------------------------------------------

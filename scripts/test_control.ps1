@@ -4,6 +4,9 @@ param(
 
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'test_vera_assets.ps1')
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-utilities -Sources @('tests/control/utility_test.c','src/sys/sys_parse.c','src/sys/sys_string.c') -SymbolPrefix utility_test -Z80Define UTILITY_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-decimal -Sources @('tests/control/decimal_test.c','src/apps/app_decimal.c','src/apps/app_decimal_field.c') -SymbolPrefix decimal_test -Z80Define DECIMAL_Z80_TEST -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_control_followup.ps1') -ToolRoot $ToolRoot
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $testOutput = Join-Path $repoRoot 'output/tests/control'
@@ -12,7 +15,7 @@ $compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $codeCompiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cc65
 $testSources = @('tests/control/control_test.c', 'src/sys/sys_input.c',
-    'src/apps/app_control.c', 'src/apps/app_resource.c', 'src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c', 'src/apps/app_vera_assets.c')
+    'src/apps/app_control.c', 'src/apps/app_resource.c', 'src/apps/app_resource_single.c', 'src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c', 'src/apps/app_vera_assets.c')
 $testObjects = @()
 foreach ($source in $testSources) {
     $objectPath = Join-Path $testOutput (([IO.Path]::GetFileNameWithoutExtension($source)) + '.o')

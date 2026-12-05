@@ -1,9 +1,15 @@
 # Repository-wide reuse and technology audit
 
-Requested 2026-12-02. Status: planned; the full audit and resulting fixes are
+Requested 2026-12-02. Status: in progress; the full audit and resulting fixes are
 not complete. This work runs alongside bounded feature delivery, with separate
 commits for independently reviewable findings. It does not authorize an emulator
 rewrite or resume paused emulator feature development.
+
+The current [coverage and findings ledger](CODE_AUDIT_FINDINGS.md) records the
+repository inventory, attribution work, fixes, size measurements and remaining
+manual scope against `a0dcf23`. Reproduce the inventory with
+`powershell -File scripts/audit_source.ps1`; generated clone matches are review
+candidates, not automatic evidence of defects.
 
 First review slice: [MODPLAY optimization and backing services](MODPLAY_OPTIMIZATION.md),
 2026-12-04. Its coverage/decision ledger includes engine, mixer, transport,
@@ -31,7 +37,7 @@ devices/frontends, build/tooling scripts, generators and tests. Account for
 vendored code, generated output and third-party licenses too; distinguish their
 provenance from project-owned implementations before proposing changes.
 
-- [ ] Produce a coverage inventory by area, including reviewed paths/revision,
+- [x] Produce a coverage inventory by area, including reviewed paths/revision,
   reviewer, exclusions and remaining scope. A spot check is not the whole audit.
 - [ ] Find copied logic and redundant wrappers, parsers, conversions, protocols,
   tables, error/cleanup paths, buffers, state and build recipes. Compare behavior

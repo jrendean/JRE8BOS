@@ -47,10 +47,8 @@ if($Guest) {
     & (Join-Path $PSScriptRoot 'build_bank_probe.ps1') -Machine $Machine -ToolRoot $ToolRoot
     $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
     if(!(Test-Path -LiteralPath $library)) { throw 'Guest acceptance needs the emulator core library. Run make emulator first; see tests/basic/README.md.' }
-    $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-    $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
-    Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+
+    Enter-HostCompilerEnvironment
     $filesNative=Join-Path $testRoot 'files-native.exe'
     & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/include /Isrc/apps tests/basic/files_test.c "/Fo$testRoot/" "/Fe$filesNative"
     if($LASTEXITCODE -ne 0) { throw 'Native BASIC FILES fixture build failed' }
@@ -74,7 +72,6 @@ if($Guest) {
         & $native
         if($LASTEXITCODE -ne 0) { throw "Native BASIC fixtures failed: $fixture" }
     }
-    & cl /nologo /MD /O2 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Iemulator/include tests/basic/guest.c $library "/Fo$testRoot/" "/Fe$testRoot/basic-guest.exe"
-    if($LASTEXITCODE -ne 0) { throw 'BASIC guest harness build failed' }
+    $null=Build-HostGuestHarness -Destination "$testRoot/basic-guest.exe"
     & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -Executable (Join-Path $testRoot 'basic-guest.exe') -Faults:$Faults -FlowOnly:$FlowOnly -IoOnly:$IoOnly -ArraysOnly:$ArraysOnly -StringsOnly:$StringsOnly -FunctionsOnly:$FunctionsOnly -ConversionsOnly:$ConversionsOnly -Full:$Full -Benchmark:$Benchmark -Machine $Machine
 }

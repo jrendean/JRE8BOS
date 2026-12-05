@@ -9,12 +9,11 @@ int sys_strcmp(const char* a, const char* b) {
 }
 
 char* sys_strchr(char* s, char c) {
-    while (*s != '\0') {
+    do {
         if (*s == c) {
             return s;
         }
-        s++;
-    }
+    } while (*s++ != '\0');
     return 0;
 }
 

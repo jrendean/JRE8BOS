@@ -1,3 +1,5 @@
+/* ROM/stage/SYSTEM bus adapters. Native apps use app_platform_* modules;
+ * obsolete no-role LCD/LED implementations were removed to keep one owner. */
 #include "driver_16550.h"
 #if !defined(JRE8BOS_STAGE0)
 #include "driver_vera_text.h"
@@ -116,38 +118,6 @@ void platform_input_adapter_read_message(input_adapter_message_t* message) {
 }
 #endif
 
-#if !defined(JRE8BOS_ROM) && !defined(JRE8BOS_STAGE0) && !defined(JRE8BOS_SYSTEM)
-void lcd_init(void) {
-}
-
-void lcd_putc(char c) {
-    (void)c;
-}
-
-void lcd_clear(void) {
-}
-
-void lcd_goto(unsigned char x, unsigned char y) {
-    (void)x;
-    (void)y;
-}
-
-void lcd_printstring(const char* s) {
-    (void)s;
-}
-
-void platform_led_init(void) {
-}
-
-unsigned char platform_led_count(void) {
-    return 0;
-}
-
-void platform_led_set(unsigned char led, unsigned char on) {
-    (void)led;
-    (void)on;
-}
-#endif
 
 #if !defined(JRE8BOS_STAGE0)
 void vera_init(void) {

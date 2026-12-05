@@ -29,3 +29,22 @@ function Resolve-ToolchainTool {
     if ($found) { return $found.Source }
     throw "Missing $Command. Install $Tool under $ToolRoot or add its bin directory to PATH. See GETTING_STARTED.md."
 }
+
+# Guest suites share one strict host build contract. Keep each executable's
+# objects separate so parallel suites cannot race on a common guest.obj.
+# Compilation output is informational; the only pipeline result is the path.
+function Build-HostGuestHarness {
+    param([Parameter(Mandatory=$true)][string]$Destination,
+          [string]$Source='tests/basic/guest.c')
+    Enter-HostCompilerEnvironment
+    $repo=Split-Path $PSScriptRoot -Parent
+    $library=Join-Path $repo 'output/emulator/msvc/jre8emu_core.lib'
+    if(!(Test-Path -LiteralPath $library)){throw 'Build the existing emulator core first: make emulator'}
+    $binary=if([IO.Path]::IsPathRooted($Destination)){$Destination}else{Join-Path $repo $Destination}
+    $sourcePath=if([IO.Path]::IsPathRooted($Source)){$Source}else{Join-Path $repo $Source}
+    $objects=Join-Path (Split-Path $binary -Parent) ([IO.Path]::GetFileNameWithoutExtension($binary)+'-build')
+    New-Item -ItemType Directory -Force $objects | Out-Null
+    & cl /nologo /MD /O2 /W4 /WX /D_CRT_SECURE_NO_WARNINGS "/I$repo/emulator/include" $sourcePath $library "/Fo$objects/" "/Fe$binary" | ForEach-Object {Write-Host $_}
+    if($LASTEXITCODE){throw "Guest harness compilation failed: $Source"}
+    return $binary
+}

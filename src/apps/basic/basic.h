@@ -7,11 +7,7 @@
 #define BASIC_LINE_BYTES 80
 #define BASIC_DEPTH 4
 #ifndef BASIC_IO_BYTES
-#ifdef JRE8BOS_APP
 #define BASIC_IO_BYTES 64
-#else
-#define BASIC_IO_BYTES 64
-#endif
 #endif
 #define BASIC_NO_STORE 255
 #ifdef JRE8BOS_APP

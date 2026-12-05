@@ -1,7 +1,7 @@
 #include "app_resource_internal.h"
 #include "app_control.h"
 
-#ifdef __CC65__
+#if defined(__CC65__) && defined(JRE8BOS_APP)
 #pragma data-name(push,"BANKDATA")
 #endif
 /* Nonreentrant loader state: initialized, nonbanked storage; OS output
@@ -116,6 +116,6 @@ void app_resource_release(unsigned char object_id) {
 }
 
 
-#ifdef __CC65__
+#if defined(__CC65__) && defined(JRE8BOS_APP)
 #pragma data-name(pop)
 #endif

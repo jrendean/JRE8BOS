@@ -38,9 +38,13 @@ int sys_hex_digit_value(char c) {
 
 int sys_parse_hex_byte(const char* s, unsigned char* value) {
     int high = sys_hex_digit_value(s[0]);
-    int low = sys_hex_digit_value(s[1]);
+    int low;
 
-    if (high < 0 || low < 0) {
+    /* An empty/invalid first character must not read a second byte. Word
+     * parsing reuses this on the terminator of a short hexadecimal string. */
+    if (high < 0) return 0;
+    low = sys_hex_digit_value(s[1]);
+    if (low < 0) {
         return 0;
     }
 

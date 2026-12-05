@@ -1,22 +1,12 @@
 #include "app_common.h"
 #include "app_fat_write.h"
-#include "block_device.h"
+#include "app_fat_prepare.h"
 
 static char app_path_buffer[OS_PATH_MAX];
 static char app_new_name_buffer[OS_PATH_MAX];
 
-static fat_status_t app_fat_write_prepare(void) {
-    if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {
-        return FAT_ERR_MEDIA;
-    }
-    if (block_device_init() != BD_OK) {
-        return FAT_ERR_MEDIA;
-    }
-    return fat_init();
-}
-
 fat_status_t app_fat_rename_file(const char* old_path, const char* new_filename) {
-    fat_status_t status = app_fat_write_prepare();
+    fat_status_t status = app_fat_prepare();
     if (status != FAT_OK) {
         return status;
     }

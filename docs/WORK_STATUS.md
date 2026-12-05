@@ -1,5 +1,20 @@
 # Work status and completion boundaries
 
+2026-12-04 attribution/reuse audit is in progress. The
+[coverage/findings ledger](CODE_AUDIT_FINDINGS.md) distinguishes reviewed fixes
+from remaining manual scope. This batch consolidates FAT setup and decimal
+formatting, remove unused code, fix short-string handling, record verified
+external sources and restore the complete ROM palette. The palette still takes
+512 bytes; both ROM images remain 32 KB. Asset checks and boot-upload comparisons
+pass on both emulated CPUs. The user requested committing this batch before
+hardware acceptance; the three checks remain pending on both CPUs. No ATtiny
+reflash is involved. Matching SYSTEM, affected utilities
+and FWRITE are now staged in `output/sd/<cpu>`, with refreshed emulator SD images.
+ROMs are in `output/rom/<cpu>/rom_burn.bin`. The
+[hardware handoff](CODE_AUDIT_HARDWARE.md) has three checks per board and a
+hash manifest. Record hardware acceptance separately when reported;
+the coverage ledger explicitly retains the broader audit's remaining work.
+
 2026-12-04 [SIEVE benchmark](SIEVE.md) implemented: shared standard C and complete 65C02/Z80 assembly, automatic repeated compact results and app-specific compiler profiles. Correctness/bitmap/cancellation and unchanged-emulator comparisons pass at 1/10/20 MHz for baseline, 10 MHz for speed. Only the new UTILS/SIEVE.COM is staged; SYSTEM/ROM remain unchanged. The user supplies both baseline C/ASM pairs on both physical boards (2026-12-04): every frame count matches the emulator exactly, 514/159 on 6502 and 329/228 on Z80 at the established 10-MHz configuration. This bounded comparison is complete; no emulator timing correction is indicated. Speed-profile hardware and other crystal speeds remain untested. Source attribution and high-level explanation are recorded; the repository-wide audit remains open.
 
 2026-12-04 PCM hard scrub accepted: **19836/9155 Hz stereo on 6502/Z80**,

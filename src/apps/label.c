@@ -2,38 +2,9 @@
 #include "app_fat_info.h"
 #include "app_fat_write.h"
 #include "app_status.h"
+#include "app_decimal.h"
 
 static char label[12];
-
-static void label_print_size(unsigned long size) {
-    static const unsigned long divisors[] = {
-        1000000000UL,
-        100000000UL,
-        10000000UL,
-        1000000UL,
-        100000UL,
-        10000UL,
-        1000UL,
-        100UL,
-        10UL
-    };
-    unsigned char i;
-    unsigned char started = 0;
-
-    for (i = 0; i < sizeof(divisors) / sizeof(divisors[0]); i++) {
-        unsigned char digit = 0;
-        while (size >= divisors[i]) {
-            size -= divisors[i];
-            digit++;
-        }
-        if (digit != 0 || started) {
-            app_putc((char)('0' + digit));
-            started = 1;
-        }
-    }
-
-    app_putc((char)('0' + (unsigned char)size));
-}
 
 static unsigned char label_is_verbose_arg(const char* arg) {
     if (arg[0] != '/') {
@@ -94,16 +65,16 @@ static fat_status_t label_print_media_info(void) {
     app_puts(media.high_capacity ? " SDHC\n" : " SDSC\n");
 
     app_puts("Cluster ");
-    label_print_size(cluster_bytes);
+    app_print_dec32(cluster_bytes);
     app_puts(" bytes\n");
     app_puts("Total ");
-    label_print_size(total_bytes);
+    app_print_dec32(total_bytes);
     app_puts(" bytes\n");
     app_puts("Free ");
-    label_print_size(free_bytes);
+    app_print_dec32(free_bytes);
     app_puts(" bytes\n");
     app_puts("Used ");
-    label_print_size(used_bytes);
+    app_print_dec32(used_bytes);
     app_puts(" bytes\n");
     return FAT_OK;
 }

@@ -24,6 +24,25 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   nearby documentation, preserving applicable license/notice requirements.
   Explain algorithms, invariants and unusual hardware/optimization choices for
   human readers; avoid line-by-line narration and invented origins.
+- Treat cleanup as part of normal changes: inspect touched code and its callers
+  for stale/dead implementations, redundant logic/state, unsafe bounds and error
+  handling, hidden ownership assumptions, and unnecessary work or allocation.
+  Fix confirmed issues within scope; record broader findings in CODE_AUDIT.
+  Check build/test references before removing a file, and preserve generated
+  inputs, vendor notices, independent test oracles and deliberate CPU differences.
+- Sharing must earn its cost on constrained targets. Measure linked code/data,
+  stack/bank effects and relevant timing on each affected CPU; a shorter source
+  file is not proof of smaller or faster output. Rework or document regressions
+  rather than presenting them as optimizations. Keep global compiler/ABI changes
+  separate until representative consumers demonstrate a benefit.
+- Build before/after measurements from identified source revisions with the
+  same toolchain and flags. Existing output files may be stale; never attribute
+  their size/timing differences to a refactor without a fresh baseline. Keep
+  optional code in separate link units when that avoids unused dependencies,
+  and inspect generated code before blaming or changing optimization flags.
+- Validate the changed behavior with focused automatic checks. State the exact
+  scope of remaining hardware work and keep manual input/output short; do not
+  reopen unrelated accepted suites or claim the whole audit complete from a scan.
 
 - Every BASIC feature, keyword, syntax or semantic change must update
   `docs/basic/BASIC_REFERENCE.md`, `docs/basic/BASIC_COMPATIBILITY.md` and relevant examples

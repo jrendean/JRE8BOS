@@ -12,7 +12,7 @@ $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $sources = @('tests/fat/memory_test.c', 'src/drivers/fat_read.c',
     'src/drivers/fat_legacy_lookup.c',
     'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c', 'src/drivers/fat_file_write.c',
-    'src/drivers/fat_delete.c', 'src/apps/app_fat_copy.c', 'src/apps/app_fat_del.c')
+    'src/drivers/fat_delete.c', 'src/apps/app_fat_copy.c', 'src/apps/app_fat_del.c', 'src/apps/app_fat_prepare.c')
 $objects = @()
 foreach ($source in $sources) {
     $object = Join-Path $testOutput ([IO.Path]::GetFileNameWithoutExtension($source) + '.o')

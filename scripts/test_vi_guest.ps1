@@ -1,16 +1,14 @@
 param([string[]]$OnlyCase=@('normal','typing','writer-missing','ui-corrupt','catalog'),
       [ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
 $repoRoot=Split-Path $PSScriptRoot -Parent
 $testRoot=Join-Path $repoRoot 'output/tests/vi'
 $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
 if(!(Test-Path -LiteralPath $library)) { throw 'VI guest checks need the existing emulator core library (make emulator)' }
-$vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-$vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
-Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
-& cl /nologo /MD /O2 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Iemulator/include tests/vi/guest.c $library "/Fo$testRoot/" "/Fe$testRoot/guest.exe"
-if($LASTEXITCODE -ne 0) { throw 'VI guest runner compilation failed' }
+
+Enter-HostCompilerEnvironment
+$null=Build-HostGuestHarness -Destination "$testRoot/guest.exe" -Source tests/vi/guest.c
 $runRoot=Join-Path $testRoot ([guid]::NewGuid().ToString('N'))
 foreach($board in $Machine) {
     foreach($case in $OnlyCase) {

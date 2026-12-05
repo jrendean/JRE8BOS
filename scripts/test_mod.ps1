@@ -42,8 +42,7 @@ if($Guest) {
         $env:JRE8BOS_MOD_WARM_ONLY=if($WarmOnly){'1'}else{$null}
         $env:JRE8BOS_MOD_CORPUS_ONLY=if($CorpusOnly){'1'}else{$null}
         $env:JRE8BOS_MOD_LARGE_SECONDS="$LargeSeconds";$env:JRE8BOS_MOD_LARGE_SONG=$LargeSong
-        & cl /nologo /MD /O2 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Iemulator/include tests/basic/guest.c output/emulator/msvc/jre8emu_core.lib "/Fo$out/" "/Fe$out/mod-guest.exe"
-        if($LASTEXITCODE){throw 'MOD guest harness build failed'}
+        $null=Build-HostGuestHarness -Destination "$out/mod-guest.exe"
         & (Join-Path $repo 'tests/basic/smoke.ps1') -Executable "$out/mod-guest.exe" -Machine $Machine -Case modplay
     } finally {$env:JRE8BOS_MOD_PROBE_ONLY=$oldProbe;$env:JRE8BOS_MOD_LARGE_ONLY=$oldLarge;$env:JRE8BOS_MOD_WARM_ONLY=$oldWarm;$env:JRE8BOS_MOD_CORPUS_ONLY=$oldCorpus;$env:JRE8BOS_MOD_LARGE_SECONDS=$oldSeconds;$env:JRE8BOS_MOD_LARGE_SONG=$oldSong;Pop-Location}
 }

@@ -1,3 +1,7 @@
+/* Effect behavior reference: ProTracker replayer, 8bitbubsy/pt2-clone.
+ * https://github.com/8bitbubsy/pt2-clone/blob/master/src/pt2_replayer.c
+ * Local bounded semantics/deviations and tests are documented in docs/MODPLAY.md;
+ * this reference is not a claim of full ProTracker compatibility. */
 #include "app_mod.h"
 #ifdef __CC65__
 #pragma register-vars(push,on)

@@ -16,8 +16,7 @@ if($Guest){
     if(!(Test-Path $library)){throw 'Build the existing emulator core first: make emulator'}
     Push-Location $repoRoot
     try {
-        & cl /nologo /MD /O2 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Iemulator/include tests/basic/guest.c $library "/Fo$root/" "/Fe$root/brickrun-guest.exe"
-        if($LASTEXITCODE){throw 'Native guest harness compilation failed'}
+        $null=Build-HostGuestHarness -Destination "$root/brickrun-guest.exe"
         & (Join-Path $repoRoot 'tests/basic/smoke.ps1') -Executable "$root/brickrun-guest.exe" -Machine $Machine -Case brickrun,brickrun-profile
     } finally {Pop-Location}
 }

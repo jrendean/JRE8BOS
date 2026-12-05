@@ -5,6 +5,10 @@ maintain the project. Chat history and access to Codex are not prerequisites.
 The source defines implemented behavior; documentation explains contracts and
 intent, and tests/evidence state what has actually been checked.
 
+See [external origins and notices](../THIRD_PARTY.md) and the
+[audit coverage/findings](CODE_AUDIT_FINDINGS.md) for source history, confirmed
+cleanup decisions, reproducible checks and work still awaiting review.
+
 ## Start here
 
 Game contributors must also follow [GAME_DEVELOPMENT](GAME_DEVELOPMENT.md),
@@ -43,6 +47,21 @@ Start from a real command or fixture, find its dispatch, follow the public
 interface to its shared implementation, then inspect the CPU backend. Compare
 the matching test before editing. Distinguish shared source from compiled copies
 in different overlays; native games can use SDK media helpers without BASIC.
+
+Three useful traces through the current shared code:
+
+| Operation | Follow the implementation | Boundary to preserve |
+| --- | --- | --- |
+| BASIC SAVE | `src/apps/basic/basic_app.c` loads `app_file_overlay.c` through `app_overlay.c`; the writer uses `app_fat_file_write.c`, `app_fat_prepare.c` and the shared FAT/block drivers. `scripts/app_overlay_build.ps1` builds that same FWRITE module for BASIC, VI and GAMECFG. | The interpreter's bank object remains owned by BASIC; the writer streams it while its code occupies the overlay window. Keep caller data outside that window and preserve commit/error cleanup. |
+| COPY/MOVE | `src/apps/copy.c` / `move.c` implement command policy; `app_fat_copy.c` uses resident file reads and app-local FAT mutation drivers. `app_fat_prepare.c` supplies the common mount sequence. | MOVE deletes the source after successful copying; overwrite/cancellation boundaries belong to the command contract. A shared helper must not merge independent FAT state or reorder transactions. |
+| MOD playback | `src/apps/modplay.c` coordinates loading/playback; `app_mod.c` / `app_mod_fx.c` handle tracker semantics; shared resource, PCM and mixer modules handle banked samples, mixing and VERA output. | Native mixer kernels sit behind the shared C interface. Keep bank ownership, FIFO deadlines and cleanup distinct from optional UI work. See MODPLAY's optimization reports for measured tradeoffs. |
+
+The two implementations of a CPU backend are intentional. Separate optional
+link units are intentional too: LABEL links plain decimal output, while DIR
+also links field padding. Source reuse should not force unrelated code into a
+small executable. Read the app source lists in `makefile` and overlay build
+recipes to determine what is actually linked; a nearby file is not necessarily
+a live dependency.
 
 ## Reproduce and assess a change
 
@@ -89,8 +108,13 @@ its constraints exist and identify the next unresolved task. If that requires
 asking the original author or assistant, record the missing explanation as a
 documentation defect and fix it with the relevant work.
 
-Current native game candidate: [BRICK RUN](BRICKRUN.md) documents model/render/controller boundaries, editable embedded assets, exact test commands and the remaining physical/pacing gates.
+Current native game: [BRICK RUN](BRICKRUN.md) documents model/render/controller boundaries, editable embedded assets, exact test commands and scoped acceptance/pacing limits.
 
 Current handoff: [PSG_EFFECTS](completed/PSG_EFFECTS.md) records the shared core, BASIC/native consumers and their validation/acceptance. [MOD_ASSESSMENT](MOD_ASSESSMENT.md) records
 read-only corpus findings, not a working player. [CODE_AUDIT](CODE_AUDIT.md)
 defines the requested whole-repository reuse and language/framework review.
+
+The working player is documented in [MODPLAY](MODPLAY.md); the assessment above
+is its earlier feasibility record. The current pending hardware handoff is
+[the attribution/reuse audit](CODE_AUDIT_HARDWARE.md). Its manifest identifies
+the final ROMs and staged SD files; old reports do not add tests to that handoff.

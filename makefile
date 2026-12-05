@@ -78,45 +78,45 @@ APP_FAT_TIMESTAMP_SRCS = src/drivers/fat_timestamp.c
 APP_FAT_TIMESTAMP_APPS = LABEL TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_6502_SRCS_$(app) += src/platform/6502/app/rtc_timestamp_6502.s))
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_Z80_SRCS_$(app) += src/platform/z80/app/rtc_timestamp_z80.asm))
-APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_file_write.c src/apps/app_fat_file_append.c src/apps/app_platform_block.c \
+APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_file_write.c src/apps/app_fat_file_append.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) \
 	src/drivers/fat_file_write.c src/drivers/fat_file_append.c
 APP_FAT_INFO_SRCS = src/apps/app_fat_info.c
-APP_FAT_COPY_SRCS = src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
+APP_FAT_COPY_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_copy.c src/drivers/fat_delete.c
-APP_FAT_MOVE_SRCS = src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
+APP_FAT_MOVE_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_copy.c src/drivers/fat_delete.c
-APP_FAT_TOUCH_SRCS = src/apps/app_fat_touch.c src/apps/app_platform_block.c \
+APP_FAT_TOUCH_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_touch.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_touch.c
-APP_FAT_DEL_SRCS = src/apps/app_fat_del.c src/apps/app_platform_block.c \
+APP_FAT_DEL_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_delete.c
-APP_FAT_REN_SRCS = src/apps/app_fat_ren.c src/apps/app_platform_block.c \
+APP_FAT_REN_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_ren.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rename.c
-APP_FAT_MKDIR_SRCS = src/apps/app_fat_mkdir.c src/apps/app_platform_block.c \
+APP_FAT_MKDIR_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_mkdir.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_mkdir.c
-APP_FAT_RMDIR_SRCS = src/apps/app_fat_rmdir.c src/apps/app_platform_block.c \
+APP_FAT_RMDIR_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_rmdir.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rmdir.c
-APP_FAT_LABEL_SRCS = src/apps/app_fat_label.c src/apps/app_platform_block.c \
+APP_FAT_LABEL_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_label.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_media.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_label.c
-APP_FAT_ATTR_SRCS = src/apps/app_fat_attr.c src/apps/app_platform_block.c \
+APP_FAT_ATTR_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_attr.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_attr.c
@@ -133,9 +133,9 @@ APP_SRCS_BANK = src/apps/app_platform_bank.c src/apps/bank.c
 APP_6502_SRCS_BANK = src/platform/6502/app/app_platform_bank_6502.s
 APP_SRCS_TYPE = src/apps/type.c src/apps/app_status.c
 APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
-APP_SRCS_LABEL = src/apps/label.c src/apps/app_status.c $(APP_FAT_INFO_SRCS) $(APP_FAT_LABEL_SRCS)
+APP_SRCS_LABEL = src/apps/label.c src/apps/app_decimal.c src/apps/app_status.c $(APP_FAT_INFO_SRCS) $(APP_FAT_LABEL_SRCS)
 APP_SRCS_PWD = src/apps/pwd.c
-APP_SRCS_DIR = src/apps/dir.c src/apps/app_status.c
+APP_SRCS_DIR = src/apps/dir.c src/apps/app_decimal.c src/apps/app_decimal_field.c src/apps/app_status.c
 APP_SRCS_DATE = src/apps/date.c src/apps/app_platform_i2c.c \
 	src/drivers/i2c.c src/drivers/rtc_mcp7940n.c
 APP_SRCS_I2C = src/apps/i2cdiag.c src/apps/app_platform_i2c.c src/drivers/i2c.c

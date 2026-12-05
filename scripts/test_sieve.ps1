@@ -15,8 +15,7 @@ if($Guest) {
     $oldClock=$env:JRE8BOS_SIEVE_HZ
     try {
         & (Join-Path $PSScriptRoot 'build_bank_probe.ps1') -Machine $Machine
-        & cl /nologo /MD /O2 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Iemulator/include tests/basic/guest.c output/emulator/msvc/jre8emu_core.lib /Fooutput/tests/ /Feoutput/tests/sieve-guest.exe
-        if($LASTEXITCODE){throw 'SIEVE guest harness build failed'}
+        $null=Build-HostGuestHarness -Destination "output/tests/sieve-guest.exe"
         $env:JRE8BOS_SIEVE_HZ="$ClockHz"
         & (Join-Path $repo 'tests/basic/smoke.ps1') -Executable output/tests/sieve-guest.exe -NativeRoot $NativeRoot -Machine $Machine -Case sieve
     } finally {$env:JRE8BOS_SIEVE_HZ=$oldClock;Pop-Location}

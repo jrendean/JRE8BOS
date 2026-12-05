@@ -5,8 +5,7 @@ if($Guest) {
     . (Join-Path $PSScriptRoot 'toolchain.ps1');Enter-HostCompilerEnvironment
     $repo=Split-Path $PSScriptRoot -Parent;$out=Join-Path $repo 'output/tests';Push-Location $repo
     try {
-        & cl /nologo /MD /O2 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Iemulator/include tests/basic/guest.c output/emulator/msvc/jre8emu_core.lib "/Fo$out/" "/Fe$out/game-settings-guest.exe"
-        if($LASTEXITCODE){throw 'Settings guest build failed'}
+        $null=Build-HostGuestHarness -Destination "$out/game-settings-guest.exe"
         & (Join-Path $repo 'tests/basic/smoke.ps1') -Executable "$out/game-settings-guest.exe" -Machine $Machine -Case gamecfg
     } finally {Pop-Location}
 }

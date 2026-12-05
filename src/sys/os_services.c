@@ -85,7 +85,8 @@ static const char* os_strip_current_drive(const char* path) {
 }
 
 static unsigned char os_uses_supported_drive(const char* path) {
-    return (unsigned char)(path[1] != ':' || sys_ascii_upper_char(path[0]) == 'A');
+    /* Empty means the current drive, independent of bytes beyond its NUL. */
+    return (unsigned char)(path[0] == '\0' || path[1] != ':' || sys_ascii_upper_char(path[0]) == 'A');
 }
 
 static unsigned char os_path_has_separator(const char* path) {

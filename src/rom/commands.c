@@ -62,7 +62,6 @@ static const command_entry_t command_table[] = {
 #define COMMAND_COUNT (sizeof(command_table) / sizeof(command_table[0]))
 
 static unsigned int loaded_entry_address;
-static unsigned int loaded_byte_count;
 static unsigned char has_loaded_entry;
 static unsigned char media_ready;
 static block_device_backend_t media_backend = MEDIA_DEFAULT_BACKEND;
@@ -80,32 +79,6 @@ static int rom_strcmp(const char* a, const char* b) {
     }
 
     return (int)((unsigned char)*a - (unsigned char)*b);
-}
-
-static int tokenize_command(char* cmd, char* argv[], int max_args) {
-    int argc = 0;
-
-    while (*cmd != '\0' && argc < max_args) {
-        while (*cmd == ' ' || *cmd == '\t') {
-            cmd++;
-        }
-
-        if (*cmd == '\0') {
-            break;
-        }
-
-        argv[argc++] = cmd;
-
-        while (*cmd != '\0' && *cmd != ' ' && *cmd != '\t') {
-            cmd++;
-        }
-
-        if (*cmd != '\0') {
-            *cmd++ = '\0';
-        }
-    }
-
-    return argc;
 }
 
 static const char* fat_status_text(fat_status_t status) {
@@ -265,21 +238,18 @@ unsigned char commands_boot_system(void) {
     trace_puts("...\n");
 
     loaded_entry_address = MEDIA_DEFAULT_LOAD_ADDR;
-    loaded_byte_count = 0;
     has_loaded_entry = 1;
     max_bytes = (media_file_entry.file_size > 0xFFFFUL) ? 0xFFFFU : (unsigned int)media_file_entry.file_size;
 
     status = fat_read_file_bytes(&media_file_entry, 0, (unsigned char*)MEDIA_DEFAULT_LOAD_ADDR, max_bytes, &bytes_read);
     if (status != FAT_OK) {
         media_ready = 0;
-        loaded_byte_count = 0;
         console_puts("Boot load: ");
         console_puts(fat_status_text(status));
         console_putc('\n');
         return 0;
     }
 
-    loaded_byte_count = bytes_read;
 
     boot_run_program(MEDIA_DEFAULT_LOAD_ADDR);
     return 1;
@@ -498,7 +468,7 @@ void commands_execute(const char* cmd) {
     }
     buffer[i] = '\0';
 
-    argc = tokenize_command(buffer, argv, MAX_COMMAND_ARGS);
+    argc = sys_tokenize(buffer, argv, MAX_COMMAND_ARGS);
     if (argc == 0) {
         return;
     }

@@ -24,6 +24,20 @@ int main(int argc,char **argv)
     CHECK(a.selected==0 && a.cpu[0].mhz==10 && a.cpu[1].mhz==10);
     CHECK(!a.cpu[0].serial && !a.cpu[1].serial);
     CHECK(a.cpu[0].show_info && a.cpu[1].show_info);
+    for(i=0;i<DESKTOP_CPU_COUNT;++i) {
+        char expected[DESKTOP_PATH_CAPACITY];
+        snprintf(expected,sizeof expected,"%s\\output\\emulator\\images\\%s\\sdcard.img",root,desktop_cpu_names[i]);
+        CHECK(!strcmp(a.cpu[i].image,expected));
+    }
+    CHECK(WritePrivateProfileStringA("6502","SDImage","output/images/6502/sdcard.img",file));
+    CHECK(WritePrivateProfileStringA("z80","SDImage","custom disk.img",file));
+    desktop_settings_load(&b,root,file);
+    CHECK(!strcmp(b.cpu[0].image,a.cpu[0].image));
+    {
+        char expected[DESKTOP_PATH_CAPACITY];
+        snprintf(expected,sizeof expected,"%s\\custom disk.img",root);
+        CHECK(!strcmp(b.cpu[1].image,expected));
+    }
     for(i=0;i<DESKTOP_SPEED_COUNT;++i) CHECK(desktop_speed_valid(desktop_speeds[i]));
     CHECK(!desktop_speed_valid(0) && !desktop_speed_valid(3) && !desktop_speed_valid(11));
     a.selected=1; a.cpu[0].mhz=8; a.cpu[1].mhz=20; a.cpu[0].serial=true;

@@ -37,6 +37,8 @@ MOS6502_VERA_SD_FAST_READ_SRC = src/platform/6502/common/vera_sd_read_6502.s
 MOS6502_VERA_SD_FAST_WRITE_SRC = src/platform/6502/common/vera_sd_write_6502.s
 
 OUTDIR = output
+LOGDIR = $(OUTDIR)/logs
+EXPERIMENTDIR = $(OUTDIR)/experiments
 OUT6502 = $(OUTDIR)/6502
 OUTZ80 = $(OUTDIR)/z80
 OUTATTINY = $(OUTDIR)/attiny
@@ -87,11 +89,11 @@ APP_FAT_INFO_SRCS = src/apps/app_fat_info.c
 APP_FAT_COPY_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_copy.c src/drivers/fat_delete.c
+	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_copy.c src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
 APP_FAT_MOVE_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_copy.c src/drivers/fat_delete.c
+	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_copy.c src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
 APP_FAT_TOUCH_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_touch.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -99,11 +101,11 @@ APP_FAT_TOUCH_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_touch.c src/app
 APP_FAT_DEL_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_delete.c
+	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
 APP_FAT_REN_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_ren.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rename.c
+	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rename.c src/drivers/fat_entry_reload.c
 APP_FAT_MKDIR_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_mkdir.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -111,7 +113,7 @@ APP_FAT_MKDIR_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_mkdir.c src/app
 APP_FAT_RMDIR_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_rmdir.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rmdir.c
+	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rmdir.c src/drivers/fat_entry_reload.c
 APP_FAT_LABEL_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_label.c src/apps/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
@@ -244,6 +246,7 @@ help:
 	@echo Test: make test, make test_input, make test_media, make test_basic, make test_vi, make test_control, make test_fat, make test_psg, make test_brickrun, make test_mod, make test_game_settings
 	@echo Emulator: make emulator, make test_emulator
 	@echo Inspect: make validate, make size
+	@echo Organize auxiliary output: make organize_output
 	@echo Clean generated files: make clean
 	@echo See GETTING_STARTED.md for setup and optional hardware programming.
 
@@ -262,6 +265,7 @@ test:
 
 test_tools:
 	$(PS_SCRIPT) tests/tools/test_emulator_sd.ps1
+	$(PS_SCRIPT) tests/tools/test_output_layout.ps1
 
 ifeq ($(OS),Windows_NT)
 emulator:
@@ -334,10 +338,20 @@ validate_z80:
 
 .PHONY: all system 6502 z80 6502_build z80_build size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 attiny_input_adapter attiny_input_adapter_program z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
-directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${OUTATTINY} ${ROMDIR} ${ROM6502} ${ROMZ80} ${SDDIR} ${SD6502} ${SDZ80}
+.PHONY: organize_output
+organize_output:
+	$(PS_SCRIPT) scripts/organize_output.ps1 -OutputRoot "$(OUTDIR)"
+
+directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${OUTATTINY} ${ROMDIR} ${ROM6502} ${ROMZ80} ${SDDIR} ${SD6502} ${SDZ80} ${LOGDIR} ${EXPERIMENTDIR}
 
 ${OUTDIR}:
 	${MKDIR} ${OUTDIR} ${MKDIR_QUIET}
+
+${LOGDIR}: ${OUTDIR}
+	${MKDIR} ${LOGDIR} ${MKDIR_QUIET}
+
+${EXPERIMENTDIR}: ${OUTDIR}
+	${MKDIR} ${EXPERIMENTDIR} ${MKDIR_QUIET}
 
 ${OUT6502}: ${OUTDIR}
 	${MKDIR} ${OUT6502} ${MKDIR_QUIET}

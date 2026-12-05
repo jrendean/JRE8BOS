@@ -21,6 +21,7 @@ static unsigned char mode, volume, read_failed, write_failed;
 static unsigned char opened, closed, invalidated, mount_reads;
 static unsigned int source_offset, source_size;
 static unsigned int fail_read_lba=0xFFFF,fail_write_lba=0xFFFF;
+static unsigned char skip_fail_reads;
 static unsigned int fat_sector_reads;
 static unsigned char wide_mode;
 static unsigned char wide_pattern(unsigned long offset) {
@@ -108,7 +109,10 @@ block_device_status_t block_device_read(unsigned int lba, unsigned char* data) {
     }
     assert(lba < SECTORS);
     if(lba==volume+1 || lba==volume+2) ++fat_sector_reads;
-    if(lba==fail_read_lba) { fail_read_lba=0xFFFF; return BD_ERR_IO; }
+    if(lba==fail_read_lba) {
+        if(skip_fail_reads) --skip_fail_reads;
+        else {fail_read_lba=0xFFFF; return BD_ERR_IO;}
+    }
     if (lba == 0) {
         mount_reads++;
         if (mode == REMOUNT_FAILURE && mount_reads == 2) return BD_ERR_IO;
@@ -285,12 +289,14 @@ static void run_cursor(void) {
         wide_mode=0;
     }
 }
+#include "mutation.inc"
 static void run(void) {
     fat_status_t status;
     fat_dirent_t found;
     unsigned int cluster, next, i;
     const char* src = mode == NESTED ? "DIR/NEST.BIN" : "SOURCE.BIN";
     const char* dst = mode == NESTED ? "DIR/DEST.BIN" : "DEST.BIN";
+    if(mode>=27) { run_mutation(); return; }
     if(mode==26) { run_cursor(); return; }
     if(mode>=22) { run_stream(); return; }
     if(mode>=12) { run_write(); return; }
@@ -369,7 +375,7 @@ int main(int argc, char** argv) {
     assert(argc == 2);
     mode = (unsigned char)(argv[1][0] - '0');
     if (argv[1][1]) mode = (unsigned char)(mode*10+(argv[1][1]-'0'));
-    assert(mode <= 26);
+    assert(mode <= 29);
     run();
     puts("FAT mount/copy/lookup checks passed");
     return 0;

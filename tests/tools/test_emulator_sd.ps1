@@ -2,7 +2,7 @@ $ErrorActionPreference='Stop'
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $testRoot=Join-Path $repoRoot ('output/tests/emulator-sd/'+[guid]::NewGuid().ToString('N'))
 $source=Join-Path $testRoot 'sd/6502'
-$image=Join-Path $testRoot 'images/6502/sdcard.img'
+$image=Join-Path $testRoot 'emulator/images/6502/sdcard.img'
 $updater=Join-Path $repoRoot 'scripts/update_emulator_sd.ps1'
 New-Item -ItemType Directory -Force -Path $source | Out-Null
 [IO.File]::WriteAllText((Join-Path $source 'STAGE0.BIN'),'stage',[Text.Encoding]::ASCII)

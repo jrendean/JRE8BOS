@@ -1,56 +1,22 @@
 #include "fat_internal.h"
 
 static fat_status_t fat_rename_at_lba(unsigned int lba,
-                                      unsigned int sector_count,
+                                      unsigned int offset,
                                       const unsigned char* old_raw_name,
                                       const unsigned char* new_raw_name) {
-    unsigned int dir_sector;
-    unsigned int entry_idx;
+    unsigned char* entry;
     unsigned int i;
-    unsigned char* dir_entry_ptr;
-    unsigned char attributes;
-
-    for (dir_sector = 0; dir_sector < sector_count; dir_sector++) {
-        fat_work_status = block_device_read(lba + dir_sector, fat_buffer);
-        if (fat_work_status != BD_OK) {
-            return fat_status_from_block_status(fat_work_status);
-        }
-
-        for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-            dir_entry_ptr = &fat_buffer[entry_idx << 5];
-            if (dir_entry_ptr[0] == 0x00) {
-                return FAT_ERR_NOTFOUND;
-            }
-            if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11])) {
-                continue;
-            }
-            if (!is_valid_dirent(dir_entry_ptr[11])) {
-                continue;
-            }
-            if (!fat_raw_name_equals(dir_entry_ptr, old_raw_name)) {
-                continue;
-            }
-
-            attributes = dir_entry_ptr[11];
-            if ((attributes & (FAT_ATTR_READ_ONLY | FAT_ATTR_HIDDEN |
-                               FAT_ATTR_SYSTEM | FAT_ATTR_VOLUME)) != 0) {
-                return FAT_ERR_DENIED;
-            }
-            for (i = 0; i < 11; i++) {
-                dir_entry_ptr[i] = new_raw_name[i];
-            }
-
-            fat_work_status = block_device_write(lba + dir_sector, fat_buffer);
-            if (fat_work_status != BD_OK) {
-                return fat_status_from_block_status(fat_work_status);
-            }
-            return FAT_OK;
-        }
+    fat_status_t status = fat_reload_entry(lba, offset, old_raw_name);
+    if (status != FAT_OK) return status;
+    entry = &fat_buffer[offset];
+    if ((entry[11] & (FAT_ATTR_READ_ONLY | FAT_ATTR_HIDDEN |
+                      FAT_ATTR_SYSTEM | FAT_ATTR_VOLUME)) != 0) {
+        return FAT_ERR_DENIED;
     }
-
-    return FAT_ERR_NOTFOUND;
+    for (i = 0; i < 11; i++) entry[i] = new_raw_name[i];
+    fat_work_status = block_device_write(lba, fat_buffer);
+    return fat_status_from_block_status(fat_work_status);
 }
-
 fat_status_t fat_rename_path(const char* old_path, const char* new_filename) {
     unsigned char old_parent_is_root;
     unsigned int old_parent_cluster;
@@ -111,5 +77,5 @@ fat_status_t fat_rename_path(const char* old_path, const char* new_filename) {
     if (status != FAT_OK) {
         return status;
     }
-    return fat_rename_at_lba(entry_lba, 1, old_raw_name, new_raw_name);
+    return fat_rename_at_lba(entry_lba, entry_offset, old_raw_name, new_raw_name);
 }

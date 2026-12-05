@@ -1,9 +1,25 @@
 # Remaining work: quick wins and shared foundations
 
+2026-12-05 [output layout](BUILD_OUTPUT.md) is organized and validated; logs and
+experiments no longer crowd the deployment folders. No hardware check is needed.
+This host-tooling change and the completed runtime provenance work are committed with
+the hardware-accepted FAT cleanup commit. Remaining manual audit coverage stays open.
+
+2026-12-05 [6502 runtime provenance](RUNTIME_6502_PROVENANCE.md) is resolved:
+stock cc65 Supervision runtime plus the checked-in custom startup reconstructs
+the accepted ROM byte for byte. No runtime replacement or hardware check is
+needed. Continue remaining app/parser/editor, firmware and emulator attribution/
+readability coverage; read-only/insertion FAT loops remain separate candidates.
+
+2026-12-05 [FAT mutation reuse](FAT_MUTATION_REUSE.md) is implemented, automatically
+validated and hardware-accepted on both CPUs by user report, 2026-12-05. The batch is committed; only COPY/MOVE/DEL/REN/RMDIR.COM changed.
+Runtime reproducibility is now established; continue the remaining manual audit.
+Read-only/insertion directory-loop consolidation stays a separate candidate.
+
 2026-12-05 [ATtiny SNES queue recovery](ATTINY_SNES_RECOVERY.md) is implemented
 and passes standard/wheel input tests and AVR builds. The user reports the scoped hardware check passed, 2026-12-05; adapter/board count was not specified. The firmware batch is committed after the reported hardware check. ROM and SD artifacts remain the accepted audit build.
-Next code review: FAT directory/mutation duplication with transaction semantics
-preserved, then legacy runtime reproducibility and remaining manual code coverage.
+The SNES fix and acceptance notes are committed as `ac7ed4d`; the FAT follow-up
+above preserves transaction semantics. Runtime reproducibility is resolved; remaining manual code coverage stays open.
 
 2026-12-04 attribution/reuse audit batch is committed at the user's request;
 the [three scoped hardware checks per CPU](CODE_AUDIT_HARDWARE.md) passed on both physical systems by user report, 2026-12-05. This batch is accepted; continue with the remaining bounded reviews.

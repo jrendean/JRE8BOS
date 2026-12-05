@@ -2,6 +2,11 @@
 
 Project conventions for all contributors now live in [DEVELOPMENT.md](DEVELOPMENT.md).
 
+Follow [BUILD_OUTPUT.md](BUILD_OUTPUT.md): use `output/logs` for standalone logs,
+`output/tests` for fixtures and `output/experiments/<label>` for investigation
+builds, baselines and generated helpers. Keep deployment folders easy to find;
+do not leave loose logs/probes at the output root.
+
 For every game, follow [GAME_DEVELOPMENT.md](GAME_DEVELOPMENT.md). Carry forward
 the dirty rendering, bounded input/timing, mouse, audio and cleanup rules rather
 than rediscovering these fixes in each game.

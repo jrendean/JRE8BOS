@@ -59,7 +59,7 @@ emulator/                      Separate host sources, dependencies, build, tests
 tests/basic/                   Interpreter language fixtures and expected output
 tests/games/                   Deterministic model/replay fixtures
 output/emulator/               Generated host executables and test output
-output/images/<cpu>/           Generated FAT SD images for emulator use
+output/emulator/images/<cpu>/           Generated FAT SD images for emulator use
 ```
 
 Reuse `app_resource.*`, `app_vera_gfx.*`, `app_platform_vera.*`, and

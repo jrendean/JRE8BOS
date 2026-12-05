@@ -103,7 +103,7 @@ full flags and binary hashes along with CPU clocks.
 
 ```powershell
 make app_6502_SIEVE app_z80_SIEVE
-make app_6502_SIEVE app_z80_SIEVE OUTDIR=output/sieve-speed SIEVE_PROFILE=speed
+make app_6502_SIEVE app_z80_SIEVE OUTDIR=output/experiments/sieve-speed SIEVE_PROFILE=speed
 ./scripts/test_sieve.ps1 -Guest -Profile speed
 
 # Individual overrides get a custom label; keep experiments separate.

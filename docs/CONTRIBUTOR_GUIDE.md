@@ -69,7 +69,7 @@ Build from the root using the documented tool versions. `make 6502`, `make z80`
 and `make help` are the main entry points; use the focused test target appropriate
 to the area. `make test` is a broader regression entry point. Test scripts under
 `scripts/` and `tests/` contain the exact compiler, fixture and emulator commands.
-Generated binaries, maps, logs, SD trees and images live under ignored `output/`.
+Generated binaries, maps, logs, SD trees and images live under ignored `output/`. The [output layout guide](BUILD_OUTPUT.md) distinguishes deployment folders, logs, fixtures and experiments; `make organize_output` groups historical clutter.
 Reports may reference local logs that are not committed: use their reproduction
 commands and committed CSV/hash evidence, and state when a frozen historical
 artifact is unavailable rather than pretending to reproduce its exact bytes.

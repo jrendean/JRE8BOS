@@ -3,12 +3,15 @@ param(
     [ValidateSet("6502", "z80")]
     [string]$Platform,
 
-    [string]$OutDir = "output"
+    [string]$OutDir = "output/experiments/compiler-flags"
 )
 
+$logRoot=Join-Path $OutDir 'logs'
+New-Item -ItemType Directory -Force -Path $logRoot | Out-Null
+
 function Run-Build([string]$target, [string]$varName, [string]$flags, [string]$binPath) {
-    $log = Join-Path $OutDir ("sweep_{0}_{1}.log" -f $Platform, ([Math]::Abs($flags.GetHashCode())))
-    $args = @($target, "$varName=$flags")
+    $log = Join-Path $logRoot ("sweep_{0}_{1}.log" -f $Platform, ([Math]::Abs($flags.GetHashCode())))
+    $args = @($target, "OUTDIR=$OutDir", "$varName=$flags")
 
     & make @args *> $log
     if ($LASTEXITCODE -ne 0) {

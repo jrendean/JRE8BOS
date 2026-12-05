@@ -79,7 +79,7 @@ emulator/tests/traces/           Small documented hardware captures/expected bus
 emulator/docs/                   Build/use, board profiles, accuracy matrix, debug guide
 scripts/create_sd_image.*        Build raw FAT images from output/sd/<cpu>/
 output/emulator/                 Host build/test products
-output/images/<cpu>/             Generated disk images and overlays
+output/emulator/images/<cpu>/             Generated disk images and overlays
 ```
 
 Do not relocate `src/platform/`, `src/drivers/`, or firmware into this directory.

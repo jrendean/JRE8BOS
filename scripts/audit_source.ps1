@@ -1,4 +1,4 @@
-param([string]$OutDir='output/code-audit')
+param([string]$OutDir='output/experiments/code-audit')
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 $out=if([IO.Path]::IsPathRooted($OutDir)){$OutDir}else{Join-Path $repo $OutDir}

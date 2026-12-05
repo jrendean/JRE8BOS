@@ -4,7 +4,7 @@ Development paused on 2026-11-25 while work moves to portable BASIC. The
 [checkpoint and resume backlog](docs/PAUSED.md) records remaining work.
 Existing builds remain usable for guest software testing.
 
-SD staging automatically refreshes the managed `output/images/<cpu>/sdcard.img`
+SD staging automatically refreshes the managed `output/emulator/images/<cpu>/sdcard.img`
 for each CPU. `run.ps1` also checks both staged folders before launching, covering
 manual file changes. `scripts/update_emulator_sd.ps1 -Machine 6502|z80|all` can
 refresh them directly. Content hashes detect edits, additions and removals;
@@ -233,15 +233,15 @@ be accounted for in the emulator in the same change or a linked backlog item.
 From the repository root after building:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_sd_image.ps1 -Source output/sd/6502 -Destination output/images/6502/sdcard.img
-.\output\emulator\msvc\jre8emu.exe --machine 6502 --rom output\rom\6502\rom_burn.bin --cpu-hz 1000000 --cycles 50000000 --sd-image output\images\6502\sdcard.img
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_sd_image.ps1 -Source output/sd/6502 -Destination output/emulator/images/6502/sdcard.img
+.\output\emulator\msvc\jre8emu.exe --machine 6502 --rom output\rom\6502\rom_burn.bin --cpu-hz 1000000 --cycles 50000000 --sd-image output\emulator\images\6502\sdcard.img
 ```
 
 For Z80, build its image and use its own ROM and clock setting:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_sd_image.ps1 -Source output/sd/z80 -Destination output/images/z80/sdcard.img
-.\output\emulator\msvc\jre8emu.exe --machine z80 --rom output\rom\z80\rom_burn.bin --cpu-hz 4000000 --cycles 100000000 --sd-image output\images\z80\sdcard.img
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_sd_image.ps1 -Source output/sd/z80 -Destination output/emulator/images/z80/sdcard.img
+.\output\emulator\msvc\jre8emu.exe --machine z80 --rom output\rom\z80\rom_burn.bin --cpu-hz 4000000 --cycles 100000000 --sd-image output\emulator\images\z80\sdcard.img
 ```
 
 Run the image-generation command before the first boot: the emulator does not
@@ -267,7 +267,7 @@ interactive desktop terminal. For scripted serial input:
 
 ```powershell
 [IO.File]::WriteAllBytes((Join-Path $PWD 'output\emulator\msvc\commands.bin'),[Text.Encoding]::ASCII.GetBytes("DIR`r"))
-.\output\emulator\msvc\jre8emu.exe --machine 6502 --rom output\rom\6502\rom_burn.bin --cpu-hz 1000000 --cycles 80000000 --sd-image output\images\6502\sdcard.img --serial-in output\emulator\msvc\commands.bin --serial-start-ms 40000
+.\output\emulator\msvc\jre8emu.exe --machine 6502 --rom output\rom\6502\rom_burn.bin --cpu-hz 1000000 --cycles 80000000 --sd-image output\emulator\images\6502\sdcard.img --serial-in output\emulator\msvc\commands.bin --serial-start-ms 40000
 ```
 
 Input goes through UART framing deadlines. Start time defaults to 1,000 virtual

@@ -73,5 +73,8 @@ void fat_fill_raw_entry(unsigned char* dir_entry_ptr,
 fat_status_t fat_set_cluster_value(unsigned int cluster, unsigned int value);
 fat_status_t fat_find_free_cluster(unsigned int* cluster);
 fat_status_t fat_free_cluster_chain(unsigned int cluster);
+/* Reload/verify a previously located short-name slot into fat_buffer. */
+fat_status_t fat_reload_entry(unsigned int lba, unsigned int offset,
+                               const unsigned char* raw_name);
 
 #endif

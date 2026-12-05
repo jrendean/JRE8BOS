@@ -26,7 +26,7 @@ foreach($board in $boards) {
     foreach($stage in @('STAGE0.BIN','SYSTEM.BIN')) {
         if(!(Test-Path -LiteralPath (Join-Path $source $stage) -PathType Leaf)) { throw "Staged SD folder is incomplete: $source ($stage missing)" }
     }
-    $destination=Join-Path $OutputRoot "images/$board/sdcard.img"
+    $destination=Join-Path $OutputRoot "emulator/images/$board/sdcard.img"
     $manifest="$destination.source.json"
     $signature=SourceSignature $source
     $previous=$null

@@ -1,11 +1,12 @@
 # FAT Memory-Refactor Regression Checks
 
 Run `make test_fat` from the repository root. This compiles the real FAT read,
-lookup, copy, delete and write-common implementations plus the app wrappers with
+lookup, copy, delete, rename, rmdir and write-common implementations plus the app wrappers with
 cc65/sim65 and the production Z80 compiler/z88dk-ticks. All test outputs stay in
 `output/tests/fat`; no test code is included in shipped images.
 
-Twelve scenarios use a small in-memory FAT16-style image with two FAT copies:
+Thirty scenarios use a small in-memory FAT16-style image with two FAT copies.
+The original twelve cover:
 fragmented multi-cluster data, empty and partial files, nested paths, partitioned
 mounts, existing destination and explicit overwrite, disk-full, source-read and
 data-write errors, final remount failure, full root directory and legacy lookup.
@@ -28,3 +29,11 @@ The sequential cursor case compares exact bytes and FAT-sector counts against
 the stateless reader, exercises independent cursors, backward reads, EOF/zero
 length and read-error retry. OS handles reuse private filename storage for the
 cursor after lookup, preserving resident BSS and the public handle ABI.
+
+Ten write/replace cases and four streaming cases cover normal, empty, nested,
+read-only, full-disk and source/data/directory I/O error paths. The final three
+mutation cases reuse this fixture through `mutation.inc`: late-slot delete,
+rename and rmdir with permission denials, conflicts, non-empty directories,
+reload/publication failures, metadata and neighboring-entry preservation, and
+both FAT copies. They pass against both the original and refactored mutation
+implementations. See [the bounded reuse report](../../docs/FAT_MUTATION_REUSE.md).

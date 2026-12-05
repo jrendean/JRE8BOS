@@ -1,6 +1,6 @@
 param(
     [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { '' }),
-    [ValidateRange(0,26)][int[]]$Cases=@(0..26)
+    [ValidateRange(0,29)][int[]]$Cases=@(0..29)
 )
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
@@ -12,7 +12,8 @@ $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $sources = @('tests/fat/memory_test.c', 'src/drivers/fat_read.c',
     'src/drivers/fat_legacy_lookup.c',
     'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c', 'src/drivers/fat_file_write.c',
-    'src/drivers/fat_delete.c', 'src/apps/app_fat_copy.c', 'src/apps/app_fat_del.c', 'src/apps/app_fat_prepare.c')
+    'src/drivers/fat_delete.c', 'src/drivers/fat_rename.c', 'src/drivers/fat_rmdir.c',
+    'src/drivers/fat_entry_reload.c', 'src/apps/app_fat_copy.c', 'src/apps/app_fat_del.c', 'src/apps/app_fat_prepare.c')
 $objects = @()
 foreach ($source in $sources) {
     $object = Join-Path $testOutput ([IO.Path]::GetFileNameWithoutExtension($source) + '.o')
@@ -28,7 +29,8 @@ $scenarios = @('multi-cluster', 'empty', 'partial', 'nested', 'partition',
     'remount-failure', 'directory-full', 'legacy-lookup', 'write-new', 'write-replace',
     'write-empty-new', 'write-empty-replace', 'write-data-failure', 'write-full',
     'write-readonly', 'write-directory-failure', 'write-nested', 'write-read-failure',
-    'stream-new','stream-replace','stream-source-failure','stream-empty','read-cursor')
+    'stream-new','stream-replace','stream-source-failure','stream-empty','read-cursor',
+    'delete-slot','rename-slot','rmdir-slot')
 foreach ($mode in $Cases) {
     Write-Host "6502 FAT scenario: $($scenarios[$mode])"
     & $simulator $binary "$mode"

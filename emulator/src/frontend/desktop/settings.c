@@ -38,7 +38,18 @@ void desktop_settings_load(desktop_settings *s,const char *root,const char *file
         p->keyboard_port=GetPrivateProfileIntA(section,"KeyboardPort",0,s->file);
         if(p->keyboard_port>4) p->keyboard_port=0;
         snprintf(fallback,sizeof fallback,"output/rom/%s/rom_burn.bin",section); get_path(s,section,"ROM",fallback,p->rom);
-        snprintf(fallback,sizeof fallback,"output/images/%s/sdcard.img",section); get_path(s,section,"SDImage",fallback,p->image);
+        snprintf(fallback,sizeof fallback,"output/emulator/images/%s/sdcard.img",section); get_path(s,section,"SDImage",fallback,p->image);
+        /* Migrate only the former managed default. Custom SD image paths are
+         * user choices and must survive output-folder organization unchanged. */
+        {
+            char legacy[DESKTOP_PATH_CAPACITY*2];
+            snprintf(legacy,sizeof legacy,"%s/output/images/%s/sdcard.img",s->root,section);
+            GetFullPathNameA(legacy,sizeof fallback,fallback,NULL);
+            if(!_stricmp(p->image,fallback)) {
+                snprintf(legacy,sizeof legacy,"%s/output/emulator/images/%s/sdcard.img",s->root,section);
+                GetFullPathNameA(legacy,sizeof p->image,p->image,NULL);
+            }
+        }
         snprintf(fallback,sizeof fallback,"output/sd/%s/STAGE0.BIN",section); get_path(s,section,"Stage0",fallback,p->stage0);
         snprintf(fallback,sizeof fallback,"output/sd/%s/SYSTEM.BIN",section); get_path(s,section,"System",fallback,p->system);
         snprintf(fallback,sizeof fallback,"output/sd/%s",section); get_path(s,section,"StagedFolder",fallback,p->staged);

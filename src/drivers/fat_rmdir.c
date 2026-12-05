@@ -38,66 +38,31 @@ static fat_status_t fat_dir_is_empty(unsigned int cluster) {
 }
 
 static fat_status_t fat_rmdir_at_lba(unsigned int lba,
-                                     unsigned int sector_count,
+                                     unsigned int offset,
                                      const unsigned char* raw_name) {
-    unsigned int dir_sector;
-    unsigned int entry_idx;
-    unsigned char* dir_entry_ptr;
-    unsigned char attributes;
+    unsigned char* entry;
     unsigned int start_cluster;
-    fat_status_t status;
-
-    for (dir_sector = 0; dir_sector < sector_count; dir_sector++) {
-        fat_work_status = block_device_read(lba + dir_sector, fat_buffer);
-        if (fat_work_status != BD_OK) {
-            return fat_status_from_block_status(fat_work_status);
-        }
-        for (entry_idx = 0; entry_idx < 512 / 32; entry_idx++) {
-            dir_entry_ptr = &fat_buffer[entry_idx << 5];
-            if (dir_entry_ptr[0] == 0x00) {
-                return FAT_ERR_NOTFOUND;
-            }
-            if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11]) ||
-                !is_valid_dirent(dir_entry_ptr[11])) {
-                continue;
-            }
-            if (!fat_raw_name_equals(dir_entry_ptr, raw_name)) {
-                continue;
-            }
-            attributes = dir_entry_ptr[11];
-            if ((attributes & FAT_ATTR_DIRECTORY) == 0) {
-                return FAT_ERR_NOTFOUND;
-            }
-            if ((attributes & (FAT_ATTR_READ_ONLY | FAT_ATTR_HIDDEN | FAT_ATTR_SYSTEM)) != 0) {
-                return FAT_ERR_DENIED;
-            }
-            start_cluster = read_u16_le(&dir_entry_ptr[26]);
-            if (start_cluster < 2) {
-                return FAT_ERR_FORMAT;
-            }
-            status = fat_dir_is_empty(start_cluster);
-            if (status != FAT_OK) {
-                return status;
-            }
-            fat_work_status = block_device_read(lba + dir_sector, fat_buffer);
-            if (fat_work_status != BD_OK) {
-                return fat_status_from_block_status(fat_work_status);
-            }
-            dir_entry_ptr = &fat_buffer[entry_idx << 5];
-            if (!fat_raw_name_equals(dir_entry_ptr, raw_name)) {
-                return FAT_ERR_NOTFOUND;
-            }
-            dir_entry_ptr[0] = 0xE5;
-            fat_work_status = block_device_write(lba + dir_sector, fat_buffer);
-            if (fat_work_status != BD_OK) {
-                return fat_status_from_block_status(fat_work_status);
-            }
-            return fat_free_cluster_chain(start_cluster);
-        }
-    }
-    return FAT_ERR_NOTFOUND;
+    fat_status_t status = fat_reload_entry(lba, offset, raw_name);
+    if (status != FAT_OK) return status;
+    entry = &fat_buffer[offset];
+    if ((entry[11] & FAT_ATTR_DIRECTORY) == 0) return FAT_ERR_NOTFOUND;
+    if ((entry[11] & (FAT_ATTR_READ_ONLY | FAT_ATTR_HIDDEN | FAT_ATTR_SYSTEM)) != 0)
+        return FAT_ERR_DENIED;
+    start_cluster = read_u16_le(&entry[26]);
+    if (start_cluster < 2) return FAT_ERR_FORMAT;
+    status = fat_dir_is_empty(start_cluster);
+    if (status != FAT_OK) return status;
+    /* The emptiness walk reuses fat_buffer. Re-read and verify the parent
+     * entry again before committing deletion; preserve its existing ordering. */
+    fat_work_status = block_device_read(lba, fat_buffer);
+    if (fat_work_status != BD_OK) return fat_status_from_block_status(fat_work_status);
+    entry = &fat_buffer[offset];
+    if (!fat_raw_name_equals(entry, raw_name)) return FAT_ERR_NOTFOUND;
+    entry[0] = 0xE5;
+    fat_work_status = block_device_write(lba, fat_buffer);
+    if (fat_work_status != BD_OK) return fat_status_from_block_status(fat_work_status);
+    return fat_free_cluster_chain(start_cluster);
 }
-
 fat_status_t fat_rmdir_path(const char* path) {
     unsigned char parent_is_root;
     unsigned int parent_cluster;
@@ -124,5 +89,5 @@ fat_status_t fat_rmdir_path(const char* path) {
     if (status != FAT_OK) {
         return status;
     }
-    return fat_rmdir_at_lba(entry_lba, 1, raw_name);
+    return fat_rmdir_at_lba(entry_lba, entry_offset, raw_name);
 }

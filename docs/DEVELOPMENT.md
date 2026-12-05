@@ -66,7 +66,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   for future consumers such as game music. See MODPLAY_OPTIMIZATION.md.
 
 - Any update to `output/sd/<cpu>` must also refresh its managed emulator image
-  `output/images/<cpu>/sdcard.img` using `scripts/update_emulator_sd.ps1`.
+  `output/emulator/images/<cpu>/sdcard.img` using `scripts/update_emulator_sd.ps1`.
   Normal staging and the PowerShell emulator launcher do this automatically;
   invoke the updater after manual/scripted staging changes too. Preserve the
   previous image if generation or replacement fails; do not stop user sessions.
@@ -424,6 +424,14 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   work; BASIC's private app-local overlays already exist in APP_OVERLAYS.md.
 
 ## Compiler artifact containment
+
+Keep the output root navigable: normal build/deployment folders stay stable;
+standalone logs go under `output/logs`, test products under `output/tests`, and
+audits/profiling/baselines under `output/experiments/<label>`. Put one-off helper
+scripts in their experiment, not the output root. Pass custom OUTDIR through
+to the actual build, so experiments cannot silently overwrite normal artifacts.
+See [output layout and organizer](BUILD_OUTPUT.md); `make organize_output`
+preserves and groups historical auxiliary files without deleting results.
 
 Keep all compiler objects, listings and temporary work under output, including
 failed/interrupted builds. The shared `cc65_compile.ps1` runner supplies explicit

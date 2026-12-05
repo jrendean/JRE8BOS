@@ -4,12 +4,14 @@
 identification and hardware reports. This batch is committed at the user's
 request as `e8cfdf1`. All three scoped hardware checks subsequently passed on both physical CPUs by user report, 2026-12-05.
 This is an ongoing audit, not a declaration that every source file is reviewed.
-The subsequent SNES firmware follow-up is a separate local batch. Its scoped hardware check passed by user report, 2026-12-05 (adapter/board count not specified); it does not alter the accepted ROM/SD manifest.
+The subsequent SNES firmware follow-up is committed as `ac7ed4d`. Its scoped hardware check passed by user report, 2026-12-05 (adapter/board count not specified).
+The separate FAT mutation follow-up below is committed with its
+own five-utility manifest and hardware check; ROM and firmware remain unchanged.
 
 ## Reproduce and navigate
 
 Run `powershell -File scripts/audit_source.ps1` from the repository root.
-`output/code-audit/inventory.csv` records paths, area, classification, line counts
+`output/experiments/code-audit/inventory.csv` records paths, area, classification, line counts
 and SHA256; `clones.csv` records repeated-text candidates. These are generated
 reports, not review verdicts. Vendored implementations are inventoried but
 excluded from clone extraction. Ignored build output is excluded.
@@ -34,6 +36,9 @@ need their own transaction state. Sharing source does not imply sharing state.
 | A09 persistent development rules | Require provenance, reuse/readability review, measured linked effects and clean same-source baselines. | [Development](DEVELOPMENT.md), [Codex notes](CODEX_NOTES.md). Existing output contained stale binaries; fresh committed-source builds disproved an apparent Z80 size regression. |
 | A10 `src/rom/commands.c` | Reuse the already-linked `sys_tokenize` instead of a private identical parser; remove the write-only load-byte counter. | Recovers 210/164 bytes of code (6502/Z80) and 2 bytes of BSS each versus the pre-cleanup audit ROMs. Both emulated ROM recovery monitors pass help, whitespace, unknown-command and argument-count checks; normal boot, palette and utility round trips pass with final ROMs. |
 | A11 ATtiny SNES publication (2026-12-05 follow-up) | Update cached state only after enqueue succeeds; replay all four current states after a queued INPUT_LOST marker clears SDK held state. | Old firmware fails the full-queue regression; fixed standard/wheel profiles pass the input suite. Default AVR image adds 42 flash bytes and 1 BSS byte. [Evidence and scoped hardware check](ATTINY_SNES_RECOVERY.md); committed after the scoped hardware check passed by user report, 2026-12-05 (adapter/board count not specified). |
+| A12 FAT mutation reuse (2026-12-05 follow-up) | DEL/REN/RMDIR reload and verify the located slot through one optional helper, preserving local permissions, deletion-before-free order and RMDIR's post-traversal reload. COPY/MOVE consume the same DEL implementation. | Fresh `ac7ed4d` baseline: 75–90 bytes saved per 6502 utility and 60–78 per Z80 utility; BSS unchanged. All 30 FAT cases, original contract comparisons, linked guest round trips and memory gates pass. [Report, hashes and one hardware round trip per CPU](FAT_MUTATION_REUSE.md); hardware-accepted on both CPUs by user report, 2026-12-05; committed with the runtime provenance and output-layout work. |
+| A13 6502 runtime provenance (2026-12-05) | Establish archive composition and an output-only reconstruction; retain the accepted production library. | 508/509 members exactly match installed `supervision.lib` at cc65 `cc3c40c`; only custom `crt0.o` differs. Reassembling checked-in startup produces the identical accepted ROM. [Full evidence and script](RUNTIME_6502_PROVENANCE.md); investigation complete, no hardware retest. |
+| A14 host output layout (2026-12-05) | Group historical root clutter into logs/experiments, preserve normal output folders, update audit/profile defaults and pass sweep OUTDIR through to make. | [Layout and retention policy](BUILD_OUTPUT.md); organizer regressions cover collisions, WhatIf, repeat runs, spaces and source-folder rejection. Fake sweeps verify output routing. Actual cleanup preceded tests; root stays at 10 folders plus README. Managed disks moved under emulator/images with default/legacy/custom-settings and refresh checks passing; hardware artifacts are unchanged. |
 
 Size comparisons use fresh builds of `a0dcf23` with the same installed compiler
 and flags, not previously staged binaries. No global optimization flags changed.
@@ -65,8 +70,8 @@ Hardware acceptance passed on both CPUs by user report, 2026-12-05; this does no
 | Area | Review so far / remaining |
 | --- | --- |
 | Entire repository | File inventory and normalized repeated-text scan. This is mechanical coverage only. |
-| Shared OS, FAT adapters, SDK utilities | Reviewed touched path/parser/formatting/preparation code and callers. Remaining FAT directory traversal and mutation loops require separate semantic review before consolidation. |
-| CPU backends and ROM assets | Reviewed legacy LCD/LED guards, source origins and asset payloads. Preserve CPU-specific bus timing and assembly contracts. More assembly/runtime review remains. |
+| Shared OS, FAT adapters, SDK utilities | Reviewed touched path/parser/formatting/preparation code and callers; A12 also reviews DEL/REN/RMDIR selection, permission, publication and reload boundaries. Read-only/insertion directory loops remain separate semantic-review candidates. |
+| CPU backends and ROM assets | Reviewed legacy LCD/LED guards, source origins and asset payloads; A13 establishes runtime archive composition and functional reconstruction. Preserve CPU-specific bus timing and assembly contracts. Further manual assembly review remains. |
 | Apps, BASIC, VI, games, MOD | Earlier MOD/PCM/SIEVE audit slices remain linked from CODE_AUDIT.md. This slice reviews touched utilities, test consumers and selected string bounds; full manual app/parser/editor review remains. |
 | Emulator | Inspected machine/scheduler and SD allocation/read-only-overlay boundaries; existing vendor notices retained. Full frontend, devices and core-integration review remains. |
 | ATtiny / GAL / CPLD | Inventoried; inspected selected PS/2/coalescing/queue and logic-source documentation. Original `e8cfdf1` did not change firmware/PLD behavior. Follow-up A11 fixes SNES retry/resync; full firmware-state and logic-equation review remains. |
@@ -89,12 +94,11 @@ that changes a guest binary belongs to a later batch with its own scoped tests.
 1. ATtiny SNES queue publication: implementation and deterministic tests are
    complete in the separate follow-up; the user reports the scoped hardware check passed, 2026-12-05. The firmware batch is committed after the reported hardware check. Broader keyboard/mouse held-state
    resynchronization is separate from this SNES-specific fix.
-2. FAT directory/mutation candidates: compare ownership, cache invalidation and
-   transaction ordering before sharing loops. Keep COPY/MOVE policy separate
-   where semantics differ; measure both linked outputs before accepting changes.
-3. Legacy runtime reproducibility: inventory the live `sbc.lib` members and
-   identify a source/build recipe. Preserve the current archive until a
-   replacement is proven compatible; unknown provenance is not proof of dead code.
+2. FAT mutation A12 is implemented and hardware-accepted on both CPUs by user report, 2026-12-05; committed with the runtime provenance and output-layout work. Read-only/insertion loop candidates remain; preserve ownership,
+   transaction order and COPY/MOVE policy in any further measured refactor.
+3. Legacy runtime provenance/reconstruction A13 is complete. The output-only
+   reconstruction is ROM-byte-identical; production build integration is
+   optional later work and the accepted archive remains in place.
 4. Continue app/parser/editor and emulator/frontend manual coverage. Record
    reviewed paths and concrete findings; do not turn a clone scan into a claim
    that every implementation or license has been checked.

@@ -1,5 +1,34 @@
 # Work status and completion boundaries
 
+2026-12-05 [output organization](BUILD_OUTPUT.md): existing clutter was grouped
+before validation. Root now has the normal 10 folders plus README; standalone
+logs, experiments and loose historical probes are separated. Audit/SIEVE profile
+defaults use the new experiment paths. Compiler-flag sweeps now pass OUTDIR to
+make and keep their results/logs together. Host grouping/routing regressions,
+audit default paths and exact-ROM runtime reconstruction pass; root remains
+clean after those checks. Managed disks now live at
+`output/emulator/images/<cpu>/sdcard.img`; image/metadata migration, safe refresh
+and desktop default/legacy/custom-path tests pass. The rebuilt desktop uses
+the new location; emulation core behavior is unchanged. Hardware artifacts are
+unchanged; no hardware retest.
+
+2026-12-05 [6502 runtime provenance](RUNTIME_6502_PROVENANCE.md) investigation
+complete: 508/509 archive members match pinned cc65 `supervision.lib`; only the
+custom startup differs. Rebuilding it from checked-in source produces the exact
+hardware-accepted ROM. Inventory/reconstruction script and linked-member hashes
+are recorded. Production archive, ROM and SD files remain unchanged; no hardware
+check is needed. Ordinary-build integration is optional future work.
+
+2026-12-05 [FAT mutation reuse](FAT_MUTATION_REUSE.md) is implemented and staged:
+DEL/REN/RMDIR share exact-slot reload/verification instead of duplicate sector
+scans; COPY/MOVE also benefit through their DEL linkage. Saves 75–90 bytes per
+affected 6502 utility and 60–78 on Z80, with unchanged BSS. All 30 FAT scenarios,
+baseline contract comparisons, both-CPU guest round trips and memory gates pass.
+Only five OS utilities change; ROM, SYSTEM, BASIC/FWRITE and ATtiny remain as
+accepted. The user reports the scoped file-operation round trip passed on both physical CPUs, 2026-12-05.
+The firmware fix and preceding acceptance notes are committed as `ac7ed4d`;
+this FAT follow-up is hardware-accepted and committed with the runtime provenance and output-layout work.
+
 2026-12-05 [ATtiny SNES recovery](ATTINY_SNES_RECOVERY.md): confirmed and fixed
 cached-state updates after rejected enqueues and missing snapshots after
 INPUT_LOST. Both standard/wheel input suites pass; both AVR profiles build.

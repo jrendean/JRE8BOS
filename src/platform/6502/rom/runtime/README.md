@@ -15,10 +15,17 @@ authorship. Current builds explicitly link interrupt/vector/wait sources.
 Startup is supplied by the existing `sbc.lib` archive, rather than compiling
 the adjacent `crt0.s` directly.
 
-The roughly 1.38-MB `sbc.lib` is an existing cc65-style runtime archive. Its exact
-toolchain revision, source inputs and reproducible build recipe are not recorded.
-Do not silently replace it during attribution cleanup: the live ROM links it.
-That build-provenance issue remains in the audit ledger.
+Investigation completed 2026-12-05: `sbc.lib` is the cc65 `supervision.lib` base
+at `cc3c40c54e51b2d9a22b63c85c418a2b11763377` with only `crt0.o` replaced.
+All other 508 members match the installed base byte for byte. Reassembling the
+checked-in startup and relinking the reconstructed library produces the exact
+hardware-accepted ROM. The original command history/archive metadata are not
+reconstructed; this is proof of linked output and archive composition.
+
+See [provenance, hashes and reproduction](../../../../../docs/RUNTIME_6502_PROVENANCE.md).
+Run `powershell -File scripts/audit_6502_runtime.ps1 -VerifyRom` from the repo
+root after a normal ROM build. Reconstruction uses ignored output only; the
+accepted library and ROM stay unchanged. No hardware retest is needed.
 
 The example's BRK handler stops execution, while NMI/ordinary IRQ return. WAI/STP
 are emitted as raw opcodes for the historical assembler configuration. This

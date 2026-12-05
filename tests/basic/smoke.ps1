@@ -17,8 +17,9 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.COM") -Destination (Join-Path $staged 'OS/BASIC.COM')
     Copy-Item -LiteralPath (Join-Path $SystemRoot "$board/system.bin") -Destination (Join-Path $staged 'SYSTEM.BIN')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
-    if($case -eq 'audit-utilities') {
-        foreach($utility in @('COPY','MOVE','DIR','LABEL','DEL')) {
+    if($case -eq 'audit-utilities' -or $case -eq 'fat-mutation') {
+        $utilities=if($case -eq 'fat-mutation'){@('COPY','MOVE','DEL','REN','RMDIR')}else{@('COPY','MOVE','DIR','LABEL','DEL')}
+        foreach($utility in $utilities) {
             Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/$utility.COM") -Destination (Join-Path $staged "OS/$utility.COM")
         }
     }

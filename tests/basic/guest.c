@@ -158,6 +158,18 @@ int main(int argc,char **argv)
         offset=command("DIR AUDIT*.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"AUDITMV.TXT"));
         goto finished;
     }
+    if(!strcmp(test,"fat-mutation")) {
+        offset=command("MKDIR FATCHK\r","A:\\>"); CHECK(!strstr(serial+offset,"MKDIR:"));
+        offset=command("ECHO FAT OK >FATCHK/A.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"ECHO:"));
+        offset=command("COPY FATCHK/A.TXT FATCHK/B.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"COPY:"));
+        offset=command("REN FATCHK/B.TXT C.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"REN:"));
+        offset=command("MOVE FATCHK/C.TXT FATCHK/D.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"MOVE:"));
+        offset=command("TYPE FATCHK/D.TXT\r","A:\\>"); CHECK(strstr(serial+offset,"FAT OK"));
+        offset=command("DEL FATCHK/*.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"DEL:"));
+        offset=command("RMDIR FATCHK\r","A:\\>"); CHECK(!strstr(serial+offset,"RMDIR:"));
+        offset=command("DIR /A:D\r","A:\\>"); CHECK(!strstr(serial+offset,"FATCHK"));
+        goto finished;
+    }
     offset=command("BNKTEST\r","A:\\>"); CHECK(strstr(serial+offset,"PASS BANK WRITE") && !machine->mmu.bank_enabled);
     if(!strcmp(test,"brickrun") || !strcmp(test,"brickrun-profile")) { test_brickrun(argv[1],(unsigned char)!strcmp(test,"brickrun-profile"));goto finished; }
     if(!strcmp(test,"gamecfg")) {test_gamecfg();goto finished;}
@@ -1291,6 +1303,7 @@ finished:
     if(!strcmp(test,"rom-monitor")) printf("PASS: %s ROM recovery monitor commands\n",argv[1]);
     else if(!strcmp(test,"audit-palette")) printf("PASS: %s ROM uploaded all 512 palette bytes\n",argv[1]);
     else if(!strcmp(test,"audit-utilities")) printf("PASS: %s utility file round trip and decimal output\n",argv[1]);
+    else if(!strcmp(test,"fat-mutation")) printf("PASS: %s FAT mutation utility round trip\n",argv[1]);
     else if(!strcmp(test,"sieve")) printf("PASS: %s SIEVE at %s Hz\n",argv[1],getenv("JRE8BOS_SIEVE_HZ")?getenv("JRE8BOS_SIEVE_HZ"):"10000000");
     else printf("PASS: %s BASIC %s: SAVE/LOAD or overlay recovery at 10 MHz\n",argv[1],test);
     emu_runner_destroy(&runner); emu_machine_destroy(machine); free(machine); return 0;

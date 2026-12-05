@@ -1,5 +1,19 @@
 # Work status and completion boundaries
 
+2026-12-05 VI/BASIC audit batch is committed. [VI](VI_CODE_AUDIT.md) fixes cached
+object cleanup and narrow-gap copying; [BASIC parser](basic/PARSER_CODE_AUDIT.md)
+removes boundary wrappers; [BASIC input](basic/INPUT_CODE_AUDIT.md) fixes local
+loss ordering and immediate bank-read fault reporting. Shared compiler fixtures,
+focused both-CPU emulator cases and memory gates pass; no mandatory hardware
+repeat. Matching VI/BASIC packages and managed SD images are refreshed. The input
+manifest supersedes parser frontend hashes. ROM/SYSTEM/ATtiny/native games remain
+unchanged. Fresh size, transfer-call and timing evidence is linked from each report.
+
+[Shared media/resource review](SHARED_MEDIA_AUDIT.md) retains existing SDK services
+and records a constrained-bank EOF follow-up (A24). The full repository audit
+remains open: remaining app/SDK, FAT read-only/insertion, emulator/tooling and
+logic coverage require separate bounded work.
+
 2026-12-05 [combined ATtiny recovery](ATTINY_INPUT_RECOVERY.md) is implemented
 and automatically validated in standard/wheel profiles. Includes held-key/button
 replay after FIFO loss, independent modifiers/Caps repeat handling, Set-2 framing,

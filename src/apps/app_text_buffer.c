@@ -27,7 +27,9 @@ unsigned char app_text_move_gap(app_text_buffer* b,unsigned int at) {
     while(b->gap_start!=at) {
         n=at>b->gap_start?at-b->gap_start:b->gap_start-at;
         if(n>APP_TEXT_CHUNK) n=APP_TEXT_CHUNK;
-        if(n>gap) n=gap;
+        /* Read the whole chunk before writing: scratch handles overlap even
+         * when the gap is smaller than n. Moving toward the target ensures
+         * the next unread chunk is outside this write's destination. */
         if(at<b->gap_start) {
             if(!io(b,b->gap_start-n,n,0) || !io(b,b->gap_end-n,n,1)) return 0;
             b->gap_start-=n; b->gap_end-=n;

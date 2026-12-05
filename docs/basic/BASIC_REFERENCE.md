@@ -1267,6 +1267,13 @@ converted into an invented terminal escape sequence.
 shared retained-input state. A loss clears stale controls, but POLL continues
 its bounded batch and accepts valid events after that marker; MOUSE(4) stays 1
 for the sample. Queries return that sample until the next POLL.
+Loss detected while capturing a batch is delivered before fresh retained events
+from that batch. A retained-bank read failure also reports loss in the current
+POLL sample, rather than leaving old controls visible until the next POLL.
+In `BASIC BASIC/CONTROLS.BAS`, Space reports the last sampled buttons and the
+loss count; recovery can retain a fresh button state even in a sample reporting
+loss. Lost historical movement/click edges cannot be reconstructed. Deliberate
+overflow and bank faults are automated checks, not required manual demo steps.
 The 6502 retains up to 2047 events between samples in existing banked storage;
 Z80 coalesces relative mouse motion and retains 31 other events. These are
 bounded buffers, so sufficiently long intervals without POLL can report loss.

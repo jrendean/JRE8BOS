@@ -23,7 +23,7 @@ static unsigned char keyword(const char** cursor,const char* text) {
     *cursor=p; return 1;
 }
 static void output(basic* b,const char* p) { while(*p) b->host.putc(*p++); }
-static unsigned char end(const char* p) { return basic_boundary(p); }
+
 static void call_statement(basic* b,unsigned char returning) {
     basic_call_frame* frame; unsigned int target=0;
     basic_spaces(b);
@@ -31,7 +31,7 @@ static void call_statement(basic* b,unsigned char returning) {
         target=basic_line_number(b); if(b->error) return;
     }
     basic_spaces(b);
-    if(!end(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+    if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
     if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
     if(returning) {
         if(!b->call_count) { b->error=BASIC_RETURN; return; }
@@ -57,7 +57,7 @@ static void for_statement(basic* b) {
     limit=basic_expression(b); if(b->error) return;
     if(basic_word(b,"STEP")) step=basic_expression(b);
     if(b->error) return;
-    basic_spaces(b); if(!end(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+    basic_spaces(b); if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
     if(!step) { b->error=BASIC_RANGE; return; }
     if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
     for(i=0;i<b->for_count;++i) if(b->loops[i].variable==variable) { b->error=BASIC_LOOP; return; }
@@ -70,6 +70,9 @@ static void for_statement(basic* b) {
     frame->variable=variable; frame->limit=limit; frame->step=step; frame->call_depth=b->call_count;
 }
 static unsigned char integer(const char** cursor,int* value) {
+    /* INPUT/DATA require a signed integer with at least one digit. Their
+     * callers validate the tail and choose retry vs Bad DATA. VAL deliberately
+     * permits a numeric prefix; line references instead reject signs and zero. */
     const char* p=spaces(*cursor); unsigned int n=0,d; unsigned char negative=0;
     if(*p=='+' || *p=='-') { negative=(unsigned char)(*p=='-'); ++p; }
     if(*p<'0' || *p>'9') return 0;
@@ -97,7 +100,7 @@ static void input(basic* b) {
         string_variable=0; if(!basic_string_target_parse(b,&string_target)) return;
     } else if(!basic_parse_target(b,&target)) return;
     p=spaces(b->cursor);
-    if(!end(p)) { b->error=BASIC_SYNTAX; return; }
+    if(!basic_boundary(p)) { b->error=BASIC_SYNTAX; return; }
     b->cursor=spaces(p);
     if(!b->host.key) { b->error=BASIC_UNSUPPORTED; return; }
     limit=string_variable==255?BASIC_LINE_BYTES-1:255U;
@@ -156,7 +159,7 @@ static void skip_loop(basic* b,basic_source_read read,unsigned char variable) {
                         if(letter(*p)) {
                             if(upper(*p++)!=(char)('A'+variable)) { b->error=BASIC_LOOP; return; }
                         }
-                        p=spaces(p); if(!end(p)) { b->error=BASIC_SYNTAX; return; }
+                        p=spaces(p); if(!basic_boundary(p)) { b->error=BASIC_SYNTAX; return; }
                         b->pc.row=*p==':'?row:next;
                         b->pc.column=*p==':'?(unsigned char)(p-line+1):0;
                         b->flow=1; return;
@@ -231,7 +234,7 @@ static void read_values(basic* b,basic_source_read read,unsigned char resume) {
             }
             basic_spaces(b); if(*b->cursor!=',') break; ++b->cursor;
         }
-        if(!end(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+        if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
     }
     while(basic_read_work.index<basic_read_work.count) {
         t=&basic_read_work.targets[basic_read_work.index];
@@ -246,11 +249,11 @@ static void read_values(basic* b,basic_source_read read,unsigned char resume) {
 }
 static void restore(basic* b,basic_source_read read) {
     const char* p=spaces(b->cursor); unsigned int target=0,row=0,next,n;
-    if(!end(p)) {
+    if(!basic_boundary(p)) {
         b->cursor=p; target=basic_line_number(b); if(b->error) return;
         p=b->cursor;
     }
-    if(!end(p)) { b->error=BASIC_SYNTAX; return; } b->cursor=spaces(p);
+    if(!basic_boundary(p)) { b->error=BASIC_SYNTAX; return; } b->cursor=spaces(p);
     if(target) {
         while(row<b->used) {
             if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
@@ -306,5 +309,5 @@ void basic_io_execute(basic* b,basic_source_read read) {
     else if(request>=BASIC_REQUEST_PRINT) { b->request=request; basic_string_execute(b); return; }
 #endif
     else b->error=BASIC_UNSUPPORTED;
-    if(!b->error && !end(b->cursor)) b->error=BASIC_SYNTAX;
+    if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
 }

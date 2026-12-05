@@ -1,5 +1,8 @@
 #include "vi.h"
 #include <string.h>
+/* Editing policy only: logical offsets refer to the shared bank-backed gap
+ * buffer. VI_SAVE yields to the fixed frontend, which owns file replacement
+ * and code-overlay restoration; this module never calls FAT or terminal I/O. */
 unsigned int vi_line_start(vi_state* v,unsigned int at) {
     while(at && app_text_get(&v->text,at-1)!='\n') --at;
     return at;

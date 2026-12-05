@@ -1,5 +1,10 @@
 # JRE8BOS BASIC prototype
 
+The [parser/module ownership audit](../../../docs/basic/PARSER_CODE_AUDIT.md)
+maps the engine, preparation, transactional stores and overlay callback lifetime,
+with measured reuse decisions and validation. Language behavior remains defined
+by the reference and compatibility profile below.
+
 One C engine and one OS adapter build for both 65C02 and Z80; future ports use
 the same language code when their C app runtime exists. The selected integer milestone is hardware-accepted on both systems (2026-12-02); broader language features remain separate work. See [the full language reference](../../../docs/basic/BASIC_REFERENCE.md),
 [the current profile](../../../docs/basic/BASIC_COMPATIBILITY.md)

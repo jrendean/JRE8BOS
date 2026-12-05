@@ -3,11 +3,13 @@
 #include <string.h>
 static unsigned char storage[VI_CAPACITY],reference[512],fail_read,fail_write;
 static vi_state state;
+static unsigned int transfers;
 volatile unsigned int vi_test_failure;
 volatile unsigned char vi_test_finished;
 #define CHECK(c) do { if(!(c)) { vi_test_failure=__LINE__; return; } } while(0)
 static unsigned char transfer(void* context,unsigned int at,unsigned char* data,unsigned int n,unsigned char write) {
     (void)context;
+    ++transfers;
     if(at>VI_CAPACITY || n>VI_CAPACITY-at || (write?fail_write:fail_read)) return 0;
     if(write) memcpy(storage+at,data,n); else memcpy(data,storage+at,n);
     return 1;
@@ -22,7 +24,7 @@ static unsigned char keys(const char* text) {
     return result;
 }
 static void test(void) {
-    unsigned int i,n=0,at,seed=19;
+    unsigned int i,n=0,at,seed=19,left_transfers,right_transfers;
     reset(); CHECK(keys("iONE\nTWO\nTHREE\033")==VI_EDIT);
     CHECK(state.dirty && !state.insert && app_text_length(&state.text)==13);
     keys("gll"); CHECK(state.cursor==2);
@@ -50,6 +52,21 @@ static void test(void) {
         CHECK(app_text_length(&state.text)==n);
         for(at=0;at<n;++at) CHECK(app_text_get(&state.text,at)==reference[at]);
     }
+    /* Near-full documents must move in scratch chunks, not gap-size chunks.
+     * Verify all bytes against a separate flat representation in both directions. */
+    reset(); app_text_init(&state.text,256,transfer,0);
+    for(i=0;i<255;++i) {
+        reference[i]=(unsigned char)(32+i%95);
+        CHECK(app_text_insert(&state.text,i,reference[i]));
+    }
+    transfers=0; CHECK(app_text_move_gap(&state.text,0)); left_transfers=transfers;
+    for(i=0;i<255;++i) CHECK(app_text_get(&state.text,i)==reference[i]);
+    transfers=0; CHECK(app_text_move_gap(&state.text,255)); right_transfers=transfers;
+    for(i=0;i<255;++i) CHECK(app_text_get(&state.text,i)==reference[i]);
+#ifndef _Z80
+    printf("VI one-byte gap: left %u, right %u storage calls (255 bytes each)\n",left_transfers,right_transfers);
+#endif
+    CHECK(left_transfers==8 && right_transfers==8);
     reset();
     for(i=0;i<VI_CAPACITY;++i) CHECK(app_text_insert(&state.text,i,(unsigned char)('A'+i%26)));
     CHECK(!app_text_insert(&state.text,0,'!') && app_text_length(&state.text)==VI_CAPACITY);

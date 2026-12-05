@@ -4,6 +4,8 @@ $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
 $testRoot=Join-Path $repoRoot 'output/tests/basic'
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name basic-frontend-input -Sources @('tests/basic/frontend_input.c','src/apps/app_input_state.c') -SourcesZ80 @('src/apps/basic/basic_mouse_queue.c') -SymbolPrefix frontend_input -Z80Define FRONTEND_INPUT_Z80 -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_basic_mouse_queue.ps1') -ToolRoot $ToolRoot
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $objects=@()
 foreach($source in @('src/apps/app_random.c','src/apps/app_capabilities.c','src/apps/basic/basic.c','src/apps/basic/basic_line_number.c','src/apps/basic/basic_report.c','src/apps/basic/basic_prepare.c','src/apps/basic/basic_value.c','src/apps/basic/basic_io.c','src/apps/basic/basic_string.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_string_target.c','src/apps/basic/basic_string_mail.c','src/apps/basic/basic_memory.c','src/apps/basic/basic_string_commit.c','src/apps/basic/basic_string_execute.c')) {

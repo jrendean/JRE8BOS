@@ -1,5 +1,12 @@
 Hardware-accepted on both systems (2026-12-03): [PSG effects](../../docs/completed/PSG_EFFECTS.md), all four focused commands passed; no further hardware check remains for this batch. Earlier completed BASIC/audio procedures below are historical, not recurring hardware requests.
 
+2026-12-05 [frontend input audit](../../docs/basic/INPUT_CODE_AUDIT.md):
+`scripts/test_basic.ps1` now includes the production frontend loss-ordering/bank
+fault regression on both compilers, plus the existing mouse accumulator fixture.
+Locally detected loss must precede fresh retained button states, and a bank read
+fault must report loss in the current sample. These fault checks require no
+manual queue flooding; CONTROLS.BAS remains the ordinary interactive example.
+
 Hardware-accepted on both systems (2026-12-02): [scrolling and sprite resources](../../docs/basic/completed/GRAPHICS_RESOURCES.md), math and BASIC audio normal/error/Ctrl-C/recovery. No hardware checks remain for this batch; recorded procedures are references only.
 
 Hardware-accepted read channels (both systems, 2026-12-02): [validation and recorded hardware procedure](../../docs/basic/completed/READ_CHANNELS.md). READCHK.BAS passed; no further read-channel hardware testing is pending.

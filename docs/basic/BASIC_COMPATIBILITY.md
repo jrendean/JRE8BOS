@@ -19,7 +19,7 @@ small existing C engine before committing to the long-term implementation.
 | --- | --- |
 | Direct mode | `BASIC`; case-insensitive keywords; `BYE` returns to shell |
 | Board capabilities | `DEVICE(0..6)` wraps shared app capability declarations, returning -1/0; checked selectors, no attachment probes; see language reference |
-| Shared input | Nonblocking INKEY$, bounded POLL, STICK/STRIG ports 1..4, signed mouse/wheel/buttons/loss samples |
+| Shared input | Nonblocking INKEY$, bounded POLL, STICK/STRIG ports 1..4, signed mouse/wheel/buttons/loss samples; locally detected loss precedes fresh retained state, and retained-bank read faults report loss in the current sample |
 | Frames | FRAME 1..60, bounded VERA polling and Ctrl-C, explicit Frame timeout |
 | Bitmap graphics | SCREEN 0/1, CLS/COLOR, checked PSET/LINE/CIRCLE, PALETTE, opaque 40x30 TEXT, graphical PRINT/LOCATE with clipping and explicit SCROLL; shared cleanup on completion/error/break |
 | PSG audio | SOUND with checked raw frequency/volume/waveform/route; MUTE and automatic ownership cleanup |

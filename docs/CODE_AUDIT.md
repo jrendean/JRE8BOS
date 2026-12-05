@@ -31,6 +31,29 @@ New C/native kernels document conceptual Primes attribution, independent impleme
 
 ## Scope and deliverables
 
+2026-12-05 [shared media/resource review and commit boundary](SHARED_MEDIA_AUDIT.md):
+the VI/parser/input audit batch is committed with its focused evidence. A23
+records retained SDK contracts; A24 tracks resource EOF under bank exhaustion.
+The repository-wide audit and remaining manual app/emulator/tooling/logic review
+remain open.
+
+2026-12-05 bounded [BASIC retained-input/device-state slice](basic/INPUT_CODE_AUDIT.md):
+fix local loss ordering and immediate retained-bank read-fault reporting, preserving
+the shared SDK reducer and bounded capture. A21–A22 record both-compiler regressions,
+six focused emulator cases, final frontend hashes and remaining media/resource scope.
+
+2026-12-05 bounded [BASIC parser/ownership slice](basic/PARSER_CODE_AUDIT.md):
+review engine/value/preparation/string/I/O/memory and related module/storage
+ownership; remove two redundant boundary wrappers, and record why a larger
+line-parser consolidation was rejected on both CPUs. A19–A20 retain explicit
+coverage limits and measured size/validation evidence.
+
+2026-12-05 bounded [VI lifecycle/text-buffer slice](VI_CODE_AUDIT.md), against
+`69245d7`: all VI source/header files, shared text buffer and fixture build reuse;
+BASIC startup/cleanup checked for the corresponding cached-launch issue. A16–A18
+record fixes, fresh costs and both-CPU automatic/guest evidence. Broader BASIC
+parser/module and other app coverage remains open.
+
 Inventory **all maintained code**: ROM/stage/system, apps and overlays, drivers,
 CPU backends and assembly, ATtiny firmware, GAL/CPLD sources, emulator cores,
 devices/frontends, build/tooling scripts, generators and tests. Account for

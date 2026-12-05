@@ -1,5 +1,20 @@
 # Remaining work: quick wins and shared foundations
 
+2026-12-05 VI/BASIC audit batch is committed: [VI lifecycle/gap movement](VI_CODE_AUDIT.md),
+[BASIC parser ownership/reuse](basic/PARSER_CODE_AUDIT.md), [input recovery](basic/INPUT_CODE_AUDIT.md)
+and [shared media/resource review](SHARED_MEDIA_AUDIT.md). Automatic compiler,
+focused emulator and memory checks pass; no mandatory hardware repeat. Matching
+packages and managed emulator images are staged. The repository-wide audit is open.
+
+Next bounded candidates:
+
+1. Reproduce resource EOF at zero/16/32/48 KiB with exactly enough banks (A24),
+   then assess a shared size/EOF contract without a private FAT/mapper workaround.
+2. Continue remaining app/SDK manual attribution, ownership and reuse coverage;
+   read-only/insertion FAT scans remain separate measured cleanup candidates.
+3. Continue emulator/frontend/tooling and GAL/CPLD logic-source review. Emulator
+   feature development remains paused; review is not approval for a rewrite.
+
 2026-12-05 [combined ATtiny recovery](ATTINY_INPUT_RECOVERY.md) bundles the
 confirmed keyboard/mouse state, modifier, framing, reset and host-abort fixes
 with accepted SNES recovery. Both firmware profiles pass automated checks.

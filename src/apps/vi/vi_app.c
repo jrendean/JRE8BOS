@@ -4,7 +4,7 @@
 #include "app_file_overlay.h"
 #include <string.h>
 static vi_state state;
-static unsigned char cache_object=255;
+static unsigned char cache_object;
 static const unsigned int editor_exact[4]={VI_CODE_BYTES,VI_CODE_ENTRY,VI_CODE_BSS,VI_CODE_BSS_BYTES};
 static unsigned char transfer(void* context,unsigned int at,unsigned char* data,unsigned int n,unsigned char write) {
     unsigned int done;
@@ -39,7 +39,9 @@ void transient_main(void) {
     const vi_api* editor;
     const app_file_overlay_api* writer;
     unsigned char operation,failed=0;
-    state.object=255;
+    /* Cached COM launches clear BSS, but do not restore initialized DATA.
+     * Only release objects acquired by this invocation, including early errors. */
+    state.object=cache_object=255;
     if(app_get_args(arguments,argv,3)!=2 || !app_path_resolve(argv[1],state.path,sizeof state.path,1)) {
         app_puts("Usage: VI <file> (ASCII, 32767 bytes maximum)\n"); app_exit(1); return;
     }

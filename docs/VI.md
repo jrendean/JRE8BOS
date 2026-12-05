@@ -1,5 +1,10 @@
 # VI.COM
 
+2026-12-05 [code audit](VI_CODE_AUDIT.md): cached-launch cleanup now resets both
+owned object IDs, and near-full gap movement uses full scratch chunks. Both
+compiler fixtures and all five VI guest cases pass on both emulated CPUs.
+No mandatory hardware repeat is needed for this bounded lifecycle/copy change.
+
 The first vi-like editor handles one ASCII file on 6502 and Z80. It is a small
 modal editor, not a full vi implementation. Its shared text-buffer code is
 independent of the UI and filesystem so EDIT.COM can use it later.
@@ -70,8 +75,8 @@ Measured build budgets (payload sizes exclude the 20-byte overlay header):
 
 | CPU | VI.COM / fixed BSS / fixed end | VI.OVL payload / BSS / end |
 | --- | --- | --- |
-| 6502 | 3525 / 819 bytes / $3DF8 | 8850 / 1979 bytes / $6C4D |
-| Z80 | 2482 / 819 bytes / $39E5 | 7472 / 1981 bytes / $66ED |
+| 6502 | 3435 / 820 bytes / $3D9F | 8821 / 1979 bytes / $6C30 |
+| Z80 | 2553 / 820 bytes / $3A2D | 7456 / 1981 bytes / $66DD |
 
 The shared FWRITE payload remains byte-identical to the accepted BASIC build.
 File loading normalizes line endings in a fixed 512-byte buffer, avoiding a

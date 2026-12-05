@@ -13,6 +13,12 @@
 
 ## Current follow-up
 
+- [Parser/module audit](PARSER_CODE_AUDIT.md): boundary-wrapper cleanup and
+  measured reuse/ownership decisions, with automatic validation complete.
+- [Retained-input audit](INPUT_CODE_AUDIT.md): loss precedes fresh state and
+  bank-read faults report loss immediately. Both-compiler and focused emulator
+  checks pass; committed with the VI audit batch, no mandatory hardware repeat.
+
 [Shared PSG effects](../completed/PSG_EFFECTS.md): BASIC EFFECT/FRAME and native SFXDEMO are implemented and hardware-accepted on both CPUs (all four focused checks, 2026-12-03). The previous integer milestone below remains accepted.
 
 [Scrolling and sprite resources](completed/GRAPHICS_RESOURCES.md) passed GFXCHK.BAS on both systems (2026-12-02). The selected integer BASIC milestone is complete, including math and audio cleanup/recovery. Shared timed PSG effects are also accepted; no hardware checks remain for this batch.

@@ -24,6 +24,9 @@ unsigned char app_bitmap_clear(unsigned char color,unsigned char (*checkpoint)(v
 }
 #ifndef APP_BITMAP_NO_LINE
 unsigned char app_bitmap_line(int x,int y,int x2,int y2,unsigned char color,unsigned char (*checkpoint)(void)) {
+    /* Integer error accumulation selects each axis step without floating
+     * point. Checked on-screen endpoints bound differences and doubled error
+     * safely within signed 16 bits on every supported guest compiler. */
     int dx,dy,sx=1,sy=1,error,two;
     if(x<0 || x>=320 || y<0 || y>=240 || x2<0 || x2>=320 || y2<0 || y2>=240 || color>15) return 0;
     dx=x2-x; dy=y2-y;
@@ -41,6 +44,8 @@ unsigned char app_bitmap_line(int x,int y,int x2,int y2,unsigned char color,unsi
 #endif
 #ifndef APP_BITMAP_NO_CIRCLE
 unsigned char app_bitmap_circle(int x,int y,int radius,unsigned char color,unsigned char (*checkpoint)(void)) {
+    /* Walk one octant using a midpoint error, reflect into eight positions,
+     * and let pixel's bounds check clip off-screen reflections. */
     int a,b=0,error;
     if(x<0 || x>=320 || y<0 || y>=240 || radius<0 || radius>319 || color>15) return 0;
     a=radius; error=1-radius;

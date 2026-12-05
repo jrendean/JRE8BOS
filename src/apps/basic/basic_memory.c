@@ -2,7 +2,10 @@
 #include "basic_value.h"
 #include <string.h>
 /* Select an ELSE without evaluating the skipped arm. Nested ELSE binds to the
- * nearest unmatched IF; strings, REM and prepared four-byte atoms are opaque. */
+ * nearest unmatched IF; strings, REM and prepared four-byte atoms are opaque.
+ * Keep this overlay's small literal destination scan local: linking the full
+ * line-number helper grew this image on both CPUs. See
+ * docs/basic/PARSER_CODE_AUDIT.md. */
 static void branch(basic* b,unsigned char skip) {
     const char* p=b->cursor; unsigned char nesting=0,selected=0; unsigned int n=0,d;
     if(skip) {
@@ -105,9 +108,7 @@ static void text_statement(basic* b) {
 }
 #endif
 void basic_string_dimension(basic*,unsigned char,unsigned int);
-static unsigned char end(const char* p) {
-    return basic_boundary(p);
-}
+
 static void dimension(basic* b) {
     unsigned char variable,id,fresh,header[2],string; unsigned int base,bytes,at,end_offset,n;
     int bound;
@@ -119,7 +120,7 @@ static void dimension(basic* b) {
         ++b->cursor; bound=basic_expression(b); basic_spaces(b); if(b->error) return;
         if(*b->cursor!=')') { b->error=BASIC_SYNTAX; return; }
         ++b->cursor; basic_spaces(b);
-        if(!end(b->cursor) && *b->cursor!=',') { b->error=BASIC_SYNTAX; return; }
+        if(!basic_boundary(b->cursor) && *b->cursor!=',') { b->error=BASIC_SYNTAX; return; }
         if(string) {
             if(bound<0) { b->error=BASIC_SUBSCRIPT; return; }
             basic_string_dimension(b,variable,(unsigned int)bound); if(b->error) return;
@@ -231,5 +232,5 @@ void basic_memory_execute(basic* b) {
         file(b,request); return;
     }
     else b->error=BASIC_UNSUPPORTED;
-    basic_spaces(b); if(!b->error && !end(b->cursor)) b->error=BASIC_SYNTAX;
+    basic_spaces(b); if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
 }

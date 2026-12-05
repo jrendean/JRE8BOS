@@ -174,13 +174,13 @@ static unsigned char bank_read(unsigned char object,unsigned int offset,void* da
 }
 #endif
 static unsigned char event(os_input_event_t* out) {
-    if(event_lost) {
-        static const os_input_event_t lost={INPUT_ADAPTER_MSG_STATUS,0,INPUT_ADAPTER_STATUS_INPUT_LOST,0};
-        event_lost=0; *out=lost; return 1;
-    }
+    static const os_input_event_t lost={INPUT_ADAPTER_MSG_STATUS,0,INPUT_ADAPTER_STATUS_INPUT_LOST,0};
     /* A retained backlog must not starve the physical adapter while POLL
      * drains it. Keep the same bounded capture budget on every event read. */
     capture();
+    /* Capture can itself lose the backlog and retain fresh state. Publish its
+     * marker first, so the consumer cannot clear that fresh state afterwards. */
+    if(event_lost) goto emit_loss;
     if(event_head==event_tail) {
 #ifdef _Z80
         return basic_mouse_pop(out);
@@ -190,12 +190,14 @@ static unsigned char event(os_input_event_t* out) {
     }
 #ifdef _6502
     if(!bank_read(state_store,BASIC_INPUT_OFFSET|event_tail,out,4)) {
-        mark_event_loss(); return 0;
+        mark_event_loss(); goto emit_loss;
     }
 #else
     *out=events[event_tail];
 #endif
     event_tail=event_next(event_tail); return 1;
+emit_loss:
+    event_lost=0; *out=lost; return 1;
 }
 static int query(unsigned char index) {
     return runtime.values[index];

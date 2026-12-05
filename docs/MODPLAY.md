@@ -1,5 +1,11 @@
 # MODPLAY: native sampled music
 
+2026-12-05 [resource EOF recovery](RESOURCE_EOF_RECOVERY.md) fixes loading when
+only the payload's banks remain free. Both-CPU constrained-bank playback/hash,
+Ctrl-C and cleanup checks pass in the existing emulator. Only MODPLAY.COM needs
+updating for this follow-up; rates, ROM, SYSTEM, ATtiny and the earlier scoped
+physical audio acceptance below remain unchanged. No mandatory hardware repeat.
+
 The accepted PCM scrub raises stereo playback to **19836 Hz on 6502**
 and **9155 Hz on Z80** (VERA rates 52/24), from the hardware-accepted
 12207/6104-Hz `73612e0` baseline. Both-CPU automated validation is recorded in

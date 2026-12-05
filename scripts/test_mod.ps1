@@ -1,9 +1,10 @@
-param([switch]$Guest,[switch]$ProbeOnly,[switch]$LargeOnly,[switch]$WarmOnly,[switch]$CorpusOnly,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),
+param([switch]$Guest,[switch]$ProbeOnly,[switch]$LargeOnly,[switch]$WarmOnly,[switch]$CorpusOnly,[switch]$EofOnly,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),
     [ValidateRange(30,1800)][int]$LargeSeconds=30,[ValidateSet('AIRWOLF.MOD','TAKME.MOD','TAKHOT.MOD','BLADERAV.MOD','KRULL.MOD','MACGYVER.MOD','RED.MOD','RIGITAL.MOD','ROCKYTOP.MOD','T2.MOD')][string]$LargeSong)
 $ErrorActionPreference='Stop'
-if(($ProbeOnly -or $LargeOnly -or $WarmOnly -or $CorpusOnly) -and !$Guest){throw 'Focused modes require Guest'}
-if(([int][bool]$ProbeOnly+[int][bool]$LargeOnly+[int][bool]$WarmOnly+[int][bool]$CorpusOnly) -gt 1){throw 'Select only one focused guest mode'}
-if(!$WarmOnly) {
+if(($ProbeOnly -or $LargeOnly -or $WarmOnly -or $CorpusOnly -or $EofOnly) -and !$Guest){throw 'Focused modes require Guest'}
+if(([int][bool]$ProbeOnly+[int][bool]$LargeOnly+[int][bool]$WarmOnly+[int][bool]$CorpusOnly+[int][bool]$EofOnly) -gt 1){throw 'Select only one focused guest mode'}
+& (Join-Path $PSScriptRoot 'test_resource.ps1')
+if(!$WarmOnly -and !$EofOnly) {
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name pcm-bank-copy -Sources @('tests/mod/bank_copy_test.c') -SourcesZ80 @('src/platform/z80/sys/memory_bank_copy_z80.asm') -SymbolPrefix bank_copy_test -Z80Define BANK_COPY_Z80_TEST -Z80Optimization 2
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-position -Sources @('tests/mod/position_test.c','src/apps/app_resource_position.c') -SymbolPrefix mod_position_test -Z80Define MOD_POSITION_Z80_TEST -Z80Optimization 2
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-mix -Sources @('tests/mod/mix_test.c','src/apps/app_pcm_mix.c','src/apps/app_pcm_mix_span.c') -SymbolPrefix mod_test -Z80Define MOD_Z80_TEST -Z80Optimization 2
@@ -21,7 +22,7 @@ if(!$WarmOnly) {
 }
 # Each current native rate also gets a complete portable render against a
 # separate mathematical oracle. One fixture per rate avoids the cycle cap.
-if(!$WarmOnly) {
+if(!$WarmOnly -and !$EofOnly) {
     $player=Get-Content (Join-Path $PSScriptRoot '../src/apps/modplay.c') -Raw
     $rates=@([regex]::Matches($player,'(?m)^#define MODPLAY_RATE (\d+)') | ForEach-Object {[int]$_.Groups[1].Value})
     foreach($reference in (& (Join-Path $PSScriptRoot '../tests/mod/reference_probe.ps1') -Rate ($rates | Select-Object -Unique))) {
@@ -29,20 +30,22 @@ if(!$WarmOnly) {
     }
 }
 if($Guest) {
-    & (Join-Path $PSScriptRoot 'build_bank_probe.ps1') -Machine $Machine
+    if(!$EofOnly) { & (Join-Path $PSScriptRoot 'build_bank_probe.ps1') -Machine $Machine }
     . (Join-Path $PSScriptRoot 'toolchain.ps1');Enter-HostCompilerEnvironment
     $repo=Split-Path $PSScriptRoot -Parent;$out=Join-Path $repo 'output/tests'
     Push-Location $repo
     $oldProbe=$env:JRE8BOS_MOD_PROBE_ONLY;$oldLarge=$env:JRE8BOS_MOD_LARGE_ONLY
     $oldWarm=$env:JRE8BOS_MOD_WARM_ONLY;$oldCorpus=$env:JRE8BOS_MOD_CORPUS_ONLY
+    $oldEof=$env:JRE8BOS_MOD_EOF_ONLY
     $oldSeconds=$env:JRE8BOS_MOD_LARGE_SECONDS;$oldSong=$env:JRE8BOS_MOD_LARGE_SONG
     try {
         $env:JRE8BOS_MOD_PROBE_ONLY=if($ProbeOnly){'1'}else{$null}
+        $env:JRE8BOS_MOD_EOF_ONLY=if($EofOnly){'1'}else{$null}
         $env:JRE8BOS_MOD_LARGE_ONLY=if($LargeOnly){'1'}else{$null}
         $env:JRE8BOS_MOD_WARM_ONLY=if($WarmOnly){'1'}else{$null}
         $env:JRE8BOS_MOD_CORPUS_ONLY=if($CorpusOnly){'1'}else{$null}
         $env:JRE8BOS_MOD_LARGE_SECONDS="$LargeSeconds";$env:JRE8BOS_MOD_LARGE_SONG=$LargeSong
         $null=Build-HostGuestHarness -Destination "$out/mod-guest.exe"
         & (Join-Path $repo 'tests/basic/smoke.ps1') -Executable "$out/mod-guest.exe" -Machine $Machine -Case modplay
-    } finally {$env:JRE8BOS_MOD_PROBE_ONLY=$oldProbe;$env:JRE8BOS_MOD_LARGE_ONLY=$oldLarge;$env:JRE8BOS_MOD_WARM_ONLY=$oldWarm;$env:JRE8BOS_MOD_CORPUS_ONLY=$oldCorpus;$env:JRE8BOS_MOD_LARGE_SECONDS=$oldSeconds;$env:JRE8BOS_MOD_LARGE_SONG=$oldSong;Pop-Location}
+    } finally {$env:JRE8BOS_MOD_EOF_ONLY=$oldEof;$env:JRE8BOS_MOD_PROBE_ONLY=$oldProbe;$env:JRE8BOS_MOD_LARGE_ONLY=$oldLarge;$env:JRE8BOS_MOD_WARM_ONLY=$oldWarm;$env:JRE8BOS_MOD_CORPUS_ONLY=$oldCorpus;$env:JRE8BOS_MOD_LARGE_SECONDS=$oldSeconds;$env:JRE8BOS_MOD_LARGE_SONG=$oldSong;Pop-Location}
 }

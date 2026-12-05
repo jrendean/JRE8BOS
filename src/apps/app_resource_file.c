@@ -1,6 +1,6 @@
 #include "app_resource_internal.h"
 #include "app_control.h"
-#ifdef __CC65__
+#if defined(__CC65__) && defined(JRE8BOS_APP)
 #pragma data-name(push,"BANKDATA")
 #endif
 /* Nonreentrant loader state: initialized, nonbanked storage; OS output
@@ -63,6 +63,6 @@ unsigned char app_resource_file_read(const app_resource_file* file,unsigned long
 unsigned char app_resource_file_write(const app_resource_file* file,unsigned long offset,
     const unsigned char* data,unsigned int length) {return transfer(file,offset,(unsigned char*)data,length,1);}
 
-#ifdef __CC65__
+#if defined(__CC65__) && defined(JRE8BOS_APP)
 #pragma data-name(pop)
 #endif

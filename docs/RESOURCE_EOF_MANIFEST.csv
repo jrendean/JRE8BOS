@@ -1,0 +1,3 @@
+"CPU","Artifact","Baseline","BeforeBytes","AfterBytes","SHA256","Validation"
+"6502","UTILS/MODPLAY.COM","dc63f6f","19293","19399","604FA3B334E6B2BFEBC780F43A170046A4CA6FCB062D95CBEA2D16ECD6E7B798","Compiler fixture, shared control suite and constrained-bank native guest playback/cancellation pass; no mandatory hardware repeat"
+"z80","UTILS/MODPLAY.COM","dc63f6f","18685","18941","A4EFDB76E8422D1602591E33BD1FD28F70B18F2D4CB885AEE5F821B54382EF9E","Compiler fixture, shared control suite and constrained-bank native guest playback/cancellation pass; no mandatory hardware repeat"

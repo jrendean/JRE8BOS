@@ -52,6 +52,11 @@ rules and the existing native fast paths.
 
 ## A24: constrained-memory EOF follow-up
 
+Follow-up complete: [resource EOF recovery](RESOURCE_EOF_RECOVERY.md) reproduces
+the four boundary failures and fixes them through the existing file-read ABI.
+Both-compiler fixtures and native one-free-bank MODPLAY guest checks pass. The
+source-review account below is retained as the original finding, not open work.
+
 Source review identifies an existing limitation, not a new regression: the
 unsized `app_resource_load_part` allocates the next bank before attempting a
 read. An empty stream can need a temporary bank; EOF exactly at a 16 KiB bank

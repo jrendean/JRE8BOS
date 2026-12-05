@@ -1,5 +1,10 @@
 # Remaining work: quick wins and shared foundations
 
+2026-12-05 [resource EOF recovery](RESOURCE_EOF_RECOVERY.md) closes A24 without
+an ABI/ROM change. Exact-fit compiler fixtures and one-free-bank native MODPLAY
+playback/hash/Ctrl-C tests pass both CPUs; only MODPLAY.COM is refreshed on SD.
+No mandatory hardware repeat. Sizes and alignment costs are recorded in its manifest.
+
 2026-12-05 VI/BASIC audit batch is committed: [VI lifecycle/gap movement](VI_CODE_AUDIT.md),
 [BASIC parser ownership/reuse](basic/PARSER_CODE_AUDIT.md), [input recovery](basic/INPUT_CODE_AUDIT.md)
 and [shared media/resource review](SHARED_MEDIA_AUDIT.md). Automatic compiler,
@@ -8,10 +13,9 @@ packages and managed emulator images are staged. The repository-wide audit is op
 
 Next bounded candidates:
 
-1. Reproduce resource EOF at zero/16/32/48 KiB with exactly enough banks (A24),
-   then assess a shared size/EOF contract without a private FAT/mapper workaround.
-2. Continue remaining app/SDK manual attribution, ownership and reuse coverage;
-   read-only/insertion FAT scans remain separate measured cleanup candidates.
+1. Continue remaining app/SDK manual attribution, ownership and reuse coverage.
+2. Review read-only/insertion FAT scans as separate measured cleanup candidates;
+   preserve file/directory ownership and mutation boundaries.
 3. Continue emulator/frontend/tooling and GAL/CPLD logic-source review. Emulator
    feature development remains paused; review is not approval for a rewrite.
 

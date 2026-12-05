@@ -71,6 +71,9 @@ static void mod_clean(unsigned char control,const unsigned char* psg) {
     unsigned int offset;
     CHECK(!machine->vera.audio.rate && !machine->vera.audio.count && machine->vera.audio.control==control);
     CHECK(!memcmp(psg,machine->vera.vram+0x1F9C0,64) && !machine->mmu.bank_enabled);
+    /* The constrained fixture deliberately owns 23 raw banks until both runs
+     * finish, then verifies the remaining bank and frees its own allocations. */
+    if(getenv("JRE8BOS_MOD_EOF_ONLY")) return;
     offset=command("BANK POOL\r","A:\\>");CHECK(!strstr(serial+offset,"used"));
 }
 static unsigned int mod_start(const char* text) {
@@ -96,11 +99,17 @@ static void test_modplay(const char* cpu) {
     memcpy(psg,machine->vera.vram+0x1F9C0,64);
     if(getenv("JRE8BOS_MOD_WARM_ONLY")) goto warm;
     if(getenv("JRE8BOS_MOD_LARGE_ONLY") || getenv("JRE8BOS_MOD_CORPUS_ONLY")) goto corpus;
+    if(getenv("JRE8BOS_MOD_EOF_ONLY")) {
+        for(i=0;i<23;++i) {
+            offset=command("BANK ALLOC\r","A:\\>"); CHECK(strstr(serial+offset,"Allocated bank $"));
+        }
+    }
     for(i=0;i<2;++i) {
         mod_bytes=mod_empty_samples=mod_nonzero=0;mod_output_rate=0;mod_hash=2166136261u;
         memset(mod_time,0,sizeof mod_time);memset(mod_calls,0,sizeof mod_calls);memset(mod_ret,0,sizeof mod_ret);
         stack_enabled=stack_armed=1;runner.trace=mod_trace;
-        offset=mod_start("GAMES/MODPLAY MODS/PROBE.MOD\r");
+        offset=mod_start(getenv("JRE8BOS_MOD_EOF_ONLY")?
+            "GAMES/MODPLAY MODS/BANKFIT.MOD\r":"GAMES/MODPLAY MODS/PROBE.MOD\r");
         started=runner.cycles;
         if(i) {
             char image_path[100];cycles(15000000);
@@ -135,6 +144,17 @@ static void test_modplay(const char* cpu) {
         printf("MODPLAY %s %s bytes=%llu hash=%08X empty_observations=%llu cycles=%llu\n",cpu,i?"cancel":"natural",
             (unsigned long long)mod_bytes,(unsigned int)mod_hash,(unsigned long long)mod_empty_samples,(unsigned long long)(runner.cycles-started));
         mod_clean(control,psg);
+    }
+    if(getenv("JRE8BOS_MOD_EOF_ONLY")) {
+        char release[32];
+        offset=command("BANK ALLOC\r","A:\\>"); CHECK(strstr(serial+offset,"Allocated bank $1F"));
+        for(i=8;i<32;++i) {
+            snprintf(release,sizeof release,"BANK FREE $%02X\r",i);
+            offset=command(release,"A:\\>"); CHECK(!strstr(serial+offset,"ERR:"));
+        }
+        offset=command("BANK POOL\r","A:\\>"); CHECK(!strstr(serial+offset,"used"));
+        printf("PASS: %s bank-aligned MOD with one free bank, PCM hash, cancel and cleanup\n",cpu);
+        return;
     }
     if(getenv("JRE8BOS_MOD_PROBE_ONLY")) return;
 warm:

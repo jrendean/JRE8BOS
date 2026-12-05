@@ -14,6 +14,13 @@ foreach($row in @(0,8)) {for($voice=0;$voice -lt 4;$voice++) {
 $bytes[1084+60*16+2]=15 # F00: 7.2 seconds of four-voice playback.
 for($i=0;$i -lt 256;$i++) {$sample=[int][Math]::Round(100*[Math]::Sin(2*[Math]::PI*$i/32));$bytes[2108+$i]=($sample+256) -band 255}
 [IO.File]::WriteAllBytes((Join-Path $Destination 'PROBE.MOD'),$bytes)
+# Same audio in a bank-sized file: unused sample 2 owns the silent padding.
+# This stays within the player's strict trailer limit without changing voices.
+$bankFit=New-Object byte[] 16384
+[Array]::Copy($bytes,$bankFit,$bytes.Length)
+$bankWords=($bankFit.Length-$bytes.Length)/2
+$bankFit[72]=[byte]($bankWords -shr 8);$bankFit[73]=[byte]($bankWords -band 255)
+[IO.File]::WriteAllBytes((Join-Path $Destination 'BANKFIT.MOD'),$bankFit)
 $stress=$bytes.Clone();$stress[1084+60*16+2]=0;$stress[950]=4
 [IO.File]::WriteAllBytes((Join-Path $Destination 'STRESS.MOD'),$stress)
 $pan=$bytes.Clone()

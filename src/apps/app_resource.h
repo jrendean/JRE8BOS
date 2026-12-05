@@ -14,7 +14,9 @@ typedef enum {
 } app_resource_status_t;
 
 /* Loads one <=65535-byte catalog object. Link app_resource_single.c as well as
- * app_resource.c for this legacy adapter. Loaders are single-producer/nonreentrant. */
+ * app_resource.c for this legacy adapter. Loaders are single-producer/nonreentrant.
+ * Empty and bank-aligned EOF do not require a spare bank. Load failures close
+ * the file, release partial banks and leave the caller's object ID unchanged. */
 app_resource_status_t app_resource_load_file(const char* filename,
                                              unsigned char* object_id);
 void app_resource_release(unsigned char object_id);

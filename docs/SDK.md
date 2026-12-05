@@ -326,9 +326,17 @@ as long as the asset is needed, and release it before loading another asset.
 `app_resource.c`) keeps one <=65535-byte object. The wider `app_resource_file_*`
 view uses up to four existing objects, supporting <=262140 bytes without a new
 mapper or private FAT implementation. It returns a fresh view; release an old
-view before reusing it. Empty files need no catalog slot. A full-size segment
+view before reusing it. Empty segmented files need no bank or catalog slot;
+the legacy single-object adapter still registers an empty object. A full-size segment
 followed by EOF does not reserve an empty extra object, including when all other
 slots are occupied. Loads cancel/close/release owned parts on failure.
+
+Empty or bank-aligned EOF no longer needs a spare bank: on allocation exhaustion,
+the shared loader probes EOF through the existing file-read service. If data
+remains, it still fails and cleans up. Internal stream callers must close/abandon
+the stream on any failure, which may consume one probe byte. Public file loaders
+already do this. See [resource EOF recovery](RESOURCE_EOF_RECOVERY.md) for tests,
+placement and measured costs; no OS ABI or private mapper is added.
 
 Use `app_resource_file_read/write` for checked 32-bit logical positions and
 16-bit transfer lengths; segment splitting handles unaligned 65535-byte

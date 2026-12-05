@@ -31,6 +31,12 @@ New C/native kernels document conceptual Primes attribution, independent impleme
 
 ## Scope and deliverables
 
+2026-12-05 [resource EOF follow-up](RESOURCE_EOF_RECOVERY.md), baseline `dc63f6f`:
+A24 is reproduced and fixed through existing services, without a new ABI or
+workspace. Both-CPU constrained native playback and independent compiler
+fixtures pass; the report records deployment hashes and code/alignment cost.
+Remaining app/SDK and repository-wide coverage stays open.
+
 2026-12-05 [shared media/resource review and commit boundary](SHARED_MEDIA_AUDIT.md):
 the VI/parser/input audit batch is committed with its focused evidence. A23
 records retained SDK contracts; A24 tracks resource EOF under bank exhaustion.

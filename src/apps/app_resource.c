@@ -51,6 +51,21 @@ app_resource_status_t app_resource_load_part(unsigned char handle,const char* fi
             }
             app_resource_last_bank_status = app_mem_bank_alloc(&bank);
             if (app_resource_last_bank_status != MEMORY_BANK_OK) {
+                /* An unsized stream can end exactly at this bank boundary.
+                 * Probe only on exhaustion: EOF needs no bank. A data byte
+                 * still means failure; callers abandon the stream on error. */
+                if (app_resource_last_bank_status == MEMORY_BANK_NO_FREE) {
+                    /* The failed allocation's output is no longer live; its
+                     * fixed byte is safe probe scratch. banks[] owns the IDs. */
+                    if (app_file_read(handle, &bank, 1, &bytes_read) != FAT_OK) {
+                        status = APP_RESOURCE_FILE_ERROR;
+                        break;
+                    }
+                    if (!bytes_read) {
+                        app_resource_last_bank_status = MEMORY_BANK_OK;
+                        goto loaded;
+                    }
+                }
                 status = APP_RESOURCE_BANK_ERROR;
                 break;
             }
@@ -88,6 +103,7 @@ app_resource_status_t app_resource_load_part(unsigned char handle,const char* fi
         total = (unsigned int)(total + bytes_read);
     }
 
+loaded:
     if (status == APP_RESOURCE_OK) {
         *size=total;
         if(!total) {*object_id=255;return APP_RESOURCE_OK;}

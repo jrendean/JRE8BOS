@@ -1,5 +1,14 @@
 # Work status and completion boundaries
 
+2026-12-05 [resource EOF recovery](RESOURCE_EOF_RECOVERY.md), baseline `dc63f6f`:
+empty/bank-aligned files now load with exactly enough banks. The existing file
+service probes EOF only after bank exhaustion; no new data workspace or OS ABI.
+Both compiler fixtures, shared control suite, constrained native MODPLAY guest
+PCM hashes/Ctrl-C/cleanup and memory gates pass. MODPLAY grows 106/256 bytes
+(6502/Z80, including Z80 page alignment); rates and audio kernels are unchanged.
+Only MODPLAY.COM changes in staged SD trees; managed emulator images are refreshed.
+No mandatory hardware repeat. A24 is complete; broader code audit remains open.
+
 2026-12-05 VI/BASIC audit batch is committed. [VI](VI_CODE_AUDIT.md) fixes cached
 object cleanup and narrow-gap copying; [BASIC parser](basic/PARSER_CODE_AUDIT.md)
 removes boundary wrappers; [BASIC input](basic/INPUT_CODE_AUDIT.md) fixes local

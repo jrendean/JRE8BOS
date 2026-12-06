@@ -8,6 +8,10 @@
 #undef os
 static os_vector_table_t services;
 #define os (&services)
+#define ELIB_CODE_BYTES 128
+#define ELIB_CODE_ENTRY 0x4200
+#define ELIB_CODE_BSS 0x4300
+#define ELIB_CODE_BSS_BYTES 1
 #define VI_CODE_BYTES 128
 #define VI_CODE_ENTRY 0x4200
 #define VI_CODE_BSS 0x4300
@@ -86,6 +90,7 @@ static void test(void) {
     launch(1); CHECK(exit_code && !releases && !foreign_release && occupied[1]);
     launch(2); CHECK(exit_code && !releases && freed==1 && occupied[1]);
     launch(3); CHECK(exit_code && releases==1 && !foreign_release && occupied[1]);
+    launch(4); CHECK(exit_code && releases==1 && freed==1 && !foreign_release && occupied[1]);
     launch(0); CHECK(!exit_code && releases==2 && !foreign_release && occupied[1]);
     occupied[0]=occupied[2]=occupied[3]=1;
     launch(0); CHECK(exit_code && !releases && freed==2 && !foreign_release);

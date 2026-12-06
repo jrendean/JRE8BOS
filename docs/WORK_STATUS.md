@@ -9,8 +9,9 @@ and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
 
-No hardware acceptance is pending from the delivered batches below. The next
-priority is recorded in [NEXT_WORK](NEXT_WORK.md).
+VI extensions are implemented; their three new hardware workflows per CPU are
+pending in [VI](apps/VI.md). Earlier accepted batches need no repeat. EDIT.COM
+is next, as a modeless text editor with menus and shortcuts.
 
 ## Accepted baseline
 
@@ -19,7 +20,7 @@ priority is recorded in [NEXT_WORK](NEXT_WORK.md).
 | ROM / OS / FAT / banking | Both boards boot accepted ROM/stage/system packages. Final audit batch `807f773` passed its scoped boot/file/bank/conditional-RTC/cached-game checks by user report, 2026-12-06. [Closeout](audit/CODE_AUDIT_FINAL.md). Existing mutation commands and file-boundary cancellation are delivered; FAT is not journaled. |
 | BASIC | Selected portable integer language is accepted on both boards: math/random, strings and one-dimensional arrays, IF, read channels, graphics text/scrolling, sprites and PSG bindings. Private format **17**, shared writer 12; deploy all nine matching files. [Reference](basic/BASIC_REFERENCE.md), [release scope](basic/completed/BASIC_RELEASE_CHECKLIST.md). |
 | Latest BASIC performance | `a358a8d` atom guard and `f3c139d` CRC/engine-prefix batch are hardware-accepted on both systems, 2026-12-06. CACHECHK closes the latter; no repeat is pending. [Measured costs/results](basic/completed/TRANSFER_BATCH.md). Optimization remains ongoing, not a general speed guarantee. |
-| VI | Initial editor/save/run workflow and typing improvement accepted by user report; original physical CPU coverage was not specified. Recent shared-loader CRC change passes VI guest checks on both CPUs and belongs to the accepted transfer batch. [Guide](apps/VI.md). Undo/search/EDIT remain optional extensions. |
+| VI | Initial editor/save/run workflow and typing improvement accepted by user report; original physical CPU coverage was not specified. Recent shared-loader CRC change passes VI guest checks on both CPUs and belongs to the accepted transfer batch. [Guide](apps/VI.md). Search, bounded undo/counts/registers, save-as and two buffers are implemented; scoped hardware checks remain pending. EDIT is authorized next. |
 | Input adapter | Main ATtiny firmware supports keyboard, mouse/buttons/wheel and SNES; combined loss/framing/modifier/reset recovery passed the supplied checks on both systems, 2026-12-05. [Accepted recovery](completed/audit/ATTINY_INPUT_RECOVERY.md). No reflash pending. |
 | RTC / I2C | RTC functionality recovered after corrected SDA wiring. Final audit DATE check is conditional on a connected RTC; do not claim a second physical RTC installation. Shared I2C stretch handling is covered by compiler and scoped audit evidence. |
 | PSG / amplifier | LM324 stereo and BASIC normal/error/Ctrl-C mute/recovery accepted on both boards; shared timed effects and native consumers accepted, 2026-12-03. [Audio guide](audio/VERA_AUDIO_QUICKSTART.md), [effects](completed/PSG_EFFECTS.md). |

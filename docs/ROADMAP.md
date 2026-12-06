@@ -20,7 +20,7 @@ transports. [Architecture](ARCHITECTURE.md), [ABI](ABI.md), [SDK](SDK.md).
 - Grow BASIC only through explicit language semantics and measured memory/runtime
   budgets. Its selected integer milestone is already accepted; real math,
   structured source and expanded storage are separate designs.
-- Extend the accepted VI buffer/save/view foundation toward optional undo/search
+- Extend the shared VI buffer/save/view/search/undo foundation toward modeless editing
   and EDIT, rather than building a duplicate editor stack.
 - Continue native games from BRICKRUN's shared input, dirty rendering, audio and
   cleanup rules and [declarative game-defined settings](games/GAME_SETTINGS.md).

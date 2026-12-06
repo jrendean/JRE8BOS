@@ -1,7 +1,8 @@
 #include "vi/vi.h"
 #include <stdio.h>
 #include <string.h>
-static unsigned char storage[VI_CAPACITY],reference[512],fail_read,fail_write;
+static unsigned char history[APP_EDITOR_WORK_BYTES];
+static unsigned char storage[VI_CAPACITY],reference[512],fail_read,fail_write,fail_history;
 static vi_state state;
 static unsigned int transfers;
 volatile unsigned int vi_test_failure;
@@ -14,8 +15,13 @@ static unsigned char transfer(void* context,unsigned int at,unsigned char* data,
     if(write) memcpy(storage+at,data,n); else memcpy(data,storage+at,n);
     return 1;
 }
+static unsigned char work_transfer(void* context,unsigned int at,unsigned char* data,unsigned int n,unsigned char write) {
+    (void)context;if(fail_history) return 0;if(at>sizeof history || n>sizeof history-at) return 0;
+    if(write) memcpy(history+at,data,n);else memcpy(data,history+at,n);return 1;
+}
 static void reset(void) {
-    memset(&state,0,sizeof state); fail_read=fail_write=0;
+    memset(&state,0,sizeof state); fail_read=fail_write=fail_history=0;
+    state.other.object=255;state.work=work_transfer;
     app_text_init(&state.text,VI_CAPACITY,transfer,0);
 }
 static unsigned char keys(const char* text) {
@@ -39,6 +45,30 @@ static void test(void) {
     keys("OABC\033"); CHECK(app_text_get(&state.text,3)=='\n');
     keys("gxiZ\bQ\003"); CHECK(!state.insert && app_text_get(&state.text,0)=='Q');
     reset(); CHECK(keys(":q\r")==VI_QUIT);
+    /* Independent expected bytes exercise the shared transactions, not their
+     * implementation helpers. History slots are smaller in this fixture. */
+    reset();keys("iABAB\nTAIL\033");keys("u");CHECK(app_text_length(&state.text)==0 && !state.dirty);
+    keys("iABAB\nTAIL\033g/AB\r");CHECK(state.cursor==2);
+    keys("n");CHECK(state.cursor==0);keys("N");CHECK(state.cursor==2);
+    keys("?TAIL\r");CHECK(state.cursor==5);keys("/absent\r");CHECK(state.cursor==5);
+    keys("G");CHECK(state.cursor==9);keys("1G");CHECK(state.cursor==0);
+    keys("2x");CHECK(app_text_length(&state.text)==7 && app_text_get(&state.text,0)=='A');
+    keys("u");CHECK(app_text_length(&state.text)==9 && app_text_get(&state.text,1)=='B');
+    keys("\"ayyG\"ap");CHECK(app_text_length(&state.text)==15 && app_text_get(&state.text,9)=='\n');
+    keys("u");CHECK(app_text_length(&state.text)==9);
+    keys(":saveas OTHER.TXT\r");CHECK(!strcmp(state.requested,"OTHER.TXT") && !state.quit_after_save);
+    keys(":e TWO.TXT\r");CHECK(!strcmp(state.requested,"TWO.TXT"));
+    state.object=2;strcpy(state.path,"ONE.TXT");state.cursor=3;state.dirty=1;
+    app_editor_adopt(&state,3,"TWO.TXT");CHECK(state.slot==1 && state.other.cursor==3 && !state.dirty);
+    state.cursor=2;state.dirty=1;CHECK(app_editor_switch(&state));
+    CHECK(state.slot==0 && state.cursor==3 && state.dirty && state.other.cursor==2);
+    CHECK(keys(":q\r")==VI_EDIT);state.dirty=state.other.dirty=0;CHECK(keys(":q\r")==VI_QUIT);
+    app_editor_close(&state);CHECK(state.object==3 && state.other.object==255);
+    reset();for(i=0;i<APP_EDITOR_SLOT_BYTES+1;++i) CHECK(app_editor_insert(&state,'X'));
+    keys("\033g999x");CHECK(app_text_length(&state.text)==APP_EDITOR_SLOT_BYTES+1);
+    CHECK(!state.reg_length[0]); /* Rejected before any deletion. */
+    reset();keys("iABCD\033g2x");state.dirty=0;state.undo.dirty=1;fail_history=1;
+    CHECK(!app_editor_undo_change(&state) && state.dirty && app_text_length(&state.text)==2);
     /* Random edits and relocations exercise overlap at narrow gaps. */
     app_text_init(&state.text,256,transfer,0);
     for(i=0;i<1200;++i) {

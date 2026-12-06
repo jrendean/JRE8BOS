@@ -40,7 +40,14 @@ static void footer(const char* text) {
     for(;;) {
         for(i=0;text[i] && machine->vera.vram[23*256+i*2]==(uint8_t)text[i];++i) {}
         if(!text[i]) return;
+        if(runner.cycles-start>=UINT64_C(10000000)) fprintf(stderr,"Expected footer: %s\\n",text);
         CHECK(runner.cycles-start<UINT64_C(10000000)); cycles(1000);
+    }
+}
+static void cell(unsigned int at,unsigned char expected) {
+    uint64_t start=runner.cycles;
+    while(machine->vera.vram[at]!=expected) {
+        CHECK(runner.cycles-start<UINT64_C(1200000000));cycles(50000);
     }
 }
 int main(int argc,char** argv) {
@@ -75,6 +82,23 @@ int main(int argc,char** argv) {
         CHECK(machine->vera.vram[0]=='3'); /* Horizontal viewport starts at byte 19. */
         editkeys("\003g"); CHECK(machine->vera.vram[0]=='a');
         command(":q!\r","A:\\>");
+    } else if(!strcmp(argv[4],"extended")) {
+        command("VI EDIT.TXT\r","\033[?25h");
+        editkeys("/TWO\rg2xu\"ayyG\"apu");
+        editkeys(":saveas COPY.TXT");command("\r","Written");footer("Written");
+        editkeys(":e BINARY.DAT");command("\r","Load failed; previous buffer retained");
+        footer("Load failed; previous buffer retained");
+        editkeys(":e SECOND.TXT");command("\r","New file");
+        editkeys("iSECOND\003:bn\r");
+        cell(0,'O');
+        editkeys("2x:q\r");footer("Unsaved changes");
+        editkeys(":bd!");command("\r","SECOND.TXT");CHECK(machine->vera.vram[0]=='S');
+        editkeys(":w");command("\r","Written");footer("Written");command(":q\r","A:\\>");
+        offset=command("TYPE COPY.TXT\r","A:\\>");CHECK(strstr(serial+offset,"ONE\r\nTWO\r\n"));
+        offset=command("TYPE SECOND.TXT\r","A:\\>");CHECK(strstr(serial+offset,"SECOND"));
+        offset=command("TYPE EDIT.TXT\r","A:\\>");CHECK(strstr(serial+offset,"ONE\r\r\nTWO\r\r\n"));
+    } else if(!strcmp(argv[4],"library-missing")) {
+        offset=command("VI EDIT.TXT\r","A:\\>");CHECK(strstr(serial+offset,"cannot load OS/ELIB.OVL"));
     } else if(!strcmp(argv[4],"catalog")) {
         command("BANK LOAD EDIT.TXT\r","A:\\>"); command("BANK LOAD EDIT.TXT\r","A:\\>");
         command("BANK LOAD EDIT.TXT\r","A:\\>");
@@ -105,8 +129,8 @@ int main(int argc,char** argv) {
         offset=command("TYPE EDIT.TXT\r","A:\\>"); CHECK(strstr(serial+offset,"TWO\r\n") && !strstr(serial+offset,"ONE"));
         command("VI EDIT.TXT\r","NORMAL "); command("iDISCARD\003:q!\r","A:\\>");
         offset=command("TYPE EDIT.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"DISCARD"));
-        offset=command("VI BINARY.DAT\r","A:\\>"); CHECK(strstr(serial+offset,"cannot load file"));
-        offset=command("VI OVERMAX.TXT\r","A:\\>"); CHECK(strstr(serial+offset,"cannot load file"));
+        offset=command("VI BINARY.DAT\r","A:\\>"); CHECK(strstr(serial+offset,"Cannot load:"));
+        offset=command("VI OVERMAX.TXT\r","A:\\>"); CHECK(strstr(serial+offset,"Cannot load:"));
     }
     CHECK(!machine->mmu.bank_enabled);
     printf("PASS: %s VI %s: edit/save/quit, file safety and shell recovery\n",argv[1],argv[4]);

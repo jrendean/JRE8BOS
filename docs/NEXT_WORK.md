@@ -17,13 +17,13 @@ features, not a second competing project queue. Historical progress logs are
    closes the schema/discovery, stable-ID save and distinct-consumer batch,
    2026-12-06. [Archived evidence](completed/games/GAME_SETTINGS_SCHEMA.md).
 
-All three items in this sequence are complete. Select the next bounded task
-from the candidates below; larger deferred features remain separate decisions.
+All three items above are complete. The next authorized sequence is VI extensions
+(search, bounded undo, counts, registers, save-as, two buffers), commit, then a
+modeless EDIT.COM with text menus and shortcuts. VI extension hardware checks
+are scoped in [VI](apps/VI.md); EDIT shares the editor core.
 
 ## Other bounded candidates
 
-- VI search or bounded undo, one feature at a time; EDIT can reuse its buffer,
-  writer and terminal services. Initial VI is already delivered.
 - Serial standalone ESC deadline, using a real clock contract rather than
   CPU-speed-dependent loop counts. Preserve CSI parsing and other input clients.
 - Resolve the remaining source/license facts in [THIRD_PARTY](../THIRD_PARTY.md).

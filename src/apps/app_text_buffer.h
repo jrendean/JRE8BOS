@@ -16,5 +16,7 @@ unsigned int app_text_length(const app_text_buffer*);
 int app_text_get(app_text_buffer*,unsigned int);
 unsigned char app_text_move_gap(app_text_buffer*,unsigned int);
 unsigned char app_text_insert(app_text_buffer*,unsigned int,unsigned char);
+/* Commit <=APP_TEXT_CHUNK bytes already staged in scratch at the current gap. */
+unsigned char app_text_insert_scratch(app_text_buffer*,unsigned char);
 unsigned char app_text_delete(app_text_buffer*,unsigned int,unsigned int);
 #endif

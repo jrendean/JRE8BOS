@@ -43,10 +43,17 @@ unsigned char app_text_move_gap(app_text_buffer* b,unsigned int at) {
 unsigned char app_text_insert(app_text_buffer* b,unsigned int at,unsigned char c) {
     if(b->gap_start==b->gap_end || !app_text_move_gap(b,at)) return 0;
     b->scratch[0]=c;
-    if(!io(b,b->gap_start,1,1)) return 0;
-    ++b->gap_start; b->cache_size=0; return 1;
+    return app_text_insert_scratch(b,1);
+}
+unsigned char app_text_insert_scratch(app_text_buffer* b,unsigned char n) {
+    if(n>APP_TEXT_CHUNK || n>b->gap_end-b->gap_start) return 0;
+    if(n && !io(b,b->gap_start,n,1)) return 0;
+    b->gap_start+=n;b->cache_size=0;return 1;
 }
 unsigned char app_text_delete(app_text_buffer* b,unsigned int at,unsigned int n) {
-    if(at>app_text_length(b) || n>app_text_length(b)-at || !app_text_move_gap(b,at)) return 0;
+    if(at>app_text_length(b) || n>app_text_length(b)-at) return 0;
+    /* Backspace/undo immediately before the gap need no read/copy at all. */
+    if(at+n==b->gap_start) {b->gap_start=at;b->cache_size=0;return 1;}
+    if(!app_text_move_gap(b,at)) return 0;
     b->gap_end+=n; b->cache_size=0; return 1;
 }

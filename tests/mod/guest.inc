@@ -16,6 +16,8 @@ static unsigned int mod_pc[8],mod_ret[8];
 static uint64_t mod_begin[8],mod_time[8],mod_calls[8];
 static uint64_t mod_max[8],mod_prepare_cycles;
 static unsigned char mod_profile_started;
+static unsigned char mod_capture,mod_prefix[2][4096];
+static unsigned int mod_captured;
 static void mod_trace(void* context,const emu_cpu_cycle* cycle,emu_result result) {
     const emu_bus_access* bus=&cycle->bus;
     unsigned char pcm=(unsigned char)(machine->board->id==EMU_6502?
@@ -42,6 +44,7 @@ static void mod_trace(void* context,const emu_cpu_cycle* cycle,emu_result result
         }
     }
     if(pcm && cycle->active && bus->direction==EMU_WRITE) {
+        if(mod_capture && mod_captured<sizeof mod_prefix[0]) mod_prefix[mod_capture-1][mod_captured++]=bus->data;
         if(mod_pan) {
             uint64_t frame=mod_bytes/2,slot=frame*65536/((uint64_t)mod_output_rate*24000000);
             uint64_t edge=slot*mod_output_rate*24000000/65536;
@@ -85,6 +88,53 @@ static unsigned int mod_start(const char* text) {
     mod_channels=machine->ram[prof_symbol(getenv("JRE8BOS_MODPLAY_MAP"),"_modplay_channels")];
     CHECK(mod_channels==1 || mod_channels==2);return offset;
 }
+static void mod_key(unsigned char key) {send_byte(key);cycles(3000000);}
+static void mod_controls(const char* cpu,unsigned char control,const unsigned char* psg) {
+    unsigned int offset,i,count;uint64_t bytes;
+    static const unsigned char burst[4]={'-','+','-','+'};
+    mod_bytes=mod_empty_samples=mod_nonzero=0;mod_hash=2166136261u;
+    mod_capture=1;mod_captured=0;runner.trace=mod_trace;
+    offset=mod_start("MODPLAY MODS/PROBE.MOD\r");cycles(15000000);
+    CHECK(mod_captured==sizeof mod_prefix[0] && machine->vera.audio.rate);
+    mod_key('R');cycles(5000000);CHECK(machine->vera.audio.rate && !mod_empty_samples);
+    mod_key(' ');CHECK(!machine->vera.audio.rate && machine->vera.audio.count);
+    count=machine->vera.audio.count;bytes=mod_bytes;
+    cycles(20000000);CHECK(machine->vera.audio.count==count && mod_bytes==bytes);
+    CHECK(mod_cell(0,8)=='P' && mod_cell(1,8)=='A');
+    for(i=0;i<17;++i) mod_key('-');
+    CHECK(!(machine->vera.audio.control&15) && machine->vera.audio.count==count && mod_bytes==bytes);
+    for(i=0;i<17;++i) mod_key('+');
+    CHECK((machine->vera.audio.control&15)==15 && machine->vera.audio.count==count);
+    mod_key('R');CHECK(!machine->vera.audio.rate && !machine->vera.audio.count && mod_bytes==bytes);
+    mod_bytes=mod_empty_samples=mod_nonzero=0;mod_hash=2166136261u;
+    mod_capture=2;mod_captured=0;
+    mod_key('p');cycles(12000000);
+    CHECK(machine->vera.audio.rate && mod_captured==sizeof mod_prefix[0]);
+    CHECK(!memcmp(mod_prefix[0],mod_prefix[1],sizeof mod_prefix[0]));
+    mod_key('-');mod_key('+');CHECK((machine->vera.audio.control&15)==15);
+    CHECK(emu_uart_queue_input(&machine->uart,burst,sizeof burst,machine->now)==EMU_OK);
+    cycles(3000000);CHECK((machine->vera.audio.control&15)==15 && !mod_empty_samples);
+    /* Exercise actual adapter transfers as well as the faster serial path.
+     * Raw make/break and mouse traffic must neither quit nor change volume. */
+    adapter(0x10,0,'q',0);adapter(0x11,0,'q',0);
+    adapter(0x31,5,1,0);adapter(0x30,5,4,0);
+    for(i=0;i<sizeof burst;++i) adapter(0x12,0,burst[i],0);
+    cycles(8000000);CHECK((machine->vera.audio.control&15)==15);CHECK(!mod_empty_samples);
+    wait(offset,"A:\\>");runner.trace=NULL;mod_capture=0;
+    CHECK(!strstr(serial+offset,"failed") && !mod_empty_samples);
+    CHECK(mod_bytes==((uint64_t)mod_output_rate*180000000/65536)*mod_channels);
+    CHECK(mod_hash==(machine->board->id==EMU_6502?0x843416E5u:0x9CA6C8B9u));
+    /* Consecutive bare launches must reset defaults even with shell caching. */
+    for(i=0;i<2;++i) {
+        offset=mod_start("MODPLAY MODS/PROBE.MOD\r");cycles(5000000);
+        CHECK((machine->vera.audio.control&15)==12 && machine->vera.audio.rate);
+        mod_key('p');CHECK(!machine->vera.audio.rate);
+        send_byte(i?3:'q');wait(offset,"A:\\>");CHECK(!strstr(serial+offset,"failed"));
+        CHECK(!machine->vera.audio.rate && !machine->vera.audio.count && machine->vera.audio.control==control);
+    }
+    mod_clean(control,psg);
+    printf("PASS: %s pause freeze, volume bounds, paused restart PCM identity, natural end, cached defaults and paused Q/Ctrl-C\n",cpu);
+}
 static void test_modplay(const char* cpu) {
     const char* map=getenv("JRE8BOS_MODPLAY_MAP");unsigned int offset,i,j;
     unsigned char psg[64],control=machine->vera.audio.control;uint64_t started;
@@ -97,6 +147,7 @@ static void test_modplay(const char* cpu) {
     mod_pc[5]=prof_symbol(map,"_app_pcm_mix_span");mod_pc[6]=prof_symbol(map,"_app_resource_file_read");
     mod_pc[7]=prof_symbol(map,"_app_mod_prepare");
     memcpy(psg,machine->vera.vram+0x1F9C0,64);
+    if(getenv("JRE8BOS_MOD_CONTROLS_ONLY")) {mod_controls(cpu,control,psg);return;}
     if(getenv("JRE8BOS_MOD_WARM_ONLY")) goto warm;
     if(getenv("JRE8BOS_MOD_LARGE_ONLY") || getenv("JRE8BOS_MOD_CORPUS_ONLY")) goto corpus;
     if(getenv("JRE8BOS_MOD_EOF_ONLY")) {

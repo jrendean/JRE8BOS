@@ -6,6 +6,8 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] MODPLAY pause/resume, prepared-song restart, master volume, cached defaults and stop accepted on both boards, 2026-12-06; [archived controls evidence](completed/audio/MODPLAY_CONTROLS.md).
+
 - [x] Latest BASIC CRC/engine-prefix performance batch accepted on both boards, 2026-12-06 (`f3c139d`); [archived evidence](basic/completed/TRANSFER_BATCH.md).
 - [x] BENCH checked 32-bit totals and block-range preflight pass both compiler and native guest checks; [contract](performance/BENCH.md). No new hardware check required.
 

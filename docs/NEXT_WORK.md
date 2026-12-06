@@ -8,12 +8,10 @@ features, not a second competing project queue. Historical progress logs are
 
 ## Authorized sequence
 
-1. **BENCH counter limits and documentation reconciliation:** complete and automatically validated on both CPUs; delivered separately before MODPLAY.
+1. **BENCH counter limits and documentation reconciliation:** complete and automatically validated on both CPUs; committed as `f1e1ee9` before MODPLAY.
    [Contract and evidence](performance/BENCH.md). No new hardware test required.
-2. **MODPLAY interactive controls:** implement pause/resume, restart and volume,
-   with bounded input and dirty status updates. Preserve accepted stereo rates,
-   ownership/cleanup and cached relaunch behavior. Batch automatic validation and
-   provide one short audio/control procedure per board. This is the next code task.
+2. **MODPLAY interactive controls:** complete; scoped hardware checks passed on
+   both boards, 2026-12-06. [Archived evidence](completed/audio/MODPLAY_CONTROLS.md).
    Browser/playlist, new effects, tracker editing and streaming are separate work.
 3. **Generic game-defined settings:** replace the four-fixed-field limitation
    through one schema/validation/persistence design; test different option sets

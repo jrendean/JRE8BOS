@@ -34,15 +34,17 @@ typedef struct {
     unsigned char cache[4*APP_PCM_CACHE+APP_MOD_CACHE_ALIGNMENT-1];
 #endif
     app_pcm_voice voice[4];
-    app_mod_sample sample[31];
-    unsigned char orders[128];
     app_mod_channel channel[4];
-    unsigned char order,row,tick,speed,tempo,length,ended,error,next_order,next_row;
+    /* One contiguous mutable region; restart retains the following metadata. */
+    unsigned char order,row,tick,speed,tempo,ended,error,next_order,next_row;
     unsigned int tick_fraction;
-    unsigned long pitch_factor,tick_factor;
     unsigned int tick_samples;
     unsigned char timing_tempo,tick_part,tick_remainder,remainder_phase;
-    unsigned char sample_shift,delay,delayed;
+    unsigned char delay,delayed;
+    app_mod_sample sample[31];
+    unsigned char orders[128];
+    unsigned char length,sample_shift;
+    unsigned long pitch_factor,tick_factor;
 #ifndef _Z80
     unsigned char cache[4*APP_PCM_CACHE+APP_MOD_CACHE_ALIGNMENT-1];
 #endif
@@ -50,9 +52,13 @@ typedef struct {
 /* Bounded four-channel M.K. proof player. Reader must fill exactly count bytes.
  * Open validates all stored patterns/effects before any sound is started.
  * Effects: 0..4,9,A,B,C,D,F and EA/EB/EE; unsupported features fail explicitly.
- * Sample lengths fit 16 bits; file positions/sizes are 32-bit. No heap. */
+ * Sample lengths fit 16 bits; file positions/sizes are 32-bit. No heap.
+ * Open/tick share decoding scratch and must not be entered recursively. */
 unsigned char app_mod_open(app_mod_song* song,unsigned long size,unsigned char rate,
     unsigned char (*read)(unsigned long,unsigned char*,unsigned int));
+/* Rewind an opened/prepared song without rereading or preparing samples again.
+ * Retains sample metadata, source ownership and the four cache addresses. */
+void app_mod_restart(app_mod_song* song);
 /* Low-fidelity preparation of the private RAM copy, never the original file:
  * box-average groups of two/four sample bytes, pack source offsets, correct pitch and
  * sample-offset commands. Must run before the first tracker tick; borrows the

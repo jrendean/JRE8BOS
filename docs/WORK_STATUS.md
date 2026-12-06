@@ -9,13 +9,8 @@ and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
 
-- **BENCH wide counters:** implemented; both compiler fixtures, real guest output
-  beyond 64K and memory gates pass. No hardware change or new manual test required.
-  [Contract/evidence](performance/BENCH.md). Delivered separately with this doc cleanup.
-- **MODPLAY controls:** authorized next; pause/resume, restart and volume are not
-  implemented in the accepted player yet. Define its one scoped hardware round
-  after automatic checks. Existing playback acceptance remains closed.
-- No BASIC, ROM or ATtiny acceptance is pending from the completed batches below.
+No hardware acceptance is pending from the delivered batches below. The next
+priority is recorded in [NEXT_WORK](NEXT_WORK.md).
 
 ## Accepted baseline
 
@@ -29,7 +24,8 @@ and pending checks; they are not cumulative test requests.
 | RTC / I2C | RTC functionality recovered after corrected SDA wiring. Final audit DATE check is conditional on a connected RTC; do not claim a second physical RTC installation. Shared I2C stretch handling is covered by compiler and scoped audit evidence. |
 | PSG / amplifier | LM324 stereo and BASIC normal/error/Ctrl-C mute/recovery accepted on both boards; shared timed effects and native consumers accepted, 2026-12-03. [Audio guide](audio/VERA_AUDIO_QUICKSTART.md), [effects](completed/PSG_EFFECTS.md). |
 | BRICKRUN / settings | Native playable game, controls/mouse fixes, audio and saved shared controls accepted on both boards. Current GAMECFG has four shared fields, not game-defined schemas. [Game](games/BRICKRUN.md), [settings](games/GAME_SETTINGS.md). Release/difficulty polish is separate. |
-| MODPLAY | Sampled stereo playback accepted at 19836/9155 Hz (6502/Z80); bounded effects/live panel, cached launch and resource EOF fixes are delivered. [Current contract](audio/MODPLAY.md). No pause/restart/volume UI yet; oversized streaming, tracker and background game music remain future work. |
+| MODPLAY | Sampled stereo playback accepted at 19836/9155 Hz (6502/Z80); bounded effects/live panel, cached launch and resource EOF fixes are delivered. [Current contract](audio/MODPLAY.md). Pause/resume, prepared-song restart, volume, cached defaults and stop passed on both physical boards, 2026-12-06; [controls evidence](completed/audio/MODPLAY_CONTROLS.md). Oversized streaming, tracker and background game music remain future work. |
+| BENCH | Checked 32-bit totals and block-range preflight pass compiler/native checks on both CPUs; committed as `f1e1ee9`. [Contract](performance/BENCH.md). No manual test required. |
 | SIEVE | Standard-C and native kernels, scoped compiler profiles and one-command comparison accepted on both 10-MHz boards; emulator frame counts match. [Evidence](performance/SIEVE.md). Not full CPU conformance. |
 | Code audit / provenance | Repository-wide review and software/hardware follow-ups are complete with explicit review levels. Known missing origin/license facts remain in [THIRD_PARTY](../THIRD_PARTY.md). [Coverage and limits](audit/CODE_AUDIT.md). Reuse/readability review is now a standing rule, not an open full-audit milestone. |
 | Emulator / output tooling | Functional two-CPU core/frontend and automatic guest checks exist; feature work stays paused. Generated output, logs/tests/experiments and managed SD images have defined folders. [Accuracy](../emulator/docs/ACCURACY.md), [output layout](BUILD_OUTPUT.md). |

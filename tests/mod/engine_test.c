@@ -72,6 +72,18 @@ static void run(void) {
     assert(app_mod_tick(&song,read_file) && song.voice[0].step==348);
 #endif
     assert(!app_mod_prepare(&song,read_file,write_file,0));
+    /* Rewind dynamic effects/voices only, keeping the prepared source and
+     * cache addresses. The first tick must be identical to a fresh start. */
+    song.tempo=200;song.speed=1;song.order=127;song.row=63;
+    song.ended=song.error=song.delay=song.delayed=1;
+    song.tick_fraction=100;song.channel[0].slide=17;
+    song.voice[0].cache[0]=99;
+    app_mod_restart(&song);
+    assert(song.tempo==125 && song.speed==6 && !song.order && !song.row);
+    assert(!song.ended && !song.error && !song.delay && !song.delayed && !song.tick_fraction);
+    assert(!song.channel[0].slide && !song.voice[0].active && song.voice[0].cache[0]==99);
+    assert(song.sample_shift==APP_MOD_PREPARE_SHIFT && song.sample[0].source==2108UL);
+    assert(app_mod_tick(&song,read_file) && song.voice[0].step==(696U>>APP_MOD_PREPARE_SHIFT));
     fixture();
     for(i=0;i<32;++i) file[2108+i]=original[i]=(unsigned char)(i*73+128);
     assert(app_mod_open(&song,sizeof file,8,read_file));

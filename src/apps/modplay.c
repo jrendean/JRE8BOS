@@ -36,7 +36,7 @@ unsigned char modplay_song_end=1; /* Low-RAM placement gate, includes all caches
 app_resource_file modplay_file; /* Native guest ownership/compaction observation. */
 const unsigned char modplay_preparation_shift=APP_MOD_PREPARE_SHIFT;
 const unsigned char modplay_channels=APP_PCM_CHANNELS;
-static unsigned char frames,reads;
+static unsigned char frames,reads,paused,restart,stopped,volume,controls_ready,started;
 /* BSS is reset even on a cached shell launch; initialized DATA is not. */
 static unsigned int capacity; /* Guaranteed FIFO space in frames, single producer. */
 /* Command parsing ends before mixing starts; share their scratch storage. */
@@ -45,7 +45,7 @@ static union {char arguments[APP_INPUT_BUFFER];unsigned char block[APP_PCM_BLOCK
 static char* argv[3];
 unsigned char modplay_running; /* Native guest timing/underrun observation. */
 static unsigned char source(unsigned long at,unsigned char* data,unsigned int n) {
-    if(!modplay_running && ++reads==32) {
+    if(!controls_ready && ++reads==32) {
         reads=0;if(app_control_poll_abort()) return 0;
     }
     return app_resource_file_read(&modplay_file,at,data,n);
@@ -54,28 +54,56 @@ static unsigned char store(unsigned long at,const unsigned char* data,unsigned i
     return app_resource_file_write(&modplay_file,at,data,n);
 }
 static unsigned char cancel(void) {
+    static os_input_event_t event;
+    static unsigned char key;
     if(app_frame_next(1,0)==APP_FRAME_OK) {
         app_mod_ui_request();
-        if(++frames>=6) {frames=0;return app_control_poll_abort();}
+        /* One transfer per two VSYNCs, only above the FIFO low watermark.
+         * Keep the deadline pending when audio needs that time instead. */
+        if(++frames>=2) {
+            frames=1;
+            if(paused || !app_pcm_low()) {
+                frames=0;
+                if(os->input_poll(&event)) {
+                    if(app_control_event_is_abort(&event)) stopped=1;
+                    if(event.type==INPUT_ADAPTER_MSG_KEY_CHAR && event.device==INPUT_ADAPTER_DEV_KEYBOARD) {
+                        key=event.value_lo|32; /* Fold letters; SPACE/+/- retain their values. */
+                        if(key=='q') stopped=1;
+                        else if(key==' ' || key=='p') {
+                            paused^=1;app_pcm_rate(paused || !started?0:MODPLAY_RATE);
+                        } else if(key=='r') restart=1;
+                        else if(key=='+' || key=='-') {
+                            if(key=='-') {if(volume) --volume;}
+                            else if(volume<15) ++volume;
+                            app_pcm_volume(volume);
+                        }
+                    }
+                }
+                app_mod_ui_controls(paused,volume);
+            }
+        }
     }
-    return app_control_aborted();
+    return stopped | app_control_aborted();
 }
 void transient_main(void) {
-    unsigned char n,started=0,failed=0;
-    unsigned int remaining=0,prefill=0,waits=60000U;
-    app_resource_status_t status;
-    if(app_get_version()<0x002F) {app_puts("Needs SYSTEM ABI 002F\n");failed=1;goto done;}
+    /* Single session, no recursion: fixed scratch saves software-stack traffic
+     * on cc65. Startup clears BSS on every cached launch too. */
+    static unsigned char n,failed,ending;
+    static unsigned int remaining,prefill,waits;
+    static app_resource_status_t status;
+    waits=60000U;
+    if(app_get_version()<0x002F) {app_puts("Needs ABI 002F\n");failed=1;goto done;}
     if(app_get_args(workspace.arguments,argv,3)!=2) {
         app_puts("MODPLAY <file.mod>\n");goto done;
     }
-    app_puts("MODPLAY: loading; Ctrl-C stops\n");
+    app_puts("MODPLAY: loading\n");
     status=app_resource_file_load(argv[1],&modplay_file);
     if(status!=APP_RESOURCE_OK) {
         if(status!=APP_RESOURCE_ABORTED) {app_puts(status==APP_RESOURCE_TOO_LARGE?"MODPLAY: file too large ":"MODPLAY: load error ");app_put_dec16(status);app_putc('\n');failed=1;}
         goto done;
     }
     if(!app_mod_open(&song,modplay_file.size,MODPLAY_RATE,source)) {
-        if(!app_control_aborted()) {app_puts("MODPLAY: truncated/unsupported MOD\n");failed=1;}
+        if(!app_control_aborted()) {app_puts("MODPLAY: truncated/unsupported\n");failed=1;}
         goto done;
     }
     if(app_control_poll_abort()) goto done;
@@ -84,11 +112,28 @@ void transient_main(void) {
         if(!app_control_aborted()) failed=1;goto done;
     }
     if(!app_resource_file_trim(&modplay_file,song.sample[30].source+song.sample[30].length)) {failed=1;goto done;}
-    if(!app_pcm_begin(12)) {app_puts("MODPLAY: PCM busy\n");failed=1;goto done;}
+    volume=12;
+    if(!app_pcm_begin(volume)) {app_puts("MODPLAY: PCM busy\n");failed=1;goto done;}
     app_mod_ui_begin();
     app_puts("MODPLAY: playing ");app_put_dec16(MODPLAY_HZ);app_puts(" Hz stereo\n");
+    controls_ready=1;
     for(;;) {
         if(cancel()) break;
+        if(restart) {
+            /* Reuse prepared RAM samples. A paused restart stays paused. */
+            app_pcm_stop();app_pcm_begin(volume);app_mod_restart(&song);
+            remaining=prefill=capacity=0;started=ending=modplay_running=restart=0;
+            waits=60000U;
+        }
+        if(paused) {modplay_running=0;app_mod_ui_step(&song);continue;}
+        if(ending) {
+            if(!started && prefill) {app_pcm_rate(MODPLAY_RATE);started=1;}
+            if(!started || app_pcm_empty()) break;
+            app_mod_ui_step(&song);
+            if(!--waits) {failed=1;break;}
+            continue;
+        }
+        modplay_running=started;
         if(!capacity) {
             if(started && !app_pcm_low()) {
                 app_mod_ui_step(&song);
@@ -102,7 +147,13 @@ void transient_main(void) {
             capacity=3072U/APP_PCM_CHANNELS;
         }
         waits=60000U;
-        if(!remaining) {remaining=app_mod_tick(&song,source);if(!remaining) {failed=song.error;break;}}
+        if(!remaining) {
+            remaining=app_mod_tick(&song,source);
+            if(!remaining) {
+                failed=song.error;if(failed) break;
+                ending=1;modplay_running=0;continue;
+            }
+        }
         n=remaining>APP_PCM_BLOCK?APP_PCM_BLOCK:(unsigned char)remaining;
         if(n>capacity) n=(unsigned char)capacity;
         if(!app_pcm_mix(song.voice,workspace.block,n,source)) {
@@ -112,15 +163,6 @@ void transient_main(void) {
         if(started && app_pcm_empty()) {app_puts("MODPLAY: underrun\n");failed=1;break;}
         app_platform_vera_pcm_write_planar(workspace.block,n);remaining-=n;capacity-=n;
         if(!started) {prefill+=n;if(prefill>=3072U/APP_PCM_CHANNELS) {app_pcm_rate(MODPLAY_RATE);started=modplay_running=1;}}
-    }
-    modplay_running=0;
-    if(!started && prefill && !failed && !app_control_aborted()) {app_pcm_rate(MODPLAY_RATE);started=1;}
-    if(started && !failed && !app_control_aborted()) {
-        /* A full FIFO drains within 1.8 s at the slower rate; keep cancellation and
-         * a finite timeout even if the installed VERA rate register is broken. */
-        unsigned int polls=60000U;
-        while(!app_pcm_empty() && polls && !cancel()) --polls;
-        if(!polls) failed=1;
     }
 done:
     modplay_running=0;app_pcm_stop();

@@ -1,62 +1,41 @@
 # MODPLAY: native sampled music
 
-2026-12-05 [resource EOF recovery](../completed/audit/RESOURCE_EOF_RECOVERY.md) fixes loading when
-only the payload's banks remain free. Both-CPU constrained-bank playback/hash,
-Ctrl-C and cleanup checks pass in the existing emulator. Only MODPLAY.COM needs
-updating for this follow-up; rates, ROM, SYSTEM, ATtiny and the earlier scoped
-physical audio acceptance below remain unchanged. No mandatory hardware repeat.
+The [interactive controls batch](../completed/audio/MODPLAY_CONTROLS.md) adds pause/resume, restart
+and master volume. Automatic checks and the scoped hardware controls pass on
+both boards by user report, 2026-12-06.
+The accepted [resource EOF fix](../completed/audit/RESOURCE_EOF_RECOVERY.md)
+and earlier audio checks remain closed.
 
 The accepted PCM scrub raises stereo playback to **19836 Hz on 6502**
 and **9155 Hz on Z80** (VERA rates 52/24), from the hardware-accepted
 12207/6104-Hz `73612e0` baseline. Both-CPU automated validation is recorded in
-[results](MODPLAY_RESULTS.csv); the user confirms the scoped hardware checks below pass on both systems (2026-12-04).
+[results](MODPLAY_RESULTS.csv); the user confirms the archived PCM hardware checks pass on both systems (2026-12-04).
 See the dedicated [PCM performance/memory review](../completed/audio/PCM_PERFORMANCE.md) for
 coverage, exact footprint tradeoffs and rejected experiments. Earlier effects,
 live-display and stereo hardware acceptance remains scoped to those builds.
 Background game music and tracker editing remain future work.
 
-## Install and reproduce the accepted checks
+## Install and reproduce the accepted controls
 
-Copy matching `output/sd/<cpu>/SYSTEM.BIN` and `UTILS/MODPLAY.COM`. The existing
-MODS files are unchanged. Both SYSTEM files change; ABI stays 002F. No ROM,
-BASIC, game or ATtiny update is needed. Managed emulator images match staging.
-Reboot once so the old SYSTEM/cached COM cannot be reused.
+Update only `output/sd/<cpu>/UTILS/MODPLAY.COM` on each SD card, then reboot
+once to discard any cached old COM. ROM, SYSTEM, BASIC and ATtiny are unchanged.
+The [controls batch](../completed/audio/MODPLAY_CONTROLS.md) gives one short interactive procedure
+per board and automatic reproduction commands. Hardware acceptance is complete;
+no repeat is requested.
+The earlier [PCM hardware checks](../completed/audio/MODPLAY_PCM_HARDWARE.md)
+are closed and do not need repeating.
 
-These checks passed on both systems by user report (2026-12-04), closing this
-physical batch. No repeat is requested. Retained for reproduction, with the single amplifier moved
-between boards as needed. No cumulative BASIC/game/PSG suite is requested.
-
-On **Z80 only**, first run `MODPLAY MODS/PAN.MOD`. Listen for left, right, right,
-left over about four seconds, then a clean stop. Its interleaving writer changed;
-the 6502 writer did not.
-
-Then on **both CPUs**, run these bare commands consecutively, without resetting
-or running another app between them:
-
-```text
-MODPLAY MODS/BLADERAV.MOD
-MODPLAY MODS/TAKME.MOD
-```
-
-1. Let BLADERAV play about 30 seconds with the live panel changing. Listen for
-   clean continuous stereo, then Ctrl-C to stop and return to the prompt.
-2. Run TAKME immediately and let it finish naturally, about 4 minutes 25 seconds.
-   There should be no underrun/read error or stuck audio. Confirm the status
-   line says **19836 Hz stereo on 6502**, **9155 Hz stereo on Z80**.
-
-That is two checks on 6502 and three on Z80. Full BLADERAV and additional-file
-previews are automated; emulator success does not establish audible quality.
-
-The panel still scans at most one changed field/four characters per observed
-VSYNC when FIFO time permits. Its 18 fields show queued order/row, instrument,
-volume, effects and sampled-amplitude bars, not sample-accurate playback or
-peak/RMS levels. No new keys or pause controls are introduced.
+After cleaning SD staging, restore `MODS` with
+`scripts/stage_mod_samples.ps1 -Machine all -IncludeLocal`; copy that folder to
+the physical cards too. Without `-IncludeLocal`, only generated samples are staged.
 
 ## Current contract
 
 - `MODPLAY <file.mod>` loads, validates, prepares and plays. Ctrl-C cancels
   loading/preparation/playback. Normal order-list end or F00 stops; an explicit
-  backward B jump may loop. There is no pause UI, browser or tracker editor yet.
+  backward B jump may loop. During playback, SPACE/P pauses or resumes, R restarts,
+  +/- changes master volume 0..15 (default 12), and Q/Ctrl-C stops. Restart keeps
+  volume and paused state; settings are session-only. Browser/tracker remain deferred.
 - Four-channel, 31-instrument `M.K.` modules up to **262,140 bytes**, subject to
   free catalog slots and app banks. Each sample is at most 65,534 bytes.
   AIRWOLF (121,555) and TAKME (196,625) now fit. A 694 KiB module still needs a
@@ -66,12 +45,13 @@ peak/RMS levels. No new keys or pause controls are introduced.
   starts. Instrument/period/volume/loop bounds, all stored patterns, break BCD
   and at most 256 trailer bytes are checked. Periods 28..4095 and finetune
   nibbles 0..15 are accepted. This is not full ProTracker dialect/hardware fidelity.
-- Candidate rates at 10 MHz: **6502 about 19,836 Hz (VERA rate 52)**;
+- Playback rates at 10 MHz: **6502 about 19,836 Hz (VERA rate 52)**;
   **Z80 about 9,155 Hz (rate 24)**. The format engine and mixer policy are shared.
   Pitch/ticks derive from the selected PCM clock, not CPU loop speed or VSYNC;
   fractional samples/division remainders carry across ticks and tempo changes.
-- Signed 8-bit stereo, nearest-neighbor resampling, 17 volume levels and PCM
-  volume 12/15 remain quality limits. Two-to-one box averaging still limits
+- Signed 8-bit stereo, nearest-neighbor resampling and 17 instrument volume
+  levels remain quality limits. Master volume is 0..15 (default 12). Two-to-one
+  box averaging still limits
   instrument bandwidth; raising the output rate does not restore discarded
   source detail. These are measured workloads, not arbitrary-MOD guarantees.
 - Preparation filters and packs samples in the private RAM copy, updates their
@@ -86,7 +66,7 @@ peak/RMS levels. No new keys or pause controls are introduced.
 
 ## Shared implementation and placement
 
-- `app_mod.c/.h`, `app_mod_fx.c`: shared validation, notes/effects, tracker ticks
+- `app_mod.c/.h`, `app_mod_fx.c`: shared validation, rewind, notes/effects, tracker ticks
   and wide file positions. Finetune factors are prepared once per sample.
 - `app_mod_ui.c/.h`: bounded dirty VERA text fields through existing OS services.
 - `app_mod_prepare.c`: cancellable, forward-safe filtering/packing; metadata
@@ -95,7 +75,7 @@ peak/RMS levels. No new keys or pause controls are introduced.
   bounded 192-frame blocks (384 stereo bytes). Short loops reuse complete loop bytes already
   in the cache; no overlapping memcpy or repeated bank fetch is needed. Fully
   consumed one-shot voices become inactive. Volume changes still use raw caches.
-- `app_pcm.c/.h`: shared FIFO ownership/status; APP_PCM_CHANNELS selects the
+- `app_pcm.c/.h`: shared FIFO ownership/status and non-flushing master volume; APP_PCM_CHANNELS selects the
   producer format at build time (SDK default mono, native MODPLAY stereo).
 - `app_pcm_planar.c`: portable planar-to-interleaved writer reference. Native
   pcm_planar_6502.s / pcm_planar_z80.asm writers use the same C signature and

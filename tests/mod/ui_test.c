@@ -23,7 +23,7 @@ static void put(char c) {
 }
 static void refresh(void) {
     unsigned char i;unsigned int before;
-    for(i=0;i<18;++i) {
+    for(i=0;i<20;++i) {
         app_mod_ui_request();before=writes;app_mod_ui_step(&song);assert(writes-before<=4);
         before=writes;app_mod_ui_step(&song);assert(writes==before); /* One field per grant. */
     }
@@ -40,6 +40,10 @@ static void run(void) {
     assert(!memcmp(cells[4]+7,"31",2) && !memcmp(cells[4]+12,"64",2));
     assert(!memcmp(cells[4]+16,"####",4) && cells[4][22]=='E');
     before=writes;refresh();assert(writes==before); /* No redraw of unchanged fields. */
+    app_mod_ui_controls(1,0);refresh();
+    assert(!memcmp(cells[8],"PAUS VOL 00",11) && clears==1);
+    before=writes;refresh();assert(writes==before);
+    app_mod_ui_controls(0,15);refresh();assert(!memcmp(cells[8],"PLAY VOL 15",11));
     song.order=song.row=0;song.voice[0].volume=0;refresh();
     assert(!memcmp(cells[2]+6,"000",3) && !memcmp(cells[2]+14,"00",2));
     assert(!memcmp(cells[4]+12,"00",2) && !memcmp(cells[4]+16,"    ",4) && clears==1);

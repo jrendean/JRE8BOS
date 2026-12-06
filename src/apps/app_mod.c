@@ -3,6 +3,23 @@
 #pragma register-vars(push,on)
 #endif
 #include <string.h>
+#include <stddef.h>
+/* Validation and tick decoding never overlap. Share their small read buffer
+ * instead of indexing a software-stack array in every channel decode. These
+ * entry points are nonreentrant, like the PCM producer they feed. */
+static unsigned char data[16];
+void app_mod_restart(app_mod_song* s) {
+    unsigned char c;
+    register app_pcm_voice* v=s->voice;
+    unsigned char* cache=s->cache;
+#if APP_MOD_CACHE_ALIGNMENT == 256
+    cache=(unsigned char*)(((unsigned int)cache+255)&0xFF00U);
+#endif
+    /* Cache bytes and prepared samples are outside this mutable prefix. */
+    memset(s->voice,0,offsetof(app_mod_song,sample)-offsetof(app_mod_song,voice));
+    for(c=0;c<4;++c,++v) {v->cache=cache;cache+=APP_PCM_CACHE;}
+    s->speed=6;s->tempo=125;
+}
 /* PAL sample clock, nearest-neighbor Q8 stepping at the fixed PCM rate.
  * This is a deliberately bounded first player, not an Amiga hardware emulator. */
 static const unsigned int semitone[16]={4096,4340,4598,4871,5161,5468,5793,6137,6502,6889,7298,7732,8192,8679,9195,9742};
@@ -21,15 +38,13 @@ static unsigned char supported(unsigned char effect,unsigned char parameter) {
 }
 unsigned char app_mod_open(register app_mod_song* s,unsigned long size,unsigned char rate,
     unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
-    unsigned char data[16],i,max_pattern=0,pattern,row,c,instrument,e;
+    unsigned char i,max_pattern=0,pattern,row,c,instrument,e;
     unsigned int n,at;unsigned long source;
     app_mod_sample* sample;
-    unsigned char* cache=s->cache;
-    memset(s,0,sizeof *s);s->speed=6;s->tempo=125;
-#if APP_MOD_CACHE_ALIGNMENT == 256
-    cache=(unsigned char*)(((unsigned int)cache+255)&0xFF00U);
-#endif
-    for(c=0;c<4;++c) {s->voice[c].cache=cache;cache+=APP_PCM_CACHE;}
+    /* Restart clears all mutable state. Successful preflight writes every
+     * sample/order field; caches are filled only after cache_valid is reset.
+     * Avoid clearing a kilobyte of unused cache data on each open. */
+    app_mod_restart(s);s->sample_shift=0;
     s->error=1; /* Cleared only after full preflight. */
     if(!rate || rate>128) return 0;
     s->pitch_factor=(2380278UL+(rate>>1))/rate;
@@ -82,7 +97,7 @@ static void pitch(register app_mod_song* s,unsigned char c,unsigned int base,uns
     else {numerator/=period;s->voice[c].step=numerator>65535UL?65535U:(unsigned int)numerator;}
 }
 static unsigned char row(register app_mod_song* s,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
-    unsigned char data[16],c,at,instrument,e,p,reset_pitch,jumped=0,broken=0,jump_order=0,break_row=0;unsigned int period;
+    unsigned char c,at,instrument,e,p,reset_pitch,jumped=0,broken=0,jump_order=0,break_row=0;unsigned int period;
     register app_pcm_voice* v;app_mod_sample* sample;register app_mod_channel* fx;
     if(s->order>=s->length) {s->ended=1;return 0;}
     if(!read(1084UL+(unsigned long)s->orders[s->order]*1024+(unsigned int)s->row*16,data,16)) {s->error=1;return 0;}

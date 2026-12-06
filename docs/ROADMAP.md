@@ -1,4 +1,4 @@
-﻿# Long-term roadmap
+# Long-term roadmap
 
 Updated 2026-12-06. This page owns **architectural direction and large deferred
 milestones**, not current tasks, progress logs or repeating acceptance checklists.
@@ -25,7 +25,8 @@ transports. [Architecture](ARCHITECTURE.md), [ABI](ABI.md), [SDK](SDK.md).
 - Continue native games from BRICKRUN's shared input, dirty rendering, audio and
   cleanup rules. Add declarative game-defined settings when their codec/schema
   contract is agreed; the present service has four fixed shared control fields.
-- Develop MODPLAY controls first. Additional formats/effects, a tracker/browser,
+- Build on the accepted [MODPLAY controls](completed/audio/MODPLAY_CONTROLS.md).
+  Additional formats/effects, a tracker/browser,
   streaming and background game audio remain independent milestones. Background
   music needs a worst-case audio/game CPU budget and shared input/ownership policy.
   Current standalone rates do not prove adequate spare game time.

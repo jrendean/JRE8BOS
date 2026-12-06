@@ -5,6 +5,26 @@ by Git. Keep the originals and names; tests and explicit local staging copy
 supported files to ignored images/SD trees. Do not commit or publish supplied
 music without separate authorization.
 
+Restore the hardware samples after cleaning/recreating the SD staging trees:
+
+```powershell
+scripts/stage_mod_samples.ps1 -Machine all -IncludeLocal
+```
+
+This creates `output/sd/<cpu>/MODS` and refreshes both managed emulator images.
+Without `-IncludeLocal`, it stages only the original PROBE, PAN and STRESS
+fixtures. Normal application builds do not bundle the private music corpus.
+
+Restore the hardware samples after cleaning/recreating the SD staging trees:
+
+```powershell
+scripts/stage_mod_samples.ps1 -Machine all -IncludeLocal
+```
+
+This creates `output/sd/<cpu>/MODS` and refreshes both managed emulator images.
+Without `-IncludeLocal`, it stages only the original PROBE, PAN and STRESS
+fixtures. Normal application builds do not bundle the private music corpus.
+
 The current [MODPLAY](../../../docs/audio/MODPLAY.md) candidate tests 1979AA and
 STARWAR to completion and AIRWOLF/TAKME for 30 seconds per CPU. AIRWOLF!.MOD
 is staged as AIRWOLF.MOD because the image builder excludes !; bytes do not

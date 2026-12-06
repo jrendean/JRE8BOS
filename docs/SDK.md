@@ -1,8 +1,15 @@
 # JRE8BOS Application SDK
 
-For games, also follow the [game development rules](GAME_DEVELOPMENT.md).
+For games, also follow the [game development rules](games/GAME_DEVELOPMENT.md).
 
-[Shared saved preferences](GAME_SETTINGS.md) provide common and per-game mouse
+Exact-file consumers can link `src/apps/app_file_path.c` and use
+`app_file_path_split` from its header. It shares OS lexical normalization and
+drive policy, splits a directory and bounded 8.3 leaf, rejects wildcards/empty
+leaves, and preserves absolute-root intent from the original argument. DIR and
+ATTRIB use it. It opens no iterator; callers own iteration and closure. General
+directory/pattern commands continue to use the existing OS path/pattern helpers.
+
+[Shared saved preferences](games/GAME_SETTINGS.md) provide common and per-game mouse
 gain/inversion and keyboard/SNES speeds. Games load once through the SDK;
 GAMECFG saves through the existing FWRITE module from a fixed frontend below
 $4000. Do not link the writer into game code occupying its overlay window or
@@ -11,7 +18,7 @@ create separate settings stacks.
 The current service has four fixed shared fields, not game-defined options.
 A game ID selects the override filename, not a schema. Generic per-game option
 discovery/types/ranges and extensible storage are deferred in
-[GAME_SETTINGS](GAME_SETTINGS.md#deferred-game-defined-options-and-discovery).
+[GAME_SETTINGS](games/GAME_SETTINGS.md#deferred-game-defined-options-and-discovery).
 
 This guide is the practical starting point for a JRE8BOS `.COM` application.
 It complements [ABI.md](ABI.md), which remains the authoritative reference
@@ -59,7 +66,7 @@ commands must also name their output paths; clean_6502 can remove older source
 objects left by legacy commands.
 
 Planned 6809, 8088/8086, and 68000 ports are tracked in
-[Planned CPU Toolchains](PLANNED_CPU_TOOLCHAINS.md). Compiler discovery support
+[Planned CPU Toolchains](toolchains/PLANNED_CPU_TOOLCHAINS.md). Compiler discovery support
 does not add application targets or establish their binary ABI.
 
 App-local FAT mutation builds use `fat_read.c` for mount/path/cluster helpers.
@@ -117,10 +124,10 @@ Normal apps use OS input and console services. Since ABI `0x002D`,
 `app_input_poll` accepts UART characters, supported serial CSI arrows, console
 read-ahead, and adapter events with alternating source preference. Serial and
 adapter characters use the same device-0 event format. Polling does not echo
-input. See [CTRL_C_PLAN.md](CTRL_C_PLAN.md) for cooperative cancellation.
+input. See [CTRL_C_PLAN.md](completed/CTRL_C_PLAN.md) for cooperative cancellation.
 
 Shell/text-mode output mirrors to serial and VERA. Shared app-linked
-[media services](APP_MEDIA.md) now provide capabilities, retained input/actions,
+[media services](sdk/APP_MEDIA.md) now provide capabilities, retained input/actions,
 bounded frame waits, protected graphics-session cleanup, PSG controls and an
 optional UART-only diagnostic writer. GAME consumes the first shared slice.
 `app_frame_next` (link `app_frame_next.c`) consumes and acknowledges a pending
@@ -137,7 +144,7 @@ to process original events rather than treating frame state as a text queue.
 Graphics apps avoid mirrored output while displaying graphics and restore before
 printing errors. This is an app lifecycle contract, not global OS routing.
 
-Native sampled audio is now available through the [MODPLAY proof](MODPLAY.md):
+Native sampled audio is now available through the [MODPLAY proof](audio/MODPLAY.md):
 `app_pcm.h` owns a stopped PCM FIFO session, exposes low/empty status and stops
 without modifying PSG or IRQ enables. The thin platform writer accepts bounded
 bytes only when the caller has reserved FIFO space. `app_pcm_mix.h` supplies a
@@ -148,7 +155,7 @@ the C fallback and complete C render remain tested references. Decoder/effects,
 bank/cache policy and cleanup stay shared. Link exactly one span backend:
 app_pcm_mix_span.c for portable C, or the platform pcm_mix_span_6502.s /
 pcm_mix_span_z80.asm. Native rates assume measured kernels; a C-only target
-must select a measured sustainable rate. See [measurements](MODPLAY_PERFORMANCE.md).
+must select a measured sustainable rate. See [measurements](completed/audio/MODPLAY_PERFORMANCE.md).
 
 The current mixer uses 192-frame blocks, 1408/2816 bytes of gain tables on
 6502/Z80 and exact
@@ -173,14 +180,14 @@ resets per-run metadata. Hot effect state is now `song.channel[c]`, a checked
 runtime table initialization. The native Z80 MODPLAY build verifies cache and
 gain-map page alignment from the final map and omits the portable layout's
 255-byte rounding reserve. Do not define `APP_MOD_COMPACT_CACHE` in another app
-without providing and checking that placement. See [PCM review](PCM_PERFORMANCE.md).
+without providing and checking that placement. See [PCM review](completed/audio/PCM_PERFORMANCE.md).
 
 The shared MOD engine supports tone portamento (3), sine vibrato (4), fine
 volume slides (EA/EB) and pattern delay (EE), in addition to its previous effects.
 Other E subcommands still fail preflight. Finetune factors are calculated once
 per sample during open and adjusted during preparation; sample metadata remains
 immutable during playback. The bounded engine does not promise every ProTracker
-quirk. See [MODPLAY](MODPLAY.md) for precise scope.
+quirk. See [MODPLAY](audio/MODPLAY.md) for precise scope.
 Preparation must precede the first tick: it borrows 128 bytes from the unused
 voice-zero cache, eliminating a buffer without a new caller-facing API.
 
@@ -211,7 +218,7 @@ pcm_planar_6502.s / pcm_planar_z80.asm. The C fallback remains a reference;
 production rate/space guarantees require measured transport performance.
 The format, mixer and ownership settings must agree; changing only the VERA
 stereo bit is insufficient. No new resident OS vector or BASIC dependency is
-introduced. See [MODPLAY](MODPLAY.md) for the measured native stereo example.
+introduced. See [MODPLAY](audio/MODPLAY.md) for the measured native stereo example.
 `app_resource_read/write` share a fixed 128-byte workspace below the mapped
 window, allowing native caches anywhere in flat RAM. Link
 `app_resource_transfer.c` first; MODPLAY's Z80 data section options and map gate
@@ -335,7 +342,7 @@ Empty or bank-aligned EOF no longer needs a spare bank: on allocation exhaustion
 the shared loader probes EOF through the existing file-read service. If data
 remains, it still fails and cleans up. Internal stream callers must close/abandon
 the stream on any failure, which may consume one probe byte. Public file loaders
-already do this. See [resource EOF recovery](RESOURCE_EOF_RECOVERY.md) for tests,
+already do this. See [resource EOF recovery](completed/audit/RESOURCE_EOF_RECOVERY.md) for tests,
 placement and measured costs; no OS ABI or private mapper is added.
 
 Use `app_resource_file_read/write` for checked 32-bit logical positions and
@@ -351,7 +358,7 @@ MODPLAY's source order/data-section options and memory gates show the required
 layout. This applies to the optional legacy loader too, not just the wider
 view. Default large-app Z80 DATA/BSS placement is insufficient. Buffers already
 below the window transfer directly; other buffers use the safe workspace.
-See [MODPLAY](MODPLAY.md) for build/deployment and the [ABI](ABI.md) for the
+See [MODPLAY](audio/MODPLAY.md) for build/deployment and the [ABI](ABI.md) for the
 new system requirement and unchanged per-object limits.
 
 ## VERA And Asset Conventions
@@ -399,7 +406,7 @@ own explicit ownership policy; no BASIC parser, mailbox or overlay is involved.
 BASIC's working ASCII SAVE path uses the shared app-local file writer through
 a private executable overlay. Apps with similar code pressure can reuse that
 C interface after reserving its bounded window; this is not a resident loader
-or a new OS service. See [APP_OVERLAYS.md](APP_OVERLAYS.md) for packaging,
+or a new OS service. See [APP_OVERLAYS.md](sdk/APP_OVERLAYS.md) for packaging,
 calling/lifetime restrictions and memory validation. BASIC syntax and file
 behavior are documented in [BASIC_REFERENCE.md](basic/BASIC_REFERENCE.md).
 
@@ -459,7 +466,7 @@ with increment disabled; palette snapshots use the same helper. This avoids the
 observed Z80 DATA0 read-increment problem. Register comparison masks the read-only
 field bit while still checking writable video bits. Verification is slower than
 normal loading. The retained evidence and unresolved bus cause are in
-[VERA_6502_MMIO_INVESTIGATION.md](VERA_6502_MMIO_INVESTIGATION.md).
+[VERA_6502_MMIO_INVESTIGATION.md](completed/hardware/VERA_6502_MMIO_INVESTIGATION.md).
 Mismatches report address or register ID, expected value, and actual value.
 Register failures print after text recovery; IDs `$80-$87` mean sprite attribute
 bytes 0-7. A successful Q/Ctrl-C exit prints
@@ -497,20 +504,20 @@ the actual write-only sound engine or analog output.
 Legacy `PSG TONE rawfreq volume` and `PSG NOISE volume` remain continuous until
 `PSG STOP`. Frequency is a raw word, not Hz; volume must be 0-63. The module stays
 app-linked in `app_vera_psg.c`, with no resident growth. See
-[VERA_AUDIO_BRINGUP.md](VERA_AUDIO_BRINGUP.md) for the hardware report, supply
+[VERA_AUDIO_BRINGUP.md](completed/audio/VERA_AUDIO_BRINGUP.md) for the hardware report, supply
 correction, probe points and proposed TL074/LM324 line-buffer options.
 
 ## Text editing
 
 Bitmap HUD/label text uses the shared `app_bitmap_text.h` C API, also consumed
 by BASIC TEXT. It paints 8x8 glyphs in the owned 320x240 bitmap without replacing
-the console font or palette. See [APP_MEDIA.md](APP_MEDIA.md) for coordinates,
+the console font or palette. See [APP_MEDIA.md](sdk/APP_MEDIA.md) for coordinates,
 clipping, cancellation and the TEXTDEMO example. It adds no resident service.
 
 VI.COM introduces reusable app-linked text editing helpers: app_text_buffer.*
 provides a bounded gap buffer over a caller-supplied storage transfer callback;
 app_terminal.* provides a VERA/ANSI text view with a platform UART backend.
-Neither adds resident services. See [VI.md](VI.md) for limits and deployment.
+Neither adds resident services. See [VI.md](apps/VI.md) for limits and deployment.
 
 ## Firmware Sources
 
@@ -587,6 +594,6 @@ an opaque on-screen rectangle on the shared 320x240 4bpp surface. Width/height
 must be nonzero, the whole rectangle must fit, and color must be 0..15. Invalid
 arguments return zero before writes; cancellation can leave a partial fill.
 Adjacent packed nibbles are preserved; cancellation is checked once per row.
-[BRICK RUN](BRICKRUN.md) is a native game consumer of these and the existing
+[BRICK RUN](games/BRICKRUN.md) is a native game consumer of these and the existing
 input/session/text/sprite/frame/PSG services, without BASIC or a new resident ABI.
 The rectangle fill links app_platform_vera_span.c for bounded DATA0 bulk writes. It is separate from the fixed 256-byte clear helper so tight overlay users do not acquire unused code. Count zero is a no-op; the backend uses existing Z80 I/O transport or unindexed 6502 stores. Both-compiler pixel/guard fixtures and the native game contact probe cover the service.

@@ -1,15 +1,11 @@
 #include "app_common.h"
+#include "app_path.h"
 #include "app_fat_write.h"
 #include "app_status.h"
 
 #define ECHO_BUFFER_SIZE 128
 
 static unsigned char echo_data[ECHO_BUFFER_SIZE];
-
-static unsigned char echo_is_current_drive(const char* path) {
-    return (unsigned char)(path[1] != ':' ||
-                           path[0] == 'A' || path[0] == 'a');
-}
 
 static unsigned char echo_append_arg(const char* arg, unsigned int* length, unsigned char need_space) {
     unsigned int i;
@@ -110,7 +106,7 @@ void transient_main(void) {
         return;
     }
 
-    if (!echo_is_current_drive(output_filename)) {
+    if (!app_path_is_current_drive(output_filename)) {
         app_puts("ECHO: bad drive\n");
         app_exit(1);
         return;

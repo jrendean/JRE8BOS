@@ -18,9 +18,9 @@ This document describes the ABI and memory layout that exists today. It is descr
     `MKDIR.COM`, `RMDIR.COM`, `COPY.COM`, `MOVE.COM`, `ATTRIB.COM`, and the
     integer/string/device-profile `BASIC.COM` and modal editor `VI.COM`.
   - BASIC's eight-file private format-13 package is listed in
-    [APP_OVERLAYS.md](APP_OVERLAYS.md); deploy it together.
+    [APP_OVERLAYS.md](sdk/APP_OVERLAYS.md); deploy it together.
   - VI uses matching VI.COM/VI.OVL and the shared FWRITE.OVL;
-    see [VI.md](VI.md). Private overlays do not change the resident ABI.
+    see [VI.md](apps/VI.md). Private overlays do not change the resident ABI.
   - Stable diagnostics and utilities: `UTILS/HELLO.COM`, `UTILS/LED.COM`,
     `UTILS/LCD.COM`, `UTILS/VERA.COM`, `UTILS/DEBUG.COM`, `UTILS/SD.COM`,
     `UTILS/BANK.COM`, `UTILS/HEXDUMP.COM`, `UTILS/MEM.COM`, `UTILS/BENCH.COM`,
@@ -230,6 +230,8 @@ ABI `0x0020` adds a small resident banked-object catalog through
 with up to four banks per object, and releases object-owned banks back to the
 app-bank pool. It is RAM-only state and is cleared by reboot or resident OS
 initialization.
+Registration rejects an object whose declared size exceeds its reserved bank
+capacity before claiming any banks; a zero-size object may reserve banks.
 ABI `0x0022` adds `mem_bank_object_read`, a bounded block-read helper for
 catalog objects. It copies bytes from an object id plus linear offset into a
 caller buffer, clamps reads at the object size, and returns the actual byte
@@ -282,7 +284,7 @@ no input. Polling does not invoke the line editor or echo characters.
 
 Ctrl-C is character `0x03`, not asynchronous termination. App-linked
 `app_control.*` provides event recognition and latched busy-loop polling; see
-[CTRL_C_PLAN.md](CTRL_C_PLAN.md) for rollout limits. Rebuild/deploy matching
+[CTRL_C_PLAN.md](completed/CTRL_C_PLAN.md) for rollout limits. Rebuild/deploy matching
 system and apps together for serial cancellation.
 
 ### Banked App Contract
@@ -318,7 +320,7 @@ retain bouncing. Its private zero count denotes 256, not a public zero-length
 request. Z80 copies while resident code/stack remain outside the window.
 The shared EOF check retains a volatile computed available length to prevent a
 current Z80 optimizer high-byte reload error. Public ranges/counts and flat-map
-restoration are unchanged; [current scoped evidence](MODPLAY.md) distinguishes
+restoration are unchanged; [current scoped evidence](audio/MODPLAY.md) distinguishes
 software tests from the accepted scoped physical checks of these refinements.
 
 Banked RAM is a resident-OS-managed data store, not a second directly addressable
@@ -359,7 +361,7 @@ platform-specific direct file-to-bank loader; regular apps use the object API.
 Apps must not execute from a mapped bank, retain pointers into the bank window,
 or rely on a persistent bank selection. Resident executable-overlay services,
 relocation and persistent catalog metadata remain future work. BASIC uses
-private [app-local overlays](APP_OVERLAYS.md) without changing this resident ABI.
+private [app-local overlays](sdk/APP_OVERLAYS.md) without changing this resident ABI.
 
 The resident system installs the OS table and writes a machine-code jump/call gate at `OS_CALL_ADDR` during `os_init()`.
 
@@ -846,7 +848,7 @@ The next adapter event is the existing INPUT_LOST status (01/00). Clients may
 ignore the diagnostic status and retain their normal loss handling. This host
 status does not change the ATtiny wire protocol.
 
-The 2026-12-04 [PCM scrub](PCM_PERFORMANCE.md) removes duplicate validation
+The 2026-12-04 [PCM scrub](completed/audio/PCM_PERFORMANCE.md) removes duplicate validation
 inside the private object-read chunk and accelerates resident Z80 bank copies.
 Public object/bank/range checks, EOF clipping, flat-destination restrictions,
 mapping restoration and ABI 002F remain unchanged. BASIC and native PCM share

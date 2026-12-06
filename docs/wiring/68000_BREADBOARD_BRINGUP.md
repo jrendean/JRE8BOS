@@ -144,7 +144,7 @@ The finished standalone PCB includes a local CPLD that accepts each peripheral
 request separately, encodes `/IPL2-/IPL0`, detects the CPU-space interrupt-
 acknowledge cycle from `FC2-FC0` and `/AS`, and asserts `/VPA` for an autovector.
 It does not rely on the future backplane for this function. See
-[INTERRUPT_ARCHITECTURE.md](../INTERRUPT_ARCHITECTURE.md#individual-68000-pcb-wiring)
+[INTERRUPT_ARCHITECTURE.md](../hardware/INTERRUPT_ARCHITECTURE.md#individual-68000-pcb-wiring)
 for the required nets, pull-ups, and test points.
 
 ## 68000 Breadboard
@@ -432,7 +432,7 @@ needs a custom bare-metal configuration, not the default Amiga/Atari runtime.
 GNU as or vasm can assemble first ROM diagnostics. EASy68K is an educational
 assembler/simulator, not a C compiler. Emit and inspect the linked map before
 splitting even/odd ROM bytes according to this plan's big-endian lane wiring.
-See [planned CPU toolchains](../PLANNED_CPU_TOOLCHAINS.md) for setup, sources,
+See [planned CPU toolchains](../toolchains/PLANNED_CPU_TOOLCHAINS.md) for setup, sources,
 optional discovery scripts, ABI checks, and the port acceptance sequence.
 There is no `make 68000` system target yet.
 

@@ -13,6 +13,12 @@ _transient_start:
         or      c
         jr      z, _clear_bss_done
         ld      (hl), 0
+        ; The seed byte is already cleared. LDIR must copy only N-1 bytes;
+        ; its zero count means 65536 transfers, so handle a one-byte BSS too.
+        dec     bc
+        ld      a, b
+        or      c
+        jr      z, _clear_bss_done
         ldir
 _clear_bss_done:
         call    _transient_main

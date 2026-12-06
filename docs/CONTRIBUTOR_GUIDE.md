@@ -6,12 +6,12 @@ The source defines implemented behavior; documentation explains contracts and
 intent, and tests/evidence state what has actually been checked.
 
 See [external origins and notices](../THIRD_PARTY.md) and the
-[audit coverage/findings](CODE_AUDIT_FINDINGS.md) for source history, confirmed
+[audit coverage/findings](audit/CODE_AUDIT_FINDINGS.md) for source history, confirmed
 cleanup decisions, reproducible checks and work still awaiting review.
 
 ## Start here
 
-Game contributors must also follow [GAME_DEVELOPMENT](GAME_DEVELOPMENT.md),
+Game contributors must also follow [GAME_DEVELOPMENT](games/GAME_DEVELOPMENT.md),
 including dirty rendering and sustained-input timing checks.
 
 1. Read [Getting started](../GETTING_STARTED.md) for tools and builds, then
@@ -39,7 +39,7 @@ including dirty rendering and sustained-input timing checks.
 | How does the machine boot? | `src/rom/`, `src/stage0/`, `src/sys/system_main.c`; [architecture](ARCHITECTURE.md) and [boot check](BOOT_SMOKE_TEST.md) |
 | How does a command/app call the OS? | `src/sys/commands.c`, `src/sys/os_services.c`, `src/include/`; [ABI](ABI.md) and [SDK](SDK.md) |
 | Where does portable logic end? | Shared `src/drivers/` and `src/apps/app_*` helpers; CPU startup, assembly and bus transport under `src/platform/` |
-| How does BASIC reach graphics/audio? | `src/apps/basic/` parses language operations and dispatches modules; shared app-linked media helpers perform reusable behavior; [overlay guide](APP_OVERLAYS.md) explains placement/caching |
+| How does BASIC reach graphics/audio? | `src/apps/basic/` parses language operations and dispatches modules; shared app-linked media helpers perform reusable behavior; [overlay guide](sdk/APP_OVERLAYS.md) explains placement/caching |
 | How do input/firmware and hardware relate? | `src/firmware/`, `src/sys/sys_input.c`, shared input helpers; [wiring index](wiring/README.md) and relevant firmware README |
 | How does the emulator run the same guest? | `emulator/src/core`, `machines`, `cpu`, `devices`, `frontend`; host models execute guest binaries rather than substitute host app logic |
 
@@ -108,13 +108,13 @@ its constraints exist and identify the next unresolved task. If that requires
 asking the original author or assistant, record the missing explanation as a
 documentation defect and fix it with the relevant work.
 
-Current native game: [BRICK RUN](BRICKRUN.md) documents model/render/controller boundaries, editable embedded assets, exact test commands and scoped acceptance/pacing limits.
+Current native game: [BRICK RUN](games/BRICKRUN.md) documents model/render/controller boundaries, editable embedded assets, exact test commands and scoped acceptance/pacing limits.
 
-Current handoff: [PSG_EFFECTS](completed/PSG_EFFECTS.md) records the shared core, BASIC/native consumers and their validation/acceptance. [MOD_ASSESSMENT](MOD_ASSESSMENT.md) records
-read-only corpus findings, not a working player. [CODE_AUDIT](CODE_AUDIT.md)
+Current handoff: [PSG_EFFECTS](completed/PSG_EFFECTS.md) records the shared core, BASIC/native consumers and their validation/acceptance. [MOD_ASSESSMENT](completed/audio/MOD_ASSESSMENT.md) records
+read-only corpus findings, not a working player. [CODE_AUDIT](audit/CODE_AUDIT.md)
 defines the requested whole-repository reuse and language/framework review.
 
-The working player is documented in [MODPLAY](MODPLAY.md); the assessment above
+The working player is documented in [MODPLAY](audio/MODPLAY.md); the assessment above
 is its earlier feasibility record. The current pending hardware handoff is
-[the attribution/reuse audit](CODE_AUDIT_HARDWARE.md). Its manifest identifies
+[the attribution/reuse audit](completed/audit/CODE_AUDIT_HARDWARE.md). Its manifest identifies
 the final ROMs and staged SD files; old reports do not add tests to that handoff.

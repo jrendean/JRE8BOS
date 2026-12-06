@@ -7,7 +7,7 @@ Current bounded file slice: [FILES and parser recovery](completed/FILE_SERVICES.
 FILES is implemented and hardware-accepted on both systems (2026-12-02); the [read channels](completed/READ_CHANNELS.md) implements bounded OPEN/CLOSE, LINE INPUT and EOF, accepted on both systems (2026-12-02).
 
 The historical format-14 performance candidate, stack samples and compression
-experiment are measured in [MEMORY_REVIEW.md](../MEMORY_REVIEW.md). The user accepts the hardware smoke on both systems (2026-11-29); physical timing comparisons remain open, and older results below are historical.
+experiment are measured in [MEMORY_REVIEW.md](../completed/performance/MEMORY_REVIEW.md). The user accepts the hardware smoke on both systems (2026-11-29); physical timing comparisons remain open, and older results below are historical.
 
 The finite initial integer release scope and acceptance gates are defined in
 [BASIC_RELEASE_CHECKLIST.md](completed/BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
@@ -22,7 +22,7 @@ It is a feasibility candidate, not a frozen language/engine choice. Direct mode,
 numbered editing, control flow, ASCII LOAD and LED bindings are the initial slice.
 SAVE now uses a shared app-local FAT overlay, resolving the original monolithic
 link overflow without growing SYSTEM.BIN. Execution state remains in the
-fixed frontend and source stays banked while code is swapped. See [APP_OVERLAYS.md](../APP_OVERLAYS.md).
+fixed frontend and source stays banked while code is swapped. See [APP_OVERLAYS.md](../sdk/APP_OVERLAYS.md).
 Source now supports 32,767 bytes; one-dimensional banked integer arrays are
 implemented. Bounded scalar strings now support assignment, concatenation,
 PRINT, INPUT and all eight listed scalar string functions. One-dimensional
@@ -179,7 +179,7 @@ on 6502 where the bank window overlaps app code and the C stack.
    The precursor VI.COM now delivers the standalone edit/save/shell/BASIC
    workflow, with both-CPU guest checks and user acceptance of its hardware
    steps and typing responsiveness. EDIT.COM and an integrated IDE remain
-   separate deliverables; see [VI.md](../VI.md).
+   separate deliverables; see [VI.md](../apps/VI.md).
 
 ## JRE8BOS Extension Surface
 
@@ -285,7 +285,7 @@ Original version-9 packages were snapshotted before editing. The same five
 asserted workloads ran against original and version-10 packages in isolated
 SD images, unthrottled at simulated 10 MHz. This is emulated time, not measured
 hardware wall time. Before optimization, checked SD loading accounted for
-approximately 96ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ99.8% of each workload's cycles; parsing, value-bank transfers
+approximately 96-99.8% of each workload's cycles; parsing, value-bank transfers
 and remaining dispatch/console work were much smaller. The change targets that
 measured cost rather than changing arithmetic semantics or emulator pacing.
 | CPU | Workload | Before (simulated s) | After (simulated s) | Speedup | SD reads before / after |

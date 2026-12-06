@@ -39,7 +39,7 @@ required; FWRITE remains version 12.
 Detailed logs remain under ignored `output/`; reproduce with
 `scripts/test_basic.ps1`, `scripts/test_bitmap_scroll.ps1` and
 `tests/basic/smoke.ps1 -Case graphics-resources` after building both targets.
-Current sizes are recorded in [APP_OVERLAYS](../../APP_OVERLAYS.md).
+Current sizes are recorded in [APP_OVERLAYS](../../sdk/APP_OVERLAYS.md).
 The 6502 string overlay has only seven bytes free; future additions still require
 measured placement or space recovery.
 

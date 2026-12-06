@@ -3,7 +3,7 @@
 This folder is for firmware that runs on a small AVR input adapter, separate
 from the 6502/Z80 OS builds.
 
-2026-12-05 combined follow-up: [keyboard/mouse held-state and adapter recovery](../../../docs/ATTINY_INPUT_RECOVERY.md)
+2026-12-05 combined follow-up: [keyboard/mouse held-state and adapter recovery](../../../docs/completed/audit/ATTINY_INPUT_RECOVERY.md)
 is automatically validated in both profiles and hardware-accepted on both 6502
 and Z80 systems by user report, 2026-12-05. The
 single main wheel HEX is 5394 flash bytes, 4 initialized RAM bytes and 222 BSS
@@ -12,7 +12,7 @@ and host-abort corrections. Use its final image/hash and three scoped checks;
 no ROM or SD update is involved. The protocol references in that report cover
 the independently written Set-2 handling.
 
-2026-12-05 follow-up: [SNES FIFO retry and loss-marker recovery](../../../docs/ATTINY_SNES_RECOVERY.md)
+2026-12-05 follow-up: [SNES FIFO retry and loss-marker recovery](../../../docs/completed/audit/ATTINY_SNES_RECOVERY.md)
 is implemented and automatically validated in both profiles. The user reports the SNES hardware check passed on 2026-12-05; adapter/board count was not specified. The accepted SNES baseline used 4812 flash bytes and 154 BSS bytes.
 That accepted baseline changes only ATtiny firmware; its focused hardware check does not require
 replacing ROM, SYSTEM or SD files. The accepted baseline below remains historical.
@@ -21,7 +21,7 @@ Current acceptance, 2026-11-29: BASIC/input recovery works on both physical
 systems with the main receive-integrity build (4770 flash bytes, BSS 153).
 Normal BASIC builds omit optional diagnostic logging. Historical promotion and
 failed diagnostic-build records do not identify the current HEX byte-for-byte.
-In-system programming requirements are [documented for later](../../../docs/IN_SYSTEM_PROGRAMMING.md);
+In-system programming requirements are [documented for later](../../../docs/hardware/IN_SYSTEM_PROGRAMMING.md);
 the accepted pin map is unchanged.
 
 Current hardware target:
@@ -229,7 +229,7 @@ all mice or hotplug recovery. Standard builds remain available without scrolling
 
 See:
 
-- `docs/AVR_TOOLCHAIN_WINDOWS.md`
+- `docs/toolchains/AVR_TOOLCHAIN_WINDOWS.md`
 - `docs/completed/ATTINY_INPUT_ADAPTER_PLAN.md`
 - `docs/completed/KEYBOARD_INTERFACE_PLAN.md`
 

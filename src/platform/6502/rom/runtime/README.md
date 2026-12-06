@@ -22,7 +22,7 @@ checked-in startup and relinking the reconstructed library produces the exact
 hardware-accepted ROM. The original command history/archive metadata are not
 reconstructed; this is proof of linked output and archive composition.
 
-See [provenance, hashes and reproduction](../../../../../docs/RUNTIME_6502_PROVENANCE.md).
+See [provenance, hashes and reproduction](../../../../../docs/completed/audit/RUNTIME_6502_PROVENANCE.md).
 Run `powershell -File scripts/audit_6502_runtime.ps1 -VerifyRom` from the repo
 root after a normal ROM build. Reconstruction uses ignored output only; the
 accepted library and ROM stay unchanged. No hardware retest is needed.

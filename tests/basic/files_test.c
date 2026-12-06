@@ -3,7 +3,6 @@
 #include <string.h>
 #include "basic/basic_runtime.h"
 #undef putc
-#undef putc
 
 /* Exercise the production body against an ordinary OS vector table, without
  * mapping its physical address into the native host process. */

@@ -11,15 +11,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-function Convert-Number($value) {
-    if ($value -match '^0x') {
-        return [Convert]::ToInt32($value.Substring(2), 16)
-    }
-    if ($value -match '^\$') {
-        return [Convert]::ToInt32($value.Substring(1), 16)
-    }
-    return [Convert]::ToInt32($value, 10)
-}
+. (Join-Path $PSScriptRoot 'build_numbers.ps1')
 
 function File-Length($path) {
     if (Test-Path -LiteralPath $path) {
@@ -80,8 +72,8 @@ function Report-6502-App-Reserve($dir) {
 function Report-6502 {
     $dir = Join-Path $OutDir "6502"
     $romDir = Join-Path (Join-Path $OutDir "rom") "6502"
-    $sysLoad = Convert-Number $SysLoad6502
-    $residentLoad = Convert-Number $ResidentLoad6502
+    $sysLoad = Convert-BuildNumber $SysLoad6502
+    $residentLoad = Convert-BuildNumber $ResidentLoad6502
     $sysLength = File-Length (Join-Path $dir "stage0.bin")
     $residentLength = File-Length (Join-Path $dir "system.bin")
     Write-Host "6502 size report"
@@ -109,8 +101,8 @@ function Report-6502 {
 function Report-Z80 {
     $dir = Join-Path $OutDir "z80"
     $romDir = Join-Path (Join-Path $OutDir "rom") "z80"
-    $sysLoad = Convert-Number $SysLoadZ80
-    $sysOrg = Convert-Number $SysOrgZ80
+    $sysLoad = Convert-BuildNumber $SysLoadZ80
+    $sysOrg = Convert-BuildNumber $SysOrgZ80
     $stageLength = File-Length (Join-Path $dir "stage0.bin")
     $sysLength = File-Length (Join-Path $dir "system.bin")
     Write-Host "Z80 size report"

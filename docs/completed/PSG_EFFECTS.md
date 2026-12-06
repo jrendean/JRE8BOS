@@ -78,7 +78,7 @@ SDK bitmap implementation stays shared through per-consumer feature selection.
 The new SFXCHK includes a yellow circle on blue as that change's physical check.
 No stack/bank/source limits change. BASIC private format remains 16, FWRITE 12;
 exact module tuples/CRC still require the matching package. Current sizes are
-in [APP_OVERLAYS](../APP_OVERLAYS.md). The device role has only 63 bytes free on
+in [APP_OVERLAYS](../sdk/APP_OVERLAYS.md). The device role has only 63 bytes free on
 6502, and the string role still has seven; future growth needs measured recovery.
 CIRCLE now takes a FILE/media transition and can compete with MEM for their
 paired cache. This is a placement tradeoff, not a drawing-speed optimization.

@@ -103,7 +103,7 @@ logic produces the combined active-low `/IRQ`; a board timer may drive `/FIRQ`
 through a separate mask/force path. Keep the existing 10 kOhm pull-ups and add
 test pads on all raw requests plus CPU `/IRQ`, `/FIRQ`, and `/NMI`. Full wiring
 and software constraints are in
-[INTERRUPT_ARCHITECTURE.md](../INTERRUPT_ARCHITECTURE.md#individual-mc68b09p-pcb-wiring).
+[INTERRUPT_ARCHITECTURE.md](../hardware/INTERRUPT_ARCHITECTURE.md#individual-mc68b09p-pcb-wiring).
 
 ## Clock
 
@@ -542,7 +542,7 @@ Use CMOC's generic target rather than a CoCo ROM/library assumption. The first
 evaluation choice is provisional until FAT/shell code size, language support,
 startup, linker placement, and assembly ABI have been tested.
 
-See [planned CPU toolchains](../PLANNED_CPU_TOOLCHAINS.md) for Windows layout,
+See [planned CPU toolchains](../toolchains/PLANNED_CPU_TOOLCHAINS.md) for Windows layout,
 WSL discovery commands, alternatives, sources, and the build acceptance checklist.
 There is no `make 6809` target yet.
 

@@ -277,6 +277,9 @@ static void run_cursor(void) {
         unsigned long at;unsigned int cluster;
         for(cluster=2;cluster<139;++cluster) set_cluster(cluster,cluster==138?0xFFFF:cluster+1);
         file.start_cluster=2;file.file_size=70003UL;cursor.cluster=0;cursor.offset=0;
+        /* This subcase replaces the tiny disk with a virtual 137-cluster
+         * data extent in block_device_read; enlarge its mounted bounds too. */
+        fat_params.cluster_count=137;
         wide_mode=1;
         for(at=0;at<file.file_size;at+=n) {
             assert(fat_read_file_bytes_cursor(&file,at,check_buffer,511,&n,&cursor)==FAT_OK && n);
@@ -290,12 +293,16 @@ static void run_cursor(void) {
     }
 }
 #include "mutation.inc"
+#include "append.inc"
+#include "format.inc"
 static void run(void) {
     fat_status_t status;
     fat_dirent_t found;
     unsigned int cluster, next, i;
     const char* src = mode == NESTED ? "DIR/NEST.BIN" : "SOURCE.BIN";
     const char* dst = mode == NESTED ? "DIR/DEST.BIN" : "DEST.BIN";
+    if(mode>=36) { run_format(); return; }
+    if(mode>=30) { run_append(); return; }
     if(mode>=27) { run_mutation(); return; }
     if(mode==26) { run_cursor(); return; }
     if(mode>=22) { run_stream(); return; }
@@ -375,7 +382,7 @@ int main(int argc, char** argv) {
     assert(argc == 2);
     mode = (unsigned char)(argv[1][0] - '0');
     if (argv[1][1]) mode = (unsigned char)(mode*10+(argv[1][1]-'0'));
-    assert(mode <= 29);
+    assert(mode <= 50);
     run();
     puts("FAT mount/copy/lookup checks passed");
     return 0;

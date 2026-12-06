@@ -146,7 +146,7 @@ establish sustained input throughput, a physical 255-byte boundary test or audio
 
 ## Timing, memory and remaining acceptance
 
-[MEMORY_REVIEW.md](../../MEMORY_REVIEW.md) publishes this format-13 candidate's
+[MEMORY_REVIEW.md](../../completed/performance/MEMORY_REVIEW.md) publishes this format-13 candidate's
 before/after cold/warm cycles, module/SD/copy counts, COM/overlay/BSS sizes,
 14-bank/four-slot peak and rejected RLE experiment. Reproduce timing with
 `scripts/profile_basic.ps1 -IncludeDevice`; retain the before-memory snapshot.
@@ -159,4 +159,4 @@ is still paused.
 Amplifier bring-up is complete by user report, 2026-11-30: both channels work
 after correction of a likely bad connection. Normal/error/Ctrl-C mute and
 recovery are accepted on Z80; repeat on 6502. The
-[short guide](../../VERA_AUDIO_QUICKSTART.md) retains the final hookup and test steps.
+[short guide](../../audio/VERA_AUDIO_QUICKSTART.md) retains the final hookup and test steps.

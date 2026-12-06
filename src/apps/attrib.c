@@ -1,6 +1,7 @@
 #include "app_common.h"
 #include "app_fat_write.h"
 #include "app_path.h"
+#include "app_file_path.h"
 #include "app_status.h"
 
 static unsigned char attrib_flag(char c) {
@@ -26,41 +27,11 @@ static void attrib_print(unsigned char attributes) {
 
 static fat_status_t attrib_find_info(const char* path, os_file_info_t* info) {
     char dirname[OS_PATH_MAX];
-    char normalized[OS_PATH_MAX];
     char pattern[FAT_MAX_FILENAME];
-    const char* scan;
-    const char* last_sep = 0;
-    unsigned int len = 0;
     fat_status_t status;
     unsigned char found;
 
-    if (!app_path_normalize(path, normalized, sizeof(normalized))) {
-        return FAT_ERR_NOTFOUND;
-    }
-    scan = normalized;
-    while (*scan != '\0') {
-        if (*scan == '/' || *scan == '\\') {
-            last_sep = scan;
-        }
-        scan++;
-    }
-
-    if (last_sep == 0) {
-        dirname[0] = '\0';
-        app_strcopy(pattern, normalized, sizeof(pattern));
-    } else {
-        scan = normalized;
-        while (scan < last_sep) {
-            if (len >= sizeof(dirname) - 1) {
-                return FAT_ERR_NOTFOUND;
-            }
-            dirname[len++] = *scan++;
-        }
-        dirname[len] = '\0';
-        app_strcopy(pattern, last_sep + 1, sizeof(pattern));
-    }
-
-    if (pattern[0] == '\0' || app_has_wildcard(pattern)) {
+    if (!app_file_path_split(path, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
         return FAT_ERR_NOTFOUND;
     }
 
@@ -105,7 +76,8 @@ void transient_main(void) {
 
     path = argv[argc - 1];
     for (i = 1; i < argc - 1; i++) {
-        if ((argv[i][0] != '+' && argv[i][0] != '-') || argv[i][2] != '\0') {
+        if ((argv[i][0] != '+' && argv[i][0] != '-') ||
+            argv[i][1] == '\0' || argv[i][2] != '\0') {
             app_puts("ATTRIB: bad flag\n");
             app_exit(1);
             return;

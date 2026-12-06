@@ -23,7 +23,8 @@ typedef struct {
 /* Caller supplies storage; initialization uses deterministic zero-filled SRAM.
  * This is a test policy, not a claim about physical power-up contents. */
 void emu_machine_init(emu_machine *machine, const emu_board *board);
-/* CPU reset preserves RAM/ROM; device reset domains will be added separately. */
+/* Board reset preserves RAM/ROM/time and applies the implemented device reset
+ * domains; see device reset functions for retained SD/RTC state. */
 void emu_machine_reset(emu_machine *machine);
 void emu_machine_destroy(emu_machine *machine);
 emu_result emu_machine_advance(emu_machine *machine, emu_tick until);

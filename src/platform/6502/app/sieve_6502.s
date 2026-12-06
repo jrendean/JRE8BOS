@@ -1,5 +1,5 @@
 ; Independently written odd-only Eratosthenes. Same byte bitmap, p*p start,
-; odd stride and 32-operation checkpoints as app_sieve.c; see docs/SIEVE.md.
+; odd stride and 32-operation checkpoints as app_sieve.c; see docs/performance/SIEVE.md.
 ; Private RAM state survives C checkpoints. ptr1 and registers are restored
 ; around them, so compiler temporaries are never assumed to survive a call.
 .export _app_sieve_native

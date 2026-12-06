@@ -182,7 +182,7 @@ static void console_vera_set_address(unsigned long address) {
                         (unsigned char)(CONSOLE_VERA_ADDR_INC_1 | (address >> 16)));
 }
 
-static void console_vera_write_cursor_sprite(unsigned char x,
+static void console_vera_write_cursor_sprite(unsigned int x,
                                              unsigned char y,
                                              unsigned char enabled) {
     unsigned long attr_addr = CONSOLE_VERA_SPRITE_ATTR_ADDR +
@@ -193,8 +193,8 @@ static void console_vera_write_cursor_sprite(unsigned char x,
                         (unsigned char)(CONSOLE_VERA_CURSOR_IMAGE_ADDR >> 5));
     boot_vera_write_reg(CONSOLE_VERA_REG_DATA0,
                         (unsigned char)((CONSOLE_VERA_CURSOR_IMAGE_ADDR >> 13) & 0x0F));
-    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, x);
-    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, 0x00);
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, (unsigned char)x);
+    boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, (unsigned char)(x >> 8));
     boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, y);
     boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, 0x00);
     boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, enabled ? 0x0C : 0x00);
@@ -220,7 +220,7 @@ static void console_vera_init_cursor(void) {
 
 static void console_editor_draw_vera_cursor(void) {
     console_vera_init_cursor();
-    console_vera_write_cursor_sprite((unsigned char)(vera_get_cursor_x() << 3),
+    console_vera_write_cursor_sprite((unsigned int)vera_get_cursor_x() << 3,
                                      (unsigned char)(vera_get_cursor_y() << 3),
                                      1);
 }

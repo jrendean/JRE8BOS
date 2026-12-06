@@ -62,5 +62,5 @@ beside it. Historical hardware procedures are not recurring test requests.
 
 Current priorities and acceptance boundaries are maintained in
 [NEXT_WORK](../NEXT_WORK.md) and [WORK_STATUS](../WORK_STATUS.md).
-Shared [overlay architecture](../APP_OVERLAYS.md), [media services](../APP_MEDIA.md)
+Shared [overlay architecture](../sdk/APP_OVERLAYS.md), [media services](../sdk/APP_MEDIA.md)
 and [memory layout](../MEMORY_LAYOUT.md) remain in the platform documentation.

@@ -31,6 +31,10 @@ void app_vera_write_vram(const unsigned char* data, unsigned int length);
 void app_vera_set_bitmap_mode(unsigned long address);
 void app_vera_set_text_mode(void);
 void app_vera_enable_sprites(void);
+/* Raw transport helpers: caller validates hardware sprite indices 0..127,
+ * 32-byte-aligned image addresses and the intended VRAM layout. They do not
+ * allocate/lease sprites or restore a session. Use the SDK session/loader for
+ * ownership and checked resource input; native games may retain direct control. */
 /* Four app slots map to hardware 0,2,3,4; hardware 1 is the OS cursor. */
 unsigned char app_vera_app_sprite_index(unsigned char slot);
 /* Position only; image, visibility, size/palette attributes remain unchanged. */

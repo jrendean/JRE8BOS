@@ -47,6 +47,7 @@ typedef struct {
     unsigned char banks[MEMORY_BANK_OBJECT_MAX_BANKS];
 } memory_bank_object_info_t;
 
+/* Boot-stage implementation in stage0_memory_control.c; not resident OS vectors. */
 unsigned char memory_can_reclaim_boot_rom(void);
 unsigned char memory_reclaim_boot_rom(void);
 void memory_bank_get_info(memory_bank_info_t* info);

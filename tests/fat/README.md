@@ -36,4 +36,12 @@ mutation cases reuse this fixture through `mutation.inc`: late-slot delete,
 rename and rmdir with permission denials, conflicts, non-empty directories,
 reload/publication failures, metadata and neighboring-entry preservation, and
 both FAT copies. They pass against both the original and refactored mutation
-implementations. See [the bounded reuse report](../../docs/FAT_MUTATION_REUSE.md).
+implementations. See [the bounded reuse report](../../docs/completed/audit/FAT_MUTATION_REUSE.md).
+
+The current runner has 51 scenarios (0 through 50), plus a separate root/label
+fixture, on both compilers. `append.inc` covers retained-tail reuse and failed
+publication/retry. `format.inc` covers corrupt BPBs, geometry/chain bounds,
+partition fallback and rejection of a FAT12 partition: this driver uses FAT16
+links. Read/write faults are controlled injections, not power-loss atomicity.
+Full FAT execution is appropriate when shared geometry or mutation code changes;
+unrelated frontend/documentation changes use their focused fixtures instead.

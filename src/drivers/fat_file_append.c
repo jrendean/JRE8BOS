@@ -34,8 +34,11 @@ fat_status_t fat_append_file_path(const char* path, const unsigned char* data, u
         entry.file_size + (unsigned long)length > 0xFFFFUL) {
         return FAT_ERR_DENIED;
     }
+    if (entry.start_cluster >= 2 &&
+        entry.start_cluster - 2 >= fat_params.cluster_count) return FAT_ERR_FORMAT;
 
     if (entry.start_cluster < 2) {
+        if (entry.start_cluster || entry.file_size) return FAT_ERR_FORMAT;
         status = fat_write_data_to_new_chain(data, length, &new_cluster);
         if (status != FAT_OK) {
             return status;
@@ -50,41 +53,23 @@ fat_status_t fat_append_file_path(const char* path, const unsigned char* data, u
     cluster_bytes = (unsigned int)fat_params.sectors_per_cluster * 512U;
     cluster = entry.start_cluster;
     offset_in_cluster = (unsigned int)entry.file_size;
-    while (offset_in_cluster >= cluster_bytes) {
+    /* Leave an exact boundary on its preceding cluster. The write loop then
+     * follows an existing tail (possibly retained after a failed append) or
+     * allocates one. Advancing here as well would skip that first unused tail. */
+    while (offset_in_cluster > cluster_bytes) {
         offset_in_cluster -= cluster_bytes;
         status = fat_next_cluster(cluster, &next_cluster);
         if (status != FAT_OK) {
             return status;
         }
         if (fat_cluster_is_eof(next_cluster)) {
-            break;
+            return FAT_ERR_FORMAT; /* The published size exceeds its chain. */
         }
         cluster = next_cluster;
     }
 
-    if (offset_in_cluster == cluster_bytes || fat_cluster_is_eof(cluster)) {
-        offset_in_cluster = 0;
-    }
-
     while (data_idx < length) {
-        if (offset_in_cluster == 0 && data_idx != 0) {
-            status = fat_find_free_cluster(&new_cluster);
-            if (status != FAT_OK) {
-                return status;
-            }
-            status = fat_set_cluster_value(new_cluster, 0xFFFF);
-            if (status != FAT_OK) {
-                return status;
-            }
-            status = fat_set_cluster_value(cluster, new_cluster);
-            if (status != FAT_OK) {
-                fat_set_cluster_value(new_cluster, 0);
-                return status;
-            }
-            cluster = new_cluster;
-        } else if (offset_in_cluster == 0 &&
-                   entry.file_size != 0 &&
-                   (entry.file_size % (unsigned long)cluster_bytes) == 0) {
+        if (offset_in_cluster == cluster_bytes) {
             status = fat_next_cluster(cluster, &next_cluster);
             if (status == FAT_OK && !fat_cluster_is_eof(next_cluster)) {
                 cluster = next_cluster;
@@ -106,6 +91,7 @@ fat_status_t fat_append_file_path(const char* path, const unsigned char* data, u
                 }
                 cluster = new_cluster;
             }
+            offset_in_cluster = 0;
         }
 
         sector_idx = offset_in_cluster >> 9;
@@ -138,9 +124,6 @@ fat_status_t fat_append_file_path(const char* path, const unsigned char* data, u
 
         data_idx += copy_count;
         offset_in_cluster += copy_count;
-        if (offset_in_cluster >= cluster_bytes) {
-            offset_in_cluster = 0;
-        }
     }
 
     return fat_update_file_entry(entry_lba,

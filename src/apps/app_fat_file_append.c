@@ -1,7 +1,7 @@
 #include "app_common.h"
 #include "app_fat_write.h"
 
-/* Shared mount/transport preparation is owned by app_fat_file_write.c. */
+/* Shared mount/transport preparation is owned by app_fat_prepare.c. */
 #include "app_fat_prepare.h"
 
 fat_status_t app_fat_append_file(const char* path, const unsigned char* data, unsigned int length) {

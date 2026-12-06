@@ -104,7 +104,7 @@ static void shell_print_fat_error(const char* command, const char* target, fat_s
     console_putc('\n');
 }
 
-static unsigned char ascii_name_equals(const char* a, const char* b) {
+static unsigned char shell_name_equals(const char* a, const char* b) {
     while (*a != '\0' && *b != '\0') {
         if (sys_ascii_upper_char(*a) != sys_ascii_upper_char(*b)) {
             return 0;
@@ -114,10 +114,6 @@ static unsigned char ascii_name_equals(const char* a, const char* b) {
     }
 
     return (unsigned char)(*a == '\0' && *b == '\0');
-}
-
-static unsigned char shell_name_equals(const char* a, const char* b) {
-    return ascii_name_equals(a, b);
 }
 
 static const char* shell_find_alias(const char* command) {

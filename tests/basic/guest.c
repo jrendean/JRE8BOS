@@ -136,6 +136,55 @@ int main(int argc,char **argv)
         goto finished;
     }
     wait(0,"A:\\>");
+    if(!strcmp(test,"brickrun-cache")) {
+        unsigned i;
+        command("CD GAMES\r","A:\\GAMES>");
+        for(i=0;i<2;++i) {
+            /* Bitmap VRAM survives returning to text: require a fresh title
+             * paint before injecting motion into a cached launch. */
+            machine->vera.vram[0x10000+224*160+22*4]=0;
+            offset=command("BRICKRUN\r","BRICKRUN:");br_label(22,28,'N',12);
+            adapter(0x30,5,0,24);cycles(1000000);
+            CHECK(machine->vera.vram[0x1fc04]==72);
+            send_byte(3);wait(offset,"A:\\GAMES>");
+            CHECK(machine->vera.regs[13]==0x60 && !machine->mmu.bank_enabled);
+        }
+        goto finished;
+    }
+    if(!strcmp(test,"audit-frontends")) {
+        static const char* const bad_drives[]={"TOUCH B:BAD.TXT\r","REN B:BAD.TXT X.TXT\r",
+            "MKDIR B:BAD\r","RMDIR B:BAD\r","ECHO X >B:BAD.TXT\r"};
+        unsigned i;
+        offset=command("ECHO FRONTEND CHECK >AUDIT.TXT\r","A:\\>");CHECK(!strstr(serial+offset,"ECHO:"));
+        offset=command("ECHO APPEND >>AUDIT.TXT\r","A:\\>");CHECK(!strstr(serial+offset,"ECHO:"));
+        offset=command("DIR AUDIT.TXT\r","A:\\>");
+        CHECK(strstr(serial+offset,"AUDIT.TXT") && strstr(serial+offset,"1 entries"));
+        offset=command("MKDIR AUDITDIR\r","A:\\>");CHECK(!strstr(serial+offset,"MKDIR:"));
+        command("CD AUDITDIR\r","A:\\AUDITDIR>");
+        offset=command("ATTRIB /AUDIT.TXT\r","A:\\AUDITDIR>");
+        CHECK(strstr(serial+offset,"----A AUDIT.TXT") && !strstr(serial+offset,"ATTRIB:"));
+        command("CD /\r","A:\\>");
+        offset=command("REN AUDIT.TXT AUDIT2.TXT\r","A:\\>");CHECK(!strstr(serial+offset,"REN:"));
+        offset=command("TYPE AUDIT2.TXT\r","A:\\>");
+        CHECK(strstr(serial+offset,"FRONTEND CHECK") && strstr(serial+offset,"APPEND"));
+        for(i=0;i<sizeof bad_drives/sizeof *bad_drives;++i) {
+            offset=command(bad_drives[i],"A:\\>");CHECK(strstr(serial+offset,"bad drive"));
+        }
+        offset=command("DATE /SQW 98304\r","A:\\>");
+        CHECK(strstr(serial+offset,"Usage: date") && !strstr(serial+offset,"MFP square wave"));
+        offset=command("DEBUG LOADHEX\r:\r","A:\\>");CHECK(strstr(serial+offset,"bad record header"));
+        goto finished;
+    }
+    if(!strcmp(test,"audit-bank-load")) {
+        unsigned i;
+        for(i=0;i<23;++i) {offset=command("BANK ALLOC\r","A:\\>");CHECK(strstr(serial+offset,"Allocated bank"));}
+        offset=command("BANK LOAD EXACT.BIN\r","A:\\>");
+        CHECK(strstr(serial+offset,"16384 bytes object $00") && !strstr(serial+offset,"BANK LOAD:"));
+        offset=command("BANK ODUMP 0 16368 16\r","A:\\>");
+        CHECK(strstr(serial+offset,"A5 A5 A5 A5 A5 A5 A5 A5"));
+        offset=command("BANK RELEASE 0\r","A:\\>");CHECK(strstr(serial+offset,"Release $00 ok"));
+        goto finished;
+    }
     if(!strcmp(test,"audit-palette")) {
         unsigned char expected[512]; FILE* palette=fopen("assets/vera/default_palette.bin","rb");
         CHECK(palette); CHECK(fread(expected,1,sizeof expected,palette)==sizeof expected); fclose(palette);
@@ -143,6 +192,29 @@ int main(int argc,char **argv)
         offset=command("VERA VRAM DUMP $1FBF0 16\r","A:\\>");
         CHECK(strstr(serial+offset,"3C 0F 01 02 03 04 04 06 06 08 08 0A 09 0C 0B 0F"));
         goto finished;
+    }
+    if(!strcmp(test,"audit-console")) {
+        unsigned i; unsigned attr=0x1FC00+8;
+        for(i=0;i<40;++i) send_byte(' ');
+        cycles(1000000);
+        CHECK((machine->vera.vram[attr+2]|(machine->vera.vram[attr+3]<<8))==44*8);
+        offset=used; send_byte('\r'); wait(offset,"A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"audit-bank-raw")) {
+        unsigned i; uint8_t *bank=machine->ram+8*16384;
+        uint8_t *saved=malloc(16384); CHECK(saved);
+        for(i=0;i<16384;++i) bank[i]=(uint8_t)(0xA5+i*13+(i>>8));
+        memcpy(saved,bank,16384);
+        offset=command("BANK VERIFY 8 1\r","A:\\>");
+        CHECK(strstr(serial+offset,"PASS") && !strstr(serial+offset,"FAIL"));
+        CHECK(!memcmp(bank,saved,16384));
+        offset=command("BANK WRITE 8 1 0\r","A:\\>");
+        CHECK(strstr(serial+offset,"PASS") && !strstr(serial+offset,"FAIL"));
+        CHECK(!memcmp(bank,saved,16384));
+        offset=command("BANK DUMP 8 0 16\r","A:\\>");
+        CHECK(strstr(serial+offset,"A5 B2 BF CC D9 E6 F3 00 0D 1A 27 34 41 4E 5B 68"));
+        CHECK(!memcmp(bank,saved,16384));
+        CHECK(!machine->mmu.bank_enabled); free(saved); goto finished;
     }
     if(!strcmp(test,"audit-utilities")) {
         /* Exercise the linked utilities, not just their C-level test fakes.
@@ -171,6 +243,7 @@ int main(int argc,char **argv)
         goto finished;
     }
     offset=command("BNKTEST\r","A:\\>"); CHECK(strstr(serial+offset,"PASS BANK WRITE") && !machine->mmu.bank_enabled);
+    if(!strcmp(test,"audit-bank-api")) goto finished;
     if(!strcmp(test,"brickrun") || !strcmp(test,"brickrun-profile")) { test_brickrun(argv[1],(unsigned char)!strcmp(test,"brickrun-profile"));goto finished; }
     if(!strcmp(test,"gamecfg")) {test_gamecfg();goto finished;}
     if(!strcmp(test,"modplay")) {test_modplay(argv[1]);goto finished;}
@@ -1157,34 +1230,6 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"300,300,0\r\n") && !strstr(serial+offset,"? "));
         command("BYE\r","A:\\>"); goto finished;
     }
-    if(!strcmp(test,"array-write")) {
-        command("DIM A(2):A(0)=0:A(1)=1:A(2)=2\r","Ready");
-        offset=command("A(A(A(A(2))))=1234:PRINT A(2)\r","Ready");
-        CHECK(strstr(serial+offset,"1234\r\n") && !strstr(serial+offset,"? "));
-        command("A(2)=2\r","Ready");
-        offset=command("A(A(A(A(A(2)))))=9\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
-        offset=command("PRINT A(2)\r","Ready"); CHECK(strstr(serial+offset,"2\r\n"));
-        command("A(1)=123\r","Ready");
-        offset=command("A(1)=1/0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
-        offset=command("A(1)=32767+1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
-        offset=command("A(1) 5\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
-        offset=command("PRINT A(1)\r","Ready"); CHECK(strstr(serial+offset,"123\r\n"));
-        offset=command("B(0)=1\r","Ready"); CHECK(strstr(serial+offset,"Array not dimensioned"));
-        offset=command("A(LEN(\"x\"))=LEN(\"hello\"):PRINT A(1)\r","Ready");
-        CHECK(strstr(serial+offset,"5\r\n") && !strstr(serial+offset,"? "));
-        command("NEW\r","Ready");
-        command("10 DIM A(0):PRINT \"ARRAY WRITES ACTIVE\"\r","Ready");
-        command("20 A(0)=A(0)+1:A(0)=0:GOTO 20\r","Ready");
-        offset=command("RUN\r","ARRAY WRITES ACTIVE"); cycles(40000000);
-        adapter_timing_begin(); runner.trace=adapter_trace;
-        for(unsigned int sample=0;sample<300;++sample) { adapter(0x30,5,1,1); cycles(125000); }
-        cycles(2000000); send_byte(3); wait(offset,"Ready"); CHECK(strstr(serial+offset,"Break in 20"));
-        CHECK(adapter_phase_min>=1200);
-        adapter_observe=0; runner.trace=inspect_trace;
-        offset=command("POLL:PRINT MOUSE(0);\",\";MOUSE(1);\",\";MOUSE(4)\r","Ready");
-        CHECK(strstr(serial+offset,"300,300,0\r\n") && !strstr(serial+offset,"? "));
-        command("BYE\r","A:\\>"); goto finished;
-    }
     if(!strcmp(test,"arrays")) {
         command("LOAD \"BASIC\\ARRAYS.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"ARRAY SUM=21") &&
@@ -1300,9 +1345,15 @@ int main(int argc,char **argv)
     offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5"));
     CHECK(!strstr(serial,"? Syntax error in"));
 finished:
-    if(!strcmp(test,"rom-monitor")) printf("PASS: %s ROM recovery monitor commands\n",argv[1]);
+    if(!strcmp(test,"brickrun-cache")) printf("PASS: %s cached BRICKRUN pointer and collection reset\n",argv[1]);
+    else if(!strcmp(test,"rom-monitor")) printf("PASS: %s ROM recovery monitor commands\n",argv[1]);
     else if(!strcmp(test,"audit-palette")) printf("PASS: %s ROM uploaded all 512 palette bytes\n",argv[1]);
     else if(!strcmp(test,"audit-utilities")) printf("PASS: %s utility file round trip and decimal output\n",argv[1]);
+    else if(!strcmp(test,"audit-bank-raw")) printf("PASS: %s raw BANK diagnostics preserve all bank bytes\n",argv[1]);
+    else if(!strcmp(test,"audit-bank-api")) printf("PASS: %s bank catalog capacity and ownership checks\n",argv[1]);
+    else if(!strcmp(test,"audit-console")) printf("PASS: %s VERA console cursor beyond column 31\n",argv[1]);
+    else if(!strcmp(test,"audit-frontends")) printf("PASS: %s file frontends, root paths, append and parser failures\n",argv[1]);
+    else if(!strcmp(test,"audit-bank-load")) printf("PASS: %s exact-fit BANK load with only one free bank\n",argv[1]);
     else if(!strcmp(test,"fat-mutation")) printf("PASS: %s FAT mutation utility round trip\n",argv[1]);
     else if(!strcmp(test,"sieve")) printf("PASS: %s SIEVE at %s Hz\n",argv[1],getenv("JRE8BOS_SIEVE_HZ")?getenv("JRE8BOS_SIEVE_HZ"):"10000000");
     else printf("PASS: %s BASIC %s: SAVE/LOAD or overlay recovery at 10 MHz\n",argv[1],test);

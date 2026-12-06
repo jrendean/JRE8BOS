@@ -5,7 +5,14 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## Core Direction
 
-- Games must follow [GAME_DEVELOPMENT.md](GAME_DEVELOPMENT.md): affected-area
+- Keep documentation organized by subject using [the documentation index](README.md).
+  Keep only shared project references and navigation at the docs root. Archive
+  accepted, bounded investigations under `completed/` with their CSV evidence;
+  leave unfinished work active. Update relative links, source/tool references
+  and report destinations when moving documents. Historical checklists retain
+  their acceptance scope and do not become requirements for later changes.
+
+- Games must follow [GAME_DEVELOPMENT.md](games/GAME_DEVELOPMENT.md): affected-area
   redraws, bounded input, sustained-input timing checks, visible settings,
   nonblocking audio and complete resource restoration apply from the first build.
 
@@ -14,7 +21,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   one maintained implementation with thin consumer/CPU adapters; document
   intentional separation and measure costs on constrained targets. Do not merge
   independent test oracles into the implementation they validate. The full
-  [code/reuse and technology audit](CODE_AUDIT.md) has a separate coverage and
+  [code/reuse and technology audit](audit/CODE_AUDIT.md) has a separate coverage and
   findings ledger; ordinary review remains ongoing after that audit closes.
 - Make every change understandable without an AI assistant: keep contracts,
   ownership/cleanup, rationale, reproduction commands, evidence and limitations
@@ -43,6 +50,14 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Validate the changed behavior with focused automatic checks. State the exact
   scope of remaining hardware work and keep manual input/output short; do not
   reopen unrelated accepted suites or claim the whole audit complete from a scan.
+- Budget validation as part of the change: choose the smallest fixtures covering
+  its consumers and failure boundaries, run independent checks together where
+  practical, and keep full logs under `output/logs` while reporting short results.
+  Reuse passing evidence for unchanged source/artifacts. Repeat or broaden only
+  after a relevant edit, failure or unresolved concern. Long language releases,
+  song corpora and stress/profile runs are explicit gates, not a default loop.
+  Prefer executable `.BAS` checks and a few short commands on physical boards;
+  keep each hardware handoff specific to the changed behavior and binary hashes.
 
 - Every BASIC feature, keyword, syntax or semantic change must update
   `docs/basic/BASIC_REFERENCE.md`, `docs/basic/BASIC_COMPATIBILITY.md` and relevant examples
@@ -83,7 +98,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Both current CPU boards run at 10 MHz (user-confirmed). Default emulator
   profiles to 10 MHz and keep clock, ROM/SD/stage paths and desktop preferences
   separate per CPU. CPU changes restart the emulated system; serial is optional.
-- Revisit [SIEVE](SIEVE.md) on each new CPU/board, crystal change, or emulator
+- Revisit [SIEVE](performance/SIEVE.md) on each new CPU/board, crystal change, or emulator
   CPU/bus/wait-state/timer change. Compare matching compiler profiles and binary
   identities; retain prior results rather than replacing them. Physical checks
   stay one command per affected board. Passing this workload is not full CPU
@@ -138,7 +153,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   fold them back into indexed absolute stores without reviewing bus behavior
   and running the code-generation checks in `make test_control`. CPU dummy-read
   behavior differs by variant; see
-  [the VERA investigation](VERA_6502_MMIO_INVESTIGATION.md) before claiming a cause.
+  [the VERA investigation](completed/hardware/VERA_6502_MMIO_INVESTIGATION.md) before claiming a cause.
 - Prefer conservative, testable steps. Build both targets after shared changes,
   and expect hardware validation to be the final truth.
 - Keep VERA's field-bit mask directly in the register comparison. The current
@@ -151,7 +166,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 ## Memory And Size
 
 - After the accepted Ctrl-C milestone, memory recovery is the next priority.
-  See [MEMORY_REVIEW.md](MEMORY_REVIEW.md) for the measured module/buffer baseline.
+  See [MEMORY_REVIEW.md](completed/performance/MEMORY_REVIEW.md) for the measured module/buffer baseline.
   Preserve the 512-byte app stack gate and record actual savings on both CPUs.
 - The first pass leaves 734 bytes of 6502 resident reserve. After file-boundary
   Ctrl-C and iterator fixes, COPY/MOVE have 1,601/1,567 bytes before the stack
@@ -285,8 +300,8 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   All FAT mutation operations, including `TOUCH.COM` creation and `ECHO.COM`
   replacement/append, remain linked into their relevant `.COM` apps so
   `SYSTEM.BIN` carries no FAT/SD write path.
-- The MCP7940N RTC/date-time milestone is complete. The next FAT change should
-  centralize RTC validation and FAT date/time packing for all mutation apps.
+- The MCP7940N RTC/date-time milestone is complete. Mutation apps already share
+  `app_fat_timestamp.c` for RTC validation and FAT date/time packing.
   RTC absence or failure must never make an otherwise valid file operation fail;
   retain `1980-01-01 00:00` as the deterministic fallback.
 
@@ -332,9 +347,8 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   one-slash parsing in app-local write modules.
 - FAT filenames are 8.3 only for now. Do not add long filename support or create
   LFN entries unless that is explicitly prioritized.
-- `DIR.COM` displays FAT write timestamps. New entries currently use the fixed
-  placeholder timestamp `1980-01-01 00:00` until the system has a real clock or
-  other authoritative time source.
+- `DIR.COM` displays FAT write timestamps. New entries use the validated RTC
+  when available, falling back to `1980-01-01 00:00` on absent/invalid clock data.
 - Do not add a runnable `FORMAT.COM` for the single boot drive. It would mostly
   erase the SD card the system is executing from. Keep any future work as
   lower-level media/FAT primitives until there is a safe second target or a
@@ -404,7 +418,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   current guest driver defines `$10` and `$20`. This is a suspected guest bug
   or undocumented FPGA-version difference, not proof of a distinct hardware
   contract. Do not make the emulator reproduce a possible driver bug silently.
-  See [VERA_SPI_REVIEW.md](VERA_SPI_REVIEW.md); confirm installed FPGA identity
+  See [VERA_SPI_REVIEW.md](hardware/VERA_SPI_REVIEW.md); confirm installed FPGA identity
   and validate explicit/Auto-TX SD access on both CPUs before guest changes.
 
 - Whenever new functionality is added to the system, account for it in the

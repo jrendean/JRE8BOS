@@ -17,6 +17,19 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.COM") -Destination (Join-Path $staged 'OS/BASIC.COM')
     Copy-Item -LiteralPath (Join-Path $SystemRoot "$board/system.bin") -Destination (Join-Path $staged 'SYSTEM.BIN')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
+    if($case -eq 'audit-frontends') {
+        foreach($utility in @('DIR','ATTRIB','ECHO','REN','MKDIR','RMDIR','TOUCH','DATE','TYPE')) {
+            Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/$utility.COM") -Destination (Join-Path $staged "OS/$utility.COM")
+        }
+        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/DEBUG.COM") -Destination (Join-Path $staged 'UTILS/DEBUG.COM')
+    }
+    if($case -eq 'audit-bank-load') {
+        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/BANK.COM") -Destination (Join-Path $staged 'UTILS/BANK.COM')
+        $exact=New-Object byte[] 16384
+        for($i=0;$i -lt $exact.Length;++$i){$exact[$i]=0xA5}
+        [IO.File]::WriteAllBytes((Join-Path $staged 'EXACT.BIN'),$exact)
+    }
+    if($case -eq 'audit-bank-raw') { Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/BANK.COM") -Destination (Join-Path $staged 'UTILS/BANK.COM') }
     if($case -eq 'audit-utilities' -or $case -eq 'fat-mutation') {
         $utilities=if($case -eq 'fat-mutation'){@('COPY','MOVE','DEL','REN','RMDIR')}else{@('COPY','MOVE','DIR','LABEL','DEL')}
         foreach($utility in $utilities) {

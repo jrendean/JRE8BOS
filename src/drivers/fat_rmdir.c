@@ -6,8 +6,10 @@ static fat_status_t fat_dir_is_empty(unsigned int cluster) {
     unsigned int entry_idx;
     unsigned char* dir_entry_ptr;
     fat_status_t status;
+    unsigned int remaining = fat_params.cluster_count;
 
     while (!fat_cluster_is_eof(cluster)) {
+        if (!remaining-- || cluster - 2 >= fat_params.cluster_count) return FAT_ERR_FORMAT;
         cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
         for (sector_idx = 0; sector_idx < fat_params.sectors_per_cluster; sector_idx++) {
             fat_work_status = block_device_read(cluster_sector + sector_idx, fat_buffer);

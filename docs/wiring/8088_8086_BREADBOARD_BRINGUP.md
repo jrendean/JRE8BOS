@@ -153,7 +153,7 @@ The finished standalone PCB includes a local 8259A-compatible PIC or equivalent
 CPLD, its data and register interface, the CPU interrupt-acknowledge connection,
 and separate inputs for every peripheral request. It does not rely on the future
 backplane for vector generation. See
-[INTERRUPT_ARCHITECTURE.md](../INTERRUPT_ARCHITECTURE.md#individual-80888086-pcb-wiring)
+[INTERRUPT_ARCHITECTURE.md](../hardware/INTERRUPT_ARCHITECTURE.md#individual-80888086-pcb-wiring)
 for the 8088 and 8086 low-byte-lane differences and the complete signal list.
 
 ## 8088 Breadboard
@@ -646,7 +646,7 @@ objects when linking assembly with Watcom C.
 
 Both CPUs share compiler code generation; their platform I/O stride and byte
 lanes remain different. Ordinary desktop GCC `-m16` does not target an 8086.
-See [planned CPU toolchains](../PLANNED_CPU_TOOLCHAINS.md) for installation,
+See [planned CPU toolchains](../toolchains/PLANNED_CPU_TOOLCHAINS.md) for installation,
 discovery scripts, memory-model decisions, sources, and acceptance checks.
 There are no `make 8088` or `make 8086` system targets yet.
 

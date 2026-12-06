@@ -2,7 +2,7 @@
 #define APP_SIEVE_H
 /* Odd-only Eratosthenes, inspired by the benchmark concept in
  * https://github.com/PlummersSoftwareLLC/Primes . Independently written here;
- * no upstream implementation is copied. See docs/SIEVE.md for attribution,
+ * no upstream implementation is copied. See docs/performance/SIEVE.md for attribution,
  * workload and timing rules. Index i represents 2*i+1; index zero is unused. */
 #define APP_SIEVE_SIZE 4096U
 #define APP_SIEVE_LIMIT 8192U

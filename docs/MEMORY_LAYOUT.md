@@ -7,7 +7,7 @@ vectors, or hardware decode.
 2026-12-03 MOD upgrade: ABI 002F widens private sequential file positions and
 adds shrink-only bank-object truncation. MODPLAY retains the 512-byte stack
 gate, places loader state/workspace below $4000 and releases unused packed
-sample banks. See [measurements and placement](MODPLAY_PERFORMANCE.md).
+sample banks. See [measurements and placement](completed/audio/MODPLAY_PERFORMANCE.md).
 
 ## 6502
 
@@ -216,12 +216,12 @@ all four catalog slots. Flat scratch holds either LOAD's sector workspace or
 a resolved string-commit mailbox; these operations do not overlap. Source/value bank
 transfers and code snapshots share fixed 96-byte bounce storage. The shared FAT writer retains its 64-byte requests. Modules switch only after returning
 to the fixed dispatcher, which follows chained requests before engine resume.
-See [APP_OVERLAYS.md](APP_OVERLAYS.md) for ownership, publication rules and ABI.
+See [APP_OVERLAYS.md](sdk/APP_OVERLAYS.md) for ownership, publication rules and ABI.
 
 VI uses a fixed context below `$4000`, one editor/writer overlay at
 `$4200-$7CFF` and the same stack gate. Its 32,767-byte document reserves two
 banks; the checked editor code cache reserves one more. Two catalog slots
-suffice. Current measured payload/BSS limits are in [VI.md](VI.md).
+suffice. Current measured payload/BSS limits are in [VI.md](apps/VI.md).
 
 ## Z80
 

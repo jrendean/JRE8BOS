@@ -60,5 +60,5 @@ $results | Format-Table -AutoSize
 Write-Host 'Planned ports only; discovery does not compile or validate firmware.'
 Write-Host 'For WSL CMOC: -Target 6809 -WslDistribution <installed distro name>.'
 if ($Strict -and @($results | Where-Object { $_.Baseline -and $_.Status -eq 'missing' }).Count) {
-    throw 'Selected evaluation baseline is incomplete. See docs/PLANNED_CPU_TOOLCHAINS.md.'
+    throw 'Selected evaluation baseline is incomplete. See docs/toolchains/PLANNED_CPU_TOOLCHAINS.md.'
 }

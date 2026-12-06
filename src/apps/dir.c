@@ -1,5 +1,6 @@
 #include "app_common.h"
 #include "app_path.h"
+#include "app_file_path.h"
 #include "app_status.h"
 #include "app_decimal.h"
 
@@ -114,7 +115,7 @@ void transient_main(void) {
         app_strcopy(pattern, "*", sizeof(pattern));
         status = app_dir_open(dirname);
         if (status == FAT_ERR_NOTFOUND) {
-            if (!app_path_split_dir_pattern(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
+            if (!app_file_path_split(arg, dirname, sizeof(dirname), pattern, sizeof(pattern))) {
                 app_puts("DIR: bad path\n");
                 app_exit(1);
                 return;

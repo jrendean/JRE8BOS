@@ -34,6 +34,20 @@ int main(int argc,char **argv)
     desktop_settings_load(&b,root,file);
     CHECK(!strcmp(b.cpu[0].image,a.cpu[0].image));
     {
+        char long_path[DESKTOP_PATH_CAPACITY*2],resolved[DESKTOP_PATH_CAPACITY];
+        memset(long_path,'x',sizeof long_path); long_path[sizeof long_path-1]=0;
+        strcpy(resolved,"old value");
+        CHECK(!desktop_resolve_path(root,long_path,resolved) && !resolved[0]);
+        CHECK(!desktop_resolve_path(root,"",resolved) && !resolved[0]);
+        CHECK(!desktop_resolve_path(root,"bad\"path",resolved) && !resolved[0]);
+        strcpy(resolved,"relative rom.bin");
+        CHECK(desktop_resolve_path(root,resolved,resolved));
+        CHECK(strstr(resolved,"relative rom.bin"));
+        CHECK(WritePrivateProfileStringA("6502","ROM",long_path,file));
+        desktop_settings_load(&b,root,file);
+        CHECK(!b.cpu[0].rom[0] && !strcmp(b.cpu[0].image,a.cpu[0].image));
+    }
+    {
         char expected[DESKTOP_PATH_CAPACITY];
         snprintf(expected,sizeof expected,"%s\\custom disk.img",root);
         CHECK(!strcmp(b.cpu[1].image,expected));

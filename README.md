@@ -13,6 +13,7 @@ and assembly code under `src/platform/`.
 ## Build
 
 Start with [Getting started](GETTING_STARTED.md) for tool installation and VS Code.
+Use the [documentation index](docs/README.md) for subject guides and completed reports.
 Open this folder or `jre8bos.code-workspace`; both use the same editor settings.
 
 ```text
@@ -44,25 +45,25 @@ The selected portable integer BASIC milestone is hardware-accepted on both syste
 [build/run instructions](src/apps/basic/README.md) and
 [implemented/planned language profile](docs/basic/BASIC_COMPATIBILITY.md).
 It includes string/array and shared input, frame, bitmap and PSG bindings;
-the broader language plan and performance work remain open. [VI.COM](docs/VI.md)
+the broader language plan and performance work remain open. [VI.COM](docs/apps/VI.md)
 provides the accepted initial edit/save/run workflow. `make test_vi` runs its
 both-CPU model and guest checks using the existing emulator library.
 `make test_basic` runs the shared engine fixtures. Emulator feature work is
 [paused with a resume backlog](emulator/docs/PAUSED.md).
 
-[MODPLAY](docs/MODPLAY.md) plays native MOD/PCM music. The low-rate proof is hardware-accepted; the wider-file mono upgrade is hardware-accepted on both boards. The 12207/6104-Hz stereo update passes full-song automatic tests and its bounded hardware checks are accepted on both systems.
+[MODPLAY](docs/audio/MODPLAY.md) plays native MOD/PCM music. The low-rate proof is hardware-accepted; the wider-file mono upgrade is hardware-accepted on both boards. The 12207/6104-Hz stereo update passes full-song automatic tests and its bounded hardware checks are accepted on both systems.
 
 The preceding accepted MOD batch added tone slides/vibrato/fine volume/pattern delay, a live
-VERA text panel and a [dedicated optimization review](docs/MODPLAY_OPTIMIZATION.md).
+VERA text panel and a [dedicated optimization review](docs/completed/audio/MODPLAY_OPTIMIZATION.md).
 Its focused hardware checks pass on both systems (2026-12-04); background game music remains a future task.
-The accepted [PCM scrub](docs/PCM_PERFORMANCE.md) raises stereo rates to
+The accepted [PCM scrub](docs/completed/audio/PCM_PERFORMANCE.md) raises stereo rates to
 19836/9155 Hz on 6502/Z80; full-song automatic checks pass, with its small
-[hardware checks](docs/MODPLAY.md) accepted on both systems (2026-12-04).
-[GAMECFG](docs/GAME_SETTINGS.md) supplies shared saved control preferences; its persistence/reset check is accepted on both boards.
+[hardware checks](docs/audio/MODPLAY.md) accepted on both systems (2026-12-04).
+[GAMECFG](docs/games/GAME_SETTINGS.md) supplies shared saved control preferences; its persistence/reset check is accepted on both boards.
 
-[BRICK RUN](docs/BRICKRUN.md) is the first playable standalone game candidate for both CPUs. It uses shared native SDK services directly and ships as one GAMES/BRICKRUN.COM; the current hardware gameplay/mouse batch is accepted; release hardening remains.
+[BRICK RUN](docs/games/BRICKRUN.md) is the first playable standalone game candidate for both CPUs. It uses shared native SDK services directly and ships as one GAMES/BRICKRUN.COM; the current hardware gameplay/mouse batch is accepted; release hardening remains.
 
-[SIEVE](docs/SIEVE.md) runs repeated C/assembly prime benchmarks with one command,
+[SIEVE](docs/performance/SIEVE.md) runs repeated C/assembly prime benchmarks with one command,
 compact VSYNC results and app-specific compiler profiles. Both-CPU emulator
 checks pass; baseline physical results match the emulator exactly on both boards (2026-12-04).
 
@@ -95,12 +96,12 @@ output/              generated binaries and staged SD-card trees
 - [ABI](docs/ABI.md): boot services, OS vectors, memory maps, and app contract.
 - [Memory layout](docs/MEMORY_LAYOUT.md): measured platform memory organization.
 - [SDK](docs/SDK.md): transient application development.
-- [Interrupt architecture](docs/INTERRUPT_ARCHITECTURE.md): proposed interrupt uses, hardware adaptation, CPU-specific limitations, and implementation order.
+- [Interrupt architecture](docs/hardware/INTERRUPT_ARCHITECTURE.md): proposed interrupt uses, hardware adaptation, CPU-specific limitations, and implementation order.
 - [Roadmap](docs/ROADMAP.md): active and future work.
 - [Next work](docs/NEXT_WORK.md): current quick wins, shared foundations and the
   standing performance/memory/code-size workstream.
-- [Documentation review](docs/DOCUMENTATION_REVIEW.md): current versus historical
-  status, completed-plan moves and remaining evidence boundaries.
+- [Documentation index](docs/README.md): current subject guides and completed
+  investigations with their evidence.
 - [Work status](docs/WORK_STATUS.md): reconciled milestones, completion boundaries
   and separate hardware acceptance.
 - [Completed milestones](docs/COMPLETED.md): implemented baseline and document lifecycle.

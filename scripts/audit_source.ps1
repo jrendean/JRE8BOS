@@ -53,11 +53,11 @@ public static class Jre8AuditWindows {
 }
 [Jre8AuditWindows]::Reset()
 $inventory=foreach($path in $paths) {
-    if($path -match '^docs/CODE_AUDIT_(INVENTORY|CLONES)\.csv$'){continue}
+    if($path -match '^docs/(?:audit/)?CODE_AUDIT_(INVENTORY|CLONES)\.csv$'){continue}
     $full=Join-Path $repo $path
     if(!(Test-Path -LiteralPath $full -PathType Leaf)){continue}
     $extension=[IO.Path]::GetExtension($path).ToLowerInvariant()
-    $source=$extension -in @('.c','.h','.s','.asm','.inc','.ps1','.cmd','.sh','.pld','.bas','.cmake') -or
+    $source=$extension -in @('.c','.h','.s','.asm','.inc','.ps1','.cmd','.sh','.pld','.bas','.cmake','.cfg') -or
         [IO.Path]::GetFileName($path) -in @('makefile','CMakeLists.txt')
     $area=if($path -match '^src/apps/basic/'){ 'BASIC' }
         elseif($path -match '^src/apps/vi/'){ 'VI' }

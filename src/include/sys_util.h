@@ -1,6 +1,11 @@
 #ifndef SYS_UTIL_H
 #define SYS_UTIL_H
 
+/* Lexical, case-preserving path normalization. Inputs must not alias output;
+ * drive/current-directory policy belongs to the resident OS adapters. */
+unsigned char sys_path_normalize(char* out, unsigned int max_len,
+                                 const char* base, const char* path);
+
 /*
  * Resident utility routines intentionally exported through the OS vector table.
  * Do not blindly replace these with libc calls: on current toolchains memcpy and

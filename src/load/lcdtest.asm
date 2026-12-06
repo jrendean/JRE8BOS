@@ -1,4 +1,9 @@
 
+; Legacy standalone z80_load bring-up experiment; not linked into normal builds.
+; Uses its original direct PPI wiring, not the current OS/SDK LCD contract.
+; bfcheck credits Dincer Aydin below; source URL/license remain unrecorded.
+; See THIRD_PARTY.md. Preserve this historical code/credit without presenting
+; its startup delays/busy polling as the hardware-accepted shared driver.
 org $8300
 
 

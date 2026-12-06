@@ -16,7 +16,7 @@ production transmitter on both ports, including rising-edge bit sampling,
 parity, stop, ACK/NACK and immediate FA response handoff. The saved old TX
 implementation is rejected by the rising-edge bit assertion.
 `make test_media` checks the shared app services under sim65 and Z80 execution;
-see [APP_MEDIA.md](../../docs/APP_MEDIA.md). These targets are included in
+see [APP_MEDIA.md](../../docs/sdk/APP_MEDIA.md). These targets are included in
 `make test`. Physical wheel/board timing and Ctrl-C latency remain separate.
 
 - `control_test.c`: actual input routing and cancellation helpers, resource
@@ -56,7 +56,18 @@ completion, pre-start/in-test Ctrl-C, mirror faults and missing VSYNC. Fakes
 reject writes outside PSG space, IRQ-enable changes and unrelated status clears.
 These checks do not establish that the physical PSG/DAC/amplifier produces audio.
 
-## Responsiveness regressions
+## Audit boundary fixtures
+
+`test_control.ps1` also runs the shared portable fixture runner for path/string
+bounds, dump termination, I2C clock stretching, BANK preservation/EOF/cleanup,
+DATE decimal overflow, short Intel HEX headers, I2C diagnostic read failures and
+exact-file path splitting. The path fixture deliberately models the OS
+normalizer's root-stripping contract; native guest `audit-frontends` checks its
+real DIR/ATTRIB consumers. COPY/MOVE retain thirteen transaction scenarios each.
+Run only the affected fixture while iterating; the full control suite is a
+combined acceptance gate, not a requirement after documentation-only edits.
+
+## Retained responsiveness cases
 
 GAME cases also cover a raw directional down/up pair followed by an unrelated
 character, mouse input and Ctrl-C arriving during frame waits, a missing-VSYNC

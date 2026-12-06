@@ -18,7 +18,9 @@ static int load_intel_hex_line(const char* line, unsigned int* bytes_loaded, uns
         return -1;
     }
 
-    if (!app_parse_hex_byte(line + 1, &byte_count) ||
+    /* Validate the fixed header before even forming its later field pointers. */
+    if (app_strlen(line) < 11 ||
+        !app_parse_hex_byte(line + 1, &byte_count) ||
         !app_parse_hex_word(line + 3, &address) ||
         !app_parse_hex_byte(line + 7, &record_type)) {
         app_puts("ERR: bad record header\n");

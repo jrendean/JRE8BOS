@@ -1,25 +1,34 @@
 # Remaining work: quick wins and shared foundations
 
-2026-12-05 [resource EOF recovery](RESOURCE_EOF_RECOVERY.md) closes A24 without
-an ABI/ROM change. Exact-fit compiler fixtures and one-free-bank native MODPLAY
-playback/hash/Ctrl-C tests pass both CPUs; only MODPLAY.COM is refreshed on SD.
-No mandatory hardware repeat. Sizes and alignment costs are recorded in its manifest.
+2026-12-05: the [all-area code audit](audit/CODE_AUDIT_FINAL.md) and automatic
+validation are complete. **Next gate: the final batch's five scoped ROM/SD
+hardware checks per board.** Follow the closeout, not old cumulative test lists.
+Deployment hashes and measured costs are recorded; no ATtiny reflash or repeated
+audio/language release acceptance is required.
 
-2026-12-05 VI/BASIC audit batch is committed: [VI lifecycle/gap movement](VI_CODE_AUDIT.md),
-[BASIC parser ownership/reuse](basic/PARSER_CODE_AUDIT.md), [input recovery](basic/INPUT_CODE_AUDIT.md)
-and [shared media/resource review](SHARED_MEDIA_AUDIT.md). Automatic compiler,
-focused emulator and memory checks pass; no mandatory hardware repeat. Matching
-packages and managed emulator images are staged. The repository-wide audit is open.
+After that gate, choose a bounded product task: BASIC latency/memory profiling,
+MOD player controls/effects/tracker work, or generic game-defined settings.
+Background game music remains a separately budgeted shared-service design.
+Emulator feature work remains paused. Keep ongoing optimization/reuse review
+alongside delivery rather than reopening the completed audit as an endless task.
 
-Next bounded candidates:
+Explicit follow-ups from the audit:
 
-1. Continue remaining app/SDK manual attribution, ownership and reuse coverage.
-2. Review read-only/insertion FAT scans as separate measured cleanup candidates;
-   preserve file/directory ownership and mutation boundaries.
-3. Continue emulator/frontend/tooling and GAL/CPLD logic-source review. Emulator
-   feature development remains paused; review is not approval for a rewrite.
+- Recover documented missing origin/license facts in THIRD_PARTY.md without
+  guessing; replace uncertain representative assets only as an explicit change.
+- Add a clock-based timeout for standalone serial ESC parsing when prioritized;
+  do not use CPU-speed-dependent polling counts.
+- Define wider BENCH totals or clearly labelled modulo-65536 raw counters before
+  using it for larger transfers; keep SIEVE's accepted CPU/clock comparison.
+- Continue measured code/RAM/stack/copy improvements with independent oracles,
+  fresh baselines and the smallest relevant compiler/emulator cases.
 
-2026-12-05 [combined ATtiny recovery](ATTINY_INPUT_RECOVERY.md) bundles the
+## Historical progress records
+
+Later closure above supersedes earlier statements about remaining audit scope.
+Product milestones farther below retain their own completion boundaries.
+
+2026-12-05 [combined ATtiny recovery](completed/audit/ATTINY_INPUT_RECOVERY.md) bundles the
 confirmed keyboard/mouse state, modifier, framing, reset and host-abort fixes
 with accepted SNES recovery. Both firmware profiles pass automated checks.
 The user reports all three scoped checks passed on both systems, 2026-12-05;
@@ -32,27 +41,27 @@ experiments no longer crowd the deployment folders. No hardware check is needed.
 This host-tooling change and the completed runtime provenance work are committed with
 the hardware-accepted FAT cleanup commit. Remaining manual audit coverage stays open.
 
-2026-12-05 [6502 runtime provenance](RUNTIME_6502_PROVENANCE.md) is resolved:
+2026-12-05 [6502 runtime provenance](completed/audit/RUNTIME_6502_PROVENANCE.md) is resolved:
 stock cc65 Supervision runtime plus the checked-in custom startup reconstructs
 the accepted ROM byte for byte. No runtime replacement or hardware check is
 needed. Continue remaining app/parser/editor, firmware and emulator attribution/
 readability coverage; read-only/insertion FAT loops remain separate candidates.
 
-2026-12-05 [FAT mutation reuse](FAT_MUTATION_REUSE.md) is implemented, automatically
+2026-12-05 [FAT mutation reuse](completed/audit/FAT_MUTATION_REUSE.md) is implemented, automatically
 validated and hardware-accepted on both CPUs by user report, 2026-12-05. The batch is committed; only COPY/MOVE/DEL/REN/RMDIR.COM changed.
 Runtime reproducibility is now established; continue the remaining manual audit.
 Read-only/insertion directory-loop consolidation stays a separate candidate.
 
-2026-12-05 [ATtiny SNES queue recovery](ATTINY_SNES_RECOVERY.md) is implemented
+2026-12-05 [ATtiny SNES queue recovery](completed/audit/ATTINY_SNES_RECOVERY.md) is implemented
 and passes standard/wheel input tests and AVR builds. The user reports the scoped hardware check passed, 2026-12-05; adapter/board count was not specified. The firmware batch is committed after the reported hardware check. ROM and SD artifacts remain the accepted audit build.
 The SNES fix and acceptance notes are committed as `ac7ed4d`; the FAT follow-up
 above preserves transaction semantics. Runtime reproducibility is resolved; remaining manual code coverage stays open.
 
 2026-12-04 attribution/reuse audit batch is committed at the user's request;
-the [three scoped hardware checks per CPU](CODE_AUDIT_HARDWARE.md) passed on both physical systems by user report, 2026-12-05. This batch is accepted; continue with the remaining bounded reviews.
+the [three scoped hardware checks per CPU](completed/audit/CODE_AUDIT_HARDWARE.md) passed on both physical systems by user report, 2026-12-05. This batch is accepted; continue with the remaining bounded reviews.
 It covers verified sources, readability/reuse rules, dead code, shared FAT setup
 and decimal formatting, string safety and the restored ROM palette. See the
-[coverage ledger](CODE_AUDIT_FINDINGS.md) for completed slices and remaining
+[coverage ledger](audit/CODE_AUDIT_FINDINGS.md) for completed slices and remaining
 manual firmware, emulator, app/parser/editor and filesystem review. The broader
 all-code audit stays open; inventory/clone detection does not replace review.
 
@@ -61,13 +70,13 @@ up from the accepted 12207/6104-Hz `73612e0` baseline. Both full BLADERAV and
 TAKME runs pass in the unchanged 10-MHz emulator. Hot channel/pitch/cache paths,
 native spans, Z80 interleaving/copy and checked placement are improved; 6502
 MODPLAY is 726 bytes smaller, while Z80 deliberately spends 292 bytes for speed.
-See [PCM review](PCM_PERFORMANCE.md), [results](MODPLAY_RESULTS.csv) and the
-scoped hardware checks in [MODPLAY](MODPLAY.md), accepted on both systems by user report (2026-12-04). Matching SYSTEM
+See [PCM review](completed/audio/PCM_PERFORMANCE.md), [results](audio/MODPLAY_RESULTS.csv) and the
+scoped hardware checks in [MODPLAY](audio/MODPLAY.md), accepted on both systems by user report (2026-12-04). Matching SYSTEM
 and MODPLAY files are required. Older accepted batches below retain their own
 scope; this does not implement background game music.
 
 2026-12-04 current MOD batch: 3/4/EA/EB/EE, a bounded live VERA text panel and
-the requested dedicated [optimization review](MODPLAY_OPTIMIZATION.md) are
+the requested dedicated [optimization review](completed/audio/MODPLAY_OPTIMIZATION.md) are
 implemented together. Shared bank reads/range checks, mixer tables/loops and
 preparation buffer reuse are included. Both scoped hardware checks in MODPLAY.md
 passed on both systems by user report (2026-12-04), closing this batch.
@@ -75,13 +84,13 @@ Background game music is a future TODO with its own worst-case audio/game CPU
 budget, input dispatch and ownership contract; it is not implemented by standalone
 playback. The broader repository audit remains in CODE_AUDIT.md.
 
-2026-12-04 stereo update accepted: MODPLAY now runs at 12207/6104 Hz stereo on 6502/Z80, one third above the hardware-accepted mono rates. Both full-song TAKME emulator runs and portable reference hashes pass. Thin bulk writers retain shared mixer/FIFO/storage policy. Hardware found retained FIFO credit on a bare cached launch after PAN; that is corrected, exact cached relaunch tests pass on both CPUs, and the Z80 hardware fix is confirmed (2026-12-04). The user subsequently confirms 6502 stereo too, closing this bounded hardware batch; no further hardware checks are requested. See [MODPLAY](MODPLAY.md).
+2026-12-04 stereo update accepted: MODPLAY now runs at 12207/6104 Hz stereo on 6502/Z80, one third above the hardware-accepted mono rates. Both full-song TAKME emulator runs and portable reference hashes pass. Thin bulk writers retain shared mixer/FIFO/storage policy. Hardware found retained FIFO credit on a bare cached launch after PAN; that is corrected, exact cached relaunch tests pass on both CPUs, and the Z80 hardware fix is confirmed (2026-12-04). The user subsequently confirms 6502 stereo too, closing this bounded hardware batch; no further hardware checks are requested. See [MODPLAY](audio/MODPLAY.md).
 
-2026-12-03 MOD quality upgrade: both CPU native mixer kernels, two-to-one sample preparation, 9155/4578-Hz profiles and shared ABI-002F wide reads/tail-bank reclamation pass automatic tests. The late 6502 TAKME underrun is reproduced and corrected in automatic full-song testing; full TAKME playback/natural completion is hardware-accepted on both CPUs (2026-12-04), closing this bounded regression; original low-rate playback and saved game settings remain hardware-accepted. See [MODPLAY](MODPLAY.md) and [measurements](MODPLAY_PERFORMANCE.md).
+2026-12-03 MOD quality upgrade: both CPU native mixer kernels, two-to-one sample preparation, 9155/4578-Hz profiles and shared ABI-002F wide reads/tail-bank reclamation pass automatic tests. The late 6502 TAKME underrun is reproduced and corrected in automatic full-song testing; full TAKME playback/natural completion is hardware-accepted on both CPUs (2026-12-04), closing this bounded regression; original low-rate playback and saved game settings remain hardware-accepted. See [MODPLAY](audio/MODPLAY.md) and [measurements](completed/audio/MODPLAY_PERFORMANCE.md).
 
 2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Shared SDK settings and bounded collision/pacing evidence are now implemented; settings persistence/reset is also accepted on both boards. Strict worst-case timing and difficulty/release polish remain future work.
 
-2026-12-03: [BRICK RUN](BRICKRUN.md) is a first playable standalone candidate: five embedded levels, integer model, menus, all three input paths, shared graphics/audio and both-CPU emulator checks. Physical play, pacing and further collision stress remain open; the complete-game milestone is not closed.
+2026-12-03: [BRICK RUN](games/BRICKRUN.md) is a first playable standalone candidate: five embedded levels, integer model, menus, all three input paths, shared graphics/audio and both-CPU emulator checks. Physical play, pacing and further collision stress remain open; the complete-game milestone is not closed.
 
 Reviewed 2026-11-29 against WORK_STATUS, BASIC/GAME/CTRL-C plans, ROADMAP,
 memory/VERA investigations and current app sources. Older unchecked design
@@ -93,7 +102,7 @@ Current milestone complete (2026-12-02): math helpers, scrolling/four-image spri
 
 ## Prime-sieve benchmarks (baseline hardware comparison complete)
 
-Requested 2026-12-04; [SIEVE](SIEVE.md) now provides shared standard C and both native assembly passes, compact automatic repeated results and app-only compiler profiles. Baseline guest timing/correctness passes at 1, 10 and 20 MHz on both CPUs; speed-profile checks pass at 10 MHz. The one-command baseline hardware comparison matches every emulator frame count on both boards (2026-12-04); no timing-model adjustment is indicated.
+Requested 2026-12-04; [SIEVE](performance/SIEVE.md) now provides shared standard C and both native assembly passes, compact automatic repeated results and app-only compiler profiles. Baseline guest timing/correctness passes at 1, 10 and 20 MHz on both CPUs; speed-profile checks pass at 10 MHz. The one-command baseline hardware comparison matches every emulator frame count on both boards (2026-12-04); no timing-model adjustment is indicated.
 
 - [x] Build a prime-sieve benchmark using [PlummersSoftwareLLC/Primes](https://github.com/PlummersSoftwareLLC/Primes)
   as the reference: one shared standard-C implementation built for every
@@ -126,12 +135,12 @@ Requested 2026-12-04; [SIEVE](SIEVE.md) now provides shared standard C and both 
   uncertain provenance honestly rather than inventing an origin.
 
 Track coverage, fixes and remaining gaps in the existing
-[repository-wide code audit](CODE_AUDIT.md#source-attribution-and-human-readability).
+[repository-wide code audit](audit/CODE_AUDIT.md#source-attribution-and-human-readability).
 These tasks are recorded, not claimed complete.
 
 ## Shared persistent game settings (backlog)
 
-Implemented boundary: [GAMECFG and shared SDK settings](GAME_SETTINGS.md).
+Implemented boundary: [GAMECFG and shared SDK settings](games/GAME_SETTINGS.md).
 
 - [x] One versioned codec, validated defaults/common/per-game overrides and OS reader.
 - [x] Save through existing FWRITE from a safe fixed frontend; consolidate its build recipe for BASIC, VI and GAMECFG.
@@ -149,7 +158,7 @@ extensions. In-game bracket changes remain session-only.
   extensible storage, inheritance/reset, schema evolution and version-1 migration;
   test two different game schemas without adding per-game utility code. Preserve
   existing writer reuse and measure both-CPU memory costs before integration.
-  See [current contract and deferred design](GAME_SETTINGS.md#deferred-game-defined-options-and-discovery).
+  See [current contract and deferred design](games/GAME_SETTINGS.md#deferred-game-defined-options-and-discovery).
 
 ## Historical accepted six-scenario batch
 
@@ -266,7 +275,7 @@ complete game. VI's initial scope is complete; undo/search and EDIT are separate
 Inline/nested BASIC IF/THEN/ELSE and shared opaque bitmap TEXT are now implemented
 with examples and automated checks; the user reports all supplied hardware smoke steps worked (2026-11-29).
 The C TEXTDEMO uses the same renderer. Current cold/warm measurements are in
-[MEMORY_REVIEW.md](MEMORY_REVIEW.md): batching/cache changes improve PRINT and
+[MEMORY_REVIEW.md](completed/performance/MEMORY_REVIEW.md): batching/cache changes improve PRINT and
 drawing loops, while cold overlay traffic remains a major cost. Earlier
 feature-by-feature measurements remain historical evidence in BASIC_PLAN.md.
 The initial integer BASIC release profile is defined in
@@ -287,7 +296,7 @@ extensions are explicitly later work. The selected release gates are complete on
 - [ ] Evaluate language/framework suitability separately for guest and host code, including C# (user preference), Rust and a browser emulator. Require a concrete problem, prototype/measurement and documented keep/change decision; no wholesale rewrite is selected.
 - [ ] Make architecture, public contracts, workarounds, build/test reproduction and acceptance understandable without Codex or chat history. The [contributor guide](CONTRIBUTOR_GUIDE.md) is the entry point; fix gaps discovered during each audit slice.
 
-The [audit plan](CODE_AUDIT.md) defines full coverage, findings/fix records and completion criteria. The permanent reuse/handoff rule is recorded in DEVELOPMENT and CODEX_NOTES. This audit is planned, not completed by this documentation change.
+The [audit plan](audit/CODE_AUDIT.md) defines full coverage, findings/fix records and completion criteria. The permanent reuse/handoff rule is recorded in DEVELOPMENT and CODEX_NOTES. This audit is planned, not completed by this documentation change.
 
 ## Standing performance, memory and code-size workstream
 
@@ -365,7 +374,7 @@ emulator feature development remains paused until explicitly resumed.
 | --- | --- | --- | --- |
 | Further graphics text | Medium | Extend the shared TEXT renderer to graphical PRINT/LOCATE and richer layout | Bounded literal/scalar/array TEXT and C TEXTDEMO are implemented and hardware smoke steps are accepted. Define cursor/formatting semantics and budgets before further expansion |
 | Further sprite/resource bindings | Medium | Expand beyond the delivered one-image, 16x16 SPRLOAD/SPRITE slice | Initial BASIC and C GAME consumers share checked loading; both-CPU guest checks and physical acceptance are complete (2026-11-29). Multiple sprites, sizes, resource formats and compression remain separate extensions |
-| MOD player/tracker | Standalone playback accepted on both boards | Shared PCM, cached mixer and tracker core for native apps | [MODPLAY](MODPLAY.md) supports bounded M.K. files up to 262140 bytes, 3/4/EA/EB/EE, stereo and a live text panel. The [PCM scrub](PCM_PERFORMANCE.md) and scoped hardware checks pass on both CPUs (2026-12-04), at 19836/9155 Hz on 6502/Z80. Additional effects, streaming, interactive UI/editing and background game music remain future work; the whole tracker item is not complete. |
+| MOD player/tracker | Standalone playback accepted on both boards | Shared PCM, cached mixer and tracker core for native apps | [MODPLAY](audio/MODPLAY.md) supports bounded M.K. files up to 262140 bytes, 3/4/EA/EB/EE, stereo and a live text panel. The [PCM scrub](completed/audio/PCM_PERFORMANCE.md) and scoped hardware checks pass on both CPUs (2026-12-04), at 19836/9155 Hz on 6502/Z80. Additional effects, streaming, interactive UI/editing and background game music remain future work; the whole tracker item is not complete. |
 | MOD stereo and live channel display | Implemented and scoped hardware checks accepted | Reuse shared PCM/mixer/tracker state; no duplicate decoder | Classic stereo panning, bounded dirty text fields and sampled-amplitude bars are implemented. Both full-song emulator runs and the scoped PCM scrub hardware checks pass on both CPUs (2026-12-04). Pause/browser/master controls, richer meters and tracker editing remain later milestones. |
 | Timed PSG effects | Medium | Shared nonblocking effect sequencing for BASIC and the complete game | Shared caller-clocked finite sequencer, presets, BASIC EFFECT/FRAME and native SFXDEMO are implemented. Automated checks and all four focused physical checks pass on both CPUs (2026-12-03); this bounded item is complete; see completed/PSG_EFFECTS.md. PCM/music and MOD tracker work stay separate |
 | Stack and I/O performance measurements | Medium, bounded measurement pass | BASIC, VI/EDIT, GAME, file commands and future ports | Measure worst-case stack, cold/warm overlay/SD costs and input latency on both CPUs; compare copying with compression including decompression/scratch cost; publish results and optimize only proven bottlenecks |
@@ -378,7 +387,7 @@ use normal console PRINT. Future cursor/layout support can build on TEXT, and
 the complete game can use the existing C renderer for HUD/menu labels. Keep
 graphics/session policy app-linked and preserve console/font/VRAM ownership.
 
-Audio amplifier bring-up, stereo output and BASIC normal/error/Ctrl-C mute and recovery are accepted on both CPUs (2026-12-02). One LM324 amplifier is shared between boards. Keep the [stereo hookup reference](VERA_AUDIO_QUICKSTART.md); the earlier investigation is retained in VERA_AUDIO_BRINGUP.md. The BASIC/native timed-effect consumer checks are also accepted on both systems (2026-12-03).
+Audio amplifier bring-up, stereo output and BASIC normal/error/Ctrl-C mute and recovery are accepted on both CPUs (2026-12-02). One LM324 amplifier is shared between boards. Keep the [stereo hookup reference](audio/VERA_AUDIO_QUICKSTART.md); the earlier investigation is retained in VERA_AUDIO_BRINGUP.md. The BASIC/native timed-effect consumer checks are also accepted on both systems (2026-12-03).
 
 ## Remaining product and platform milestones
 
@@ -399,7 +408,7 @@ Audio amplifier bring-up, stereo output and BASIC normal/error/Ctrl-C mute and r
 ## Suggested sequence
 
 1. MODPLAY feasibility is accepted on both boards at the documented limited quality.
-2. Shared SDK settings are implemented; the [saved-setting hardware check](GAME_SETTINGS.md) is accepted on both boards.
+2. Shared SDK settings are implemented; the [saved-setting hardware check](games/GAME_SETTINGS.md) is accepted on both boards.
 3. BRICKRUN bounded collision/layout stress and phase/pacing probes pass. A strict worst-case wall-clock contract and subjective difficulty/release polish remain future work.
 4. MOD quality/wider-file loading, stereo and cached launch are accepted. The combined effects/display/optimization batch and its two focused hardware checks are complete on both systems (2026-12-04). Further effects, streaming and interactive player/tracker work remain separate choices. Background game music remains a future, separately budgeted shared-service milestone; see MODPLAY_OPTIMIZATION.md.
 

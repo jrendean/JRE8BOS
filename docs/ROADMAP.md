@@ -1,14 +1,14 @@
 # JRE8BOS Roadmap
 
-[SIEVE](SIEVE.md) is implemented for C and 65C02/Z80 assembly, including scoped compiler experiments and unchanged-emulator timing evidence. Its one-command baseline physical comparison matches every emulator frame count on both boards (2026-12-04), closing that bounded check. Broader attribution/readability review remains in CODE_AUDIT.md.
+[SIEVE](performance/SIEVE.md) is implemented for C and 65C02/Z80 assembly, including scoped compiler experiments and unchanged-emulator timing evidence. Its one-command baseline physical comparison matches every emulator frame count on both boards (2026-12-04), closing that bounded check. Broader attribution/readability review remains in CODE_AUDIT.md.
 
 2026-12-04 PCM hard scrub accepted: **19836/9155 Hz stereo on 6502/Z80**,
 up from the accepted 12207/6104-Hz `73612e0` baseline. Both full BLADERAV and
 TAKME runs pass in the unchanged 10-MHz emulator. Hot channel/pitch/cache paths,
 native spans, Z80 interleaving/copy and checked placement are improved; 6502
 MODPLAY is 726 bytes smaller, while Z80 deliberately spends 292 bytes for speed.
-See [PCM review](PCM_PERFORMANCE.md), [results](MODPLAY_RESULTS.csv) and the
-scoped hardware checks in [MODPLAY](MODPLAY.md), accepted on both systems by user report (2026-12-04). Matching SYSTEM
+See [PCM review](completed/audio/PCM_PERFORMANCE.md), [results](audio/MODPLAY_RESULTS.csv) and the
+scoped hardware checks in [MODPLAY](audio/MODPLAY.md), accepted on both systems by user report (2026-12-04). Matching SYSTEM
 and MODPLAY files are required. Older accepted batches below retain their own
 scope; this does not implement background game music.
 
@@ -24,13 +24,13 @@ This is a working todo list for larger system direction. The current shape is:
 MODPLAY now has a wider-file and quality upgrade candidate with shared OS
 reader/truncate improvements and both-CPU native mixer kernels. Initial low-rate
 hardware acceptance remains recorded; corrected full TAKME playback and natural
-completion are now hardware-accepted on both CPUs (2026-12-04). See [MODPLAY](MODPLAY.md).
+completion are now hardware-accepted on both CPUs (2026-12-04). See [MODPLAY](audio/MODPLAY.md).
 
 The new stereo pass raises rates to 12207/6104 Hz on 6502/Z80. Both full-song
 emulator checks pass; the bounded physical stereo batch is accepted on both systems.
 The current change adds a bounded live text display, 3/4/EA/EB/EE and a dedicated
 MOD/backing-service optimization review; both scoped hardware checks pass on both systems (2026-12-04).
-See [MODPLAY_OPTIMIZATION](MODPLAY_OPTIMIZATION.md). Additional tracker effects,
+See [MODPLAY_OPTIMIZATION](completed/audio/MODPLAY_OPTIMIZATION.md). Additional tracker effects,
 streaming, interactive UI/editing and background game music remain future work.
 
 ## Status And Documentation Policy
@@ -138,7 +138,7 @@ Reviewed 2026-11-29. The current prioritized backlog is [NEXT_WORK.md](NEXT_WORK
 accepted milestones and evidence boundaries are in [WORK_STATUS.md](WORK_STATUS.md).
 
 - Initial VI.COM and its typing fix are accepted; undo/search and EDIT remain
-  distinct optional/future work. See [VI.md](VI.md).
+  distinct optional/future work. See [VI.md](apps/VI.md).
 - The selected integer BASIC milestone is accepted on both CPUs (2026-12-02): math/random, strings/arrays, IF, read-only channels, graphical text/scrolling, four sprite resources and audio cleanup. Deploy nine matching files: BASIC private format 16, shared FWRITE format 12. The broader language plan remains optional/deferred.
 - Performance, memory reduction and code-sprawl review are standing work alongside
   feature delivery. BASIC remains slow. Publish bounded before/after results;
@@ -148,7 +148,7 @@ accepted milestones and evidence boundaries are in [WORK_STATUS.md](WORK_STATUS.
 - Stereo LM324 output and BASIC END/error/Ctrl-C mute/recovery are hardware-accepted on both CPUs. New timed-effect consumers need focused audible validation.
 - Existing CPLD JTAG programming is sufficient; no on-board GAL programmer is
   planned. ATtiny programming requirements are documented for later in
-  [IN_SYSTEM_PROGRAMMING.md](IN_SYSTEM_PROGRAMMING.md).
+  [IN_SYSTEM_PROGRAMMING.md](hardware/IN_SYSTEM_PROGRAMMING.md).
 - Emulator feature work stays paused. Hardware/backplane/new-CPU/IRQ work remains
   separately planned; current hosts use polling. The port order remains 6809,
   then 8088, followed by the later ports after the first 16-bit ABI review.
@@ -179,9 +179,9 @@ hardware smoke tests pass on both CPUs. A subsequent Ctrl-C rollout now leaves
 cancellation and wildcard iterator regressions pass on both compilers; the user
 confirms the new cancellation on both boards. Stage-zero images and
 non-FAT apps remain byte-identical. Full details and next steps are in
-[MEMORY_REVIEW.md](MEMORY_REVIEW.md).
+[MEMORY_REVIEW.md](completed/performance/MEMORY_REVIEW.md).
 
-- [x] Record the focused module/size baseline in [MEMORY_REVIEW.md](MEMORY_REVIEW.md).
+- [x] Record the focused module/size baseline in [MEMORY_REVIEW.md](completed/performance/MEMORY_REVIEW.md).
 - [x] Implement the first measured reductions before any further resident addition.
   Measure duplicate input/path/format logic, actually linked features, compiler
   output, and stack/buffer lifetime; set a minimum reserve based on the next
@@ -216,7 +216,7 @@ source locations, acceptance criteria, and unanswered questions are in
 - [ ] B: Ship an original, complete Breakout-style game using keyboard, mouse,
   and SNES input, with all assets included in the build. Extend the existing
   app-local game helpers; follow with a falling-block game if desired. See
-  [complete game plan](GAME_PLAN.md).
+  [complete game plan](games/GAME_PLAN.md).
 - [ ] C: Build a desktop whole-system emulator with serial, VERA, and front-panel
   views, booting real ROM/SD images. Cover 65C02 and Z80 first, then MC68B09P,
   8088, 8086, and 68000 as their board profiles are defined. Keep bus-cycle
@@ -255,7 +255,7 @@ source locations, acceptance criteria, and unanswered questions are in
   content, excluding settings controls. Exact FPGA fetch/pixel timing stays open.
 - [ ] Resolve guest VERA SPI Slow Clock/Auto-TX constants against the installed
   FPGA image. Original RTL and the X16 emulator disagree with current guest
-  constants; see [SPI review](VERA_SPI_REVIEW.md). Keep guest changes separate
+  constants; see [SPI review](hardware/VERA_SPI_REVIEW.md). Keep guest changes separate
   from emulator bring-up and validate both CPUs on hardware after any fix.
 - [ ] Establish shared graphics-session ownership, input actions, capability
   reporting, and frame/timing contracts without silently growing the resident
@@ -1146,6 +1146,11 @@ implementation follows the current portability audit and should start with one
 forced diagnostic source, followed by UART RX and ATtiny `READY`.
 
 ## General Cleanup Items
+
+The 2026-12-05 [all-area source audit](audit/CODE_AUDIT_FINAL.md) and automatic
+checks are complete; its focused ROM/SD hardware handoff remains pending.
+The ongoing work below is a standing maintenance practice, not unfinished
+coverage of that bounded audit. Technology/provenance limits are recorded there.
 
 Todo:
 - [ ] Ongoing system-wide code-sharing review: audit OS services, app-linked

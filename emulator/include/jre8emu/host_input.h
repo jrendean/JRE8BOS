@@ -7,7 +7,7 @@
 typedef struct {
     uint32_t packets[EMU_HOST_INPUT_CAPACITY];
     unsigned head,count;
-    bool held[512],caps;
+    bool held[512],caps,lost;
     uint8_t mouse_buttons;
     uint16_t snes[4];
     uint64_t overflow;

@@ -142,13 +142,7 @@ int sys_parse_number_arg(const char* s, unsigned int* value) {
     return sys_parse_address_arg(s, value);
 }
 
+/* Both legacy byte-argument names accept decimal or $-prefixed hex. */
 int sys_parse_number_u8_arg(const char* s, unsigned char* value) {
-    unsigned int parsed;
-
-    if (!sys_parse_number_arg(s, &parsed) || parsed > 0xFFU) {
-        return 0;
-    }
-
-    *value = (unsigned char)parsed;
-    return 1;
+    return sys_parse_hex_byte_arg(s, value);
 }

@@ -156,7 +156,8 @@ i2c_status_t i2c_read_byte(i2c_bus_t* bus, unsigned char* value, unsigned char a
         *value = (unsigned char)(*value << 1);
         bus->scl_release(bus->context);
         i2c_read_data_settle(bus);
-        if (!bus->scl_read(bus->context)) {
+        /* Read clocks must honor the same bounded stretch wait as writes. */
+        if (i2c_wait_scl_high(bus) != I2C_OK) {
             return I2C_ERR_TIMEOUT;
         }
         if (bus->sda_read(bus->context)) {

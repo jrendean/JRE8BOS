@@ -15,7 +15,8 @@ void memory_bank_copy_z80(void* destination,const void* source,unsigned int coun
 #define MEMORY_FULL_RAM_CONTROL_ADDR 0xFE00
 #endif
 
-#define MEMORY_FULL_RAM_CONTROL_VALUE 0x01
+/* ROM reclamation is owned by stage0/stage0_memory_control.c. SYSTEM enters
+ * with ROM already reclaimed; do not link a second unused boot implementation. */
 
 #define MEMORY_BANK_CONTROL_PORT 0x00
 #define MEMORY_BANK_CONTROL_ROM_DISABLED 0x01
@@ -161,68 +162,6 @@ static void memory_bank_object_clear(unsigned char index) {
 }
 
 #endif
-
-#if defined(_Z80) && (defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0))
-#ifndef MEMORY_RECLAIM_PROBE_ADDR
-#define MEMORY_RECLAIM_PROBE_ADDR 0x2000
-#endif
-
-static unsigned char memory_probe_low_ram(void) {
-    volatile unsigned char* p = (volatile unsigned char*)MEMORY_RECLAIM_PROBE_ADDR;
-    unsigned char old_value = *p;
-    unsigned char ok;
-
-    *p = 0xA5;
-    ok = (unsigned char)(*p == 0xA5);
-    *p = 0x5A;
-    ok = (unsigned char)(ok && *p == 0x5A);
-    *p = old_value;
-    return ok;
-}
-#else
-#define memory_probe_low_ram() 1
-#endif
-
-#if defined(_6502) && (defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_STAGE0))
-#ifndef MEMORY_HIGH_BSS_ADDR
-#define MEMORY_HIGH_BSS_ADDR 0xF000
-#endif
-#ifndef MEMORY_HIGH_BSS_SIZE
-#define MEMORY_HIGH_BSS_SIZE 0x0E00
-#endif
-
-static void memory_clear_high_bss(void) {
-    unsigned char* p = (unsigned char*)MEMORY_HIGH_BSS_ADDR;
-    unsigned int size = MEMORY_HIGH_BSS_SIZE;
-
-    while (size != 0) {
-        *p++ = 0;
-        size--;
-    }
-}
-#else
-#define memory_clear_high_bss() ((void)0)
-#endif
-
-unsigned char memory_can_reclaim_boot_rom(void) {
-    return 1;
-}
-
-unsigned char memory_reclaim_boot_rom(void) {
-#if defined(_Z80)
-    memory_bank_write_control(MEMORY_BANK_CONTROL_ROM_DISABLED);
-    if (!memory_probe_low_ram()) {
-        return MEMORY_RECLAIM_BOOT_ROM_UNSUPPORTED;
-    }
-    return MEMORY_RECLAIM_BOOT_ROM_DONE;
-#elif defined(_6502)
-    *((volatile unsigned char*)MEMORY_FULL_RAM_CONTROL_ADDR) = MEMORY_FULL_RAM_CONTROL_VALUE;
-    memory_clear_high_bss();
-    return MEMORY_RECLAIM_BOOT_ROM_DONE;
-#else
-    return MEMORY_RECLAIM_BOOT_ROM_UNSUPPORTED;
-#endif
-}
 
 void memory_bank_get_info(memory_bank_info_t* info) {
     if (info == 0) {
@@ -487,6 +426,10 @@ unsigned char memory_bank_object_register(const char* name,
         (bank_count != 0 && banks == 0)) {
         return MEMORY_BANK_BAD_RANGE;
     }
+    /* Check capacity without overflowing a 16-bit bank_count * 16384.
+     * A malformed descriptor must not publish ownership of unrelated banks. */
+    if (size && (!bank_count || ((size - 1) >> 14) >= bank_count))
+        return MEMORY_BANK_BAD_RANGE;
     for (i = 0; i < bank_count; i++) {
         unsigned char other;
         unsigned char status = memory_bank_validate_app_bank(banks[i]);

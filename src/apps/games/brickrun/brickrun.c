@@ -74,6 +74,8 @@ void transient_main(void) {
     unsigned char old_selection,directions,event,i,failed=0,flags,lost,active_owner,navigation,settings_mask;
     int mouse_dx;
     unsigned int position;
+    /* DATA survives a cached COM launch; restore the entry-time input policy. */
+    collecting=1;pointer_x=160;pointer_y=96;last_owner=255;
     app_puts("BRICKRUN: original brick breaker; Ctrl-C exits at any time\n");
     app_game_settings_load("BRICKRUN",&preferences,&settings_mask);
     sensitivity=preferences.value[APP_GAME_MOUSE];

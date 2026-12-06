@@ -328,7 +328,7 @@ static unsigned char verify_scan(unsigned char first, unsigned char count) {
     unsigned char bank;
     unsigned char offset_index;
     unsigned char last = (unsigned char)(first + count);
-    unsigned char fail_count = 0;
+    unsigned int fail_count = 0;
 
     for (bank = first; bank < last; bank++) {
         for (offset_index = 0; offset_index < BANK_VERIFY_OFFSETS; offset_index++) {
@@ -409,7 +409,7 @@ static unsigned char verify_scan(unsigned char first, unsigned char count) {
         app_puts("PASS\n");
     } else {
         app_puts("FAIL count $");
-        app_put_hex8(fail_count);
+        app_put_hex16(fail_count);
         app_putc('\n');
     }
 
@@ -534,19 +534,22 @@ static unsigned char bank_load_file_allocated(const char* filename) {
         while (bank_count <= bank_index) {
             unsigned char bank_status;
 
-            if (bank_count >= BANK_LOAD_MAX_BANKS) {
-                app_file_close(handle);
-                bank_free_loaded_banks(banks, bank_count);
-                app_puts("BANK LOAD: file too large\n");
-                return 0;
-            }
-            bank_status = app_mem_bank_alloc(&banks[bank_count]);
+            bank_status = bank_count >= BANK_LOAD_MAX_BANKS ?
+                          MEMORY_BANK_BAD_RANGE : app_mem_bank_alloc(&banks[bank_count]);
             if (bank_status != MEMORY_BANK_OK) {
+                /* EOF needs no extra bank, including an empty file/full pool.
+                 * Scratch is fixed stack memory; retain no partial object if
+                 * the probe finds more data or encounters an I/O error. */
+                status = app_file_read(handle, &allocated_for_read, 1, &bytes_read);
+                if (status == FAT_OK && bytes_read == 0) goto loaded;
                 app_file_close(handle);
                 bank_free_loaded_banks(banks, bank_count);
-                app_puts("BANK LOAD: ");
-                print_bank_status(bank_status);
-                app_putc('\n');
+                if (status != FAT_OK) print_fat_error("BANK LOAD", filename, status);
+                else {
+                    app_puts("BANK LOAD: ");
+                    print_bank_status(bank_status);
+                    app_putc('\n');
+                }
                 return 0;
             }
             bank_count++;
@@ -582,6 +585,7 @@ static unsigned char bank_load_file_allocated(const char* filename) {
         bank_load_progress(total);
     }
 
+loaded:
     app_file_close(handle);
     app_putc('\n');
     object_status = app_mem_bank_object_register(filename,
@@ -703,7 +707,7 @@ static void dump_object_line(unsigned char object_id, unsigned int offset, unsig
 
     app_puts("  |");
     for (i = 0; i < count; i++) {
-        unsigned char value = values[i];
+        unsigned char value = ok ? values[i] : 0;
 
         app_putc((char)(ok && value >= 32 && value <= 126 ? value : '.'));
     }

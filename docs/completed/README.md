@@ -1,5 +1,9 @@
 # Completed Plans
 
+Completed investigations are also grouped under [audit](audit/README.md),
+[audio](audio/README.md), `hardware/` and `performance/`. Use the
+[documentation index](../README.md) for current subject guides and backlogs.
+
 - [Shared timed PSG effects](PSG_EFFECTS.md): shared core/presets, BASIC EFFECT/FRAME and native SFXDEMO; all four physical checks passed on both CPUs (2026-12-03). Manifest and automated/hardware results are archived beside the report.
 
 Plans move here when their implementation and required hardware acceptance are
@@ -24,7 +28,7 @@ remain in [WORK_STATUS.md](../WORK_STATUS.md) and [ROADMAP.md](../ROADMAP.md).
   investigation into BASIC input freezes/overflows/false wheel events, retaining
   intermediate evidence separately from current deployment instructions.
 
-Current architecture/API references retain their stable paths. Existing wiring
+Core architecture and ABI references remain at the docs root. Existing wiring
 history and operational references remain in [wiring notes](../wiring/README.md).
 Only Z80 currently has an RTC connected; current 6502 absence is expected.
 

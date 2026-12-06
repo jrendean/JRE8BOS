@@ -8,6 +8,14 @@ $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'test_vera_assets.ps1')
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-utilities -Sources @('tests/control/utility_test.c','src/sys/sys_parse.c','src/sys/sys_string.c') -SymbolPrefix utility_test -Z80Define UTILITY_Z80_TEST -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-decimal -Sources @('tests/control/decimal_test.c','src/apps/app_decimal.c','src/apps/app_decimal_field.c') -SymbolPrefix decimal_test -Z80Define DECIMAL_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-paths -Sources @('tests/control/path_test.c','src/sys/sys_path.c') -SymbolPrefix path_test -Z80Define PATH_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-i2c -Sources @('tests/control/i2c_test.c','src/drivers/i2c.c') -SymbolPrefix i2c_test -Z80Define I2C_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-dump -Sources @('tests/control/dump_test.c','src/apps/app_dump.c') -SymbolPrefix dump_test -Z80Define DUMP_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-bank-diagnostic -Sources @('tests/control/bank_diagnostic_test.c') -SymbolPrefix bank_diagnostic -Z80Define BANK_DIAGNOSTIC_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-date-parse -Sources @('tests/control/date_parse_test.c') -SymbolPrefix date_parse -Z80Define DATE_PARSE_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-i2c-diagnostic -Sources @('tests/control/i2c_diagnostic_test.c') -SymbolPrefix i2c_diagnostic -Z80Define I2C_DIAGNOSTIC_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-debug-hex -Sources @('tests/control/debug_hex_test.c','src/sys/sys_parse.c') -SymbolPrefix debug_hex -Z80Define DEBUG_HEX_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-file-path -Sources @('tests/control/file_path_test.c','src/apps/app_file_path.c') -SymbolPrefix file_path -Z80Define FILE_PATH_Z80_TEST -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_control_followup.ps1') -ToolRoot $ToolRoot
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $testOutput = Join-Path $repoRoot 'output/tests/control'
@@ -195,3 +203,5 @@ foreach ($command in @('copy', 'move')) {
         Write-Host "Z80 $command boundary scenario $scenario passed"
     }
 }
+
+& (Join-Path $PSScriptRoot 'test_z80_startup.ps1') -ToolRoot $ToolRoot

@@ -1,6 +1,8 @@
 #include "jre8emu/host_input.h"
+#include <string.h>
 /* Match ATtiny US set-2 translation and packet ordering. Modifier/caps keys
- * are consumed by the adapter; printable releases are not forwarded. */
+ * are consumed by the adapter; other makes precede CHAR/NAV and every break
+ * emits KEY_UP. Keep this model separate from firmware as a protocol oracle. */
 typedef struct { uint8_t scan; char normal,shift; } key;
 static const key keys[]={
     {0x0d,'\t','\t'},{0x0e,'`','~'},{0x15,'q','Q'},{0x16,'1','!'},
@@ -23,19 +25,28 @@ static const key keys[]={
 };
 static emu_result push(emu_host_input *in,unsigned type,unsigned device,unsigned lo,unsigned hi)
 {
-    if(in->count==EMU_HOST_INPUT_CAPACITY) { ++in->overflow; return EMU_OVERFLOW; }
+    if(in->count==EMU_HOST_INPUT_CAPACITY) { ++in->overflow; in->lost=true; return EMU_OVERFLOW; }
     in->packets[(in->head+in->count)%EMU_HOST_INPUT_CAPACITY]=
         type|(device<<8)|((lo&255)<<16)|((hi&255)<<24);
     ++in->count; return EMU_OK;
 }
+static bool forwarded_key(unsigned index)
+{
+    unsigned scan=index&255;
+    return scan!=0x12 && scan!=0x59 && scan!=0x14 && index!=0x58;
+}
 emu_result emu_host_key(emu_host_input *in,uint8_t scan,bool extended,bool down)
 {
     unsigned i,index=scan+(extended?256:0),ch=0,nav=0;
+    emu_result result;
     bool was=in->held[index],shift,ctrl;
     in->held[index]=down;
-    if(!extended && (scan==0x12 || scan==0x59)) return EMU_OK;
-    if(scan==0x14) return EMU_OK;
-    if(!extended && scan==0x58) { if(down&&!was) in->caps=!in->caps; return EMU_OK; }
+    if(!forwarded_key(index)) {
+        if(index==0x58 && down&&!was) in->caps=!in->caps;
+        return EMU_OK;
+    }
+    result=push(in,down?0x10:0x11,0,scan,extended?1:0);
+    if(result!=EMU_OK || !down) return result;
     shift=in->held[0x12]||in->held[0x59]; ctrl=in->held[0x14]||in->held[0x114];
     if(extended) {
         if(scan==0x6b) nav=1;
@@ -55,16 +66,16 @@ emu_result emu_host_key(emu_host_input *in,uint8_t scan,bool extended,bool down)
         else if(ch=='^') ch=30; else if(ch=='_' || ch=='-') ch=31; else ch=0;
     }
     if(down&&nav) return push(in,0x13,0,nav,0);
-    if(ch) return down?push(in,0x12,0,ch,0):EMU_OK;
-    return push(in,down?0x10:0x11,0,scan,extended?1:0);
+    if(ch) return push(in,0x12,0,ch,0);
+    return EMU_OK;
 }
 emu_result emu_host_mouse(emu_host_input *in,int dx,int dy,uint8_t buttons)
 {
     emu_result result;
     buttons&=7;
     if(buttons!=in->mouse_buttons) {
+        in->mouse_buttons=buttons; /* Track physical state even if its packet is lost. */
         result=push(in,0x31,5,buttons,0); if(result!=EMU_OK) return result;
-        in->mouse_buttons=buttons;
     }
     while(dx || dy) {
         int x=dx>127?127:dx< -127?-127:dx,y=dy>127?127:dy< -127?-127:dy;
@@ -79,8 +90,8 @@ emu_result emu_host_snes(emu_host_input *in,unsigned port,uint16_t buttons)
     if(port>=4) return EMU_INVALID;
     buttons&=0xfff;
     if(in->snes[port]==buttons) return EMU_OK;
+    in->snes[port]=buttons;
     result=push(in,0x20,port+1,buttons,buttons>>8);
-    if(result==EMU_OK) in->snes[port]=buttons;
     return result;
 }
 void emu_host_release(emu_host_input *in)
@@ -89,16 +100,33 @@ void emu_host_release(emu_host_input *in)
     /* Discard unsent host events and reserve room for every release. Already
      * delivered packets remain in the real 15-event adapter queue. */
     in->head=in->count=0;
-    /* Release modifiers last so printable releases retain their translation. */
-    for(i=0;i<512;++i) if(in->held[i] && (i&255)!=0x14 && i!=0x12 && i!=0x59)
+    /* A discarded queue may contain a break for a key no longer held on the
+     * host. Reset delivered state too; enumerating current holds cannot find it. */
+    in->lost=false;
+    (void)push(in,0x7f,0,1,0);
+    /* Release every forwarded raw key, then clear consumed modifiers. */
+    for(i=0;i<512;++i) if(in->held[i] && forwarded_key(i))
         (void)emu_host_key(in,(uint8_t)i,i>=256,false);
-    in->held[0x14]=in->held[0x114]=in->held[0x12]=in->held[0x59]=false;
+    memset(in->held,0,sizeof in->held);
     (void)emu_host_mouse(in,0,0,0);
     for(i=0;i<4;++i) (void)emu_host_snes(in,i,0);
 }
 void emu_host_input_drain(emu_host_input *in,emu_gpio *gpio)
 {
-    while(in->count && gpio->input_count<15) {
+    for(;;) {
+        if(!in->count && in->lost) {
+            unsigned i;
+            /* The uncertain backlog drains before marker/replay. A snapshot
+             * fits (at most 512 keys plus six state packets), without CHARs
+             * that would repeat commands. This is functional recovery only. */
+            in->lost=false;
+            (void)push(in,0x7f,0,1,0);
+            for(i=0;i<512;++i) if(in->held[i] && forwarded_key(i))
+                (void)push(in,0x10,0,i&255,i>=256);
+            (void)push(in,0x31,5,in->mouse_buttons,0);
+            for(i=0;i<4;++i) (void)push(in,0x20,i+1,in->snes[i],in->snes[i]>>8);
+        }
+        if(!in->count || gpio->input_count>=15) break;
         (void)emu_gpio_queue_input(gpio,in->packets[in->head]);
         in->head=(in->head+1)%EMU_HOST_INPUT_CAPACITY; --in->count;
     }

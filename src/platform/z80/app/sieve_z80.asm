@@ -1,4 +1,4 @@
-; Independently written odd-only Eratosthenes; see app_sieve.c and docs/SIEVE.md.
+; Independently written odd-only Eratosthenes; see app_sieve.c and docs/performance/SIEVE.md.
 ; Identical bitmap/work/checkpoint scope. Preserve IX/IY and alternate regs.
 ; Main registers are saved around C checkpoints; no compiler register assumptions.
 PUBLIC _app_sieve_native

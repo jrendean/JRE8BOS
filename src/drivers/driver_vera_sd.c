@@ -29,7 +29,10 @@ void vera_sd_deselect(vera_sd_driver_t* driver);
 
 static void vera_sd_write_ctrl(vera_sd_driver_t* driver) {
     /* Avoid changing control bits while a transfer is still in progress. */
-    (void)vera_sd_wait_not_busy(driver, 65535U);
+    if (!vera_sd_wait_not_busy(driver, 65535U)) {
+        driver->last_status = SD_SPI_ERR_TIMEOUT;
+        return;
+    }
     driver->write_reg(driver->context,
                       VERA_SPI_CTRL_REG,
                       (unsigned char)(driver->ctrl_shadow &
@@ -85,7 +88,8 @@ unsigned char vera_sd_wait_ready(vera_sd_driver_t* driver, unsigned int attempts
     while (attempts-- != 0) {
         value = vera_sd_transfer(driver, 0xFF);
         if (value == 0xFF) {
-            return 1;
+            /* A timed-out controller also returns FF. It is not card-ready. */
+            return (unsigned char)(driver->last_status != SD_SPI_ERR_TIMEOUT);
         }
     }
 
@@ -166,6 +170,21 @@ static sd_spi_status_t vera_sd_send_app_cmd(vera_sd_driver_t* driver,
     return SD_SPI_OK;
 }
 
+/* Both card generations use the same bounded ACMD41 handshake; only HCS differs. */
+static unsigned char vera_sd_wait_init(vera_sd_driver_t* driver, unsigned long arg) {
+    unsigned int attempts = 4096;
+    unsigned char r1;
+    do {
+        if (!vera_sd_select(driver)) return 0;
+        if (vera_sd_send_app_cmd(driver, 41, arg, &r1) != SD_SPI_OK)
+            driver->last_status = SD_SPI_ERR_TIMEOUT;
+        vera_sd_deselect(driver);
+        if (driver->last_status == SD_SPI_ERR_TIMEOUT) return 0;
+        if (r1 == 0) return 1;
+    } while (--attempts);
+    driver->last_status = SD_SPI_ERR_TIMEOUT;
+    return 0;
+}
 void vera_sd_driver_init(vera_sd_driver_t* driver,
                          void* context,
                          void (*write_reg)(void* context, unsigned char reg, unsigned char value),
@@ -200,7 +219,6 @@ sd_spi_status_t vera_sd_init_card(vera_sd_driver_t* driver) {
     unsigned char ocr1;
     unsigned char ocr2;
     unsigned char ocr3;
-    unsigned int attempts;
 
     vera_sd_reset(driver);
     vera_sd_set_slow(driver, 1);
@@ -249,24 +267,7 @@ sd_spi_status_t vera_sd_init_card(vera_sd_driver_t* driver) {
             return driver->last_status;
         }
 
-        attempts = 0;
-        do {
-            if (!vera_sd_select(driver)) {
-                return driver->last_status;
-            }
-            if (vera_sd_send_app_cmd(driver, 41, 0x40000000UL, &r1) != SD_SPI_OK) {
-                vera_sd_deselect(driver);
-                driver->last_status = SD_SPI_ERR_TIMEOUT;
-                return driver->last_status;
-            }
-            vera_sd_deselect(driver);
-            attempts++;
-        } while (r1 != 0x00 && attempts < 4096);
-
-        if (r1 != 0x00) {
-            driver->last_status = SD_SPI_ERR_TIMEOUT;
-            return driver->last_status;
-        }
+        if (!vera_sd_wait_init(driver, 0x40000000UL)) return driver->last_status;
 
         if (!vera_sd_select(driver)) {
             return driver->last_status;
@@ -302,24 +303,7 @@ sd_spi_status_t vera_sd_init_card(vera_sd_driver_t* driver) {
         }
         vera_sd_deselect(driver);
     } else {
-        attempts = 0;
-        do {
-            if (!vera_sd_select(driver)) {
-                return driver->last_status;
-            }
-            if (vera_sd_send_app_cmd(driver, 41, 0, &r1) != SD_SPI_OK) {
-                vera_sd_deselect(driver);
-                driver->last_status = SD_SPI_ERR_TIMEOUT;
-                return driver->last_status;
-            }
-            vera_sd_deselect(driver);
-            attempts++;
-        } while (r1 != 0x00 && attempts < 4096);
-
-        if (r1 != 0x00) {
-            driver->last_status = SD_SPI_ERR_TIMEOUT;
-            return driver->last_status;
-        }
+        if (!vera_sd_wait_init(driver, 0)) return driver->last_status;
         driver->high_capacity = 0;
     }
 
@@ -327,8 +311,7 @@ sd_spi_status_t vera_sd_init_card(vera_sd_driver_t* driver) {
     /* Match X16: switch to full speed after successful init. */
     vera_sd_set_slow(driver, 0);
 #endif
-    driver->initialized = 1;
-    driver->last_status = SD_SPI_OK;
+    driver->initialized = (unsigned char)(driver->last_status == SD_SPI_OK);
     return driver->last_status;
 }
 
@@ -348,6 +331,9 @@ sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
         return driver->last_status;
     }
     driver->last_token = 0xFF;
+    /* Timeout is sticky through payload/CRC/deselect within one operation;
+     * a retry starts a fresh status without letting cleanup erase a failure. */
+    driver->last_status = SD_SPI_OK;
 
     /* Match X16 read path: explicit reads with AUTOTX disabled and one command attempt. */
     vera_sd_set_autotx(driver, 0);
@@ -372,6 +358,7 @@ sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
     i = 0;
     do {
         token = vera_sd_transfer(driver, 0xFF);
+        if (driver->last_status == SD_SPI_ERR_TIMEOUT) break;
         i++;
         if (token != 0xFF) {
             break;
@@ -401,6 +388,7 @@ sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
 #else
     for (i = 0; i < 512; i++) {
         rx = vera_sd_transfer(driver, 0xFF);
+        if (driver->last_status == SD_SPI_ERR_TIMEOUT) break;
         buffer[i] = rx;
     }
 #endif
@@ -409,6 +397,5 @@ sd_spi_status_t vera_sd_read_block(vera_sd_driver_t* driver,
     (void)vera_sd_transfer(driver, 0xFF);
     vera_sd_deselect(driver);
 
-    driver->last_status = SD_SPI_OK;
     return driver->last_status;
 }

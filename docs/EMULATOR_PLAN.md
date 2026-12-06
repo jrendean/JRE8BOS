@@ -98,7 +98,7 @@ hardware, not an assumed Commander X16 memory map.
 
 Module-specific reference: the user identified
 [jburks/vera-module](https://github.com/jburks/vera-module). Its `rev4-clean`
-baseline is pinned and compared in [SPI review](VERA_SPI_REVIEW.md). Prefer
+baseline is pinned and compared in [SPI review](hardware/VERA_SPI_REVIEW.md). Prefer
 that reference for this module while separately auditing potential X16 emulator
 reuse. The flashed FPGA image still needs identification.
 
@@ -106,7 +106,7 @@ Follow-up: the current X16 SPI model and original VERA RTL use Select/Slow/
 Auto-TX bits 0/1/2. The current guest SD driver uses different slow/Auto-TX
 constants; this is a suspected guest bug or unknown module-version difference,
 not grounds to assume the guest is authoritative. See
-[SPI review](VERA_SPI_REVIEW.md) for source links, timing limits and reuse tradeoffs.
+[SPI review](hardware/VERA_SPI_REVIEW.md) for source links, timing limits and reuse tradeoffs.
 
 Reviewed 2026-11-23: [X16Community/x16-emulator](https://github.com/X16Community/x16-emulator)
 is a credible source of reusable components. Its

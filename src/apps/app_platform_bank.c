@@ -70,6 +70,7 @@ unsigned char app_platform_bank_read_byte(unsigned char bank,
                                           unsigned char* value) {
 #if defined(_Z80)
     unsigned char status = app_platform_bank_select(bank);
+    unsigned char sample;
 
     if (value == 0 || offset >= MEMORY_BANK_WINDOW_SIZE) {
         return MEMORY_BANK_BAD_RANGE;
@@ -79,8 +80,11 @@ unsigned char app_platform_bank_read_byte(unsigned char bank,
     }
 
     app_platform_bank_write_control(app_platform_bank_control_value(bank));
-    *value = *(volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset);
+    sample = *(volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset);
     app_platform_bank_flat();
+    /* A caller's output may be ordinary BSS at $7800. Publish only after
+     * restoring flat RAM, otherwise its backup lands in the selected bank. */
+    *value = sample;
     return MEMORY_BANK_OK;
 #elif defined(_6502)
     unsigned char status = app_platform_bank_select(bank);
@@ -169,6 +173,10 @@ unsigned char app_platform_bank_read(unsigned char bank,
     }
 
 #if defined(_Z80)
+    if (length && (unsigned int)buffer < 0x8000U &&
+        ((unsigned int)buffer >= MEMORY_BANK_WINDOW_BASE ||
+         length > MEMORY_BANK_WINDOW_BASE - (unsigned int)buffer))
+        return MEMORY_BANK_BAD_RANGE;
     app_platform_bank_write_control(app_platform_bank_control_value(bank));
     source = (volatile unsigned char*)(MEMORY_BANK_WINDOW_BASE + offset);
     for (count = 0; count < length; count++) {

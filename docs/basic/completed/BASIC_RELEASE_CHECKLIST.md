@@ -48,7 +48,7 @@ control/depth limits, the 512-byte production stack gate and public C interfaces
 Current peak storage is 14 banks/four catalog slots; changes require new measurements
 and documentation. Deploy all eight matching format-14 files; no resident ABI growth.
 The shared FWRITE retains header version 12 for VI compatibility. Initial
-performance/stack/compression evidence is in [MEMORY_REVIEW.md](../../MEMORY_REVIEW.md);
+performance/stack/compression evidence is in [MEMORY_REVIEW.md](../../completed/performance/MEMORY_REVIEW.md);
 the final-candidate and hardware gates below remain open.
 
 ## Remaining release gates
@@ -81,7 +81,7 @@ the final-candidate and hardware gates below remain open.
   bank measurements for the candidate. Explain regressions and known latency;
   preserve before/after workloads. Endless optimization is not a release gate.
   Format-13 measurements and reproduction commands are in
-  [MEMORY_REVIEW.md](../../MEMORY_REVIEW.md) and the candidate evidence above.
+  [MEMORY_REVIEW.md](../../completed/performance/MEMORY_REVIEW.md) and the candidate evidence above.
 - [x] Repeat the supplied format-14 input/performance hardware checks on both
   boards. The user confirms all steps pass on 6502 and Z80 (2026-11-30): raw
   input, CONTROLS movement/wheel/buttons/reset/exit, numeric/depth checks,
@@ -93,8 +93,8 @@ the final-candidate and hardware gates below remain open.
   reuse that earlier acceptance. Later changes receive focused checks.
 - [x] Build the alternate audio amplifier and verify audible VERA PSG operation
   and mute/exit/error behavior. Register tests alone do not close this gate;
-  use the confirmed [LM324AN/+5 V hookup](../../VERA_AUDIO_QUICKSTART.md), with the
-  earlier investigation in [VERA_AUDIO_BRINGUP.md](../../VERA_AUDIO_BRINGUP.md).
+  use the confirmed [LM324AN/+5 V hookup](../../audio/VERA_AUDIO_QUICKSTART.md), with the
+  earlier investigation in [VERA_AUDIO_BRINGUP.md](../../completed/audio/VERA_AUDIO_BRINGUP.md).
   Both LM324 channels work by user report (2026-11-30), after a likely bad
   connection was corrected. Normal/error/Ctrl-C mute and recovery are accepted
   on Z80. This closes amplifier bring-up; CPU coverage remains separate below.

@@ -26,7 +26,7 @@ built-in HDMI output. Its 5V sync claim does not establish CPU-bus voltage level
 
 This enhanced feature list means the old `rev4-clean` source is a provisional
 baseline. Newer X16-derived firmware must remain in emulator scope. The
-[SPI/source review](../../VERA_SPI_REVIEW.md) records pinned sources and the
+[SPI/source review](../../hardware/VERA_SPI_REVIEW.md) records pinned sources and the
 guest driver's suspected SPI bit mismatch.
 
 ## Check Firmware On The Physical System

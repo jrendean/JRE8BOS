@@ -83,7 +83,8 @@ static i2c_status_t trace_read(i2c_bus_t* bus, unsigned char reg,
 
 static unsigned char run_diagnostic(i2c_bus_t* bus) {
     unsigned char address, found = 0, rtc_found = 0;
-    unsigned char saved, repeated, stopped, before, high, after;
+    unsigned char saved, repeated = 0, stopped = 0, before, high, after;
+    unsigned char verified = 1;
     i2c_status_t status;
 
     bus->scl_release(bus->context); bus->sda_release(bus->context); settle(bus);
@@ -113,10 +114,12 @@ static unsigned char run_diagnostic(i2c_bus_t* bus) {
         app_puts("RTC SRAM setup error\n"); return 0;
     }
     status = raw_read(bus, 0x20, &repeated);
+    if (status != I2C_OK) verified = 0;
     app_puts("SRAM repeated START: wrote A5 read ");
     if (status == I2C_OK) app_put_hex8(repeated); else app_puts("error");
     app_putc('\n');
     status = raw_read_stop_start(bus, 0x20, &stopped);
+    if (status != I2C_OK) verified = 0;
     app_puts("SRAM STOP/START:    wrote A5 read ");
     if (status == I2C_OK) app_put_hex8(stopped); else app_puts("error");
     app_putc('\n');
@@ -124,8 +127,8 @@ static unsigned char run_diagnostic(i2c_bus_t* bus) {
         app_puts("SDA before/high/after: "); app_put_hex8(before); app_putc(' ');
         app_put_hex8(high); app_putc(' '); app_put_hex8(after); app_putc('\n');
     } else app_puts("SDA phase trace: error\n");
-    (void)raw_write(bus, 0x20, saved);
-    return (unsigned char)(repeated == 0xA5 && stopped == 0xA5);
+    if (raw_write(bus, 0x20, saved) != I2C_OK) verified = 0;
+    return (unsigned char)(verified && repeated == 0xA5 && stopped == 0xA5);
 }
 
 static void usage(void) {

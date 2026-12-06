@@ -177,6 +177,7 @@ fat_status_t fat_add_entry_to_location(unsigned char is_root,
     unsigned int cluster_sector;
     unsigned int sector_idx;
     unsigned int new_cluster;
+    unsigned int remaining = fat_params.cluster_count;
 
     if (!fat_params.valid || raw_name == 0) {
         return FAT_ERR_FORMAT;
@@ -194,6 +195,7 @@ fat_status_t fat_add_entry_to_location(unsigned char is_root,
 
     cluster = dir_cluster;
     while (!fat_cluster_is_eof(cluster)) {
+        if (!remaining-- || cluster - 2 >= fat_params.cluster_count) return FAT_ERR_FORMAT;
         cluster_sector = fat_params.data_sector + ((cluster - 2U) * fat_params.sectors_per_cluster);
         for (sector_idx = 0; sector_idx < fat_params.sectors_per_cluster; sector_idx++) {
             status = fat_add_entry_at_lba(cluster_sector + sector_idx,

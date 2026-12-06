@@ -5,9 +5,9 @@ below; its manifest is current. The parser overlay measurements and evidence
 remain unchanged. Both slices are committed in the 2026-12-05 VI/BASIC audit batch.
 
 2026-12-05, baseline `69245d7`. This is a bounded continuation of the
-[repository audit](../CODE_AUDIT.md), not a completed review of every BASIC,
+[repository audit](../audit/CODE_AUDIT.md), not a completed review of every BASIC,
 device, SDK or emulator implementation. Changes are committed alongside
-the [VI audit slice](../VI_CODE_AUDIT.md).
+the [VI audit slice](../completed/audit/VI_CODE_AUDIT.md).
 
 ## Reviewed paths and decisions
 

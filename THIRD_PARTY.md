@@ -3,7 +3,7 @@
 This index distinguishes copied/adapted material, conceptual references and
 unresolved provenance. It does not assign a new license to project-authored
 code or claim that the repository-wide audit is complete. See
-[audit coverage/findings](docs/CODE_AUDIT_FINDINGS.md).
+[audit coverage/findings](docs/audit/CODE_AUDIT_FINDINGS.md).
 
 | Local material | Source and disposition |
 | --- | --- |
@@ -11,17 +11,35 @@ code or claim that the repository-wide audit is complete. See
 | Emulator translated VERA rules/tables | Frank van den Hoef's VERA RTL, copyright 2022, MIT; pinned rev4-clean `65bd5378df14f63354c74bbf189820299debd834`. [Reference/translation record](emulator/third_party/vera-reference/README.md), [license](emulator/third_party/vera-reference/LICENSE). Keep both VERA and CPU notices with distributed emulator packages. |
 | `src/drivers/agfa_font_code437.c` | The user identified [Adrian Black's Agfa project](https://github.com/misterblack1/agfa_compugraphics_9000ps); its `agfa-monitor/vera/font_code437_8x8.bin` at `c99f9e17acc412d7bef01c86533682d946224125` matches all 2048 glyph bytes. Byte SHA256: `5F7E004A6C52D55A6B5BF7FDFFDA22F6858A5F2B3EB1BB42CA3C6C3AEA0712EC`. This confirms the immediate source, not the font's original author/license. The upstream README describes educational/preservation purposes without an explicit font license; that question remains open. Do not label it public domain or MIT by inference. |
 | ROM palette in `driver_vera_text.c` | Restored all 512 bytes from that Agfa revision's `agfa-monitor/vera/palette.inc`, with user approval. The old array had 456 explicit bytes and an implicitly black tail; no intentional space constraint was established, and the full array already occupied 512 bytes. Reference, hash and checks: [palette record](assets/vera/README.md). The original data-license question remains open. |
-| Legacy 6502 ROM runtime examples | Bruce Reidenbach's [Defining a Custom cc65 Target](https://cc65.github.io/doc/customizing.html). Instructions in `crt0.s`, `interupt.s`, `vectors.s`, `wait.s` match its source at `1380f3b1ca380a0467b297453e9a9df731eb0f12`, ignoring whitespace/comments. [Local record](src/platform/6502/rom/runtime/README.md), [retained cc65 notice](src/platform/6502/rom/runtime/LICENSE.cc65). The original example import revision remains unknown. Archive composition is now verified: cc65 `supervision.lib` at `cc3c40c54e51b2d9a22b63c85c418a2b11763377` with only `crt0.o` customized; the source rebuild produces the exact accepted ROM. [Evidence and recipe](docs/RUNTIME_6502_PROVENANCE.md). |
-| MOD tracker behavior | [ProTracker replayer reference](https://github.com/8bitbubsy/pt2-clone/blob/master/src/pt2_replayer.c) is the documented behavior reference for bounded effect semantics. [Local contract](docs/MODPLAY.md). Referencing semantics is not a claim that this upstream implementation was imported or its license applies to unrelated project code. |
+| Legacy 6502 ROM runtime examples | Bruce Reidenbach's [Defining a Custom cc65 Target](https://cc65.github.io/doc/customizing.html). Instructions in `crt0.s`, `interupt.s`, `vectors.s`, `wait.s` match its source at `1380f3b1ca380a0467b297453e9a9df731eb0f12`, ignoring whitespace/comments. [Local record](src/platform/6502/rom/runtime/README.md), [retained cc65 notice](src/platform/6502/rom/runtime/LICENSE.cc65). The original example import revision remains unknown. Archive composition is now verified: cc65 `supervision.lib` at `cc3c40c54e51b2d9a22b63c85c418a2b11763377` with only `crt0.o` customized; the source rebuild produces the exact accepted ROM. [Evidence and recipe](docs/completed/audit/RUNTIME_6502_PROVENANCE.md). |
+| MOD tracker behavior | [ProTracker replayer reference](https://github.com/8bitbubsy/pt2-clone/blob/master/src/pt2_replayer.c) is the documented behavior reference for bounded effect semantics. [Local contract](docs/audio/MODPLAY.md). Referencing semantics is not a claim that this upstream implementation was imported or its license applies to unrelated project code. |
 | PS/2 mouse protocol | Firmware's [existing reference record](src/firmware/Input/README.md) cites Linux mouse negotiation and Microchip/Cypress timing documents. These are protocol/timing references, not a declaration of an imported Linux driver. |
-| PS/2 keyboard protocol and input recovery | Digilent and Semtech scan-code tables and Linux `atkbd` status handling are protocol references for the independently written firmware. [Reference links, implementation scope and tests](docs/ATTINY_INPUT_RECOVERY.md#protocol-references). No Linux driver code was imported. |
-| SIEVE | [PlummersSoftwareLLC/Primes](https://github.com/PlummersSoftwareLLC/Primes) is conceptual inspiration; the local C/native implementations are independently written. [Differences and source map](docs/SIEVE.md#attribution-and-human-source-map). |
+| PS/2 keyboard protocol and input recovery | Digilent and Semtech scan-code tables and Linux `atkbd` status handling are protocol references for the independently written firmware. [Reference links, implementation scope and tests](docs/completed/audit/ATTINY_INPUT_RECOVERY.md#protocol-references). No Linux driver code was imported. |
+| SIEVE | [PlummersSoftwareLLC/Primes](https://github.com/PlummersSoftwareLLC/Primes) is conceptual inspiration; the local C/native implementations are independently written. [Differences and source map](docs/performance/SIEVE.md#attribution-and-human-source-map). |
+
+Additional unresolved source records found during the remaining audit:
+
+- `emulator/src/devices/lcd.c` contains a conventional printable 5x7 glyph
+  table without a recorded immediate source, author or license. Similarity to
+  other classic display fonts is insufficient evidence to assign their terms.
+  The representative font is also not a claim of the installed LCD CGROM.
+- `src/drivers/driver_vera_sd.c` comments identify X16 ROM behavior as a
+  reference for response sampling, negotiation and speed switching. The exact
+  consulted file/revision and whether any original material was adapted were
+  not recorded; no copied-code origin or new license is inferred here.
+- `src/load/lcdtest.asm`, the optional legacy `z80_load` bring-up target,
+  credits **Dincer Aydin** for `bfcheck`. Its original URL/revision and license
+  are not recorded. Preserve that credit; do not infer permission from its
+  presence. Normal ROM/OS/apps use the shared HD44780 driver instead.
+
+These records do not resolve the provenance questions. Keep the gaps visible in any
+redistribution review; source inspection cannot reconstruct missing history.
 
 Generated GAL/CPLD fitter reports carry tool-vendor notices. They are build
 artifacts beside the maintained PLD inputs, not evidence that the logic was
 authored by the tool vendor. The source audit inventories them separately.
 Local test music is not redistributed in Git; its scoped hashes and usage are
-recorded in [MODPLAY's manifest](docs/MODPLAY_MANIFEST.csv).
+recorded in [MODPLAY's manifest](docs/audio/MODPLAY_MANIFEST.csv).
 
 Before adding reused code, preserve its applicable notices and record its actual
 source, author/version, affected files and modifications nearby. When provenance

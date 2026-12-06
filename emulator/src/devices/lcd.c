@@ -3,7 +3,10 @@
 
 /* Representative printable ASCII, five columns, top pixel in bit zero.
  * Kept independent of host fonts and code pages. Extended CGROM characters
- * are deliberately unresolved until the installed module's ROM is identified. */
+ * are deliberately unresolved until the installed module's ROM is identified.
+ * The immediate origin/license of this conventional glyph table was not
+ * recorded. Similar shapes in other projects do not establish authorship;
+ * see THIRD_PARTY.md rather than inferring a license from those similarities. */
 static const uint8_t ascii[95][5]={
     {0,0,0,0,0},{0,0,0x5f,0,0},{0,7,0,7,0},{0x14,0x7f,0x14,0x7f,0x14},
     {0x24,0x2a,0x7f,0x2a,0x12},{0x23,0x13,8,0x64,0x62},{0x36,0x49,0x55,0x22,0x50},{0,5,3,0,0},

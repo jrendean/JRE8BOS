@@ -847,8 +847,8 @@ int main(int argc,char **argv)
     cpu=profile?(!strcmp(profile,"z80")?1u:0u):app.settings.selected;
     initial=app.settings.cpu[cpu]; turbo_override=app.turbo;
     if(app.hz) initial.mhz=(unsigned)(app.hz/1000000);
-    if(rom) GetFullPathNameA(rom,sizeof initial.rom,initial.rom,NULL);
-    if(image) GetFullPathNameA(image,sizeof initial.image,initial.image,NULL);
+    if(rom) (void)desktop_resolve_path(".",rom,initial.rom);
+    if(image) (void)desktop_resolve_path(".",image,initial.image);
     if(turbo_override) initial.turbo=true;
     if(app.smoke) initial.serial=true;
     win_audio_open(&app.audio);

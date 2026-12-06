@@ -293,7 +293,7 @@ The current 6502 and Z80 boards do not depend on IRQ signaling, but the modular
 bus should provide it from the start. Cards may ignore the interrupt lines, poll
 their devices, or use interrupts later without changing the connector.
 
-See [INTERRUPT_ARCHITECTURE.md](../INTERRUPT_ARCHITECTURE.md) for the common
+See [INTERRUPT_ARCHITECTURE.md](../hardware/INTERRUPT_ARCHITECTURE.md) for the common
 source allocation and the CPU-specific interrupt adapters, acknowledge cycles,
 vector requirements, and limitations.
 
@@ -1177,7 +1177,7 @@ card CPU-neutral: it does not know whether the active CPU is a 6502, Z80, 8088,
 
 For the future CPU cards, evaluate CMOC/LWTOOLS for 6809, Open Watcom v2
 for 8088/8086, and m68k-elf GCC or vbcc for 68000. See
-[Windows 11 toolchain options and preparation](../PLANNED_CPU_TOOLCHAINS.md).
+[Windows 11 toolchain options and preparation](../toolchains/PLANNED_CPU_TOOLCHAINS.md).
 Card bus adaptation does not supply a compiler runtime or OS/app ABI; those
 remain CPU-port work. Existing 65C02/Z80 toolchains stay in use.
 

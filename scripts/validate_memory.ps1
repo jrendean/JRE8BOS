@@ -11,15 +11,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-function Convert-Number($value) {
-    if ($value -match '^0x') {
-        return [Convert]::ToInt32($value.Substring(2), 16)
-    }
-    if ($value -match '^\$') {
-        return [Convert]::ToInt32($value.Substring(1), 16)
-    }
-    return [Convert]::ToInt32($value, 10)
-}
+. (Join-Path $PSScriptRoot 'build_numbers.ps1')
 
 function Assert-Ok($condition, $message) {
     if (-not $condition) {
@@ -210,16 +202,26 @@ function Validate-Z80-App-Maps($dir) {
         }
         Assert-Ok ($tail -le 0x8000) ("Z80 {0} image tail `${1:X4} crosses transient window top `$8000" -f $name, $tail)
         if ($name -eq "BANK.COM") {
-            if ($symbols.ContainsKey("__BSS_size")) {
-                Assert-Ok ($symbols["__BSS_size"] -eq 0) ("Z80 BANK.COM BSS size is {0}; BSS lives in bank window at `$7800" -f $symbols["__BSS_size"])
+            # High BSS backups are valid after the byte accessor unmaps before
+            # publishing. The raw accessor code and port primitive must be low.
+            # BANK links this transport before its command module; _help bounds
+            # that complete prefix, including compiler-generated local helpers.
+            $prefixEnd=Require-Symbol $symbols '_help' $mapPath
+            Assert-Ok ($prefixEnd -gt 0x2D00 -and $prefixEnd -lt 0x4000) 'BANK raw transport prefix overlaps the mapped window'
+            foreach($symbol in @('_app_platform_bank_write_control','_app_platform_bank_control_value',
+                                  '_app_platform_bank_flat','_app_platform_bank_read_byte',
+                                  '_app_platform_bank_write_byte','_app_platform_bank_read',
+                                  '_app_platform_bank_file_read','_z80_io_write_asm')) {
+                $address=Require-Symbol $symbols $symbol $mapPath
+                Assert-Ok ($address -ge 0x2D00 -and $address -lt $prefixEnd) "BANK mapped-access helper escaped its low prefix: $symbol"
             }
         }
     }
 }
 
 function Validate-6502 {
-    $stageLoad = Convert-Number $StageLoad6502
-    $residentLoad = Convert-Number $ResidentLoad6502
+    $stageLoad = Convert-BuildNumber $StageLoad6502
+    $residentLoad = Convert-BuildNumber $ResidentLoad6502
     $dir = Join-Path $OutDir "6502"
     $romDir = Join-Path (Join-Path $OutDir "rom") "6502"
 
@@ -274,8 +276,8 @@ function Validate-6502 {
 }
 
 function Validate-Z80 {
-    $stageLoad = Convert-Number $StageLoadZ80
-    $systemOrg = Convert-Number $SystemOrgZ80
+    $stageLoad = Convert-BuildNumber $StageLoadZ80
+    $systemOrg = Convert-BuildNumber $SystemOrgZ80
     $dir = Join-Path $OutDir "z80"
 
     $systemLength = File-Length (Join-Path $dir "system.bin")

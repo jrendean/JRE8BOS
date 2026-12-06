@@ -3,7 +3,8 @@ param([Parameter(Mandatory=$true)][ValidateSet('6502','z80')][string]$Machine,
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 . (Join-Path $PSScriptRoot 'app_overlay_build.ps1')
 $ErrorActionPreference='Stop';$repoRoot=Split-Path $PSScriptRoot -Parent
-$out=Join-Path $repoRoot "$OutDir/$Machine";$work=Join-Path $out 'gamecfg-build'
+$outputRoot=if([IO.Path]::IsPathRooted($OutDir)){$OutDir}else{Join-Path $repoRoot $OutDir}
+$out=Join-Path $outputRoot $Machine;$work=Join-Path $out 'gamecfg-build'
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $startup=if($Machine -eq '6502'){'src/platform/6502/app/transient_start.s'}else{'src/platform/z80/app/transient_start.asm'}
 $syscall=if($Machine -eq '6502'){'src/platform/6502/app/app_syscall.s'}else{'src/platform/z80/app/app_syscall.asm'}

@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Tick is an integer virtual timestamp; clock ratios are not selected yet.
+/* Tick is an integer virtual timestamp; runner profiles use nanoseconds.
  * This transaction describes a completed access, not a CPU pin/phase engine. */
 typedef uint64_t emu_tick;
 typedef enum { EMU_MEMORY, EMU_IO } emu_space;

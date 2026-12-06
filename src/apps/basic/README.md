@@ -47,7 +47,7 @@ objects for transactional edits/LOAD; SAVE streams the active object. Variables
 and transfer buffers remain in fixed RAM during code switches. Startup needs
 eight free app banks and two catalog slots. DIM lazily allocates one extra
 32 KiB object (two banks and one slot); exit releases all objects. See
-[the overlay contract](../../../docs/APP_OVERLAYS.md).
+[the overlay contract](../../../docs/sdk/APP_OVERLAYS.md).
 Strings lazily reserve another four banks/one slot; peak use is 14 app banks and
 four catalog slots. Shared input/frame/bitmap/PSG bindings are implemented;
 VI.COM supplies a standalone edit/save/shell/run workflow. Input recovery is
@@ -99,7 +99,7 @@ Substring functions accept full string expressions and integer bounds:
 `LEFT$(A$,3)`, `RIGHT$(A$,3)`, `MID$(A$,4,2)` or `MID$(A$,4)` for the tail.
 MID$ positions start at 1; zero counts give empty strings, oversized counts
 clip, and negative counts/nonpositive MID$ starts give Range/depth error.
-Try `BASIC BASIC\STRFUNC.BAS`. LEN/ASC/VAL and CHR$/STR$ are also implemented. See [module/overlay design](../../../docs/APP_OVERLAYS.md) for the
+Try `BASIC BASIC\STRFUNC.BAS`. LEN/ASC/VAL and CHR$/STR$ are also implemented. See [module/overlay design](../../../docs/sdk/APP_OVERLAYS.md) for the
 fixed context, bank objects, module contracts, switching and package validation.
 
 All eight listed scalar string functions are available. LEN/ASC/VAL return

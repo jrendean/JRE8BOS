@@ -78,7 +78,7 @@ use logical offsets and are not saved. Deploy all nine matching package files.
 - SAVE code-size gate is resolved by app-local overlays. The original monolithic
   link exceeded the 6502 region; a fixed frontend now retains program/variables
   while engine and writer share a bounded code window. See
-  [APP_OVERLAYS.md](../APP_OVERLAYS.md) for layout, header and build gates.
+  [APP_OVERLAYS.md](../sdk/APP_OVERLAYS.md) for layout, header and build gates.
   Measured worst-case stack use remains open.
 - Compare candidate C interpreters using both compilers and the same fixtures;
   measure numeric runtime, code, BSS and worst-case stack before promotion.

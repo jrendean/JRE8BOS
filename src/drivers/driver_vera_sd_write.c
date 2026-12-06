@@ -22,6 +22,7 @@ sd_spi_status_t vera_sd_write_block(vera_sd_driver_t* driver,
         return driver->last_status;
     }
     driver->last_token = 0xFF;
+    driver->last_status = SD_SPI_OK;
 
     vera_sd_set_autotx(driver, 0);
 
@@ -57,6 +58,7 @@ sd_spi_status_t vera_sd_write_block(vera_sd_driver_t* driver,
 #else
     for (i = 0; i < 512; i++) {
         (void)vera_sd_transfer(driver, buffer[i]);
+        if (driver->last_status == SD_SPI_ERR_TIMEOUT) break;
     }
 #endif
     (void)vera_sd_transfer(driver, 0xFF);
@@ -76,6 +78,5 @@ sd_spi_status_t vera_sd_write_block(vera_sd_driver_t* driver,
     }
 
     vera_sd_deselect(driver);
-    driver->last_status = SD_SPI_OK;
     return driver->last_status;
 }

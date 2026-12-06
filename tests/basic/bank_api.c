@@ -25,6 +25,10 @@ void transient_main(void) {
     CHECK(app_path_is_current_drive(empty_drive));
     CHECK(app_mem_bank_alloc(&banks[0])==MEMORY_BANK_OK);
     CHECK(app_mem_bank_alloc(&banks[1])==MEMORY_BANK_OK);
+    /* Invalid capacity must not publish a descriptor or claim either bank. */
+    CHECK(app_mem_bank_object_register("BAD",1,0,0,&id)==MEMORY_BANK_BAD_RANGE);
+    CHECK(app_mem_bank_object_register("BAD",0x4001U,banks,1,&id)==MEMORY_BANK_BAD_RANGE);
+    CHECK(app_mem_bank_object_register("BAD",0x8001U,banks,2,&id)==MEMORY_BANK_BAD_RANGE);
     CHECK(app_mem_bank_object_register("RWTEST",0x8000U,banks,2,&id)==MEMORY_BANK_OK);
     CHECK(app_mem_bank_object_get(id,&info)==MEMORY_BANK_OK);
     CHECK(info.size==0x8000U && info.bank_count==2);

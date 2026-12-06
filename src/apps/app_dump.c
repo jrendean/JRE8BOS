@@ -25,5 +25,8 @@ void app_dump_memory_bytes(const unsigned char* data, unsigned int address, unsi
             app_putc((char)((value >= 32 && value <= 126) ? value : '.'));
         }
         app_puts("|\n");
+        /* Do not wrap the 16-bit row offset after a final partial row near
+         * 65535 bytes. Small buffered consumers retain identical formatting. */
+        if (length - i <= 16) break;
     }
 }

@@ -60,29 +60,63 @@ static uint32_t pop(emu_host_input *in)
 static void test_input(void)
 {
     emu_host_input in={0}; emu_gpio g; unsigned i;
-    CHECK(emu_host_key(&in,0x1c,false,true)==EMU_OK && pop(&in)==0x00610012);
-    CHECK(emu_host_key(&in,0x1c,false,false)==EMU_OK && !in.count);
+    CHECK(emu_host_key(&in,0x1c,false,true)==EMU_OK);
+    CHECK(pop(&in)==0x001c0010 && pop(&in)==0x00610012);
+    CHECK(emu_host_key(&in,0x1c,false,false)==EMU_OK && pop(&in)==0x001c0011 && !in.count);
     CHECK(emu_host_key(&in,0x12,false,true)==EMU_OK);
-    CHECK(emu_host_key(&in,0x1c,false,true)==EMU_OK && pop(&in)==0x00410012);
-    CHECK(emu_host_key(&in,0x1c,false,false)==EMU_OK);
+    CHECK(emu_host_key(&in,0x1c,false,true)==EMU_OK);
+    CHECK(pop(&in)==0x001c0010 && pop(&in)==0x00410012);
+    CHECK(emu_host_key(&in,0x1c,false,false)==EMU_OK && pop(&in)==0x001c0011);
     CHECK(emu_host_key(&in,0x12,false,false)==EMU_OK);
     CHECK(emu_host_key(&in,0x14,false,true)==EMU_OK);
-    CHECK(emu_host_key(&in,0x21,false,true)==EMU_OK && pop(&in)==0x00030012);
-    emu_host_release(&in); CHECK(!in.held[0x14]);
-    CHECK(emu_host_key(&in,0x6b,true,true)==EMU_OK && pop(&in)==0x00010013);
+    CHECK(emu_host_key(&in,0x21,false,true)==EMU_OK);
+    CHECK(pop(&in)==0x00210010 && pop(&in)==0x00030012);
+    emu_host_release(&in); CHECK(!in.held[0x14] && pop(&in)==0x0001007f && pop(&in)==0x00210011 && !in.count);
+    CHECK(emu_host_key(&in,0x6b,true,true)==EMU_OK);
+    CHECK(pop(&in)==0x016b0010 && pop(&in)==0x00010013);
     CHECK(emu_host_key(&in,0x6b,true,false)==EMU_OK && pop(&in)==0x016b0011);
     CHECK(emu_host_mouse(&in,130,-1,1)==EMU_OK);
     CHECK(pop(&in)==0x00010531 && pop(&in)==0xff7f0530 && pop(&in)==0x00030530);
     CHECK(emu_host_snes(&in,3,0x0811)==EMU_OK && pop(&in)==0x08110420);
-    emu_host_release(&in); CHECK(pop(&in)==0x00000531 && pop(&in)==0x00000420);
+    emu_host_release(&in); CHECK(pop(&in)==0x0001007f && pop(&in)==0x00000531 && pop(&in)==0x00000420);
     CHECK(emu_host_snes(&in,4,0)==EMU_INVALID);
     for(i=0;i<EMU_HOST_INPUT_CAPACITY;++i) CHECK(emu_host_key(&in,5,false,true)==EMU_OK);
     CHECK(emu_host_key(&in,5,false,true)==EMU_OVERFLOW && in.overflow==1);
-    emu_host_release(&in); CHECK(in.count==1 && pop(&in)==0x00050011);
+    emu_host_release(&in); CHECK(in.count==2 && pop(&in)==0x0001007f && pop(&in)==0x00050011);
     emu_gpio_init(&g);
     for(i=0;i<20;++i) CHECK(emu_host_key(&in,0x1c,false,true)==EMU_OK);
-    emu_host_input_drain(&in,&g); CHECK(g.input_count==15 && in.count==5);
-    CHECK(g.input[0]==0x00610012); /* little-endian host packet, not a UART shortcut */
+    emu_host_input_drain(&in,&g); CHECK(g.input_count==15 && in.count==25);
+    CHECK(g.input[0]==0x001c0010 && g.input[1]==0x00610012);
+    /* Little-endian host packets, not a UART shortcut. Typematic makes retain
+     * their raw events; releasing focus must release the held printable key. */
+    emu_host_release(&in); CHECK(pop(&in)==0x0001007f && pop(&in)==0x001c0011 && !in.count);
+    CHECK(emu_host_key(&in,0x12,true,true)==EMU_OK && !in.count);
+    CHECK(emu_host_key(&in,0x12,true,false)==EMU_OK && !in.count);
+    /* Focus loss discards a pending break whose host-held bit is already clear. */
+    CHECK(emu_host_key(&in,0x1c,false,true)==EMU_OK);
+    CHECK(pop(&in)==0x001c0010 && pop(&in)==0x00610012);
+    CHECK(emu_host_key(&in,0x1c,false,false)==EMU_OK);
+    emu_host_release(&in); CHECK(pop(&in)==0x0001007f && !in.count);
+    memset(&in,0,sizeof in); emu_gpio_init(&g);
+    for(i=0;i<EMU_HOST_INPUT_CAPACITY;++i) CHECK(emu_host_key(&in,5,false,true)==EMU_OK);
+    CHECK(emu_host_key(&in,0x1c,false,false)==EMU_OVERFLOW);
+    CHECK(emu_host_mouse(&in,0,0,1)==EMU_OVERFLOW);
+    CHECK(emu_host_snes(&in,1,0x401)==EMU_OVERFLOW);
+    {
+        static const uint32_t expected[]={0x0001007f,0x00050010,0x00010531,
+            0x00000120,0x04010220,0x00000320,0x00000420};
+        unsigned replay=0; bool lost=false;
+        do {
+            emu_host_input_drain(&in,&g);
+            while(g.input_count) {
+                uint32_t packet=g.input[g.input_head];
+                g.input_head=(g.input_head+1)&15; --g.input_count;
+                if(packet==0x0001007f) lost=true;
+                if(lost) { CHECK(replay<sizeof expected/sizeof *expected); CHECK(packet==expected[replay++]); }
+            }
+        } while(in.count || in.lost);
+        CHECK(lost && replay==sizeof expected/sizeof *expected && in.overflow==3);
+    }
 }
 typedef struct { int16_t samples[32][2]; unsigned count; } audio_log;
 static void record_audio(void *context,int16_t left,int16_t right)

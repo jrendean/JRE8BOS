@@ -13,6 +13,14 @@ Hardware-accepted read channels (both systems, 2026-12-02): [validation and reco
 
 # BASIC prototype checks
 
+The repository-audit integration cases are opt-in: `audit-frontends`,
+`audit-bank-load`, `audit-console`, `audit-bank-api`, `audit-bank-raw` and
+`brickrun-cache`. They use private SD images and the normal ROM/OS/app binaries.
+They cover changed file parsers/root policy, exact-fit BANK EOF, cursor width,
+object ownership, full-bank preservation and cached game entry state. Existing
+`files`, `gamecfg` and VI's normal guest case cover shared file-service consumers.
+Run the cases relevant to a change; this is not a new recurring hardware suite.
+
 Accepted on both systems (2026-12-02): [command dispatch recovery](../../docs/basic/completed/COMMAND_DISPATCH.md).
 Update OS/BASIC.COM, OS/BASIC.OVL and BASIC/CMDCHK.BAS from the matching CPU's
 staged SD folder, then run `BASIC BASIC/CMDCHK.BAS`. Expect two PASS lines and
@@ -54,7 +62,7 @@ Remove-Item Env:JRE8BOS_BASIC_STACK
 ```
 
 Stack output is read-only sampled evidence, not a worst-case proof; the RLE
-experiment measures flat memory only. See [MEMORY_REVIEW.md](../../docs/MEMORY_REVIEW.md)
+experiment measures flat memory only. See [MEMORY_REVIEW.md](../../docs/completed/performance/MEMORY_REVIEW.md)
 for results, margins, scope and remaining release gates.
 
 Hardware retest on **each board**, after copying the matching SD package:

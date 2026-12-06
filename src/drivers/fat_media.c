@@ -60,7 +60,7 @@ fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
             dir_entry_ptr = &fat_buffer[entry_idx << 5];
 
             if (dir_entry_ptr[0] == 0x00) {
-                break;
+                goto boot_label;
             }
 
             if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11])) {
@@ -76,6 +76,7 @@ fat_status_t fat_get_volume_label(char* label, unsigned int max_len) {
         }
     }
 
+boot_label:
     if (fat_params.root_entries == 0) {
         if (fat_label_field_has_text(&boot_sector[71])) {
             fat_copy_label_field(&boot_sector[71], label, max_len);

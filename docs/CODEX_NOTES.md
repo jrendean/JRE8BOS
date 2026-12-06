@@ -2,12 +2,16 @@
 
 Project conventions for all contributors now live in [DEVELOPMENT.md](DEVELOPMENT.md).
 
+Use [the documentation index](README.md) and subject folders for new documents.
+Archive accepted investigations with their evidence under `completed/`; keep
+unfinished work active and repair links and tool references with every move.
+
 Follow [BUILD_OUTPUT.md](BUILD_OUTPUT.md): use `output/logs` for standalone logs,
 `output/tests` for fixtures and `output/experiments/<label>` for investigation
 builds, baselines and generated helpers. Keep deployment folders easy to find;
 do not leave loose logs/probes at the output root.
 
-For every game, follow [GAME_DEVELOPMENT.md](GAME_DEVELOPMENT.md). Carry forward
+For every game, follow [GAME_DEVELOPMENT.md](games/GAME_DEVELOPMENT.md). Carry forward
 the dirty rendering, bounded input/timing, mouse, audio and cleanup rules rather
 than rediscovering these fixes in each game.
 
@@ -19,7 +23,7 @@ why the separation is intentional. Do not add abstraction merely to remove
 similar-looking lines, or share an implementation with its independent oracle.
 
 The requested **all-code duplication/redundancy audit and fixes**, plus the
-language/framework suitability review, are tracked in [CODE_AUDIT](CODE_AUDIT.md).
+language/framework suitability review, are tracked in [CODE_AUDIT](audit/CODE_AUDIT.md).
 Review guest, firmware, emulator and tooling; C#, Rust and a web emulator are
 candidates to assess, not approved rewrites. Keep measured tradeoffs and decisions
 in repository documents. Follow [CONTRIBUTOR_GUIDE](CONTRIBUTOR_GUIDE.md) so humans
@@ -32,3 +36,8 @@ Prefer existing shared implementations, but measure code/RAM/stack/timing on
 each affected CPU before accepting a refactor as an optimization. Preserve
 independent oracles, generated-source provenance and intentional CPU differences.
 Record unresolved findings honestly and keep validation specific to the change.
+Keep test execution economical: run the smallest relevant compiler/emulator
+fixtures, save full logs and summarize results. Reuse valid unchanged evidence;
+do not rerun long release, song or stress suites without a relevant change or
+failure. Prefer `.BAS` checks and short, scoped hardware commands over manual
+transcripts. Broaden only when the change or an unresolved concern warrants it.

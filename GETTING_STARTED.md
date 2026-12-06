@@ -10,9 +10,9 @@ From the repository root, `make test_input` checks adapter wheel/key protocols,
 includes these with the existing BASIC, FAT, PSG and SD-tool checks. Build the
 separate adapter firmware with `make attiny_input_adapter`; flashing and physical
 acceptance remain manual. See [work status](docs/WORK_STATUS.md) and
-[shared app services](docs/APP_MEDIA.md).
+[shared app services](docs/sdk/APP_MEDIA.md).
 
-VI.COM builds with both normal platform targets. See [VI.md](docs/VI.md) for
+VI.COM builds with both normal platform targets. See [VI.md](docs/apps/VI.md) for
 the matching VI.COM/VI.OVL/FWRITE.OVL package, keys and hardware checks.
 `make test_vi` uses the existing emulator core library for both-CPU guest tests;
 building/running these tests does not resume paused emulator feature work.
@@ -107,7 +107,7 @@ Open Watcom v2 for 8088/8086 (native Windows), and bare-metal m68k-elf GCC
 for 68000 (native Windows package or WSL). Alternatives include GCC6809,
 IA-16 GCC, and vbcc/vasm/vlink. These ports have no system build targets yet.
 
-[Planned CPU Toolchains on Windows 11](docs/PLANNED_CPU_TOOLCHAINS.md) compares
+[Planned CPU Toolchains on Windows 11](docs/toolchains/PLANNED_CPU_TOOLCHAINS.md) compares
 options, links to project downloads/manuals, defines the optional tool-root
 layout, and lists the startup, linker, runtime, and ABI work still required.
 Add optional native tool folders to this terminal with:
@@ -184,7 +184,7 @@ avr-size --version
 avrdude --version
 ```
 
-See [docs/AVR_TOOLCHAIN_WINDOWS.md](docs/AVR_TOOLCHAIN_WINDOWS.md) for firmware
+See [docs/toolchains/AVR_TOOLCHAIN_WINDOWS.md](docs/toolchains/AVR_TOOLCHAIN_WINDOWS.md) for firmware
 and programmer-specific notes.
 
 ### OpenOCD, Zadig, and minipro

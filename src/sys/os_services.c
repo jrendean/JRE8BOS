@@ -100,94 +100,9 @@ static unsigned char os_path_has_separator(const char* path) {
     return 0;
 }
 
-static unsigned char os_path_is_current_drive(const char* path) {
-    return os_uses_supported_drive(path);
-}
-
-static unsigned char os_path_append_segment(char* out,
-                                            unsigned int max_len,
-                                            unsigned int* len,
-                                            const char* start,
-                                            const char* end) {
-    if (start == end || (start[0] == '.' && start + 1 == end)) {
-        return 1;
-    }
-    if (start[0] == '.' && start[1] == '.' && start + 2 == end) {
-        while (*len > 0 && out[*len - 1] != '/') {
-            (*len)--;
-        }
-        if (*len > 0 && out[*len - 1] == '/') {
-            (*len)--;
-        }
-        out[*len] = '\0';
-        return 1;
-    }
-
-    if (*len > 0) {
-        if (*len >= max_len - 1) {
-            out[0] = '\0';
-            return 0;
-        }
-        out[(*len)++] = '/';
-    }
-
-    while (start < end) {
-        if (*len >= max_len - 1) {
-            out[0] = '\0';
-            return 0;
-        }
-        out[(*len)++] = sys_ascii_upper_char(*start++);
-    }
-    out[*len] = '\0';
-    return 1;
-}
-
-static unsigned char os_path_normalize_append(char* out,
-                                              unsigned int max_len,
-                                              unsigned int* len,
-                                              const char* path) {
-    const char* segment_start;
-
-    while (*path != '\0') {
-        while (*path == '/' || *path == '\\') {
-            path++;
-        }
-        if (*path == '\0') {
-            break;
-        }
-        segment_start = path;
-        while (*path != '\0' && *path != '/' && *path != '\\') {
-            path++;
-        }
-        if (!os_path_append_segment(out, max_len, len, segment_start, path)) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-static unsigned char os_path_normalize(char* out,
-                                       unsigned int max_len,
-                                       const char* base,
-                                       const char* path) {
-    unsigned int len = 0;
-
-    if (max_len == 0) {
-        return 0;
-    }
-    out[0] = '\0';
-    if (base != 0 && base[0] != '\0' && !os_path_normalize_append(out, max_len, &len, base)) {
-        return 0;
-    }
-    if (path != 0 && path[0] != '\0' && !os_path_normalize_append(out, max_len, &len, path)) {
-        return 0;
-    }
-    out[len] = '\0';
-    return 1;
-}
-
 static unsigned char os_resolve_path(const char* path, char* resolved, unsigned int max_len, unsigned char use_current_dir) {
     const char* base = "";
+    unsigned int i;
 
     if (path == 0 || !os_uses_supported_drive(path)) {
         return 0;
@@ -204,86 +119,15 @@ static unsigned char os_resolve_path(const char* path, char* resolved, unsigned 
     if (use_current_dir && os_current_dir[0] != '\0') {
         base = os_current_dir;
     }
-    return os_path_normalize(resolved, max_len, base, path);
-}
-
-static unsigned char os_app_path_copy_segment(char* out,
-                                              unsigned int out_max,
-                                              unsigned int* len,
-                                              const char* start,
-                                              const char* end) {
-    while (start < end) {
-        if (*len >= out_max - 1) {
-            out[0] = '\0';
-            return 0;
-        }
-        out[(*len)++] = *start++;
-    }
-
+    if (!sys_path_normalize(resolved, max_len, base, path)) return 0;
+    for (i = 0; resolved[i]; ++i) resolved[i] = sys_ascii_upper_char(resolved[i]);
     return 1;
 }
 
 static unsigned char os_app_path_normalize(const char* path, char* out, unsigned int out_max) {
-    const char* segment_start;
-    unsigned int len = 0;
-
-    if (out_max == 0 || path == 0 || !os_path_is_current_drive(path)) {
-        return 0;
-    }
-
-    path = os_strip_current_drive(path);
-    out[0] = '\0';
-
-    while (*path == '/' || *path == '\\') {
-        path++;
-    }
-
-    while (*path != '\0') {
-        while (*path == '/' || *path == '\\') {
-            path++;
-        }
-        if (*path == '\0') {
-            break;
-        }
-
-        segment_start = path;
-        while (*path != '\0' && *path != '/' && *path != '\\') {
-            path++;
-        }
-
-        if (segment_start[0] == '.' && path == segment_start + 1) {
-            continue;
-        }
-        if (segment_start[0] == '.' && segment_start[1] == '.' &&
-            path == segment_start + 2) {
-            if (len > 0) {
-                while (len > 0 && out[len - 1] != '/') {
-                    len--;
-                }
-                if (len > 0 && out[len - 1] == '/') {
-                    len--;
-                }
-            }
-            out[len] = '\0';
-            continue;
-        }
-
-        if (len > 0) {
-            if (len >= out_max - 1) {
-                out[0] = '\0';
-                return 0;
-            }
-            out[len++] = '/';
-        }
-        if (!os_app_path_copy_segment(out, out_max, &len, segment_start, path)) {
-            return 0;
-        }
-        out[len] = '\0';
-    }
-
-    return 1;
+    if (path == 0 || !os_uses_supported_drive(path)) return 0;
+    return sys_path_normalize(out, out_max, 0, os_strip_current_drive(path));
 }
-
 static unsigned char os_path_join(char* dst,
                                   unsigned int max_len,
                                   const char* dir,
@@ -744,7 +588,7 @@ void os_init(void) {
     os->wildcard_match = sys_wildcard_match;
     os->path_resolve = os_resolve_path;
     os->path_has_separator = os_path_has_separator;
-    os->path_is_current_drive = os_path_is_current_drive;
+    os->path_is_current_drive = os_uses_supported_drive;
     os->path_strip_current_drive = os_strip_current_drive;
     os->path_normalize = os_app_path_normalize;
     os->path_split_dir_pattern = os_path_split_dir_pattern;

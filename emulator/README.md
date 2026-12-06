@@ -307,4 +307,4 @@ cases use 1 MHz, 80 million cycles and input at 40,000 virtual ms.
 
 SPI control bits follow original VERA RTL. A suspected mismatch in the current
 guest driver's Slow Clock/Auto-TX constants is documented in
-[VERA_SPI_REVIEW.md](../docs/VERA_SPI_REVIEW.md); guest code is unchanged.
+[VERA_SPI_REVIEW.md](../docs/hardware/VERA_SPI_REVIEW.md); guest code is unchanged.

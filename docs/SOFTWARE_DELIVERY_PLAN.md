@@ -31,7 +31,7 @@ supported CPU. Today that means 65C02 and Z80; future ports are MC68B09P,
 | Work | Plan | First useful deliverable | Completion target |
 | --- | --- | --- | --- |
 | A: portable general-purpose BASIC | [BASIC_PLAN.md](basic/BASIC_PLAN.md) | Expressions, loops, editable programs, ASCII load/save | Published language profile, shared device services, EDIT workflow, examples, both current CPUs validated |
-| B: complete game | [GAME_PLAN.md](GAME_PLAN.md) | Playable original brick breaker | Menus, levels, art, sound, three input methods, pause/restart/exit, clean shell return |
+| B: complete game | [GAME_PLAN.md](games/GAME_PLAN.md) | Playable original brick breaker | Menus, levels, art, sound, three input methods, pause/restart/exit, clean shell return |
 | C: system emulator | [EMULATOR_PLAN.md](EMULATOR_PLAN.md) | Headless ROM-to-shell boot with real SD image | Verified CPU/peripheral timing per board profile, desktop views, debugger, replay and regression suite |
 
 ## Shared Boundaries And Repository Layout
@@ -75,7 +75,7 @@ the BASIC examples directory and complete-game assets to both staging paths.
 
 ## Suggested Implementation Order
 
-0. [ ] Implement [cooperative Ctrl-C](CTRL_C_PLAN.md) and validate both serial
+0. [ ] Implement [cooperative Ctrl-C](completed/CTRL_C_PLAN.md) and validate both serial
    and adapter delivery first. Diagnose VERA PSG/amplifier output before relying
    on sound for any acceptance workload. The first Ctrl-C slice and COPY/MOVE
    file-boundary rollout are hardware-accepted; stress/latency follow-ups remain.
@@ -91,7 +91,7 @@ the BASIC examples directory and complete-game assets to both staging paths.
 3. [x] Add the initial app-linked input, timing, graphics-session, and resource
    helpers; GAME and BASIC consume them. Further services are separate feature
    slices. Prefer polling until the separately planned
-   [interrupt architecture](INTERRUPT_ARCHITECTURE.md) is implemented.
+   [interrupt architecture](hardware/INTERRUPT_ARCHITECTURE.md) is implemented.
 4. [ ] Deliver the complete first game and BASIC language core independently.
    Use them as acceptance workloads for storage, input, graphics, and cleanup.
 5. [ ] In parallel development stages, bring up a deterministic headless

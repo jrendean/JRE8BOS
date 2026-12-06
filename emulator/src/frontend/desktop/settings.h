@@ -19,6 +19,8 @@ typedef struct {
     char root[DESKTOP_PATH_CAPACITY],file[DESKTOP_PATH_CAPACITY];
 } desktop_settings;
 bool desktop_speed_valid(unsigned mhz);
+/* Resolve without truncation; failure clears output, including with aliased input. */
+bool desktop_resolve_path(const char *root,const char *value,char *path);
 void desktop_settings_load(desktop_settings *settings,const char *root,const char *file);
 bool desktop_settings_save(const desktop_settings *settings);
 bool desktop_build_image(HWND owner,const desktop_settings *settings,const desktop_profile *profile);

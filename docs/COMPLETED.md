@@ -6,6 +6,12 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Repository-wide source/reuse/attribution/readability and technology review
+  completed, 2026-12-05, with explicit per-file review levels, fixes and retained
+  exceptions. [Final automatic evidence and costs](audit/CODE_AUDIT_FINAL.md).
+  Physical acceptance of the final ROM/SD batch is still pending and remains in
+  WORK_STATUS; this checkbox records review completion, not hardware acceptance.
+
 - [x] Selected integer BASIC milestone accepted on both CPUs (2026-12-02): math/random, read channels, graphical text/scrolling, four sprite images and audible cleanup. See the [completed checklist](basic/completed/BASIC_RELEASE_CHECKLIST.md). Shared timed PSG core, BASIC/native consumers and all four focused physical checks are also accepted on both CPUs (2026-12-03); see [the effect report](completed/PSG_EFFECTS.md).
 
 - [x] 2026-11-28 mouse/wheel regression resolved and accepted on both Z80 and
@@ -22,7 +28,7 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 - [x] First FAT memory-recovery pass: ROM-only lookup linkage and shared mount/copy
   scratch recover 726/649 resident bytes on 6502/Z80 and 512 bytes of COPY/MOVE
   BSS each. Host suites pass; user reports shorter smoke tests work on both CPUs.
-  Full manual/fault coverage is not implied. See [MEMORY_REVIEW.md](MEMORY_REVIEW.md).
+  Full manual/fault coverage is not implied. See [MEMORY_REVIEW.md](completed/performance/MEMORY_REVIEW.md).
 - [x] Data banking, ownership/catalog APIs, `BANK.COM`, and file-to-bank loading
   on Z80 and manufactured-PCB 6502, validated on hardware. Banked executable
   app-private overlays and bounded object writes are also implemented under ABI
@@ -49,7 +55,7 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 - [x] App-linked banked-resource, VERA bitmap/sprite, and SNES helpers plus
   `GAMES/GAME` demo. Common mouse/key/SNES actions and bounded timing/session/PSG
   services are implemented; the complete game and final assets remain open.
-- [x] First [cooperative Ctrl-C milestone](CTRL_C_PLAN.md), accepted after
+- [x] First [cooperative Ctrl-C milestone](completed/CTRL_C_PLAN.md), accepted after
   hardware testing of input, benchmarks and GAME. ABI `0x002D` merges serial
   and adapter events; apps opt in through shared helpers and cleanup checkpoints.
   COPY/MOVE file-boundary cancellation is now implemented with both compiler
@@ -83,9 +89,9 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Planning Completed; Runtime Work Still Open
 
-- [x] [BASIC plan](basic/BASIC_PLAN.md), [game plan](GAME_PLAN.md),
+- [x] [BASIC plan](basic/BASIC_PLAN.md), [game plan](games/GAME_PLAN.md),
   [emulator plan](EMULATOR_PLAN.md), and [delivery layout](SOFTWARE_DELIVERY_PLAN.md).
-- [x] [Interrupt design](INTERRUPT_ARCHITECTURE.md) exists; resident interrupt
+- [x] [Interrupt design](hardware/INTERRUPT_ARCHITECTURE.md) exists; resident interrupt
   support remains unimplemented.
 
 ## Document Lifecycle

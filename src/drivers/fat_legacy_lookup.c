@@ -1,4 +1,16 @@
 #include "fat_internal.h"
+static unsigned char fat_name_equals(const char* a, const char* b) {
+    while (*a != '\0' && *b != '\0') {
+        if (fat_upper_char(*a) != fat_upper_char(*b)) {
+            return 0;
+        }
+        a++;
+        b++;
+    }
+
+    return (unsigned char)(*a == '\0' && *b == '\0');
+}
+
 
 /* Legacy root/single-directory lookup. ROM links this module; normal OS/apps
  * use fat_find_path/fat_find_in_location without carrying these scan loops. */
@@ -27,7 +39,7 @@ fat_status_t fat_find_file(const char* filename, fat_dirent_t* entry) {
             dir_entry_ptr = &fat_buffer[entry_idx << 5];
 
             if (dir_entry_ptr[0] == 0x00) {
-                break;
+                return FAT_ERR_NOTFOUND; /* Terminates the directory, not just its sector. */
             }
 
             if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11])) {
@@ -58,6 +70,7 @@ fat_status_t fat_find_file_in_dir(const char* dirname, const char* filename, fat
     unsigned int entry_idx;
     unsigned char* dir_entry_ptr;
     fat_status_t status;
+    unsigned int remaining = fat_params.cluster_count;
 
     status = fat_find_file(dirname, &dir_entry);
     if (status != FAT_OK) {
@@ -71,6 +84,7 @@ fat_status_t fat_find_file_in_dir(const char* dirname, const char* filename, fat
     cluster = dir_entry.start_cluster;
 
     while (!fat_cluster_is_eof(cluster)) {
+        if (!remaining-- || cluster - 2 >= fat_params.cluster_count) return FAT_ERR_FORMAT;
         cluster_sector = fat_params.data_sector + ((cluster - 2) * fat_params.sectors_per_cluster);
 
         for (sector_idx = 0; sector_idx < fat_params.sectors_per_cluster; sector_idx++) {

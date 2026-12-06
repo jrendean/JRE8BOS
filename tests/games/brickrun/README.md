@@ -21,7 +21,7 @@ that an early text label means slow initial drawing has finished. Failures save
 a screenshot; native stderr is preserved before the harness checks its exit code.
 
 Results, screenshots, maps and logs go under ignored output/. Physical test scope
-and open timing/collision/release gates are in [BRICKRUN](../../../docs/BRICKRUN.md).
+and open timing/collision/release gates are in [BRICKRUN](../../../docs/games/BRICKRUN.md).
 No BASIC or old amplifier hardware suite is required for this new game candidate.
 
 Responsiveness regressions add fractional mouse/count extremes, bounded burst

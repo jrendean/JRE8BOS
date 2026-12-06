@@ -1,11 +1,7 @@
 #include "app_common.h"
+#include "app_path.h"
 #include "app_fat_write.h"
 #include "app_status.h"
-
-static unsigned char ren_is_current_drive(const char* path) {
-    return (unsigned char)(path[1] != ':' ||
-                           path[0] == 'A' || path[0] == 'a');
-}
 
 static const char* ren_last_separator(const char* path) {
     const char* last_sep = 0;
@@ -20,21 +16,12 @@ static const char* ren_last_separator(const char* path) {
     return last_sep;
 }
 
-static const char* ren_strip_drive(const char* path) {
-    if (path[0] != '\0' && path[1] == ':' &&
-        (path[0] == 'A' || path[0] == 'a')) {
-        return path + 2;
-    }
-
-    return path;
-}
-
 static unsigned char ren_same_parent(const char* old_path, const char* new_path) {
     const char* old_sep;
     const char* new_sep;
 
-    old_path = ren_strip_drive(old_path);
-    new_path = ren_strip_drive(new_path);
+    old_path = app_path_strip_current_drive(old_path);
+    new_path = app_path_strip_current_drive(new_path);
     old_sep = ren_last_separator(old_path);
     new_sep = ren_last_separator(new_path);
     if (old_sep == 0 || new_sep == 0) {
@@ -73,14 +60,14 @@ void transient_main(void) {
         app_exit(1);
         return;
     }
-    if (!ren_is_current_drive(argv[1]) || !ren_is_current_drive(argv[2])) {
+    if (!app_path_is_current_drive(argv[1]) || !app_path_is_current_drive(argv[2])) {
         app_puts("REN: bad drive\n");
         app_exit(1);
         return;
     }
 
     new_name = argv[2];
-    new_sep = ren_last_separator(ren_strip_drive(argv[2]));
+    new_sep = ren_last_separator(app_path_strip_current_drive(argv[2]));
     if (new_sep != 0) {
         if (!ren_same_parent(argv[1], argv[2]) || new_sep[1] == '\0') {
             app_puts("REN: move unsupported\n");

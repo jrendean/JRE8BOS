@@ -1,4 +1,15 @@
 #include "fat_internal.h"
+static const char* fat_path_separator(const char* path) {
+    while (*path != '\0') {
+        if (*path == '/' || *path == '\\') {
+            return path;
+        }
+        path++;
+    }
+
+    return 0;
+}
+
 
 static fat_status_t fat_rename_at_lba(unsigned int lba,
                                       unsigned int offset,
@@ -24,6 +35,7 @@ fat_status_t fat_rename_path(const char* old_path, const char* new_filename) {
     unsigned int new_parent_cluster;
     char old_filename[FAT_MAX_FILENAME];
     char new_leaf[FAT_MAX_FILENAME];
+    const char* new_name = new_filename;
     unsigned char old_raw_name[11];
     unsigned char new_raw_name[11];
     unsigned int entry_lba;
@@ -51,21 +63,18 @@ fat_status_t fat_rename_path(const char* old_path, const char* new_filename) {
         if (old_parent_is_root != new_parent_is_root || old_parent_cluster != new_parent_cluster) {
             return FAT_ERR_DENIED;
         }
-    } else {
-        if (!fat_copy_path_part(new_leaf, sizeof(new_leaf), new_filename, 0)) {
-            return FAT_ERR_NOTFOUND;
-        }
+        new_name = new_leaf;
     }
 
     if (!fat_format_8_3_name(old_filename, old_raw_name) ||
-        !fat_format_8_3_name(new_leaf, new_raw_name)) {
+        !fat_format_8_3_name(new_name, new_raw_name)) {
         return FAT_ERR_NOTFOUND;
     }
     if (fat_raw_name_equals(old_raw_name, new_raw_name)) {
         return FAT_OK;
     }
 
-    status = fat_find_in_location(old_parent_is_root, old_parent_cluster, new_leaf, &existing, 0, 0);
+    status = fat_find_in_location(old_parent_is_root, old_parent_cluster, new_name, &existing, 0, 0);
     if (status == FAT_OK) {
         return FAT_ERR_EXISTS;
     }

@@ -1,17 +1,5 @@
 #include "fat_internal.h"
 
-static unsigned char fat_label_is_valid_char(char c) {
-    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-        return 1;
-    }
-    switch (c) {
-        case '$': case '%': case '\'': case '-': case '_': case '@': case '~': case '`':
-        case '!': case '(': case ')': case '{': case '}': case '^': case '#': case '&':
-            return 1;
-    }
-    return 0;
-}
-
 static unsigned char fat_format_volume_label(const char* label, unsigned char* out) {
     unsigned int i;
 
@@ -26,7 +14,7 @@ static unsigned char fat_format_volume_label(const char* label, unsigned char* o
             label[i] == '\\' || label[i] == ':') {
             return 0;
         }
-        if (!fat_label_is_valid_char(label[i])) {
+        if (!fat_is_valid_name_char(label[i])) {
             return 0;
         }
         out[i] = (unsigned char)fat_upper_char(label[i]);
@@ -80,7 +68,7 @@ static fat_status_t fat_write_root_label(const unsigned char* raw_label) {
                 free_offset = entry_idx << 5;
             }
             if (dir_entry_ptr[0] == 0x00) {
-                break;
+                goto insert_label;
             }
             if (is_deleted(dir_entry_ptr[0]) || is_lfn_entry(dir_entry_ptr[11])) {
                 continue;
@@ -97,6 +85,7 @@ static fat_status_t fat_write_root_label(const unsigned char* raw_label) {
         }
     }
 
+insert_label:
     if (free_lba == 0xFFFF) {
         return FAT_ERR_FORMAT;
     }

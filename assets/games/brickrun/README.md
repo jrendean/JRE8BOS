@@ -21,6 +21,6 @@ Resources are embedded in the COM, so no additional SD files need staging.
 | Font/cursor image | Existing SDK console font and cursor regions are read/preserved, not overwritten |
 
 Shared session cleanup restores palette, viewport, text mode and owned sound.
-See [BRICKRUN](../../../docs/BRICKRUN.md) for implementation, controls, validation
+See [BRICKRUN](../../../docs/games/BRICKRUN.md) for implementation, controls, validation
 and the remaining complete-game gates. Sounds are short original PSG data in
 the controller source and use the shared finite sequencer.

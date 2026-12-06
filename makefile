@@ -137,7 +137,7 @@ APP_SRCS_TYPE = src/apps/type.c src/apps/app_status.c
 APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
 APP_SRCS_LABEL = src/apps/label.c src/apps/app_decimal.c src/apps/app_status.c $(APP_FAT_INFO_SRCS) $(APP_FAT_LABEL_SRCS)
 APP_SRCS_PWD = src/apps/pwd.c
-APP_SRCS_DIR = src/apps/dir.c src/apps/app_decimal.c src/apps/app_decimal_field.c src/apps/app_status.c
+APP_SRCS_DIR = src/apps/dir.c src/apps/app_file_path.c src/apps/app_decimal.c src/apps/app_decimal_field.c src/apps/app_status.c
 APP_SRCS_DATE = src/apps/date.c src/apps/app_platform_i2c.c \
 	src/drivers/i2c.c src/drivers/rtc_mcp7940n.c
 APP_SRCS_I2C = src/apps/i2cdiag.c src/apps/app_platform_i2c.c src/drivers/i2c.c
@@ -150,7 +150,7 @@ APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c $(APP_FAT_MKDIR_SRCS)
 APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c $(APP_FAT_RMDIR_SRCS)
 APP_SRCS_COPY = src/apps/copy.c src/apps/app_status.c $(APP_FAT_COPY_SRCS)
 APP_SRCS_MOVE = src/apps/move.c src/apps/app_status.c $(APP_FAT_MOVE_SRCS)
-APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_status.c $(APP_FAT_ATTR_SRCS)
+APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_file_path.c src/apps/app_status.c $(APP_FAT_ATTR_SRCS)
 APP_SRCS_MEM = src/apps/mem.c
 # Benchmark-only compiler experiments: never change SYSTEM/other app flags.
 ifneq ($(filter command environment,$(origin SIEVE_CC65_FLAGS) $(origin SIEVE_Z80_FLAGS)),)
@@ -424,7 +424,7 @@ system_6502: directories
 		src/platform/6502/sys/os_call_entry.s \
 		src/platform/6502/sys/memory_bank_6502.s \
 		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c \
-		src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
+		src/sys/sys_string.c src/sys/sys_path.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \
 		src/drivers/driver_input_adapter.c \
 		src/drivers/driver_vera_text.c \
@@ -529,7 +529,7 @@ system_z80: directories
 		src/platform/z80/sys/system_image_start.asm \
 		src/platform/z80/sys/memory_bank_copy_z80.asm \
 		src/platform/z80/sys/os_call_entry.asm \
-		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_parse.c src/sys/commands.c \
+		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_path.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \
 		src/drivers/driver_input_adapter.c \
 		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c \

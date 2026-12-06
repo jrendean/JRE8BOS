@@ -1,6 +1,6 @@
 param(
     [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { '' }),
-    [ValidateRange(0,29)][int[]]$Cases=@(0..29)
+    [ValidateRange(0,50)][int[]]$Cases=@(0..50)
 )
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
@@ -11,7 +11,7 @@ $compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $sources = @('tests/fat/memory_test.c', 'src/drivers/fat_read.c',
     'src/drivers/fat_legacy_lookup.c',
-    'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c', 'src/drivers/fat_file_write.c',
+    'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c', 'src/drivers/fat_file_write.c', 'src/drivers/fat_file_append.c',
     'src/drivers/fat_delete.c', 'src/drivers/fat_rename.c', 'src/drivers/fat_rmdir.c',
     'src/drivers/fat_entry_reload.c', 'src/apps/app_fat_copy.c', 'src/apps/app_fat_del.c', 'src/apps/app_fat_prepare.c')
 $objects = @()
@@ -30,7 +30,10 @@ $scenarios = @('multi-cluster', 'empty', 'partial', 'nested', 'partition',
     'write-empty-new', 'write-empty-replace', 'write-data-failure', 'write-full',
     'write-readonly', 'write-directory-failure', 'write-nested', 'write-read-failure',
     'stream-new','stream-replace','stream-source-failure','stream-empty','read-cursor',
-    'delete-slot','rename-slot','rmdir-slot')
+    'delete-slot','rename-slot','rmdir-slot', 'append-retained-tail', 'append-partial-tail',
+    'append-publish-retry', 'append-new-cluster', 'append-truncated', 'append-empty-chain', 'volume-bound', 'bpb-overflow', 'cluster-power',
+    'partition-fallback', 'cluster-range', 'lookup-cycle', 'iterator-cycle', 'insert-cycle', 'rmdir-cycle',
+    'bad-cluster', 'truncated-read', 'wide-volume-bound', 'free-cluster-link', 'append-missing-chain', 'reject-fat12-partition')
 foreach ($mode in $Cases) {
     Write-Host "6502 FAT scenario: $($scenarios[$mode])"
     & $simulator $binary "$mode"
@@ -74,3 +77,5 @@ foreach ($mode in $Cases) {
     }
     Write-Host "Z80 FAT scenario passed: $($scenarios[$mode])"
 }
+
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-fat-label -Sources @('tests/fat/label_test.c','src/drivers/fat_read.c','src/drivers/fat_legacy_lookup.c','src/drivers/fat_write_common.c','src/drivers/fat_media.c','src/drivers/fat_label.c') -SymbolPrefix label_test -Z80Define FAT_LABEL_Z80_TEST -ToolRoot $ToolRoot

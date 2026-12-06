@@ -43,7 +43,7 @@ Studio C++ workload update; WSL is an optional portability-test environment.
    X16-specific device dependencies in the JRE8BOS machine bus.
    Checkpoint: independent initial VERA register/VRAM/SPI model boots the current
    guest. Original RTL contradicts guest slow/Auto-TX constants; see
-   [SPI review](../../docs/VERA_SPI_REVIEW.md). No X16 code imported yet. Rendering,
+   [SPI review](../../docs/hardware/VERA_SPI_REVIEW.md). No X16 code imported yet. Rendering,
    PSG/PCM, reset/CDC/raster accuracy, FX and version identification remain open.
 5. **Raw SD and unmodified boot.** Add sector backend with read-only base and
    disposable write overlays, then real SD command/response/data state beneath

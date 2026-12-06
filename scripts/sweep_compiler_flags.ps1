@@ -76,8 +76,5 @@ $results |
         }
     }
 
-if ($cases[0] -ne $default) {
-    Run-Build $target $varName $default $binPath | Out-Null
-} else {
-    Run-Build $target $varName $default $binPath | Out-Null
-}
+# Leave the experiment directory holding its default-profile build.
+Run-Build $target $varName $default $binPath | Out-Null

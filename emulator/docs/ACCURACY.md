@@ -20,7 +20,7 @@ VERA module-specific source baseline: the user identified `jburks/vera-module`;
 its default `rev4-clean` commit `65bd5378df14f63354c74bbf189820299debd834`
 has matching FPGA-source/doc blob IDs to the original rev4 reference (101 files).
 The SPI register bits match the current emulator. This identifies a source
-baseline, not the flashed bitstream. See [SPI review](../../docs/VERA_SPI_REVIEW.md)
+baseline, not the flashed bitstream. See [SPI review](../../docs/hardware/VERA_SPI_REVIEW.md)
 for hashes, branch distinctions and remaining physical-module identification.
 The user also confirmed purchase from Wavicle's Tindie VERA listing. Supplemental
 seller advertising includes X16-enhanced features, so default-branch source

@@ -17,6 +17,8 @@ static unsigned char parse_number(const char** text, unsigned int* value,
     unsigned char digits = 0;
     unsigned int result = 0;
     while (**text >= '0' && **text <= '9' && digits < max) {
+        /* Five decimal digits can overflow the target's 16-bit unsigned int. */
+        if (result > 6553U || (result == 6553U && **text > '5')) return 0;
         result = (unsigned int)(result * 10 + (unsigned int)(**text - '0'));
         (*text)++;
         digits++;

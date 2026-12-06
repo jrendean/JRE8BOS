@@ -136,6 +136,18 @@ int main(int argc,char **argv)
         goto finished;
     }
     wait(0,"A:\\>");
+    if(!strcmp(test,"cache-check")) {
+        unsigned run;
+        for(run=0;run<2;++run) {
+            offset=command("BASIC BASIC/CACHECHK.BAS\r","A:\\>");
+            CHECK(strstr(serial+offset,"PASS: LANGUAGE AND FILE CACHE"));
+            CHECK(strstr(serial+offset,"PASS: DEVICE AND GRAPHICS CACHE"));
+            CHECK(strstr(serial+offset,"CACHE CHECK COMPLETE"));
+            CHECK(!strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
+            CHECK(!machine->mmu.bank_enabled && machine->vera.regs[13]==0x60);
+        }
+        goto finished;
+    }
     if(!strcmp(test,"atom-check")) {
         offset=command("BASIC BASIC/ATOMCHK.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"PASS: ENGINE ATOMS, ARRAYS AND DEVICE FUNCTIONS"));
@@ -1351,7 +1363,8 @@ int main(int argc,char **argv)
     offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5"));
     CHECK(!strstr(serial,"? Syntax error in"));
 finished:
-    if(!strcmp(test,"atom-check")) printf("PASS: %s engine atom check file\n",argv[1]);
+    if(!strcmp(test,"cache-check")) printf("PASS: %s combined BASIC cache check and cached relaunch\n",argv[1]);
+    else if(!strcmp(test,"atom-check")) printf("PASS: %s engine atom check file\n",argv[1]);
     else if(!strcmp(test,"brickrun-cache")) printf("PASS: %s cached BRICKRUN pointer and collection reset\n",argv[1]);
     else if(!strcmp(test,"rom-monitor")) printf("PASS: %s ROM recovery monitor commands\n",argv[1]);
     else if(!strcmp(test,"audit-palette")) printf("PASS: %s ROM uploaded all 512 palette bytes\n",argv[1]);

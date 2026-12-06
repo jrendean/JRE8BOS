@@ -1,5 +1,7 @@
 # BASIC remaining work, excluding PSG/audio
 
+2026-12-06: [loading/transfer batch](completed/TRANSFER_BATCH.md) completes the next bounded performance work. Automatic checks and CACHECHK.BAS on both physical systems pass by user report, 2026-12-06. No additional language features or old manual suites are part of this batch.
+
 2026-12-06: [engine atom fast path](completed/ENGINE_ATOMS.md) implements a bounded scalar optimization. Compiler/native checks and ATOMCHK.BAS on both physical systems pass by user report, 2026-12-06. Do not repeat older release suites. The report records the small memory cost and overlay/loading priorities.
 
 Updated 2026-12-02. Current [six-scenario batch](completed/BASIC_VALIDATION_BATCH.md)
@@ -70,4 +72,4 @@ core graphics TEXT, four-image sprites, input and ordinary LOAD/SAVE already exi
 The system-wide sharing review is in [ROADMAP](../ROADMAP.md#general-cleanup-items).
 Native games/apps call shared services directly and incur no BASIC interpreter
 cost; see [SDK](../SDK.md#basic-and-native-applications). Host-only measurements
-and documentation work require no hardware testing. Audio acceptance is complete. The shared PSG sequencer core is tested; BASIC/native integration is the next feature slice, held until the next work session.
+and documentation work require no hardware testing. Audio acceptance is complete. Shared PSG sequencer and BASIC/native integration are hardware-accepted; further sound features are separate proposals.

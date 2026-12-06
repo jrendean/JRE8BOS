@@ -6,6 +6,7 @@ $testRoot=Join-Path $repoRoot 'output/tests/basic'
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name basic-frontend-input -Sources @('tests/basic/frontend_input.c','src/apps/app_input_state.c') -SourcesZ80 @('src/apps/basic/basic_mouse_queue.c') -SymbolPrefix frontend_input -Z80Define FRONTEND_INPUT_Z80 -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_basic_mouse_queue.ps1') -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name basic-module-restore -Sources @('tests/basic/frontend_input.c','src/apps/app_input_state.c') -SourcesZ80 @('src/apps/basic/basic_mouse_queue.c') -SymbolPrefix frontend_input -Z80Define FRONTEND_INPUT_Z80 -Definitions @('FRONTEND_MODULE_TEST') -Z80LoadAddress 0x8400 -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name basic-input-kind -Sources @('tests/basic/input_kind.c','src/apps/basic/basic_value.c') -SymbolPrefix input_kind -Z80Define INPUT_KIND_Z80_TEST -Definitions @('BASIC_ENGINE') -ToolRoot $ToolRoot
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $objects=@()

@@ -25,6 +25,8 @@ static basic_runtime runtime={
 #define interpreter runtime.interpreter
 #define input interpreter.text
 static unsigned char cache_valid;
+/* Page-rounded high-water extent overwritten since a verified engine image. */
+static unsigned char engine_dirty;
 static unsigned char io_store=BASIC_NO_STORE;
 #define state_store runtime.service_store
 #ifdef _Z80
@@ -235,27 +237,38 @@ unsigned char basic_module_restore(unsigned char store,unsigned int offset,void*
 unsigned char basic_engine_transfer(void) {
     return engine->cache.store(interpreter.spare,0,BASIC_ENGINE_BYTES,engine_buffer);
 }
-typedef struct { unsigned int exact[4],offset; unsigned char kind,mask; const char* path; unsigned char pad[2]; } module;
+typedef struct { unsigned int exact[4],offset; unsigned char kind,mask; const char* path; unsigned char inverse,pages; } module;
 typedef char module_descriptor_size[(sizeof(module)==16)?1:-1];
+typedef char engine_data_prefix_fits[(BASIC_ENGINE_DATA_BYTES<=256)?1:-1];
+#define DIRTY_PAGES(bss,size) (((bss)+(size)-APP_OVERLAY_BASE+255U)>>8)
 static const module modules[7]={
-    {{BASIC_CONTROL_BYTES,BASIC_CONTROL_ENTRY,BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES},BASIC_CONTROL_OFFSET,APP_OVERLAY_BASICCTL,1,"\\OS\\BASICCTL.OVL",{254,0}},
-    {{BASIC_DEVICE_BYTES,BASIC_DEVICE_ENTRY,BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES},BASIC_DEVICE_OFFSET,APP_OVERLAY_BASICDEV,2,"\\OS\\BASICDEV.OVL",{253,0}},
-    {{BASIC_ENGINE_BYTES,BASIC_ENGINE_ENTRY,BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES},0,APP_OVERLAY_BASIC,4,"\\OS\\BASIC.OVL",{251,0}},
-    {{BASIC_IO_BYTES_IMAGE,BASIC_IO_ENTRY,BASIC_IO_BSS,BASIC_IO_BSS_BYTES},16384,APP_OVERLAY_BASICIO,8,"\\OS\\BASICIO.OVL",{247,0}},
-    {{BASIC_STR_BYTES,BASIC_STR_ENTRY,BASIC_STR_BSS,BASIC_STR_BSS_BYTES},32768U,APP_OVERLAY_BASICSTR,16,"\\OS\\BASICSTR.OVL",{239,0}},
-    {{BASIC_MEM_BYTES,BASIC_MEM_ENTRY,BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES},49152U,APP_OVERLAY_BASICMEM,32,"\\OS\\BASICMEM.OVL",{159,0}},
-    {{BASIC_FIL_BYTES,BASIC_FIL_ENTRY,BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES},49152U,APP_OVERLAY_BASICFIL,64,"\\OS\\BASICFIL.OVL",{159,0}}
+    {{BASIC_CONTROL_BYTES,BASIC_CONTROL_ENTRY,BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES},BASIC_CONTROL_OFFSET,APP_OVERLAY_BASICCTL,1,"\\OS\\BASICCTL.OVL",254,DIRTY_PAGES(BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES)},
+    {{BASIC_DEVICE_BYTES,BASIC_DEVICE_ENTRY,BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES},BASIC_DEVICE_OFFSET,APP_OVERLAY_BASICDEV,2,"\\OS\\BASICDEV.OVL",253,DIRTY_PAGES(BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES)},
+    {{BASIC_ENGINE_BYTES,BASIC_ENGINE_ENTRY,BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES},0,APP_OVERLAY_BASIC,4,"\\OS\\BASIC.OVL",251,DIRTY_PAGES(BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES)},
+    {{BASIC_IO_BYTES_IMAGE,BASIC_IO_ENTRY,BASIC_IO_BSS,BASIC_IO_BSS_BYTES},16384,APP_OVERLAY_BASICIO,8,"\\OS\\BASICIO.OVL",247,DIRTY_PAGES(BASIC_IO_BSS,BASIC_IO_BSS_BYTES)},
+    {{BASIC_STR_BYTES,BASIC_STR_ENTRY,BASIC_STR_BSS,BASIC_STR_BSS_BYTES},32768U,APP_OVERLAY_BASICSTR,16,"\\OS\\BASICSTR.OVL",239,DIRTY_PAGES(BASIC_STR_BSS,BASIC_STR_BSS_BYTES)},
+    {{BASIC_MEM_BYTES,BASIC_MEM_ENTRY,BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES},49152U,APP_OVERLAY_BASICMEM,32,"\\OS\\BASICMEM.OVL",159,DIRTY_PAGES(BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES)},
+    {{BASIC_FIL_BYTES,BASIC_FIL_ENTRY,BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES},49152U,APP_OVERLAY_BASICFIL,64,"\\OS\\BASICFIL.OVL",159,DIRTY_PAGES(BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES)}
 };
 static void* load_module(unsigned char index) {
     const module* m=&modules[index]; void* api; unsigned char mask=m->mask;
     unsigned char store=index>=4?io_store:index>=2?interpreter.spare:state_store;
-    if((cache_valid&mask) && basic_module_restore(store,m->offset,(void*)APP_OVERLAY_BASE,m->exact[0])) {
-        memset((void*)m->exact[2],0,m->exact[3]); return (void*)m->exact[1];
+    unsigned int bytes=m->exact[0];
+    if(index!=2 && m->pages>engine_dirty) engine_dirty=m->pages;
+    if(index==2 && engine_dirty<DIRTY_PAGES(APP_OVERLAY_BASE+BASIC_ENGINE_BYTES,0))
+        bytes=(unsigned int)engine_dirty<<8;
+    if((cache_valid&mask) && basic_module_restore(store,m->offset,(void*)APP_OVERLAY_BASE,bytes)) {
+        memset((void*)m->exact[2],0,m->exact[3]); api=(void*)m->exact[1];
+    } else {
+        /* Paired roles share one cache slot; clear its other owner before writes. */
+        cache_valid&=m->inverse;
+        api=app_overlay_load(m->path,m->kind,4,m->exact);
+        if(api && store!=BASIC_NO_STORE && ((const app_overlay_cache_api*)api)->store(store,m->offset,m->exact[0],engine_buffer)) cache_valid|=mask;
     }
-    /* Paired roles share one cache slot; clear its other owner before writes. */
-    cache_valid&=m->pad[0];
-    api=app_overlay_load(m->path,m->kind,4,m->exact);
-    if(api && store!=BASIC_NO_STORE && ((const app_overlay_cache_api*)api)->store(store,m->offset,m->exact[0],engine_buffer)) cache_valid|=mask;
+    /* The compiler/link gates put all mutable engine DATA in the first page.
+     * Only the untouched CODE/RODATA suffix survives. A failed load clears
+     * its cache-valid bit, so it must reload fully before reuse is possible. */
+    if(index==2) engine_dirty=1;
     return api;
 }
 static unsigned char device(unsigned char stopping) {
@@ -292,6 +305,7 @@ void transient_main(void) {
             if(service.io) service.io->execute(&interpreter);
             else { interpreter.error=BASIC_IO; interpreter.request=0; }
         } else if(runtime.operation==BASIC_OP_WRITE) {
+            engine_dirty=255; /* Unpinned writer may replace the whole region. */
             service.writer=(const app_file_overlay_api*)app_overlay_load("\\OS\\FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *service.writer,0);
             if(!service.writer || service.writer->replace_object(pending_save,interpreter.active,interpreter.used,(unsigned char*)interpreter.io)!=FAT_OK)
                 interpreter.error=BASIC_IO;

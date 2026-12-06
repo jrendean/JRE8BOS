@@ -5,6 +5,7 @@ param(
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'test_resource.ps1') -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name overlay-crc -Sources @('tests/control/overlay_crc_test.c') -SymbolPrefix crc_test -Z80Define CRC_Z80_TEST -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_vera_assets.ps1')
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-utilities -Sources @('tests/control/utility_test.c','src/sys/sys_parse.c','src/sys/sys_string.c') -SymbolPrefix utility_test -Z80Define UTILITY_Z80_TEST -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-decimal -Sources @('tests/control/decimal_test.c','src/apps/app_decimal.c','src/apps/app_decimal_field.c') -SymbolPrefix decimal_test -Z80Define DECIMAL_Z80_TEST -ToolRoot $ToolRoot

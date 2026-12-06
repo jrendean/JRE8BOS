@@ -49,7 +49,12 @@ try {
             if(!$edges.Count -or ($edges | Measure-Object Cycles -Sum).Sum -gt $row.Cycles){throw "Invalid transfer profile: $board $($row.Workload)"}
             foreach($edge in $edges | Where-Object Mode -eq 'cache') {
                 $bytes=(Get-Item -LiteralPath (Join-Path $BasicRoot "$board/$($edge.To).OVL")).Length-20
-                if($edge.ReadBytes -ne $bytes*$edge.Calls -or $edge.WriteBytes -ne 0){throw "Cached payload mismatch: $board $($row.Workload) $($edge.To)"}
+                $image=[IO.File]::ReadAllBytes((Join-Path $BasicRoot "$board/$($edge.To).OVL"))
+                if($edge.To -eq 'BASIC' -and $image[4] -ge 17) {
+                    # Engine prefix reuse is independently checked by the module
+                    # fixture. Trace counters still bound every completed read.
+                    if($edge.ReadBytes -lt 256*$edge.Calls -or $edge.ReadBytes -gt $bytes*$edge.Calls -or $edge.WriteBytes -ne 0){throw "Engine prefix transfer mismatch: $board $($row.Workload)"}
+                } elseif($edge.ReadBytes -ne $bytes*$edge.Calls -or $edge.WriteBytes -ne 0){throw "Cached payload mismatch: $board $($row.Workload) $($edge.To)"}
             }
         }
     }

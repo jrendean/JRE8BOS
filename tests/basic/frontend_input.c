@@ -12,19 +12,36 @@ static os_vector_table_t services;
 #define os (&services)
 #define IMAGE_TUPLE(name) BASIC_##name##_BYTES=128, BASIC_##name##_ENTRY=0x4200, \
     BASIC_##name##_BSS=0x4300, BASIC_##name##_BSS_BYTES=1
-enum { IMAGE_TUPLE(ENGINE), IMAGE_TUPLE(CONTROL), IMAGE_TUPLE(DEVICE),
+#ifndef FRONTEND_MODULE_TEST
+enum { BASIC_ENGINE_DATA_BYTES=3,IMAGE_TUPLE(ENGINE), IMAGE_TUPLE(CONTROL), IMAGE_TUPLE(DEVICE),
        IMAGE_TUPLE(STR), IMAGE_TUPLE(MEM), IMAGE_TUPLE(FIL),
        BASIC_IO_BYTES_IMAGE=128,BASIC_IO_ENTRY=0x4200,BASIC_IO_BSS=0x4300,BASIC_IO_BSS_BYTES=1 };
+#else
+#define IMAGE(name,bytes,bss,size) BASIC_##name##_BYTES=bytes,BASIC_##name##_ENTRY=0x4200,BASIC_##name##_BSS=bss,BASIC_##name##_BSS_BYTES=size
+enum { BASIC_ENGINE_DATA_BYTES=3,
+    IMAGE(ENGINE,4096,0x5200,0),IMAGE(CONTROL,1024,0x4600,16),
+    IMAGE(DEVICE,2048,0x4A00,2),IMAGE(STR,3072,0x4E00,0),
+    IMAGE(MEM,3584,0x5000,0),IMAGE(FIL,3840,0x5100,0),
+    BASIC_IO_BYTES_IMAGE=600,BASIC_IO_ENTRY=0x4200,BASIC_IO_BSS=0x4458,BASIC_IO_BSS_BYTES=0 };
+#endif
 #include "../../src/apps/basic/basic_app.c"
 
 volatile unsigned int frontend_input_failure;
 volatile unsigned char frontend_input_finished;
 static os_input_event_t incoming[4];
-static unsigned char incoming_at,incoming_count,read_fault,write_fault;
+static unsigned char incoming_at,incoming_count;
+#ifndef FRONTEND_MODULE_TEST
+static unsigned char read_fault,write_fault;
 #ifdef _6502
 static unsigned char retained[BASIC_INPUT_BYTES];
 #endif
 static app_input_state_t observed;
+#endif
+#ifdef FRONTEND_MODULE_TEST
+static unsigned char poll_input(os_input_event_t*);
+static unsigned char read_object(unsigned char,unsigned int,unsigned char*,unsigned int,unsigned int*);
+#include "module_restore.inc"
+#endif
 #define CHECK(c) do { if(!(c)) { frontend_input_failure=__LINE__; return; } } while(0)
 static unsigned char poll_input(os_input_event_t* out) {
     if(incoming_at==incoming_count) return 0;
@@ -32,6 +49,9 @@ static unsigned char poll_input(os_input_event_t* out) {
 }
 static unsigned char read_object(unsigned char id,unsigned int at,unsigned char* out,
     unsigned int n,unsigned int* done) {
+#ifdef FRONTEND_MODULE_TEST
+    return module_read(id,at,out,n,done);
+#else
     (void)id; *done=0;
 #ifdef _6502
     if(read_fault) { read_fault=0; return MEMORY_BANK_BAD_RANGE; }
@@ -41,7 +61,9 @@ static unsigned char read_object(unsigned char id,unsigned int at,unsigned char*
     (void)at; (void)out; (void)n;
 #endif
     return MEMORY_BANK_OK;
+#endif
 }
+#ifndef FRONTEND_MODULE_TEST
 static unsigned char write_object(unsigned char id,unsigned int at,const unsigned char* in,
     unsigned int n,unsigned int* done) {
     (void)id; *done=0;
@@ -54,12 +76,18 @@ static unsigned char write_object(unsigned char id,unsigned int at,const unsigne
 #endif
     return MEMORY_BANK_OK;
 }
+#endif
 void* app_overlay_load(const char* path,unsigned char kind,unsigned int n,const unsigned int* exact) {
+#ifdef FRONTEND_MODULE_TEST
+    return module_load(path,kind,n,exact);
+#else
     (void)path; (void)kind; (void)n; (void)exact; return 0;
+#endif
 }
 void bdos_console_putc(char c) { (void)c; }
 void bdos_console_puts(const char* text) { (void)text; }
 void bdos_exit(unsigned char code) { (void)code; }
+#ifndef FRONTEND_MODULE_TEST
 static void reset(void) {
     state_store=9; event_head=event_tail=0; event_lost=0;
     incoming_at=incoming_count=read_fault=write_fault=0;
@@ -80,7 +108,11 @@ static unsigned char loss(const os_input_event_t* e) {
     return e->type==INPUT_ADAPTER_MSG_STATUS && !e->device &&
         e->value_lo==INPUT_ADAPTER_STATUS_INPUT_LOST && !e->value_hi;
 }
+#endif
 static void test(void) {
+#ifdef FRONTEND_MODULE_TEST
+    test_modules();frontend_input_finished=(unsigned char)!frontend_input_failure;return;
+#else
     os_input_event_t out;
     services.input_poll=poll_input; services.mem_bank_object_read=read_object;
     services.mem_bank_object_write=write_object;
@@ -111,6 +143,7 @@ static void test(void) {
     CHECK(event(&out) && !loss(&out) && !out.value_lo);
     CHECK(!event(&out));
     frontend_input_finished=1;
+#endif
 }
 void frontend_input_stop(void) {}
 #ifdef FRONTEND_INPUT_Z80
@@ -119,6 +152,11 @@ void system_main(void) { test(); frontend_input_stop(); }
 int main(void) {
     test(); frontend_input_stop();
     if(frontend_input_failure) { printf("Frontend input failure at %u\n",frontend_input_failure); return 1; }
-    puts("PASS: frontend input loss ordering, bank faults and fresh button state"); return 0;
+#ifdef FRONTEND_MODULE_TEST
+    puts("PASS: engine overwrite extents, mutable prefix, failures and BSS reset");
+#else
+    puts("PASS: frontend input loss ordering, bank faults and fresh button state");
+#endif
+    return 0;
 }
 #endif

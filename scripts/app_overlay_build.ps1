@@ -18,6 +18,12 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         if(!$fixedImage) {
             $layout=$layout.Replace('start=$2D00, size=$5200','start=$4200, size=$3B00')
             $layout=$layout.Replace('STARTUP:  load=RAM, type=ro;','STARTUP:  load=RAM, type=ro, optional=yes;')
+            # The engine's initialized mutable bytes must be in its prefix.
+            # Code/RODATA then form an immutable suffix eligible for reuse.
+            if($name -eq 'BASIC') {
+                $layout=$layout.Replace('  CODE:     load=RAM, type=ro;',"  DATA:     load=RAM, type=rw, define=yes;`r`n  CODE:     load=RAM, type=ro;")
+                $layout=$layout.Replace('  DATA:     load=RAM, type=rw;','')
+            }
         }
         [IO.File]::WriteAllText($config,$layout,[Text.Encoding]::ASCII)
         $arguments=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps')+$defines+$sources+@('-C',$config,'-m',$map,'-vm','-o',$binary)
@@ -58,7 +64,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         $entry=Address $text '_app_overlay_api'
         if($entry -lt $base -or $entry -ge $base+$bytes.Length) { throw 'Overlay API outside image' }
         $kind=if($name -eq 'BASIC'){1}elseif($name -eq 'BASICIO'){3}elseif($name -eq 'BASICSTR'){4}elseif($name -eq 'BASICMEM'){5}elseif($name -eq 'BASICCTL'){6}elseif($name -eq 'BASICDEV'){7}elseif($name -eq 'VI'){8}elseif($name -eq 'BASICFIL'){9}else{2}; $cpu=if($Machine -eq '6502'){1}else{2}
-        $version=if($name -like 'BASIC*'){16}else{12}
+        $version=if($name -like 'BASIC*'){17}else{12}
         $header=[byte[]](74,56,79,86,$version,$cpu,$kind,0,0,0,0,0,0,0,0,0,0,0,0,0)
         $fields=@($base,$bytes.Length,$entry,$bss,$bssSize)
         for($i=0;$i -lt $fields.Count;$i++) { $header[8+$i*2]=[byte]($fields[$i] -band 255); $header[9+$i*2]=[byte](($fields[$i] -shr 8) -band 255) }

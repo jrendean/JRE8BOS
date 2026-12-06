@@ -1,5 +1,7 @@
 # BASIC documentation and evidence
 
+- [Loading/transfer batch](completed/TRANSFER_BATCH.md): shared CRC and bounded engine prefix restores; automatic checks and CACHECHK.BAS pass on both physical systems by user report, 2026-12-06; no checks remain.
+
 - [Engine atom fast path](completed/ENGINE_ATOMS.md): measured scalar improvement with explicit code-size costs; ATOMCHK.BAS passed on both systems by user report, 2026-12-06; no checks remain.
 
 ## Current language and release scope
@@ -25,7 +27,7 @@
 
 [Scrolling and sprite resources](completed/GRAPHICS_RESOURCES.md) passed GFXCHK.BAS on both systems (2026-12-02). The selected integer BASIC milestone is complete, including math and audio cleanup/recovery. Shared timed PSG effects are also accepted; no hardware checks remain for this batch.
 
-[Session/parser and loader recovery](completed/SESSION_SPACE.md) is complete with automated validation. No new hardware scenario; the [active priorities](BASIC_NEXT_WORK.md#near-term-priority-user-direction-2026-12-02) now move to shared sound integration; small additions, scrolling and sprites are accepted.
+[Session/parser and loader recovery](completed/SESSION_SPACE.md) is complete with automated validation. No new hardware scenario; the [active priorities](BASIC_NEXT_WORK.md#near-term-priority-user-direction-2026-12-02) now include ongoing performance/memory work; shared PSG integration, small additions, scrolling and sprites are accepted.
 
 - [Bitmap entry and faster clears](completed/SCREEN_CLEAR.md): hardware-accepted; retained as historical evidence.
 

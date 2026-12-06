@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI stays 0x002E;
-module format 16 is private to this app; the shared FWRITE and VI modules remain version 12. CPU interrupts remain disconnected.
+module format 17 is private to this app; the shared FWRITE and VI modules remain version 12. CPU interrupts remain disconnected.
 
 VI.COM also uses the checked loader and FWRITE.OVL, with a separate kind-8
 VI.OVL and fixed editor context. Its code cache and document have their own
@@ -162,14 +162,14 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 16
+## Private module format, version 17
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | BASIC role versions 16; shared writer and VI remain 12 |
+| 4 | BASIC role versions 17; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
 | 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices, 8 VI, 9 sequential files |
 | 7 | Reserved zero |
@@ -183,7 +183,7 @@ The 20-byte header uses explicit little-endian unsigned words.
 The loader checks all identity/range fields, API size/address, exact read/EOF
 and CRC before publishing an API pointer. Cached modules additionally match the
 frontend's expected layout tuple. Older versions and wrong-CPU modules are
-rejected. Format 16 adds the BASIC random seed; format 15 added two EOF flags and owned read handles to the private context; format 14 added the fixed transfer-capture callback and uses 64/96-byte
+rejected. Format 17 establishes the engine mutable-DATA prefix/immutable-suffix layout for bounded prefix restores; the frontend tracks page-rounded overwrite extents through every module and fully invalidates after the unpinned writer. Format 16 added the BASIC random seed; format 15 added two EOF flags and owned read handles to the private context; format 14 added the fixed transfer-capture callback and uses 64/96-byte
 source/value and snapshot transfers on 6502/Z80. Z80 restores use a separate
 256-byte buffer without changing the format. FWRITE retains its version-12 ABI for VI compatibility; all
 nine matching BASIC files must be deployed together.
@@ -218,7 +218,7 @@ unchanged. Physical acceptance and worst-case stack high-water remain separate.
 Further code-load optimization, graphical scrolling/layout, further sprite/resource formats, PCM/music and
 the wider BASIC language roadmap remain tracked in BASIC_PLAN.md.
 
-## Current measured regions (2026-12-02, format 16)
+## Historical measured regions (2026-12-02, format 16)
 
 | Module | 6502 payload/BSS; end | Z80 payload/BSS; end |
 | --- | --- | --- |
@@ -244,3 +244,16 @@ all region limits remain enforced. BASICCTL owns deferred formatted PRINT items
 as well as string commits, and BASICMEM owns checked sprite positioning.
 
 2026-12-03 effect candidate: retained device state appends seven bytes for one sequencer, below the existing 768-byte boundary before channel state. CIRCLE moves to FILE using the same shared bitmap source with per-consumer feature selection. Device code/BSS has 63 bytes remaining on 6502; stack reservations, source capacity, bank allocation and private format stay unchanged. Exact module tuples/CRC bind matching packages; older matching-format files must not be mixed.
+
+## Engine prefix reuse (format 17)
+
+Only BASIC opts into this policy. Its compiler/link gates place all initialized
+mutable engine DATA in the first 256 bytes (cc65 jump vector), or reject a Z80
+engine with initialized DATA until a prefix is defined. Code/RODATA are immutable.
+Each intervening module's payload plus BSS raises an overwrite watermark rounded
+up to a 256-byte page; returning to a valid cached engine restores that prefix
+and always its first page. Unknown writer extents force a full restore. Cache
+read failure falls back to the fully checked loader, and failed cache publication
+cannot authorize partial reuse. New private versions reject stale format-16 files.
+Other SDK overlay users retain their full validated loads and version-12 format.
+See [the batch report](../basic/completed/TRANSFER_BATCH.md) for evidence and limits.

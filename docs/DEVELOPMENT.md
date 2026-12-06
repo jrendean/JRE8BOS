@@ -67,8 +67,13 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   Keep source in bank objects and variables/transfer buffers below `$4000`;
   switch code only after
   the engine returns. Deploy BASIC.COM/BASIC.OVL/BASICCTL.OVL/BASICDEV.OVL/
-  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/BASICFIL.OVL/FWRITE.OVL together (BASIC private format 16; shared FWRITE format 12); preserve
+  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/BASICFIL.OVL/FWRITE.OVL together (BASIC private format 17; shared FWRITE format 12); preserve
   the per-region build/CRC checks and 512-byte stack gate. See APP_OVERLAYS.md.
+  The format-17 engine cache may retain only proven immutable CODE/RODATA.
+  Keep mutable initialized DATA in its checked first-page prefix; account for
+  every replacing module's payload and BSS, and fully invalidate unpinned writes.
+  Changes to linker layout, writable code or compiler/runtime sections must update
+  these gates and the independent overwrite/readonly-write fixtures together.
 
 - Performance, memory reduction and code-sprawl review are ongoing alongside
   feature delivery. BASIC is still reported slow. Measure cold/warm SD/module

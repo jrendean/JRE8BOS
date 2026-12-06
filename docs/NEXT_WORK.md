@@ -1,5 +1,7 @@
 # Remaining work: quick wins and shared foundations
 
+Current batch: [BASIC loading/transfer performance](basic/completed/TRANSFER_BATCH.md). Automatic checks and CACHECHK.BAS pass on both physical systems by user report, 2026-12-06. This batch is closed; do not repeat its hardware checks. Deferred language/storage designs remain deferred.
+
 Current bounded follow-up: [BASIC engine atom fast path](basic/completed/ENGINE_ATOMS.md) is complete and hardware-accepted on both systems by user report, 2026-12-06. No repeat check is needed. Further performance work should prioritize measured module-copy/cold-load cost; this small parser improvement does not remove that bottleneck.
 
 2026-12-06: the [all-area code audit](audit/CODE_AUDIT_FINAL.md) and automatic

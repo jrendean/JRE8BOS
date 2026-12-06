@@ -468,3 +468,9 @@ Engine atom performance checks: `input_kind.c` exercises the production-engine
 evaluator under both compilers; native guest case `atom-check` runs the staged
 `BASIC/ATOMCHK.BAS` without input. The scoped hardware file passed on both systems by user report, 2026-12-06. No repeat check is pending; see
 [the measured report](../../docs/basic/completed/ENGINE_ATOMS.md).
+
+Combined loading/transfer follow-up: native `cache-check` runs the new
+`BASIC/CACHECHK.BAS` twice and verifies cleanup. The module variant of
+`frontend_input.c` reuses the actual loader policy with independent overwrite
+extents/failure fakes; `crc.inc` is one retained bit-serial oracle shared by
+core and standalone CRC checks. See [batch scope](../../docs/basic/completed/TRANSFER_BATCH.md).

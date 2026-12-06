@@ -18,6 +18,18 @@ $engineEntry=Address $engineMap '_app_overlay_api'
 $engineBytes=([IO.File]::ReadAllBytes((Join-Path $work 'BASIC.bin'))).Length
 $engineBss=Address $engineMap $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
 $engineBssBytes=if($Machine -eq '6502'){Address $engineMap '__BSS_SIZE__'}else{(Address $engineMap '__BSS_UNINITIALIZED_head')-$engineBss}
+# Current engine DATA is cc65's three-byte jump vector, or empty on Z80.
+# Fail closed if compiler/library changes invalidate this immutable-suffix rule.
+if($Machine -eq '6502') {
+    $engineData=Address $engineMap '__DATA_RUN__'
+    $engineDataBytes=Address $engineMap '__DATA_SIZE__'
+    if($engineData -ne 0x4200){throw 'Engine mutable DATA is not a prefix'}
+} else {
+    $engineDataBytes=0
+    foreach($section in @('data_driver','data_font','data_clib','data_lib','data_compiler','data_user','data_pcm_low')) {
+        if((Address $engineMap "__$($section)_size") -ne 0){throw 'Z80 engine has mutable initialized DATA; define its prefix before tail reuse'}
+    }
+}
 if(!$FrontendOnly) { Build 'BASICCTL' (@($syscall,'src/apps/basic/basic_control.c','src/apps/basic/basic_report.c','src/apps/basic/basic_string_commit.c','src/apps/basic/basic_string_store.c','src/apps/basic/basic_store.c','src/apps/app_bitmap_text.c','src/apps/app_platform_vera.c','src/apps/app_overlay_cache.c')+$io) @('-DBASIC_CONTROL_MODULE') $false }
 $controlMap=Get-Content (Join-Path $work 'BASICCTL.map') -Raw
 $controlBytes=([IO.File]::ReadAllBytes((Join-Path $work 'BASICCTL.bin'))).Length
@@ -53,6 +65,6 @@ foreach($pair in @(@('BASICIO','IO'),@('BASICSTR','STR'),@('BASICMEM','MEM'),@('
 if($InputDiagnostics -and $Machine -ne 'z80') { throw 'Input diagnostics currently require Z80' }
 $diagDefines=if($InputDiagnostics){@('-DBASIC_INPUT_DIAGNOSTICS')}else{@()}
 $frontendInput=if($Machine -eq 'z80'){@('src/apps/basic/basic_mouse_queue.c')}else{@()}
-Build 'stub' (@($startup,$syscall,'src/apps/basic/basic_app.c','src/apps/app_overlay.c')+$io+$frontendInput) (@("-DAPP_OVERLAY_VERSION=16","-DBASIC_ENGINE_BYTES=$engineBytes","-DBASIC_ENGINE_ENTRY=$engineEntry","-DBASIC_ENGINE_BSS=$engineBss","-DBASIC_ENGINE_BSS_BYTES=$engineBssBytes","-DBASIC_CONTROL_BYTES=$controlBytes","-DBASIC_CONTROL_BSS=$controlBss","-DBASIC_CONTROL_BSS_BYTES=$controlBssBytes","-DBASIC_CONTROL_ENTRY=$controlEntry","-DBASIC_DEVICE_BYTES=$deviceBytes","-DBASIC_DEVICE_BSS=$deviceBss","-DBASIC_DEVICE_BSS_BYTES=$deviceBssBytes","-DBASIC_DEVICE_ENTRY=$deviceEntry")+$cacheDefines+$diagDefines) $true
+Build 'stub' (@($startup,$syscall,'src/apps/basic/basic_app.c','src/apps/app_overlay.c')+$io+$frontendInput) (@("-DAPP_OVERLAY_VERSION=17","-DBASIC_ENGINE_DATA_BYTES=$engineDataBytes","-DBASIC_ENGINE_BYTES=$engineBytes","-DBASIC_ENGINE_ENTRY=$engineEntry","-DBASIC_ENGINE_BSS=$engineBss","-DBASIC_ENGINE_BSS_BYTES=$engineBssBytes","-DBASIC_CONTROL_BYTES=$controlBytes","-DBASIC_CONTROL_BSS=$controlBss","-DBASIC_CONTROL_BSS_BYTES=$controlBssBytes","-DBASIC_CONTROL_ENTRY=$controlEntry","-DBASIC_DEVICE_BYTES=$deviceBytes","-DBASIC_DEVICE_BSS=$deviceBss","-DBASIC_DEVICE_BSS_BYTES=$deviceBssBytes","-DBASIC_DEVICE_ENTRY=$deviceEntry")+$cacheDefines+$diagDefines) $true
 if($FrontendOnly) { return }
 Build-SharedFileWriter

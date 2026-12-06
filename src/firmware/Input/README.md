@@ -3,6 +3,11 @@
 This folder is for firmware that runs on a small AVR input adapter, separate
 from the 6502/Z80 OS builds.
 
+2026-12-05 follow-up: [SNES FIFO retry and loss-marker recovery](../../../docs/ATTINY_SNES_RECOVERY.md)
+is implemented and automatically validated in both profiles. The user reports the SNES hardware check passed on 2026-12-05; adapter/board count was not specified. The new main wheel HEX uses 4812 flash bytes and 154 BSS bytes.
+It changes only ATtiny firmware; its focused hardware check does not require
+replacing ROM, SYSTEM or SD files. The accepted baseline below remains historical.
+
 Current acceptance, 2026-11-29: BASIC/input recovery works on both physical
 systems with the main receive-integrity build (4770 flash bytes, BSS 153).
 Normal BASIC builds omit optional diagnostic logging. Historical promotion and
@@ -235,8 +240,8 @@ SD replacement instructions are superseded; historical evidence is retained in
 [the accepted recovery log](../../../docs/completed/INPUT_RECOVERY_LOG.md).
 ### PS/2 receive integrity follow-up (hardware accepted)
 
-Movement-only testing now produces false wheel events in raw INPUT as well as
-BASIC. Held mouse buttons do register. The current revision prepares host
+This follow-up fixed false wheel events during movement-only testing in raw
+INPUT and BASIC. Held mouse buttons also register. The revision prepares host
 packets in the foreground; the host ISR only serializes a prepared packet.
 FIFO/motion processing no longer extends host interrupt latency. PS/2 reception
 uses constant-time shifts and validates odd parity and stop bits. Damaged mouse

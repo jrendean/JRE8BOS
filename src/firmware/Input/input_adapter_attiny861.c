@@ -76,6 +76,7 @@ static volatile int mouse_pending[3];
 static unsigned char mouse_last_motion;
 
 static unsigned int snes_last_state[SNES_PORTS];
+static unsigned char snes_resync_ports;
 static unsigned char ps2_break_pending;
 static unsigned char ps2_extended_pending;
 static unsigned char ps2_shift_down;
@@ -248,8 +249,14 @@ static void host_update_ready(void) {
     unsigned char saved=SREG,lost;
     adapter_message_t next;
     cli(); lost=queue_overflow; queue_overflow=0; SREG=saved;
-    if(lost && !queue_push(ADAPT_MSG_STATUS,ADAPT_DEV_KEYBOARD,ADAPT_STATUS_INPUT_LOST,0))
-        queue_overflow=1;
+    if(lost) {
+        if(!queue_push(ADAPT_MSG_STATUS,ADAPT_DEV_KEYBOARD,ADAPT_STATUS_INPUT_LOST,0))
+            queue_overflow=1;
+        else
+            /* Clients clear held state on loss. Replay all ports after this
+             * queued marker, including unchanged holds and released ports. */
+            snes_resync_ports=(1U<<SNES_PORTS)-1U;
+    }
     if(!host_prepared_ready && host_next_message(&next)) {
         saved=SREG; cli();
         host_prepared=next; host_prepared_ready=1;
@@ -832,6 +839,7 @@ static void ps2_service_timeout(void) {
 static void snes_poll(void) {
     unsigned char bit;
     unsigned char port;
+    unsigned char port_mask=1;
     unsigned int mask = 1;
     unsigned int state[SNES_PORTS] = { 0, 0, 0, 0 };
 
@@ -857,13 +865,17 @@ static void snes_poll(void) {
     }
 
     for (port = 0; port < SNES_PORTS; port++) {
-        if (state[port] != snes_last_state[port]) {
-            snes_last_state[port] = state[port];
-            (void)queue_push(ADAPT_MSG_SNES_STATE,
+        if (state[port] != snes_last_state[port] || (snes_resync_ports & port_mask)) {
+            if (queue_push(ADAPT_MSG_SNES_STATE,
                              (unsigned char)(ADAPT_DEV_SNES1 + port),
                              (unsigned char)state[port],
-                             (unsigned char)(state[port] >> 8));
+                             (unsigned char)(state[port] >> 8))) {
+                /* A full FIFO must not make an undelivered state look sent. */
+                snes_last_state[port] = state[port];
+                snes_resync_ports &= (unsigned char)~port_mask;
+            }
         }
+        port_mask <<= 1;
     }
 }
 

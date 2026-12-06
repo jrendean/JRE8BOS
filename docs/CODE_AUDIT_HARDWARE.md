@@ -3,7 +3,7 @@
 Scope: the audit batch based on `a0dcf23`, 2026-12-04. Three checks per board;
 earlier BASIC, game, input and audio test batteries are not reopened. Software
 validation and remaining audit scope are in [the findings ledger](CODE_AUDIT_FINDINGS.md).
-Hardware acceptance is pending on both CPUs.
+All three scoped checks passed on both physical CPUs (6502 and Z80), by user report on 2026-12-05. This closes hardware acceptance for commit `e8cfdf1`; the broader repository audit remains open.
 
 The final ROMs also remove a duplicate tokenizer and unused counter: 210/164
 bytes of code recovered on 6502/Z80 and 2 bytes of RAM each. Recovery-monitor

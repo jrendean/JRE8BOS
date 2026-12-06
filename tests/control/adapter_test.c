@@ -97,11 +97,67 @@ static void pop(unsigned char type, unsigned char lo, unsigned char hi) {
     }
     assert(event.type == type && event.value_lo == lo && event.value_hi == hi);
 }
+/* Model the documented client contract: INPUT_LOST clears held state, then
+ * controller snapshots rebuild it. Exercise production polling/serialization,
+ * with constant GPIO levels representing all buttons held or all released. */
+static unsigned int snes_seen[SNES_PORTS];
+static unsigned char snes_messages,loss_messages;
+static void snes_drain(void) {
+    unsigned char count=0,port;
+    while(read_message(&event)) {
+        assert(++count<64);
+        if(event.type==ADAPT_MSG_STATUS && event.value_lo==ADAPT_STATUS_INPUT_LOST) {
+            ++loss_messages;
+            for(port=0;port<SNES_PORTS;++port) snes_seen[port]=0;
+        } else if(event.type==ADAPT_MSG_SNES_STATE) {
+            assert(event.device>=ADAPT_DEV_SNES1 && event.device<ADAPT_DEV_SNES1+SNES_PORTS);
+            snes_seen[event.device-ADAPT_DEV_SNES1]=(unsigned int)event.value_lo|((unsigned int)event.value_hi<<8);
+            ++snes_messages;
+        }
+    }
+}
+static void snes_fill(unsigned char count) {
+    while(count--) assert(queue_push(ADAPT_MSG_KEY_CHAR,ADAPT_DEV_KEYBOARD,'k',0));
+}
+static void snes_queue_recovery(void) {
+    unsigned char port;
+    assert(!read_message(&event));
+    PINA=0xFC; snes_poll(); assert(!read_message(&event));
+    /* A rejected first press must stay pending instead of becoming cached. */
+    snes_fill(QUEUE_SIZE-1); PINA=0xC0; snes_poll();
+    assert(queue_overflow);
+    for(port=0;port<SNES_PORTS;++port) assert(snes_last_state[port]==0);
+    snes_drain(); assert(loss_messages==1 && !queue_overflow);
+    snes_poll(); snes_drain(); assert(snes_messages==SNES_PORTS);
+    for(port=0;port<SNES_PORTS;++port) assert(snes_seen[port]==0xFFFFU);
+    snes_poll(); assert(!read_message(&event)); /* No duplicate steady state. */
+    /* Loss elsewhere clears the client too: unchanged held ports must replay. */
+    snes_fill(QUEUE_SIZE-1);
+    assert(!queue_push(ADAPT_MSG_KEY_CHAR,ADAPT_DEV_KEYBOARD,'x',0));
+    snes_drain(); assert(loss_messages==2);
+    for(port=0;port<SNES_PORTS;++port) assert(snes_seen[port]==0);
+    snes_poll(); snes_drain(); assert(snes_messages==2*SNES_PORTS);
+    for(port=0;port<SNES_PORTS;++port) assert(snes_seen[port]==0xFFFFU);
+    /* With one free entry, only the first port can publish its release. */
+    snes_fill(QUEUE_SIZE-2); PINA=0xFC; snes_poll();
+    assert(snes_last_state[0]==0 && queue_overflow);
+    for(port=1;port<SNES_PORTS;++port) assert(snes_last_state[port]==0xFFFFU);
+    snes_drain(); assert(loss_messages==3);
+    /* Resync uses the latest pins, not a stale snapshot from the failed poll.
+     * Alternate port states also check device identities and partial success. */
+    PINA=0xD4; snes_poll(); snes_drain();
+    for(port=0;port<SNES_PORTS;++port) assert(snes_seen[port]==(port&1?0xFFFFU:0));
+    PINA=0xFC; snes_poll(); snes_drain();
+    for(port=0;port<SNES_PORTS;++port) assert(!snes_seen[port] && !snes_last_state[port]);
+    snes_poll(); assert(!read_message(&event) && !queue_overflow);
+    puts("production SNES full-queue retry and loss-marker resync passed");
+}
 int main(void) {
     unsigned char i;
     unsigned int packets=0,n;
     long x=0,y=0,wheel=0;
     host_transaction();
+    snes_queue_recovery();
     ps2_process_keyboard_byte(0x1C); /* A */
     pop(ADAPT_MSG_KEY_DOWN,0x1C,0); pop(ADAPT_MSG_KEY_CHAR,'a',0);
     ps2_process_keyboard_byte(0xF0); ps2_process_keyboard_byte(0x1C);

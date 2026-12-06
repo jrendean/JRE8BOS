@@ -1,13 +1,20 @@
 # Work status and completion boundaries
 
+2026-12-05 [ATtiny SNES recovery](ATTINY_SNES_RECOVERY.md): confirmed and fixed
+cached-state updates after rejected enqueues and missing snapshots after
+INPUT_LOST. Both standard/wheel input suites pass; both AVR profiles build.
+Main wheel image is 4812 flash bytes and 154 BSS bytes (+42/+1 versus a fresh
+baseline). The user reports that the SNES hardware check passed, 2026-12-05; adapter/board count was not specified. No ROM, SYSTEM, SD or wire-protocol change; this is a separate
+firmware batch, committed after the reported check, following accepted audit commit `e8cfdf1`.
+
 2026-12-04 attribution/reuse audit is in progress. The
 [coverage/findings ledger](CODE_AUDIT_FINDINGS.md) distinguishes reviewed fixes
 from remaining manual scope. This batch consolidates FAT setup and decimal
-formatting, remove unused code, fix short-string handling, record verified
-external sources and restore the complete ROM palette. The palette still takes
+formatting, removes unused code, fixes short-string handling, records verified
+external sources and restores the complete ROM palette. The palette still takes
 512 bytes; both ROM images remain 32 KB. Asset checks and boot-upload comparisons
 pass on both emulated CPUs. The user requested committing this batch before
-hardware acceptance; the three checks remain pending on both CPUs. No ATtiny
+hardware acceptance; all three checks subsequently passed on both physical CPUs by user report, 2026-12-05. Commit `e8cfdf1` is accepted for this scope. No ATtiny
 reflash is involved. Matching SYSTEM, affected utilities
 and FWRITE are now staged in `output/sd/<cpu>`, with refreshed emulator SD images.
 ROMs are in `output/rom/<cpu>/rom_burn.bin`. The

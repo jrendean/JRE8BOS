@@ -2,8 +2,9 @@
 
 2026-12-04; baseline `a0dcf23`. Reviewer: Codex, with user-supplied source
 identification and hardware reports. This batch is committed at the user's
-request with the three scoped hardware checks still pending on both CPUs.
+request as `e8cfdf1`. All three scoped hardware checks subsequently passed on both physical CPUs by user report, 2026-12-05.
 This is an ongoing audit, not a declaration that every source file is reviewed.
+The subsequent SNES firmware follow-up is a separate local batch. Its scoped hardware check passed by user report, 2026-12-05 (adapter/board count not specified); it does not alter the accepted ROM/SD manifest.
 
 ## Reproduce and navigate
 
@@ -32,6 +33,7 @@ need their own transaction state. Sharing source does not imply sharing state.
 | A08 BASIC header / guest test | Collapse identical conditional constant definitions; remove unreachable repeated `batch-script` and file-module fault branches. | No interpreter feature change; first copies of the guest cases are retained. |
 | A09 persistent development rules | Require provenance, reuse/readability review, measured linked effects and clean same-source baselines. | [Development](DEVELOPMENT.md), [Codex notes](CODEX_NOTES.md). Existing output contained stale binaries; fresh committed-source builds disproved an apparent Z80 size regression. |
 | A10 `src/rom/commands.c` | Reuse the already-linked `sys_tokenize` instead of a private identical parser; remove the write-only load-byte counter. | Recovers 210/164 bytes of code (6502/Z80) and 2 bytes of BSS each versus the pre-cleanup audit ROMs. Both emulated ROM recovery monitors pass help, whitespace, unknown-command and argument-count checks; normal boot, palette and utility round trips pass with final ROMs. |
+| A11 ATtiny SNES publication (2026-12-05 follow-up) | Update cached state only after enqueue succeeds; replay all four current states after a queued INPUT_LOST marker clears SDK held state. | Old firmware fails the full-queue regression; fixed standard/wheel profiles pass the input suite. Default AVR image adds 42 flash bytes and 1 BSS byte. [Evidence and scoped hardware check](ATTINY_SNES_RECOVERY.md); committed after the scoped hardware check passed by user report, 2026-12-05 (adapter/board count not specified). |
 
 Size comparisons use fresh builds of `a0dcf23` with the same installed compiler
 and flags, not previously staged binaries. No global optimization flags changed.
@@ -56,7 +58,7 @@ affected utilities, bank probes and shared writers first. All listed final guest
 cases pass on both CPUs; SIEVE still reports the accepted 514/159 and 329/228
 frame pairs. Both platform memory gates pass. The final hardware staging and
 three scoped checks per CPU are recorded in [the hardware handoff](CODE_AUDIT_HARDWARE.md).
-Hardware acceptance remains pending; this does not reopen previous feature checks.
+Hardware acceptance passed on both CPUs by user report, 2026-12-05; this does not reopen previous feature checks.
 
 ## Coverage and remaining work
 
@@ -67,27 +69,26 @@ Hardware acceptance remains pending; this does not reopen previous feature check
 | CPU backends and ROM assets | Reviewed legacy LCD/LED guards, source origins and asset payloads. Preserve CPU-specific bus timing and assembly contracts. More assembly/runtime review remains. |
 | Apps, BASIC, VI, games, MOD | Earlier MOD/PCM/SIEVE audit slices remain linked from CODE_AUDIT.md. This slice reviews touched utilities, test consumers and selected string bounds; full manual app/parser/editor review remains. |
 | Emulator | Inspected machine/scheduler and SD allocation/read-only-overlay boundaries; existing vendor notices retained. Full frontend, devices and core-integration review remains. |
-| ATtiny / GAL / CPLD | Inventoried; inspected selected PS/2/coalescing/queue and logic-source documentation. Full firmware-state and logic-equation review remains. No firmware or PLD behavior changed in this slice. |
+| ATtiny / GAL / CPLD | Inventoried; inspected selected PS/2/coalescing/queue and logic-source documentation. Original `e8cfdf1` did not change firmware/PLD behavior. Follow-up A11 fixes SNES retry/resync; full firmware-state and logic-equation review remains. |
 | Build and tests | Reviewed guest harness duplication and affected suite recipes; consolidated setup. Remaining scripts and independent-oracle dispositions need continued review. |
 
 Repeated test fakes and native CPU kernels are not merged merely because text
 matches: independent reference behavior and CPU bus semantics are valuable.
 Directory/transaction loops, COPY/MOVE policy, and number-parsing helpers in
 host memory reports remain candidates until their distinct contracts are checked.
-Firmware follow-up: inspect SNES state publication on a full event FIFO. The
-current poll updates `snes_last_state` before checking whether `queue_push`
-succeeded; confirm loss-marker/retry ordering and add a full-queue regression
-before a separate firmware change. This batch does not change or require
-reflashing the input adapter.
+Firmware follow-up A11 confirms the rejected-enqueue cache bug and missing
+post-loss replay; the separate fix and regression are documented in
+[SNES recovery](ATTINY_SNES_RECOVERY.md). Only that follow-up requires an
+ATtiny update; the accepted `e8cfdf1` ROM/SD checks remain closed.
 
 ## Next bounded reviews
 
 Keep the current hardware manifest frozen while acceptance is pending. Work
 that changes a guest binary belongs to a later batch with its own scoped tests.
 
-1. ATtiny queue publication: establish SNES full-queue/loss/retry behavior with
-   a deterministic fixture before choosing a firmware fix. Chip flashing would
-   be a separate acceptance request.
+1. ATtiny SNES queue publication: implementation and deterministic tests are
+   complete in the separate follow-up; the user reports the scoped hardware check passed, 2026-12-05. The firmware batch is committed after the reported hardware check. Broader keyboard/mouse held-state
+   resynchronization is separate from this SNES-specific fix.
 2. FAT directory/mutation candidates: compare ownership, cache invalidation and
    transaction ordering before sharing loops. Keep COPY/MOVE policy separate
    where semantics differ; measure both linked outputs before accepting changes.

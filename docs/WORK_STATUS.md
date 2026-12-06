@@ -1,10 +1,10 @@
 # Work status and completion boundaries
 
-2026-12-05: the [repository-wide source audit](audit/CODE_AUDIT_FINAL.md) and
+2026-12-06: the [repository-wide source audit](audit/CODE_AUDIT_FINAL.md) and
 change-specific automatic checks are complete. All maintained areas have recorded
 dispositions, with vendor/generated/test review levels distinguished. Known
 source/license questions remain explicit in THIRD_PARTY.md; no invented terms.
-The final ROM/SD batch needs only its five scoped physical checks per board;
+The final ROM/SD batch (`807f773`) passed its scoped checks on both systems by user report, 2026-12-06;
 ATtiny/audio and earlier language acceptance are not reopened. Current deployment
 hashes are in the final audit manifest. SYSTEM saves 418/471 bytes (6502/Z80).
 

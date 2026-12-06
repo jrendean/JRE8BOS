@@ -1,7 +1,7 @@
 # Repository audit closeout
 
 2026-12-05, baseline `21e2c7f`. **Source review and automatic validation complete;
-physical acceptance of this batch is pending.** The requested audit covers every
+physical acceptance passed by user report, 2026-12-06 (`807f773`).** The requested audit covers every
 maintained area. This is a bounded review, not proof that every defect or possible
 optimization has been found. Continuing review remains a development rule.
 
@@ -161,7 +161,7 @@ change rather than tuning the emulator to this workload.
 
 ## Focused physical handoff
 
-This is the next required gate. Flash each new ROM and refresh that CPU's SD
+Accepted on both systems by user report, 2026-12-06, for commit `807f773` and the recorded manifest. RTC coverage remains conditional on an attached clock. The procedure below is historical evidence, not a recurring test request. Flash each new ROM and refresh that CPU's SD
 package together. No ATtiny reflash or audio/language release-suite repeat.
 Use a disposable SD copy or test names that do not already exist.
 
@@ -188,5 +188,5 @@ Use a disposable SD copy or test names that do not already exist.
 
 These are five scoped checks per board, including conditional RTC coverage.
 Record the board, manifest identity and failures rather than a long transcript.
-After acceptance, close this handoff and choose the next product task from
+This handoff is closed. Choose the next product task from
 [NEXT_WORK](../NEXT_WORK.md). Do not carry these checks into unrelated changes.

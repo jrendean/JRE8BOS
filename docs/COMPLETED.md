@@ -9,8 +9,7 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 - [x] Repository-wide source/reuse/attribution/readability and technology review
   completed, 2026-12-05, with explicit per-file review levels, fixes and retained
   exceptions. [Final automatic evidence and costs](audit/CODE_AUDIT_FINAL.md).
-  Physical acceptance of the final ROM/SD batch is still pending and remains in
-  WORK_STATUS; this checkbox records review completion, not hardware acceptance.
+  Physical acceptance of the final ROM/SD batch (`807f773`) passed on both systems by user report, 2026-12-06. The scoped hardware handoff is closed.
 
 - [x] Selected integer BASIC milestone accepted on both CPUs (2026-12-02): math/random, read channels, graphical text/scrolling, four sprite images and audible cleanup. See the [completed checklist](basic/completed/BASIC_RELEASE_CHECKLIST.md). Shared timed PSG core, BASIC/native consumers and all four focused physical checks are also accepted on both CPUs (2026-12-03); see [the effect report](completed/PSG_EFFECTS.md).
 

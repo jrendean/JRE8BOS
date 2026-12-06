@@ -1,13 +1,13 @@
 # Source audit coverage and findings
 
-**Current boundary, 2026-12-05:** the [all-area source audit and automatic checks](CODE_AUDIT_FINAL.md)
-are complete. Final ROM/SD physical acceptance is pending. Earlier remaining-work
+**Current boundary, 2026-12-06:** the [all-area source audit and automatic checks](CODE_AUDIT_FINAL.md)
+are complete. Final ROM/SD physical acceptance passed on both systems by user report, 2026-12-06 (`807f773`). Earlier remaining-work
 sections below are historical; use the final coverage ledger and handoff.
 
 2026-12-04; baseline `a0dcf23`. Reviewer: Codex, with user-supplied source
 identification and hardware reports. This batch is committed at the user's
 request as `e8cfdf1`. All three scoped hardware checks subsequently passed on both physical CPUs by user report, 2026-12-05.
-This opening section records historical scope; the final all-area disposition and pending hardware handoff are in CODE_AUDIT_FINAL.md.
+This opening section records historical scope; the final all-area disposition and accepted hardware handoff are in CODE_AUDIT_FINAL.md.
 The subsequent SNES firmware follow-up is committed as `ac7ed4d`. Its scoped hardware check passed by user report, 2026-12-05 (adapter/board count not specified).
 The separate FAT mutation follow-up below is committed with its
 own five-utility manifest and hardware check; ROM and firmware remain unchanged.
@@ -138,14 +138,14 @@ actual maintenance/safety/UI benefit without duplicating hardware models.
 ## Remaining audit continuation, baseline 21e2c7f
 
 Implementation and final-validation progress is in [the current report](CODE_AUDIT_FINAL.md)
-and [per-file coverage](CODE_AUDIT_COVERAGE.csv). Final review dispositions and passing automatic checks are complete; physical acceptance is pending.
+and [per-file coverage](CODE_AUDIT_COVERAGE.csv). Final review dispositions and passing automatic checks are complete; Physical acceptance passed by user report, 2026-12-06.
 
 | ID | Decision / current evidence |
 | --- | --- |
 | A25 FAT append | Share one follow/allocate boundary path; reuse retained tails after failed publication. Both-compiler boundary/retry regressions pass. |
-| A26 FAT malformed images | Bound mount geometry by BPB/FAT/addressability, restore MBR after a rejected candidate, validate cluster links, bound directory walks and respect whole-directory terminators. All 51 scenarios plus label/root fixtures pass both compilers; focused deployed-image checks pass. Physical acceptance pending. |
+| A26 FAT malformed images | Bound mount geometry by BPB/FAT/addressability, restore MBR after a rejected candidate, validate cluster links, bound directory walks and respect whole-directory terminators. All 51 scenarios plus label/root fixtures pass both compilers; focused deployed-image checks pass. Physical acceptance passed by user report, 2026-12-06. |
 | A27 resident paths | One lexical implementation, with drive/CWD/case policy in the existing OS adapters. Independent bounds/dot/case fixtures pass; resident image recovers space. Final SYSTEM savings: 418/471 bytes (6502/Z80). |
-| A28 SD errors and reuse | Preserve timeout across framing/cleanup; distinguish failure FF from card-ready and share ACMD41 negotiation. Independent fault test fails the old writer; twelve host CTest groups pass. Final boot/file/consumer guest checks pass both CPUs; physical acceptance pending. |
+| A28 SD errors and reuse | Preserve timeout across framing/cleanup; distinguish failure FF from card-ready and share ACMD41 negotiation. Independent fault test fails the old writer; twelve host CTest groups pass. Final boot/file/consumer guest checks pass both CPUs; Physical acceptance passed by user report, 2026-12-06. |
 | A29 Z80 startup | Repair the existing seed-plus-LDIR count. Real assembled canary fixtures pass zero/one and page-edge lengths; old code writes past a one-byte BSS. |
 | A30 raw BANK diagnostics | Publish Z80 byte-read output after unmapping, and reject mapped bulk destinations. Whole-bank preservation test fails old VERIFY and passes fixed VERIFY/WRITE on both CPUs. |
 | A31 emulator input | Match raw make/CHAR-or-NAV/break ordering; review dropped-input/focus state recovery. All twelve host CTest groups pass, including queue-overflow replay and discarded-break focus recovery. |
@@ -181,5 +181,5 @@ implementation review; vendor and generated records have their own levels.
 
 Known source/license gaps remain in THIRD_PARTY.md. Serial standalone-ESC timeout,
 BENCH counter range and ongoing measured performance/reuse review are explicit
-backlog items. Physical acceptance of the final ROM/SD batch is the next gate;
+backlog items. Physical acceptance of the final ROM/SD batch is complete by user report, 2026-12-06;
 no new ATtiny/audio check is requested. Historical accepted evidence stays closed.

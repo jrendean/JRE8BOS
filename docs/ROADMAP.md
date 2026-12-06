@@ -1148,7 +1148,7 @@ forced diagnostic source, followed by UART RX and ATtiny `READY`.
 ## General Cleanup Items
 
 The 2026-12-05 [all-area source audit](audit/CODE_AUDIT_FINAL.md) and automatic
-checks are complete; its focused ROM/SD hardware handoff remains pending.
+checks are complete; its focused ROM/SD hardware handoff passed on both systems by user report, 2026-12-06.
 The ongoing work below is a standing maintenance practice, not unfinished
 coverage of that bounded audit. Technology/provenance limits are recorded there.
 

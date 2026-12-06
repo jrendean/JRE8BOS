@@ -28,3 +28,5 @@
 "z80","boot-monitor","PASS","CODE_AUDIT_FINAL.md automatic-evidence table; focused local logs"
 "z80","utility-roundtrip","PASS","CODE_AUDIT_FINAL.md automatic-evidence table; focused local logs"
 "host","native-ctest-12","PASS","output/logs/audit-final-emulator.log"
+"6502","scoped-hardware-acceptance","PASS (user report, 2026-12-06)","User confirmed supplied checks; commit 807f773 and recorded deployment manifest; RTC conditional on connection"
+"z80","scoped-hardware-acceptance","PASS (user report, 2026-12-06)","User confirmed supplied checks; commit 807f773 and recorded deployment manifest; RTC conditional on connection"

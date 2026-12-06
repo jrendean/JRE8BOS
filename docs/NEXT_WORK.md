@@ -1,12 +1,11 @@
 # Remaining work: quick wins and shared foundations
 
-2026-12-05: the [all-area code audit](audit/CODE_AUDIT_FINAL.md) and automatic
-validation are complete. **Next gate: the final batch's five scoped ROM/SD
-hardware checks per board.** Follow the closeout, not old cumulative test lists.
+2026-12-06: the [all-area code audit](audit/CODE_AUDIT_FINAL.md) and automatic
+validation are complete. **The final ROM/SD batch (`807f773`) passed its scoped hardware checks on both systems by user report, 2026-12-06.** The handoff is closed.
 Deployment hashes and measured costs are recorded; no ATtiny reflash or repeated
 audio/language release acceptance is required.
 
-After that gate, choose a bounded product task: BASIC latency/memory profiling,
+Next, choose a bounded product task: BASIC latency/memory profiling,
 MOD player controls/effects/tracker work, or generic game-defined settings.
 Background game music remains a separately budgeted shared-service design.
 Emulator feature work remains paused. Keep ongoing optimization/reuse review

@@ -1,7 +1,6 @@
-﻿# Repository-wide reuse, attribution and readability audit
+# Repository-wide reuse, attribution and readability audit
 
-2026-12-05: **bounded source audit complete; final batch hardware acceptance
-pending.** [Closeout](CODE_AUDIT_FINAL.md), [per-file identities and review levels](CODE_AUDIT_COVERAGE.csv),
+2026-12-06: **bounded source audit complete; final batch hardware acceptance passed on both systems by user report (`807f773`).** [Closeout](CODE_AUDIT_FINAL.md), [per-file identities and review levels](CODE_AUDIT_COVERAGE.csv),
 [findings](CODE_AUDIT_FINDINGS.md) and [deployment manifest](CODE_AUDIT_FINAL_MANIFEST.csv)
 are the authoritative records. Inventory generation is not itself a review.
 
@@ -30,7 +29,7 @@ not a claim that no further defect or optimization can exist.
 - [x] Reorganize documentation by subject and archive accepted bounded evidence.
 - [x] Make economical, change-specific automatic and hardware validation a rule
   in [DEVELOPMENT](../DEVELOPMENT.md) and [CODEX_NOTES](../CODEX_NOTES.md).
-- [ ] Accept the final ROM/SD batch on physical boards using only the
+- [x] Accept the final ROM/SD batch on physical boards using only the
   [five scoped checks](CODE_AUDIT_FINAL.md#focused-physical-handoff).
 
 ## Evidence retained from earlier slices

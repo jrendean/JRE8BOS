@@ -1,0 +1,5 @@
+{
+  "game": "BRICKRUN", "revision": 1,
+  "shared": ["MOUSE", "KEYS", "SNES", "INVERTY"],
+  "options": []
+}

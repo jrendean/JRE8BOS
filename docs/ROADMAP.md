@@ -23,8 +23,8 @@ transports. [Architecture](ARCHITECTURE.md), [ABI](ABI.md), [SDK](SDK.md).
 - Extend the accepted VI buffer/save/view foundation toward optional undo/search
   and EDIT, rather than building a duplicate editor stack.
 - Continue native games from BRICKRUN's shared input, dirty rendering, audio and
-  cleanup rules. Add declarative game-defined settings when their codec/schema
-  contract is agreed; the present service has four fixed shared control fields.
+  cleanup rules and [declarative game-defined settings](games/GAME_SETTINGS.md).
+  Richer strings, mappings and graphical settings screens need separate contracts.
 - Build on the accepted [MODPLAY controls](completed/audio/MODPLAY_CONTROLS.md).
   Additional formats/effects, a tracker/browser,
   streaming and background game audio remain independent milestones. Background

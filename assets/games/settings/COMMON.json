@@ -1,0 +1,9 @@
+{
+  "game": "J8GAME", "revision": 1,
+  "options": [
+    {"id": 1, "name": "MOUSE", "type": "integer", "min": 1, "max": 4, "default": 1, "unit": "q/count", "description": "Mouse paddle gain in quarters"},
+    {"id": 2, "name": "KEYS", "type": "integer", "min": 1, "max": 12, "default": 5, "unit": "px/step", "description": "Keyboard movement per step"},
+    {"id": 3, "name": "SNES", "type": "integer", "min": 1, "max": 12, "default": 5, "unit": "px/step", "description": "SNES movement per step"},
+    {"id": 4, "name": "INVERTY", "type": "boolean", "min": 0, "max": 1, "default": 1, "unit": "", "description": "Reverse menu pointer Y movement"}
+  ]
+}

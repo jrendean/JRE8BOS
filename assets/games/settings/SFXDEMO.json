@@ -1,0 +1,8 @@
+{
+  "game": "SFXDEMO", "revision": 1,
+  "shared": [],
+  "options": [
+    {"id": 16, "name": "PASSES", "type": "integer", "min": 1, "max": 8, "default": 4, "unit": "passes", "description": "Number of demonstration passes"},
+    {"id": 17, "name": "EFFECT", "type": "choice", "choices": ["ALL", "PULSE", "NOISE", "PING"], "default": 0, "unit": "", "description": "Effect selection for each pass"}
+  ]
+}

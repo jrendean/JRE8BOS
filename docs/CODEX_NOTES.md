@@ -13,6 +13,11 @@ Follow [BUILD_OUTPUT.md](BUILD_OUTPUT.md): use `output/logs` for standalone logs
 builds, baselines and generated helpers. Keep deployment folders easy to find;
 do not leave loose logs/probes at the output root.
 
+Install tests must mirror shipping directories/search order. Do not overwrite a
+stale root/OS utility in a private image and accidentally hide a UTILS upgrade.
+Use shared staging helpers and document physical-card alias removal; see the
+install-test rule in [DEVELOPMENT.md](DEVELOPMENT.md).
+
 For every game, follow [GAME_DEVELOPMENT.md](games/GAME_DEVELOPMENT.md). Carry forward
 the dirty rendering, bounded input/timing, mouse, audio and cleanup rules rather
 than rediscovering these fixes in each game.

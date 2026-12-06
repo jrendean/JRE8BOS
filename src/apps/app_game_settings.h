@@ -1,5 +1,8 @@
 #ifndef APP_GAME_SETTINGS_H
 #define APP_GAME_SETTINGS_H
+/* Four-byte compatibility facade. New game-defined options use app_settings.h.
+ * BYTES and the optional app_game_settings_v1.c codec describe legacy format 1;
+ * the loader also accepts current stable-ID records through the shared reader. */
 #define APP_GAME_SETTINGS_BYTES 12
 #define APP_GAME_SETTINGS_PATH_BYTES 22
 enum { APP_GAME_MOUSE=0,APP_GAME_KEYS=1,APP_GAME_SNES=2,APP_GAME_INVERT_Y=3 };

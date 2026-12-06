@@ -6,6 +6,8 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Generic game-defined settings, migration, distinct consumers and corrected GAMECFG install accepted on both systems, 2026-12-06; [archived schema evidence](completed/games/GAME_SETTINGS_SCHEMA.md).
+
 - [x] MODPLAY pause/resume, prepared-song restart, master volume, cached defaults and stop accepted on both boards, 2026-12-06; [archived controls evidence](completed/audio/MODPLAY_CONTROLS.md).
 
 - [x] Latest BASIC CRC/engine-prefix performance batch accepted on both boards, 2026-12-06 (`f3c139d`); [archived evidence](basic/completed/TRANSFER_BATCH.md).

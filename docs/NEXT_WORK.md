@@ -13,9 +13,12 @@ features, not a second competing project queue. Historical progress logs are
 2. **MODPLAY interactive controls:** complete; scoped hardware checks passed on
    both boards, 2026-12-06. [Archived evidence](completed/audio/MODPLAY_CONTROLS.md).
    Browser/playlist, new effects, tracker editing and streaming are separate work.
-3. **Generic game-defined settings:** replace the four-fixed-field limitation
-   through one schema/validation/persistence design; test different option sets
-   without embedding per-game logic in GAMECFG. [Requirements](games/GAME_SETTINGS.md#deferred-game-defined-options-and-discovery).
+3. **Generic game-defined settings:** complete; both-system hardware acceptance
+   closes the schema/discovery, stable-ID save and distinct-consumer batch,
+   2026-12-06. [Archived evidence](completed/games/GAME_SETTINGS_SCHEMA.md).
+
+All three items in this sequence are complete. Select the next bounded task
+from the candidates below; larger deferred features remain separate decisions.
 
 ## Other bounded candidates
 

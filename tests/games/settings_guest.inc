@@ -3,6 +3,20 @@ static void test_gamecfg(void) {
     const char* map=getenv("JRE8BOS_BRICKRUN_MAP");
     CHECK(map);br_address=prof_symbol(map,"_br_game");br_tick_pc=prof_symbol(map,"_br_tick");
     br_wait_pc=prof_symbol(map,"_app_frame_next");br_render_pc=prof_symbol(map,"_br_view_update");
+    offset=command("GAMECFG BRICKRUN\r","A:\\>");CHECK(strstr(serial+offset,"MOUSE=2")); /* Legacy v1 save. */
+    offset=command("GAMECFG UNKNOWN\r","A:\\>");CHECK(strstr(serial+offset,"missing/invalid"));
+    offset=command("GAMECFG SFXDEMO\r","A:\\>");
+    CHECK(strstr(serial+offset,"PASSES=4") && strstr(serial+offset,"EFFECT=0") && strstr(serial+offset,"3=PING"));
+    offset=command("GAMECFG SFXDEMO PASSES 1 EFFECT PING\r","A:\\>");
+    CHECK(strstr(serial+offset,"GAMECFG: saved") && strstr(serial+offset,"PASSES=1") && strstr(serial+offset,"EFFECT=3"));
+    offset=command("GAMECFG SFXDEMO PASSES 2 EFFECT BAD\r","A:\\>");CHECK(!strstr(serial+offset,"GAMECFG: saved"));
+    offset=command("GAMECFG SFXDEMO MOUSE 1\r","A:\\>");CHECK(!strstr(serial+offset,"GAMECFG: saved"));
+    offset=command("GAMECFG SFXDEMO PASSES 0\r","A:\\>");CHECK(!strstr(serial+offset,"GAMECFG: saved"));
+    offset=command("GAMECFG SFXDEMO\r","A:\\>");CHECK(strstr(serial+offset,"PASSES=1") && strstr(serial+offset,"EFFECT=3"));
+    offset=command("GAMES/SFXDEMO\r","A:\\>");
+    CHECK(strstr(serial+offset,"PASSES=1 EFFECT=3") && strstr(serial+offset,"Left then right ping") &&
+        !strstr(serial+offset,"Rising pulse") && !strstr(serial+offset,"Noise hit") && strstr(serial+offset,"SFXDEMO complete"));
+    offset=command("GAMECFG SFXDEMO RESET\r","A:\\>");CHECK(strstr(serial+offset,"PASSES=4") && strstr(serial+offset,"EFFECT=0"));
     offset=command("GAMECFG COMMON\r","A:\\>");CHECK(strstr(serial+offset,"MOUSE=1") && strstr(serial+offset,"KEYS=5"));
     offset=command("GAMECFG COMMON MOUSE 2 KEYS 7 SNES 3 INVERTY 0\r","A:\\>");CHECK(strstr(serial+offset,"GAMECFG: saved"));
     offset=command("GAMECFG BRICKRUN MOUSE 3 INVERTY 1\r","A:\\>");CHECK(strstr(serial+offset,"MOUSE=3") && strstr(serial+offset,"KEYS=7"));
@@ -36,5 +50,9 @@ static void test_gamecfg(void) {
     send_byte(3);wait(offset,"A:\\>");
     command("GAMECFG COMMON RESET\r","A:\\>");
     offset=command("GAMECFG BRICKRUN\r","A:\\>");CHECK(strstr(serial+offset,"MOUSE=1") && strstr(serial+offset,"KEYS=5"));
-    puts("GAMECFG: persisted overrides, inheritance, invalid input, writer failure and native game speeds PASS");
+    command("REN OS/GAMECFG.OVL GCBK.OVL\r","A:\\>");
+    offset=command("GAMECFG SFXDEMO\r","A:\\>");CHECK(strstr(serial+offset,"cannot load OS/GAMECFG.OVL"));
+    command("REN OS/GCBK.OVL GAMECFG.OVL\r","A:\\>");
+    offset=command("GAMECFG SFXDEMO\r","A:\\>");CHECK(strstr(serial+offset,"PASSES=4"));
+    puts("GAMECFG: two discovered profiles, choices, legacy migration, atomic edits, inheritance, reset, overlay/writer failure and native consumers PASS");
 }

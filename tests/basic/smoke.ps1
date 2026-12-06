@@ -57,10 +57,17 @@ foreach($board in $Machine) {
         $env:JRE8BOS_SIEVE_MAP=[IO.Path]::ChangeExtension($nativePath,'.map')
     }
     if($case.StartsWith('brickrun') -or $case -eq 'gamecfg') {
-        foreach($name in @('GAMES/BRICKRUN.CFG','GAMES/J8GAME.CFG')) { $testConfig=Join-Path $staged $name;if(Test-Path -LiteralPath $testConfig){Remove-Item -LiteralPath $testConfig} }
+        foreach($name in @('GAMES/BRICKRUN.CFG','GAMES/J8GAME.CFG','GAMES/SFXDEMO.CFG')) { $testConfig=Join-Path $staged $name;if(Test-Path -LiteralPath $testConfig){Remove-Item -LiteralPath $testConfig} }
     }
     if($case -eq 'gamecfg') {
-        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/GAMECFG.COM") -Destination (Join-Path $staged 'OS/GAMECFG.COM')
+        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/GAMECFG.OVL") -Destination (Join-Path $staged 'OS')
+        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/SFXDEMO.COM") -Destination (Join-Path $staged 'GAMES')
+        Copy-Item -Path (Join-Path $NativeRoot 'generated/settings/*.GSC') -Destination (Join-Path $staged 'GAMES')
+        # A real legacy save must remain readable before the first v2 update.
+        $legacy=[byte[]](74,56,71,83,1,12,1,2,5,5,1,0)
+        for($i=0;$i -lt 11;$i++){$legacy[11]=$legacy[11] -bxor $legacy[$i]}
+        [IO.File]::WriteAllBytes((Join-Path $staged 'GAMES/BRICKRUN.CFG'),$legacy)
+        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/GAMECFG.COM") -Destination (Join-Path $staged 'UTILS/GAMECFG.COM')
         Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/BRICKRUN.COM") -Destination (Join-Path $staged 'GAMES/BRICKRUN.COM')
         $env:JRE8BOS_BRICKRUN_MAP=Join-Path $NativeRoot "$board/BRICKRUN.map"
     }

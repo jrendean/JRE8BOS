@@ -9,16 +9,20 @@ leaves, and preserves absolute-root intent from the original argument. DIR and
 ATTRIB use it. It opens no iterator; callers own iteration and closure. General
 directory/pattern commands continue to use the existing OS path/pattern helpers.
 
-[Shared saved preferences](games/GAME_SETTINGS.md) provide common and per-game mouse
-gain/inversion and keyboard/SNES speeds. Games load once through the SDK;
-GAMECFG saves through the existing FWRITE module from a fixed frontend below
-$4000. Do not link the writer into game code occupying its overlay window or
-create separate settings stacks.
+[Shared saved preferences](games/GAME_SETTINGS.md) use game-defined JSON schemas
+that generate compact numeric C profiles and GAMES/*.GSC discovery sidecars.
+The shared SDK supports 16-bit integer, boolean and choice values, stable IDs,
+common inheritance and version-1 migration. BRICKRUN and SFXDEMO demonstrate
+different option sets; no game-specific logic is linked into GAMECFG.
+Games load once at startup, with no metadata or file work in their frame loop.
+See [authoring a game](games/GAME_SETTINGS.md#authoring-a-game) for the source,
+link units, bounds, units, meanings and paired deployment contract.
 
-The current service has four fixed shared fields, not game-defined options.
-A game ID selects the override filename, not a schema. Generic per-game option
-discovery/types/ranges and extensible storage are deferred in
-[GAME_SETTINGS](games/GAME_SETTINGS.md#deferred-game-defined-options-and-discovery).
+GAMECFG saves through the existing FWRITE module from a fixed frontend below
+$4000, after its command/schema overlay returns. Do not link the writer into
+game code occupying that overlay window or create separate settings stacks.
+The schema batch is accepted on both physical systems; see the
+[completed delivery report](completed/games/GAME_SETTINGS_SCHEMA.md).
 
 This guide is the practical starting point for a JRE8BOS `.COM` application.
 It complements [ABI.md](ABI.md), which remains the authoritative reference

@@ -183,9 +183,9 @@ APP_SRCS_GAME = src/apps/game.c src/apps/app_sprite_load.c src/apps/app_input.c 
 	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
 
 APP_DEFS_BRICKRUN = -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DBR_NO_REPLAY_HASH -DAPP_VERA_SAVE_COLORS=16
-APP_SRCS_BRICKRUN = src/apps/app_game_settings.c src/apps/app_game_settings_load.c src/apps/games/brickrun/brickrun.c src/apps/games/brickrun/model.c src/apps/games/brickrun/motion.c src/apps/games/brickrun/render.c src/apps/app_bitmap.c src/apps/app_bitmap_rect.c src/apps/app_platform_vera_span.c src/apps/app_platform_vera_fill.c src/apps/app_bitmap_text.c src/apps/app_input.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_frame_next.c src/apps/app_psg_effect.c src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_vera_sprite_move.c src/apps/app_platform_vera.c src/apps/app_control.c
+APP_SRCS_BRICKRUN = src/apps/app_game_settings.c src/apps/app_game_settings_load.c src/apps/app_settings_packet.c src/apps/app_settings_read.c src/apps/games/brickrun/brickrun.c src/apps/games/brickrun/model.c src/apps/games/brickrun/motion.c src/apps/games/brickrun/render.c src/apps/app_bitmap.c src/apps/app_bitmap_rect.c src/apps/app_platform_vera_span.c src/apps/app_platform_vera_fill.c src/apps/app_bitmap_text.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_frame_next.c src/apps/app_psg_effect.c src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_vera_sprite_move.c src/apps/app_platform_vera.c src/apps/app_control.c
 
-APP_SRCS_SFXDEMO = src/apps/sfxdemo.c src/apps/app_psg_effect.c src/apps/app_psg_presets.c src/apps/app_frame.c src/apps/app_vera_audio.c src/apps/app_vera_transfer.c src/apps/app_platform_vera.c src/apps/app_control.c
+APP_SRCS_SFXDEMO = src/apps/app_game_settings.c src/apps/app_settings_packet.c src/apps/app_settings_value.c src/apps/app_settings_read.c src/apps/app_settings_load.c src/apps/sfxdemo.c src/apps/app_psg_effect.c src/apps/app_psg_presets.c src/apps/app_frame.c src/apps/app_vera_audio.c src/apps/app_vera_transfer.c src/apps/app_platform_vera.c src/apps/app_control.c
 
 APP_SRCS_MODPLAY = src/apps/app_resource_transfer.c src/apps/app_resource.c src/apps/app_resource_file.c src/apps/app_resource_position.c src/apps/modplay.c src/apps/app_mod.c src/apps/app_mod_fx.c src/apps/app_mod_ui.c src/apps/app_mod_prepare.c src/apps/app_pcm_mix.c src/apps/app_pcm.c src/apps/app_platform_vera.c src/apps/app_control.c src/apps/app_frame_next.c
 # zsdcc's SO3 peephole pass recurses/crashes for this mixer's cache loop; SO2
@@ -465,6 +465,7 @@ apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
 	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/BASICFIL.OVL','$(OUT6502)/FWRITE.OVL','$(OUT6502)/VI.OVL' -Destination '$(SD6502)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
+	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine 6502 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SD6502)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SD6502)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine 6502 -OutputRoot $(OUTDIR)
 	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
@@ -566,6 +567,7 @@ apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
 	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/BASICFIL.OVL','$(OUTZ80)/FWRITE.OVL','$(OUTZ80)/VI.OVL' -Destination '$(SDZ80)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
+	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine z80 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SDZ80)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SDZ80)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine z80 -OutputRoot $(OUTDIR)
 	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
@@ -629,7 +631,7 @@ clean:
 .PHONY: brickrun_assets test_brickrun
 brickrun_assets:
 	$(PS_SCRIPT) scripts/generate_brickrun_assets.ps1
-app_6502_BRICKRUN app_z80_BRICKRUN: brickrun_assets
+app_6502_BRICKRUN app_z80_BRICKRUN: brickrun_assets game_settings_assets
 test_brickrun:
 	$(PS_SCRIPT) scripts/test_brickrun.ps1 -ToolRoot "$(TOOLROOT)"
 
@@ -649,3 +651,9 @@ app_6502_GAMECFG: system_6502
 	$(PS_SCRIPT) scripts/build_gamecfg.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 app_z80_GAMECFG: system_z80
 	$(PS_SCRIPT) scripts/build_gamecfg.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+
+.PHONY: game_settings_assets
+game_settings_assets:
+	$(PS_SCRIPT) scripts/generate_game_settings.ps1 -OutDir $(OUTDIR)
+
+app_6502_SFXDEMO app_z80_SFXDEMO app_6502_GAMECFG app_z80_GAMECFG: game_settings_assets

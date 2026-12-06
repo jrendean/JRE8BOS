@@ -97,6 +97,12 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   invoke the updater after manual/scripted staging changes too. Preserve the
   previous image if generation or replacement fails; do not stop user sessions.
 
+- Guest install tests must use the shipping app directories and bare-name search
+  path. Do not mask stale staging by overwriting a higher-priority root/OS copy
+  of a utility shipped in UTILS. Reuse staging helpers for paired files and legacy
+  alias cleanup; document physical-card removals because copy-only upgrades do
+  not propagate deletions. Test cached launches as well as qualified paths.
+
 - As of 2026-11-25, emulator feature work is paused at `emulator/docs/PAUSED.md`.
   Prioritize portable BASIC and its JRE8BOS/file bindings. The existing emulator
   may run guest acceptance tests; do not resume device work incidentally.

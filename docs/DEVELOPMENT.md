@@ -5,6 +5,12 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## Core Direction
 
+- Keep one planning owner per question: NEXT_WORK is the ordered project backlog;
+  WORK_STATUS is the accepted baseline and pending checks; ROADMAP is long-term
+  direction. Domain guides/reports own contracts, measurements and hashes. Link
+  evidence rather than copying progress logs into each page. Archive superseded
+  status snapshots; completed work must not remain an unchecked active task.
+
 - Keep documentation organized by subject using [the documentation index](README.md).
   Keep only shared project references and navigation at the docs root. Archive
   accepted, bounded investigations under `completed/` with their CSV evidence;

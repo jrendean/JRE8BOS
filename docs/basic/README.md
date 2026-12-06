@@ -15,7 +15,7 @@
 - [Build/run guide](../../src/apps/basic/README.md) and
   [test guide](../../tests/basic/README.md).
 
-## Current follow-up
+## Recent accepted audits
 
 - [Parser/module audit](PARSER_CODE_AUDIT.md): boundary-wrapper cleanup and
   measured reuse/ownership decisions, with automatic validation complete.

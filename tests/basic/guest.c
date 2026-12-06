@@ -136,6 +136,12 @@ int main(int argc,char **argv)
         goto finished;
     }
     wait(0,"A:\\>");
+    if(!strcmp(test,"bench-wide")) {
+        offset=command("BENCH FILE BENCH.BIN 2\r","A:\\>");
+        CHECK(strstr(serial+offset,"2 reps 158 reads 80000 bytes"));
+        offset=command("BENCH BLOCK 65535 2\r","A:\\>");CHECK(strstr(serial+offset,"Usage:"));
+        goto finished;
+    }
     if(!strcmp(test,"cache-check")) {
         unsigned run;
         for(run=0;run<2;++run) {
@@ -1363,7 +1369,8 @@ int main(int argc,char **argv)
     offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5"));
     CHECK(!strstr(serial,"? Syntax error in"));
 finished:
-    if(!strcmp(test,"cache-check")) printf("PASS: %s combined BASIC cache check and cached relaunch\n",argv[1]);
+    if(!strcmp(test,"bench-wide")) printf("PASS: %s BENCH totals beyond 64K and block bounds\n",argv[1]);
+    else if(!strcmp(test,"cache-check")) printf("PASS: %s combined BASIC cache check and cached relaunch\n",argv[1]);
     else if(!strcmp(test,"atom-check")) printf("PASS: %s engine atom check file\n",argv[1]);
     else if(!strcmp(test,"brickrun-cache")) printf("PASS: %s cached BRICKRUN pointer and collection reset\n",argv[1]);
     else if(!strcmp(test,"rom-monitor")) printf("PASS: %s ROM recovery monitor commands\n",argv[1]);

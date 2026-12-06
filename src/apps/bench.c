@@ -2,6 +2,7 @@
 #include "app_common.h"
 #include "app_control.h"
 #include "app_status.h"
+#include "app_decimal.h"
 #include "block_device.h"
 
 #define BENCH_BUFFER_SIZE 512
@@ -53,6 +54,12 @@ static void bench_print_result_header(const char* name) {
     app_puts(": ");
 }
 
+/* Totals describe completed work. Refuse overflow instead of publishing a
+ * modulo count; the math sink deliberately remains a 16-bit workload. */
+static unsigned char bench_add(unsigned long* total,unsigned int amount) {
+    if(*total>0xFFFFFFFFUL-amount) return 0;
+    *total+=amount;return 1;
+}
 static void bench_cmd_block(int argc, char* argv[]) {
     unsigned int lba;
     unsigned int count;
@@ -62,7 +69,7 @@ static void bench_cmd_block(int argc, char* argv[]) {
     if (argc > 4 ||
         !bench_parse_optional_number(argv, argc, 2, 0, &lba) ||
         !bench_parse_optional_number(argv, argc, 3, 1, &count) ||
-        count == 0) {
+        count == 0 || count-1>65535U-lba) {
         app_puts("Usage: bench block [lba] [count]\n");
         app_exit(1);
         return;
@@ -111,10 +118,11 @@ static void bench_cmd_file(int argc, char* argv[]) {
     unsigned int reps;
     unsigned int rep;
     unsigned int bytes_read;
-    unsigned int total_bytes = 0;
-    unsigned int reads = 0;
+    unsigned long total_bytes = 0;
+    unsigned long reads = 0;
     unsigned char handle;
     fat_status_t status = FAT_OK;
+    unsigned char overflow=0;
 
     if ((argc != 3 && argc != 4) ||
         !bench_parse_optional_number(argv, argc, 3, 1, &reps) ||
@@ -138,13 +146,11 @@ static void bench_cmd_file(int argc, char* argv[]) {
             if (status != FAT_OK) {
                 break;
             }
-            total_bytes += bytes_read;
-            if (bytes_read != 0) {
-                reads++;
-            }
+            if(!bench_add(&total_bytes,bytes_read) ||
+               (bytes_read && !bench_add(&reads,1))) {overflow=1;break;}
         } while (bytes_read != 0);
         app_file_close(handle);
-        if (status != FAT_OK || app_control_aborted()) {
+        if (status != FAT_OK || overflow || app_control_aborted()) {
             break;
         }
     }
@@ -155,6 +161,7 @@ static void bench_cmd_file(int argc, char* argv[]) {
         app_exit(1);
         return;
     }
+    if(overflow) {app_puts("BENCH: counter limit\n");app_exit(1);return;}
     if (status != FAT_OK) {
         app_print_fat_error("BENCH", argv[2], status);
         app_exit(1);
@@ -163,9 +170,9 @@ static void bench_cmd_file(int argc, char* argv[]) {
     bench_print_result_header("file");
     app_put_dec16(rep);
     app_puts(" reps ");
-    app_put_dec16(reads);
+    app_print_dec32(reads);
     app_puts(" reads ");
-    app_put_dec16(total_bytes);
+    app_print_dec32(total_bytes);
     app_puts(" bytes\n");
     app_exit_success();
 }
@@ -174,10 +181,11 @@ static void bench_cmd_dir(int argc, char* argv[]) {
     const char* path = "";
     unsigned int reps = 1;
     unsigned int rep;
-    unsigned int entries = 0;
+    unsigned long entries = 0;
     os_file_info_t info;
     unsigned char found;
     fat_status_t status = FAT_OK;
+    unsigned char overflow=0;
 
     if (argc > 4) {
         app_puts("Usage: bench dir [path] [reps]\n");
@@ -212,10 +220,10 @@ static void bench_cmd_dir(int argc, char* argv[]) {
             if (status != FAT_OK || !found) {
                 break;
             }
-            entries++;
+            if(!bench_add(&entries,1)) {overflow=1;break;}
         }
         app_dir_close();
-        if (status != FAT_OK || app_control_aborted()) {
+        if (status != FAT_OK || overflow || app_control_aborted()) {
             break;
         }
     }
@@ -226,6 +234,7 @@ static void bench_cmd_dir(int argc, char* argv[]) {
         app_exit(1);
         return;
     }
+    if(overflow) {app_puts("BENCH: counter limit\n");app_exit(1);return;}
     if (status != FAT_OK) {
         app_print_fat_error("BENCH", path, status);
         app_exit(1);
@@ -234,7 +243,7 @@ static void bench_cmd_dir(int argc, char* argv[]) {
     bench_print_result_header("dir");
     app_put_dec16(rep);
     app_puts(" reps ");
-    app_put_dec16(entries);
+    app_print_dec32(entries);
     app_puts(" entries\n");
     app_exit_success();
 }

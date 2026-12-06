@@ -1,5 +1,7 @@
 # Development notes
 
+Planning ownership: NEXT_WORK = ordered backlog, WORK_STATUS = accepted baseline/pending checks, ROADMAP = long-term direction. Link bounded evidence; do not append the same progress log to all three. Archive superseded status rather than reopening completed work.
+
 Project conventions for all contributors now live in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 Use [the documentation index](README.md) and subject folders for new documents.

@@ -1,6 +1,8 @@
 <!-- Current implementation/acceptance: BASIC_VALIDATION_BATCH.md; future work: BASIC_NEXT_WORK.md. -->
 # Portable General-Purpose BASIC Plan
 
+> Current checkpoint, 2026-12-06: the selected integer milestone and latest CRC/prefix-transfer batch are hardware-accepted on both boards. Deploy private-format-17 BASIC packages with shared FWRITE 12. [Current acceptance](../WORK_STATUS.md), [performance evidence](completed/TRANSFER_BATCH.md). This plan retains broader proposals and initial-slice history; those are not missing selected-release features.
+
 Current user priorities (2026-12-02): the selected integer milestone is accepted on both systems, including math/random, read channels, scrolling and four sprite resources. Shared timed PSG core, BASIC/native consumers and all four physical checks are accepted on both CPUs (2026-12-03). Write channels, multidimensional arrays and larger language designs remain deferred unless a concrete demo requirement needs them; see [the active backlog](BASIC_NEXT_WORK.md).
 
 Current bounded file slice: [FILES and parser recovery](completed/FILE_SERVICES.md).

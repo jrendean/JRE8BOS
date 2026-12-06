@@ -172,7 +172,7 @@ APP_6502_SRCS_SIEVE = src/platform/6502/app/sieve_6502.s
 APP_Z80_OPT_SIEVE = --dataseg code_crt_common
 APP_Z80_SRCS_SIEVE = src/platform/z80/app/sieve_z80.asm
 
-APP_SRCS_BENCH = src/apps/bench.c src/apps/app_status.c src/apps/app_platform_bench.c \
+APP_SRCS_BENCH = src/apps/bench.c src/apps/app_decimal.c src/apps/app_status.c src/apps/app_platform_bench.c \
 	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_Z80_SRCS_INPUT += src/platform/z80/common/input_adapter_z80.asm
 APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c

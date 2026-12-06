@@ -1,5 +1,7 @@
 # BASIC, Complete Games, And Whole-System Emulation
 
+> Status reconciliation, 2026-12-06: this is the broader delivery design, not the active project queue. The selected integer BASIC milestone, initial VI workflow and playable BRICKRUN are delivered; larger language, EDIT, game polish and full emulator accuracy remain separate. Use [NEXT_WORK](NEXT_WORK.md) for priorities and [WORK_STATUS](WORK_STATUS.md) for acceptance. Old prototype checklists below are historical and may be superseded.
+
 2026-12-02: the selected integer BASIC milestone and initial VI are hardware-accepted on both CPUs. Shared timed PSG core, BASIC/native consumers and physical acceptance are complete on both CPUs (2026-12-03). Broader language, EDIT and complete-game targets remain separate. See [NEXT_WORK.md](NEXT_WORK.md) for the current priorities and
 ongoing performance/memory/code-size work. Emulator feature work is paused;
 see its [checkpoint and resume backlog](../emulator/docs/PAUSED.md).

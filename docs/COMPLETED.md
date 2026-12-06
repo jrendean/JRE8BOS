@@ -6,6 +6,9 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Latest BASIC CRC/engine-prefix performance batch accepted on both boards, 2026-12-06 (`f3c139d`); [archived evidence](basic/completed/TRANSFER_BATCH.md).
+- [x] BENCH checked 32-bit totals and block-range preflight pass both compiler and native guest checks; [contract](performance/BENCH.md). No new hardware check required.
+
 - [x] Repository-wide source/reuse/attribution/readability and technology review
   completed, 2026-12-05, with explicit per-file review levels, fixes and retained
   exceptions. [Final automatic evidence and costs](audit/CODE_AUDIT_FINAL.md).
@@ -69,15 +72,14 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
   Includes console recovery, 6502 VERA store hardening, explicit-address reads,
   and the Z80 field-bit comparison workaround. The underlying Z80 read-increment
   cause and earlier 6502 banked-loader stall remain separate investigations.
-- [x] CPU-specific VERA SD payload loops behind portable C interfaces. Z80
-  performance/correctness validated; 6502 hardware timing/correctness remains open.
+- [x] CPU-specific VERA SD payload loops behind portable C interfaces. Both current boards exercise the fast paths in accepted file/BASIC/MOD workflows. Dedicated electrical/worst-case timing studies are not claimed; use each bounded report for its exact scope.
 
 ## Recent software and assessment milestones
 
 - [x] BASIC input recovery accepted on both CPUs, 2026-11-29: host-edge IRQ
   servicing, motion retention and PS/2 integrity/recovery fixes remove the
   reported freezes/false wheel data. Core BASIC input/frame/bitmap/PSG bindings
-  and private format-12 caches are delivered; broader BASIC and performance
+  and the then-current format-12 caches were delivered (superseded by accepted format 17); broader BASIC and performance
   work remain open. See [WORK_STATUS.md](WORK_STATUS.md).
 - [x] Initial VI.COM scope accepted, 2026-11-29: edit/save/run and typing
   improvement reported working. Both-CPU guest and memory checks pass; the

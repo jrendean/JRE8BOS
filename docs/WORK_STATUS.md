@@ -1,5 +1,7 @@
 # Work status and completion boundaries
 
+2026-12-06: [BASIC engine atom fast path](basic/completed/ENGINE_ATOMS.md) saves 1.66%/2.08% on the measured warm scalar loop (6502/Z80), costing 28/14 engine bytes. Both compiler/native fixtures, sampled stacks and memory gates pass. ATOMCHK.BAS passed on both systems by user report, 2026-12-06; no further hardware check or ROM/ATtiny update.
+
 2026-12-06: the [repository-wide source audit](audit/CODE_AUDIT_FINAL.md) and
 change-specific automatic checks are complete. All maintained areas have recorded
 dispositions, with vendor/generated/test review levels distinguished. Known

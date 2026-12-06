@@ -1,5 +1,7 @@
 # Completed BASIC milestones
 
+[Engine atom fast path](ENGINE_ATOMS.md): warm scalar loops improve 1.66%/2.08% (6502/Z80), costing 28/14 engine bytes. ATOMCHK.BAS passed on both physical systems by user report, 2026-12-06; automatic profile/stack/bounds evidence is archived alongside.
+
 [Integer release checklist](BASIC_RELEASE_CHECKLIST.md): selected gates complete on both systems (2026-12-02). [Earlier candidate evidence](BASIC_RELEASE_EVIDENCE.md) retains its frozen manifests/results and resolved findings. [Bitmap entry/clear](SCREEN_CLEAR.md) is also accepted; its hardware procedure is historical.
 
 [Scrolling and sprite resources](GRAPHICS_RESOURCES.md): explicit SCROLL, four independent sprite images and shared native services. GFXCHK.BAS passed on both physical systems (2026-12-02); implementation commit 282af2a. This closes the selected integer BASIC milestone.

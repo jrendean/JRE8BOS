@@ -463,3 +463,8 @@ The FILES fixture additionally exercises directory open/read failures, empty
 results, graphics rejection, cancellation and close-on-error with the production
 body and a mock OS vector table. `-Case files` checks the real OS service and
 runs FILECHK.BAS in each emulator.
+
+Engine atom performance checks: `input_kind.c` exercises the production-engine
+evaluator under both compilers; native guest case `atom-check` runs the staged
+`BASIC/ATOMCHK.BAS` without input. The scoped hardware file passed on both systems by user report, 2026-12-06. No repeat check is pending; see
+[the measured report](../../docs/basic/completed/ENGINE_ATOMS.md).

@@ -1,5 +1,7 @@
 # Remaining work: quick wins and shared foundations
 
+Current bounded follow-up: [BASIC engine atom fast path](basic/completed/ENGINE_ATOMS.md) is complete and hardware-accepted on both systems by user report, 2026-12-06. No repeat check is needed. Further performance work should prioritize measured module-copy/cold-load cost; this small parser improvement does not remove that bottleneck.
+
 2026-12-06: the [all-area code audit](audit/CODE_AUDIT_FINAL.md) and automatic
 validation are complete. **The final ROM/SD batch (`807f773`) passed its scoped hardware checks on both systems by user report, 2026-12-06.** The handoff is closed.
 Deployment hashes and measured costs are recorded; no ATtiny reflash or repeated

@@ -1,5 +1,7 @@
 # BASIC documentation and evidence
 
+- [Engine atom fast path](completed/ENGINE_ATOMS.md): measured scalar improvement with explicit code-size costs; ATOMCHK.BAS passed on both systems by user report, 2026-12-06; no checks remain.
+
 ## Current language and release scope
 
 - [Language reference](BASIC_REFERENCE.md): syntax, behavior, limits and examples.

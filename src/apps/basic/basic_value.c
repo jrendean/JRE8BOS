@@ -142,7 +142,10 @@ static int atom(register basic *b)
     if(c=='+' || c=='-') { negative=(unsigned char)(c=='-'); ++b->cursor; spaces(b); }
     c=*b->cursor;
 #ifdef BASIC_ENGINE
-    function=basic_input_kind(b);
+    /* A device keyword needs at least two letters. Avoid three keyword probes
+     * for literals and single-letter variables. Guard NUL before looking ahead;
+     * the shared matcher still owns case and full token-boundary validation. */
+    function=c && letter(b->cursor[1])?basic_input_kind(b):0;
     if(function) {
         spaces(b);
         if(*b->cursor!='(') b->error=BASIC_SYNTAX;

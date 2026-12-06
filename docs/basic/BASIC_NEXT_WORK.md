@@ -1,5 +1,7 @@
 # BASIC remaining work, excluding PSG/audio
 
+2026-12-06: [engine atom fast path](completed/ENGINE_ATOMS.md) implements a bounded scalar optimization. Compiler/native checks and ATOMCHK.BAS on both physical systems pass by user report, 2026-12-06. Do not repeat older release suites. The report records the small memory cost and overlay/loading priorities.
+
 Updated 2026-12-02. Current [six-scenario batch](completed/BASIC_VALIDATION_BATCH.md)
 implements initial graphical PRINT/LOCATE and four instances of one sprite image;
 hardware acceptance passes on both systems by user report (2026-12-02). This orders remaining work after the current code-space,

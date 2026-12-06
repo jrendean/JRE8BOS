@@ -136,6 +136,12 @@ int main(int argc,char **argv)
         goto finished;
     }
     wait(0,"A:\\>");
+    if(!strcmp(test,"atom-check")) {
+        offset=command("BASIC BASIC/ATOMCHK.BAS\r","A:\\>");
+        CHECK(strstr(serial+offset,"PASS: ENGINE ATOMS, ARRAYS AND DEVICE FUNCTIONS"));
+        CHECK(!strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
+        goto finished;
+    }
     if(!strcmp(test,"brickrun-cache")) {
         unsigned i;
         command("CD GAMES\r","A:\\GAMES>");
@@ -1345,7 +1351,8 @@ int main(int argc,char **argv)
     offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5"));
     CHECK(!strstr(serial,"? Syntax error in"));
 finished:
-    if(!strcmp(test,"brickrun-cache")) printf("PASS: %s cached BRICKRUN pointer and collection reset\n",argv[1]);
+    if(!strcmp(test,"atom-check")) printf("PASS: %s engine atom check file\n",argv[1]);
+    else if(!strcmp(test,"brickrun-cache")) printf("PASS: %s cached BRICKRUN pointer and collection reset\n",argv[1]);
     else if(!strcmp(test,"rom-monitor")) printf("PASS: %s ROM recovery monitor commands\n",argv[1]);
     else if(!strcmp(test,"audit-palette")) printf("PASS: %s ROM uploaded all 512 palette bytes\n",argv[1]);
     else if(!strcmp(test,"audit-utilities")) printf("PASS: %s utility file round trip and decimal output\n",argv[1]);

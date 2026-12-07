@@ -8,8 +8,9 @@ below have separate, scoped hardware checks.
 ## Install and start
 
 Deploy matching `VI.COM`, `VI.OVL`, `ELIB.OVL` and `FWRITE.OVL` under `OS`.
-Run `VI TEST.BAS`. A missing file starts an empty document. Existing SYSTEM.BIN,
-ROM and ATtiny firmware need no update. The viewport has 78 columns, 22 document
+Run `VI TEST.BAS`. A missing file starts an empty document. The editor needs no
+ROM or ATtiny update. Standalone serial Escape requires the current SYSTEM.BIN;
+see [serial input](../sdk/SERIAL_INPUT.md). The viewport has 78 columns, 22 document
 rows and two status/prompt rows, mirrored to an ANSI terminal with local echo off.
 
 ## Keys and commands
@@ -61,8 +62,8 @@ Failed saves retain the document and its previous path. Failed second-file
 loads return to the previous buffer. A third distinct file is rejected until a
 buffer is closed; opening an already-open path selects that buffer instead.
 
-On serial, Ctrl-C is the reliable immediate normal-mode/cancel key. Bare Escape
-still waits for the OS ANSI decoder's next character. Wait for loading and save
+On serial, Escape returns to normal mode after the shared decoder's short
+lookahead; Ctrl-C is immediate. Wait for loading and save
 completion before entering further commands.
 
 ## Memory and shared implementation

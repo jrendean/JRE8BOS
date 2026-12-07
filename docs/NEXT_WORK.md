@@ -26,10 +26,11 @@ is complete; no editor hardware repeat is pending. Mouse wheel/dragging and
 mouse-operated dialog buttons remain optional extensions. Select further work
 from the bounded candidates below rather than reopening accepted workflows.
 
+Shared serial Escape lookahead is complete and accepted on both boards,
+2026-12-06. [Archived scope and evidence](completed/sdk/SERIAL_ESCAPE.md).
+
 ## Other bounded candidates
 
-- Serial standalone ESC deadline, using a real clock contract rather than
-  CPU-speed-dependent loop counts. Preserve CSI parsing and other input clients.
 - Resolve the remaining source/license facts in [THIRD_PARTY](../THIRD_PARTY.md).
   The repository-wide audit is complete; missing facts are explicitly unresolved.
 - Common command-option helpers only when two consumers establish the same

@@ -11,7 +11,8 @@ Deploy these six matching files from `output/sd/<cpu>/OS` into the card's `OS`:
 `EDIT.COM`, `EDIT.OVL`, `VI.COM`, `VI.OVL`, `ELIB.OVL`, `FWRITE.OVL`.
 The shared library now also relocates the gap and places the mouse cursor;
 VI needs its matching frontend even when only EDIT's appearance is being tested.
-No ROM, SYSTEM.BIN or ATtiny update is needed.
+No ROM or ATtiny update is needed. Standalone serial Escape requires the current
+SYSTEM.BIN; see [serial input](../sdk/SERIAL_INPUT.md).
 
 Run `EDIT` for an untitled file or `EDIT FILE.TXT`. A missing path starts an
 empty document. First save of an untitled file asks for a path in a dialog.
@@ -24,7 +25,7 @@ software flow control so Ctrl-S/Ctrl-Q reach the editor.
 F10 or Ctrl-\ opens/closes menus. Left/right chooses File, Edit, Search, Buffers
 or Help; up/down selects an item, Enter runs it. Menu labels use `^` for Ctrl.
 Escape or Ctrl-C cancels a menu/dialog. On serial, Ctrl-\ is immediate;
-bare Escape retains the OS ANSI decoder's existing wait for the next character.
+bare Escape works alone after a short shared-decoder lookahead.
 
 Dialogs show the file/search entry or an explicit Y/N discard question. Enter
 accepts an entry; Backspace edits it. File provides Save as and Close, Buffers

@@ -19,6 +19,8 @@ typedef struct {
 } sys_input_event_t;
 
 void sys_input_init(void);
+/* No wait for first input. A received serial ESC permits one bounded ~8.7 ms
+ * CSI lookahead; expiry returns literal ESC. See docs/sdk/SERIAL_INPUT.md. */
 unsigned char sys_input_get_event_nonblocking(sys_input_event_t* event);
 void sys_input_get_event(sys_input_event_t* event);
 unsigned char sys_input_poll_event(input_adapter_message_t* event);

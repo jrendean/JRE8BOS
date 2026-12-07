@@ -274,8 +274,10 @@ ABI `0x002D` extends `input_poll` to serial input and console read-ahead, withou
 changing vector order or the four-byte event layout. UART characters use
 `KEY_CHAR`, device `0`, character in `value_lo`, and zero in `value_hi`.
 Supported serial CSI arrows translate to `KEY_NAV` with the existing navigation
-codes. Incomplete escape sequences may consume a byte and return no event;
-callers keep polling. Characters do not distinguish serial from adapter origin.
+codes. A received serial Escape allows one bounded lookahead (about 8.7 ms
+at current VGA timing); incomplete prefixes expire into literal Escape. Idle
+polls do not wait. See [serial input](sdk/SERIAL_INPUT.md) for clock ownership
+and fallback limits. Characters do not distinguish serial from adapter origin.
 
 Polling alternates adapter-first and console-first attempts to avoid starving
 either continuously ready source. Console read-ahead retains its FIFO order;

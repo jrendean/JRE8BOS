@@ -252,9 +252,12 @@ graphics diagnostic tool.
 
 ## Input And SNES
 
-`app_input_poll(os_input_event_t* event)` is nonblocking and returns nonzero
+`app_input_poll(os_input_event_t* event)` returns nonzero
 when an event is available. An event has `type`, `device`, `value_lo`, and
-`value_hi` fields. The protocol definitions live in
+`value_hi` fields. Idle polls return immediately; a received serial Escape allows a
+short bounded lookahead for CSI arrows before emitting literal Escape. See the
+[serial input contract](sdk/SERIAL_INPUT.md) for timing and real-time limits.
+The protocol definitions live in
 `src/include/driver_input_adapter.h`:
 
 - keyboard character and navigation messages use device `0`;
@@ -263,7 +266,7 @@ when an event is available. An event has `type`, `device`, `value_lo`, and
 
 Treat input messages as state or events according to their type. Do not clock
 the ATtiny protocol or PS/2/SNES hardware from an app. This keeps a game portable
-between the Z80 hardware-validated backend and the future 6502 wiring.
+between the accepted Z80 and 6502 backends.
 
 `app_input.h` is the small game-oriented layer over that public API. It defines
 the standard SNES bit masks (`APP_SNES_UP`, `APP_SNES_A`, and so on) and

@@ -9,6 +9,14 @@
 #define SYS_INPUT_UART_IDLE       0
 #define SYS_INPUT_UART_ESCAPE     1
 #define SYS_INPUT_UART_CSI        2
+/* Rev4 SCANLINE_L is read-only, independent of CTRL/IRQ acknowledgement.
+ * 256 observed VGA lines give about 8.2 ms (up to 8.7 ms across blanking).
+ * Reference: fvdhoef/vera-module rev4/doc/VERA Programmer's Reference.md.
+ * This bounded lookahead starts only after receiving ESC; idle polls never
+ * wait or read VERA. Continuously sampling here avoids frame-rate aliasing
+ * when an application polls input only once per video/audio update. */
+#define SYS_INPUT_UART_GRACE_LINES 256U
+#define SYS_INPUT_UART_STALL_READS 1024U
 
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(push, "HIGHBSS")
@@ -206,6 +214,8 @@ static unsigned char sys_input_decode_uart_char(char character,
 
 static unsigned char sys_input_get_console_event(sys_input_event_t* event) {
     char character;
+    unsigned char previous,now;
+    unsigned int lines,stalled;
 
     if (sys_input_queue_pop(event)) {
         return 1;
@@ -213,7 +223,25 @@ static unsigned char sys_input_get_console_event(sys_input_event_t* event) {
 
     if (platform_console_has_input()) {
         character = platform_console_getc();
-        return sys_input_decode_uart_char(character, event);
+        if(sys_input_decode_uart_char(character,event)) return 1;
+        /* Finish one ambiguous serial key in a bounded transaction. Ordinary
+         * characters and adapter input retain their existing fast paths. */
+        previous=platform_vera_read_reg(8);lines=0;stalled=0;
+        while(sys_input_uart_state!=SYS_INPUT_UART_IDLE) {
+            /* Already available continuation bytes win over expiry. */
+            if(platform_console_has_input() &&
+               sys_input_decode_uart_char(platform_console_getc(),event)) return 1;
+            now=platform_vera_read_reg(8);
+            if(now!=previous) {
+                lines+=(unsigned char)(now-previous);previous=now;stalled=0;
+            } else ++stalled;
+            /* The loop bound contains a missing/stopped raster clock; it is
+             * not the normal timeout and makes no CPU-speed timing promise. */
+            if(lines>=SYS_INPUT_UART_GRACE_LINES || stalled==SYS_INPUT_UART_STALL_READS) {
+                sys_input_uart_state=SYS_INPUT_UART_IDLE;
+                event->type=SYS_INPUT_EVENT_CHAR;event->character=0x1B;return 1;
+            }
+        }
     }
 
     return 0;

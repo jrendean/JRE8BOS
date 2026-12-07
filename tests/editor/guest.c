@@ -80,12 +80,40 @@ static void mouse_event(unsigned char type,int x,int y) {
 static void click(void) {mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,1,0);mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,0,0);}
 int main(int argc,char** argv) {
     unsigned int offset;
-    CHECK(argc==5);edit_case=(unsigned char)!strncmp(argv[4],"edit-",5); machine=malloc(sizeof *machine); CHECK(machine);
+    unsigned int clock_hz;
+    CHECK(argc==5 || argc==6);clock_hz=argc==6?(unsigned int)strtoul(argv[5],0,10):10000000;
+    edit_case=(unsigned char)!strncmp(argv[4],"edit-",5); machine=malloc(sizeof *machine); CHECK(machine);
     CHECK(emu_board_find(argv[1])); emu_machine_init(machine,emu_board_find(argv[1]));
     CHECK(emu_rom_load(machine,argv[2])==EMU_OK); CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
-    CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK); machine->uart.output=output;
+    CHECK(emu_runner_init(&runner,machine,clock_hz)==EMU_OK); machine->uart.output=output;
     wait(0,"A:\\>");
-    if(!strcmp(argv[4],"edit-mouse")) {
+    if(!strcmp(argv[4],"escape")) {
+        uint64_t started,elapsed;
+        unsigned char ien,line,ctrl;
+        command("VI EDIT.TXT\r","\033[?25h");editkeys("iX");
+        ien=machine->vera.regs[6];line=machine->vera.regs[8];ctrl=machine->vera.ctrl;
+        machine->vera.regs[7]|=1; /* Pending VSYNC belongs to the client. */
+        offset=used;started=runner.cycles;send("\033");
+        while(used==offset && runner.cycles-started<clock_hz/20) cycles(1000);
+        elapsed=(runner.cycles-started)*UINT64_C(1000000)/clock_hz;
+        /* Includes editor dispatch/render preparation, especially at 5 MHz;
+         * this is a user-visible response bound, not a decoder-only profile. */
+        CHECK(used>offset && elapsed>=7000 && elapsed<30000);
+        CHECK(machine->vera.regs[6]==ien && machine->vera.regs[8]==line &&
+              machine->vera.ctrl==ctrl && (machine->vera.regs[7]&1));
+        wait(offset,"\033[?25h");cell(22*256,'N');
+        /* A real delayed serial arrow must move rather than leave insert mode. */
+        editkeys("i");offset=used;send("\033");cycles(clock_hz/1000);
+        send("[");cycles(clock_hz/1000);send("D");wait(offset,"\033[?25h");
+        editkeys("Y");cell(0,'Y');cell(2,'X');
+        command("\033","\033[?25h");cell(22*256,'N');command(":q!\r","A:\\>");
+        edit_case=1;
+        command("EDIT EDIT.TXT\r","\033[?25h");editkeys("\017");footer("Open: ");
+        command("\033","\033[?25h");editkeys("Z");cell(256,'Z');cell(258,'O');
+        editkeys("\021");footer("Discard all? Y/N: ");command("y","A:\\>");
+        printf("ESCAPE %s %u Hz: first response %llu us; arrows, VI mode and EDIT dialog OK\n",
+               argv[1],clock_hz,(unsigned long long)elapsed);
+    } else if(!strcmp(argv[4],"edit-mouse")) {
         command("EDIT EDIT.TXT\r","\033[?25h");offset=used;
         mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,-127,127); /* Clamp at origin. */
         mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,-16);click();editkeys("X");
@@ -223,6 +251,6 @@ int main(int argc,char** argv) {
     }
 finished:
     CHECK(!machine->mmu.bank_enabled);
-    printf("PASS: %s editor %s: edit/save/quit, file safety and shell recovery\n",argv[1],argv[4]);
+    printf("PASS: %s editor %s: scoped workflow and shell recovery\n",argv[1],argv[4]);
     emu_runner_destroy(&runner); emu_machine_destroy(machine); free(machine); return 0;
 }

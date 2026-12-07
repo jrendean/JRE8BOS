@@ -138,6 +138,8 @@ typedef struct {
                                        unsigned char handle,
                                        unsigned int max_bytes,
                                        unsigned int* bytes_read);
+    /* Idle returns immediately; serial ESC permits bounded CSI lookahead.
+     * Timing/ownership: docs/sdk/SERIAL_INPUT.md. ABI layout is unchanged. */
     unsigned char (*input_poll)(os_input_event_t* event);
     unsigned char (*mem_bank_object_write)(unsigned char object_id,
                                            unsigned int offset,

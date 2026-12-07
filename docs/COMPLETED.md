@@ -6,6 +6,8 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Shared serial Escape lookahead accepted on both boards, 2026-12-06: standalone VI/EDIT Escape, arrows, typing and shell recovery; [archived scope, costs and hashes](completed/sdk/SERIAL_ESCAPE.md).
+
 - [x] DOS-style EDIT, basic mouse interaction and shared VI relocation/file transitions accepted by user report, 2026-12-06; [archived scope, validation and hashes](completed/apps/EDITOR_GUI.md).
 
 - [x] Generic game-defined settings, migration, distinct consumers and corrected GAMECFG install accepted on both systems, 2026-12-06; [archived schema evidence](completed/games/GAME_SETTINGS_SCHEMA.md).

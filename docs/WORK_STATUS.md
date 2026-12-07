@@ -14,6 +14,13 @@ accepted by user report, 2026-12-06. [Archived scope and evidence](completed/app
 No hardware checks remain pending for this editor batch. Optional extensions
 remain in [NEXT_WORK](NEXT_WORK.md); accepted suites need no repeat.
 
+Shared serial Escape is accepted on both physical boards by user report,
+2026-12-06: Escape alone leaves VI insert mode and cancels EDIT dialogs; arrows,
+typing and shell recovery pass the supplied checks. Focused compiler/routing,
+5/10/20 MHz native guest and memory checks also pass. No hardware checks remain
+pending. [Archived scope, costs and deployment hashes](completed/sdk/SERIAL_ESCAPE.md);
+[current decoder contract](sdk/SERIAL_INPUT.md).
+
 ## Accepted baseline
 
 | Area | Current boundary and evidence |

@@ -27,6 +27,10 @@ void platform_input_adapter_read_message(input_adapter_message_t* event) {
 unsigned char platform_console_has_input(void) { return serial_tail != serial_head; }
 char platform_console_getc(void) { return (char)serial[serial_tail++]; }
 
+unsigned char platform_vera_read_reg(unsigned char reg) {
+    static unsigned char raster;assert(reg==8);return ++raster;
+}
+
 void app_platform_vera_write_reg(unsigned char reg, unsigned char value) {
     vera_registers[reg] = value;
     if (reg == 0) vera_address = (vera_address & 0x1FF00UL) | value;
@@ -129,16 +133,12 @@ static void test_routing(void) {
     serial[serial_head++] = 0x1B;
     serial[serial_head++] = '[';
     serial[serial_head++] = 'D';
-    assert(!sys_input_poll_event(&event));
-    assert(!sys_input_poll_event(&event));
     assert(sys_input_poll_event(&event));
     assert(event.type == INPUT_ADAPTER_MSG_KEY_NAV && event.value_lo == INPUT_ADAPTER_KEY_LEFT);
     /* Ctrl-C after a partial CSI sequence must not be lost. */
     serial[serial_head++] = 0x1B;
     serial[serial_head++] = '[';
     serial[serial_head++] = 3;
-    assert(!sys_input_poll_event(&event));
-    assert(!sys_input_poll_event(&event));
     assert(sys_input_poll_event(&event));
     assert(sys_input_poll_event(&event) && app_control_event_is_abort(&event));
 

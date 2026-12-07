@@ -1,5 +1,6 @@
 param([ValidateSet('VI','EDIT')][string]$Editor='VI',[string[]]$OnlyCase=@(),
-      [ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
+      [ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),
+      [ValidateRange(1000000,50000000)][int[]]$ClockHz=@(10000000))
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $repoRoot=Split-Path $PSScriptRoot -Parent
@@ -19,6 +20,7 @@ foreach($board in $Machine) {
         $staged=Join-Path $runRoot "$board-$case"
         New-Item -ItemType Directory -Force -Path $staged | Out-Null
         Copy-Item -Path "$repoRoot/output/sd/$board/*" -Destination $staged -Recurse
+        Copy-Item -LiteralPath "$repoRoot/output/$board/system.bin" -Destination "$staged/SYSTEM.BIN" -Force
         Copy-Item -LiteralPath "$repoRoot/output/$board/$Editor.COM","$repoRoot/output/$board/$Editor.OVL","$repoRoot/output/$board/ELIB.OVL","$repoRoot/output/$board/FWRITE.OVL" -Destination "$staged/OS" -Force
         [IO.File]::WriteAllText("$staged/EDIT.TXT","ONE`r`nTWO`r`n",[Text.Encoding]::ASCII)
         [IO.File]::WriteAllText("$staged/OVERMAX.TXT",('X'*32768),[Text.Encoding]::ASCII)
@@ -31,11 +33,13 @@ foreach($board in $Machine) {
         }
         $image=Join-Path $runRoot "$board-$case.img"
         & (Join-Path $PSScriptRoot 'create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
-        $nativePreference=$ErrorActionPreference
-        try {
-            $ErrorActionPreference='Continue'
-            & $guest $board "$repoRoot/output/rom/$board/rom_burn.bin" $image $case 2>&1 | ForEach-Object {Write-Output "$_"}
-        } finally {$ErrorActionPreference=$nativePreference}
-        if($LASTEXITCODE -ne 0) { throw "$Editor guest failure: $board/$case" }
+        foreach($clock in $ClockHz) {
+            $nativePreference=$ErrorActionPreference
+            try {
+                $ErrorActionPreference='Continue'
+                & $guest $board "$repoRoot/output/rom/$board/rom_burn.bin" $image $case $clock 2>&1 | ForEach-Object {Write-Output "$_"}
+            } finally {$ErrorActionPreference=$nativePreference}
+            if($LASTEXITCODE -ne 0) { throw "$Editor guest failure: $board/$case at $clock Hz" }
+        }
     }
 }

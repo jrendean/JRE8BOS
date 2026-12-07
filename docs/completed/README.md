@@ -4,6 +4,10 @@ Completed investigations are also grouped under [audit](audit/README.md),
 [audio](audio/README.md), `hardware/` and `performance/`. Use the
 [documentation index](../README.md) for current subject guides and backlogs.
 
+- [Shared serial Escape](sdk/SERIAL_ESCAPE.md): bounded raster-clock lookahead,
+  compiler/native evidence and scoped VI/EDIT acceptance on both boards,
+  2026-12-06. Current behavior remains in the [SDK contract](../sdk/SERIAL_INPUT.md).
+
 - [Shared timed PSG effects](PSG_EFFECTS.md): shared core/presets, BASIC EFFECT/FRAME and native SFXDEMO; all four physical checks passed on both CPUs (2026-12-03). Manifest and automated/hardware results are archived beside the report.
 
 Plans move here when their implementation and required hardware acceptance are

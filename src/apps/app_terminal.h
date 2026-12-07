@@ -6,6 +6,7 @@ void app_terminal_begin(void);
 void app_terminal_end(void);
 void app_terminal_goto(unsigned char,unsigned char);
 void app_terminal_putc(char);
-void app_terminal_puts(const char*);
 void app_terminal_cursor(unsigned char,unsigned char,unsigned char);
+/* EDIT's DOS-style text roles: $61 white on blue, $C0 black on gray. */
+void app_terminal_style(unsigned char);
 #endif

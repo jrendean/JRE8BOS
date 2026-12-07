@@ -19,10 +19,12 @@ features, not a second competing project queue. Historical progress logs are
 
 The three items above, VI extensions and initial modeless EDIT workflows are
 accepted by user report. [Editor evidence](completed/apps/EDITOR_FUNCTIONAL_WORKFLOWS.md).
-Next: DOS-style ASCII/ANSI EDIT presentation with menu bar, boxed menus/dialogs,
-colors and status/shortcut bar. Keyboard behavior comes first; mouse support
-is secondary. Preserve screen contents across file/module transitions. Only
-scoped presentation checks are pending; accepted functional suites stay closed.
+DOS-style ASCII/ANSI EDIT, basic mouse menu/cursor support and shared VI
+relocation/file transitions are accepted by user report, 2026-12-06.
+[Archived editor evidence](completed/apps/EDITOR_GUI.md). This authorized batch
+is complete; no editor hardware repeat is pending. Mouse wheel/dragging and
+mouse-operated dialog buttons remain optional extensions. Select further work
+from the bounded candidates below rather than reopening accepted workflows.
 
 ## Other bounded candidates
 

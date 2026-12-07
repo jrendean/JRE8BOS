@@ -1,6 +1,14 @@
 #include "app_common.h"
 #include "app_terminal.h"
 #include "app_platform_vera.h"
+static void serial(const char*);
+#ifdef APP_EDITOR_MODELESS
+static unsigned char color=0x0F,cursor_color;
+void app_terminal_style(unsigned char value) {
+    if(value==color) return;
+    color=value;serial(value==0x61?"\033[37;44m":"\033[30;47m");
+}
+#endif
 static void serial(const char* p) { while(*p) app_terminal_serial(*p++); }
 static void number(unsigned char n) {
     if(n>=10) app_terminal_serial((char)('0'+n/10));
@@ -11,13 +19,26 @@ void app_terminal_goto(unsigned char x,unsigned char y) {
     app_vera_goto(x,y);
 }
 void app_terminal_begin(void) {
+#ifdef APP_EDITOR_MODELESS
+    color=0x0F;
+#endif
     serial("\033[?1049h\033[2J\033[H\033[?25l"); app_vera_clear();
 }
 void app_terminal_end(void) {
     serial("\033[0m\033[?25h\033[?1049l"); app_vera_clear();
 }
-void app_terminal_putc(char c) { app_terminal_serial(c); app_vera_putc(c); }
-void app_terminal_puts(const char* p) { while(*p) app_terminal_putc(*p++); }
+void app_terminal_putc(char c) {
+    app_terminal_serial(c);
+#ifdef APP_EDITOR_MODELESS
+    /* Goto already selected DATA0 with +1 stepping. Stream colored cells;
+     * the next goto/cursor call synchronizes the resident logical cursor.
+     * Keep all writes behind the shared unindexed-MMIO transport. */
+    app_platform_vera_write_reg(3,(unsigned char)c);
+    app_platform_vera_write_reg(3,color);
+#else
+    app_vera_putc(c);
+#endif
+}
 void app_terminal_cursor(unsigned char x,unsigned char y,unsigned char visible) {
     unsigned int address;
     unsigned char ctrl=app_platform_vera_read_reg(5);
@@ -26,7 +47,12 @@ void app_terminal_cursor(unsigned char x,unsigned char y,unsigned char visible) 
     app_platform_vera_write_reg(0,(unsigned char)address);
     app_platform_vera_write_reg(1,(unsigned char)(address>>8));
     app_platform_vera_write_reg(2,0);
+#ifdef APP_EDITOR_MODELESS
+    if(visible) cursor_color=app_platform_vera_read_reg(3);
+    app_platform_vera_write_reg(3,visible?0x16:cursor_color);
+#else
     app_platform_vera_write_reg(3,visible?0xF0:0x0F);
+#endif
     app_platform_vera_write_reg(5,ctrl);
     app_terminal_goto(x,y); serial(visible?"\033[?25h":"\033[?25l");
 }

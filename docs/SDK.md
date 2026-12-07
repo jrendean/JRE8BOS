@@ -524,6 +524,10 @@ app_terminal.* provides a VERA/ANSI text view with a platform UART backend.
 The shared app_editor model/search/buffers own bounded editing transactions;
 app_editor_app owns bank lifetimes, checked module transitions and saves.
 The two UIs are policies over this core, not duplicate editor implementations.
+EDIT's DOS-style view stores its row shadow in the existing owned object and
+streams colored text through the shared VERA transport. Mouse motion updates
+only its inverted text cell. Nonlocal insertions/save preparation use ELIB;
+contiguous typing remains in the UI. See the measured budgets in EDIT's guide.
 Neither adds resident services. See [VI](apps/VI.md) and [EDIT](apps/EDIT.md)
 for keys, limits, deployment and scoped hardware checks.
 

@@ -9,11 +9,10 @@ and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
 
-VI and initial EDIT functional workflows are accepted by user report; see
-[archived scope](completed/apps/EDITOR_FUNCTIONAL_WORKFLOWS.md). The reported
-file-command flash is fixed and covered by both-CPU screen-preservation checks.
-Physical presentation confirmation can be combined with the authorized DOS-style
-EDIT interface update; mouse support is secondary. No full editor-suite repeat.
+The DOS-style EDIT/mouse and shared VI relocation/file-transition handoff is
+accepted by user report, 2026-12-06. [Archived scope and evidence](completed/apps/EDITOR_GUI.md).
+No hardware checks remain pending for this editor batch. Optional extensions
+remain in [NEXT_WORK](NEXT_WORK.md); accepted suites need no repeat.
 
 ## Accepted baseline
 
@@ -22,7 +21,7 @@ EDIT interface update; mouse support is secondary. No full editor-suite repeat.
 | ROM / OS / FAT / banking | Both boards boot accepted ROM/stage/system packages. Final audit batch `807f773` passed its scoped boot/file/bank/conditional-RTC/cached-game checks by user report, 2026-12-06. [Closeout](audit/CODE_AUDIT_FINAL.md). Existing mutation commands and file-boundary cancellation are delivered; FAT is not journaled. |
 | BASIC | Selected portable integer language is accepted on both boards: math/random, strings and one-dimensional arrays, IF, read channels, graphics text/scrolling, sprites and PSG bindings. Private format **17**, shared writer 12; deploy all nine matching files. [Reference](basic/BASIC_REFERENCE.md), [release scope](basic/completed/BASIC_RELEASE_CHECKLIST.md). |
 | Latest BASIC performance | `a358a8d` atom guard and `f3c139d` CRC/engine-prefix batch are hardware-accepted on both systems, 2026-12-06. CACHECHK closes the latter; no repeat is pending. [Measured costs/results](basic/completed/TRANSFER_BATCH.md). Optimization remains ongoing, not a general speed guarantee. |
-| VI | Initial editor/save/run workflow and typing improvement accepted by user report; original physical CPU coverage was not specified. Recent shared-loader CRC change passes VI guest checks on both CPUs and belongs to the accepted transfer batch. [Guide](apps/VI.md). Search, bounded undo/counts/registers, save-as and two buffers are accepted by user report. Initial EDIT workflows also pass; DOS-style presentation is next. File-command screen preservation has scoped automatic checks. |
+| VI | Initial editor/save/run workflow and typing improvement accepted by user report; original physical CPU coverage was not specified. Recent shared-loader CRC change passes VI guest checks on both CPUs and belongs to the accepted transfer batch. [Guide](apps/VI.md). Search, bounded undo/counts/registers, save-as and two buffers are accepted by user report. DOS-style EDIT presentation, basic mouse interaction and shared VI relocation/file transitions are also accepted by user report, 2026-12-06; [scoped evidence](completed/apps/EDITOR_GUI.md). |
 | Input adapter | Main ATtiny firmware supports keyboard, mouse/buttons/wheel and SNES; combined loss/framing/modifier/reset recovery passed the supplied checks on both systems, 2026-12-05. [Accepted recovery](completed/audit/ATTINY_INPUT_RECOVERY.md). No reflash pending. |
 | RTC / I2C | RTC functionality recovered after corrected SDA wiring. Final audit DATE check is conditional on a connected RTC; do not claim a second physical RTC installation. Shared I2C stretch handling is covered by compiler and scoped audit evidence. |
 | PSG / amplifier | LM324 stereo and BASIC normal/error/Ctrl-C mute/recovery accepted on both boards; shared timed effects and native consumers accepted, 2026-12-03. [Audio guide](audio/VERA_AUDIO_QUICKSTART.md), [effects](completed/PSG_EFFECTS.md). |

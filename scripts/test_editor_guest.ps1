@@ -3,14 +3,17 @@ param([ValidateSet('VI','EDIT')][string]$Editor='VI',[string[]]$OnlyCase=@(),
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $repoRoot=Split-Path $PSScriptRoot -Parent
-if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing')}else{@('edit-normal','edit-save-failure')}}
+if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing')}else{@('edit-normal','edit-save-failure','edit-mouse')}}
 $testRoot=Join-Path $repoRoot ('output/tests/'+$Editor.ToLower())
 $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
 if(!(Test-Path -LiteralPath $library)) { throw 'Editor guest checks need the existing emulator core library (make emulator)' }
 
 Enter-HostCompilerEnvironment
-$null=Build-HostGuestHarness -Destination "$testRoot/guest.exe" -Source tests/editor/guest.c
 $runRoot=Join-Path $testRoot ([guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
+# Distinct runs may test separate CPUs concurrently. Never replace a running
+# Windows executable or share its host object directory with another run.
+$guest=Build-HostGuestHarness -Destination "$runRoot/guest.exe" -Source tests/editor/guest.c
 foreach($board in $Machine) {
     foreach($case in $OnlyCase) {
         $staged=Join-Path $runRoot "$board-$case"
@@ -31,7 +34,7 @@ foreach($board in $Machine) {
         $nativePreference=$ErrorActionPreference
         try {
             $ErrorActionPreference='Continue'
-            & "$testRoot/guest.exe" $board "$repoRoot/output/rom/$board/rom_burn.bin" $image $case 2>&1 | ForEach-Object {Write-Output "$_"}
+            & $guest $board "$repoRoot/output/rom/$board/rom_burn.bin" $image $case 2>&1 | ForEach-Object {Write-Output "$_"}
         } finally {$ErrorActionPreference=$nativePreference}
         if($LASTEXITCODE -ne 0) { throw "$Editor guest failure: $board/$case" }
     }

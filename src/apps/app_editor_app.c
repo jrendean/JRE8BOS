@@ -8,7 +8,12 @@ static unsigned char cache_object;
 #define EDITOR_RESIDENT (EDITOR_CODE_BSS+EDITOR_CODE_BSS_BYTES-APP_OVERLAY_BASE)
 #define LIBRARY_OFFSET EDITOR_RESIDENT
 #define WORK_OFFSET (EDITOR_RESIDENT+ELIB_CODE_BYTES)
-typedef char editor_cache_fits[(WORK_OFFSET+APP_EDITOR_WORK_BYTES<=65535UL)?1:-1];
+#ifdef APP_EDITOR_MODELESS
+#define CACHE_BYTES (0UL+WORK_OFFSET+APP_EDITOR_WORK_BYTES+APP_EDITOR_SCREEN_BYTES)
+#else
+#define CACHE_BYTES (0UL+WORK_OFFSET+APP_EDITOR_WORK_BYTES)
+#endif
+typedef char editor_cache_fits[(CACHE_BYTES<=65535UL)?1:-1];
 static const unsigned int library_exact[4]={ELIB_CODE_BYTES,ELIB_CODE_ENTRY,ELIB_CODE_BSS,ELIB_CODE_BSS_BYTES};
 static const unsigned int editor_exact[4]={EDITOR_CODE_BYTES,EDITOR_CODE_ENTRY,EDITOR_CODE_BSS,EDITOR_CODE_BSS_BYTES};
 static unsigned char transfer(void* context,unsigned int at,unsigned char* data,unsigned int n,unsigned char write) {
@@ -58,7 +63,7 @@ void transient_main(void) {
         app_puts("Usage: " EDITOR_NAME " <file> (ASCII, max 32767)\n");app_exit(1);return;
 #endif
     }
-    if(!create(APP_EDITOR_CAPACITY,&state.object) || !create((unsigned int)(WORK_OFFSET+APP_EDITOR_WORK_BYTES),&cache_object)) {
+    if(!create(APP_EDITOR_CAPACITY,&state.object) || !create((unsigned int)CACHE_BYTES,&cache_object)) {
         app_puts(EDITOR_NAME ": needs RAM banks and two object slots\n");failed=1;
     } else {
         state.text.transfer=state.work=transfer;state.text.context=&state.object;state.work_context=&cache_object;

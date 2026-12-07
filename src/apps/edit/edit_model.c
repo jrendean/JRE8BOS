@@ -5,9 +5,10 @@
 enum {OPEN=0,SAVE,SAVE_AS,CLOSE,QUIT,UNDO,COPY,CUT,PASTE,FIND,NEXT,BUFFER,LIST,HELP};
 static const unsigned char first[]={OPEN,UNDO,FIND,BUFFER,HELP};
 static const unsigned char sizes[]={5,4,2,2,1};
-static const char* const labels[]={"Open Ctrl-O","Save Ctrl-S","Save as...","Close buffer","Quit Ctrl-Q",
-    "Undo Ctrl-Z","Copy line Ctrl-C","Cut line Ctrl-X","Paste Ctrl-V",
-    "Find Ctrl-F","Find next F3 / Ctrl-G","Next F6/Ctrl-B","List buffers",
+static const unsigned char anchors[]={0,8,16,26,37};
+static const char* const labels[]={"Open ^O","Save ^S","Save as","Close","Quit ^Q",
+    "Undo ^Z","Copy line ^C","Cut line ^X","Paste ^V",
+    "Find ^F","Next F3/^G","Next ^B","List",
     "Keys"};
 static unsigned char command(app_editor_state* s,const char* text) {
     strcpy(s->command,text);s->command_mode=':';s->action=APP_EDITOR_COMMAND;return APP_EDITOR_EDIT;
@@ -38,33 +39,61 @@ static unsigned char action(app_editor_state* s,unsigned char which) {
     case NEXT: app_editor_find(s,"",s->search_back);break;
     case BUFFER: return command(s,"bn");
     case LIST: return command(s,"buffers");
-    case HELP: strcpy(s->message,"Ctrl-U/E start/end; Ctrl-C/X/V line clipboard");break;
+    case HELP: strcpy(s->message,"^U/E: start/end");break;
     }
     return APP_EDITOR_EDIT;
 }
 void edit_paint(app_editor_state* s) {
-    /* All fixed menu labels fit 37 bytes. No command is live while a menu is
-     * open, so reuse its 40-byte allocation instead of another UI buffer. */
-    unsigned char i;char* row=s->command;
-    app_editor_screen_row(0,"File Edit Search Buffers Help");
-    if(!s->menu) return;
-    for(i=0;i<sizes[s->menu-1];++i) {
-        strcpy(row,i==s->menu_item?"> ":"  ");strcat(row,labels[first[s->menu-1]+i]);
-        app_editor_screen_row(i+1,row);
+    static unsigned char bar_visible;unsigned char i,left;const char* text;
+    if(!bar_visible) {app_editor_screen_row(0,"File    Edit    Search    Buffers    Help");bar_visible=1;}
+    if(s->command_mode) {
+        app_editor_screen_panel(7,14,50,app_editor_prompt_label(s->command_mode),0,1);
+        text=(s->command_mode=='Q' || s->command_mode=='D')?"Y discard N keep":"Enter OK / Esc Back";
+        app_editor_screen_panel(8,14,50,text,0,0);
+        app_editor_screen_panel(9,14,50,s->command,1,0);
+        app_editor_screen_panel(10,14,50,"",0,1);
+        app_editor_screen_cursor(16+s->command_length,9);goto pointer;
     }
+    if(!s->menu) goto pointer;
+    left=anchors[s->menu-1];
+    app_editor_screen_panel(1,left,28,"",0,1);
+    for(i=0;i<sizes[s->menu-1];++i) {
+        app_editor_screen_panel(i+2,left,28,labels[first[s->menu-1]+i],(unsigned char)(i==s->menu_item),0);
+    }
+    app_editor_screen_panel(i+2,left,28,"",0,1);
+    app_editor_screen_cursor(left+2,s->menu_item+2);
+pointer:
+    if(s->register_pending&128) app_editor_screen_cursor((unsigned char)(s->count>>3),(unsigned char)(s->operator_count>>4));
 }
 unsigned char edit_key(app_editor_state* s,int key) {
     unsigned int length=app_text_length(&s->text);unsigned char mode=s->command_mode,which;
     s->message[0]=0;
+    if(key==APP_EDITOR_CLICK) {
+        if(mode) return APP_EDITOR_EDIT;
+        mode=(unsigned char)(s->operator_count>>4);which=(unsigned char)(s->count>>3);
+        if(!mode) {
+            if(which>40) {s->menu=0;s->repaint=1;return APP_EDITOR_EDIT;}
+            which=4;while(which && (s->count>>3)<anchors[which]) --which;
+            s->menu=s->menu==which+1?0:which+1;s->menu_item=0;s->repaint=1;
+        } else if(s->menu) {
+            s->repaint=1;
+            if(mode>=2 && mode<2+sizes[s->menu-1] && which>=anchors[s->menu-1] && which<anchors[s->menu-1]+28) {
+                which=first[s->menu-1]+mode-2;s->menu=0;return action(s,which);
+            }
+            s->menu=0;
+        } else if(mode<=21) s->action=APP_EDITOR_POINT;
+        return APP_EDITOR_EDIT;
+    }
+    s->register_pending&=1; /* Keyboard activity restores the editing caret. */
     if(mode) {
-        if(key==27 || key==3) {s->command_mode=0;return APP_EDITOR_EDIT;}
+        if(key==27 || key==3) {s->command_mode=0;s->repaint=1;return APP_EDITOR_EDIT;}
         if(mode=='Q' || mode=='D') {
-            s->command_mode=0;
+            s->command_mode=0;s->repaint=1;
             if(key=='y' || key=='Y') {if(mode=='Q') return APP_EDITOR_QUIT;return command(s,"bd!");}
             return APP_EDITOR_EDIT;
         }
         if(key=='\r' || key=='\n') {
-            s->command_mode=0;
+            s->command_mode=0;s->repaint=1;
             if(mode=='/') app_editor_find(s,s->command,0);
             else if(s->command_length) {
                 which=s->command_length+1;do {s->command[which+1]=s->command[which-1];}while(--which);s->command[0]=(char)mode;s->command[1]=' ';

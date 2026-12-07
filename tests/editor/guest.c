@@ -1,5 +1,6 @@
 #include "jre8emu/runner.h"
 #include "jre8emu/rom.h"
+#include "../../src/include/driver_input_adapter.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,9 +8,15 @@ static emu_machine* machine;
 static emu_runner runner;
 static char serial[262144];
 static unsigned int used;
+static unsigned char edit_case;
 static unsigned int held_cell;
 static unsigned char held_char,hold_screen;
 #define CHECK(c) do { if(!(c)) { fprintf(stderr,"FAIL %u: %s\n%s\n",__LINE__,#c,serial); exit(1); } } while(0)
+#include "../common/guest_video.h"
+static void cycles(uint64_t);
+static void screenshot(const char* board,const char* view) {
+    char path[128];cycles(5000000);snprintf(path,sizeof path,"output/tests/edit/%s-%s.bmp",board,view);guest_frame(&machine->vera,path);
+}
 static void output(void* context,emu_tick tick,uint8_t data) {
     (void)context; (void)tick; CHECK(used+1<sizeof serial); serial[used++]=(char)data;
 }
@@ -46,9 +53,10 @@ static void preserved(unsigned int offset) {
     CHECK(!strstr(serial+offset,"\033[2J"));
 }
 static void footer(const char* text) {
-    uint64_t start=runner.cycles; unsigned int i;
+    uint64_t start=runner.cycles; unsigned int i,base=23*256;
+    if(edit_case && (!strncmp(text,"Save as:",8) || !strncmp(text,"Open:",5) || !strncmp(text,"Find:",5) || !strncmp(text,"Discard",7))) base=7*256+16*2;
     for(;;) {
-        for(i=0;text[i] && machine->vera.vram[23*256+i*2]==(uint8_t)text[i];++i) {}
+        for(i=0;text[i] && machine->vera.vram[base+i*2]==(uint8_t)text[i];++i) {}
         if(!text[i]) return;
         if(runner.cycles-start>=UINT64_C(1200000000)) fprintf(stderr,"Expected footer: %s\n",text);
         CHECK(runner.cycles-start<UINT64_C(1200000000)); cycles(1000);
@@ -65,14 +73,29 @@ static void savekeys(const char* text,unsigned int at) {
     held_cell=at;held_char=machine->vera.vram[at];hold_screen=1;
     editkeys(text);footer("Written");hold_screen=0;preserved(offset);
 }
+static void mouse_event(unsigned char type,int x,int y) {
+    uint32_t packet=type|((uint32_t)INPUT_ADAPTER_DEV_MOUSE<<8)|((uint32_t)(uint8_t)x<<16)|((uint32_t)(uint8_t)y<<24);
+    CHECK(emu_gpio_queue_input(&machine->gpio,packet)==EMU_OK);cycles(5000000);
+}
+static void click(void) {mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,1,0);mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,0,0);}
 int main(int argc,char** argv) {
     unsigned int offset;
-    CHECK(argc==5); machine=malloc(sizeof *machine); CHECK(machine);
+    CHECK(argc==5);edit_case=(unsigned char)!strncmp(argv[4],"edit-",5); machine=malloc(sizeof *machine); CHECK(machine);
     CHECK(emu_board_find(argv[1])); emu_machine_init(machine,emu_board_find(argv[1]));
     CHECK(emu_rom_load(machine,argv[2])==EMU_OK); CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
     CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK); machine->uart.output=output;
     wait(0,"A:\\>");
-    if(!strcmp(argv[4],"edit-normal")) {
+    if(!strcmp(argv[4],"edit-mouse")) {
+        command("EDIT EDIT.TXT\r","\033[?25h");offset=used;
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,-127,127); /* Clamp at origin. */
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,-16);click();editkeys("X");
+        cell(256+4,'X');cell(256+6,'E');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,-16,16);click();cell(256,'+');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,-64);click();footer("Save as: ");
+        savekeys("MOUSE.TXT\r",256);preserved(offset);command("\021","A:\\>");
+        offset=command("TYPE MOUSE.TXT\r","A:\\>");CHECK(strstr(serial+offset,"ONXE\r\nTWO\r\n"));
+        offset=command("TYPE EDIT.TXT\r","A:\\>");CHECK(strstr(serial+offset,"ONE\r\r\nTWO\r\r\n"));
+    } else if(!strcmp(argv[4],"edit-normal") || !strcmp(argv[4],"edit-typing")) {
         uint64_t started;unsigned int bytes,i;
         const char* text="abcdefghijklmnop";
         command("EDIT\r","\033[?25h");started=runner.cycles;bytes=used;
@@ -81,29 +104,41 @@ int main(int argc,char** argv) {
                (unsigned long long)(runner.cycles-started),used-bytes);fflush(stdout);
         CHECK(runner.cycles-started<UINT64_C(8000000) && used-bytes<4096);
         for(i=0;i<16;++i) CHECK(machine->vera.vram[256+i*2]==(uint8_t)text[i]);
-        editkeys("\rBETA");command("\023","Save as: ");
+        CHECK(machine->vera.vram[257]==0x61 && machine->vera.vram[1]==0xC0);
+        CHECK(machine->vera.vram[2*256]==' '); /* EDIT has no vi EOF markers. */
+        CHECK(strstr(serial,"\033[37;44m") && strstr(serial,"\033[30;47m"));
+        if(!strcmp(argv[4],"edit-typing")) {
+            editkeys("\021");footer("Discard all? Y/N: ");command("y","A:\\>");goto finished;
+        }
+        /* Exercise populated padding, popup restoration, then an empty tail.
+         * This is the independent boundary for the Z80 short-row fast path. */
+        for(i=0;i<64;++i) editkeys("x");
+        editkeys("\034");command("\033[D","\033[?25h");editkeys("\034");
+        cell(256+64*2,'x');cell(256+70*2,'x');CHECK(machine->vera.vram[257+64*2]==0x61);
+        editkeys("\032");cell(256,' ');cell(256+70*2,' ');editkeys(text);
+        editkeys("\rBETA");screenshot(argv[1],"document");command("\023","Save as: ");
         savekeys("NEW.TXT\r",256);
         editkeys("\025\003\026\032"); /* Copy current line, paste, undo. */
         editkeys("\006");footer("Find: ");editkeys("abc\r!");cell(256,'!');
         savekeys("\023",256);offset=used;editkeys("\017");footer("Open: ");
         editkeys("SECOND.TXT\r");footer("New file");preserved(offset);
         editkeys("SECOND\002");cell(256,'!');
-        editkeys("\021");footer("Discard all changes? Y/N: ");editkeys("n");
-        offset=used;editkeys("\034");cell(256,'>');
+        editkeys("\021");footer("Discard all? Y/N: ");editkeys("n");
+        offset=used;editkeys("\034");cell(256,'+');screenshot(argv[1],"menu");
         command("\033[B","\033[?25h");command("\033[B","\033[?25h");
         command("\033[A","\033[?25h");editkeys("\034");cell(256,'!');
         CHECK(!strstr(serial+offset,"\033[2J")); /* Menu navigation never clears. */
         editkeys("\034");command("\033[B","\033[?25h");command("\033[B","\033[?25h");
-        editkeys("\r");footer("Save as: ");savekeys("COPY.TXT\r",256);
-        editkeys("\021");footer("Discard all changes? Y/N: ");command("y","A:\\>");
+        editkeys("\r");footer("Save as: ");screenshot(argv[1],"dialog");savekeys("COPY.TXT\r",256);
+        editkeys("\021");footer("Discard all? Y/N: ");command("y","A:\\>");
         offset=command("TYPE NEW.TXT\r","A:\\>");CHECK(strstr(serial+offset,"!abcdefghijklmnop\r\nBETA"));
         offset=command("TYPE COPY.TXT\r","A:\\>");CHECK(strstr(serial+offset,"!abcdefghijklmnop\r\nBETA"));
     } else if(!strcmp(argv[4],"edit-save-failure")) {
         command("EDIT EDIT.TXT\r","\033[?25h");editkeys("X");
         offset=used;held_cell=256;held_char='X';hold_screen=1;
         editkeys("\023");hold_screen=0;footer("Save failed; buffer retained");preserved(offset);
-        cell(256,'X');editkeys("\021");footer("Discard all changes? Y/N: ");editkeys("n");
-        editkeys("\021");footer("Discard all changes? Y/N: ");command("y","A:\\>");
+        cell(256,'X');editkeys("\021");footer("Discard all? Y/N: ");editkeys("n");
+        editkeys("\021");footer("Discard all? Y/N: ");command("y","A:\\>");
         offset=command("TYPE EDIT.TXT\r","A:\\>");CHECK(strstr(serial+offset,"ONE\r\r\nTWO\r\r\n"));
     } else if(!strncmp(argv[4],"typing",6)) {
         const char* text="abcdefghijklmnop";
@@ -129,6 +164,9 @@ int main(int argc,char** argv) {
         }
         CHECK(machine->vera.vram[0]=='3'); /* Horizontal viewport starts at byte 19. */
         editkeys("\003g"); CHECK(machine->vera.vram[0]=='a');
+        editkeys("OABC\003");cell(0,'A');cell(256,'a');
+        editkeys("uglliZ\003");cell(4,'Z');
+        editkeys("u");cell(4,'c'); /* Deferred insert and O retain grouped undo. */
         command(":q!\r","A:\\>");
     } else if(!strcmp(argv[4],"extended")) {
         command("VI EDIT.TXT\r","\033[?25h");
@@ -183,6 +221,7 @@ int main(int argc,char** argv) {
         offset=command("VI BINARY.DAT\r","A:\\>"); CHECK(strstr(serial+offset,"Cannot load:"));
         offset=command("VI OVERMAX.TXT\r","A:\\>"); CHECK(strstr(serial+offset,"Cannot load:"));
     }
+finished:
     CHECK(!machine->mmu.bank_enabled);
     printf("PASS: %s editor %s: edit/save/quit, file safety and shell recovery\n",argv[1],argv[4]);
     emu_runner_destroy(&runner); emu_machine_destroy(machine); free(machine); return 0;

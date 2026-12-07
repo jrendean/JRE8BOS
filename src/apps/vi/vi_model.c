@@ -78,7 +78,7 @@ unsigned char vi_key(vi_state* v,int key) {
         case 'I': v->cursor=vi_line_start(v,v->cursor);v->insert=1;break;
         case 'A': v->cursor=vi_line_end(v,v->cursor);v->insert=1;break;
         case 'o': v->cursor=vi_line_end(v,v->cursor);app_editor_insert(v,'\n');v->insert=1;break;
-        case 'O': v->cursor=vi_line_start(v,v->cursor);start=v->cursor;app_editor_insert(v,'\n');if(v->cursor>start)--v->cursor;v->insert=1;break;
+        case 'O': v->cursor=vi_line_start(v,v->cursor);start=v->cursor;app_editor_insert(v,'\n');if(v->action==APP_EDITOR_INSERT)v->action_flag=1;else if(v->cursor>start)--v->cursor;v->insert=1;break;
         case 'x': if(n>length-v->cursor)n=length-v->cursor;app_editor_delete(v,v->cursor,n,reg,0);break;
         case 'd': case 'y': v->pending_d=(unsigned char)key;v->operator_count=n;return VI_EDIT;
         case 'p': case 'P': app_editor_paste(v,reg,(unsigned char)(key=='P'),n);break;

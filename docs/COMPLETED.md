@@ -1,10 +1,12 @@
 # Completed Milestones
 
-Reviewed 2026-11-29 against project records, source, and user hardware reports.
+Reviewed 2026-12-06 against project records, source, and user hardware reports.
 This is an index of accepted milestones. The active backlog and remaining
 validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_STATUS.md).
 
 ## Implemented Baseline
+
+- [x] DOS-style EDIT, basic mouse interaction and shared VI relocation/file transitions accepted by user report, 2026-12-06; [archived scope, validation and hashes](completed/apps/EDITOR_GUI.md).
 
 - [x] Generic game-defined settings, migration, distinct consumers and corrected GAMECFG install accepted on both systems, 2026-12-06; [archived schema evidence](completed/games/GAME_SETTINGS_SCHEMA.md).
 

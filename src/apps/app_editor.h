@@ -9,11 +9,14 @@
 #define APP_EDITOR_SLOT_BYTES 1024U
 #endif
 #define APP_EDITOR_WORK_BYTES ((APP_EDITOR_REGISTERS+2)*APP_EDITOR_SLOT_BYTES)
+/* EDIT's 24x78 character shadow follows history in the same object.
+ * It is private UI storage; library/history operations never touch it. */
+#define APP_EDITOR_SCREEN_BYTES 1872U
 enum { APP_EDITOR_EDIT=0,APP_EDITOR_SAVE=1,APP_EDITOR_QUIT=2,APP_EDITOR_OPEN=3,
        APP_EDITOR_CLOSE=4,APP_EDITOR_LOAD_FAILED=5,APP_EDITOR_ACTION=6 };
-enum { APP_EDITOR_DELETE=1,APP_EDITOR_COPY,APP_EDITOR_PASTE,APP_EDITOR_UNDO,APP_EDITOR_FIND,APP_EDITOR_LOAD,APP_EDITOR_COMMAND };
+enum { APP_EDITOR_DELETE=1,APP_EDITOR_COPY,APP_EDITOR_PASTE,APP_EDITOR_UNDO,APP_EDITOR_FIND,APP_EDITOR_LOAD,APP_EDITOR_COMMAND,APP_EDITOR_POINT,APP_EDITOR_INSERT };
 enum { APP_EDITOR_LEFT=256,APP_EDITOR_RIGHT,APP_EDITOR_UP,APP_EDITOR_DOWN,
-       APP_EDITOR_F10,APP_EDITOR_F3,APP_EDITOR_F1,APP_EDITOR_F6 };
+       APP_EDITOR_F10,APP_EDITOR_F3,APP_EDITOR_F1,APP_EDITOR_F6,APP_EDITOR_POINTER,APP_EDITOR_CLICK };
 typedef struct {unsigned int at,added,removed,cursor;unsigned char dirty,valid;} app_editor_undo;
 typedef struct {
     unsigned int gap_start,gap_end,cursor,top,left;
@@ -69,8 +72,14 @@ void app_editor_close(app_editor_state*);
 unsigned char app_editor_any_dirty(const app_editor_state*);
 void app_editor_list(app_editor_state*);
 typedef unsigned char (*app_editor_key_fn)(app_editor_state*,int);
+#ifdef APP_EDITOR_MODELESS
+extern app_editor_state* app_editor_display;
+#endif
 int app_editor_input(void);
 unsigned char app_editor_checkpoint(app_editor_state*);
 void app_editor_screen_row(unsigned char,const char*);
+void app_editor_screen_panel(unsigned char,unsigned char,unsigned char,const char*,unsigned char,unsigned char);
+void app_editor_screen_cursor(unsigned char,unsigned char);
+const char* app_editor_prompt_label(unsigned char);
 unsigned char app_editor_screen_run(app_editor_state*,app_editor_key_fn,const char*,const char*,void (*)(app_editor_state*));
 #endif

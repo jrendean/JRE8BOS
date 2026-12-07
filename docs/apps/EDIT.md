@@ -1,109 +1,128 @@
 # EDIT.COM
 
-Initial modeless text editor for 6502 and Z80. Type directly into the document;
-use text menus or shortcuts for commands. VI and EDIT share the gap buffer,
-search, undo, buffer ownership, display, loader and FAT writer implementations.
+Modeless ASCII/ANSI editor for 6502 and Z80, with a DOS-style blue document,
+gray menu/status bars, boxed menus and dialogs, highlighted choices and a text
+mouse pointer. Unused document rows are blank. The layout is project code
+inspired by DOS text editors; font provenance is recorded in THIRD_PARTY.md.
 
 ## Install and start
 
-Copy matching `EDIT.COM`, `EDIT.OVL`, `ELIB.OVL` and `FWRITE.OVL` into the SD
-card's `OS` directory. The library/writer are shared with VI; the current EDIT
-build leaves those shared binaries unchanged. Normal builds stage all files.
-No ROM, SYSTEM.BIN or ATtiny update is required.
+Deploy these six matching files from `output/sd/<cpu>/OS` into the card's `OS`:
+`EDIT.COM`, `EDIT.OVL`, `VI.COM`, `VI.OVL`, `ELIB.OVL`, `FWRITE.OVL`.
+The shared library now also relocates the gap and places the mouse cursor;
+VI needs its matching frontend even when only EDIT's appearance is being tested.
+No ROM, SYSTEM.BIN or ATtiny update is needed.
 
-Run `EDIT` for an untitled document or `EDIT FILE.TXT`. A missing path starts
-an empty document. The first save of an untitled document asks for a path.
-The 78-column, 24-row VERA/ANSI view has a menu row, 21 document rows and two
-status/prompt rows. Turn off terminal local echo and software XON/XOFF flow
-control so Ctrl-S/Ctrl-Q reach the application.
+Run `EDIT` for an untitled file or `EDIT FILE.TXT`. A missing path starts an
+empty document. First save of an untitled file asks for a path in a dialog.
+The view has 78 columns, a menu row, 21 document rows and two status/help rows.
+VERA and ANSI use the same layout. Disable terminal local echo and XON/XOFF
+software flow control so Ctrl-S/Ctrl-Q reach the editor.
 
-## Menus and shortcuts
+## Menus, dialogs and shortcuts
 
-F10 or Ctrl-\ opens/closes menus. Left/right selects File, Edit, Search, Buffers
-or Help. Up/down selects an item; Enter runs it. Escape or Ctrl-C cancels a
-menu/dialog. On serial, Ctrl-\ is the immediate menu toggle; bare Escape still
-waits for the OS ANSI decoder's next character.
+F10 or Ctrl-\ opens/closes menus. Left/right chooses File, Edit, Search, Buffers
+or Help; up/down selects an item, Enter runs it. Menu labels use `^` for Ctrl.
+Escape or Ctrl-C cancels a menu/dialog. On serial, Ctrl-\ is immediate;
+bare Escape retains the OS ANSI decoder's existing wait for the next character.
+
+Dialogs show the file/search entry or an explicit Y/N discard question. Enter
+accepts an entry; Backspace edits it. File provides Save as and Close, Buffers
+provides Next and List. Closing the final buffer exits. Quit checks both buffers;
+Y explicitly discards unsaved work, N returns to editing. Save as adopts the name
+only on success. Failed saves retain text and the old name; failed second-file
+loads return to the previous buffer. File commands retain the terminal session
+and current display. Wait for disk completion before further commands.
 
 | Shortcut | Action |
 | --- | --- |
 | Arrows | Move |
 | Ctrl-U / Ctrl-E | Current line start/end |
 | Enter / Tab / Backspace | New line, tab, delete preceding character |
-| Ctrl-S | Save; prompt for a path if untitled |
-| Ctrl-O | Open a second file, or switch to an already-open path |
-| Ctrl-Z | Undo the last transaction once |
+| Ctrl-S / Ctrl-O | Save / open a file |
+| Ctrl-Z | Undo the last editing transaction once |
 | Ctrl-C / Ctrl-X / Ctrl-V | Copy/cut the current whole line; paste before the current line |
 | Ctrl-F | Literal, case-sensitive find with wrap; Enter accepts |
 | F3 / Ctrl-G | Find next |
-| F6 / Ctrl-B | Switch between the two buffers |
+| F6 / Ctrl-B | Switch buffers |
 | F1 | Short keyboard help |
-| Ctrl-Q | Quit; if either buffer is dirty, ask before discarding |
+| Ctrl-Q | Quit, with dirty-buffer confirmation |
 
-File also provides Save as and Close buffer; Buffers provides List buffers.
-The quit confirmation applies to **both** buffers. Y discards the unsaved work;
-N or Escape/Ctrl-C returns to editing. Closing a dirty buffer requires its own
-confirmation. Closing the final buffer exits. Save as adopts its name only on
-success. A failed save retains both text and the old name; a failed second-file
-load returns to the previous document. Wait for disk operations to finish.
+## Mouse
 
-Clipboard operations are line based in this first version. Each transaction
-copies/deletes at most 1024 bytes, checked before deletion. Each buffer has one
-undo record; contiguous typing and backspacing form a group until movement or
-a command ends it. Undo after a save correctly marks the file dirty. Find accepts
-up to 31 characters. Paths use the OS maximum of 31 characters plus terminator.
-The shared [VI guide](VI.md) defines bank/history ownership and storage failures.
+Move the mouse to position the inverted text-cell pointer. Left-click a menu
+name, then an item, or click a document position to place the insertion point.
+Clicking outside a menu closes it. Keyboard activity restores the editing caret.
+Dialog entries and Y/N questions currently use the keyboard. Clipboard commands
+remain line based; dragging selections, wheel scrolling and configurable pointer
+sensitivity are future extensions.
 
-## Bounds and implementation
+The pointer is clipped to the view. Eight adapter counts per column and sixteen
+per row match the current 8x16 display cells; positive PS/2 Y moves upward.
+Motion within the same cell skips output. Other motion only restores/moves the
+inverted cell, rather than repainting the document. Existing VI-only count and
+prefix fields hold EDIT's pointer coordinates/button edge, without extra fixed
+state. This is an app-private policy, not a change to OS event formats.
+
+## Bounds, shared code and memory
 
 Each file holds up to 32767 ASCII bytes. CR/CRLF normalize to LF; saves use LF.
-Tabs are retained and displayed as one space. Initially six RAM banks and two
-catalog slots are owned; the second file adds two banks and one slot. All are
-released on exit. VI/EDIT/ELIB use private module format 13; FWRITE remains 12.
+Tabs are retained and displayed as one space. Paths and find patterns hold up to
+31 characters. Clipboard/delete transactions hold at most 1024 bytes, checked
+before deletion. Each buffer has one undo record; contiguous typing/backspacing
+forms a group until movement or a command. Undo after save marks the file dirty.
 
-The thin `src/apps/edit` policy maps menus/shortcuts to shared transactions.
-`scripts/build_editor.ps1` builds either frontend from one source/flag recipe;
-`scripts/build_vi.ps1` preserves the existing VI entrypoint. Native app services
-still use the existing resident ABI; no editor filesystem/device stack is added.
-Changed-run display shadows prevent clears on ordinary typing and menu changes.
+VI and EDIT share one gap buffer, transaction/search/buffer core, fixed frontend,
+checked loader and FAT writer. The thin `src/apps/edit` policy translates UI
+input into that core. Typing at the current gap stays in the UI. Relocation,
+nonlocal insertion, save preparation and mouse placement run in ELIB after the
+UI returns. VI's O command preserves its above-line insertion/undo behavior.
+The full portable text buffer remains the library and fixture reference.
 
-| CPU | COM / fixed BSS / fixed end | EDIT.OVL payload / BSS / end |
+EDIT keeps its 1872-byte character shadow after the history area in the existing
+bank object. Fixed low scratch carries each bank call; the UI builds row text
+before rendering. One style tag per row handles fixed popup geometry. Moving or
+resizing a popup first restores its underlying document. Z80 additionally caches
+proven blank row tails to avoid costly small bank calls. Static menu/help bars
+skip repeated reads. Colored output streams through the existing shared VERA
+transport, with resident goto synchronizing the console cursor. Palette and
+resident driver color state remain unchanged. Cursor hiding restores the cell's
+actual attribute. Screen/cache state survives library and writer transitions.
+
+Initially six RAM banks and two catalog slots are owned; a second file adds two
+banks and one slot. The shadow adds no banks or slots. All owned resources are
+released on exit. Frontend/transfer buffers remain below $4000 and the 512-byte
+stack reserve is retained. The cache-size check promotes arithmetic before
+checking the four-bank object limit. VI/EDIT/ELIB private format is 13; FWRITE is 12.
+
+| CPU | COM / fixed BSS / fixed end | EDIT payload / BSS / end |
 | --- | --- | --- |
-| 6502 | 4241 / 605 / $3FEE | 12979 / 2125 / $7D00 |
-| Z80 | 2995 / 605 / $3B10 | 10781 / 1992 / $73E5 |
+| 6502 | 4249 / 605 / $3FF6 | 14823 / 279 / $7CFE |
+| Z80 | 2995 / 605 / $3B10 | 12652 / 128 / $73EC |
 
-The existing 512-byte stack gate and $4000 bank-window boundary remain intact.
-6502 fixed/UI code space is tight: future growth must reclaim space before
-adding features. Shared library/writer budgets remain in [VI](VI.md).
-Sixteen typed characters cost 6878000/7146000 simulated cycles (6502/Z80) and
-679 serial bytes each. These are emulator measurements, not physical timings.
+6502 UI code is at its region boundary: further features require reclaiming
+space. Shared library budgets are in [VI](VI.md). The 16-character typing fixture
+at simulated 10 MHz measures 6080000/7245000 cycles (6502/Z80), versus the initial
+EDIT's 6878000/7146000. Styled output uses 935 serial bytes rather than 679. Both
+retain the original 8-million-cycle and 4096-byte gates. These are emulator
+measurements; first insertion after keyboard relocation also exchanges modules.
 
-`make app_6502_EDIT app_z80_EDIT` builds EDIT; `make test_edit` runs the focused
-both-CPU guest workflows, including save failure, menu redraws and typing gates.
-VI and EDIT use one guest harness and installation recipe; unchanged VI binaries
-retain their previous validation evidence. Selection/highlighting, replace-all
-and richer document navigation are later extensions, not first-version claims.
+## Validation and accepted hardware scope
 
-## Accepted functional workflows
+`make app_6502_EDIT app_z80_EDIT` builds both apps; `make test_edit` runs the
+both-CPU guest workflows. The same guest harness checks VI. Each invocation owns
+its host executable/images, so concurrent CPU checks cannot overwrite a running
+Windows executable. BASIC/editor BMP captures share one host exporter.
 
-The user reports these workflows pass; [acceptance](../completed/apps/EDITOR_FUNCTIONAL_WORKFLOWS.md). No earlier BASIC/audio/editor suite
-needs repeating. Deploy the matching OS files above before starting.
+Automatic checks cover typing, long-row/padding boundaries, the rightmost menu,
+box restoration, ANSI/VERA attributes, save/open/undo, failed saves, Y/N recovery,
+mouse bounds/clicks and disk contents. They forbid mid-session clear/terminal
+switch sequences and monitor VERA text during saves. Native VI checks also cover
+nonlocal insertion, O/grouped undo, horizontal scrolling and file operations.
+Accepted original workflows are [archived](../completed/apps/EDITOR_FUNCTIONAL_WORKFLOWS.md).
+Accepted hashes are in [the archived manifest](../completed/apps/EDITOR_GUI_EDIT_MANIFEST.csv).
 
-1. `EDIT EDITONE.TXT`: type ALPHA, Enter, BETA. Ctrl-S saves. Ctrl-U moves to
-   BETA's start; Ctrl-C copies the line, Ctrl-V pastes it, Ctrl-Z removes that
-   paste. Ctrl-F, type ALPHA, Enter, type `!`, Ctrl-S. Open menus with F10 or
-   Ctrl-\\, move between menus/items, then close with Ctrl-\\. Expect no screen
-   clear/flicker. Ctrl-Q exits. `TYPE EDITONE.TXT` shows !ALPHA and BETA.
-2. `EDIT EDITONE.TXT`: Ctrl-O, type EDITTWO.TXT, Enter, type SECOND. F6 or
-   Ctrl-B returns to the first file. Ctrl-Q must ask about unsaved changes in
-   the other buffer; N cancels. Open File menu, Down twice to Save as, Enter,
-   type EDITCOPY.TXT, Enter. Ctrl-Q, Y discards the unsaved SECOND buffer and
-   exits. `TYPE EDITCOPY.TXT` shows !ALPHA and BETA; EDITONE.TXT is retained.
-
-The reported file-command flash is fixed in the shared editor: save/open/close
-retain the terminal session and screen cache. The native regression checks
-forbid ANSI clear/session-switch sequences and pin VERA text through saves.
-Only presentation confirmation remains; combine it with the next DOS-style
-EDIT interface check. That keyboard-first presentation is authorized next;
-mouse support is secondary.
-
-The staged batch hashes are in [EDIT_MANIFEST.csv](EDIT_MANIFEST.csv).
+The user accepted the two scoped hardware workflows on 2026-12-06: new EDIT
+presentation/mouse interaction and shared VI relocation/file transitions.
+[Acceptance and historical steps](../completed/apps/EDITOR_GUI.md). No hardware
+check remains pending for this batch; future checks should target their change.

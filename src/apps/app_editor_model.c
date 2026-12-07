@@ -42,6 +42,11 @@ void app_editor_vertical(app_editor_state* s,unsigned char down) {
 unsigned char app_editor_insert(app_editor_state* s,unsigned char c) {
     if(s->text.fault) return error(s,"Storage error");
     if(app_text_length(&s->text)==s->text.capacity) return error(s,"Document full (32767 bytes)");
+#ifdef APP_EDITOR_DEFER
+    if(s->cursor!=s->text.gap_start) {
+        s->action=APP_EDITOR_INSERT;s->action_reg=c;s->action_flag=0;return 1;
+    }
+#endif
     if(!s->group || !s->undo.valid || s->cursor<s->undo.at || s->cursor>s->undo.at+s->undo.added)
     {
 #ifdef APP_EDITOR_DEFER

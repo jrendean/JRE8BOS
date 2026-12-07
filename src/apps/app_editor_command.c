@@ -58,4 +58,9 @@ void app_editor_prepare(app_editor_state* s) {
         strcpy(s->message,"Path open in other buffer");s->operation=0;
     }
     strcpy(s->requested,resolved);
+    /* The writer reads the contiguous prefix. Relocate only in the library,
+     * leaving the UI's compiled gap primitive as a resident typing fast path. */
+    if(s->operation==APP_EDITOR_SAVE && !app_text_move_gap(&s->text,app_text_length(&s->text))) {
+        strcpy(s->message,"Storage error: cannot save");s->operation=0;
+    }
 }

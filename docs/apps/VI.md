@@ -77,7 +77,10 @@ transactions, literal search and buffer metadata. `app_editor_input/screen` own
 bounded input and changed-run display updates. `app_editor_app` is the fixed
 frontend and ownership/save coordinator, reused by thin VI/EDIT entrypoints.
 `ELIB.OVL` runs less frequent operations after the UI returns. UI BSS, including
-the shadow view, survives these transitions; typing stays in the UI module.
+the shadow view, survives these transitions. Contiguous typing stays in the UI;
+gap relocation, nonlocal insertion and save preparation use the shared library.
+O retains its above-line placement and grouped undo. This recovers UI code
+space for both editors; the first insertion after navigation exchanges modules.
 The shared FWRITE implementation owns disk replacement; there is no editor FAT
 or device-driver copy. File loads read 512-byte blocks, normalize CR/CRLF to LF,
 and reject non-ASCII/binary/oversized input. Tabs are retained and display as one
@@ -93,11 +96,11 @@ uses its original automatic-local convention.
 
 | CPU | COM / BSS / fixed end | UI payload / BSS / end | ELIB payload / BSS / end |
 | --- | --- | --- | --- |
-| 6502 | 4230 / 605 / $3FE3 | 12920 / 2130 / $7CCA | 13390 / 724 / $7922 |
-| Z80 | 2948 / 605 / $3AE1 | 10819 / 1992 / $740B | 11170 / 512 / $6FA2 |
+| 6502 | 4228 / 605 / $3FE1 | 12081 / 2126 / $797F | 13933 / 734 / $7B4B |
+| Z80 | 2948 / 605 / $3AE1 | 9902 / 1992 / $7076 | 11744 / 512 / $71E0 |
 
-The focused 16-character typing check at simulated 10 MHz measures 6434000
-cycles on 6502 and 6753000 on Z80, with 679 serial bytes each. These are emulator
+The focused 16-character typing check at simulated 10 MHz measures 6429000
+cycles on 6502 and 6653000 on Z80, with 679 serial bytes each. These are emulator
 measurements, not physical timings or promises for long lines/large gap moves.
 History/search operations exchange larger modules and can take longer than
 ordinary typing; they do not clear the terminal for each operation.
@@ -120,10 +123,11 @@ record the accepted scope, not a new request to repeat it:
 
 File commands now preserve the terminal session and cached display, including on
 failed saves. Both-CPU guest checks forbid terminal switches/clears during these
-operations and monitor VERA cells during saves. Physical confirmation of this
-display-only fix can be combined with the next EDIT presentation check.
+operations and monitor VERA cells during saves. The user accepted this display fix and shared relocation check on 2026-12-06;
+[archived scope](../completed/apps/EDITOR_GUI.md). Deploy all six matching editor
+files listed in [EDIT](EDIT.md#install-and-start); the shared library changed.
 
 Keep this contract active; historical audit
 acceptance remains in [VI_CODE_AUDIT](../completed/audit/VI_CODE_AUDIT.md).
 
-The staged batch hashes are in [VI_EXTENSION_MANIFEST.csv](VI_EXTENSION_MANIFEST.csv).
+Accepted hashes are in [the archived manifest](../completed/apps/EDITOR_GUI_VI_MANIFEST.csv).

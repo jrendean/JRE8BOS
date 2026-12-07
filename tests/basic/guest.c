@@ -258,7 +258,9 @@ int main(int argc,char **argv)
     }
     offset=command("BNKTEST\r","A:\\>"); CHECK(strstr(serial+offset,"PASS BANK WRITE") && !machine->mmu.bank_enabled);
     if(!strcmp(test,"audit-bank-api")) goto finished;
-    if(!strcmp(test,"brickrun") || !strcmp(test,"brickrun-profile")) { test_brickrun(argv[1],(unsigned char)!strcmp(test,"brickrun-profile"));goto finished; }
+    if(!strcmp(test,"brickrun") || !strcmp(test,"brickrun-profile") || !strcmp(test,"brickrun-budget")) {
+        test_brickrun(argv[1],(unsigned char)(!strcmp(test,"brickrun-budget")?2:!strcmp(test,"brickrun-profile")));goto finished;
+    }
     if(!strcmp(test,"gamecfg")) {test_gamecfg();goto finished;}
     if(!strcmp(test,"modplay")) {test_modplay(argv[1]);goto finished;}
     if(!strcmp(test,"sieve")) {test_sieve(argv[1]);goto finished;}

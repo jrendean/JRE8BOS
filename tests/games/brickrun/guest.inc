@@ -122,6 +122,7 @@ static void br_wait_board(void) {
     while(machine->vera.vram[0x1fc26]!=12 && runner.cycles-started<UINT64_C(100000000)) cycles(50000);
     CHECK(machine->vera.vram[0x1fc26]==12);
 }
+#include "budget.inc"
 static void test_brickrun(const char* cpu,unsigned char profile_only) {
     const char* map_path=getenv("JRE8BOS_BRICKRUN_MAP");char path[128];
     unsigned int offset,paddle,frames,i;unsigned char cursor[2];
@@ -130,6 +131,7 @@ static void test_brickrun(const char* cpu,unsigned char profile_only) {
     br_render_pc=br_symbol(map_path,"_br_view_update");
     memcpy(cursor,machine->vera.vram+0x1fc08,2);
     offset=command("GAMES/BRICKRUN\r","BRICKRUN:");br_label(22,28,'N',12);
+    if(profile_only==2) {br_budget_suite(cpu,map_path);return;}
     if(profile_only) {
         adapter(0x12,0,' ',0);br_wait_board();
         br_contact_profile(cpu,0);

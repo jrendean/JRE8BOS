@@ -1,6 +1,6 @@
 # Next work
 
-Updated 2026-12-06. This is the **single project-level ordered backlog**.
+Updated 2026-12-07. This is the **single project-level ordered backlog**.
 [WORK_STATUS](WORK_STATUS.md) records accepted behavior and pending checks;
 [ROADMAP](ROADMAP.md) explains longer-term direction. Domain plans specify
 features, not a second competing project queue. Historical progress logs are
@@ -8,11 +8,14 @@ features, not a second competing project queue. Historical progress logs are
 
 ## Next recommended work
 
-BRICKRUN frame pacing and release readiness: first measure worst-case input,
-simulation, dirty rendering and audio costs on both CPUs using the existing
-native guest. Define a bounded missed-frame policy before changing timing.
-Preserve accepted controls and game feel while establishing the budget; difficulty
-and all-layout play review follow separately. [Remaining game boundary](games/BRICKRUN.md).
+BRICKRUN release readiness: phase profiling and the first measured rendering/
+compiler pass are complete on both emulated CPUs, with unchanged state/pixels
+and bounded no-catch-up behavior. [Results and limits](completed/games/BRICKRUN_PACING.md).
+Choose the next timing goal explicitly: heavy combined probes still take 42/58 ms
+of work at 10 MHz. Strict wall-clock pacing needs further input/render scheduling
+work; difficulty, serve angles, lives and all-layout play review remain separate.
+[Remaining game boundary](games/BRICKRUN.md). No hardware repeat is pending for
+the equivalent-output optimization batch.
 
 The shared file picker and redraw follow-up are complete and accepted by user
 report, 2026-12-06. No hardware repeat remains pending.

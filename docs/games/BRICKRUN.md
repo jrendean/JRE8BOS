@@ -83,7 +83,7 @@ BRICKRUN preference; raw OS input and horizontal paddle movement are unchanged.
 Both-CPU guest checks verify signed Y reports move the pointer in opposite
 screen directions and return it to its starting position.
 
-[Shared saved settings](GAME_SETTINGS.md) now supply common/per-game mouse gain/inversion and keyboard/SNES speeds at startup. GAMECFG changes saved defaults; brackets still change only this session. Code defaults remain mouse 1/4, keyboard/SNES 5 pixels per step and reversed menu Y. Only the new saved-default hardware scenario remains to be accepted.
+[Shared saved settings](GAME_SETTINGS.md) supply common/per-game mouse gain/inversion and keyboard/SNES speeds at startup. GAMECFG changes saved defaults; brackets still change only this session. Code defaults remain mouse 1/4, keyboard/SNES 5 pixels per step and reversed menu Y. Saved defaults/reset are accepted on both boards.
 
 Copy only `output/sd/<cpu>/GAMES/BRICKRUN.COM` to the matching board's `GAMES`
 folder. Art, palette, levels and sounds are embedded; there are no other runtime
@@ -178,9 +178,10 @@ Initial pre-fix play sample at simulated 10 MHz: 49 simulation steps/second on
 6502, 31 on Z80. These are one emulator workload, not physical timings or a
 worst-case guarantee. The current loop advances once per completed frame wait;
 missed video frames slow simulation. Matching physics for equal step counts is
-tested; equal wall-clock game speed is not yet delivered. Do not call this a
-verified 60 Hz game. Measure input polling, physics, dirty/HUD and sprite costs,
-then choose bounded clock/catch-up and rendering policy before release.
+tested; equal wall-clock game speed under overload is not delivered. Do not call
+this a verified 60 Hz game. The [bounded pacing report](../completed/games/BRICKRUN_PACING.md)
+now measures input, physics, dirty/HUD rendering and audio separately and defines
+the retained missed-frame policy. Strict worst-case wall-clock pacing remains open.
 
 ## Hardware validation for this batch
 
@@ -192,8 +193,10 @@ establish exhaustive corner-contact and all-layout difficulty coverage.
 
 ## Still open before the complete-game milestone closes
 
-- [ ] Profile frame phases and achieve an explicit cross-platform timing contract
-  with bounded missed-frame behavior, leaving CPU time for input and audio.
+- [x] Profile frame phases, define bounded missed-frame behavior and gate the
+  sampled workloads on both CPUs; see the pacing report.
+- [ ] Meet a stricter worst-case wall-clock target across heavy contacts/input.
+  The heaviest bounded probe still takes 42/58 ms of work at emulated 10 MHz.
 - [x] Close this batch's physical gameplay/mouse validation on both boards.
 - [x] Extend corner/multiple-contact/max-speed collision stress and replay
   coverage on both production compilers; see the bounded hardening evidence below.
@@ -206,9 +209,10 @@ The [delivery plan](GAME_PLAN.md) retains the larger completion boundary.
 MOD/PCM playback, other games, persistent scores and a level editor remain
 separate projects. Ongoing performance, memory and reuse review applies here too.
 
-Current executable sizes: 19,843 bytes (6502), 18,063 (Z80). Code+BSS memory
-gates pass with the existing 512-byte C-stack reserve. This is static layout
-evidence, not a measured worst-case runtime stack bound.
+Current executable sizes: 19,826 bytes (6502), 18,346 (Z80). Code+BSS gates pass
+with the existing 512-byte C-stack reserve. Frame/scene stack sampling and fresh
+before/after sizes are in the pacing report; startup/cleanup and every possible
+input path are not claimed as an exhaustive runtime stack bound.
 
 These lessons are required for subsequent games in
 [GAME_DEVELOPMENT](GAME_DEVELOPMENT.md), linked from DEVELOPMENT, CODEX_NOTES

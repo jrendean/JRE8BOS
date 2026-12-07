@@ -166,6 +166,9 @@ SIEVE_Z80_FLAGS ?= $(Z88DK_OPT_FLAGS)
 endif
 APP_DEFS_SIEVE = -DSIEVE_PROFILE=$(SIEVE_PROFILE)
 APP_6502_OPT_SIEVE = $(SIEVE_CC65_FLAGS)
+# Cooperative BRICKRUN callbacks capture input without reentering its C helpers.
+# Private static locals trade a measured BSS allowance for less stack traffic.
+APP_6502_OPT_BRICKRUN = --static-locals -Os
 APP_Z80_BASE_SIEVE = $(SIEVE_Z80_FLAGS)
 APP_SRCS_SIEVE = src/apps/sieve.c src/apps/app_sieve.c src/apps/app_platform_bench.c src/apps/app_platform_vera.c src/apps/app_frame.c src/apps/app_frame_next.c src/apps/app_control.c
 APP_6502_SRCS_SIEVE = src/platform/6502/app/sieve_6502.s
@@ -182,7 +185,7 @@ APP_SRCS_GAME = src/apps/game.c src/apps/app_sprite_load.c src/apps/app_input.c 
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
 	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
 
-APP_DEFS_BRICKRUN = -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DBR_NO_REPLAY_HASH -DAPP_VERA_SAVE_COLORS=16
+APP_DEFS_BRICKRUN = -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DBR_NO_REPLAY_HASH -DAPP_VERA_SAVE_COLORS=16 -DAPP_BITMAP_TEXT_PREFETCH
 APP_SRCS_BRICKRUN = src/apps/app_game_settings.c src/apps/app_game_settings_load.c src/apps/app_settings_packet.c src/apps/app_settings_read.c src/apps/games/brickrun/brickrun.c src/apps/games/brickrun/model.c src/apps/games/brickrun/motion.c src/apps/games/brickrun/render.c src/apps/app_bitmap.c src/apps/app_bitmap_rect.c src/apps/app_platform_vera_span.c src/apps/app_platform_vera_fill.c src/apps/app_bitmap_text.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_frame_next.c src/apps/app_psg_effect.c src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_vera_sprite_move.c src/apps/app_platform_vera.c src/apps/app_control.c
 
 APP_SRCS_SFXDEMO = src/apps/app_game_settings.c src/apps/app_settings_packet.c src/apps/app_settings_value.c src/apps/app_settings_read.c src/apps/app_settings_load.c src/apps/sfxdemo.c src/apps/app_psg_effect.c src/apps/app_psg_presets.c src/apps/app_frame.c src/apps/app_vera_audio.c src/apps/app_vera_transfer.c src/apps/app_platform_vera.c src/apps/app_control.c

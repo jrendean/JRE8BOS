@@ -84,8 +84,13 @@ void br_view_board(const br_model* m,unsigned char muted) {
     hud(m,muted);sprites(m);
 }
 void br_view_update(const br_model* m,unsigned char muted) {
-    unsigned char i;
-    for(i=0;i<BR_CELLS;++i) if(m->dirty[i>>3]&(1<<(i&7))) brick(m,i);
+    unsigned char i,group,bits;
+    /* Most frames have no dirty bricks. Skip empty bytes instead of computing
+     * a variable shift and byte index for all forty cells every frame. */
+    for(group=0;group<sizeof m->dirty;++group) {
+        bits=m->dirty[group];i=(unsigned char)(group*8);
+        while(bits) { if(bits&1) brick(m,i);bits>>=1;++i; }
+    }
     if(m->score!=cached_score) { number_update(7,1,m->score,cached_score);cached_score=m->score; }
     if(m->lives!=cached_lives) { number_update(21,1,m->lives,cached_lives);cached_lives=m->lives; }
     if(m->level!=cached_level) { number_update(34,1,m->level,cached_level);cached_level=m->level; }

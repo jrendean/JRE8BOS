@@ -106,9 +106,10 @@ used together, the last active movement device owns the paddle until another
 movement event; pause/quit remain available on every supported device.
 
 Use a fixed simulation step with fixed-width integer/fixed-point arithmetic.
-Choose a provisional 60 Hz target and measure worst-case frames on both CPUs;
-allow rendering at a lower cadence while preserving simulation speed. Bound
-catch-up steps, pause time on menus, and avoid CPU-speed-dependent busy delays.
+The current contract targets one step per observed VSYNC and drops missed wall
+time with no catch-up burst. Heavy work can slow simulation. The bounded pacing
+report measures that limitation; preserving wall-clock speed at a strict target
+remains a release decision. Pause time on menus and avoid CPU-speed-dependent busy delays.
 Prefer verified VERA frame/status polling with a timeout initially; resident
 interrupts are a separate planned feature and must not be enabled speculatively.
 
@@ -154,7 +155,9 @@ Current choices: BRICK RUN brick breaker, both CPUs at 10 MHz, relative mouse
 movement with implemented 1..4 sensitivity, shared PSG sound and session-only
 best score. Both boards already have accepted input and stereo audio paths.
 The current physical gameplay/mouse batch is accepted on both boards. The final
-minimum-frame-rate/equal-wall-clock contract remains future work. Persistent
+strict minimum-frame-rate/equal-wall-clock goal remains future work; sampled
+phase costs and the retained no-catch-up policy are documented in
+[the pacing report](../completed/games/BRICKRUN_PACING.md). Persistent
 SDK settings are implemented; scores and the second game are later work.
 
 Current follow-up: shared settings are implemented (physical persistence/reset accepted on both boards). Both production compilers pass bounded maximum-speed/corner tests and a normal-simulation five-layout bot. See BRICKRUN.md for phase costs and the remaining worst-case timing boundary.

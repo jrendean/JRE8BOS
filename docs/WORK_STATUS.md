@@ -1,6 +1,6 @@
 # Work status
 
-Updated 2026-12-06. This is the **current implementation and acceptance record**.
+Updated 2026-12-07. This is the **current implementation and acceptance record**.
 Priorities live only in [NEXT_WORK](NEXT_WORK.md); architectural direction is in
 [ROADMAP](ROADMAP.md). Detailed measurements/hashes belong to their bounded
 reports, and [COMPLETED](COMPLETED.md) is an index. Earlier chronological status
@@ -8,6 +8,13 @@ records are [archived](completed/planning/README.md), including superseded failu
 and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
+
+BRICKRUN's bounded pacing/rendering pass is emulator-validated on both CPUs,
+2026-12-07: 52 phase probes each, baseline state/pixel equivalence, overload
+recovery, controls/lifecycle, sustained input and memory gates pass. No new
+hardware check is requested for this equivalent-output batch. Heavy sampled work
+still reaches 42/58 ms at 10 MHz; this does not close strict wall-clock pacing or
+subjective difficulty/release acceptance. [Costs, policy and hashes](completed/games/BRICKRUN_PACING.md).
 
 The shared file picker for EDIT, VI and MODPLAY, including the file-open redraw
 follow-up, is accepted by user report, 2026-12-06. Compiler/native, gain-table

@@ -1,32 +1,4 @@
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][ValidateSet('6502','z80')][string]$Machine,
       [string]$OutDir='output',[string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{''}))
-. (Join-Path $PSScriptRoot 'toolchain.ps1')
-. (Join-Path $PSScriptRoot 'app_overlay_build.ps1')
-$ErrorActionPreference='Stop'
-$repoRoot=Split-Path $PSScriptRoot -Parent
-$outputRoot=if([IO.Path]::IsPathRooted($OutDir)){$OutDir}else{Join-Path $repoRoot $OutDir}
-$out=Join-Path $outputRoot $Machine
-$work=Join-Path $out 'vi-build'
-New-Item -ItemType Directory -Force -Path $work | Out-Null
-$syscall=if($Machine -eq '6502'){'src/platform/6502/app/app_syscall.s'}else{'src/platform/z80/app/app_syscall.asm'}
-$startup=if($Machine -eq '6502'){'src/platform/6502/app/transient_start.s'}else{'src/platform/z80/app/transient_start.asm'}
-$io=if($Machine -eq 'z80'){@('src/platform/z80/common/io_z80.asm')}else{@()}
-Build 'ELIB' (@($syscall,'src/apps/app_editor_input.c','src/apps/app_editor_library.c','src/apps/app_editor_command.c','src/apps/app_editor_buffers.c','src/apps/app_editor_load.c','src/apps/app_editor_model.c','src/apps/app_editor_search.c','src/apps/app_text_buffer.c','src/apps/app_overlay_cache.c')+$io) @() $false
-$libraryMap=Get-Content (Join-Path $work 'ELIB.map') -Raw
-$libraryBytes=([IO.File]::ReadAllBytes((Join-Path $work 'ELIB.bin'))).Length
-$libraryEntry=Address $libraryMap '_app_overlay_api'
-$libraryBss=Address $libraryMap $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
-$libraryBssBytes=if($Machine -eq '6502'){Address $libraryMap '__BSS_SIZE__'}else{(Address $libraryMap '__BSS_UNINITIALIZED_head')-$libraryBss}
-Build 'VI' (@($syscall,'src/apps/app_editor_input.c','src/apps/vi/vi_model.c','src/apps/vi/vi_screen.c','src/apps/app_editor_model.c','src/apps/app_editor_defer.c','src/apps/app_editor_buffers.c','src/apps/app_editor_screen.c','src/apps/app_text_buffer.c',
-    'src/apps/app_terminal.c','src/apps/app_platform_terminal.c','src/apps/app_platform_vera.c',
-    'src/apps/app_overlay_cache.c')+$io) @('-DAPP_EDITOR_DEFER') $false
-$map=Get-Content (Join-Path $work 'VI.map') -Raw
-$bytes=([IO.File]::ReadAllBytes((Join-Path $work 'VI.bin'))).Length
-$entry=Address $map '_app_overlay_api'
-$bss=Address $map $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
-$bssBytes=if($Machine -eq '6502'){Address $map '__BSS_SIZE__'}else{(Address $map '__BSS_UNINITIALIZED_head')-$bss}
-Build 'stub' @($startup,$syscall,'src/apps/vi/vi_app.c','src/apps/app_overlay.c') @(
-    "-DELIB_CODE_BYTES=$libraryBytes","-DELIB_CODE_ENTRY=$libraryEntry","-DELIB_CODE_BSS=$libraryBss","-DELIB_CODE_BSS_BYTES=$libraryBssBytes",'-DAPP_OVERLAY_NO_INPUT_CAPTURE','-DAPP_OVERLAY_VERSION=13',"-DVI_CODE_BYTES=$bytes","-DVI_CODE_ENTRY=$entry",
-    "-DVI_CODE_BSS=$bss","-DVI_CODE_BSS_BYTES=$bssBytes") $true 'VI'
-Build-SharedFileWriter
+& (Join-Path $PSScriptRoot 'build_editor.ps1') -Frontend VI -Machine $Machine -OutDir $OutDir -ToolRoot $ToolRoot

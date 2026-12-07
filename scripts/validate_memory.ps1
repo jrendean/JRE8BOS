@@ -80,9 +80,9 @@ function Validate-App-Sizes($dir, $maxBytes) {
     }
 }
 
-function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor,[switch]$Settings) {
+function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor,[switch]$Settings,[string]$EditorName='VI') {
     $roles=if($Settings) { @(@('GAMECFG.OVL',10,2),@('FWRITE.OVL',2,4)) }
-           elseif($Editor) { @(@('VI.OVL',8,8),@('ELIB.OVL',12,4),@('FWRITE.OVL',2,4)) }
+           elseif($Editor) { @(@(("$EditorName.OVL"),$(if($EditorName -eq 'VI'){8}else{11}),8),@('ELIB.OVL',12,4),@('FWRITE.OVL',2,4)) }
            else { @(@('BASIC.OVL',1,10),@('BASICIO.OVL',3,4),@('BASICSTR.OVL',4,4),@('BASICMEM.OVL',5,4),@('BASICCTL.OVL',6,4),@('BASICDEV.OVL',7,4),@('BASICFIL.OVL',9,4),@('FWRITE.OVL',2,2)) }
     foreach($role in $roles) {
         $path=Join-Path $dir $role[0]
@@ -163,9 +163,9 @@ function Validate-6502-App-Maps($dir) {
         if($name -eq 'GAMECFG.COM') {
             Assert-Ok ($imageEnd -lt 0x4000) 'GAMECFG frontend overlaps the writer overlay window'
             Validate-App-Overlays $dir 1 -Settings
-        } elseif($name -eq 'VI.COM') {
-            Assert-Ok ($imageEnd -lt 0x4000 -and $segments['BSS'].End -lt 0x4000) 'VI fixed frontend/buffers overlap the bank window'
-            Validate-App-Overlays $dir 1 -Editor
+        } elseif($name -in @('VI.COM','EDIT.COM')) {
+            Assert-Ok ($imageEnd -lt 0x4000 -and $segments['BSS'].End -lt 0x4000) 'Editor fixed frontend/buffers overlap the bank window'
+            Validate-App-Overlays $dir 1 -Editor -EditorName ($name.Split('.')[0])
         } elseif($name -eq 'BASIC.COM') {
             Assert-Ok ($imageEnd -lt 0x4000 -and $segments['BSS'].End -lt 0x4000) 'BASIC fixed frontend/buffers overlap the bank window'
             Validate-App-Overlays $dir 1
@@ -194,9 +194,9 @@ function Validate-Z80-App-Maps($dir) {
         if($name -eq 'GAMECFG.COM') {
             Assert-Ok ($bss -ge $head -and $tail -le 0x4000) 'GAMECFG frontend overlaps the writer overlay window'
             Validate-App-Overlays $dir 2 -Settings
-        } elseif($name -eq 'VI.COM') {
-            Assert-Ok ($bss -ge $head -and $tail -le 0x4000) 'VI fixed frontend/buffers overlap the bank window'
-            Validate-App-Overlays $dir 2 -Editor
+        } elseif($name -in @('VI.COM','EDIT.COM')) {
+            Assert-Ok ($bss -ge $head -and $tail -le 0x4000) 'Editor fixed frontend/buffers overlap the bank window'
+            Validate-App-Overlays $dir 2 -Editor -EditorName ($name.Split('.')[0])
         } elseif($name -eq 'BASIC.COM') {
             Assert-Ok ($bss -ge $head -and $tail -le 0x4000) 'BASIC fixed frontend/buffers overlap the bank window'
             Validate-App-Overlays $dir 2

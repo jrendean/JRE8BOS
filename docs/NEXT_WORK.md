@@ -17,10 +17,12 @@ features, not a second competing project queue. Historical progress logs are
    closes the schema/discovery, stable-ID save and distinct-consumer batch,
    2026-12-06. [Archived evidence](completed/games/GAME_SETTINGS_SCHEMA.md).
 
-All three items above are complete. The next authorized sequence is VI extensions
-(search, bounded undo, counts, registers, save-as, two buffers), commit, then a
-modeless EDIT.COM with text menus and shortcuts. VI extension hardware checks
-are scoped in [VI](apps/VI.md); EDIT shares the editor core.
+The three items above, VI extensions and initial modeless EDIT workflows are
+accepted by user report. [Editor evidence](completed/apps/EDITOR_FUNCTIONAL_WORKFLOWS.md).
+Next: DOS-style ASCII/ANSI EDIT presentation with menu bar, boxed menus/dialogs,
+colors and status/shortcut bar. Keyboard behavior comes first; mouse support
+is secondary. Preserve screen contents across file/module transitions. Only
+scoped presentation checks are pending; accepted functional suites stay closed.
 
 ## Other bounded candidates
 

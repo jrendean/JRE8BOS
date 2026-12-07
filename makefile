@@ -68,7 +68,7 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI
+APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI EDIT
 APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH SIEVE INPUT I2C MODPLAY GAMECFG
 APP_GAME_NAMES = GAME TEXTDEMO SFXDEMO BRICKRUN
 APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_GAME_NAMES)
@@ -299,9 +299,12 @@ size: size_6502 size_z80
 
 validate: validate_6502 validate_z80
 
-.PHONY: test_control test_basic test_input test_media test_vi test_compiler_paths
+.PHONY: test_control test_basic test_input test_media test_vi test_edit test_compiler_paths
 test_compiler_paths:
 	$(PS_SCRIPT) scripts/test_compiler_paths.ps1 -ToolRoot "$(TOOLROOT)"
+test_edit:
+	$(PS_SCRIPT) scripts/test_edit_guest.ps1
+
 test_vi:
 	$(PS_SCRIPT) scripts/test_vi.ps1 -ToolRoot "$(TOOLROOT)" -Guest
 test_media:
@@ -463,7 +466,7 @@ stage0_6502: directories
 
 apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
-	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/BASICFIL.OVL','$(OUT6502)/FWRITE.OVL','$(OUT6502)/VI.OVL','$(OUT6502)/ELIB.OVL' -Destination '$(SD6502)/OS'"
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/BASICFIL.OVL','$(OUT6502)/FWRITE.OVL','$(OUT6502)/VI.OVL','$(OUT6502)/ELIB.OVL','$(OUT6502)/EDIT.OVL' -Destination '$(SD6502)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
 	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine 6502 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SD6502)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SD6502)/BASIC' -Force"
@@ -487,7 +490,10 @@ app_6502_$(1): system_6502
 		-o $(OUT6502)/$(1).COM
 endef
 
-$(foreach app,$(filter-out BASIC VI GAMECFG,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
+$(foreach app,$(filter-out BASIC VI EDIT GAMECFG,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
+
+app_6502_EDIT: app_6502_VI
+	$(PS_SCRIPT) scripts/build_editor.ps1 -Frontend EDIT -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 app_6502_VI: system_6502
 	$(PS_SCRIPT) scripts/build_vi.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
@@ -565,7 +571,7 @@ stage0_z80: directories
 
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
-	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/BASICFIL.OVL','$(OUTZ80)/FWRITE.OVL','$(OUTZ80)/VI.OVL','$(OUTZ80)/ELIB.OVL' -Destination '$(SDZ80)/OS'"
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/BASICFIL.OVL','$(OUTZ80)/FWRITE.OVL','$(OUTZ80)/VI.OVL','$(OUTZ80)/ELIB.OVL','$(OUTZ80)/EDIT.OVL' -Destination '$(SDZ80)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
 	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine z80 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SDZ80)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SDZ80)/BASIC' -Force"
@@ -588,10 +594,13 @@ app_z80_$(1): system_z80
 		-m -zorg=$(TRANSIENT_LOAD_ORG_Z80)
 endef
 
-$(foreach app,$(filter-out BASIC VI GAMECFG MODPLAY,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
+$(foreach app,$(filter-out BASIC VI EDIT GAMECFG MODPLAY,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
 
 app_z80_MODPLAY: system_z80
 	$(PS_SCRIPT) scripts/build_z80_modplay.ps1 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)" -Sources "$(APP_SRCS_MODPLAY)" -NativeSources "$(APP_Z80_SRCS_MODPLAY)" -Definitions "$(APP_DEFS_MODPLAY) $(DEBUG_DEFS)"
+
+app_z80_EDIT: app_z80_VI
+	$(PS_SCRIPT) scripts/build_editor.ps1 -Frontend EDIT -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 app_z80_VI: system_z80
 	$(PS_SCRIPT) scripts/build_vi.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"

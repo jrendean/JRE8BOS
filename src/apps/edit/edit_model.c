@@ -1,0 +1,113 @@
+#include "edit.h"
+#include <string.h>
+/* The UI translates shortcuts/menu selections into shared transactions and
+ * file commands. It owns neither a second filesystem nor a text-buffer copy. */
+enum {OPEN=0,SAVE,SAVE_AS,CLOSE,QUIT,UNDO,COPY,CUT,PASTE,FIND,NEXT,BUFFER,LIST,HELP};
+static const unsigned char first[]={OPEN,UNDO,FIND,BUFFER,HELP};
+static const unsigned char sizes[]={5,4,2,2,1};
+static const char* const labels[]={"Open Ctrl-O","Save Ctrl-S","Save as...","Close buffer","Quit Ctrl-Q",
+    "Undo Ctrl-Z","Copy line Ctrl-C","Cut line Ctrl-X","Paste Ctrl-V",
+    "Find Ctrl-F","Find next F3 / Ctrl-G","Next F6/Ctrl-B","List buffers",
+    "Keys"};
+static unsigned char command(app_editor_state* s,const char* text) {
+    strcpy(s->command,text);s->command_mode=':';s->action=APP_EDITOR_COMMAND;return APP_EDITOR_EDIT;
+}
+static void prompt(app_editor_state* s,unsigned char mode) {
+    s->command_mode=mode;s->command_length=0;s->command[0]=0;
+}
+static unsigned char action(app_editor_state* s,unsigned char which) {
+    unsigned int at,end,length=app_text_length(&s->text);
+    s->group=0;
+    switch(which) {
+    case OPEN: prompt(s,'e');break;
+    case SAVE: if(s->path[0]) return command(s,"w"); /* Untitled needs a name. */
+    case SAVE_AS: prompt(s,'w');break;
+    case CLOSE: if(!s->dirty) return command(s,"bd");prompt(s,'D');break;
+    case QUIT:
+        if(!s->dirty && (s->other.object==255 || !s->other.dirty)) return APP_EDITOR_QUIT;
+        prompt(s,'Q');break;
+    case UNDO: app_editor_undo_change(s);break;
+    case COPY: case CUT:
+        at=app_editor_line_start(s,s->cursor);end=app_editor_line_end(s,s->cursor);
+        if(end<length) ++end;
+        if(which==COPY) app_editor_copy(s,at,end-at,0,1);
+        else app_editor_delete(s,at,end-at,0,1);
+        break;
+    case PASTE: app_editor_paste(s,0,1,1);break;
+    case FIND: prompt(s,'/');break;
+    case NEXT: app_editor_find(s,"",s->search_back);break;
+    case BUFFER: return command(s,"bn");
+    case LIST: return command(s,"buffers");
+    case HELP: strcpy(s->message,"Ctrl-U/E start/end; Ctrl-C/X/V line clipboard");break;
+    }
+    return APP_EDITOR_EDIT;
+}
+void edit_paint(app_editor_state* s) {
+    /* All fixed menu labels fit 37 bytes. No command is live while a menu is
+     * open, so reuse its 40-byte allocation instead of another UI buffer. */
+    unsigned char i;char* row=s->command;
+    app_editor_screen_row(0,"File Edit Search Buffers Help");
+    if(!s->menu) return;
+    for(i=0;i<sizes[s->menu-1];++i) {
+        strcpy(row,i==s->menu_item?"> ":"  ");strcat(row,labels[first[s->menu-1]+i]);
+        app_editor_screen_row(i+1,row);
+    }
+}
+unsigned char edit_key(app_editor_state* s,int key) {
+    unsigned int length=app_text_length(&s->text);unsigned char mode=s->command_mode,which;
+    s->message[0]=0;
+    if(mode) {
+        if(key==27 || key==3) {s->command_mode=0;return APP_EDITOR_EDIT;}
+        if(mode=='Q' || mode=='D') {
+            s->command_mode=0;
+            if(key=='y' || key=='Y') {if(mode=='Q') return APP_EDITOR_QUIT;return command(s,"bd!");}
+            return APP_EDITOR_EDIT;
+        }
+        if(key=='\r' || key=='\n') {
+            s->command_mode=0;
+            if(mode=='/') app_editor_find(s,s->command,0);
+            else if(s->command_length) {
+                which=s->command_length+1;do {s->command[which+1]=s->command[which-1];}while(--which);s->command[0]=(char)mode;s->command[1]=' ';
+                s->command_mode=':';s->action=APP_EDITOR_COMMAND;
+            }
+        } else if(key==8 || key==127) {if(s->command_length) s->command[--s->command_length]=0;}
+        else if(key>=32 && key<127 && s->command_length<OS_PATH_MAX-1) {
+            s->command[s->command_length++]=(char)key;s->command[s->command_length]=0;
+        }
+        return APP_EDITOR_EDIT;
+    }
+    if(key==APP_EDITOR_F10 || key==28) {s->menu=s->menu?0:1;s->menu_item=0;s->group=0;s->repaint=1;return APP_EDITOR_EDIT;}
+    if(s->menu) {
+        if(key==27 || key==3) {s->menu=0;s->repaint=1;}
+        else if(key==APP_EDITOR_LEFT || key==APP_EDITOR_RIGHT) {
+            s->menu=(unsigned char)(key==APP_EDITOR_RIGHT?s->menu%5+1:(s->menu+3)%5+1);s->menu_item=0;s->repaint=1;
+        } else if(key==APP_EDITOR_UP || key==APP_EDITOR_DOWN) {
+            s->menu_item=(unsigned char)((s->menu_item+(key==APP_EDITOR_DOWN?1:sizes[s->menu-1]-1))%sizes[s->menu-1]);
+        } else if(key=='\r' || key=='\n') {
+            which=first[s->menu-1]+s->menu_item;s->menu=0;s->repaint=1;return action(s,which);
+        }
+        return APP_EDITOR_EDIT;
+    }
+    switch(key) {
+    case 15: return action(s,OPEN);
+    case 19: return action(s,SAVE);
+    case 17: return action(s,QUIT);
+    case 26: return action(s,UNDO);
+    case 3: return action(s,COPY);
+    case 24: return action(s,CUT);
+    case 22: return action(s,PASTE);
+    case 6: return action(s,FIND);
+    case 7: case APP_EDITOR_F3: return action(s,NEXT);
+    case 2: case APP_EDITOR_F6: return action(s,BUFFER);
+    case APP_EDITOR_F1: return action(s,HELP);
+    case APP_EDITOR_LEFT: if(s->cursor) --s->cursor;s->group=0;break;
+    case APP_EDITOR_RIGHT: if(s->cursor<length) ++s->cursor;s->group=0;break;
+    case APP_EDITOR_UP: case APP_EDITOR_DOWN: app_editor_vertical(s,(unsigned char)(key==APP_EDITOR_DOWN));s->group=0;break;
+    case 21: s->cursor=app_editor_line_start(s,s->cursor);s->group=0;break;
+    case 5: s->cursor=app_editor_line_end(s,s->cursor);s->group=0;break;
+    case 8: case 127: app_editor_backspace(s);break;
+    case '\r': case '\n': app_editor_insert(s,'\n');break;
+    default: if(key=='\t' || (key>=32 && key<127)) app_editor_insert(s,(unsigned char)key);break;
+    }
+    return APP_EDITOR_EDIT;
+}

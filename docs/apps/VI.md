@@ -93,8 +93,8 @@ uses its original automatic-local convention.
 
 | CPU | COM / BSS / fixed end | UI payload / BSS / end | ELIB payload / BSS / end |
 | --- | --- | --- | --- |
-| 6502 | 4234 / 605 / $3FE7 | 12895 / 2130 / $7CB1 | 13390 / 724 / $7922 |
-| Z80 | 2950 / 605 / $3AE3 | 10775 / 1992 / $73DF | 11170 / 512 / $6FA2 |
+| 6502 | 4230 / 605 / $3FE3 | 12920 / 2130 / $7CCA | 13390 / 724 / $7922 |
+| Z80 | 2948 / 605 / $3AE1 | 10819 / 1992 / $740B | 11170 / 512 / $6FA2 |
 
 The focused 16-character typing check at simulated 10 MHz measures 6434000
 cycles on 6502 and 6753000 on Z80, with 679 serial bytes each. These are emulator
@@ -102,12 +102,12 @@ measurements, not physical timings or promises for long lines/large gap moves.
 History/search operations exchange larger modules and can take longer than
 ordinary typing; they do not clear the terminal for each operation.
 
-## Validation and current hardware handoff
+## Validation and hardware evidence
 
 Build with `make app_6502_VI app_z80_VI`. `scripts/test_vi.ps1 -Guest` runs the
 both-compiler model/lifecycle tests and focused ROM-to-shell guest cases.
-Hardware acceptance of the new extensions is pending. Only these three workflows
-per CPU are requested; old BASIC, audio and original editor checks need no repeat:
+The user reports these functional workflows pass; [acceptance](../completed/apps/EDITOR_FUNCTIONAL_WORKFLOWS.md). These three workflows
+record the accepted scope, not a new request to repeat it:
 
 1. `VI VIONE.TXT`: i, type ALPHA, Enter, BETA, Enter, ALPHA. Ctrl-C, g,
    `/ALPHA` Enter, n, N; expect movement between the two matches. Try 1G then 2j.
@@ -118,7 +118,12 @@ per CPU are requested; old BASIC, audio and original editor checks need no repea
    `:bn` Enter, `:bd!` Enter discards SECOND and returns to VICOPY.
    `:q` Enter exits. `TYPE VICOPY.TXT` shows the three saved lines.
 
-Keep this guide active until these additions are accepted; historical audit
+File commands now preserve the terminal session and cached display, including on
+failed saves. Both-CPU guest checks forbid terminal switches/clears during these
+operations and monitor VERA cells during saves. Physical confirmation of this
+display-only fix can be combined with the next EDIT presentation check.
+
+Keep this contract active; historical audit
 acceptance remains in [VI_CODE_AUDIT](../completed/audit/VI_CODE_AUDIT.md).
 
 The staged batch hashes are in [VI_EXTENSION_MANIFEST.csv](VI_EXTENSION_MANIFEST.csv).

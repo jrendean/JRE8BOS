@@ -518,10 +518,14 @@ by BASIC TEXT. It paints 8x8 glyphs in the owned 320x240 bitmap without replacin
 the console font or palette. See [APP_MEDIA.md](sdk/APP_MEDIA.md) for coordinates,
 clipping, cancellation and the TEXTDEMO example. It adds no resident service.
 
-VI.COM introduces reusable app-linked text editing helpers: app_text_buffer.*
+VI.COM and EDIT.COM use shared app-linked text editing helpers: app_text_buffer.*
 provides a bounded gap buffer over a caller-supplied storage transfer callback;
 app_terminal.* provides a VERA/ANSI text view with a platform UART backend.
-Neither adds resident services. See [VI.md](apps/VI.md) for limits and deployment.
+The shared app_editor model/search/buffers own bounded editing transactions;
+app_editor_app owns bank lifetimes, checked module transitions and saves.
+The two UIs are policies over this core, not duplicate editor implementations.
+Neither adds resident services. See [VI](apps/VI.md) and [EDIT](apps/EDIT.md)
+for keys, limits, deployment and scoped hardware checks.
 
 ## Firmware Sources
 

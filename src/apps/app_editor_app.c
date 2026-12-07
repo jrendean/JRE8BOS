@@ -52,7 +52,11 @@ void transient_main(void) {
     else
 #endif
     if(argc!=2 || !app_path_resolve(argv[1],state.path,sizeof state.path,1)) {
+#ifdef APP_EDITOR_MODELESS
+        app_puts("EDIT [file]\n");app_exit(1);return;
+#else
         app_puts("Usage: " EDITOR_NAME " <file> (ASCII, max 32767)\n");app_exit(1);return;
+#endif
     }
     if(!create(APP_EDITOR_CAPACITY,&state.object) || !create((unsigned int)(WORK_OFFSET+APP_EDITOR_WORK_BYTES),&cache_object)) {
         app_puts(EDITOR_NAME ": needs RAM banks and two object slots\n");failed=1;
@@ -99,7 +103,9 @@ void transient_main(void) {
                     strcpy(state.message,"Other buffer unsaved");state.quit_after_save=0;
                 }
             } else {strcpy(state.message,"Save failed; buffer retained");state.quit_after_save=0;}
-            state.requested[0]=0;editor=restore_image(0,EDITOR_CODE_BYTES,EDITOR_CODE_BSS,EDITOR_CODE_BSS_BYTES)?(const app_editor_api*)EDITOR_CODE_ENTRY:0;
+            /* File commands were dispatched through ACTION, which cached the
+             * complete UI and shadow. Preserve them across the FAT writer. */
+            state.requested[0]=0;editor=restore_image(0,EDITOR_RESIDENT,0,0)?(const app_editor_api*)EDITOR_CODE_ENTRY:0;
             if(!editor) {app_puts(EDITOR_NAME ": RAM restore failed\n");failed=1;break;}
         }
     }

@@ -1,36 +1,17 @@
 #include "app_pcm_mix.h"
 #include "app_pcm_mix_span.h"
 #include <string.h>
-/* One producer, nonreentrant. The same gain list generates row identifiers
- * and immutable maps: no runtime initialization or warm-launch map state. */
-#define NONPOWER_GAINS(X) X(3) X(5) X(6) X(7) X(9) X(10) X(11) X(12) X(13) X(14) X(15)
-#define GAIN_ENUM(v) GAIN_##v,
-enum { NONPOWER_GAINS(GAIN_ENUM) };
-static const unsigned char shape[17]={0,134,133,GAIN_3,132,GAIN_5,GAIN_6,GAIN_7,131,
-    GAIN_9,GAIN_10,GAIN_11,GAIN_12,GAIN_13,GAIN_14,GAIN_15,130};
+#include "app_pcm_gain_shape.h"
+#ifdef APP_PCM_EXTERNAL_LEVELS
 #ifdef _Z80
 #define LEVEL_BYTES 256
 #else
 #define LEVEL_BYTES 128
 #endif
-#define GAIN_DIVISOR (1<<(7-APP_PCM_CHANNELS))
-#define SIGNED_BYTE(n) ((n)<128?(n):(n)-256)
-/* Explicit floor division, including negative bytes, folded by the compiler. */
-#define GAIN_VALUE(v,n) ((signed char)((SIGNED_BYTE(n)*(v)-(SIGNED_BYTE(n)<0?GAIN_DIVISOR-1:0))/GAIN_DIVISOR))
-#define GAIN8(v,n) GAIN_VALUE(v,n),GAIN_VALUE(v,(n)+1),GAIN_VALUE(v,(n)+2),GAIN_VALUE(v,(n)+3),GAIN_VALUE(v,(n)+4),GAIN_VALUE(v,(n)+5),GAIN_VALUE(v,(n)+6),GAIN_VALUE(v,(n)+7)
-#define GAIN32(v,n) GAIN8(v,n),GAIN8(v,(n)+8),GAIN8(v,(n)+16),GAIN8(v,(n)+24)
-#define GAIN128(v,n) GAIN32(v,n),GAIN32(v,(n)+32),GAIN32(v,(n)+64),GAIN32(v,(n)+96)
-#ifdef _Z80
-#define GAIN_ROW(v) {GAIN128(v,0),GAIN128(v,128)},
+#define GAIN_LEVEL(row) ((const signed char*)0x1100U+(unsigned int)(row)*LEVEL_BYTES)
 #else
-#define GAIN_ROW(v) {GAIN128(v,0)},
-#endif
-#ifdef _Z80
-#pragma constseg rodata_pcm_levels
-#endif
-static const signed char levels[11][LEVEL_BYTES]={NONPOWER_GAINS(GAIN_ROW)};
-#ifdef _Z80
-#pragma constseg rodata_compiler
+#include "app_pcm_gain_table.h"
+#define GAIN_LEVEL(row) levels[row]
 #endif
 static unsigned char channel,selector;
 static unsigned int filled,n,loop_at;
@@ -78,7 +59,7 @@ unsigned char app_pcm_mix(app_pcm_voice* voices,unsigned char* output,
         selector=shape[volume];app_pcm_mix_work.gain_shift=0;app_pcm_mix_work.level=0;
         if(volume) {
             if(selector&128) app_pcm_mix_work.gain_shift=(selector&127)-(APP_PCM_CHANNELS-1);
-            else app_pcm_mix_work.level=levels[selector];
+            else app_pcm_mix_work.level=GAIN_LEVEL(selector);
         }
 #if LEVEL_BYTES == 128
         app_pcm_mix_work.bias=volume<<APP_PCM_CHANNELS;

@@ -3,12 +3,16 @@
 /* Private app-local modules, not a new resident OS ABI. Both current ports
  * reserve $4200-$7CFF for one overlay and leave $7D00-$7EFF for the stack gate.
  * Header fields are explicit little-endian bytes; callable tables are C. */
+#ifndef APP_OVERLAY_BASE
 #define APP_OVERLAY_BASE 0x4200U
+#endif
 #define APP_OVERLAY_SCRATCH 0x4000U
 #define APP_OVERLAY_SCRATCH_BYTES 512U
+#ifndef APP_OVERLAY_LIMIT
 #define APP_OVERLAY_LIMIT 0x7D00U
+#endif
 #ifndef APP_OVERLAY_VERSION
-/* Generic consumers default to 12; VI/EDIT explicitly use 13; BASIC's private format uses 17. FWRITE stays 12. */
+/* Generic consumers default to 12; VI/EDIT explicitly use 14; BASIC's private format uses 17. FWRITE stays 12. */
 #define APP_OVERLAY_VERSION 12
 #endif
 #define APP_OVERLAY_BASIC 1

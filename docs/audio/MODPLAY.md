@@ -15,10 +15,15 @@ coverage, exact footprint tradeoffs and rejected experiments. Earlier effects,
 live-display and stereo hardware acceptance remains scoped to those builds.
 Background game music and tracker editing remain future work.
 
-## Install and reproduce the accepted controls
+## Install
 
-Update only `output/sd/<cpu>/UTILS/MODPLAY.COM` on each SD card, then reboot
-once to discard any cached old COM. ROM, SYSTEM, BASIC and ATtiny are unchanged.
+Update `output/sd/<cpu>/UTILS/MODPLAY.COM` and `OS/FPICK.OVL` plus
+`OS/PCMGAIN.OVL` on each SD card, then reboot once to discard a cached old COM.
+FPICK supplies the shared browser; PCMGAIN holds immutable mixer tables loaded
+after browsing, before playback. Direct filename launches also require PCMGAIN.
+ROM, SYSTEM, BASIC and ATtiny are unchanged. The new
+[accepted picker batch](../completed/sdk/FILE_PICKER.md) is separate from
+the already accepted controls/PCM batches below.
 The [controls batch](../completed/audio/MODPLAY_CONTROLS.md) gives one short interactive procedure
 per board and automatic reproduction commands. Hardware acceptance is complete;
 no repeat is requested.
@@ -31,11 +36,14 @@ the physical cards too. Without `-IncludeLocal`, only generated samples are stag
 
 ## Current contract
 
-- `MODPLAY <file.mod>` loads, validates, prepares and plays. Ctrl-C cancels
+- `MODPLAY` opens the [shared file browser](../sdk/FILE_PICKER.md) with `*.MOD`.
+  Escape cancels before audio starts. `MODPLAY <file.mod>` loads directly,
+  validates, prepares and plays. Ctrl-C cancels
   loading/preparation/playback. Normal order-list end or F00 stops; an explicit
   backward B jump may loop. During playback, SPACE/P pauses or resumes, R restarts,
   +/- changes master volume 0..15 (default 12), and Q/Ctrl-C stops. Restart keeps
-  volume and paused state; settings are session-only. Browser/tracker remain deferred.
+  volume and paused state; settings are session-only. Playlists, tracker and
+  browsing during playback remain deferred.
 - Four-channel, 31-instrument `M.K.` modules up to **262,140 bytes**, subject to
   free catalog slots and app banks. Each sample is at most 65,534 bytes.
   AIRWOLF (121,555) and TAKME (196,625) now fit. A 694 KiB module still needs a
@@ -75,6 +83,10 @@ the physical cards too. Without `-IncludeLocal`, only generated samples are stag
   bounded 192-frame blocks (384 stereo bytes). Short loops reuse complete loop bytes already
   in the cache; no overlapping memcpy or repeated bank fetch is needed. Fully
   consumed one-shot voices become inactive. Volume changes still use raw caches.
+  MODPLAY loads the same immutable gain maps from PCMGAIN.OVL at $1100, sharing
+  the picker's auxiliary window in successive phases. Native kernels and rates
+  are unchanged; the portable reference keeps its compiled-in maps. One shared
+  gain definition drives both forms, with an independent full-byte oracle.
 - `app_pcm.c/.h`: shared FIFO ownership/status and non-flushing master volume; APP_PCM_CHANNELS selects the
   producer format at build time (SDK default mono, native MODPLAY stereo).
 - `app_pcm_planar.c`: portable planar-to-interleaved writer reference. Native

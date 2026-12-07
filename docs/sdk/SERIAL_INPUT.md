@@ -51,6 +51,20 @@ on CPU speed. Normal current-board blanking is much shorter than that bound.
 
 ## Validation and deployment
 
+### Serial terminal pacing
+
+Use **0 msec/character transmit delay** for interactive editors and the picker.
+ANSI arrows are multi-byte keys. Spacing their bytes beyond the Escape grace
+period emits Escape followed by ordinary `[A`/`[B`/`[C`/`[D` text, which can
+cancel a dialog before the trailing bytes arrive. Tera Term applies its
+[transmit delay](https://teratermproject.github.io/manual/5/en/menu/setup-additional-serialport.html)
+between sent characters. The user confirmed that zero character delay fixes
+picker arrows, 2026-12-06; physical CPU coverage was not specified in that report.
+Keep a separate paced-paste setting/profile when needed for long shell commands.
+Per-line delay can remain; it does not split an arrow sequence. The OS deadline
+and audio polling budget are unchanged.
+
+
 Focused compiler fixture (6502 simulator and Z80 instruction runner):
 
 ```powershell

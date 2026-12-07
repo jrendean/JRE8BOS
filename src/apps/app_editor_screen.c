@@ -1,6 +1,7 @@
 #include "app_editor.h"
 #include "app_common.h"
 #include "app_terminal.h"
+#include "app_overlay.h"
 #include <string.h>
 #define WIDTH 78
 #ifdef APP_EDITOR_MODELESS
@@ -11,7 +12,9 @@
 #define ORIGIN 0
 #endif
 static unsigned char old_x,old_y,cursor_visible;
-static char line[WIDTH+1];
+/* Flat scratch is not part of a document bank. Rendering and buffer switching
+ * use disjoint spans; neither operation nests or calls the module loader. */
+#define line ((char*)APP_OVERLAY_SCRATCH)
 /* The shadow survives library transitions, so only changed runs are sent. */
 #ifdef APP_EDITOR_MODELESS
 app_editor_state* app_editor_display;
@@ -219,6 +222,9 @@ unsigned char app_editor_screen_run(app_editor_state* v,app_editor_key_fn handle
 #ifdef APP_EDITOR_MODELESS
     display=v;
 #endif
+    /* Invalidate before OPEN dispatch and the deferred LOAD transition. Buffer
+     * adoption/switching can overwrite repaint, but preserves this resume tag. */
+    if(v->resume==2) memset(valid,0,sizeof valid);
     if(v->operation) {
         result=v->operation;v->operation=0;
         if(result!=APP_EDITOR_EDIT) {
@@ -232,7 +238,10 @@ unsigned char app_editor_screen_run(app_editor_state* v,app_editor_key_fn handle
         v->action=APP_EDITOR_LOAD;return APP_EDITOR_ACTION;
     }
     (void)name;
-    if(v->resume) {v->resume=0;draw(v,v->repaint==1?1:0);}
+    if(v->resume) {
+        v->resume=0;
+        draw(v,v->repaint==1 || v->repaint==3?1:0);
+    }
     else {previous_cr=0;cursor_visible=0;memset(valid,0,sizeof valid);app_terminal_begin();draw(v,1);}
     for(;;) {
         if(v->key_count) {key=v->keys[v->key_head];v->key_head=(v->key_head+1)&7;--v->key_count;}

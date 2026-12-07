@@ -26,7 +26,7 @@ transports. [Architecture](ARCHITECTURE.md), [ABI](ABI.md), [SDK](SDK.md).
   cleanup rules and [declarative game-defined settings](games/GAME_SETTINGS.md).
   Richer strings, mappings and graphical settings screens need separate contracts.
 - Build on the accepted [MODPLAY controls](completed/audio/MODPLAY_CONTROLS.md).
-  Additional formats/effects, a tracker/browser,
+  The shared picker now serves EDIT, VI and MODPLAY. Additional formats/effects, a tracker, playlists,
   streaming and background game audio remain independent milestones. Background
   music needs a worst-case audio/game CPU budget and shared input/ownership policy.
   Current standalone rates do not prove adequate spare game time.
@@ -49,8 +49,8 @@ code/mutable-prefix contract; it is not a generic mapper feature.
 ## Console/Input/Output Routing
 
 Preserve polled UART/adapter operation, bounded input retention and loss recovery.
-A standalone serial ESC deadline requires a real clock contract, without stealing
-another client's timer/status ownership. More shell history/completion, batch
+Standalone serial Escape now uses accepted bounded raster-clock lookahead;
+[ownership and timing](sdk/SERIAL_INPUT.md) remain explicit. More shell history/completion, batch
 files, pipes and process/stream abstractions are later designs. File writes and
 mid-file cancellation need safe publication/cleanup contracts; existing
 file-boundary cancellation is already delivered.

@@ -4,6 +4,10 @@ Completed investigations are also grouped under [audit](audit/README.md),
 [audio](audio/README.md), `hardware/` and `performance/`. Use the
 [documentation index](../README.md) for current subject guides and backlogs.
 
+- [Shared file picker](sdk/FILE_PICKER.md): EDIT/VI/MODPLAY integration, auxiliary
+  PCM gain data and redraw correction accepted by user report, 2026-12-06.
+  Current behavior remains in the [SDK guide](../sdk/FILE_PICKER.md).
+
 - [Shared serial Escape](sdk/SERIAL_ESCAPE.md): bounded raster-clock lookahead,
   compiler/native evidence and scoped VI/EDIT acceptance on both boards,
   2026-12-06. Current behavior remains in the [SDK contract](../sdk/SERIAL_INPUT.md).

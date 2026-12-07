@@ -21,7 +21,22 @@ foreach($board in $Machine) {
         New-Item -ItemType Directory -Force -Path $staged | Out-Null
         Copy-Item -Path "$repoRoot/output/sd/$board/*" -Destination $staged -Recurse
         Copy-Item -LiteralPath "$repoRoot/output/$board/system.bin" -Destination "$staged/SYSTEM.BIN" -Force
-        Copy-Item -LiteralPath "$repoRoot/output/$board/$Editor.COM","$repoRoot/output/$board/$Editor.OVL","$repoRoot/output/$board/ELIB.OVL","$repoRoot/output/$board/FWRITE.OVL" -Destination "$staged/OS" -Force
+        foreach($artifact in @('EDIT.COM','EDIT.OVL','VI.COM','VI.OVL','ELIB.OVL','FWRITE.OVL','FPICK.OVL','PCMGAIN.OVL')) {
+            Copy-Item -LiteralPath "$repoRoot/output/$board/$artifact" -Destination "$staged/OS" -Force
+        }
+        if($case -like 'picker*') {
+            Copy-Item -LiteralPath "$repoRoot/output/$board/MODPLAY.COM" -Destination "$staged/UTILS/MODPLAY.COM" -Force
+            New-Item -ItemType Directory -Force -Path "$staged/PICKTEST" | Out-Null
+            [IO.File]::WriteAllText("$staged/PICKTEST/A.TXT","CHOSEN`r`n",[Text.Encoding]::ASCII)
+            Copy-Item -LiteralPath "$staged/MODS/PROBE.MOD" -Destination "$staged/PICKTEST/B.MOD" -Force
+            for($i=0;$i -lt 17;$i++) {[IO.File]::WriteAllText(("$staged/PICKTEST/F{0:D2}.TXT" -f $i),"PAGE $i",[Text.Encoding]::ASCII)}
+            New-Item -ItemType Directory -Force -Path "$staged/PICKTEST/EMPTY" | Out-Null
+            if($case -eq 'picker-missing') {
+                Remove-Item -LiteralPath "$staged/OS/FPICK.OVL"
+                $gain="$staged/OS/PCMGAIN.OVL";$bytes=[IO.File]::ReadAllBytes($gain)
+                $bytes[$bytes.Length-1]=$bytes[$bytes.Length-1] -bxor 1;[IO.File]::WriteAllBytes($gain,$bytes)
+            }
+        }
         [IO.File]::WriteAllText("$staged/EDIT.TXT","ONE`r`nTWO`r`n",[Text.Encoding]::ASCII)
         [IO.File]::WriteAllText("$staged/OVERMAX.TXT",('X'*32768),[Text.Encoding]::ASCII)
         [IO.File]::WriteAllBytes("$staged/BINARY.DAT",[byte[]](65,0,66))

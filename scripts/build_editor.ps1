@@ -20,7 +20,7 @@ $libraryEntry=Address $libraryMap '_app_overlay_api'
 $libraryBss=Address $libraryMap $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
 $libraryBssBytes=if($Machine -eq '6502'){Address $libraryMap '__BSS_SIZE__'}else{(Address $libraryMap '__BSS_UNINITIALIZED_head')-$libraryBss}
 $ui='src/apps/'+$Frontend.ToLower()
-$uiDefines=@('-DAPP_EDITOR_DEFER');if($Frontend -eq 'EDIT'){$uiDefines+='-DAPP_EDITOR_MODELESS'}
+$uiDefines=@('-DAPP_EDITOR_DEFER');if($Frontend -eq 'EDIT'){$uiDefines+=@('-DAPP_EDITOR_MODELESS')}
 Build $Frontend (@($syscall,'src/apps/app_editor_input.c',($ui+'/'+$Frontend.ToLower()+'_model.c'),($ui+'/'+$Frontend.ToLower()+'_screen.c'),'src/apps/app_editor_model.c','src/apps/app_editor_defer.c','src/apps/app_editor_buffers.c','src/apps/app_editor_screen.c','src/apps/app_text_buffer.c',
     'src/apps/app_terminal.c','src/apps/app_platform_terminal.c','src/apps/app_platform_vera.c',
     'src/apps/app_overlay_cache.c')+$io) $uiDefines $false
@@ -30,7 +30,9 @@ $entry=Address $map '_app_overlay_api'
 $bss=Address $map $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
 $bssBytes=if($Machine -eq '6502'){Address $map '__BSS_SIZE__'}else{(Address $map '__BSS_UNINITIALIZED_head')-$bss}
 $frontendDefines=@();if($Frontend -eq 'EDIT'){$frontendDefines+='-DAPP_EDITOR_MODELESS'}
-Build 'stub' @($startup,$syscall,($ui+'/'+$Frontend.ToLower()+'_app.c'),'src/apps/app_overlay.c') ($frontendDefines+@(
-    "-DELIB_CODE_BYTES=$libraryBytes","-DELIB_CODE_ENTRY=$libraryEntry","-DELIB_CODE_BSS=$libraryBss","-DELIB_CODE_BSS_BYTES=$libraryBssBytes",'-DAPP_OVERLAY_NO_INPUT_CAPTURE','-DAPP_OVERLAY_VERSION=13',"-D${Frontend}_CODE_BYTES=$bytes","-D${Frontend}_CODE_ENTRY=$entry",
+Build 'stub' @($startup,$syscall,($ui+'/'+$Frontend.ToLower()+'_app.c'),'src/apps/app_overlay.c','src/apps/app_file_picker.c') ($frontendDefines+@(
+    "-DELIB_CODE_BYTES=$libraryBytes","-DELIB_CODE_ENTRY=$libraryEntry","-DELIB_CODE_BSS=$libraryBss","-DELIB_CODE_BSS_BYTES=$libraryBssBytes",'-DAPP_OVERLAY_NO_INPUT_CAPTURE','-DAPP_OVERLAY_NATIVE_HEADER','-DAPP_OVERLAY_PICKER_SUPPORT','-DAPP_OVERLAY_VERSION=14',"-D${Frontend}_CODE_BYTES=$bytes","-D${Frontend}_CODE_ENTRY=$entry",
     "-D${Frontend}_CODE_BSS=$bss","-D${Frontend}_CODE_BSS_BYTES=$bssBytes")) $true $Frontend
 Build-SharedFileWriter
+
+& (Join-Path $PSScriptRoot 'build_file_picker.ps1') -Machine $Machine -OutDir $OutDir -ToolRoot $ToolRoot

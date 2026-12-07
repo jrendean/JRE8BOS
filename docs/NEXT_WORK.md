@@ -6,13 +6,26 @@ Updated 2026-12-06. This is the **single project-level ordered backlog**.
 features, not a second competing project queue. Historical progress logs are
 [archived](completed/planning/README.md); old pending items do not reopen acceptance.
 
-## Authorized sequence
+## Next recommended work
+
+BRICKRUN frame pacing and release readiness: first measure worst-case input,
+simulation, dirty rendering and audio costs on both CPUs using the existing
+native guest. Define a bounded missed-frame policy before changing timing.
+Preserve accepted controls and game feel while establishing the budget; difficulty
+and all-layout play review follow separately. [Remaining game boundary](games/BRICKRUN.md).
+
+The shared file picker and redraw follow-up are complete and accepted by user
+report, 2026-12-06. No hardware repeat remains pending.
+[Archived scope and evidence](completed/sdk/FILE_PICKER.md). Playlists and browsing
+during playback remain separate work.
+
+## Accepted preceding sequence
 
 1. **BENCH counter limits and documentation reconciliation:** complete and automatically validated on both CPUs; committed as `f1e1ee9` before MODPLAY.
    [Contract and evidence](performance/BENCH.md). No new hardware test required.
 2. **MODPLAY interactive controls:** complete; scoped hardware checks passed on
    both boards, 2026-12-06. [Archived evidence](completed/audio/MODPLAY_CONTROLS.md).
-   Browser/playlist, new effects, tracker editing and streaming are separate work.
+   Playlists, new effects, tracker editing and streaming are separate work.
 3. **Generic game-defined settings:** complete; both-system hardware acceptance
    closes the schema/discovery, stable-ID save and distinct-consumer batch,
    2026-12-06. [Archived evidence](completed/games/GAME_SETTINGS_SCHEMA.md).
@@ -44,7 +57,7 @@ Shared serial Escape lookahead is complete and accepted on both boards,
 | --- | --- |
 | BASIC | Selected integer milestone and latest performance batch are accepted. Optional real math, multidimensional arrays, write/append, CONT, structured source, LCD/RTC bindings and richer formatting remain in the [domain backlog](basic/BASIC_NEXT_WORK.md). No new language expansion is authorized by routine optimization. |
 | Native games | BRICKRUN and saved shared controls are accepted. Difficulty/release polish and a strict worst-case pacing contract remain separate work. GAME.COM is the diagnostic foundation, not the playable BRICKRUN. |
-| Music | Additional MOD effects, browser/playlist, tracker, oversized-file streaming and background game music need separate contracts/budgets. Standalone playback is already accepted. |
+| Music | Additional MOD effects, playlists, tracker, oversized-file streaming and background game music need separate contracts/budgets. Standalone playback is already accepted. |
 | Filesystem/shell | Safe mid-file cancellation, random/in-place writes, BASIC write channels and larger shell features remain separate. Batch files/pipes remain deferred. |
 | Hardware/ports | Staged 6809, 8088/8086 and 68000 bring-up, backplane work and interrupts need their own software/wiring gates. Current systems remain polled. |
 | ATtiny programming | Requirements documented; reset/routing hardware and a recovery plan are prerequisites. CPLD uses its existing JTAG header; on-board GAL programming is excluded. |

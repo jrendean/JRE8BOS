@@ -124,6 +124,11 @@ direct platform registers or resident symbols:
 - Input: `app_input_poll`.
 - Banking: `app_mem_bank_*` object and allocation calls.
 
+Text apps can use the app-side [shared file picker](sdk/FILE_PICKER.md), as EDIT,
+VI and MODPLAY do. Its checked auxiliary module uses retired boot scratch and
+existing directory/path/input services; it adds no resident OS vector. The guide
+defines result paths, filtering, cancellation, iterator and display ownership.
+
 Normal apps use OS input and console services. Since ABI `0x002D`,
 `app_input_poll` accepts UART characters, supported serial CSI arrows, console
 read-ahead, and adapter events with alternating source preference. Serial and

@@ -1,6 +1,7 @@
 #define APP_USES_COMMAND_KEYWORDS
 #include "app_common.h"
 #include "app_editor.h"
+#include "app_file_picker.h"
 #include <string.h>
 static unsigned char message(app_editor_state* v,const char* text){strcpy(v->message,text);return APP_EDITOR_EDIT;}
 unsigned char app_editor_command(app_editor_state* v) {
@@ -22,6 +23,18 @@ unsigned char app_editor_command(app_editor_state* v) {
         if(argument && strlen(argument)>=sizeof v->requested) return message(v,"Path too long");
         v->requested[0]=0;if(argument) strcpy(v->requested,argument);
         v->quit_after_save=(unsigned char)!strcmp(v->command,"wq");return APP_EDITOR_SAVE;
+    }
+    if(!strcmp(v->command,"browse")) {
+        unsigned char picked;
+        v->requested[0]=0;
+        /* Colon commands run in VI normal mode; EDIT stays modeless/insert. */
+        picked=v->pick(v->requested,"*",v->insert?APP_PICKER_EMBEDDED:APP_PICKER_PLAIN);
+        /* This survives prepare/adopt/rollback, which may replace repaint.
+         * The restored UI must invalidate its shadow before dispatching OPEN. */
+        v->resume=2;
+        v->repaint=3;
+        if(picked!=APP_PICKER_SELECTED) return message(v,picked==APP_PICKER_ERROR?"Cannot load OS/FPICK.OVL":"Open cancelled");
+        return APP_EDITOR_OPEN;
     }
     if(!strcmp(v->command,"e")) {
         if(!argument || strlen(argument)>=sizeof v->requested) return message(v,"Usage: :e path (two buffers maximum)");

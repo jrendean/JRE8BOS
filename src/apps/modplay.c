@@ -5,6 +5,7 @@
 #include "app_pcm.h"
 #include "app_frame.h"
 #include "app_mod_ui.h"
+#include "app_file_picker.h"
 #ifndef MODPLAY_RATE
 #ifdef _Z80
 #define MODPLAY_RATE 24
@@ -43,6 +44,14 @@ static unsigned int capacity; /* Guaranteed FIFO space in frames, single produce
 static union {char arguments[APP_INPUT_BUFFER];unsigned char block[APP_PCM_BLOCK*APP_PCM_CHANNELS];} workspace;
 
 static char* argv[3];
+static char selected_path[OS_PATH_MAX];
+void* app_aux_overlay_load(const char*,unsigned char,unsigned int,const unsigned int*);
+#ifdef _Z80
+#define GAIN_MODULE_BYTES 3072U
+#else
+#define GAIN_MODULE_BYTES 1664U
+#endif
+static const unsigned int gain_exact[4]={GAIN_MODULE_BYTES,0x1000U,0x1000U+GAIN_MODULE_BYTES,0};
 unsigned char modplay_running; /* Native guest timing/underrun observation. */
 static unsigned char source(unsigned long at,unsigned char* data,unsigned int n) {
     if(!controls_ready && ++reads==32) {
@@ -93,8 +102,22 @@ void transient_main(void) {
     static app_resource_status_t status;
     waits=60000U;
     if(app_get_version()<0x002F) {app_puts("Needs ABI 002F\n");failed=1;goto done;}
-    if(app_get_args(workspace.arguments,argv,3)!=2) {
-        app_puts("MODPLAY <file.mod>\n");goto done;
+    n=(unsigned char)app_get_args(workspace.arguments,argv,3);
+    if(n==1) {
+        selected_path[0]=0;
+        n=app_file_picker(selected_path,"*.MOD",1);
+        if(n!=APP_PICKER_SELECTED) {
+            if(n==APP_PICKER_ERROR) {app_puts("MODPLAY: cannot load OS/FPICK.OVL\n");failed=1;}
+            goto done;
+        }
+        argv[1]=selected_path;
+    } else if(n!=2) {
+        app_puts("MODPLAY [file.mod]\n");goto done;
+    }
+    /* The picker and immutable gain maps lease the same auxiliary window in
+     * successive phases. No browsing is allowed while PCM owns these maps. */
+    if(!app_aux_overlay_load("A:/OS/PCMGAIN.OVL",14,2,gain_exact)) {
+        app_puts("MODPLAY: cannot load OS/PCMGAIN.OVL\n");failed=1;goto done;
     }
     app_puts("MODPLAY: loading\n");
     status=app_resource_file_load(argv[1],&modplay_file);

@@ -11,6 +11,8 @@ static unsigned int used;
 static unsigned char edit_case;
 static unsigned int held_cell;
 static unsigned char held_char,hold_screen;
+static unsigned int audible;
+static uint64_t deadline=UINT64_C(1200000000);
 #define CHECK(c) do { if(!(c)) { fprintf(stderr,"FAIL %u: %s\n%s\n",__LINE__,#c,serial); exit(1); } } while(0)
 #include "../common/guest_video.h"
 static void cycles(uint64_t);
@@ -26,7 +28,7 @@ static void cycles(uint64_t n) {
 }
 static void wait(unsigned int offset,const char* text) {
     uint64_t start=runner.cycles;
-    while(!strstr(serial+offset,text) && runner.cycles-start<UINT64_C(1200000000)) cycles(50000);
+    while(!strstr(serial+offset,text) && runner.cycles-start<deadline) cycles(50000);
     if(!strstr(serial+offset,text)) fprintf(stderr,"Waiting for: %s\n",text);
     CHECK(strstr(serial+offset,text));
     while(machine->uart.tx_busy || machine->uart.tx_count) cycles(1000);
@@ -58,16 +60,29 @@ static void footer(const char* text) {
     for(;;) {
         for(i=0;text[i] && machine->vera.vram[base+i*2]==(uint8_t)text[i];++i) {}
         if(!text[i]) return;
-        if(runner.cycles-start>=UINT64_C(1200000000)) fprintf(stderr,"Expected footer: %s\n",text);
-        CHECK(runner.cycles-start<UINT64_C(1200000000)); cycles(1000);
+        if(runner.cycles-start>=deadline) fprintf(stderr,"Expected footer: %s\n",text);
+        CHECK(runner.cycles-start<deadline); cycles(1000);
     }
 }
 static void cell(unsigned int at,unsigned char expected) {
     uint64_t start=runner.cycles;
     while(machine->vera.vram[at]!=expected) {
-        CHECK(runner.cycles-start<UINT64_C(1200000000));cycles(50000);
+        CHECK(runner.cycles-start<deadline);cycles(50000);
     }
 }
+static void unused_rows(unsigned int first,unsigned int last,unsigned char leading) {
+    unsigned int y,x;
+    /* An independent screen oracle: a loaded one-line document must erase
+     * the entire former picker rectangle, not merely replace its first text. */
+    for(y=first;y<=last;++y) for(x=0;x<78;++x) {
+        if(machine->vera.vram[y*256+x*2]!=(x? ' ':leading) ||
+           machine->vera.vram[y*256+x*2+1]!=(edit_case?0x61:0x0F)) {
+            fprintf(stderr,"Stale cell at %u,%u: %02X\n",x,y,machine->vera.vram[y*256+x*2]);
+            CHECK(0);
+        }
+    }
+}
+#define blank_rows(first,last) unused_rows(first,last,' ')
 static void savekeys(const char* text,unsigned int at) {
     unsigned int offset=used;
     held_cell=at;held_char=machine->vera.vram[at];hold_screen=1;
@@ -78,16 +93,79 @@ static void mouse_event(unsigned char type,int x,int y) {
     CHECK(emu_gpio_queue_input(&machine->gpio,packet)==EMU_OK);cycles(5000000);
 }
 static void click(void) {mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,1,0);mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,0,0);}
+static void audio(void* context,int16_t left,int16_t right) {
+    (void)context;if(left || right) ++audible;
+}
+static void picker_open(const char* keys) {
+    unsigned int offset=used;send(keys);wait(offset,"Open file");
+    wait(offset,"\033[22;13H+"); /* Last row: every entry is now painted. */
+}
+static void picker_choose(const char* name) {
+    unsigned int page,row,i,current=0,found,offset,is_directory;
+    for(page=0;page<20;++page) {
+        found=12;
+        for(row=0;row<12;++row) {
+            unsigned int at=(6+row)*256+12*2;
+            if(machine->vera.vram[at]=='>') current=row;
+            for(i=0;name[i] && machine->vera.vram[at+4+i*2]==(unsigned char)name[i];++i) {}
+            if(!name[i] && (machine->vera.vram[at+4+i*2]==' ' || machine->vera.vram[at+4+i*2]=='/')) found=row;
+        }
+        if(found<12) {
+            while(current<found) {send("j");++current;cell((6+current)*256+24,'>');}
+            while(current>found) {send("k");--current;cell((6+current)*256+24,'>');}
+            is_directory=machine->vera.vram[(6+found)*256+28+strlen(name)*2]=='/';
+            offset=used;send("\r");
+            if(is_directory) wait(offset,"\033[22;13H+");
+            return;
+        }
+        CHECK(machine->vera.vram[18*256+26]=='M'); /* More, not a wrapped search. */
+        offset=used;send("n");wait(offset,"\033[22;13H+");
+    }
+    fprintf(stderr,"Picker cannot find %s\n",name);CHECK(0);
+}
 int main(int argc,char** argv) {
-    unsigned int offset;
+    unsigned int offset,cancel_offset;
     unsigned int clock_hz;
     CHECK(argc==5 || argc==6);clock_hz=argc==6?(unsigned int)strtoul(argv[5],0,10):10000000;
     edit_case=(unsigned char)!strncmp(argv[4],"edit-",5); machine=malloc(sizeof *machine); CHECK(machine);
     CHECK(emu_board_find(argv[1])); emu_machine_init(machine,emu_board_find(argv[1]));
     CHECK(emu_rom_load(machine,argv[2])==EMU_OK); CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
     CHECK(emu_runner_init(&runner,machine,clock_hz)==EMU_OK); machine->uart.output=output;
+    if(!strncmp(argv[4],"picker",6)) deadline=UINT64_C(200000000);
     wait(0,"A:\\>");
-    if(!strcmp(argv[4],"escape")) {
+    if(!strcmp(argv[4],"picker")) {
+        edit_case=1;command("EDIT EDIT.TXT\r","\033[?25h");editkeys("X");offset=used;
+        picker_open("\014");picker_choose("PICKTEST");picker_choose("F16.TXT");
+        wait(offset,"\033[?25h");cell(256,'P');blank_rows(2,21);
+        editkeys("\002");cell(256,'X');cell(258,'O');
+        offset=used;picker_open("\014");picker_choose("PICKTEST");picker_choose("F16.TXT");
+        wait(offset,"\033[?25h");blank_rows(2,21);editkeys("\002");cell(256,'X');
+        picker_open("\017\t");cancel_offset=used;send("\033");wait(cancel_offset,"\033[?25h");
+        cell(256,'X');preserved(offset);
+        blank_rows(3,21);
+        savekeys("\023",256);command("\021","A:\\>");
+        offset=command("TYPE EDIT.TXT\r","A:\\>");CHECK(strstr(serial+offset,"XONE\r\nTWO\r\n"));
+        edit_case=0;command("VI EDIT.TXT\r","\033[?25h");offset=used;
+        picker_open(":browse\r");picker_choose("PICKTEST");
+        cancel_offset=used; /* Exclude cursor updates while typing :browse. */
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,-16);click();
+        wait(cancel_offset,"\033[?25h");cell(0,'C');unused_rows(2,21,'~');
+        editkeys(":bd\r");cell(0,'X');preserved(offset);command(":q!\r","A:\\>");
+    } else if(!strcmp(argv[4],"picker-mod")) {
+        machine->vera.audio.output=audio;
+        picker_open("MODPLAY\r");send("\033");wait(used,"A:\\>");CHECK(!machine->vera.audio.rate);
+        picker_open("MODPLAY\r");picker_choose("PICKTEST");picker_choose("B.MOD");
+        offset=used;wait(offset,"MODPLAY stopped");wait(offset,"A:\\>");CHECK(audible && !machine->vera.audio.rate);
+        CHECK(!strstr(serial,"underrun") && !strstr(serial,"MODPLAY failed"));
+        offset=command("MODPLAY MODS/PROBE.MOD\r","MODPLAY stopped");wait(offset,"A:\\>");
+        CHECK(!strstr(serial+offset,"MODPLAY failed"));
+    } else if(!strcmp(argv[4],"picker-missing")) {
+        edit_case=1;command("EDIT EDIT.TXT\r","\033[?25h");editkeys("X\014");
+        footer("Cannot load OS/FPICK.OVL");cell(256,'X');editkeys("\021");footer("Discard all? Y/N: ");command("y","A:\\>");
+        offset=command("MODPLAY\r","A:\\>");CHECK(strstr(serial+offset,"cannot load OS/FPICK.OVL"));
+        offset=command("MODPLAY MODS/PROBE.MOD\r","A:\\>");CHECK(strstr(serial+offset,"cannot load OS/PCMGAIN.OVL"));
+        CHECK(!machine->vera.audio.rate);
+    } else if(!strcmp(argv[4],"escape")) {
         uint64_t started,elapsed;
         unsigned char ien,line,ctrl;
         command("VI EDIT.TXT\r","\033[?25h");editkeys("iX");

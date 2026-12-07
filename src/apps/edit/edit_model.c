@@ -48,7 +48,7 @@ void edit_paint(app_editor_state* s) {
     if(!bar_visible) {app_editor_screen_row(0,"File    Edit    Search    Buffers    Help");bar_visible=1;}
     if(s->command_mode) {
         app_editor_screen_panel(7,14,50,app_editor_prompt_label(s->command_mode),0,1);
-        text=(s->command_mode=='Q' || s->command_mode=='D')?"Y discard N keep":"Enter OK / Esc Back";
+        text=(s->command_mode=='Q' || s->command_mode=='D')?"Y discard N keep":"Enter OK; Esc back";
         app_editor_screen_panel(8,14,50,text,0,0);
         app_editor_screen_panel(9,14,50,s->command,1,0);
         app_editor_screen_panel(10,14,50,"",0,1);
@@ -92,6 +92,7 @@ unsigned char edit_key(app_editor_state* s,int key) {
             if(key=='y' || key=='Y') {if(mode=='Q') return APP_EDITOR_QUIT;return command(s,"bd!");}
             return APP_EDITOR_EDIT;
         }
+        if(mode=='e' && key=='\t') {s->command_mode=0;return command(s,"browse");}
         if(key=='\r' || key=='\n') {
             s->command_mode=0;s->repaint=1;
             if(mode=='/') app_editor_find(s,s->command,0);
@@ -118,6 +119,7 @@ unsigned char edit_key(app_editor_state* s,int key) {
         return APP_EDITOR_EDIT;
     }
     switch(key) {
+    case 12: return command(s,"browse");
     case 15: return action(s,OPEN);
     case 19: return action(s,SAVE);
     case 17: return action(s,QUIT);

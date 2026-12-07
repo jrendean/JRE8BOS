@@ -7,13 +7,18 @@ below have separate, scoped hardware checks.
 
 ## Install and start
 
-Deploy matching `VI.COM`, `VI.OVL`, `ELIB.OVL` and `FWRITE.OVL` under `OS`.
+Deploy matching version-14 `VI.COM`, `VI.OVL` and `ELIB.OVL`, plus version-12
+`FWRITE.OVL` and `FPICK.OVL` under `OS`.
 Run `VI TEST.BAS`. A missing file starts an empty document. The editor needs no
 ROM or ATtiny update. Standalone serial Escape requires the current SYSTEM.BIN;
 see [serial input](../sdk/SERIAL_INPUT.md). The viewport has 78 columns, 22 document
 rows and two status/prompt rows, mirrored to an ANSI terminal with local echo off.
 
 ## Keys and commands
+
+`:browse` opens the [shared file browser](../sdk/FILE_PICKER.md). Choose with
+arrows/Enter or the mouse; Escape cancels. Existing `:e path`, two-buffer limits
+and file-content validation still apply.
 
 | Context | Keys | Action |
 | --- | --- | --- |
@@ -31,6 +36,7 @@ rows and two status/prompt rows, mirrored to an ANSI terminal with local echo of
 | Normal | :w [path], :saveas path | Save; adopt a new path only after success |
 | Normal | :wq [path] | Save and quit if the other buffer is also clean |
 | Normal | :e path | Open another file, retaining the current buffer |
+| Normal | :browse | Pick a file with the shared browser |
 | Normal | :bn, :bnext, :b1, :b2 | Switch buffers |
 | Normal | :buffers, :ls | List paths and dirty indicators |
 | Normal | :bd, :bd! | Close current buffer; ! explicitly discards changes |

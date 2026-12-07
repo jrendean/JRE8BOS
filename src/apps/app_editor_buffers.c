@@ -1,4 +1,5 @@
 #include "app_editor.h"
+#include "app_overlay.h"
 #include <string.h>
 static void capture(app_editor_state* s,app_editor_buffer* b) {
     b->gap_start=s->text.gap_start;b->gap_end=s->text.gap_end;b->fault=s->text.fault;
@@ -12,10 +13,12 @@ static void activate(app_editor_state* s,const app_editor_buffer* b) {
     s->group=s->marked=0;s->repaint=1;s->slot^=1;
 }
 unsigned char app_editor_switch(app_editor_state* s) {
-    app_editor_buffer previous;
+    /* Nonreentrant, no I/O: share flat scratch above the 79-byte render line. */
+#define previous (*(app_editor_buffer*)(APP_OVERLAY_SCRATCH+80))
     if(s->other.object==255) {strcpy(s->message,"Only one buffer");return 0;}
     capture(s,&previous);activate(s,&s->other);s->other=previous;return 1;
 }
+#undef previous
 void app_editor_adopt(app_editor_state* s,unsigned char object,const char* path) {
     if(object==255) {app_editor_switch(s);return;}
     capture(s,&s->other);s->slot^=1;s->object=object;

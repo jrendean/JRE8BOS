@@ -13,8 +13,8 @@ try {
     # Reuse the common layout and its fixed BSS boundary.
     $layout=Join-Path $work 'memory.asm'
     $template=Get-Content 'src/platform/z80/app/transient_memory.asm' -Raw
-    # Put initialized strings ahead of the page-aligned maps, so the alignment
-    # gap can absorb their tail instead of pushing those bytes beyond the LUT.
+    # Keep initialized strings and the small gain selector before fixed BSS.
+    # Immutable gain maps are loaded separately into the auxiliary window.
     $template=$template.Replace('section rocode_crt_common','')
     $template=$template.Replace('section rodata_pcm_levels',"section rocode_crt_common`nsection rodata_pcm_levels")
     [IO.File]::WriteAllText($layout,$template)
@@ -42,10 +42,10 @@ try {
     }
     # ALIGN aligns offsets within a z80asm section, not its final address.
     # Compile once, then adjust section prefixes from the actual linked map.
-    $lowPad=0;$gainPad=0;$aligned=$false
+    $lowPad=0;$aligned=$false
     for($pass=1;$pass -le 4;$pass++) {
         $pads=@()
-        foreach($entry in @(@('data_pcm_low',$lowPad),@('rodata_pcm_levels',$gainPad))) {
+        foreach($entry in @(,@('data_pcm_low',$lowPad))) {
             $assembly=Join-Path $work ($entry[0]+'.asm');$object=[IO.Path]::ChangeExtension($assembly,'.o')
             [IO.File]::WriteAllText($assembly,"SECTION $($entry[0])`nDEFS $($entry[1]),0`n")
             & $compiler @common -c $assembly -o $object
@@ -55,18 +55,15 @@ try {
         & $compiler @common $layout @pads @objects -bn (Join-Path $out 'MODPLAY.COM') -m -zorg=11520
         if($LASTEXITCODE){throw 'MODPLAY link failed'}
         $map=Get-Content (Join-Path $out 'MODPLAY.map') -Raw
-        $song=Address $map '_modplay_song';$levels=Address $map '_levels'
-        $gainHead=Address $map '__rodata_pcm_levels_head';$gainSize=Address $map '__rodata_pcm_levels_size'
-        if($levels -lt $gainHead -or $levels -ge ($gainHead+$gainSize)){throw 'Gain maps escaped their dedicated section'}
-        if(($song -band 255) -eq 0 -and ($levels -band 255) -eq 0){$aligned=$true;break}
+        $song=Address $map '_modplay_song'
+        if(($song -band 255) -eq 0){$aligned=$true;break}
         $lowPad=(-($song-$lowPad)) -band 255
-        $gainPad=(-($levels-$gainPad)) -band 255
     }
     if(!$aligned){throw 'MODPLAY page alignment did not converge'}
     if((Address $map '_modplay_song_end') -ge 16384){throw 'MODPLAY caches overlap the bank window'}
     $bss=Address $map '__BSS_head';$tail=Address $map '__tail'
     if($bss -ne 0x7800 -or $tail -gt 32768 -or (Get-Item (Join-Path $out 'MODPLAY.COM')).Length -gt 0x4B00){throw 'MODPLAY exceeds the loader/transient window'}
-    [ordered]@{passes=$pass;cache=$song;gain_maps=$levels;cache_padding=$lowPad;gain_padding=$gainPad;
+    [ordered]@{passes=$pass;cache=$song;gain_maps=0x1100;cache_padding=$lowPad;
         bytes=(Get-Item (Join-Path $out 'MODPLAY.COM')).Length} | ConvertTo-Json | Set-Content (Join-Path $work 'alignment.json')
-    Write-Host "MODPLAY aligned in $pass link passes; cache padding $lowPad, gain padding $gainPad bytes"
+    Write-Host "MODPLAY aligned in $pass link passes; cache padding $lowPad bytes; gain maps in PCMGAIN.OVL"
 } finally {Pop-Location}

@@ -187,14 +187,14 @@ APP_SRCS_BRICKRUN = src/apps/app_game_settings.c src/apps/app_game_settings_load
 
 APP_SRCS_SFXDEMO = src/apps/app_game_settings.c src/apps/app_settings_packet.c src/apps/app_settings_value.c src/apps/app_settings_read.c src/apps/app_settings_load.c src/apps/sfxdemo.c src/apps/app_psg_effect.c src/apps/app_psg_presets.c src/apps/app_frame.c src/apps/app_vera_audio.c src/apps/app_vera_transfer.c src/apps/app_platform_vera.c src/apps/app_control.c
 
-APP_SRCS_MODPLAY = src/apps/app_resource_transfer.c src/apps/app_resource.c src/apps/app_resource_file.c src/apps/app_resource_position.c src/apps/modplay.c src/apps/app_mod.c src/apps/app_mod_fx.c src/apps/app_mod_ui.c src/apps/app_mod_prepare.c src/apps/app_pcm_mix.c src/apps/app_pcm.c src/apps/app_platform_vera.c src/apps/app_control.c src/apps/app_frame_next.c
+APP_SRCS_MODPLAY = src/apps/app_file_picker.c src/apps/app_aux_overlay.c src/apps/app_resource_transfer.c src/apps/app_resource.c src/apps/app_resource_file.c src/apps/app_resource_position.c src/apps/modplay.c src/apps/app_mod.c src/apps/app_mod_fx.c src/apps/app_mod_ui.c src/apps/app_mod_prepare.c src/apps/app_pcm_mix.c src/apps/app_pcm.c src/apps/app_platform_vera.c src/apps/app_control.c src/apps/app_frame_next.c
 # zsdcc's SO3 peephole pass recurses/crashes for this mixer's cache loop; SO2
 # preserves the same C implementation and is measured/tested for this app.
 # MODPLAY keeps the bank-transfer workspace first in initialized DATA; its
 # associated rocode_crt_common strings must remain before fixed BSS.
 APP_6502_SRCS_MODPLAY = src/platform/6502/app/pcm_mix_span_6502.s src/platform/6502/app/pcm_planar_6502.s
 APP_Z80_SRCS_MODPLAY = src/platform/z80/app/pcm_mix_span_z80.asm src/platform/z80/app/pcm_planar_z80.asm src/platform/z80/app/modplay_state.c
-APP_DEFS_MODPLAY = -DAPP_MOD_PREPARE_SHIFT=1 -DAPP_PCM_CHANNELS=2
+APP_DEFS_MODPLAY = -DAPP_PICKER_AUX_ONLY -DAPP_PCM_EXTERNAL_LEVELS -DAPP_MOD_PREPARE_SHIFT=1 -DAPP_PCM_CHANNELS=2
 
 APP_SRCS_TEXTDEMO = src/apps/textdemo.c src/apps/app_bitmap_text.c src/apps/app_bitmap.c src/apps/app_platform_vera_fill.c \
 	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
@@ -300,6 +300,10 @@ size: size_6502 size_z80
 validate: validate_6502 validate_z80
 
 .PHONY: test_control test_basic test_input test_media test_vi test_edit test_compiler_paths
+.PHONY: test_file_picker
+test_file_picker:
+	$(PS_SCRIPT) scripts/test_file_picker.ps1
+
 test_compiler_paths:
 	$(PS_SCRIPT) scripts/test_compiler_paths.ps1 -ToolRoot "$(TOOLROOT)"
 test_edit:
@@ -466,7 +470,7 @@ stage0_6502: directories
 
 apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
-	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/BASICFIL.OVL','$(OUT6502)/FWRITE.OVL','$(OUT6502)/VI.OVL','$(OUT6502)/ELIB.OVL','$(OUT6502)/EDIT.OVL' -Destination '$(SD6502)/OS'"
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/BASICFIL.OVL','$(OUT6502)/FWRITE.OVL','$(OUT6502)/VI.OVL','$(OUT6502)/ELIB.OVL','$(OUT6502)/EDIT.OVL','$(OUT6502)/FPICK.OVL','$(OUT6502)/PCMGAIN.OVL' -Destination '$(SD6502)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
 	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine 6502 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SD6502)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SD6502)/BASIC' -Force"
@@ -571,7 +575,7 @@ stage0_z80: directories
 
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
-	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/BASICFIL.OVL','$(OUTZ80)/FWRITE.OVL','$(OUTZ80)/VI.OVL','$(OUTZ80)/ELIB.OVL','$(OUTZ80)/EDIT.OVL' -Destination '$(SDZ80)/OS'"
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/BASICFIL.OVL','$(OUTZ80)/FWRITE.OVL','$(OUTZ80)/VI.OVL','$(OUTZ80)/ELIB.OVL','$(OUTZ80)/EDIT.OVL','$(OUTZ80)/FPICK.OVL','$(OUTZ80)/PCMGAIN.OVL' -Destination '$(SDZ80)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
 	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine z80 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SDZ80)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SDZ80)/BASIC' -Force"
@@ -596,7 +600,17 @@ endef
 
 $(foreach app,$(filter-out BASIC VI EDIT GAMECFG MODPLAY,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
 
-app_z80_MODPLAY: system_z80
+app_6502_MODPLAY: file_picker_6502
+
+file_picker_6502: directories
+	$(PS_SCRIPT) scripts/build_file_picker.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+
+file_picker_z80: directories
+	$(PS_SCRIPT) scripts/build_file_picker.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+
+.PHONY: file_picker_6502 file_picker_z80
+
+app_z80_MODPLAY: system_z80 file_picker_z80
 	$(PS_SCRIPT) scripts/build_z80_modplay.ps1 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)" -Sources "$(APP_SRCS_MODPLAY)" -NativeSources "$(APP_Z80_SRCS_MODPLAY)" -Definitions "$(APP_DEFS_MODPLAY) $(DEBUG_DEFS)"
 
 app_z80_EDIT: app_z80_VI

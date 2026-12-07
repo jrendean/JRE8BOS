@@ -2,6 +2,7 @@
 #include "app_common.h"
 #include "app_overlay.h"
 #include "app_file_overlay.h"
+#include "app_file_picker.h"
 #include <string.h>
 static app_editor_state state;
 static unsigned char cache_object;
@@ -51,6 +52,7 @@ void transient_main(void) {
     unsigned char operation,failed=0,new_object;
     int argc;
     state.object=state.other.object=cache_object=255;
+    state.pick=app_file_picker;
     argc=app_get_args(arguments,argv,3);
 #ifdef APP_EDITOR_MODELESS
     if(argc==1) {state.path[0]=0;state.loaded=state.insert=1;}
@@ -64,7 +66,7 @@ void transient_main(void) {
 #endif
     }
     if(!create(APP_EDITOR_CAPACITY,&state.object) || !create((unsigned int)CACHE_BYTES,&cache_object)) {
-        app_puts(EDITOR_NAME ": needs RAM banks and two object slots\n");failed=1;
+        app_puts(EDITOR_NAME ": needs two object slots/banks\n");failed=1;
     } else {
         state.text.transfer=state.work=transfer;state.text.context=&state.object;state.work_context=&cache_object;
         state.work_base=WORK_OFFSET;state.text.capacity=state.text.gap_end=APP_EDITOR_CAPACITY;
@@ -86,7 +88,7 @@ void transient_main(void) {
                 editor=(const app_editor_api*)EDITOR_CODE_ENTRY;continue;
             }
             if(operation==APP_EDITOR_LOAD_FAILED) {
-                if(state.other.object==255) {app_puts(EDITOR_NAME ": Cannot load: I/O, binary or >32767 bytes\n");failed=1;break;}
+                if(state.other.object==255) {app_puts(EDITOR_NAME ": Cannot load: I/O/type/size\n");failed=1;break;}
                 app_mem_bank_object_release(state.object);editor->close(&state);
                 strcpy(state.message,"Load failed; previous buffer retained");continue;
             }
@@ -96,7 +98,7 @@ void transient_main(void) {
             }
             if(operation==APP_EDITOR_OPEN) {
                 if(create(APP_EDITOR_CAPACITY,&new_object)) editor->adopt(&state,new_object,state.requested);
-                else strcpy(state.message,"Cannot allocate second buffer");
+                else strcpy(state.message,"No buffer RAM");
                 continue;
             }
             writer=(const app_file_overlay_api*)app_overlay_load("A:/OS/FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *writer,0);
@@ -105,13 +107,13 @@ void transient_main(void) {
                 strcpy(state.message,"Written");
                 if(state.quit_after_save) {
                     if(state.other.object==255 || !state.other.dirty) break;
-                    strcpy(state.message,"Other buffer unsaved");state.quit_after_save=0;
+                    strcpy(state.message,"Other file unsaved");state.quit_after_save=0;
                 }
             } else {strcpy(state.message,"Save failed; buffer retained");state.quit_after_save=0;}
             /* File commands were dispatched through ACTION, which cached the
              * complete UI and shadow. Preserve them across the FAT writer. */
             state.requested[0]=0;editor=restore_image(0,EDITOR_RESIDENT,0,0)?(const app_editor_api*)EDITOR_CODE_ENTRY:0;
-            if(!editor) {app_puts(EDITOR_NAME ": RAM restore failed\n");failed=1;break;}
+            if(!editor) {app_puts(EDITOR_NAME ": restore failed\n");failed=1;break;}
         }
     }
 cleanup:

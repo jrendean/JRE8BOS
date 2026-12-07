@@ -6,6 +6,8 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Shared EDIT/VI/MODPLAY file picker and file-open redraw correction accepted by user report, 2026-12-06; [archived scope, memory costs and hashes](completed/sdk/FILE_PICKER.md). Compiler/native evidence covers both CPUs; final hardware confirmation did not restate CPU coverage.
+
 - [x] Shared serial Escape lookahead accepted on both boards, 2026-12-06: standalone VI/EDIT Escape, arrows, typing and shell recovery; [archived scope, costs and hashes](completed/sdk/SERIAL_ESCAPE.md).
 
 - [x] DOS-style EDIT, basic mouse interaction and shared VI relocation/file transitions accepted by user report, 2026-12-06; [archived scope, validation and hashes](completed/apps/EDITOR_GUI.md).

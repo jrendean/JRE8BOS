@@ -160,7 +160,7 @@ static void test_modplay(const char* cpu) {
         memset(mod_time,0,sizeof mod_time);memset(mod_calls,0,sizeof mod_calls);memset(mod_ret,0,sizeof mod_ret);
         stack_enabled=stack_armed=1;runner.trace=mod_trace;
         offset=mod_start(getenv("JRE8BOS_MOD_EOF_ONLY")?
-            "GAMES/MODPLAY MODS/BANKFIT.MOD\r":"GAMES/MODPLAY MODS/PROBE.MOD\r");
+            "MODPLAY MODS/BANKFIT.MOD\r":"MODPLAY MODS/PROBE.MOD\r");
         started=runner.cycles;
         if(i) {
             char image_path[100];cycles(15000000);
@@ -227,31 +227,31 @@ warm:
     if(mod_channels==2) {
         mod_bytes=mod_empty_samples=mod_nonzero=0;mod_pan_activity[0]=mod_pan_activity[1]=0;
         mod_pan=1;runner.trace=mod_trace;
-        offset=mod_start("GAMES/MODPLAY MODS/PAN.MOD\r");wait(offset,"A:\\>");
+        offset=mod_start("MODPLAY MODS/PAN.MOD\r");wait(offset,"A:\\>");
         runner.trace=NULL;mod_pan=0;
         CHECK(!strstr(serial+offset,"failed") && !mod_empty_samples && mod_pan_activity[0] && mod_pan_activity[1]);
         mod_clean(control,psg);printf("MODPLAY %s stereo L,R,R,L isolation PASS\n",cpu);
     }
     mod_bytes=mod_empty_samples=mod_nonzero=0;mod_hash=2166136261u;runner.trace=mod_trace;
-    offset=mod_start("GAMES/MODPLAY MODS/STRESS.MOD\r");started=runner.cycles;
+    offset=mod_start("MODPLAY MODS/STRESS.MOD\r");started=runner.cycles;
     wait(offset,"A:\\>");runner.trace=NULL;
     CHECK(!strstr(serial+offset,"failed") && !mod_empty_samples && mod_nonzero);
     CHECK(mod_bytes==((uint64_t)mod_output_rate*46875/4)*mod_channels);
     printf("MODPLAY %s four-voice-30.72s bytes=%llu hash=%08X no FIFO empties\n",cpu,(unsigned long long)mod_bytes,(unsigned int)mod_hash);
     mod_clean(control,psg);
-    offset=command("GAMES/MODPLAY MODS/PROBE.MOD\r","MODPLAY: loading");send_byte(3);wait(offset,"A:\\>");
+    offset=command("MODPLAY MODS/PROBE.MOD\r","MODPLAY: loading");send_byte(3);wait(offset,"A:\\>");
     CHECK(!strstr(serial+offset,"failed"));mod_clean(control,psg);
-    offset=command("GAMES/MODPLAY MODS/PROBE.MOD\r","MODPLAY: preparing");send_byte(3);wait(offset,"A:\\>");
+    offset=command("MODPLAY MODS/PROBE.MOD\r","MODPLAY: preparing");send_byte(3);wait(offset,"A:\\>");
     CHECK(!strstr(serial+offset,"failed"));mod_clean(control,psg);
-    offset=command("GAMES/MODPLAY MODS/BADFX.MOD\r","A:\\>");CHECK(strstr(serial+offset,"unsupported"));mod_clean(control,psg);
-    offset=command("GAMES/MODPLAY MODS/SHORT.MOD\r","A:\\>");CHECK(strstr(serial+offset,"truncated"));mod_clean(control,psg);
-    offset=command("GAMES/MODPLAY MODS/ABSENT.MOD\r","A:\\>");CHECK(strstr(serial+offset,"failed"));mod_clean(control,psg);
-    offset=command("GAMES/MODPLAY MODS/BIG.MOD\r","A:\\>");CHECK(strstr(serial+offset,"failed") && !strstr(serial+offset,"playing"));mod_clean(control,psg);
-    offset=command("GAMES/MODPLAY MODS/TOOBIG.MOD\r","A:\\>");CHECK(strstr(serial+offset,"file too large") && !strstr(serial+offset,"playing"));mod_clean(control,psg);
+    offset=command("MODPLAY MODS/BADFX.MOD\r","A:\\>");CHECK(strstr(serial+offset,"unsupported"));mod_clean(control,psg);
+    offset=command("MODPLAY MODS/SHORT.MOD\r","A:\\>");CHECK(strstr(serial+offset,"truncated"));mod_clean(control,psg);
+    offset=command("MODPLAY MODS/ABSENT.MOD\r","A:\\>");CHECK(strstr(serial+offset,"failed"));mod_clean(control,psg);
+    offset=command("MODPLAY MODS/BIG.MOD\r","A:\\>");CHECK(strstr(serial+offset,"failed") && !strstr(serial+offset,"playing"));mod_clean(control,psg);
+    offset=command("MODPLAY MODS/TOOBIG.MOD\r","A:\\>");CHECK(strstr(serial+offset,"file too large") && !strstr(serial+offset,"playing"));mod_clean(control,psg);
     /* A full-size part must not reserve an empty EOF object. All other catalog
      * slots stay owned, and cancellation must preserve those unrelated owners. */
     for(i=0;i<3;++i) {offset=command("BANK LOAD MODS/PROBE.MOD\r","A:\\>");CHECK(strstr(serial+offset,"Loaded"));}
-    offset=mod_start("GAMES/MODPLAY MODS/EXACT.MOD\r");started=runner.cycles;
+    offset=mod_start("MODPLAY MODS/EXACT.MOD\r");started=runner.cycles;
     CHECK(machine->ram[prof_symbol(map,"_modplay_file")+4]==1);
     while(!machine->ram[mod_running_address] && runner.cycles-started<100000000) cycles(1000);
     CHECK(machine->ram[mod_running_address]);send_byte(3);wait(offset,"A:\\>");CHECK(!strstr(serial+offset,"failed"));
@@ -262,18 +262,18 @@ warm:
         CHECK(!strstr(owner,"PROBE"));
     }
     command("BANK RELEASE 0\r","A:\\>");command("BANK RELEASE 1\r","A:\\>");command("BANK RELEASE 2\r","A:\\>");mod_clean(control,psg);
-    offset=mod_start("GAMES/MODPLAY MODS/PROBE.MOD\r");send_byte(3);wait(offset,"A:\\>");
+    offset=mod_start("MODPLAY MODS/PROBE.MOD\r");send_byte(3);wait(offset,"A:\\>");
     CHECK(!strstr(serial+offset,"failed"));mod_clean(control,psg);
     /* Inject a stopped PCM clock/never-low FIFO through existing device state;
      * this is a failure probe, not an emulator behavior change. */
-    offset=command("GAMES/MODPLAY MODS/PROBE.MOD\r","MODPLAY: playing");started=runner.cycles;
+    offset=command("MODPLAY MODS/PROBE.MOD\r","MODPLAY: playing");started=runner.cycles;
     while(!machine->ram[mod_running_address] && runner.cycles-started<100000000) cycles(1000);
     CHECK(machine->ram[mod_running_address]);machine->vera.audio.rate=0;machine->vera.audio.count=1024;
     wait(offset,"A:\\>");CHECK(strstr(serial+offset,"PCM FIFO timeout"));mod_clean(control,psg);
 corpus:
     if(getenv("JRE8BOS_MOD_LARGE_ONLY")) CHECK(getenv("JRE8BOS_MOD_LARGE") && !strcmp(getenv("JRE8BOS_MOD_LARGE"),"1"));
     if(getenv("JRE8BOS_MOD_CORPUS") && !strcmp(getenv("JRE8BOS_MOD_CORPUS"),"1")) {
-        const char* names[]={"GAMES/MODPLAY MODS/1979AA.MOD\r","GAMES/MODPLAY MODS/STARWAR.MOD\r"};
+        const char* names[]={"MODPLAY MODS/1979AA.MOD\r","MODPLAY MODS/STARWAR.MOD\r"};
         for(i=0;i<((getenv("JRE8BOS_MOD_LARGE_ONLY") || getenv("JRE8BOS_MOD_CORPUS_ONLY"))?0u:2u);++i) {
             mod_bytes=mod_empty_samples=mod_nonzero=0;mod_hash=2166136261u;runner.trace=mod_trace;
             offset=mod_start(names[i]);started=runner.cycles;
@@ -301,7 +301,7 @@ corpus:
                 if(i==2 && (!selected || !*selected)) continue;
                 /* The staging driver enables these only when local files exist. */
                 if(!getenv("JRE8BOS_MOD_LARGE") || strcmp(getenv("JRE8BOS_MOD_LARGE"),"1")) break;
-                snprintf(cmd,sizeof cmd,"GAMES/MODPLAY MODS/%s\r",large[i]);
+                snprintf(cmd,sizeof cmd,"MODPLAY MODS/%s\r",large[i]);
                 mod_bytes=mod_empty_samples=mod_nonzero=0;mod_hash=2166136261u;runner.trace=mod_trace;
                 mod_fifo_min=4095;mod_fifo_peak=0;
                 memset(mod_time,0,sizeof mod_time);memset(mod_calls,0,sizeof mod_calls);memset(mod_ret,0,sizeof mod_ret);

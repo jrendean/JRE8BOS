@@ -48,6 +48,7 @@ struct app_editor_state {
     unsigned char action,resume,action_reg,action_flag,operation;
     unsigned int action_at,action_n,action_repeat;
     char action_pattern[32];
+    unsigned char (*pick)(char*,const char*,unsigned char);
 };
 typedef struct {
     app_overlay_cache_api cache;

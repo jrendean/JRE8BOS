@@ -41,7 +41,7 @@ void app_editor_vertical(app_editor_state* s,unsigned char down) {
 }
 unsigned char app_editor_insert(app_editor_state* s,unsigned char c) {
     if(s->text.fault) return error(s,"Storage error");
-    if(app_text_length(&s->text)==s->text.capacity) return error(s,"Document full (32767 bytes)");
+    if(app_text_length(&s->text)==s->text.capacity) return error(s,"Document full");
 #ifdef APP_EDITOR_DEFER
     if(s->cursor!=s->text.gap_start) {
         s->action=APP_EDITOR_INSERT;s->action_reg=c;s->action_flag=0;return 1;
@@ -123,7 +123,7 @@ unsigned char app_editor_paste(app_editor_state* s,unsigned char reg,unsigned ch
         suffix=(unsigned char)(s->text.scratch[0]!='\n');
     } else if(!before && at<length) ++at;
     total=(unsigned long)(n+suffix)*repeat+prefix;
-    if(!repeat || total>(unsigned int)(s->text.capacity-length+removed)) return error(s,"Document full (32767 bytes)");
+    if(!repeat || total>(unsigned int)(s->text.capacity-length+removed)) return error(s,"Document full");
     if(!begin(s,at,removed) || !app_text_delete(&s->text,at,removed)) return 0;
     if(removed) s->dirty=1;
     if(!app_text_move_gap(&s->text,at)) return 0;

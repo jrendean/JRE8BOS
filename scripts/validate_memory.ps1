@@ -80,20 +80,26 @@ function Validate-App-Sizes($dir, $maxBytes) {
     }
 }
 
-function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor,[switch]$Settings,[string]$EditorName='VI') {
-    $roles=if($Settings) { @(@('GAMECFG.OVL',10,2),@('FWRITE.OVL',2,4)) }
-           elseif($Editor) { @(@(("$EditorName.OVL"),$(if($EditorName -eq 'VI'){8}else{11}),8),@('ELIB.OVL',12,4),@('FWRITE.OVL',2,4)) }
+function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor,[switch]$Settings,[switch]$Pcm,[string]$EditorName='VI') {
+    $roles=if($Pcm) { @(@('FPICK.OVL',13,2),@('PCMGAIN.OVL',14,2)) }
+           elseif($Settings) { @(@('GAMECFG.OVL',10,2),@('FWRITE.OVL',2,4)) }
+           elseif($Editor) { @(@(("$EditorName.OVL"),$(if($EditorName -eq 'VI'){8}else{11}),8),@('ELIB.OVL',12,4),@('FWRITE.OVL',2,4),@('FPICK.OVL',13,2)) }
            else { @(@('BASIC.OVL',1,10),@('BASICIO.OVL',3,4),@('BASICSTR.OVL',4,4),@('BASICMEM.OVL',5,4),@('BASICCTL.OVL',6,4),@('BASICDEV.OVL',7,4),@('BASICFIL.OVL',9,4),@('FWRITE.OVL',2,2)) }
     foreach($role in $roles) {
         $path=Join-Path $dir $role[0]
         Assert-Ok (Test-Path -LiteralPath $path) "Missing app overlay: $path"
         $data=[IO.File]::ReadAllBytes($path)
         Assert-Ok ($data.Length -ge 20) "Truncated overlay header: $path"
-        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($role[1] -eq 2 -or $Settings){12}elseif($Editor){13}else{17}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
+        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($role[1] -eq 2 -or $role[1] -ge 13 -or $Settings){12}elseif($Editor){14}else{17}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
         $words=@(); foreach($at in @(8,10,12,14,16,18)) { $words+=([int]$data[$at]+256*[int]$data[$at+1]) }
         $base=$words[0]; $size=$words[1]; $api=$words[2]; $bss=$words[3]; $bssSize=$words[4]
-        Assert-Ok ($base -eq 0x4200 -and $size -gt 0 -and $data.Length -eq $size+20 -and $base+$size -le 0x7D00) "Invalid overlay payload bounds: $path"
-        Assert-Ok ($api -ge $base -and $api+$role[2] -le $base+$size -and $bss -ge $base+$size -and $bss+$bssSize -le 0x7D00) "Invalid overlay API/BSS/stack bounds: $path"
+        $expectedBase=if($role[1] -ge 13){0x1000}else{0x4200};$limit=if($role[1] -ge 13){0x2600}else{0x7D00}
+        Assert-Ok ($base -eq $expectedBase -and $size -gt 0 -and $data.Length -eq $size+20 -and $base+$size -le $limit) "Invalid overlay payload bounds: $path"
+        Assert-Ok ($api -ge $base -and $api+$role[2] -le $base+$size -and $bss -ge $base+$size -and $bss+$bssSize -le $limit) "Invalid overlay API/BSS/stack bounds: $path"
+        if($role[1] -eq 14) {
+            $pointer=20+$api-$base
+            Assert-Ok ($data[$pointer] -eq 0 -and $data[$pointer+1] -eq 17 -and $bssSize -eq 0) 'PCM gain API must describe immutable maps at $1100'
+        }
         $crc=0xFFFF
         for($i=0;$i -lt $data.Length;$i++) {
             if($i -eq 18 -or $i -eq 19) { continue }
@@ -124,10 +130,7 @@ function Validate-Resource-Workspace($mapPath) {
     if($song.Success) {
         $songAddress=[Convert]::ToInt32($song.Groups[1].Value,16)
         Assert-Ok (($songAddress -band 255) -eq 0) 'Native Z80 PCM cache storage is not page aligned'
-        $levels=[regex]::Match($text,'_levels\s+(?:=\s*\$)?([0-9A-Fa-f]{4,6})\b')
-        Assert-Ok $levels.Success 'Missing native Z80 gain maps'
-        $levelsAddress=[Convert]::ToInt32($levels.Groups[1].Value,16)
-        Assert-Ok (($levelsAddress -band 255) -eq 0) 'Native Z80 gain maps are not page aligned'
+        # Immutable gains are independently checked in PCMGAIN.OVL at $1100.
     }
     foreach($name in @('_app_resource_part_loader_end','_app_resource_file_loader_end','_modplay_song_end')) {
         $marker=[regex]::Match($text,[regex]::Escape($name)+'\s+(?:=\s*\$)?([0-9A-Fa-f]{4,6})\b')
@@ -145,7 +148,7 @@ function Validate-6502-App-Maps($dir) {
         $base = [IO.Path]::GetFileNameWithoutExtension($name)
         $mapPath = Join-Path $dir ($base + ".map")
         $segments = Read-Segments $mapPath
-        if($name -eq 'MODPLAY.COM') {Validate-Resource-Workspace $mapPath}
+        if($name -eq 'MODPLAY.COM') {Validate-Resource-Workspace $mapPath;Validate-App-Overlays $dir 1 -Pcm}
         if($name -eq 'SIEVE.COM') {Validate-Sieve-Workspace $mapPath}
         $startup = Require-Segment $segments "STARTUP" $mapPath
         $imageEnd = $startup.End
@@ -185,6 +188,7 @@ function Validate-Z80-App-Maps($dir) {
         if($name -eq 'SIEVE.COM') {Validate-Sieve-Workspace $mapPath}
         if($name -eq 'MODPLAY.COM') {
             Validate-Resource-Workspace $mapPath
+            Validate-App-Overlays $dir 2 -Pcm
             $strings=Require-Symbol $symbols '__rocode_crt_common_tail' $mapPath
             Assert-Ok ($strings -le $bss) 'MODPLAY initialized strings lie after BSS and would not be loaded'
             $helpers=Require-Symbol $symbols '__code_l_tail' $mapPath

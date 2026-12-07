@@ -48,8 +48,8 @@ foreach($board in $Machine) {
         $native=if($case -eq 'c-text'){'TEXTDEMO.COM'}elseif($case -eq 'c-effects'){'SFXDEMO.COM'}elseif($case.StartsWith('brickrun')){'BRICKRUN.COM'}elseif($case -eq 'modplay'){'MODPLAY.COM'}else{'GAME.COM'}
         $nativePath=Join-Path $NativeRoot "$board/$native"
         if(!(Test-Path -LiteralPath $nativePath)) { if($nativeExplicit){throw "Missing requested native fixture: $nativePath"}; $nativePath=Join-Path $repoRoot "output/$board/$native" }
-        Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'GAMES')
-        if($case -eq 'modplay') {Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged 'UTILS')}
+        $shipping=if($case -eq 'modplay'){'UTILS'}else{'GAMES'}
+        Copy-Item -LiteralPath $nativePath -Destination (Join-Path $staged $shipping)
     }
     if($case -eq 'sieve') {
         $nativePath=Join-Path $NativeRoot "$board/SIEVE.COM"
@@ -72,6 +72,9 @@ foreach($board in $Machine) {
         $env:JRE8BOS_BRICKRUN_MAP=Join-Path $NativeRoot "$board/BRICKRUN.map"
     }
     if($case -eq 'modplay') {
+        foreach($module in @('FPICK.OVL','PCMGAIN.OVL')) {
+            Copy-Item -LiteralPath (Join-Path (Split-Path $nativePath -Parent) $module) -Destination (Join-Path $staged 'OS')
+        }
         & (Join-Path $repoRoot 'tests/mod/create_fixtures.ps1') -Destination (Join-Path $staged 'MODS')
         $local=Join-Path $repoRoot 'tests/fixtures/mod/local'
         foreach($file in Get-ChildItem -LiteralPath $local -Filter '*.MOD' -File) {

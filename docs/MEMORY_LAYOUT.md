@@ -4,6 +4,17 @@ This document describes the current runtime memory layout by platform. It is the
 place to check before moving linker origins, stacks, transient app space, OS
 vectors, or hardware decode.
 
+2026-12-06 shared picker: current 6502/Z80 apps may exclusively use the reserved
+post-boot **$1000–$25FF auxiliary window**. Its boot contents are retired after
+SYSTEM starts; live resident workspace below $1000 and at/above $2600 remains
+protected. FPICK uses this window while browsing; MODPLAY replaces it with
+immutable PCMGAIN maps at $1100 before playback. These phases cannot overlap.
+The existing coarse MEM labels still classify this as reserved/boot scratch;
+it is not unowned heap or another bank. No ROM/SYSTEM ABI change is needed.
+The editors also reuse disjoint spans of flat $4000–$41FF scratch for their
+79-byte render line and temporary buffer switch, with no nested loader use.
+[Ownership, bounds, measured artifacts and checks](sdk/FILE_PICKER.md).
+
 2026-12-03 MOD upgrade: ABI 002F widens private sequential file positions and
 adds shrink-only bank-object truncation. MODPLAY retains the 512-byte stack
 gate, places loader state/workspace below $4000 and releases unused packed

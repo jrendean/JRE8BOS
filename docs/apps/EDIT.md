@@ -7,8 +7,9 @@ inspired by DOS text editors; font provenance is recorded in THIRD_PARTY.md.
 
 ## Install and start
 
-Deploy these six matching files from `output/sd/<cpu>/OS` into the card's `OS`:
-`EDIT.COM`, `EDIT.OVL`, `VI.COM`, `VI.OVL`, `ELIB.OVL`, `FWRITE.OVL`.
+Deploy the matching version-14 editor package from `output/sd/<cpu>/OS`:
+`EDIT.COM`, `EDIT.OVL`, `VI.COM`, `VI.OVL`, `ELIB.OVL`, `FWRITE.OVL`, and
+`FPICK.OVL` for browsing. FWRITE remains version 12.
 The shared library now also relocates the gap and places the mouse cursor;
 VI needs its matching frontend even when only EDIT's appearance is being tested.
 No ROM or ATtiny update is needed. Standalone serial Escape requires the current
@@ -21,6 +22,11 @@ VERA and ANSI use the same layout. Disable terminal local echo and XON/XOFF
 software flow control so Ctrl-S/Ctrl-Q reach the editor.
 
 ## Menus, dialogs and shortcuts
+
+Ctrl-L opens the [shared file browser](../sdk/FILE_PICKER.md). Ctrl-O still
+accepts a typed path; Tab in that Open dialog switches to the browser. Escape
+cancels without changing the document. Picking a file follows the existing
+two-buffer rules; Ctrl-B switches back to the previous buffer.
 
 F10 or Ctrl-\ opens/closes menus. Left/right chooses File, Edit, Search, Buffers
 or Help; up/down selects an item, Enter runs it. Menu labels use `^` for Ctrl.
@@ -41,6 +47,7 @@ and current display. Wait for disk completion before further commands.
 | Ctrl-U / Ctrl-E | Current line start/end |
 | Enter / Tab / Backspace | New line, tab, delete preceding character |
 | Ctrl-S / Ctrl-O | Save / open a file |
+| Ctrl-L / Tab in Open | Shared file browser |
 | Ctrl-Z | Undo the last editing transaction once |
 | Ctrl-C / Ctrl-X / Ctrl-V | Copy/cut the current whole line; paste before the current line |
 | Ctrl-F | Literal, case-sensitive find with wrap; Enter accepts |
@@ -57,6 +64,9 @@ Clicking outside a menu closes it. Keyboard activity restores the editing caret.
 Dialog entries and Y/N questions currently use the keyboard. Clipboard commands
 remain line based; dragging selections, wheel scrolling and configurable pointer
 sensitivity are future extensions.
+
+The separate shared browser already supports row selection/clicking and wheel
+movement. Those controls do not add wheel scrolling to the document view.
 
 The pointer is clipped to the view. Eight adapter counts per column and sixteen
 per row match the current 8x16 display cells; positive PS/2 Y moves upward.

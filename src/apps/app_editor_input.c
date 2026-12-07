@@ -1,17 +1,17 @@
 #include "app_editor.h"
 #include "app_common.h"
 #ifdef APP_EDITOR_MODELESS
+#include "app_pointer.h"
+#endif
+#ifdef APP_EDITOR_MODELESS
 /* EDIT reuses VI-only count/prefix fields for bounded pointer units and button
  * edges. Eight counts per column and sixteen per row match the 8x16 text cells. */
-static unsigned int mouse_axis(unsigned int old,int delta,unsigned int limit) {
-    int value=(int)old+delta;return value<0?0:((unsigned int)value>limit?limit:(unsigned int)value);
-}
 static int mouse(const os_input_event_t* event) {
     app_editor_state* s=app_editor_display;unsigned char before=s->register_pending;
     if(event->device!=INPUT_ADAPTER_DEV_MOUSE) return -1;
     if(event->type==INPUT_ADAPTER_MSG_MOUSE_MOVE) {
-        s->count=mouse_axis(s->count,(int)(signed char)event->value_lo,623);
-        s->operator_count=mouse_axis(s->operator_count,-(int)(signed char)event->value_hi,383);
+        s->count=app_pointer_axis(s->count,(int)(signed char)event->value_lo,623);
+        s->operator_count=app_pointer_axis(s->operator_count,-(int)(signed char)event->value_hi,383);
         s->register_pending|=128;return APP_EDITOR_POINTER;
     }
     if(event->type==INPUT_ADAPTER_MSG_MOUSE_BTN) {

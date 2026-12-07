@@ -9,6 +9,14 @@ and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
 
+The shared file picker for EDIT, VI and MODPLAY, including the file-open redraw
+follow-up, is accepted by user report, 2026-12-06. Compiler/native, gain-table
+byte-oracle and memory checks cover both CPUs; the final hardware confirmation
+did not separately enumerate CPU-specific steps. No checks remain pending for
+this batch. [Archived acceptance, costs and hashes](completed/sdk/FILE_PICKER.md);
+[current API/install guide](sdk/FILE_PICKER.md). Tera Term zero character delay
+fixes picker arrows; the OS input timeout remains unchanged.
+
 The DOS-style EDIT/mouse and shared VI relocation/file-transition handoff is
 accepted by user report, 2026-12-06. [Archived scope and evidence](completed/apps/EDITOR_GUI.md).
 No hardware checks remain pending for this editor batch. Optional extensions

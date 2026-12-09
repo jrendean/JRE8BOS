@@ -7,7 +7,7 @@ and [development conventions](DEVELOPMENT.md). Use [next work](NEXT_WORK.md) for
 | --- | --- |
 | Core interfaces | [SDK](SDK.md), [ABI](ABI.md), [memory layout](MEMORY_LAYOUT.md), [shared app media](sdk/APP_MEDIA.md), [overlays](sdk/APP_OVERLAYS.md), [serial input](sdk/SERIAL_INPUT.md) |
 | BASIC | [Reference, compatibility and current evidence](basic/README.md) |
-| Native games | [Development rules](games/GAME_DEVELOPMENT.md), [BRICKRUN](games/BRICKRUN.md), [shared settings](games/GAME_SETTINGS.md), [delivery plan](games/GAME_PLAN.md) |
+| Native games | [Development rules](games/GAME_DEVELOPMENT.md), [BRICKRUN](games/BRICKRUN.md), [BOS BREACH / RAYCAST](games/RAYCAST.md), [shared settings](games/GAME_SETTINGS.md), [delivery plan](games/GAME_PLAN.md) |
 | Audio | [MODPLAY](audio/MODPLAY.md), [LM324 hookup](audio/VERA_AUDIO_QUICKSTART.md) |
 | Utilities | [VI editor](apps/VI.md), [EDIT editor](apps/EDIT.md), [shared file picker](sdk/FILE_PICKER.md) |
 | Hardware | [Wiring](wiring/README.md), [in-system programming](hardware/IN_SYSTEM_PROGRAMMING.md), [interrupt design](hardware/INTERRUPT_ARCHITECTURE.md), [VERA revision/SPI questions](hardware/VERA_SPI_REVIEW.md) |

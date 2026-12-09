@@ -63,6 +63,14 @@ The accepted [PCM scrub](docs/completed/audio/PCM_PERFORMANCE.md) raises stereo 
 
 [BRICK RUN](docs/games/BRICKRUN.md) is the first playable standalone game candidate for both CPUs. It uses shared native SDK services directly and ships as one GAMES/BRICKRUN.COM; the current hardware gameplay/mouse batch is accepted; release hardening remains.
 
+[BOS BREACH / RAYCAST](docs/games/RAYCAST.md) is an original first-person arena
+game for both CPUs: textured walls, sentinel combat, keycard/security door,
+health pickups, minimap, title/help and an exit objective. Build/stage with
+`make raycast`, then run `GAMES/RAYCAST`. Install its matching COM and two OVLs
+together. The prototype and improved foreground redraw have user feedback;
+fine turning and combat feedback have user feedback. The latest equivalent-output
+performance update is validated in both emulators. [Measurements and packages](docs/games/RAYCAST_RESPONSIVE.md).
+
 [SIEVE](docs/performance/SIEVE.md) runs repeated C/assembly prime benchmarks with one command,
 compact VSYNC results and app-specific compiler profiles. Both-CPU emulator
 checks pass; baseline physical results match the emulator exactly on both boards (2026-12-04).

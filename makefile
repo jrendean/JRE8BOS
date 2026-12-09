@@ -70,7 +70,7 @@ endif
 
 APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI EDIT
 APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP MEM BENCH SIEVE INPUT I2C MODPLAY GAMECFG
-APP_GAME_NAMES = GAME TEXTDEMO SFXDEMO BRICKRUN
+APP_GAME_NAMES = GAME TEXTDEMO SFXDEMO BRICKRUN RAYCAST
 APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_GAME_NAMES)
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 APP_OS_COMS = $(addsuffix .COM,$(APP_OS_NAMES))
@@ -169,6 +169,10 @@ APP_6502_OPT_SIEVE = $(SIEVE_CC65_FLAGS)
 # Cooperative BRICKRUN callbacks capture input without reentering its C helpers.
 # Private static locals trade a measured BSS allowance for less stack traffic.
 APP_6502_OPT_BRICKRUN = --static-locals -Os
+# RAYCAST checkpoints only dispatch retained input; they cannot reenter the
+# renderer/model/VERA helpers whose locals this app-specific profile retains.
+APP_6502_OPT_RAYCAST = --static-locals -Os
+APP_Z80_OPT_RAYCAST = -DAPP_AUX_BYTE_HEADER
 APP_Z80_BASE_SIEVE = $(SIEVE_Z80_FLAGS)
 APP_SRCS_SIEVE = src/apps/sieve.c src/apps/app_sieve.c src/apps/app_platform_bench.c src/apps/app_platform_vera.c src/apps/app_frame.c src/apps/app_frame_next.c src/apps/app_control.c
 APP_6502_SRCS_SIEVE = src/platform/6502/app/sieve_6502.s
@@ -186,6 +190,103 @@ APP_SRCS_GAME = src/apps/game.c src/apps/app_sprite_load.c src/apps/app_input.c 
 	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
 
 APP_DEFS_BRICKRUN = -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DBR_NO_REPLAY_HASH -DAPP_VERA_SAVE_COLORS=16 -DAPP_BITMAP_TEXT_PREFETCH
+APP_DEFS_RAYCAST = -DAPP_BITMAP_NO_PIXEL -DAPP_BITMAP_EVEN_RECT -DRC_ENGINE_CLIENT -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DAPP_VERA_SAVE_COLORS=16 -DAPP_BITMAP_TEXT_PREFETCH
+APP_SRCS_RAYCAST = src/apps/games/raycast/raycast.c src/apps/games/raycast/control.c src/apps/games/raycast/audio.c src/apps/games/raycast/geometry.c src/apps/games/raycast/engine_client.c src/apps/app_aux_overlay.c src/apps/app_bitmap.c src/apps/app_bitmap_rect.c src/apps/app_bitmap_text.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_psg_effect.c src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c src/apps/app_control.c
+RAYCAST_RAYS ?= cached
+ifeq ($(RAYCAST_RAYS),reference)
+APP_DEFS_RAYCAST += -DRC_RAY_REFERENCE
+endif
+RAYCAST_TRANSFER ?= native
+ifeq ($(RAYCAST_TRANSFER),native)
+APP_6502_SRCS_RAYCAST = src/platform/6502/common/vera_write_span_6502.s
+APP_Z80_SRCS_RAYCAST = src/platform/z80/common/vera_write_span_z80.asm
+else
+APP_SRCS_RAYCAST += src/apps/app_platform_vera_write_span.c src/apps/app_platform_vera_span.c src/apps/app_platform_vera_fill.c
+endif
+RAYCAST_GEOMETRY ?= native
+RAYCAST_6502_CAST ?= fused
+ifeq ($(RAYCAST_6502_CAST),fused)
+APP_6502_OPT_RAYCAST += -DRC_FUSED_CAST
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_cast_6502.s
+endif
+RAYCAST_CACHE ?= angle
+RAYCAST_6502_RAY ?= native
+ifeq ($(RAYCAST_6502_RAY):$(RAYCAST_CACHE):$(RAYCAST_RAYS),native:angle:cached)
+APP_6502_OPT_RAYCAST += -DRC_NATIVE_RAY
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_ray_6502.s
+endif
+RAYCAST_Z80_DIRECTIONS ?= cached
+RAYCAST_Z80_RAY ?= native
+ifeq ($(RAYCAST_Z80_RAY):$(RAYCAST_CACHE):$(RAYCAST_RAYS):$(RAYCAST_Z80_DIRECTIONS),native:angle:cached:cached)
+APP_Z80_OPT_RAYCAST += -DRC_NATIVE_RAY_Z80
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/ray_cached_z80.c src/platform/z80/app/raycast_ray_z80.asm
+endif
+ifeq ($(RAYCAST_Z80_DIRECTIONS),off)
+APP_Z80_OPT_RAYCAST += -DRC_RECIPROCAL_ONLY_Z80
+endif
+ifeq ($(RAYCAST_CACHE),angle)
+APP_DEFS_RAYCAST += -DRC_RAY_CACHE
+endif
+RAYCAST_Z80_CAST ?= fused
+ifeq ($(RAYCAST_Z80_CAST),fused)
+APP_Z80_OPT_RAYCAST += -DRC_FUSED_CAST
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_cast_z80.asm
+endif
+ifeq ($(RAYCAST_GEOMETRY),native)
+APP_DEFS_RAYCAST += -DRC_NATIVE_DDA_6502
+ifneq ($(RAYCAST_6502_CAST),fused)
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_dda_6502.s
+endif
+endif
+# Opt-in experiment: the Z80 leaf wins in isolation, but its adapter loses
+# against the original inline C loop in the current short-ray game scene.
+ifeq ($(RAYCAST_GEOMETRY),native-both)
+APP_DEFS_RAYCAST += -DRC_NATIVE_DDA
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_dda_6502.s
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_dda_z80.asm
+endif
+RAYCAST_ARITHMETIC ?= native
+ifeq ($(RAYCAST_ARITHMETIC),native)
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_arithmetic_6502.s
+else
+APP_6502_SRCS_RAYCAST += src/apps/games/raycast/arithmetic.c
+endif
+# The measured Z80 arithmetic candidate regressed; retain C on that CPU.
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/arithmetic.c
+RAYCAST_WALL ?= native
+ifeq ($(RAYCAST_WALL),native)
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_wall_6502.s
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_wall_z80.asm
+else
+APP_6502_SRCS_RAYCAST += src/apps/games/raycast/wall.c
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/wall.c
+endif
+RAYCAST_ADDRESS ?= native
+APP_SRCS_RAYCAST += src/apps/games/raycast/columns.c
+ifneq ($(RAYCAST_ADDRESS),native)
+APP_SRCS_RAYCAST += src/apps/app_platform_vera_address.c
+endif
+APP_SRCS_RAYCAST += src/apps/games/raycast/render_order.c
+APP_DEFS_RAYCAST += -DRC_ORDER_NATIVE_6502
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_order_6502.s
+RAYCAST_COLUMNS ?= paired
+ifeq ($(RAYCAST_COLUMNS),paired)
+APP_DEFS_RAYCAST += -DRC_PAIRED_COLUMNS
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_columns_6502.s
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_columns_z80.asm
+endif
+RAYCAST_FOREGROUND ?= native
+ifeq ($(RAYCAST_FOREGROUND),native)
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_foreground_6502.s
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_foreground_z80.asm
+else
+APP_SRCS_RAYCAST += src/apps/games/raycast/foreground.c
+endif
+ifeq ($(RAYCAST_ADDRESS),native)
+APP_DEFS_RAYCAST += -DAPP_VERA_NATIVE_ADDRESS
+APP_6502_SRCS_RAYCAST += src/platform/6502/common/vera_address_6502.s
+APP_Z80_SRCS_RAYCAST += src/platform/z80/common/vera_address_z80.asm
+endif
 APP_SRCS_BRICKRUN = src/apps/app_game_settings.c src/apps/app_game_settings_load.c src/apps/app_settings_packet.c src/apps/app_settings_read.c src/apps/games/brickrun/brickrun.c src/apps/games/brickrun/model.c src/apps/games/brickrun/motion.c src/apps/games/brickrun/render.c src/apps/app_bitmap.c src/apps/app_bitmap_rect.c src/apps/app_platform_vera_span.c src/apps/app_platform_vera_fill.c src/apps/app_bitmap_text.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_frame_next.c src/apps/app_psg_effect.c src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_vera_sprite_move.c src/apps/app_platform_vera.c src/apps/app_control.c
 
 APP_SRCS_SFXDEMO = src/apps/app_game_settings.c src/apps/app_settings_packet.c src/apps/app_settings_value.c src/apps/app_settings_read.c src/apps/app_settings_load.c src/apps/sfxdemo.c src/apps/app_psg_effect.c src/apps/app_psg_presets.c src/apps/app_frame.c src/apps/app_vera_audio.c src/apps/app_vera_transfer.c src/apps/app_platform_vera.c src/apps/app_control.c
@@ -246,7 +347,7 @@ all: 6502 z80
 .PHONY: help test test_tools emulator test_emulator
 help:
 	@echo Build: make 6502, make z80, make attiny_input_adapter
-	@echo Test: make test, make test_input, make test_media, make test_basic, make test_vi, make test_control, make test_fat, make test_psg, make test_brickrun, make test_mod, make test_game_settings
+	@echo Test: make test, make test_input, make test_media, make test_basic, make test_vi, make test_control, make test_fat, make test_psg, make test_brickrun, make test_raycast, make test_mod, make test_game_settings
 	@echo Emulator: make emulator, make test_emulator
 	@echo Inspect: make validate, make size
 	@echo Organize auxiliary output: make organize_output
@@ -263,6 +364,7 @@ test:
 	$(MAKE) test_psg
 	$(MAKE) test_tools
 	$(MAKE) test_brickrun
+	$(MAKE) test_raycast
 	$(MAKE) test_mod
 	$(MAKE) test_game_settings
 
@@ -475,6 +577,7 @@ apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
 	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/BASICFIL.OVL','$(OUT6502)/FWRITE.OVL','$(OUT6502)/VI.OVL','$(OUT6502)/ELIB.OVL','$(OUT6502)/EDIT.OVL','$(OUT6502)/FPICK.OVL','$(OUT6502)/PCMGAIN.OVL' -Destination '$(SD6502)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/RAYENG.OVL','$(OUT6502)/RAYMENU.OVL' -Destination '$(SD6502)/GAMES'"
 	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine 6502 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SD6502)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SD6502)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine 6502 -OutputRoot $(OUTDIR)
@@ -580,6 +683,7 @@ apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
 	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/BASICFIL.OVL','$(OUTZ80)/FWRITE.OVL','$(OUTZ80)/VI.OVL','$(OUTZ80)/ELIB.OVL','$(OUTZ80)/EDIT.OVL','$(OUTZ80)/FPICK.OVL','$(OUTZ80)/PCMGAIN.OVL' -Destination '$(SDZ80)/OS'"
 	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
+	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/RAYENG.OVL','$(OUTZ80)/RAYMENU.OVL' -Destination '$(SDZ80)/GAMES'"
 	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine z80 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SDZ80)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SDZ80)/BASIC' -Force"
 	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine z80 -OutputRoot $(OUTDIR)
@@ -653,6 +757,21 @@ install:
 
 clean:
 	$(CLEAN_ALL)
+
+.PHONY: raycast test_raycast test_raycast_guest
+.PHONY: raycast_engine_6502 raycast_engine_z80
+raycast_engine_6502:
+	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine 6502 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)"
+raycast_engine_z80:
+	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine z80 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)"
+app_6502_RAYCAST: raycast_engine_6502
+app_z80_RAYCAST: raycast_engine_z80
+raycast: app_6502_RAYCAST app_z80_RAYCAST
+	$(PS_SCRIPT) scripts/stage_raycast.ps1 -OutputRoot "$(OUTDIR)"
+test_raycast:
+	$(PS_SCRIPT) scripts/test_raycast.ps1
+test_raycast_guest: raycast
+	$(PS_SCRIPT) scripts/test_raycast.ps1 -Guest -Faults
 
 .PHONY: brickrun_assets test_brickrun
 brickrun_assets:

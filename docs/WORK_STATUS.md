@@ -1,6 +1,6 @@
 # Work status
 
-Updated 2026-12-07. This is the **current implementation and acceptance record**.
+Updated 2026-12-08. This is the **current implementation and acceptance record**.
 Priorities live only in [NEXT_WORK](NEXT_WORK.md); architectural direction is in
 [ROADMAP](ROADMAP.md). Detailed measurements/hashes belong to their bounded
 reports, and [COMPLETED](COMPLETED.md) is an index. Earlier chronological status
@@ -8,6 +8,55 @@ records are [archived](completed/planning/README.md), including superseded failu
 and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
+
+[BOS BREACH / RAYCAST](games/RAYCAST.md) is an original first-person arena
+prototype, built/staged and emulator-validated on both CPUs, 2026-12-07.
+Textured walls, collision, five sentinels, shooting, health, minimap, exit,
+pause/reset, sound, detail/speed controls and cached relaunch are implemented.
+Both-compiler models and actual guest lifecycle/combat/stream/stack checks pass.
+The user reports the initial prototype functioning well enough in the emulator
+and on both physical systems, 2026-12-08, with distracting foreground redraw.
+The follow-up composes foregrounds into each column before its VRAM write and
+caches projected actor geometry; both-CPU transient-pixel/dirty-write checks and
+the existing lifecycle suite pass. Initial completed images match the baseline.
+The user reports that redraw looks better. The combined follow-up now includes
+a keycard/security-door/medkit route, title/help, clocked controls and strafing,
+distinct attacked feedback and measured native helpers. The complete model,
+both-emulator lifecycle/control/audio/stack and module-fault batch passes.
+Native selection follows actual game measurements: both CPUs use VERA helpers;
+65C02 additionally uses grid-walk/reciprocal leaves. The later native batch below
+replaces the Z80 cast path after its fused implementation demonstrates a gain.
+The user reports that native-helper build looks better. The selected next batch
+improves column composition, doubles angle resolution with independent turn
+sensitivity, and adds brief hit reactions, four-way damage indicators and an
+impact transient. Both CPU suites pass, including visible feedback/setting
+checks, sustained controls, cleanup, stack and module failures.
+The user reports that it looks nice and runs better on 65C02. A subsequent
+equivalent-output pass caches repeated ray setup, tightens 65C02 transfers and
+adds a measured Z80 column leaf. Both full suites pass; a compiler-speed
+experiment that lost held input was rejected.
+The user still reports Z80 slow and selected all four native follow-ups. Native
+foreground/projection on both CPUs, fused Z80 casting and four-byte 65C02 VERA
+copies reduce the controlled emulated update to 158.6 / 254.3 ms (65C02/Z80).
+[Preceding measurements and artifacts](games/RAYCAST_KERNELS.md). The user reports
+hardware improvement on Z80 and almost playable performance on 65C02; numerical
+physical timings remain unmeasured. The next selected combined batch adds fused
+65C02 casts, angle-only reuse, paired VERA stripes and unrolled wall fills, reducing
+controlled straight updates to 107.4 / 217.0 ms (65C02/Z80). Fresh-angle samples
+are reported separately. [Paired batch](games/RAYCAST_PAIRED.md).
+The user reports it looking good and selected faster turning, center-first
+drawing and optional reduced vertical detail. These pass both emulator suites:
+normal 80-ray updates are 99.2 / 212.1 ms, fresh-angle updates 114.7 / 244.6 ms,
+and responsive 40R updates 79.0 / 167.8 ms (65C02/Z80). The center completes
+earlier without changing finished normal-mode pixels. All three modes retain
+bounded input/release and cleanup. [Current batch and handoff](games/RAYCAST_RESPONSIVE.md).
+Its short physical comparison remains pending.
+The user requested a saved commit checkpoint after enumerating remaining work.
+The [optimization inventory](games/RAYCAST_OPTIMIZATION.md) records known
+candidates, memory limits, rejected approaches and acceptance gates. This
+checkpoint adds no further game behavior beyond the validated revision-7 batch.
+Visual frame rate and difficulty
+remain limited; this is a bounded original level, not a Doom port or campaign.
 
 BRICKRUN's bounded pacing/rendering pass is emulator-validated on both CPUs,
 2026-12-07: 52 phase probes each, baseline state/pixel equivalence, overload

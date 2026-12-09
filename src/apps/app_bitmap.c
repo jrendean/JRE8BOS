@@ -2,6 +2,7 @@
 #include "app_vera_gfx.h"
 #include "app_platform_vera.h"
 
+#ifndef APP_BITMAP_NO_PIXEL
 void app_bitmap_pixel(int x,int y,unsigned char color) {
     unsigned long address; unsigned char byte;
     if(x<0 || x>=320 || y<0 || y>=240 || color>15) return;
@@ -10,6 +11,7 @@ void app_bitmap_pixel(int x,int y,unsigned char color) {
     byte=(unsigned char)((x&1)?(byte&240)|color:(byte&15)|(color<<4));
     app_vera_set_vram_addr(address,0); app_platform_vera_write_reg(3,byte);
 }
+#endif
 #ifndef APP_BITMAP_CIRCLE_ONLY
 unsigned char app_bitmap_clear(unsigned char color,unsigned char (*checkpoint)(void)) {
     unsigned int left=38400u; unsigned char byte=(unsigned char)((color&15)*17);

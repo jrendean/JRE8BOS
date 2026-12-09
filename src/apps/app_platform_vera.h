@@ -10,10 +10,15 @@ void z80_io_write_asm(unsigned int port_and_value) __z88dk_fastcall;
 #endif
 
 void app_platform_vera_write_reg(unsigned char reg, unsigned char value);
+/* Raw address L/M/H transport; caller owns CTRL selection and high-bit policy. */
+void app_platform_vera_write_address(unsigned int low,unsigned char high);
 unsigned char app_platform_vera_read_reg(unsigned char reg);
 /* Write exactly 256 DATA0 bytes with the caller's current VRAM increment. */
 void app_platform_vera_fill_block(unsigned char value);
 /* Bounded DATA0 span, 0..255 bytes; zero writes nothing. */
 void app_platform_vera_fill_span(unsigned char value,unsigned char count);
+/* Stream 0..255 bytes through DATA0, preserving the caller's VRAM increment.
+ * Source must remain visible; zero count does not dereference it. */
+void app_platform_vera_write_span(const unsigned char* data,unsigned char count);
 
 #endif

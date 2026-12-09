@@ -1,0 +1,422 @@
+/* Native ROM -> FAT -> shell -> shipping GAMES app acceptance. Reuses the
+ * emulator core and shared frame exporter; no device/model modifications. */
+#include "jre8emu/runner.h"
+#include "jre8emu/rom.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static emu_machine* machine;
+static emu_runner runner;
+static char serial[32768];
+static unsigned used;
+static unsigned soft_min=0x7f00,z80_min=0xffff,stack_active;
+static unsigned watch_count,watch_bad[3],watch_writes[3],watch_view_writes;
+static unsigned watch_first_column,expect_center_order;
+static uint64_t watch_center_last,watch_pose;
+static uint8_t responsive_reference[23040];
+static uint8_t watch_expected[3];
+static const unsigned watch_address[3]={0x10000+164*160+78,0x10000+104*160+78,0x10000+112*160+84};
+static unsigned cost_active;
+static const char* capture_prefix;
+static const char* capture_cpu;
+static unsigned hit_pending_at,hit_expiry_checked;
+static void cost_trace(const emu_cpu_cycle* c);
+#define CHECK(c) do {if(!(c)){fprintf(stderr,"FAIL %u: %s\n%s\n",__LINE__,#c,serial);exit(1);}}while(0)
+#include "../../common/guest_video.h"
+static void output(void* context,emu_tick tick,uint8_t data) {
+    (void)context;(void)tick;CHECK(used+1<sizeof serial);serial[used++]=(char)data;
+}
+static void cycles(uint64_t n) {CHECK(emu_runner_cycles(&runner,n)==EMU_OK);}
+/* Same read-only stack sampling policy as tests/basic/stack.h. Sample paired
+ * 6502 software-SP changes only at calls/returns, not at torn-byte updates. */
+static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) {
+    emu_cpu_state state;unsigned pc,op,sp;
+    (void)context;CHECK(result==EMU_OK);
+    if(cost_active) cost_trace(c);
+    if(watch_count && c->active && c->bus.direction==EMU_WRITE &&
+       ((machine->board->id==EMU_6502 && c->bus.space==EMU_MEMORY && (c->bus.address==0xfe63 || c->bus.address==0xfe64)) ||
+        (machine->board->id==EMU_Z80 && c->bus.space==EMU_IO && ((c->bus.address&255)==0x63 || (c->bus.address&255)==0x64)))) {
+        static const unsigned steps[16]={0,1,2,4,8,16,32,64,128,256,512,40,80,160,320,640};
+        unsigned port=(c->bus.address&255)-0x63;
+        unsigned step=steps[machine->vera.address_high[port]>>4],i;
+        unsigned addr=(machine->vera.address[port]+((machine->vera.address_high[port]&8)?step:0x20000-step))&0x1ffff;
+        if(addr>=0x10000+32*160 && addr<0x10000+176*160) {
+            unsigned col=((addr-0x11400)%160)/2;
+            if(!watch_view_writes) watch_first_column=col;
+            ++watch_view_writes;
+            if(col==39 || col==40) watch_center_last=runner.cycles;
+        }
+        for(i=0;i<watch_count;++i) if(addr==watch_address[i]) {
+            ++watch_writes[i];if(c->bus.data!=watch_expected[i]) ++watch_bad[i];
+        }
+    }
+    if(!c->sync || !c->active || c->bus.direction!=EMU_READ) return;
+    pc=c->bus.address;if(pc==0x2d00) stack_active=1;
+    if(!stack_active) return;
+    if(machine->board->id==EMU_6502) {
+        op=machine->ram[pc];
+        if(op==0x20 || op==0x60) {sp=machine->ram[0]+256u*machine->ram[1];if(sp<soft_min) soft_min=sp;}
+    } else {state=emu_cpu_inspect(runner.cpu);if(state.sp<z80_min) z80_min=state.sp;}
+}
+static void wait_text(unsigned offset,const char* needle) {
+    uint64_t start=runner.cycles;
+    printf("WAIT %s\n",needle);fflush(stdout);
+    while(!strstr(serial+offset,needle) && runner.cycles-start<1200000000) cycles(50000);
+    if(!strstr(serial+offset,needle)) {emu_cpu_state s=emu_cpu_inspect(runner.cpu);fprintf(stderr,"Timeout PC=%04X serial=%u\n",s.pc,used);}
+    CHECK(strstr(serial+offset,needle));
+}
+static void send(const char* s) {
+    for(;*s;++s) {
+        uint8_t c=(uint8_t)*s;uint64_t start=runner.cycles;
+        CHECK(emu_uart_queue_input(&machine->uart,&c,1,machine->now)==EMU_OK);
+        do {cycles(1000);CHECK(runner.cycles-start<10000000);}
+        while(machine->uart.input_count||machine->uart.rx_busy||machine->uart.rx_count);
+    }
+}
+static unsigned symbol_find(const char* path,const char* name) {
+    FILE* f=fopen(path,"r");char line[512];unsigned addr=0;CHECK(f);
+    while(fgets(line,sizeof line,f)) {
+        char* found=strstr(line,name);if(!found) continue;
+        if(found!=line && found[-1]!=' ' && found[-1]!='\t') continue;
+        if(found[strlen(name)]!=' ' && found[strlen(name)]!='\t') continue;
+        if(sscanf(found+strlen(name)," = $%x",&addr)==1 || sscanf(found+strlen(name)," %x",&addr)==1) break;
+    }
+    CHECK(fclose(f)==0);return addr;
+}
+static unsigned symbol(const char* path,const char* name) {
+    unsigned addr=symbol_find(path,name);CHECK(addr>=0x1000 && addr<0x7e00);return addr;
+}
+static unsigned peek(unsigned addr) {
+    uint8_t lo,hi;CHECK(emu_machine_peek(machine,EMU_MEMORY,(uint16_t)addr,&lo)==EMU_OK);
+    CHECK(emu_machine_peek(machine,EMU_MEMORY,(uint16_t)(addr+1),&hi)==EMU_OK);
+    return lo|((unsigned)hi<<8);
+}
+static uint64_t next_frame(unsigned addr,unsigned old) {
+    uint64_t start=runner.cycles;
+    while(peek(addr)==old && runner.cycles-start<200000000) cycles(1000);
+    CHECK(peek(addr)!=old);return runner.cycles-start;
+}
+static void watch_begin(unsigned count) {
+    unsigned i;watch_count=count;watch_view_writes=0;watch_pose=watch_center_last=0;watch_first_column=80;
+    for(i=0;i<3;++i) {watch_expected[i]=machine->vera.vram[watch_address[i]];watch_bad[i]=watch_writes[i]=0;}
+}
+static void watch_end(const char* cpu,const char* phase,unsigned stationary) {
+    unsigned i,bad=0;
+    for(i=0;i<watch_count;++i) bad+=watch_bad[i];
+    printf("REDRAW cpu=%s phase=%s view_writes=%u gun_bad=%u crosshair_bad=%u sentinel_bad=%u\n",cpu,phase,watch_view_writes,watch_bad[0],watch_bad[1],watch_bad[2]);
+    watch_count=0;
+    if(!getenv("JRE8BOS_RAYCAST_REDRAW_BASELINE")) {CHECK(!bad);if(stationary) CHECK(!watch_view_writes);}
+    if(watch_pose && watch_center_last>=watch_pose) {
+        printf("CENTER cpu=%s phase=%s first_column=%u completed_cycles=%llu\n",cpu,phase,watch_first_column,(unsigned long long)(watch_center_last-watch_pose));
+        if(expect_center_order && watch_view_writes==23040) CHECK(watch_first_column==38);
+    }
+}
+static void wait_value(unsigned addr,unsigned char value) {
+    uint64_t start=runner.cycles;
+    while((peek(addr)&255)!=value && runner.cycles-start<100000000) cycles(1000);
+    if((peek(addr)&255)!=value) {
+        emu_cpu_state s=emu_cpu_inspect(runner.cpu);FILE* dump=fopen("output/tests/raycast/failure-ram.bin","wb");
+        fprintf(stderr,"VALUE address=%04X wanted=%u actual=%u PC=%04X\n",addr,value,peek(addr)&255,s.pc);
+        if(dump) {fwrite(machine->ram,1,65536,dump);fclose(dump);}
+        guest_frame(&machine->vera,"output/tests/raycast/failure.bmp");
+    }
+    CHECK((peek(addr)&255)==value);
+}
+static void adapter(uint8_t type,uint8_t device,uint8_t lo,uint8_t hi) {
+    CHECK(emu_gpio_queue_input(&machine->gpio,type|((uint32_t)device<<8)|((uint32_t)lo<<16)|((uint32_t)hi<<24))==EMU_OK);
+}
+static void reset_game(unsigned frames,unsigned world) {
+    unsigned old;
+    CHECK(!machine->mmu.bank_enabled);
+    /* A frame already in progress is not proof that R was consumed. Make the
+     * reset observable before waiting for its newly rendered frame. */
+    machine->ram[world+27]=99;send("r");wait_value(world+27,100);
+    old=peek(frames);next_frame(frames,old);
+}
+static void digit(unsigned x,unsigned char ch) {
+    unsigned row,pair;
+    for(row=0;row<8;++row) {
+        unsigned char bits=machine->vera.vram[0xf000+ch*8+row];
+        for(pair=0;pair<4;++pair) {
+            unsigned char expected=(unsigned char)(((bits&128?15:1)<<4)|(bits&64?15:1));
+            if(machine->vera.vram[0x10000+(192+row)*160+x*4+pair]!=expected) {
+                fprintf(stderr,"DIGIT x=%u wanted=%c row=%u pair=%u actual=%02X expected=%02X\n",x,ch,row,pair,machine->vera.vram[0x10000+(192+row)*160+x*4+pair],expected);
+                guest_frame(&machine->vera,"output/tests/raycast/digit-failure.bmp");
+            }
+            CHECK(machine->vera.vram[0x10000+(192+row)*160+x*4+pair]==expected);bits<<=2;
+        }
+    }
+}
+static int setting_matches(unsigned x,unsigned char ch) {
+    unsigned row,pair;
+    for(row=0;row<8;++row) {
+        unsigned char bits=machine->vera.vram[0xf000+ch*8+row];
+        for(pair=0;pair<4;++pair) {
+            unsigned char expected=(unsigned char)(((bits&128?15:1)<<4)|(bits&64?15:1));
+            if(machine->vera.vram[0x10000+(16+row)*160+x*4+pair]!=expected) return 0;
+            bits<<=2;
+        }
+    }
+    return 1;
+}
+static void wait_setting(unsigned x,unsigned char ch) {
+    uint64_t start=runner.cycles;
+    while(!setting_matches(x,ch) && runner.cycles-start<100000000) cycles(1000);
+    CHECK(setting_matches(x,ch));
+}
+static void paused_label(void) {
+    uint64_t start=runner.cycles;unsigned row;int match;
+    do {
+        match=1;
+        for(row=0;row<8;++row) {
+            unsigned char bits=machine->vera.vram[0xf000+'D'*8+row],pair;
+            for(pair=0;pair<4;++pair) {
+                unsigned char expected=(unsigned char)(((bits&128?11:1)<<4)|(bits&64?11:1));
+                if(machine->vera.vram[0x10000+(8+row)*160+19*4+pair]!=expected) match=0;
+                bits<<=2;
+            }
+        }
+        if(!match) cycles(1000);
+    }while(!match && runner.cycles-start<100000000);
+    CHECK(match);
+}
+#include "cost.inc"
+#include "transfer.inc"
+static int glyph_at(unsigned x,unsigned y,unsigned char ch,unsigned fg) {
+    unsigned row,pair;
+    for(row=0;row<8;++row) {
+        unsigned char bits=machine->vera.vram[0xf000+ch*8+row];
+        for(pair=0;pair<4;++pair) {
+            unsigned char expected=(unsigned char)(((bits&128?fg:1)<<4)|(bits&64?fg:1));
+            if(machine->vera.vram[0x10000+(y*8+row)*160+x*4+pair]!=expected) return 0;
+            bits<<=2;
+        }
+    }
+    return 1;
+}
+static void label(unsigned x,unsigned y,const char* text,unsigned fg) {
+    uint64_t start=runner.cycles;unsigned i,match;
+    do {match=1;for(i=0;text[i];++i) if(!glyph_at(x+i,y,(unsigned char)text[i],fg)) {match=0;break;}
+        if(!match) cycles(1000);
+    } while(!match && runner.cycles-start<150000000);
+    if(!match) {
+        FILE* dump=fopen("output/tests/raycast/failure-ram.bin","wb");
+        if(dump) {fwrite(machine->ram,1,65536,dump);fclose(dump);}
+        guest_frame(&machine->vera,"output/tests/raycast/failure.bmp");
+    }
+    CHECK(match);
+}
+static void changed(unsigned at,unsigned old) {
+    uint64_t start=runner.cycles;
+    while(peek(at)==old && runner.cycles-start<150000000) cycles(1000);
+    CHECK(peek(at)!=old);
+}
+static uint64_t move_once(const char* key,unsigned at,int delta,unsigned frames) {
+    unsigned before=peek(at),old;uint64_t start;
+    send(key);changed(at,before);old=peek(frames);start=runner.cycles;if(watch_count) watch_pose=start;next_frame(frames,old);
+    CHECK(peek(at)==(unsigned)(before+delta));return runner.cycles-start;
+}
+static void fire_sentinel(unsigned world,unsigned frames) {
+    unsigned old;char path[1024];
+    CHECK(hit_pending_at);
+    send(" ");wait_value(world+4,1);
+    if(!hit_expiry_checked) {
+        wait_value(hit_pending_at,1);machine->ram[world+38]=0;hit_expiry_checked=1;
+    }
+    old=peek(frames);next_frame(frames,old);
+    CHECK(!(peek(world+39)&255) && !(peek(hit_pending_at)&255));
+    CHECK(machine->vera.vram[0x10000+112*160+84]==0xFF);
+    snprintf(path,sizeof path,"%s-%s-hit.bmp",capture_prefix,capture_cpu);guest_frame(&machine->vera,path);
+    wait_value(world+38,0);old=peek(frames);next_frame(frames,old);
+    CHECK(machine->vera.vram[0x10000+112*160+84]!=0xFF);
+    wait_value(world+30,0);send(" ");wait_value(world+4,0);old=peek(frames);next_frame(frames,old);
+    CHECK((peek(world+28)&255)==1);
+}
+static void psg(unsigned channel,unsigned frequency) {
+    uint64_t start=runner.cycles;unsigned at=0x1f9c0+channel*4;
+    while((machine->vera.vram[at]+256u*machine->vera.vram[at+1]!=frequency || !(machine->vera.vram[at+2]&63)) && runner.cycles-start<10000000) cycles(1000);
+    CHECK(machine->vera.vram[at]+256u*machine->vera.vram[at+1]==frequency && (machine->vera.vram[at+2]&63));
+}
+static void silence(void) {
+    unsigned i;uint64_t start=runner.cycles;
+    while(((machine->vera.vram[0x1f9c2]|machine->vera.vram[0x1f9c6])&63) && runner.cycles-start<5000000) cycles(1000);
+    for(i=0;i<16;++i) CHECK(!(machine->vera.vram[0x1f9c2+i*4]&63));
+}
+static void put_word(unsigned at,unsigned value) {CHECK(!machine->mmu.bank_enabled);machine->ram[at]=(uint8_t)value;machine->ram[at+1]=(uint8_t)(value>>8);}
+static void responsive_check(void) {
+    unsigned row,x;
+    for(row=0;row<144;++row) for(x=0;x<160;++x)
+        CHECK(machine->vera.vram[0x11400+row*160+x]==(row&1?0x11:responsive_reference[row*160+x]));
+}
+int main(int argc,char** argv) {
+    unsigned frames,camera,world,scene,offset,run,i,old,angle,turned,queued,map_at,video,dropped,ticks;
+    uint64_t elapsed,start,next,reads,device_frames;uint8_t saved[512];char path[1024],engine_map[1024];const char* slash;
+    if(argc==5 && (!strcmp(argv[1],"transfer") || !strcmp(argv[1],"kernel") || !strcmp(argv[1],"sweep") || !strcmp(argv[1],"columns") || !strcmp(argv[1],"half-columns"))) return transfer_probe(argv);
+    CHECK(argc==6);capture_prefix=argv[5];capture_cpu=argv[1];
+    CHECK(argc==6);machine=malloc(sizeof *machine);CHECK(machine);CHECK(emu_board_find(argv[1]));
+    emu_machine_init(machine,emu_board_find(argv[1]));CHECK(emu_rom_load(machine,argv[2])==EMU_OK);
+    CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK);machine->uart.output=output;
+    wait_text(0,"A:\\>");offset=used;send("CD GAMES\r");wait_text(offset,"GAMES>");
+    frames=symbol(argv[4],"_rc_frames");camera=symbol(argv[4],"_rc_camera");world=symbol(argv[4],"_rc_world");scene=symbol(argv[4],"_rc_scene");
+    expect_center_order=symbol_find(argv[4],"_rc_render_column")!=0;
+    hit_pending_at=symbol_find(argv[4],"_rc_hit_pending");
+    video=symbol(argv[4],"_rc_video_frames");dropped=symbol(argv[4],"_rc_dropped_steps");
+    slash=strrchr(argv[4],'/');if(!slash) slash=strrchr(argv[4],'\\');CHECK(slash);
+    snprintf(engine_map,sizeof engine_map,"%.*s/raycast-build/RAYENG.map",(int)(slash-argv[4]),argv[4]);map_at=symbol(engine_map,"_rc_map");
+    memcpy(saved,machine->vera.vram+0x1fa00,512);
+    for(run=0;run<2;++run) {
+        if(!run) runner.trace=stack_trace;
+        memset(machine->vera.vram+0x10000+29*8*160+3*4,0,4);
+        offset=used;send("RAYCAST\r");wait_text(offset,"RAYCAST: native");
+        if(getenv("JRE8BOS_RAYCAST_FAULT") && !strcmp(getenv("JRE8BOS_RAYCAST_FAULT"),"menu")) goto fault_exit;
+        label(3,29,expect_center_order?"T:AUTO []:SPEED V:80/40/40R":"T: AUTO TURN []: SPEED V: DETAIL",6);
+        CHECK(!(peek(scene)&255));snprintf(path,sizeof path,"%s-%s-title.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+        if(!run) {
+            send("h");label(8,6,"FIELD MANUAL",14);CHECK((peek(scene)&255)==2);
+            send(" ");label(8,6,"SECTOR 7 / LOCKDOWN",14);CHECK(!(peek(scene)&255));
+        }
+        send(" ");
+        if(getenv("JRE8BOS_RAYCAST_FAULT")) goto fault_exit;
+        next_frame(frames,0);CHECK((peek(scene)&255)==1 && peek(camera)==1920 && peek(camera+2)==3200);
+        CHECK((peek(world+27)&255)==100 && !(peek(world+28)&255));
+        digit(9,'1');digit(10,'0');digit(11,'0');digit(25,'0');digit(26,'0');digit(27,'0');
+        CHECK(setting_matches(8,'1') && setting_matches(25,'8'));
+        snprintf(path,sizeof path,"%s-%s-start.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+        if(getenv("JRE8BOS_RAYCAST_RESPONSIVE")) {
+            CHECK(expect_center_order);
+            send("v");wait_setting(25,'4');old=peek(frames);next_frame(frames,old);
+            send("v");wait_setting(27,'R');old=peek(frames);next_frame(frames,old);
+            reset_game(frames,world);
+            snprintf(path,sizeof path,"%s-%s-responsive.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+        }
+        if(!run) {watch_begin(3);old=peek(frames);next_frame(frames,old);watch_end(argv[1],"idle",1);}
+        if(!run && getenv("JRE8BOS_RAYCAST_COST")) cost_begin(argv[4]);
+        reads=machine->vera.card.reads;if(!run) watch_begin(2);elapsed=move_once("w",camera+2,-32,frames);
+        if(!run) watch_end(argv[1],"walk",0);CHECK(reads==machine->vera.card.reads);
+        printf("FRAME cpu=%s movement_cycles=%llu at_10MHz_ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
+        if(cost_active) {
+            cost_report(argv[1]);
+            watch_begin(2);
+            angle=peek(camera+4)&255;send("d");wait_value(camera+4,(uint8_t)((angle+1)&127));
+            old=peek(frames);start=runner.cycles;watch_pose=start;next_frame(frames,old);elapsed=runner.cycles-start;
+            watch_end(argv[1],"turn",0);
+            printf("TURN cpu=%s movement_cycles=%llu at_10MHz_ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
+            elapsed=move_once("w",camera+2,-31,frames);
+            printf("WARM cpu=%s movement_cycles=%llu at_10MHz_ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
+            return 0;
+        }
+        angle=peek(camera+4)&255;send("d");wait_value(camera+4,(uint8_t)((angle+1)&127));old=peek(frames);next_frame(frames,old);
+        snprintf(path,sizeof path,"%s-%s-turn.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+        if(!run) {
+            reset_game(frames,world);watch_begin(2);fire_sentinel(world,frames);watch_end(argv[1],"fire",0);
+            /* At this sample the closed blue door can legitimately match a
+             * sentinel's torso color. Check the legs against the floor. */
+            CHECK(machine->vera.vram[0x10000+154*160+84]!=0xDD);
+            send("p");paused_label();old=peek(frames);ticks=peek(world+25);cycles(2000000);CHECK(peek(frames)==old && peek(world+25)==ticks);
+            machine->vera.vram[0x10000+200*160+8]=0xAB;send("m");cycles(1000000);
+            CHECK(machine->vera.vram[0x10000+200*160+8]==0xAB && peek(frames)==old);silence();
+            send("p");old=peek(frames);next_frame(frames,old);adapter(0x7f,0,1,0);paused_label();
+            old=peek(frames);cycles(1000000);CHECK(peek(frames)==old);
+            /* Same two-second held turn at both rendering detail settings. */
+            for(i=0;i<(expect_center_order?3u:2u);++i) {
+                unsigned reports=0;reset_game(frames,world);
+                if(i==2) memcpy(responsive_reference,machine->vera.vram+0x11400,sizeof responsive_reference);
+                if(i) {send("v");wait_setting(i==2?27:25,i==2?'R':'4');old=peek(frames);next_frame(frames,old);}
+                if(i==2) {
+                    reset_game(frames,world);
+                    responsive_check();
+                    old=peek(frames);send("h");label(8,6,"FIELD MANUAL",14);send(" ");next_frame(frames,old);
+                    CHECK(setting_matches(27,'R'));responsive_check();
+                    snprintf(path,sizeof path,"%s-%s-responsive.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+                }
+                angle=peek(camera+4)&255;old=peek(video);device_frames=machine->vera.frames;
+                start=runner.cycles;next=start;queued=0;
+                while(runner.cycles-start<20000000) {
+                    if(reports<20 && runner.cycles>=next) {adapter(0x20,1,0x80,0);++reports;next=start+(uint64_t)reports*1000000;if(machine->gpio.input_count>queued) queued=machine->gpio.input_count;}
+                    cycles(5000);
+                }
+                adapter(0x20,1,0,0);cycles(7000000);turned=((peek(camera+4)&255)-angle)&127;angle=peek(camera+4)&255;cycles(5000000);
+                printf("STREAM cpu=%s rays=%s steps=%u release=%u queue=%u dropped=%u\n",argv[1],i==2?"40R":i?"40":"80",turned,(peek(camera+4)&255)==angle,machine->gpio.input_count,peek(dropped));
+                CHECK((peek(camera+4)&255)==angle && !machine->gpio.input_count && turned>=18 && turned<=22 && !peek(dropped));
+                printf("CLOCK cpu=%s rays=%s observed=%u device=%llu\n",argv[1],i==2?"40R":i?"40":"80",(unsigned)(peek(video)-old),(unsigned long long)(machine->vera.frames-device_frames));
+                CHECK((unsigned)(peek(video)-old)+2>=machine->vera.frames-device_frames);
+                printf("PACE cpu=%s rays=%s turns=%u max_queue=%u dropped=%u\n",argv[1],i==2?"40R":i?"40":"80",turned,queued,peek(dropped));
+            }
+            if(expect_center_order) {
+                reset_game(frames,world);watch_begin(2);elapsed=move_once("w",camera+2,-32,frames);watch_end(argv[1],"responsive-walk",0);
+                printf("RESPONSIVE cpu=%s movement_cycles=%llu ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
+                CHECK(watch_view_writes<=11520 && watch_view_writes>0);
+                send("p");paused_label();old=peek(frames);
+                send("v");wait_setting(25,'8');send("v");wait_setting(25,'4');CHECK(setting_matches(27,' '));CHECK(peek(frames)==old);
+                send("p");old=peek(frames);next_frame(frames,old);CHECK(machine->vera.vram[0x10000+159*160+78]==0x44);
+            }
+            reset_game(frames,world);elapsed=move_once("w",camera+2,-32,frames);
+            printf("DETAIL cpu=%s rays=40 movement_cycles=%llu ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
+            send("]");wait_setting(8,'2');move_once("w",camera+2,-64,frames);
+            send("[");wait_setting(8,'1');reset_game(frames,world);move_once("z",camera,-32,frames);CHECK(peek(camera+2)==3200);
+            /* Independent turn setting, bounded cycle, paused dirty regions,
+             * fine steps and release. Walking speed stays at one. */
+            send("p");paused_label();old=peek(frames);ticks=peek(world+25);
+            machine->vera.vram[0x10000+200*160+8]=0xAB;
+            send("k");wait_setting(19,'2');CHECK(setting_matches(8,'1'));
+            send("k");wait_setting(19,'3');send("k");wait_setting(19,'1');
+            CHECK(peek(frames)==old && peek(world+25)==ticks && machine->vera.vram[0x10000+200*160+8]==0xAB);
+            send("p");wait_value(symbol(argv[4],"_rc_timing_active"),1);
+            angle=peek(camera+4)&255;send("d");wait_value(camera+4,(uint8_t)((angle+1)&127));old=peek(frames);next_frame(frames,old);
+            send("k");wait_setting(19,'2');angle=peek(camera+4)&255;send("a");wait_value(camera+4,(uint8_t)((angle-2)&127));old=peek(frames);next_frame(frames,old);
+            CHECK(setting_matches(8,'1'));send("k");wait_setting(19,'3');send("k");wait_setting(19,'1');
+            /* Locked door, real key pickup, open doorway, and help-state restore. */
+            reset_game(frames,world);fire_sentinel(world,frames);
+            while(peek(camera+2)>2752) move_once("w",camera+2,-32,frames);
+            send("e");wait_value(world+37,3);CHECK(!(peek(world+34)&255) && machine->ram[map_at+151]==5);
+            reset_game(frames,world);fire_sentinel(world,frames);
+            while(!(peek(world+33)&255)) move_once("z",camera,-32,frames);
+            while(peek(camera)<1920) move_once("x",camera,32,frames);
+            while(peek(camera+2)>2752) move_once("w",camera+2,-32,frames);
+            send("\r");wait_value(world+34,1);old=peek(frames);next_frame(frames,old);CHECK(!machine->ram[map_at+151]);
+            send("h");label(8,6,"FIELD MANUAL",14);ticks=peek(world+25);cycles(2000000);CHECK(peek(world+25)==ticks);
+            send(" ");old=peek(frames);next_frame(frames,old);CHECK((peek(world+33)&255) && (peek(world+34)&255) && !machine->ram[map_at+151]);
+            snprintf(path,sizeof path,"%s-%s-door.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+            send("p");paused_label();machine->ram[world+27]=70;put_word(camera,2944);put_word(camera+2,3200);
+            send("p");wait_value(world+27,95);old=peek(frames);next_frame(frames,old);digit(9,'0');digit(10,'9');digit(11,'5');
+            CHECK((peek(world+35)&2)!=0);
+            /* Damage and firing share a tick but have independent PSG voices. */
+            reset_game(frames,world);send("m");cycles(500000);send("p");paused_label();
+            put_word(world,peek(camera));put_word(world+2,peek(camera+2));machine->ram[world+27]=100;put_word(world+25,7);
+            send("p");wait_value(symbol(argv[4],"_rc_timing_active"),1);send(" ");wait_value(world+27,90);psg(1,1220);CHECK(machine->vera.vram[0x1f9c6+1]==0xC0);CHECK(machine->vera.vram[0x1f9c2]&63);
+            psg(1,330);CHECK(machine->vera.vram[0x1f9c6+1]==0x80);label(26,3,"[^]",10);
+            snprintf(path,sizeof path,"%s-%s-damage.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+            silence();printf("PASS cpu=%s distinct attacked sound, simultaneous shot, finite clocked audio\n",argv[1]);
+            for(i=1;i<4;++i) {
+                send("p");paused_label();machine->ram[world+27]=100;put_word(world+25,7);
+                /* Stay within the clear spawn tile; its south neighbor is a
+                 * wall, and a fixture inside it must not attack through it. */
+                put_word(world,peek(camera)+(i==1?96:i==3?-96:0));put_word(world+2,peek(camera+2)+(i==2?96:0));
+                send("p");wait_value(world+27,90);label(26,3,i==1?"[>]":i==2?"[v]":"[<]",10);silence();
+            }
+            wait_value(world+32,0);label(26,3,"   ",10);
+            snprintf(path,sizeof path,"%s-%s-feedback.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+            send("p");paused_label();machine->ram[world+27]=10;put_word(world+25,7);send("p");wait_value(world+29,2);old=peek(frames);psg(1,330);silence();if(peek(frames)==old) next_frame(frames,old);
+            old=peek(frames);cycles(1000000);CHECK(peek(frames)==old);snprintf(path,sizeof path,"%s-%s-loss.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+            reset_game(frames,world);send("p");paused_label();
+            for(i=0;i<5;++i) machine->ram[world+i*5+4]=0;machine->ram[world+28]=5;machine->ram[world+33]=machine->ram[world+34]=1;
+            put_word(camera,3456);put_word(camera+2,3456);send("p");wait_value(world+29,1);old=peek(frames);next_frame(frames,old);silence();
+            snprintf(path,sizeof path,"%s-%s-win.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+            reset_game(frames,world);adapter(0x20,1,0,1);wait_value(world+4,0);adapter(0x20,1,0,0);cycles(3000000);CHECK((peek(world+28)&255)==1);
+            runner.trace=NULL;stack_active=0;
+            if(machine->board->id==EMU_6502) {printf("STACK cpu=6502 used=%u reserve=%u\n",0x7f00-soft_min,soft_min-0x7d00);CHECK(soft_min>=0x7d00);}
+            else {printf("STACK cpu=z80 minimum=%04X reserve=%u\n",z80_min,z80_min-0x8000);CHECK(z80_min>=0x8000);}
+            puts("PASS: title/help, clocked controls, strafe, key/door/health, combat, terminal states and cleanup");
+        }
+        offset=used;send(run?"\003":"q");wait_text(offset,"GAMES>");CHECK(machine->vera.regs[13]!=6);silence();
+        for(i=2;i<30;++i) CHECK(machine->vera.vram[0x1fa00+i]==saved[i]);CHECK(!memcmp(machine->vera.vram+0x1fa20,saved+32,480));
+        printf("PASS cpu=%s cached_run=%u movement/turn/exit/palette\n",argv[1],run);
+    }
+    offset=used;send("RAYCAST\r");wait_text(offset,"RAYCAST: native");cycles(200000);send("\003");wait_text(offset,"GAMES>");CHECK(machine->vera.regs[13]!=6);
+    puts("PASS: cancellation during setup restores the console");
+    emu_runner_destroy(&runner);emu_machine_destroy(machine);free(machine);return 0;
+fault_exit:
+    wait_text(offset,"GAMES>");CHECK(strstr(serial+offset,"install matching game modules"));
+    CHECK(machine->vera.regs[13]!=6);silence();CHECK(!memcmp(machine->vera.vram+0x1fa20,saved+32,480));
+    puts("PASS: checked module failure restores console and palette");emu_runner_destroy(&runner);emu_machine_destroy(machine);free(machine);return 0;
+}

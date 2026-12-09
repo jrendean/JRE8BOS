@@ -1,12 +1,41 @@
 # Next work
 
-Updated 2026-12-07. This is the **single project-level ordered backlog**.
+Updated 2026-12-08. This is the **single project-level ordered backlog**.
 [WORK_STATUS](WORK_STATUS.md) records accepted behavior and pending checks;
 [ROADMAP](ROADMAP.md) explains longer-term direction. Domain plans specify
 features, not a second competing project queue. Historical progress logs are
 [archived](completed/planning/README.md); old pending items do not reopen acceptance.
 
 ## Next recommended work
+
+User-requested first-person game work (2026-12-07): the bounded
+[BOS BREACH / RAYCAST](games/RAYCAST.md) prototype is implemented and validated
+in both emulators, with actual guest screenshots and control/memory evidence.
+The user reports the initial game functioning on both boards (2026-12-08).
+The user reports improved redraw and that the native-helper batch looks better.
+The selected follow-up (items 1-3) is implemented: faster column composition,
+independent finer turning, brief hit reactions and directional damage/impact
+feedback. Both-emulator model, lifecycle, sustained-input, audio, stack and
+missing/corrupt-module checks pass. The user reports that it looks nice and runs
+better on 65C02. The subsequent equivalent-output performance pass is complete
+on both emulators. The user reports Z80 still slow and selected all four native
+follow-ups: foreground composition, fused Z80 casting, bounded projection and
+four-byte 65C02 transfers. The user reports that matching batch works better on
+Z80 and is almost playable on 65C02. The selected fused 65C02 casting, exact
+per-angle reuse, paired VERA stripe writes and faster wall fills are implemented
+as one batch. The user reports that it is looking good and selected faster
+turning, center-first drawing and responsive mode. All three now pass both CPU
+emulator suites, including the 80/40/40R input matrix and pixel comparisons.
+Next is one physical turn/center-response and 40R quality/speed comparison of
+the matching three-file package. Enemy behavior and levels were not selected.
+After that comparison, select the next bounded performance change from the
+[remaining optimization inventory](games/RAYCAST_OPTIMIZATION.md). Recover
+memory headroom before adding tables/unrolling; cold-angle work, actual 72-row
+composition, VERA traffic and input-to-picture latency remain candidates, not
+already-authorized implementation tasks. Save the revision-7 measurements as
+the comparison baseline.
+[Results and handoff](games/RAYCAST_RESPONSIVE.md). This is an original raycaster,
+not a Doom engine port.
 
 BRICKRUN release readiness: phase profiling and the first measured rendering/
 compiler pass are complete on both emulated CPUs, with unchanged state/pixels

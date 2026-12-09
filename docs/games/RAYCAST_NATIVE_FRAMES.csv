@@ -1,0 +1,7 @@
+"cpu","variant","movement_completion_cycles"
+"6502","c","3905000"
+"6502","transfer-only","3317000"
+"6502","final","3193000"
+"z80","c","8568000"
+"z80","transfer-only","4876000"
+"z80","final","4758000"

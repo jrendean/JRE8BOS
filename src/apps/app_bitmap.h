@@ -1,6 +1,7 @@
 #ifndef APP_BITMAP_H
 #define APP_BITMAP_H
-/* Checked opaque fill; preserves adjacent packed pixels. Checkpoint per row. */
+/* Checked opaque fill; preserves adjacent packed pixels. Checkpoint per row.
+ * Optional APP_BITMAP_EVEN_RECT rejects odd x/width and omits pixel reads. */
 unsigned char app_bitmap_rect(unsigned int x,unsigned int y,unsigned int width,
     unsigned int height,unsigned char color,unsigned char (*checkpoint)(void));
 /* Shared 320x240 4bpp surface at $10000, with palette entries 0..15. */

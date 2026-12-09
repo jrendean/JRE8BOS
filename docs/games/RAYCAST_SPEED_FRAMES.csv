@@ -1,0 +1,5 @@
+"cpu","phase","cycles"
+"6502","baseline","2055000"
+"6502","final-profile","1860000"
+"z80","baseline","3573000"
+"z80","final-profile","3271000"

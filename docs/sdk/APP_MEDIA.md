@@ -39,6 +39,28 @@ shared-loader path is covered by make test_control. The user confirms the sprite
 
 ## Bitmap text
 
+`app_platform_vera_write_span(data,count)` is an optional app-linked DATA0 buffer
+transport, paired with `app_platform_vera_fill_span`. Link
+`app_platform_vera_write_span.c`; count is 0..255 and zero does not dereference
+the source. The caller owns the VRAM address/increment and must keep source
+memory visible. RAYCAST uses a 144-byte column with stride 160; this replaces
+repeated address setups without changing SDK display policy. Its focused test
+checks both compilers, zero/max counts and unindexed 6502 MMIO code generation.
+
+RAYCAST can instead link `vera_write_span_6502.s` / `vera_write_span_z80.asm`,
+which implement the same buffer/fill C interfaces. Count zero remains a no-op;
+the Z80 OTIR backend relies on the board decoding the low eight I/O address bits.
+`APP_VERA_NATIVE_ADDRESS` lets `app_vera_set_vram_addr` send its already-encoded
+L/M/H bytes through `app_platform_vera_write_address(low,high)`. Link the CPU's
+`vera_address` leaf, or the C reference `app_platform_vera_address.c`. CTRL
+selection, bank/increment masking and display policy remain in common C.
+These are app-linked choices, with no resident ABI change or global SDK switch.
+[Measured selection and equivalence tests](../games/RAYCAST_NATIVE.md).
+
+Small consumers may define `APP_BITMAP_EVEN_RECT` to reject odd x/width and omit
+pixel-edge reads, and `APP_BITMAP_NO_PIXEL` when they never call the pixel API.
+Default rectangle bounds, neighboring pixels and cancellation remain unchanged.
+
 Link `app_bitmap_text.c` and the existing VERA platform transport. The C interface
 is `app_bitmap_text(cursor, bytes, length, checkpoint)`; initialize the cursor's
 x/y (0..39/0..29), foreground/background (0..15). The caller must already own

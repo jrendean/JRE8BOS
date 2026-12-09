@@ -1,0 +1,292 @@
+# BOS BREACH / RAYCAST
+
+Started 2026-12-07. Build an original small corridor shooter for both current
+10 MHz boards, beginning with an emulator-visible raycaster. This is not a port
+of Doom, and uses no Doom code, WADs, names or artwork.
+
+The user reports the prototype functioning on both boards and the foreground
+redraw follow-up looking better (2026-12-08). The combined follow-up adds a
+keycard/door/health route, title/help screens, clocked controls, a distinct attack
+sound and measured private native helpers. The user reports that build looks
+better. The next combined update improves column composition, adds independent
+fine turning and brief hit/directional damage feedback. The user reports that it
+looks nice and performs better on 65C02. The latest equivalent-output performance
+pass improves both CPUs further. The user still reports slow Z80 performance;
+the next combined batch adds native foreground/projection, fused Z80 casts and
+four-byte 65C02 transfers. The user reports hardware improvement on Z80 and almost
+playable performance on 65C02. The next selected batch adds fused 65C02 casting,
+angle-only reuse, paired VERA transport and unrolled wall fills. The user reports
+that it is looking good and selected faster turning, center-first drawing and
+optional responsive scanlines. See [current measurements and handoff](RAYCAST_RESPONSIVE.md).
+
+## Delivery order
+
+1. Native RAYCAST.COM: integer grid DDA, perspective-correct wall distances,
+   side shading, collision, keyboard/serial/SNES movement, protected graphics
+   session and cancellation. Capture actual guest output in the existing emulator.
+2. Original procedural wall textures, readable HUD, weapon and depth-tested
+   enemies. Keep a small deterministic model separate from device/render code.
+3. Complete a bounded game loop: shooting, enemy damage/health, exit objective,
+   pause, restart, win/loss, nonblocking sound and visible settings.
+4. Both-compiler model checks and both-CPU guest checks: sustained controls,
+   movement, wall occlusion, cancellation, palette recovery, cached relaunch,
+   memory reserve and measured rendering cost. Updated-build visual acceptance
+   on hardware stays open.
+
+All four software slices are implemented and covered by the bounded emulator
+checks below. The 45-minute visual milestone was reached with real guest
+screenshots; hardware and release work remain separate.
+
+## Design and budgets
+
+- Portable C, existing app SDK, no OS ABI or emulator device changes.
+- 16x16 bounded map; Q8 positions/directions; 128 orientation steps; 80 rays.
+- 320x240 packed 4bpp bitmap at $10000..$195FF, original 16-color palette.
+  Preserve console map, font, cursor and all unowned VRAM.
+- A moving camera affects the entire view. Only that view is redrawn; stationary
+  views and unchanged HUD regions remain untouched. Simulation samples controls
+  at 10 Hz; slow rendering drains a bounded chronological command queue.
+- Poll input between groups of rays, never per pixel. One retained consumer,
+  bounded work per checkpoint, immediate cooperative abort. Shared session owns
+  restoration. No mouse input support claim until sensitivity and stream tests.
+- C game rules with measured private assembly leaves behind C APIs. The C
+  references remain selectable. DDA is a standard grid traversal algorithm,
+  implemented here; no external code or assets have been incorporated.
+
+## Build and play
+
+`make raycast` builds both CPUs, stages their three matching game files and refreshes
+both managed emulator images. On a fresh checkout, stage the base systems first
+with `make 6502` / `make z80`. Normal complete builds include this game too.
+No ROM, SYSTEM, BASIC or adapter firmware change is required for an existing
+matching system. Install **RAYCAST.COM, RAYENG.OVL and RAYMENU.OVL together** in
+GAMES, using the package for that CPU. The checked private modules are loaded
+only at title/help/play transitions; gameplay does not read SD.
+
+Launch `emulator/run.ps1 -Machine 6502` (or `z80`), then run `GAMES/RAYCAST`.
+The root shell searches OS/UTILS; for bare-name cached launches, use `CD GAMES`
+then `RAYCAST`. Start from the title screen, recover the blue keycard, use it at
+the security door, clear five two-hit sentinels and return to the southeast floor
+sector beside the gold exit wall. Green medkits restore 25 health, capped at 100;
+full-health kits remain available. The minimap shows the player in white.
+The blaster has unlimited ammunition and a three-simulation-step cooldown.
+
+| Action | Keyboard / serial | SNES port 1 |
+| --- | --- | --- |
+| Walk | W/S or up/down | Up/down |
+| Turn | A/D or left/right | Left/right |
+| Fire | Space; held adapter Space | A/B, including held |
+| Strafe | Z/X | L/R |
+| Use door | E/Enter | Keyboard/serial only |
+| Title/help confirmation | Space/Enter | A |
+| Help/back | H | Keyboard/serial only |
+| Pause/resume | P | Start |
+| Exit | Q/Escape/Ctrl-C | Select |
+| Restart arena | R | Keyboard/serial only |
+| Sound on/off | M | Keyboard/serial only |
+| Walk speed 1..3 | [ / ] | Keyboard/serial only |
+| Turn sensitivity 1..3 | K cycles fine/normal/fast | Keyboard/serial only |
+| Detail 80 / 40 / 40R | V cycles modes | Keyboard/serial only |
+| Automatic rotating view | T | Keyboard/serial only |
+
+Walking speed, turning sensitivity, detail and sound are visible session settings.
+40R combines 40 rays with 72 sampled viewport rows and dark alternate scanlines;
+the HUD/minimap stay at full resolution. V cycles 80 -> 40 -> 40R -> 80. Normal
+80 and 40 modes retain full vertical detail.
+Each launch starts at walking speed 1, fine turning 1, 80 rays and sound on;
+R retains these settings while resetting the arena. Fine turning advances
+2.8125 degrees per sampled turn; K selects 5.625 (the earlier rate) or 8.4375.
+No private settings file format is introduced. Mouse left-button fire is accepted
+through shared retained input; mouse look is not implemented.
+
+## Architecture and ownership
+
+`model.c` owns the map and line of sight; `game.c` owns enemies, pickups, combat,
+projection and terminal states. The checked low-RAM `engine.c` module exports
+these through one C API. `menu.c` supplies title/help/static HUD labels in a
+replacing module. `geometry.c` owns frontend ray setup and movement; `control.c`
+owns retained input and scheduling; `audio.c` owns finite PSG effects.
+`raycast.c` owns rendering, scene transitions and the SDK lease.
+The original metal panels and geometric robots are procedural, with no outside
+code or artwork requiring another license.
+
+The bitmap uses $10000..$195FF and palette entries 0..15. No new sprite images
+are allocated. The lease protects the remaining palette, font, console map and
+cursor. Exit, cancellation and setup failure stop owned PSG sound and restore
+text. Shared buffer/fill/address C interfaces have private measured CPU leaves;
+6502 MMIO stores remain absolute unindexed. Register policy stays in shared C.
+The native selection, C fallbacks and rejected experiments are documented in
+[RAYCAST_NATIVE](RAYCAST_NATIVE.md).
+
+Only changed columns are painted; a stationary camera reuses ray results.
+Actors are projected once per update and sorted far-to-near. Their old/new
+bounds are invalidated when projected geometry changes, or camera motion changes
+occlusion. Wall, depth-tested robots, weapon/flash and crosshair are composed in
+the existing 144-byte RAM column before either byte stripe is written to VERA.
+Wall composition uses one fill and eight sparse seams; tested private CPU
+RAM leaves implement that operation, with retained C references.
+Ray directions/magnitudes are cached by angle; position/map data remain live.
+Color/texture share one
+cache byte, and height zero invalidates a column. Only visible actors are sorted
+and visited during composition.
+There is no intermediate background-only erase of an opaque foreground pixel.
+Unchanged weapon/crosshair columns stay cached; flash on/off invalidates its six
+columns. The minimap changes only old/new player cells. Pause, mute and unchanged
+HUD fields do not repaint the scene. Camera motion can dirty the entire view.
+
+Every six observed VSYNC flags, controls are sampled into an eight-entry command
+queue. Rendering checkpoints poll VSYNC and bounded input, but never simulate
+inside a partially drawn frame. The main loop drains up to eight commands in
+order; overflow drops the newest command and increments a diagnostic counter.
+Pause/help/input loss discard queued movement and transient requests. A movement
+unit is 1/8 tile; speed 1..3 applies collision-checked substeps. Diagonal walking
+and strafing are normalized; turning is 1/128, 2/128 or 3/128 revolution per step.
+VSYNC is checked between actor projections as well as columns. Visual refresh
+remains slow, even though sustained simulation follows the video clock in the
+tested streams. No interrupt wiring or 60 FPS claim is implied.
+
+PSG channel 0 carries the weapon; channel 1 carries feedback. Attacked feedback
+is an impact-noise transient followed by falling triangle tones (330 then 180), so a simultaneous shot does
+not suppress it. Effects advance on observed VSYNC, including during rendering
+and terminal displays. Pause/help/reset/exit stop owned audio; mute is immediate.
+A struck sentinel briefly flashes its body and staggers before resuming movement.
+The attack banner shows `[^]`, `[>]`, `[v]` or `[<]` for the latest attack's
+direction relative to the view at impact. The indicator clears as damage feedback
+expires; no full-screen flash or foreground erase is used.
+
+## Validation
+
+`make test_raycast` runs both-compiler model/buffer fixtures and a 6502 MMIO
+code-generation check. `make test_raycast_guest` builds/stages first, then boots
+the existing emulator through ROM, FAT and the shell on both CPUs. For already
+staged builds use `scripts/test_raycast.ps1 -Guest -Faults` directly. No emulator device
+changes or host-rendered substitutes are used.
+
+Model checks cover every map cell against the preceding layout, 128 orientations
+x 80 rays, every supported wall height/texture and boundary colors, other rooms and
+subcell fractions, native/C work-record and reciprocal equivalence, cardinal/diagonal
+contacts, collision, turn wrap, rounding, cooldown, wall occlusion, attack/death
+and gated victory. Guest checks cover title/help, actual HUD digits, strafing,
+key/locked/open-door transitions, medkits, hit-flash fade, all four attack
+directions, attacked sound plus simultaneous fire, independent turn settings,
+movement/turns, combat,
+pause/mute dirty regions, input-loss pause, restart, terminal screens, PSG stop,
+palette restoration, missing/corrupt module recovery, Q/Ctrl-C and two consecutive cached launches. Read-only
+stack sampling checks reserves. A bounded stream sends 10 repeated SNES reports
+per second for two simulated seconds, then checks release and an empty queue;
+this does not establish maximum-rate or mouse behavior.
+
+Screenshots: `output/tests/raycast/frame-<cpu>-*.bmp`. Build/test logs are under
+`output/logs/raycast-*`. Original and follow-up measurements follow below.
+
+Saved guest captures: [65C02](images/raycast-6502.png) and
+[Z80](images/raycast-z80.png). These are snapshots from the emulator's VERA
+renderer running the shipping COM, not illustrations or host game renders.
+
+## Prototype evidence, 2026-12-07
+
+Both-compiler models, buffer bounds, unindexed MMIO, both-CPU native guest
+combat/lifecycle/stream checks and memory gates pass. Original binary/map hashes,
+sizes and measured movement samples are in [the evidence CSV](RAYCAST_EVIDENCE.csv).
+The binaries were built from the uncommitted working tree based on the recorded
+Git commit. The CSV identifies those artifacts; it does not claim a clean commit.
+
+| Representative update at simulated 10 MHz | 65C02 | Z80 |
+| --- | ---: | ---: |
+| 80-ray textured movement | about 0.58 s | about 0.86 s |
+| 40-ray textured movement | about 0.50 s | about 0.76 s |
+| Sampled stack reserve beyond its lower gate | 476 bytes | 573 bytes |
+
+The sample is one forward movement after a fresh arena reset, plus a cached
+relaunch sample. The 40-ray sample follows the controls/lifecycle sequence.
+These are bounded emulator measurements, not hardware timing, universal frame
+times or isolated equivalent-output optimization benchmarks. Idle views reuse
+geometry; camera movement remains slow on these 8-bit CPUs.
+
+The developmental flat-wall build sampled 0.37/0.53 seconds for movement; the
+first textured version sampled 0.87/1.23 seconds. Those builds had different
+features and fixes and are not an equivalence benchmark. Local frozen early
+COM/maps are retained under `output/tests/raycast/baseline` for investigation.
+
+The 6502 build keeps the required 512-byte app stack gate, with sampled C-stack
+use of 36 bytes. Z80 code remains below its fixed $7800 BSS, BSS remains below
+the boot vectors, and sampled SP stays above $8000. Repeated 10-Hz controller
+streams reached queue maxima 1/2 on 6502/Z80 and drained completely after release.
+
+For a short physical check on each matching board: launch `GAMES/RAYCAST`, walk
+into a wall and turn, R to reset, hold Space to clear the central sentinel,
+toggle pause/mute, then Q back to the shell and relaunch/exit with Ctrl-C.
+Confirm image, sound, held controls and console recovery. The user reports the
+initial prototype functioning well enough on both boards (2026-12-08); visual
+confirmation of the updated compositor remains open.
+
+The Z80 compiler required separate event booleans combined at return, plus
+volatile HUD snapshots: generated code lost conditional local OR stores (even
+with a volatile accumulator) and reused a comparison subtraction as a display
+argument. Both event values and
+actual guest digits are tested. Reset checks wait for an observable reset before
+accepting a new frame, avoiding a frame already in progress.
+
+## Foreground redraw follow-up, 2026-12-08
+
+The first renderer invalidated every weapon/crosshair/actor column after each
+paint. On the next update it streamed background-only columns before drawing
+foregrounds again at the end of the view. That exposed background through the
+gun and crosshair, and temporarily removed the sentinel. The long frame time
+made this visible even without moving the camera.
+
+Foregrounds now compose into the existing RAM column before either stripe is
+streamed. Projected actor geometry is cached by identity; changed actors dirty
+their old/new column bounds, including removal and occlusion changes. The gun
+and crosshair no longer force a repaint every update. Flash on/off remains an
+intentional visual change. World updates still progress by columns; this does
+not add frame buffering or claim to remove all low-frame-rate motion judder.
+
+The same read-only DATA0-write probes were run against frozen old binaries and
+the replacement on both CPUs. [Hashes, sizes and counters](RAYCAST_REDRAW.csv)
+identify both uncommitted builds. Frozen old COM/maps and images remain under
+`output/tests/raycast/redraw-baseline`; logs are `output/logs/raycast-redraw-*`.
+
+| Both CPUs, same bounded probe | Before | Composed columns |
+| --- | ---: | ---: |
+| Viewport bytes written on first unchanged idle update | 4,026 | 0 |
+| Wrong-color writes to sampled gun / crosshair / sentinel bytes during idle | 2 / 2 / 1 | 0 / 0 / 0 |
+| Viewport bytes written during one forward step | 21,914 | 20,448 |
+| Wrong-color writes to sampled gun / crosshair bytes during movement | 2 / 2 | 0 / 0 |
+
+Firing also preserves the sampled solid gun/crosshair bytes; the muzzle flash
+is allowed to change. The old sentinel body sample disappears after a kill.
+Completed initial BMPs are byte-for-byte identical to the old renderer on each
+CPU. Both-compiler model/MMIO checks, full native lifecycle/combat/controls,
+cached relaunch, setup cancellation, palette/audio cleanup, stream and stack
+checks pass. These checks observe transient writes, not only final screenshots.
+
+The controlled movement samples are 577.1 ms on 6502 and 839.9 ms on Z80, versus
+575.7/853.0 ms with the same probes on the old binaries. This addresses visible
+erase/repaint rather than promising a higher frame rate. COMs grow by 366/442
+bytes on 6502/Z80. The 6502 code+BSS end moves from $77EC to $79BB (still below
+the $7D00 stack gate); Z80 fixed-BSS end moves from $7B9D to $7C1B (below the
+boot vectors). Sampled stack reserves remain 476/573 bytes.
+
+Both staged COMs and managed emulator images contain the replacement. Copy only
+the matching `output/sd/<cpu>/GAMES/RAYCAST.COM` to each board. Launch with the
+qualified `GAMES/RAYCAST` to force a reload if a bare command was cached. Restart
+an existing emulator session to load its refreshed SD image.
+
+The initial functional hardware report is recorded; this updated visual behavior
+has not yet been confirmed on hardware. The narrow follow-up is to watch the gun,
+crosshair and sentinel while standing still, walking/turning and firing. Broad
+gameplay/hardware acceptance is not reopened by this graphics-only change.
+
+## Remaining boundary
+
+This is one small playable arena, not original Doom compatibility. Floors and
+ceilings are flat, detail is procedural and aim is horizontal. The later batches
+add the keycard/security door and medkits described above; no WAD loader,
+varying floor heights, save games, music, mouse look or campaign is claimed.
+The earlier redraw measurements/handoff above are historical. Install the
+current matching COM and both OVLs using [the revision-7 handoff](RAYCAST_RESPONSIVE.md).
+Its physical comparison remains pending. Difficulty tuning, higher-rate input,
+stronger wall-clock pacing and further rendering optimization remain open.
+The [remaining optimization inventory](RAYCAST_OPTIMIZATION.md) enumerates known
+candidates and constraints; ordered next work lives in [NEXT_WORK](../NEXT_WORK.md).

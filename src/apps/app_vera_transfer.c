@@ -8,10 +8,15 @@
 #define VERA_ADDR_INC_1 0x10
 void app_vera_set_vram_addr(unsigned long address, unsigned char increment) {
     app_platform_vera_write_reg(VERA_CTRL, 0);
+#ifdef APP_VERA_NATIVE_ADDRESS
+    app_platform_vera_write_address((unsigned int)address,
+                                    (unsigned char)(increment | ((address >> 16) & 1)));
+#else
     app_platform_vera_write_reg(VERA_ADDR_L, (unsigned char)address);
     app_platform_vera_write_reg(VERA_ADDR_M, (unsigned char)(address >> 8));
     app_platform_vera_write_reg(VERA_ADDR_H,
                                 (unsigned char)(increment | ((address >> 16) & 1)));
+#endif
 }
 
 void app_vera_write_vram(const unsigned char* data, unsigned int length) {

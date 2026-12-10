@@ -1,7 +1,12 @@
 #include "foreground.h"
 #include "model.h"
+#include "columns.h"
 #include <string.h>
-static void paint(uint8_t* pixels,uint8_t row,uint8_t count,uint8_t ink) {memset(pixels+row,ink,count);}
+static void paint(uint8_t* pixels,uint8_t row,uint8_t count,uint8_t ink) {
+    uint8_t end=row+count;
+    if(!rc_column_half) memset(pixels+row,ink,count);
+    else for(row=(uint8_t)((row+1)&254);row<end;row+=2) pixels[row]=ink;
+}
 void rc_foreground_build(rc_foreground_work* f) RC_FOREGROUND_CALL {
     uint8_t i,relative,radius,body,eye,col=f->column;
     const rc_billboard* p;

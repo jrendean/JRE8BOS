@@ -217,9 +217,10 @@ APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_ray_6502.s
 endif
 RAYCAST_Z80_DIRECTIONS ?= cached
 RAYCAST_Z80_RAY ?= native
+RAYCAST_Z80_RAY_ADAPTER ?= src/apps/games/raycast/ray_cached_z80.c
 ifeq ($(RAYCAST_Z80_RAY):$(RAYCAST_CACHE):$(RAYCAST_RAYS):$(RAYCAST_Z80_DIRECTIONS),native:angle:cached:cached)
 APP_Z80_OPT_RAYCAST += -DRC_NATIVE_RAY_Z80
-APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/ray_cached_z80.c src/platform/z80/app/raycast_ray_z80.asm
+APP_Z80_SRCS_RAYCAST += $(RAYCAST_Z80_RAY_ADAPTER) src/platform/z80/app/raycast_ray_z80.asm
 endif
 ifeq ($(RAYCAST_Z80_DIRECTIONS),off)
 APP_Z80_OPT_RAYCAST += -DRC_RECIPROCAL_ONLY_Z80
@@ -251,8 +252,159 @@ APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_arithmetic_6502.s
 else
 APP_6502_SRCS_RAYCAST += src/apps/games/raycast/arithmetic.c
 endif
-# The measured Z80 arithmetic candidate regressed; retain C on that CPU.
+# The earlier general Z80 divider regressed. Compare a thin library-ABI
+# adapter separately; the portable C implementation remains selectable.
+RAYCAST_Z80_ARITHMETIC ?= native
+RAYCAST_Z80_ROWS ?= on
+RAYCAST_WALL_STYLE ?= key
+RAYCAST_WALL_COLORS ?= auto
+ifeq ($(RAYCAST_WALL_COLORS),auto)
+RAYCAST_6502_WALL_COLORS ?= table
+RAYCAST_Z80_WALL_COLORS ?= branch
+else
+RAYCAST_6502_WALL_COLORS ?= $(RAYCAST_WALL_COLORS)
+RAYCAST_Z80_WALL_COLORS ?= $(RAYCAST_WALL_COLORS)
+endif
+ifeq ($(RAYCAST_6502_WALL_COLORS),table)
+APP_6502_OPT_RAYCAST += -DRC_WALL_COLOR_TABLE
+endif
+ifeq ($(RAYCAST_Z80_WALL_COLORS),table)
+APP_Z80_OPT_RAYCAST += -DRC_WALL_COLOR_TABLE
+endif
+ifeq ($(RAYCAST_WALL_STYLE),key)
+APP_DEFS_RAYCAST += -DRC_WALL_STYLE_KEY
+endif
+RAYCAST_6502_CLOCK ?= native
+RAYCAST_6502_FRAME_RAYS ?= on
+ifeq ($(RAYCAST_6502_FRAME_RAYS),on)
+ifneq ($(RAYCAST_6502_RAY):$(RAYCAST_CACHE):$(RAYCAST_RAYS),native:angle:cached)
+$(error 6502 frame rays require the native angle cache)
+endif
+APP_6502_OPT_RAYCAST += -DRC_FRAME_RAYS --asm-define RC_FRAME_RAYS_6502 --asm-define RC_ENGINE_CLIENT
+endif
+RAYCAST_6502_HEIGHT ?= native
+RAYCAST_6502_HEIGHT_MEMO ?= on
+ifneq ($(RAYCAST_6502_HEIGHT),reference)
+APP_6502_OPT_RAYCAST += -DRC_WALL_HEIGHT
+ifeq ($(RAYCAST_6502_HEIGHT),native)
+ifneq ($(RAYCAST_ARITHMETIC),native)
+$(error 6502 native height requires native arithmetic)
+endif
+APP_6502_OPT_RAYCAST += --asm-define RC_HEIGHT_NATIVE
+ifeq ($(RAYCAST_6502_HEIGHT_MEMO),on)
+APP_6502_OPT_RAYCAST += --asm-define RC_HEIGHT_MEMO_6502
+endif
+else
+APP_6502_SRCS_RAYCAST += src/apps/games/raycast/wall_height.c
+endif
+endif
+RAYCAST_6502_SETUP ?= packet
+ifeq ($(RAYCAST_6502_CLOCK),native)
+APP_6502_OPT_RAYCAST += -DRC_CLOCK_RAW --asm-define APP_VERA_IRQ_NATIVE
+RAYCAST_6502_REGISTER_LEAVES = on
+endif
+ifeq ($(RAYCAST_6502_CLOCK),fixed)
+APP_6502_OPT_RAYCAST += -DRC_CLOCK_RAW
+APP_6502_SRCS_RAYCAST += src/apps/app_platform_vera_irq.c
+endif
+ifeq ($(RAYCAST_6502_SETUP),packet)
+APP_6502_OPT_RAYCAST += -DRC_COLUMN_REGS8 --asm-define APP_VERA_REGS8_NATIVE
+RAYCAST_6502_REGISTER_LEAVES = on
+endif
+ifeq ($(RAYCAST_6502_REGISTER_LEAVES),on)
+APP_6502_SRCS_RAYCAST += src/platform/6502/common/vera_registers_6502.s
+endif
+RAYCAST_6502_HALF_GROUP ?= 2
+RAYCAST_6502_PRODUCT_PAIR ?= on
+ifeq ($(RAYCAST_6502_PRODUCT_PAIR),on)
+APP_6502_OPT_RAYCAST += --asm-define RC_RAY_PRODUCT_PAIR_6502
+endif
+RAYCAST_6502_ZERO_PRODUCT ?= on
+ifeq ($(RAYCAST_6502_ZERO_PRODUCT),on)
+APP_6502_OPT_RAYCAST += --asm-define RC_RAY_ZERO_6502
+endif
+APP_6502_OPT_RAYCAST += --asm-define RC_COLUMN_HALF_GROUP=$(RAYCAST_6502_HALF_GROUP)
+RAYCAST_Z80_ROW_LIMIT ?= 80
+APP_Z80_OPT_RAYCAST += -DRC_ROW_LIMIT=$(RAYCAST_Z80_ROW_LIMIT)
+RAYCAST_Z80_SHAPES ?= on
+RAYCAST_Z80_ACTOR_LIVE ?= on
+RAYCAST_Z80_SHAPE_PACK ?= on
+RAYCAST_Z80_FRAME_RAYS ?= on
+RAYCAST_Z80_READY ?= native
+ifeq ($(RAYCAST_Z80_READY),native)
+ifneq ($(RAYCAST_Z80_FRAME_RAYS),on)
+$(error Native ready rays require frame angle setup)
+endif
+APP_Z80_OPT_RAYCAST += -DRC_RAY_READY_NATIVE
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_ready_z80.asm
+endif
+RAYCAST_Z80_CLOCK ?= native
+ifneq ($(RAYCAST_Z80_CLOCK),generic)
+APP_Z80_OPT_RAYCAST += -DRC_CLOCK_RAW
+ifeq ($(RAYCAST_Z80_CLOCK),native)
+APP_Z80_SRCS_RAYCAST += src/platform/z80/common/vera_irq_z80.asm
+else
+APP_Z80_SRCS_RAYCAST += src/apps/app_platform_vera_irq.c
+endif
+endif
+ifeq ($(RAYCAST_Z80_FRAME_RAYS),on)
+ifneq ($(RAYCAST_Z80_RAY):$(RAYCAST_CACHE):$(RAYCAST_RAYS):$(RAYCAST_Z80_DIRECTIONS),native:angle:cached:cached)
+$(error Frame rays require the native Z80 angle cache adapter)
+endif
+APP_Z80_OPT_RAYCAST += -DRC_FRAME_RAYS
+endif
+ifeq ($(RAYCAST_Z80_SHAPE_PACK),on)
+APP_Z80_OPT_RAYCAST += -DRC_ACTOR_PACK
+endif
+RAYCAST_Z80_PRODUCT_PAIR ?= on
+RAYCAST_Z80_ABS_CACHE ?= on
+ifeq ($(RAYCAST_Z80_ABS_CACHE),on)
+ifneq ($(RAYCAST_Z80_FRAME_RAYS),on)
+$(error Cached ray magnitudes require frame rays)
+endif
+APP_Z80_OPT_RAYCAST += -DRC_RAY_ABS_CACHE -Ca-DRC_RAY_ABS_CACHE
+endif
+ifeq ($(RAYCAST_Z80_PRODUCT_PAIR),on)
+APP_Z80_OPT_RAYCAST += -Ca-DRC_RAY_PRODUCT_PAIR
+endif
+ifeq ($(RAYCAST_Z80_ACTOR_LIVE),on)
+APP_Z80_OPT_RAYCAST += -DRC_ACTOR_LIVE
+endif
+ifeq ($(RAYCAST_Z80_SHAPES),on)
+APP_Z80_OPT_RAYCAST += -DRC_ACTOR_SHAPES
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/actor_shape_tables.c
+endif
+ifeq ($(RAYCAST_Z80_ROWS),on)
+APP_Z80_OPT_RAYCAST += -DRC_COLUMN_ROWS -Ca-DRC_COLUMN_ROWS_NATIVE
+else ifeq ($(RAYCAST_Z80_ROWS),c)
+APP_Z80_OPT_RAYCAST += -DRC_COLUMN_ROWS
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/column_rows.c
+endif
+RAYCAST_Z80_RECIP_TABLE ?= on
+ifeq ($(RAYCAST_Z80_RECIP_TABLE),on)
+APP_Z80_OPT_RAYCAST += -DRC_RECIP_TABLE -Ca-DRC_RECIP_TABLE
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/reciprocal_table.c
+endif
+RAYCAST_Z80_CAST_LOCAL ?= on
+RAYCAST_Z80_CAST_ARGS ?= stream
+ifeq ($(RAYCAST_Z80_CAST_ARGS),stream)
+ifneq ($(RAYCAST_Z80_CAST_LOCAL),on)
+$(error Streaming cast arguments require local map storage)
+endif
+APP_Z80_OPT_RAYCAST += -Ca-DRC_CAST_ARGS_STREAM
+endif
+ifeq ($(RAYCAST_Z80_CAST_LOCAL),on)
+APP_Z80_OPT_RAYCAST += -DRC_CAST_LOCAL -Ca-DRC_CAST_LOCAL
+endif
+RAYCAST_Z80_SEAM_SPLIT ?= on
+ifeq ($(RAYCAST_Z80_SEAM_SPLIT),on)
+APP_Z80_OPT_RAYCAST += -DRC_SEAM_SPLIT -Ca-DRC_SEAM_SPLIT
+endif
+ifeq ($(RAYCAST_Z80_ARITHMETIC),native)
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_arithmetic_z80.asm
+else
 APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/arithmetic.c
+endif
 RAYCAST_WALL ?= native
 ifeq ($(RAYCAST_WALL),native)
 APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_wall_6502.s
@@ -263,24 +415,105 @@ APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/wall.c
 endif
 RAYCAST_ADDRESS ?= native
 APP_SRCS_RAYCAST += src/apps/games/raycast/columns.c
+APP_SRCS_RAYCAST += src/apps/games/raycast/render_mode.c
+APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_even_fill_6502.s
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_fill_z80.asm
 ifneq ($(RAYCAST_ADDRESS),native)
 APP_SRCS_RAYCAST += src/apps/app_platform_vera_address.c
 endif
 APP_SRCS_RAYCAST += src/apps/games/raycast/render_order.c
 APP_DEFS_RAYCAST += -DRC_ORDER_NATIVE_6502
 APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_order_6502.s
+RAYCAST_Z80_ORDER ?= native
+ifeq ($(RAYCAST_Z80_ORDER),native)
+APP_Z80_OPT_RAYCAST += -DRC_ORDER_NATIVE_Z80 -Ca-DRC_ORDER_NATIVE_Z80
+RAYCAST_Z80_RENDER_SUPPORT = on
+endif
 RAYCAST_COLUMNS ?= paired
+RAYCAST_Z80_STREAM ?= outi
+ifeq ($(RAYCAST_Z80_STREAM),outi)
+ifneq ($(RAYCAST_COLUMNS),paired)
+$(error OUTI stream requires paired columns)
+endif
+APP_Z80_OPT_RAYCAST += -Ca-DRC_COLUMN_OUTI
+endif
+RAYCAST_Z80_SETUP ?= packet
+RAYCAST_Z80_HEIGHT ?= native
+RAYCAST_Z80_RATIO ?= native
+RAYCAST_Z80_PAGE_COLUMN ?= on
+ifeq ($(RAYCAST_Z80_PAGE_COLUMN),on)
+RAYCAST_Z80_ENGINE_OPTIONS += -PageColumn
+endif
+ifeq ($(RAYCAST_Z80_RATIO),native)
+APP_Z80_OPT_RAYCAST += -DRC_RATIO_NATIVE
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_ratio_z80.asm
+endif
+ifneq ($(RAYCAST_Z80_HEIGHT),reference)
+APP_Z80_OPT_RAYCAST += -DRC_WALL_HEIGHT
+ifeq ($(RAYCAST_Z80_HEIGHT),native)
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_height_z80.asm
+else
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/wall_height.c
+ifeq ($(RAYCAST_Z80_HEIGHT),memo)
+APP_Z80_OPT_RAYCAST += -DRC_HEIGHT_MEMO
+endif
+endif
+endif
+RAYCAST_Z80_PACING ?= queue
+ifeq ($(RAYCAST_Z80_PACING),queue)
+APP_Z80_OPT_RAYCAST += -DRC_READY_COMMANDS
+endif
+ifeq ($(RAYCAST_Z80_SETUP),packet)
+APP_Z80_OPT_RAYCAST += -DRC_COLUMN_REGS8
+APP_Z80_SRCS_RAYCAST += src/platform/z80/common/vera_regs8_z80.asm
+endif
 ifeq ($(RAYCAST_COLUMNS),paired)
 APP_DEFS_RAYCAST += -DRC_PAIRED_COLUMNS
 APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_columns_6502.s
 APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_columns_z80.asm
 endif
 RAYCAST_FOREGROUND ?= native
+RAYCAST_Z80_FOREGROUND_SKIP ?= on
+ifeq ($(RAYCAST_Z80_FOREGROUND_SKIP),on)
+APP_Z80_OPT_RAYCAST += -Ca-DRC_FOREGROUND_SKIP
+endif
 ifeq ($(RAYCAST_FOREGROUND),native)
 APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_foreground_6502.s
 APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_foreground_z80.asm
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/foreground_coverage.c
+RAYCAST_Z80_COVERAGE ?= native
+RAYCAST_Z80_WALL_PAIR ?= on
+RAYCAST_Z80_PAIR_TAG ?= native
+RAYCAST_Z80_PAIR_OVERPAINT ?= on
+RAYCAST_Z80_STATIC_COLUMN ?= on
+ifeq ($(RAYCAST_Z80_STATIC_COLUMN),on)
+APP_Z80_OPT_RAYCAST += -DRC_RENDER_STATIC_COLUMN
+endif
+ifeq ($(RAYCAST_Z80_WALL_PAIR),on)
+APP_Z80_OPT_RAYCAST += -DRC_WALL_PAIR
+ifeq ($(RAYCAST_Z80_PAIR_OVERPAINT),on)
+APP_Z80_OPT_RAYCAST += -DRC_WALL_PAIR_OVERPAINT -Ca-DRC_WALL_PAIR_OVERPAINT
+endif
+ifneq ($(RAYCAST_Z80_PAIR_TAG),inline)
+APP_Z80_OPT_RAYCAST += -DRC_WALL_PAIR_LEAF
+ifeq ($(RAYCAST_Z80_PAIR_TAG),native)
+APP_Z80_OPT_RAYCAST += -Ca-DRC_WALL_PAIR_LEAF
+RAYCAST_Z80_RENDER_SUPPORT = on
+else
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/wall_pair.c
+endif
+endif
+endif
+ifeq ($(RAYCAST_Z80_COVERAGE),native)
+APP_Z80_OPT_RAYCAST += -DRC_COVERAGE_NATIVE -Ca-DRC_COVERAGE_NATIVE
+RAYCAST_Z80_RENDER_SUPPORT = on
+endif
+APP_Z80_OPT_RAYCAST += -DRC_FOREGROUND_COVERAGE
 else
 APP_SRCS_RAYCAST += src/apps/games/raycast/foreground.c
+endif
+ifeq ($(RAYCAST_Z80_RENDER_SUPPORT),on)
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_render_support_z80.asm
 endif
 ifeq ($(RAYCAST_ADDRESS),native)
 APP_DEFS_RAYCAST += -DAPP_VERA_NATIVE_ADDRESS
@@ -601,6 +834,7 @@ app_6502_$(1): system_6502
 endef
 
 $(foreach app,$(filter-out BASIC VI EDIT GAMECFG,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
+$(eval $(call APP_6502_RULE,RAYBENCH))
 
 app_6502_EDIT: app_6502_VI
 	$(PS_SCRIPT) scripts/build_editor.ps1 -Frontend EDIT -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
@@ -706,6 +940,7 @@ app_z80_$(1): system_z80
 endef
 
 $(foreach app,$(filter-out BASIC VI EDIT GAMECFG MODPLAY,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
+$(eval $(call APP_Z80_RULE,RAYBENCH))
 
 app_6502_MODPLAY: file_picker_6502
 
@@ -763,9 +998,21 @@ clean:
 raycast_engine_6502:
 	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine 6502 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)"
 raycast_engine_z80:
-	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine z80 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine z80 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)" $(RAYCAST_Z80_ENGINE_OPTIONS)
 app_6502_RAYCAST: raycast_engine_6502
 app_z80_RAYCAST: raycast_engine_z80
+# Diagnostic-only frontend: reuse the selected renderer, ABI and controls.
+# Keep out of APP_NAMES so ordinary game/system builds stay unchanged.
+APP_SRCS_RAYBENCH = $(APP_SRCS_RAYCAST) src/apps/app_serial_debug.c src/apps/app_platform_serial.c
+APP_DEFS_RAYBENCH = $(APP_DEFS_RAYCAST) -DRC_BOARD_BENCH
+APP_6502_OPT_RAYBENCH = $(APP_6502_OPT_RAYCAST)
+APP_Z80_OPT_RAYBENCH = $(APP_Z80_OPT_RAYCAST)
+APP_6502_SRCS_RAYBENCH = $(APP_6502_SRCS_RAYCAST)
+APP_Z80_SRCS_RAYBENCH = $(APP_Z80_SRCS_RAYCAST)
+app_6502_RAYBENCH: raycast_engine_6502
+app_z80_RAYBENCH: raycast_engine_z80
+.PHONY: app_6502_RAYBENCH app_z80_RAYBENCH raybench
+raybench: app_6502_RAYBENCH app_z80_RAYBENCH
 raycast: app_6502_RAYCAST app_z80_RAYCAST
 	$(PS_SCRIPT) scripts/stage_raycast.ps1 -OutputRoot "$(OUTDIR)"
 test_raycast:

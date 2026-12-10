@@ -14,13 +14,28 @@ static unsigned watch_count,watch_bad[3],watch_writes[3],watch_view_writes;
 static unsigned watch_first_column,expect_center_order;
 static uint64_t watch_center_last,watch_pose;
 static uint8_t responsive_reference[23040];
+static uint8_t shadow_view[23040],changed_low[80],changed_high[80];
+static unsigned changed_bytes,watch_half,column_pc;
+static unsigned bench_active_at,bench_id_at,bench_running;
+static uint64_t bench_start,bench_reads,bench_cycles[8];
+static uint8_t bench_view[2][23040];
+static const char* bench_map;
+static unsigned bench_sample_pc,bench_game_pc,bench_frame_at,bench_sync;
+static unsigned bench_samples,bench_applied,bench_shown;
+static uint64_t bench_sample_time[32],bench_delay_sum,bench_delay_max;
 static uint8_t watch_expected[3];
 static const unsigned watch_address[3]={0x10000+164*160+78,0x10000+104*160+78,0x10000+112*160+84};
 static unsigned cost_active;
 static const char* capture_prefix;
 static const char* capture_cpu;
 static unsigned hit_pending_at,hit_expiry_checked;
+static unsigned rows_pc,pair_pc,rows_half_at,rows_return,rows_sync,rows_column,rows_source,rows_checked;
+static uint8_t rows_column_bytes[144];
+static emu_cpu_state rows_registers;
+static void column_equivalence(const emu_cpu_cycle* c);
 static void cost_trace(const emu_cpu_cycle* c);
+static void cost_begin(const char* map);
+static void cost_report(const char* cpu);
 #define CHECK(c) do {if(!(c)){fprintf(stderr,"FAIL %u: %s\n%s\n",__LINE__,#c,serial);exit(1);}}while(0)
 #include "../../common/guest_video.h"
 static void output(void* context,emu_tick tick,uint8_t data) {
@@ -32,7 +47,39 @@ static void cycles(uint64_t n) {CHECK(emu_runner_cycles(&runner,n)==EMU_OK);}
 static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) {
     emu_cpu_state state;unsigned pc,op,sp;
     (void)context;CHECK(result==EMU_OK);
+    if(rows_pc) column_equivalence(c);
+    if(bench_active_at && c->active && c->bus.space==EMU_MEMORY && c->bus.direction==EMU_WRITE && c->bus.address==bench_active_at) {
+        unsigned id=machine->ram[bench_id_at];
+        if(c->bus.data && id<8) {CHECK(!bench_running);bench_running=1;bench_start=runner.cycles;bench_reads=machine->vera.card.reads;bench_samples=bench_applied=bench_shown=0;bench_delay_sum=bench_delay_max=0;if(getenv("JRE8BOS_RAYCAST_BENCH_COST")) cost_begin(bench_map);}
+        else if(bench_running) {
+            unsigned row,x;CHECK(id<8);bench_running=0;bench_cycles[id]=runner.cycles-bench_start;CHECK(bench_reads==machine->vera.card.reads);
+            if(bench_sample_pc && id>=4) {
+                CHECK(bench_samples>=32 && bench_applied==32 && bench_shown==32);
+                printf("PRESENT cpu=%s id=%u commands=32 mean_cycles=%llu max_cycles=%llu\n",capture_cpu,id,(unsigned long long)(bench_delay_sum/32),(unsigned long long)bench_delay_max);
+            }
+            if(cost_active){printf("BENCH_COST cpu=%s id=%u\n",capture_cpu,id);cost_report(capture_cpu);}
+            if(!(id&3)) memcpy(bench_view[id/4],machine->vera.vram+0x11400,23040);
+            else for(row=0;row<144;++row) for(x=0;x<160;++x) {
+                unsigned char expected=((id&3)!=3 && (row&1))?0x11:bench_view[id/4][row*160+x];
+                CHECK(machine->vera.vram[0x11400+row*160+x]==expected);
+            }
+        }
+    }
+    if(bench_sample_pc && bench_running && machine->ram[bench_id_at]>=4) {
+        if(c->sync && !bench_sync && c->active && c->bus.direction==EMU_READ) {
+            if(c->bus.address==bench_sample_pc) {if(bench_samples<32) bench_sample_time[bench_samples]=runner.cycles;++bench_samples;}
+            if(c->bus.address==bench_game_pc) {CHECK(bench_applied<32 && bench_applied<bench_samples);++bench_applied;}
+        }
+        if(c->active && c->bus.space==EMU_MEMORY && c->bus.direction==EMU_WRITE && c->bus.address==bench_frame_at) {
+            while(bench_shown<bench_applied) {
+                uint64_t delay=runner.cycles-bench_sample_time[bench_shown++];
+                bench_delay_sum+=delay;if(delay>bench_delay_max) bench_delay_max=delay;
+            }
+        }
+    }
+    bench_sync=(unsigned)c->sync;
     if(cost_active) cost_trace(c);
+    if(column_pc && c->sync && c->active && c->bus.direction==EMU_READ && c->bus.address==column_pc) CHECK(machine->vera.ctrl==0);
     if(watch_count && c->active && c->bus.direction==EMU_WRITE &&
        ((machine->board->id==EMU_6502 && c->bus.space==EMU_MEMORY && (c->bus.address==0xfe63 || c->bus.address==0xfe64)) ||
         (machine->board->id==EMU_Z80 && c->bus.space==EMU_IO && ((c->bus.address&255)==0x63 || (c->bus.address&255)==0x64)))) {
@@ -42,6 +89,12 @@ static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) 
         unsigned addr=(machine->vera.address[port]+((machine->vera.address_high[port]&8)?step:0x20000-step))&0x1ffff;
         if(addr>=0x10000+32*160 && addr<0x10000+176*160) {
             unsigned col=((addr-0x11400)%160)/2;
+            unsigned offset=addr-0x11400,row=offset/160;
+            if(shadow_view[offset]!=c->bus.data) {
+                ++changed_bytes;if(row<changed_low[col]) changed_low[col]=(uint8_t)row;
+                if(row>changed_high[col]) changed_high[col]=(uint8_t)row;
+                shadow_view[offset]=c->bus.data;
+            }
             if(!watch_view_writes) watch_first_column=col;
             ++watch_view_writes;
             if(col==39 || col==40) watch_center_last=runner.cycles;
@@ -91,6 +144,46 @@ static unsigned peek(unsigned addr) {
     CHECK(emu_machine_peek(machine,EMU_MEMORY,(uint16_t)(addr+1),&hi)==EMU_OK);
     return lo|((unsigned)hi<<8);
 }
+#include "composed.inc"
+/* Read-only oracle for partial transfers: the already composed full RAM
+ * column is the expected image, including every byte outside the dirty span.
+ * Check both VRAM stripes at the raw leaf's return, before another callback. */
+static void column_equivalence(const emu_cpu_cycle* c) {
+    if(c->sync && !rows_sync && c->active && c->bus.direction==EMU_READ) {
+        unsigned pc=c->bus.address,y;
+        emu_cpu_state state;
+        if(composed_wall_pc && (pc==composed_wall_pc || pc==composed_fg_pc)) {
+            state=emu_cpu_inspect(runner.cpu);composed_begin(pc,&state);
+        }
+        if(rows_return && pc==rows_return) {
+            state=emu_cpu_inspect(runner.cpu);
+            CHECK(state.ix==rows_registers.ix && state.iy==rows_registers.iy);
+            CHECK(state.af2==rows_registers.af2 && state.bc2==rows_registers.bc2 && state.de2==rows_registers.de2 && state.hl2==rows_registers.hl2);
+            CHECK(!memcmp(machine->ram+rows_source,rows_column_bytes,144));
+            for(y=0;y<144;++y) if(!machine->ram[rows_half_at] || !(y&1)) {
+                unsigned address=0x11400+y*160+rows_column*2;
+                CHECK(machine->vera.vram[address]==rows_column_bytes[y] && machine->vera.vram[address+1]==rows_column_bytes[y]);
+            }
+            rows_return=0;++rows_checked;
+        }
+        if(pc==rows_pc || pc==pair_pc) {
+            unsigned address=machine->vera.address[0],row;
+            CHECK(!rows_return && address>=0x11400 && address<0x16e00);
+            state=emu_cpu_inspect(runner.cpu);rows_registers=state;
+            row=(address-0x11400)/160;rows_column=((address-0x11400)%160)/2;
+            rows_source=(pc==rows_pc?peek(state.hl):state.hl)-row;
+            CHECK(rows_source>=0x1000 && rows_source+144<=0x8000);
+            if(composed_wall_pc) {
+                CHECK(composed_ready);
+                for(y=0;y<144;++y) if(!machine->ram[rows_half_at] || !(y&1))
+                    CHECK(machine->ram[rows_source+y]==composed_pixels[y]);
+                composed_ready=0;++composed_checked;
+            }
+            memcpy(rows_column_bytes,machine->ram+rows_source,144);rows_return=peek(state.sp);
+        }
+    }
+    rows_sync=(unsigned)c->sync;
+}
 static uint64_t next_frame(unsigned addr,unsigned old) {
     uint64_t start=runner.cycles;
     while(peek(addr)==old && runner.cycles-start<200000000) cycles(1000);
@@ -98,12 +191,17 @@ static uint64_t next_frame(unsigned addr,unsigned old) {
 }
 static void watch_begin(unsigned count) {
     unsigned i;watch_count=count;watch_view_writes=0;watch_pose=watch_center_last=0;watch_first_column=80;
+    memcpy(shadow_view,machine->vera.vram+0x11400,sizeof shadow_view);
+    memset(changed_low,144,sizeof changed_low);memset(changed_high,0,sizeof changed_high);changed_bytes=0;
     for(i=0;i<3;++i) {watch_expected[i]=machine->vera.vram[watch_address[i]];watch_bad[i]=watch_writes[i]=0;}
 }
 static void watch_end(const char* cpu,const char* phase,unsigned stationary) {
+    unsigned col,ideal=0;
     unsigned i,bad=0;
     for(i=0;i<watch_count;++i) bad+=watch_bad[i];
     printf("REDRAW cpu=%s phase=%s view_writes=%u gun_bad=%u crosshair_bad=%u sentinel_bad=%u\n",cpu,phase,watch_view_writes,watch_bad[0],watch_bad[1],watch_bad[2]);
+    for(col=0;col<80;++col) if(changed_low[col]<144) ideal+=2*((changed_high[col]-changed_low[col])/(watch_half?2:1)+1);
+    printf("TRAFFIC cpu=%s phase=%s written=%u changed=%u bounding_span_bytes=%u\n",cpu,phase,watch_view_writes,changed_bytes,ideal);
     watch_count=0;
     if(!getenv("JRE8BOS_RAYCAST_REDRAW_BASELINE")) {CHECK(!bad);if(stationary) CHECK(!watch_view_writes);}
     if(watch_pose && watch_center_last>=watch_pose) {
@@ -212,9 +310,11 @@ static void changed(unsigned at,unsigned old) {
     CHECK(peek(at)!=old);
 }
 static uint64_t move_once(const char* key,unsigned at,int delta,unsigned frames) {
-    unsigned before=peek(at),old;uint64_t start;
+    unsigned before=peek(at),old;uint64_t start,delivered=runner.cycles;
     send(key);changed(at,before);old=peek(frames);start=runner.cycles;if(watch_count) watch_pose=start;next_frame(frames,old);
-    CHECK(peek(at)==(unsigned)(before+delta));return runner.cycles-start;
+    CHECK(peek(at)==(unsigned)(before+delta));
+    if(getenv("JRE8BOS_RAYCAST_COST")) printf("LATENCY cpu=%s sample_cycles=%llu complete_cycles=%llu\n",capture_cpu,(unsigned long long)(start-delivered),(unsigned long long)(runner.cycles-delivered));
+    return runner.cycles-start;
 }
 static void fire_sentinel(unsigned world,unsigned frames) {
     unsigned old;char path[1024];
@@ -248,10 +348,37 @@ static void responsive_check(void) {
     for(row=0;row<144;++row) for(x=0;x<160;++x)
         CHECK(machine->vera.vram[0x11400+row*160+x]==(row&1?0x11:responsive_reference[row*160+x]));
 }
+/* Host-only controlled fixtures. These are sampled scenes, not a proof of the
+ * worst possible game frame. Mutate state only while the real game is paused. */
+static void scene_samples(unsigned frames,unsigned camera,unsigned world,unsigned map_at,const char* map) {
+    static const char* names[]={"open","near-wall","five-actors"};
+    static const unsigned xs[]={384,288,1920},ys[]={384,288,3200},angles[]={0,64,96};
+    unsigned scene,i,n,old,angle;uint64_t start,elapsed,maximum,reads;
+    for(scene=0;scene<3;++scene) {
+        reset_game(frames,world);send("p");paused_label();
+        put_word(camera,xs[scene]);put_word(camera+2,ys[scene]);machine->ram[camera+4]=(uint8_t)angles[scene];
+        CHECK(!machine->ram[map_at+(ys[scene]>>8)*16+(xs[scene]>>8)]);
+        for(i=0;i<5;++i) {
+            unsigned x=1664+i*80,y=2816;
+            put_word(world+i*5,x);put_word(world+i*5+2,y);machine->ram[world+i*5+4]=(uint8_t)(scene==2?2:0);
+            CHECK(!machine->ram[map_at+(y>>8)*16+(x>>8)]);
+        }
+        send("p");old=peek(frames);next_frame(frames,old);maximum=0;reads=machine->vera.card.reads;
+        cost_begin(map);
+        for(n=0;n<3;++n) {
+            angle=peek(camera+4)&255;send("d");wait_value(camera+4,(uint8_t)((angle+1)&127));
+            old=peek(frames);start=runner.cycles;next_frame(frames,old);elapsed=runner.cycles-start;
+            if(elapsed>maximum) maximum=elapsed;
+            printf("SCENE cpu=%s name=%s sample=%u cycles=%llu\n",capture_cpu,names[scene],n,(unsigned long long)elapsed);
+        }
+        CHECK(reads==machine->vera.card.reads);cost_report(capture_cpu);
+        printf("TAIL cpu=%s name=%s samples=3 max_cycles=%llu\n",capture_cpu,names[scene],(unsigned long long)maximum);
+    }
+}
 int main(int argc,char** argv) {
     unsigned frames,camera,world,scene,offset,run,i,old,angle,turned,queued,map_at,video,dropped,ticks;
     uint64_t elapsed,start,next,reads,device_frames;uint8_t saved[512];char path[1024],engine_map[1024];const char* slash;
-    if(argc==5 && (!strcmp(argv[1],"transfer") || !strcmp(argv[1],"kernel") || !strcmp(argv[1],"sweep") || !strcmp(argv[1],"columns") || !strcmp(argv[1],"half-columns"))) return transfer_probe(argv);
+    if(argc==5 && (!strcmp(argv[1],"transfer") || !strcmp(argv[1],"irq") || !strcmp(argv[1],"kernel") || !strcmp(argv[1],"sweep") || !strcmp(argv[1],"columns") || !strcmp(argv[1],"half-columns") || !strcmp(argv[1],"rows") || !strcmp(argv[1],"half-rows"))) return transfer_probe(argv);
     CHECK(argc==6);capture_prefix=argv[5];capture_cpu=argv[1];
     CHECK(argc==6);machine=malloc(sizeof *machine);CHECK(machine);CHECK(emu_board_find(argv[1]));
     emu_machine_init(machine,emu_board_find(argv[1]));CHECK(emu_rom_load(machine,argv[2])==EMU_OK);
@@ -259,21 +386,62 @@ int main(int argc,char** argv) {
     wait_text(0,"A:\\>");offset=used;send("CD GAMES\r");wait_text(offset,"GAMES>");
     frames=symbol(argv[4],"_rc_frames");camera=symbol(argv[4],"_rc_camera");world=symbol(argv[4],"_rc_world");scene=symbol(argv[4],"_rc_scene");
     expect_center_order=symbol_find(argv[4],"_rc_render_column")!=0;
+    column_pc=symbol_find(argv[4],"_rc_column_write");
+    if(machine->board->id==EMU_Z80) {
+        rows_pc=symbol_find(argv[4],"_rc_column_pair_rows");
+        if(rows_pc){
+            pair_pc=symbol(argv[4],"_rc_column_pair_span");rows_half_at=symbol(argv[4],"_rc_column_half");
+            composed_wall_pc=symbol(argv[4],"_rc_wall_build");composed_fg_pc=symbol(argv[4],"_rc_foreground_build");
+        }
+    }
     hit_pending_at=symbol_find(argv[4],"_rc_hit_pending");
     video=symbol(argv[4],"_rc_video_frames");dropped=symbol(argv[4],"_rc_dropped_steps");
     slash=strrchr(argv[4],'/');if(!slash) slash=strrchr(argv[4],'\\');CHECK(slash);
     snprintf(engine_map,sizeof engine_map,"%.*s/raycast-build/RAYENG.map",(int)(slash-argv[4]),argv[4]);map_at=symbol(engine_map,"_rc_map");
     memcpy(saved,machine->vera.vram+0x1fa00,512);
+    if(getenv("JRE8BOS_RAYCAST_BOARD_BENCH")) {
+        const char* record;unsigned id,drawn,steps,video_count,drops,pose,health,health_first=0,count=0;
+        bench_map=argv[4];bench_active_at=symbol(argv[4],"_rc_bench_active");bench_id_at=symbol(argv[4],"_rc_bench_id");runner.trace=stack_trace;
+        if(machine->board->id==EMU_Z80 && getenv("JRE8BOS_RAYCAST_BENCH_LATENCY")) {
+            bench_sample_pc=symbol(argv[4],"_sample");bench_game_pc=symbol(engine_map,"_rc_game_tick");bench_frame_at=frames;
+        }
+        offset=used;send("RAYBENCH\r");wait_text(offset,"RAYBENCH: complete");wait_text(offset,"GAMES>");
+        record=serial+offset;
+        while((record=strstr(record,"RB DATA "))!=NULL) {
+            CHECK(sscanf(record,"RB DATA %x frames=%x steps=%x video=%x dropped=%x angle=%x health=%x",&id,&drawn,&steps,&video_count,&drops,&pose,&health)==7);
+            if(!(id==count && id<8 && steps==32 && !drops && drawn>0 && drawn<=32 && bench_cycles[id])) {
+                printf("BENCH_REJECT id=%u expected=%u frames=%u steps=%u drops=%u cycles=%llu\n",id,count,drawn,steps,drops,(unsigned long long)(id<8?bench_cycles[id]:0));fflush(stdout);
+            }
+            CHECK(id==count && id<8 && steps==32 && !drops && drawn>0 && drawn<=32 && bench_cycles[id]);
+            if(id<4) CHECK(drawn==32 && pose==96 && health==100);
+            else {CHECK(pose==0 && video_count>=192);if(id==4) health_first=health;CHECK(health==health_first);}
+            printf("BOARD cpu=%s id=%u mode=%s phase=%s cycles=%llu frames=%u steps=%u video=%u health=%u\n",capture_cpu,id,(id&3)==1 || (id&3)==2?"40R":"40",id<4?"render":"paced",(unsigned long long)bench_cycles[id],drawn,steps,video_count,health);
+            ++count;++record;
+        }
+        CHECK(count==8 && !bench_running);silence();CHECK(machine->vera.regs[13]!=6);
+        CHECK(!memcmp(machine->vera.vram+0x1fa20,saved+32,480));
+        if(machine->board->id==EMU_6502) {CHECK(soft_min>=0x7d00);printf("BENCH STACK cpu=6502 used=%u\n",0x7f00-soft_min);}
+        else {CHECK(z80_min>=0x8000);printf("BENCH STACK cpu=z80 minimum=%04X\n",z80_min);}
+        offset=used;send("RAYBENCH\r");wait_text(offset,"RB BEGIN 0000");send("q");wait_text(offset,"GAMES>");CHECK(strstr(serial+offset,"RAYBENCH: cancelled"));
+        offset=used;send("RAYBENCH\r");cycles(200000);send("\003");wait_text(offset,"GAMES>");
+        CHECK(machine->vera.regs[13]!=6);silence();CHECK(!memcmp(machine->vera.vram+0x1fa20,saved+32,480));
+        puts("PASS: board benchmark sequence, real sampler, no timed SD reads, stack, cancellation and cleanup");
+        if(rows_pc){CHECK(rows_checked && !rows_return);printf("COLUMN_EQUIV cpu=z80 checked=%u full-column pixels/source/registers composed=%u\n",rows_checked,composed_checked);}
+        emu_runner_destroy(&runner);emu_machine_destroy(machine);free(machine);return 0;
+    }
     for(run=0;run<2;++run) {
         if(!run) runner.trace=stack_trace;
         memset(machine->vera.vram+0x10000+29*8*160+3*4,0,4);
-        offset=used;send("RAYCAST\r");wait_text(offset,"RAYCAST: native");
+        start=runner.cycles;offset=used;send("RAYCAST\r");wait_text(offset,"RAYCAST: native");
         if(getenv("JRE8BOS_RAYCAST_FAULT") && !strcmp(getenv("JRE8BOS_RAYCAST_FAULT"),"menu")) goto fault_exit;
         label(3,29,expect_center_order?"T:AUTO []:SPEED V:80/40/40R":"T: AUTO TURN []: SPEED V: DETAIL",6);
+        printf("TRANSITION cpu=%s phase=title cached=%u cycles=%llu\n",capture_cpu,run,(unsigned long long)(runner.cycles-start));
         CHECK(!(peek(scene)&255));snprintf(path,sizeof path,"%s-%s-title.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
         if(!run) {
-            send("h");label(8,6,"FIELD MANUAL",14);CHECK((peek(scene)&255)==2);
-            send(" ");label(8,6,"SECTOR 7 / LOCKDOWN",14);CHECK(!(peek(scene)&255));
+            start=runner.cycles;send("h");label(8,6,"FIELD MANUAL",14);CHECK((peek(scene)&255)==2);
+            printf("TRANSITION cpu=%s phase=help cycles=%llu\n",capture_cpu,(unsigned long long)(runner.cycles-start));
+            start=runner.cycles;send(" ");label(8,6,"SECTOR 7 / LOCKDOWN",14);CHECK(!(peek(scene)&255));
+            printf("TRANSITION cpu=%s phase=help-return cycles=%llu\n",capture_cpu,(unsigned long long)(runner.cycles-start));
         }
         send(" ");
         if(getenv("JRE8BOS_RAYCAST_FAULT")) goto fault_exit;
@@ -282,12 +450,20 @@ int main(int argc,char** argv) {
         digit(9,'1');digit(10,'0');digit(11,'0');digit(25,'0');digit(26,'0');digit(27,'0');
         CHECK(setting_matches(8,'1') && setting_matches(25,'8'));
         snprintf(path,sizeof path,"%s-%s-start.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+        if(getenv("JRE8BOS_RAYCAST_DETAIL40")) {
+            send("v");wait_setting(25,'4');old=peek(frames);next_frame(frames,old);reset_game(frames,world);
+        }
         if(getenv("JRE8BOS_RAYCAST_RESPONSIVE")) {
             CHECK(expect_center_order);
             send("v");wait_setting(25,'4');old=peek(frames);next_frame(frames,old);
-            send("v");wait_setting(27,'R');old=peek(frames);next_frame(frames,old);
+            start=runner.cycles;send("v");wait_setting(27,'R');old=peek(frames);next_frame(frames,old);
+            printf("TRANSITION cpu=%s phase=40R-entry cycles=%llu\n",capture_cpu,(unsigned long long)(runner.cycles-start));
             reset_game(frames,world);
             snprintf(path,sizeof path,"%s-%s-responsive.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+        }
+        watch_half=getenv("JRE8BOS_RAYCAST_RESPONSIVE")!=NULL;
+        if(getenv("JRE8BOS_RAYCAST_SCENARIOS")) {
+            scene_samples(frames,camera,world,map_at,argv[4]);offset=used;send("q");wait_text(offset,"GAMES>");if(rows_pc) printf("COLUMN_EQUIV cpu=z80 checked=%u composed=%u\n",rows_checked,composed_checked);return 0;
         }
         if(!run) {watch_begin(3);old=peek(frames);next_frame(frames,old);watch_end(argv[1],"idle",1);}
         if(!run && getenv("JRE8BOS_RAYCAST_COST")) cost_begin(argv[4]);
@@ -343,7 +519,7 @@ int main(int argc,char** argv) {
                 printf("PACE cpu=%s rays=%s turns=%u max_queue=%u dropped=%u\n",argv[1],i==2?"40R":i?"40":"80",turned,queued,peek(dropped));
             }
             if(expect_center_order) {
-                reset_game(frames,world);watch_begin(2);elapsed=move_once("w",camera+2,-32,frames);watch_end(argv[1],"responsive-walk",0);
+                reset_game(frames,world);watch_half=1;watch_begin(2);elapsed=move_once("w",camera+2,-32,frames);watch_end(argv[1],"responsive-walk",0);watch_half=0;
                 printf("RESPONSIVE cpu=%s movement_cycles=%llu ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
                 CHECK(watch_view_writes<=11520 && watch_view_writes>0);
                 send("p");paused_label();old=peek(frames);
@@ -414,6 +590,7 @@ int main(int argc,char** argv) {
     }
     offset=used;send("RAYCAST\r");wait_text(offset,"RAYCAST: native");cycles(200000);send("\003");wait_text(offset,"GAMES>");CHECK(machine->vera.regs[13]!=6);
     puts("PASS: cancellation during setup restores the console");
+    if(rows_pc){CHECK(rows_checked && !rows_return);printf("COLUMN_EQUIV cpu=z80 checked=%u full-column pixels/source/registers composed=%u\n",rows_checked,composed_checked);}
     emu_runner_destroy(&runner);emu_machine_destroy(machine);free(machine);return 0;
 fault_exit:
     wait_text(offset,"GAMES>");CHECK(strstr(serial+offset,"install matching game modules"));

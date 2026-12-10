@@ -12,6 +12,8 @@ void rc_poll(void);
 void rc_timing_reset(void);
 void rc_timing_discard(void);
 unsigned char rc_command_next(rc_command* command);
+/* Bounded wait. Nonzero means a video event occurred, or the optional ready-
+ * command path can resume existing model work. Only rc_clock counts video. */
 unsigned char rc_wait_video(void);
 void rc_audio_tick(void);
 #endif

@@ -57,6 +57,26 @@ selection, bank/increment masking and display policy remain in common C.
 These are app-linked choices, with no resident ABI change or global SDK switch.
 [Measured selection and equivalence tests](../games/RAYCAST_NATIVE.md).
 
+`app_platform_vera_write_regs8(pairs)` is an optional app-linked transport for
+exactly eight register/value pairs (16 bytes), using register indices 0..15.
+The caller owns ordering, CTRL selection, register values and source visibility;
+the helper has no callbacks and does not modify the source. Link the portable
+`app_platform_vera_regs8.c`, Z80 `vera_regs8_z80.asm`, or the optional packet
+entry in 65C02 `vera_registers_6502.s` (`APP_VERA_REGS8_NATIVE`). The Z80 backend
+decodes the low eight I/O address bits and preserves IX/IY; the 65C02 backend
+uses unindexed indirect MMIO stores and caller-clobbered zero-page scratch.
+RAYCAST constructs both address-port sequences in shared C. Constant packet
+fields remain unchanged; mutable address/increment fields are assigned or reset
+before use, including cached COM launches.
+Its full/half native/reference probes check all VRAM guards and DATA1 restoration.
+
+`app_platform_vera_read_irq()` and `app_platform_vera_write_irq(mask)` transport
+ISR register 7 only. C owns bit tests, acknowledgement masks and timing/audio
+policy. The helpers do not select CTRL or alter either address. Portable C,
+Z80 `vera_irq_z80.asm`, and the optional status entries in 65C02
+`vera_registers_6502.s` (`APP_VERA_IRQ_NATIVE`) share this contract. The 65C02
+stores are absolute and unindexed. [Combined measurements and validation](../games/RAYCAST_PORTABLE_BATCH.md).
+
 Small consumers may define `APP_BITMAP_EVEN_RECT` to reject odd x/width and omit
 pixel-edge reads, and `APP_BITMAP_NO_PIXEL` when they never call the pixel API.
 Default rectangle bounds, neighboring pixels and cancellation remain unchanged.

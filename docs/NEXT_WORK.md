@@ -1,6 +1,6 @@
 # Next work
 
-Updated 2026-12-08. This is the **single project-level ordered backlog**.
+Updated 2026-12-09. This is the **single project-level ordered backlog**.
 [WORK_STATUS](WORK_STATUS.md) records accepted behavior and pending checks;
 [ROADMAP](ROADMAP.md) explains longer-term direction. Domain plans specify
 features, not a second competing project queue. Historical progress logs are
@@ -26,14 +26,89 @@ per-angle reuse, paired VERA stripe writes and faster wall fills are implemented
 as one batch. The user reports that it is looking good and selected faster
 turning, center-first drawing and responsive mode. All three now pass both CPU
 emulator suites, including the 80/40/40R input matrix and pixel comparisons.
-Next is one physical turn/center-response and 40R quality/speed comparison of
-the matching three-file package. Enemy behavior and levels were not selected.
-After that comparison, select the next bounded performance change from the
-[remaining optimization inventory](games/RAYCAST_OPTIMIZATION.md). Recover
-memory headroom before adding tables/unrolling; cold-angle work, actual 72-row
-composition, VERA traffic and input-to-picture latency remain candidates, not
-already-authorized implementation tasks. Save the revision-7 measurements as
-the comparison baseline.
+The user then authorized starting all fourteen areas in the
+[remaining optimization inventory](games/RAYCAST_OPTIMIZATION.md). The
+[first inventory pass](games/RAYCAST_INVENTORY_PASS.md) implements sampled-row
+composition, validity-only Z80 invalidation, exact reciprocal and batch VERA
+setup changes, recovers memory and adds phase/traffic/scene measurements.
+Both CPU emulator suites pass; a slower per-unit compiler experiment is rejected.
+The user installed the staged GAMES folders on both boards. COM3 is 6502,
+COM4 Z80; both revision-8 serial lifecycle checks pass with matching staged
+COM sizes/overlay headers and Q/Ctrl-C returns. Both are left at root prompts.
+The user reports both updated systems work fine, with Z80 still substantially
+slower and 40R possibly slower than 40 on a quick comparison. The subsequent
+[same-scene board benchmark](games/RAYCAST_BOARD_BENCH.md) now passes on both:
+40R cuts fixed render time about 8.7% / 10.5% (6502/Z80), but 6502's paced
+picture rate barely changes. Z80 renders 18 versus 16 pictures for the same
+32 commands, while taking slightly longer overall. Both boards return to root
+prompts. Next candidates should target Z80 rendering and presentation/command
+pacing, keeping render throughput separate from turn duration and using this
+diagnostic to judge changes. Separate heard-audio acceptance is unconfirmed.
+The subsequent [Z80 wall/coverage/arithmetic pass](games/RAYCAST_Z80_SPANS.md)
+is implemented and measured on COM4: fixed-sequence render time improves about
+7.8% in 40 and 6.7% in 40R; paced pictures increase from 16/18 to 17/19 for the
+same 32 commands, without drops. The updated Z80 folder is installed and the
+board returned to root. Normal pixels match; the 6502 package is unchanged.
+The next authorized [address/bookkeeping/pacing pass](games/RAYCAST_Z80_ADDRESS.md)
+is also complete and installed on COM4: render time drops to 177.2/159.4 ms in
+40/40R, and paced pictures rise to 18/20 for the same 32 commands. Ready-command
+processing shortens the sequence without changing the 10 Hz sampler; all held
+input/fault/cleanup checks pass and the board returns to root. BSS gate headroom
+is now 150 bytes. The subsequent [exact-height/ray-math pass](games/RAYCAST_Z80_HEIGHT.md)
+is installed and measured too: physical render times are 174.5/156.9 ms in
+40/40R, with 19/21 pictures for the same 32-command benchmark. Finite turn
+completion takes longer because it includes another picture; presentation
+latency measurements are mixed. Walking/near-wall emulator gains are larger
+than the roughly 1.5% fixed-sequence gain. Tests retain exact pixels, stable
+release and zero drops; the board returns to root. BSS headroom is now 147 bytes.
+The [projection/page-fill batch](games/RAYCAST_Z80_BATCH.md) is installed/validated,
+combining native ratio math with aligned dense/even RAM fills. The emulator shows
+about 1.4%/1.3% lower fixed 40/40R render time with exact output. COM4 confirms
+about 1.0%/1.2%, to 172.69/155.04 ms, with unchanged 19/21 paced pictures, zero
+drops and a root-prompt return. No further SD update is needed for this batch.
+Recent
+physical fixed windows agree closely with the unchanged 10 MHz emulator; paced
+latency and broader device accuracy remain separate claims.
+The next [traversal/seam/reciprocal batch](games/RAYCAST_Z80_CORE.md) is tested
+and staged. The selected combination reduces fixed emulator 40/40R render time
+about 4.5%/4.8%, with exact pixels and 20/22 rather than 19/21 paced pictures.
+Warm walking and all scene maxima improve. The user installed GAMES; COM4 confirms 4.5%/4.8% lower fixed render time, 20/22 paced pictures, zero drops and root return. Next authorized work: actor preparation and bounded row transfers, batched before the next hardware handoff.
+The [actor/bounded-row batch](games/RAYCAST_Z80_ROWS.md) is installed and
+validated on COM4: fixed emulator 40/40R render gains are about 0.6%, with 2..4% open-scene
+gains, essentially unchanged near-wall costs and exact output. Unrestricted row
+transfers regressed 40R and were narrowed to an 80-source-row limit; the slow C
+backend fails the paced zero-drop gate and remains a reference only. The physical
+comparison passes: 163.50/146.84 ms fixed rendering, 20/22 paced
+pictures, no drops and root return.
+That selection left only 106 benchmark bytes before its initialized-image limit;
+engine headroom remained 942 bytes, prompting the next code-recovery pass.
+The [code/frame-ray batch](games/RAYCAST_Z80_TIGHT.md) is installed and passes
+COM4 validation: 162.49/145.24 ms fixed rendering, 20/22 paced pictures, no drops
+and root return. It recovered 73 bytes.
+The [dispatch/transfer batch](games/RAYCAST_Z80_DISPATCH.md) is installed
+and physically validated: 158.76/142.34 ms fixed rendering, about 2.3%/2.0%
+faster than its predecessor, 21/23 paced pictures, zero drops and root return.
+The [foreground/cast setup batch](games/RAYCAST_Z80_SETUP.md) is installed
+and physically validated on COM4 at 157.25/140.88 ms fixed work, 21/23 paced
+pictures, zero drops and root return.
+The [combined CPU pass](games/RAYCAST_PORTABLE_BATCH.md), 2026-12-10, is
+installed and passes the automatic comparison on COM3/COM4. Physical fixed
+40/40R means are 85.57/76.08 ms on 6502 and 148.01/131.58 ms on Z80, within
+0.6% of the unchanged emulator profiles. Both boards have zero drops, matching
+pose/health and root return. Paced pictures are 32/32 on 6502 and 23/25 on Z80;
+the emulator's Z80 40 count is 22, so paced behavior remains a separate result.
+Emulator fixed-work gains are 4.2%/6.0% on 6502 and 5.6%/6.4% on Z80; all nine
+scene maxima improve on each CPU. Pixels and overlays remain identical. Portable
+and native changes were trialled across CPUs, with slower/oversized experiments
+rejected and coupled assembly grouped behind independent backend guards.
+The 6502 leaves one byte before its 512-byte stack reserve; Z80 benchmark image
+headroom is 77 bytes. Further additions require space recovery. No further SD
+update or hardware repeat is pending for this selection.
+Further work should target measured preparation/transfer costs and broader pacing
+behavior, keeping work time, picture frequency and latency separate.
+Further transfer spans, traversal rewrites,
+input retuning and adaptive quality remain investigations with explicit memory
+and measurement gates. Enemy behavior and levels were not selected.
 [Results and handoff](games/RAYCAST_RESPONSIVE.md). This is an original raycaster,
 not a Doom engine port.
 

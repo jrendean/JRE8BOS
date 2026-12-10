@@ -2,6 +2,8 @@
 ; Precomputed actor spans remove division and C memset setup per column.
 ; Preserves IX/IY and all input records. No IO/callbacks. Nonreentrant scratch.
 PUBLIC _rc_foreground_build
+EXTERN _rc_column_half,rc_fill_even_z80,rc_fill_dense_z80
+EXTERN _rc_actor_columns
 SECTION bss_compiler
 fg_pixels: defs 2
 fg_actors: defs 2
@@ -11,8 +13,40 @@ fg_col: defs 1
 fg_count: defs 1
 fg_flash: defs 1
 fg_relative: defs 1
+fg_mask: defs 1
+SECTION rodata_compiler
+actor_bits: defb 1,2,4,8,16,32,64,128
 SECTION code_compiler
 _rc_foreground_build:
+IFDEF RC_FOREGROUND_SKIP
+        ; All weapon/flash/crosshair columns lie in 35..44. Outside that
+        ; range an empty actor mask proves the complete compositor is a no-op.
+        ; Check before unpacking work fields or saving index registers; leave
+        ; the caller's work pointer in BC for the ordinary path.
+        ld b,h
+        ld c,l
+        ld de,8
+        add hl,de
+        ld a,(hl)
+        sub 35
+        cp 10
+        jr c,paint
+        inc hl
+        ld a,(hl)
+        or a
+        ret z
+        dec hl
+        ld e,(hl)
+        ld d,0
+        ld hl,_rc_actor_columns
+        add hl,de
+        ld a,(hl)
+        or a
+        ret z
+paint:
+        ld h,b
+        ld l,c
+ENDIF
         push ix
         push iy
         push hl
@@ -20,6 +54,22 @@ _rc_foreground_build:
         ld l,(ix+0)
         ld h,(ix+1)
         ld (fg_pixels),hl
+        ld a,(ix+10)
+        ld (fg_flash),a
+        ld a,(ix+8)
+        ld (fg_col),a
+        ld e,a
+        ld d,0
+        ld a,(ix+9)
+        ld (fg_count),a
+        or a
+        jp z,weapon
+        ld hl,_rc_actor_columns
+        add hl,de
+        ld a,(hl)
+        ld (fg_mask),a
+        or a
+        jp z,weapon
         ld l,(ix+2)
         ld h,(ix+3)
         ld (fg_actors),hl
@@ -29,12 +79,6 @@ _rc_foreground_build:
         ld l,(ix+6)
         ld h,(ix+7)
         ld (fg_depth),hl
-        ld a,(ix+8)
-        ld (fg_col),a
-        ld a,(ix+9)
-        ld (fg_count),a
-        ld a,(ix+10)
-        ld (fg_flash),a
 next:   ld a,(fg_count)
         or a
         jp z,weapon
@@ -45,6 +89,12 @@ next:   ld a,(fg_count)
         inc hl
         ld (fg_order),hl
         ld d,0
+        ld hl,actor_bits
+        add hl,de
+        ld c,(hl)
+        ld a,(fg_mask)
+        and c
+        jp z,next
         ld h,d
         ld l,e
         add hl,hl
@@ -56,13 +106,9 @@ next:   ld a,(fg_count)
         add hl,de
         push hl
         pop iy
-        ld a,(fg_col)
-        cp (iy+3)
-        jp c,next
-        cp (iy+4)
-        jp z,bounds
-        jp nc,next
-bounds: ld hl,(fg_depth)
+        ; Coverage already proves this column intersects this actor's bounds.
+        ; Wall occlusion still uses the current column depth.
+        ld hl,(fg_depth)
         ld e,(iy+0)
         ld d,(iy+1)
         or a
@@ -246,19 +292,18 @@ done:   pop iy
         pop ix
         ret
 ; A=ink, B=row, C=count. Rows/counts preclipped; no write for count zero.
-fill:   ld hl,(fg_pixels)
+fill:   inc c
+        dec c
+        ret z
+        ld hl,(fg_pixels)
         ld e,b
         ld d,0
         add hl,de
-        ld b,0
-        inc c
-        dec c
-        ret z
-        ld (hl),a
-        dec c
-        ret z
-        ld d,h
-        ld e,l
-        inc de
-        ldir
-        ret
+        ld e,a
+        ld a,(_rc_column_half)
+        or a
+        jr nz,half
+        ld a,e
+        jp rc_fill_dense_z80
+half:   ld a,e
+        jp rc_fill_even_z80

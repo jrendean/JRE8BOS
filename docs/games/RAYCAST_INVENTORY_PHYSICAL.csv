@@ -1,0 +1,3 @@
+"cpu","port","baud","staged_headers_checked","launches","q_return_ms","ctrl_c_return_ms","scope","log"
+"6502","COM3","38400","True","2","716","713","UART launch, command delivery and q/Ctrl-C return only","output/logs/raycast-inventory-physical-lifecycle.json"
+"z80","COM4","38400","True","2","1048","1031","UART launch, command delivery and q/Ctrl-C return only","output/logs/raycast-inventory-physical-lifecycle.json"

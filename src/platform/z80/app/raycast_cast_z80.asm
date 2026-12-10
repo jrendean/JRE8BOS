@@ -1,9 +1,12 @@
 ; Fused C-callable rc_cast(p,dx,dy,hit), ordinary zsdcc stack ABI.
 ; Full setup/grid walk/texture in one scope; no work-record adapter.
-; Original integer DDA, exact unsigned reciprocal reused from C (faster here
-; than the earlier native divider). Signed texture uses RAW, unclamped t.
+; Original integer DDA, exact reciprocal via the selected C/library adapter.
+; Signed texture uses RAW, unclamped t.
 ; Nonreentrant, preserves IX/IY. No IO/input callbacks. Map is always live.
 PUBLIC _rc_cast
+PUBLIC _rc_cast_step
+PUBLIC rc_fraction_z80
+PUBLIC rc_product_z80
 EXTERN _rc_cast_map_source, _rc_reciprocal
 EXTERN _rc_ray_cached
 SECTION bss_compiler
@@ -26,17 +29,43 @@ cast_side: defs 1
 cast_material: defs 1
 cast_hit: defs 2
 cast_count: defs 1
+IFDEF RC_CAST_LOCAL
+cast_map: defs 2
+ENDIF
 SECTION code_compiler
 _rc_cast:
+IFNDEF RC_CAST_ARGS_STREAM
         push ix
         ld ix,0
         add ix,sp
+ENDIF
+IFNDEF RC_CAST_LOCAL
         push iy
+ENDIF
         call _rc_cast_map_source
+IFDEF RC_CAST_LOCAL
+        ld (cast_map),hl
+ELSE
         push hl
         pop iy
+ENDIF
+IFDEF RC_CAST_ARGS_STREAM
+        ; Read the ordinary four-word argument block sequentially. This path
+        ; requires local map storage, so IX/IY never need to be touched. Keep
+        ; the dx slot on our own stack while copying live player coordinates.
+cast_args_stream:
+        ld hl,2
+        add hl,sp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ex de,hl
+ELSE
         ld l,(ix+4)
         ld h,(ix+5)
+ENDIF
         ld e,(hl)
         inc hl
         ld d,(hl)
@@ -50,6 +79,27 @@ _rc_cast:
         ld (cast_py),de
         ld a,d
         ld (cast_my),a
+IFDEF RC_CAST_ARGS_STREAM
+        pop hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (cast_dx),de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (cast_dy),de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (cast_hit),de
+        ld hl,(cast_dx)
+        call absolute
+        ld (cast_ax),hl
+        ld hl,(cast_dy)
+ELSE
         ld l,(ix+10)
         ld h,(ix+11)
         ld (cast_hit),hl
@@ -61,6 +111,7 @@ _rc_cast:
         ld l,(ix+8)
         ld h,(ix+9)
         ld (cast_dy),hl
+ENDIF
         call absolute
         ld (cast_ay),hl
         ld de,(cast_ax)
@@ -163,12 +214,17 @@ syready:
         ld (cast_stepy),a
         ld a,32
         ld (cast_count),a
+_rc_cast_step:
 walk:   ld hl,(cast_sx)
         ld de,(cast_sy)
         or a
         sbc hl,de
         jr nc,ystep
+IFDEF RC_CAST_LOCAL
+        add hl,de
+ELSE
         ld hl,(cast_sx)
+ENDIF
         ld (cast_t),hl
         ld de,(cast_tx)
         add hl,de
@@ -181,7 +237,12 @@ walk:   ld hl,(cast_sx)
         xor a
         ld (cast_side),a
         jr cell
-ystep:  ld hl,(cast_sy)
+ystep:
+IFDEF RC_CAST_LOCAL
+        ex de,hl
+ELSE
+        ld hl,(cast_sy)
+ENDIF
         ld (cast_t),hl
         ld de,(cast_ty)
         add hl,de
@@ -207,8 +268,12 @@ cell:   ld a,(cast_my)
         or b
         ld e,a
         ld d,0
+IFDEF RC_CAST_LOCAL
+        ld hl,(cast_map)
+ELSE
         push iy
         pop hl
+ENDIF
         add hl,de
         ld a,(hl)
         ld (cast_material),a
@@ -275,8 +340,12 @@ result: ld de,(cast_hit)
         ld (hl),a
         inc hl
         ld (hl),c
+IFNDEF RC_CAST_LOCAL
         pop iy
+ENDIF
+IFNDEF RC_CAST_ARGS_STREAM
         pop ix
+ENDIF
         ret
 zero:   ld hl,32767
         ld a,1
@@ -305,31 +374,63 @@ absolute:
         sub h
         ld h,a
         ret
-; A=0..255, DE=16-bit delta. Return floor(A*DE/256) in HL.
-; 24-bit accumulator C:HL retains carry beyond bit15 (delta can be 32767).
+; A=0..255, DE=16-bit delta. Return floor(A*DE/256) in HL; DE preserved.
+; Consume multiplier bits LSB first, adding then halving a 17-bit accumulator
+; (carry:HL). Repeated integer floors equal the final product floor. RRA's
+; inserted high bits are never consumed in exactly eight steps. Zero/half
+; fractions are common player positions; both shortcuts remain exact.
+rc_fraction_z80:
 fraction:
         ld hl,0
-        ld c,l
-        ld b,8
-fraction_bit:
-        add hl,hl
-        rl c
-        add a,a
-        jr nc,fraction_next
+        or a
+        ret z
+        cp 128
+        jr nz,fraction_general
+        ld h,d
+        ld l,e
+        srl h
+        rr l
+        ret
+fraction_general:
+        ld b,4
+fraction_pair:
+        rra
+        jr nc,fraction_shift1
         add hl,de
-        jr nc,fraction_next
-        inc c
-fraction_next:
-        djnz fraction_bit
-        ld l,h
-        ld h,c
+fraction_shift1:
+        rr h
+        rr l
+        rra
+        jr nc,fraction_shift2
+        add hl,de
+fraction_shift2:
+        rr h
+        rr l
+        djnz fraction_pair
         ret
 ; Low 16 bits of DE*BC; high byte is the fractional texture offset modulo256.
+rc_product_z80:
 product_low:
         ld hl,0
         ld a,b
-        or c
+        or a
+        jr nz,multiply
+        ; Common camera-axis magnitudes fit in C. B stays zero, so an
+        ; eight-bit shift replaces the generic two-byte shift exactly.
+        ld a,c
+        or a
         ret z
+multiply8:
+        srl c
+        jr nc,noadd8
+        add hl,de
+noadd8:
+        sla e
+        rl d
+        ld a,c
+        or a
+        jr nz,multiply8
+        ret
 multiply:
         srl b
         rr c

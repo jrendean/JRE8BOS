@@ -3,12 +3,50 @@
 Checkpoint: 2026-12-08, private package revision 7. The current implementation,
 validation and artifact identities are in [RAYCAST_RESPONSIVE](RAYCAST_RESPONSIVE.md).
 The user's latest request is to save/commit this state after enumerating the
-remaining optimization work. This inventory records known opportunities and
-limits; entries are investigation candidates, not claims of measured gains or
-authorization to implement every candidate. Project priorities remain solely
+remaining optimization work. The user subsequently authorized starting all
+fourteen areas on 2026-12-09; the [first pass](RAYCAST_INVENTORY_PASS.md) records
+implemented changes, rejected experiments and remaining checks. The entries
+below preserve the checkpoint's opportunities and limits, not completed-gain
+claims. Project priorities remain solely
 in [NEXT_WORK](../NEXT_WORK.md); IDs below are stable references, not a second queue.
 
 ## Saved baseline and unresolved acceptance
+
+Current follow-up, 2026-12-09: all fourteen checkpoint areas received a first
+investigation; the tables below retain historical checkpoint evidence. The
+[page-fill batch](RAYCAST_Z80_BATCH.md) is installed and physically measured.
+The newer [traversal/seam/reciprocal batch](RAYCAST_Z80_CORE.md) is installed and validated on COM4. These areas
+are continuing investigations, not fourteen unimplemented patches. Actor
+preparation, changed-row transfers and code/RAM recovery remain candidates;
+presentation scheduling and quality modes have separate behavior contracts.
+Current priorities and acceptance belong to [NEXT_WORK](../NEXT_WORK.md).
+The subsequent [actor/bounded-row batch](RAYCAST_Z80_ROWS.md) is installed and
+validated on COM4. It records actor preparation,
+short-band transfers, code sharing, measured regressions and the accepted limit;
+these are further passes through O02/O07/O08/O09/O11 rather than new untracked
+areas. Its frontend initialized-image headroom was 138/106 bytes (game/benchmark).
+The [code/frame-ray batch](RAYCAST_Z80_TIGHT.md) is installed and validated on
+COM4 at 162.49/145.24 ms fixed rendering, with no drops and root return. It
+recovered 73 bytes. The [dispatch/transfer batch](RAYCAST_Z80_DISPATCH.md) is installed
+and physically validated: 158.76/142.34 ms fixed rendering, about 2.3%/2.0%
+faster than its predecessor, 21/23 paced pictures, zero drops and root return.
+The [foreground/cast setup batch](RAYCAST_Z80_SETUP.md) is installed
+and physically validated on COM4 at 157.25/140.88 ms fixed work, 21/23 paced
+pictures, zero drops and root return.
+The [combined CPU pass](RAYCAST_PORTABLE_BATCH.md), 2026-12-10, is
+installed and passes the automatic comparison on COM3/COM4. Physical fixed
+40/40R means are 85.57/76.08 ms on 6502 and 148.01/131.58 ms on Z80, within
+0.6% of the unchanged emulator profiles. Both boards have zero drops, matching
+pose/health and root return. Paced pictures are 32/32 on 6502 and 23/25 on Z80;
+the emulator's Z80 40 count is 22, so paced behavior remains a separate result.
+Emulator fixed-work gains are 4.2%/6.0% on 6502 and 5.6%/6.4% on Z80; all nine
+scene maxima improve on each CPU. Pixels and overlays remain identical. Portable
+and native changes were trialled across CPUs, with slower/oversized experiments
+rejected and coupled assembly grouped behind independent backend guards.
+The 6502 leaves one byte before its 512-byte stack reserve; Z80 benchmark image
+headroom is 77 bytes. Further additions require space recovery. No further SD
+update or hardware repeat is pending for this selection.
+
 
 Both CPU model, native/reference transport, full guest and module-failure suites
 pass. Normal viewport pixels match the preceding package. Held input/release,

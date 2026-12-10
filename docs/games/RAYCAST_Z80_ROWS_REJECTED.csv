@@ -1,0 +1,2 @@
+"build","trial","frames","steps","dropped","cycles","reason","log"
+"rows-c","4","8","32","4","44660200","Failed benchmark zero-drop contract","output/logs/raycast-z80-rows-c-diagnostic.log"

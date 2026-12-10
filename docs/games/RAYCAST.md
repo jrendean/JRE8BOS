@@ -285,8 +285,56 @@ ceilings are flat, detail is procedural and aim is horizontal. The later batches
 add the keycard/security door and medkits described above; no WAD loader,
 varying floor heights, save games, music, mouse look or campaign is claimed.
 The earlier redraw measurements/handoff above are historical. Install the
-current matching COM and both OVLs using [the revision-7 handoff](RAYCAST_RESPONSIVE.md).
-Its physical comparison remains pending. Difficulty tuning, higher-rate input,
+current matching COM and both OVLs using [the revision-8 handoff](RAYCAST_INVENTORY_PASS.md).
+Both boards function by user report. The subsequent
+[physical 40/40R benchmark](RAYCAST_BOARD_BENCH.md) separates render time from
+paced picture frequency; it also documents the optional RAYBENCH diagnostic.
+The [subsequent Z80 pass](RAYCAST_Z80_SPANS.md) improves measured board rendering
+and paced picture frequency with native wall changes, actor coverage and an
+arithmetic ABI adapter. Its staged Z80 folder is installed; 6502 files are unchanged.
+The [latest address/pacing pass](RAYCAST_Z80_ADDRESS.md) adds batched register
+transport, hoists per-frame address constants and resumes queued commands sooner.
+It is measured/installed on Z80, with unchanged pixels and no dropped commands.
+The [following exact-height/ray-math pass](RAYCAST_Z80_HEIGHT.md) is also installed
+and measured on Z80. It preserves pixels and model timing; its report separates
+render gains, picture count and mixed presentation-latency results.
+The [projection/page-fill batch](RAYCAST_Z80_BATCH.md) is installed and validated
+on COM4, with about 1.0%/1.2% lower physical fixed render time in 40/40R,
+unchanged paced picture counts and zero drops. The engine column layout changes
+within its existing private memory region; emulator fixed windows agree within
+about 0.24% for this workload.
+The following [traversal/seam/reciprocal batch](RAYCAST_Z80_CORE.md) is installed
+and validated on COM4: fixed render times improve about 4.5%/4.8%, with
+20/22 paced pictures instead of 19/21 and unchanged pixels. Its single Z80 board
+comparison now passes: 164.86/147.58 ms fixed render time, zero drops and root return. The 6502 and both modules remain unchanged.
+The next [actor/bounded-row batch](RAYCAST_Z80_ROWS.md) is installed and passes
+the board comparison: about 0.6% lower emulated fixed render time, 2..4% lower open-scene maxima
+and essentially unchanged near-wall costs. Short wall-band transfers retain
+exact full-column pixels, validated at every raw transport return. Its combined
+Z80 hardware comparison now passes: 163.50/146.84 ms fixed rendering, no drops
+and root return. No 6502 or module update is required.
+The [code/frame-ray batch](RAYCAST_Z80_TIGHT.md) is installed and physically
+validated: 162.49/145.24 ms fixed rendering, no drops and root return, with 73
+bytes recovered. The [dispatch/transfer batch](RAYCAST_Z80_DISPATCH.md) is installed
+and physically validated: 158.76/142.34 ms fixed rendering, about 2.3%/2.0%
+faster than its predecessor, 21/23 paced pictures, zero drops and root return.
+The [foreground/cast setup batch](RAYCAST_Z80_SETUP.md) is installed
+and physically validated on COM4 at 157.25/140.88 ms fixed work, 21/23 paced
+pictures, zero drops and root return.
+The [combined CPU pass](RAYCAST_PORTABLE_BATCH.md), 2026-12-10, is
+installed and passes the automatic comparison on COM3/COM4. Physical fixed
+40/40R means are 85.57/76.08 ms on 6502 and 148.01/131.58 ms on Z80, within
+0.6% of the unchanged emulator profiles. Both boards have zero drops, matching
+pose/health and root return. Paced pictures are 32/32 on 6502 and 23/25 on Z80;
+the emulator's Z80 40 count is 22, so paced behavior remains a separate result.
+Emulator fixed-work gains are 4.2%/6.0% on 6502 and 5.6%/6.4% on Z80; all nine
+scene maxima improve on each CPU. Pixels and overlays remain identical. Portable
+and native changes were trialled across CPUs, with slower/oversized experiments
+rejected and coupled assembly grouped behind independent backend guards.
+The 6502 leaves one byte before its 512-byte stack reserve; Z80 benchmark image
+headroom is 77 bytes. Further additions require space recovery. No further SD
+update or hardware repeat is pending for this selection.
+Difficulty tuning, higher-rate input,
 stronger wall-clock pacing and further rendering optimization remain open.
 The [remaining optimization inventory](RAYCAST_OPTIMIZATION.md) enumerates known
 candidates and constraints; ordered next work lives in [NEXT_WORK](../NEXT_WORK.md).

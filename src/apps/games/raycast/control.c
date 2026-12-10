@@ -29,8 +29,14 @@ static void sample(void) {
     fire_request=use_request=0;strafe_request=0;app_input_begin_frame(&rc_input);
 }
 void rc_clock(void) {
+#ifdef RC_CLOCK_RAW
+    if(!(app_platform_vera_read_irq()&1)) return;
+    app_platform_vera_write_irq(1);
+#else
     if(!(app_platform_vera_read_reg(7)&1)) return;
-    app_platform_vera_write_reg(7,1);++rc_video_frames;rc_audio_tick();
+    app_platform_vera_write_reg(7,1);
+#endif
+    ++rc_video_frames;rc_audio_tick();
     if(rc_timing_active) {if(++phase==6) {phase=0;sample();}} else phase=0;
 }
 void rc_poll(void) {
@@ -60,6 +66,12 @@ unsigned char rc_command_next(rc_command* c) {
 }
 unsigned char rc_wait_video(void) {
     unsigned int n,old=rc_video_frames;
+#ifdef RC_READY_COMMANDS
+    /* Rendering already polls the video clock and may leave sampled commands.
+     * Return to the bounded consumer instead of waiting for another VSYNC.
+     * Paused/title/terminal states do not take this path or generate work. */
+    if(rc_timing_active && count) return 1;
+#endif
     for(n=0;n<4096 && !rc_done;++n) {
         rc_clock();if(n<4) rc_poll();
         if(rc_video_frames!=old) return 1;

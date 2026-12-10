@@ -1,5 +1,5 @@
-#include "games/raycast/foreground.h"
-#include "games/raycast/model.h"
+#include "../../../src/apps/games/raycast/foreground.h"
+#include "../../../src/apps/games/raycast/model.h"
 #include <string.h>
 /* Frozen former foreground raster. Derive its geometry from height, ignoring
  * the new precomputed head/body/chest/feet fields in the shared test record. */

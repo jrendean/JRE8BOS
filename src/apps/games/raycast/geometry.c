@@ -9,6 +9,7 @@ rc_ray_entry* rc_ray_cached;
 #endif
 /* Screen projection needs six fractional bits, not a signed long division.
  * Values outside +/-depth are already beyond even a clipped billboard. */
+#if !defined(RC_RATIO_NATIVE) || !defined(_Z80)
 int8_t rc_ratio64(int16_t side,uint16_t depth) {
     uint16_t remainder=(uint16_t)(side<0?-side:side);
     uint8_t result=0,n;
@@ -19,6 +20,7 @@ int8_t rc_ratio64(int16_t side,uint16_t depth) {
     }
     return side<0?-(int8_t)result:(int8_t)result;
 }
+#endif
 static uint8_t clear(int16_t x,int16_t y) {
     return (uint8_t)(!rc_cell(x-40,y-40) && !rc_cell(x+40,y-40) &&
         !rc_cell(x-40,y+40) && !rc_cell(x+40,y+40));

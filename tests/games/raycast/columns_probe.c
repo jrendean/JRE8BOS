@@ -17,7 +17,20 @@ void transient_main(void) {
     app_platform_vera_write_reg(2,0x71);
     app_platform_vera_write_reg(5,0);
     rc_columns_capture();
+    rc_columns_begin();
+#ifdef RC_COLUMNS_ROWS_PROBE
+    for(i=0;i<=144;++i) rc_column_write_rows(pixels,(uint8_t)(i%80),0,(uint8_t)i);
+    for(i=0;i<256;++i) {
+        col=(uint8_t)(i%80);
+        rc_column_write_rows(pixels,col,(uint8_t)((i*37)%160),(uint8_t)i);
+        if(!(i&15)) rc_column_write(pixels,col);
+    }
+    rc_column_write_rows(pixels,80,0,144);
+    rc_column_write_rows(pixels,0,144,1);
+    rc_column_write_rows(pixels,0,0,0);
+#else
     for(col=0;col<80;++col) rc_column_write(pixels,col);
+#endif
     rc_columns_restore();
     native_finished=1;
     for(;;) {}

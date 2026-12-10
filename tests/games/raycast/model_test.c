@@ -17,10 +17,16 @@ void rc_test_stop(void) {for(;;) {}}
 #undef assert
 #define assert(e) do {if(!(e)){rc_test_failure=__LINE__;rc_test_stop();}}while(0)
 #endif
+#if defined(RC_FRACTION_TEST) && defined(_Z80)
+#include "fraction_cases.h"
+#endif
 static void run(void) {
     unsigned int i;
     unsigned char a,c;
     uint8_t j,k;
+#if defined(RC_FRACTION_TEST) && defined(_Z80)
+    fraction_cases();
+#endif
     rc_new(&p);assert(p.x==1920 && p.y==3200 && p.angle==96);
     for(i=0;i<128;++i) assert(rc_sin((uint8_t)i)==rc_sin_reference((uint8_t)i));
     assert(rc_q8(-65535L)==-255 && rc_q8(-257L)==-1 && rc_q8(-255L)==0 && rc_q8(65535L)==255);

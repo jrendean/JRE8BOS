@@ -15,7 +15,12 @@ static const char* const messages[]={
     "FIND GOLD AIRLOCK",
 };
 static const char* message(uint8_t code) {volatile uint8_t index=code;if(index>=12) index=0;return messages[index];}
+#ifdef RC_PAGE_COLUMN
+extern uint8_t rc_column_buffer[144];
+#define column rc_column_buffer
+#else
 static uint8_t column[144];
+#endif
 /* C callable table in the checked, post-boot $1000..$25FF auxiliary window.
  * Loaded once; the simulation/renderer never replace it or perform SD I/O. */
 const rc_engine_api app_overlay_api={RC_ENGINE_REVISION,rc_map,rc_sin,rc_items,

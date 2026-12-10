@@ -1,7 +1,7 @@
 #ifndef RC_ENGINE_H
 #define RC_ENGINE_H
 #include "model.h"
-#define RC_ENGINE_REVISION 7
+#define RC_ENGINE_REVISION 8
 #define RC_ENGINE_KIND 15
 typedef void (*rc_draw_text)(unsigned char,unsigned char,const char*,unsigned char);
 typedef struct {

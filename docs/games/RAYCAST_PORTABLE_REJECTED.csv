@@ -1,0 +1,3 @@
+"cpu","build","reason","ram_end_hex","excess_bytes","image_bytes","sha256","map"
+"6502","pair-limit","512-byte stack reserve would be violated","7E4C","332","19515","B3FBE3A992F452C99CFC53D61C0191958843E2B1AD8F3C6179F8225C0571A105","output/tests/raycast-portable/pair-limit-build/6502/RAYCAST.map"
+"6502","eight-limit","512-byte stack reserve would be violated","7D14","20","19288","4805697F764F0B4CF16BD0208EB8374B803203C5C940A8F723BDFFD088661B0E","output/tests/raycast-portable/eight-limit-build/6502/RAYCAST.map"

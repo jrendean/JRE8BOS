@@ -2,6 +2,8 @@
 ; One callback-free scope owns setup, 32-step DDA and raw-t texture arithmetic.
 ; Exact unsigned math; private BSS, caller scratch ZP, regbank untouched.
 .export _rc_cast
+.export _rc_cast_step
+_rc_cast_step = _rc_cast::walk
 .import _rc_cast_map_source,_rc_reciprocal,_rc_ray_cached,incsp6
 .importzp c_sp,ptr1,ptr2,ptr3,ptr4,sreg,tmp1,tmp2,tmp3,tmp4
 .macpack longbranch

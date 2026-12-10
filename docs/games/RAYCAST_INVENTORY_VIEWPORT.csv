@@ -1,0 +1,5 @@
+"build","cpu","viewport_sha256","file"
+"baseline","6502","3D69486E93166C796E7DA240282FA6041B928412D950FFD91918B4B025EF5D1B","output/tests/raycast-inventory/baseline/6502/frame-6502-start.bmp"
+"baseline","z80","3D69486E93166C796E7DA240282FA6041B928412D950FFD91918B4B025EF5D1B","output/tests/raycast-inventory/baseline/z80/frame-z80-start.bmp"
+"selected","6502","3D69486E93166C796E7DA240282FA6041B928412D950FFD91918B4B025EF5D1B","output/tests/raycast-inventory/selected/6502/frame-6502-start.bmp"
+"selected","z80","3D69486E93166C796E7DA240282FA6041B928412D950FFD91918B4B025EF5D1B","output/tests/raycast-inventory/selected/z80/frame-z80-start.bmp"

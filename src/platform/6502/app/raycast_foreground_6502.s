@@ -2,6 +2,8 @@
 ; Input records, regbank and IO untouched. Caller scratch ZP only.
 ; Geometry is clipped/precomputed once per actor, not once per column.
 .export _rc_foreground_build
+.import _rc_column_half,rc_fill_even_6502
+
 .importzp ptr1,ptr2,ptr3,ptr4,sreg,tmp1,tmp2,tmp3,tmp4
 .macpack longbranch
 .segment "CODE"
@@ -296,9 +298,15 @@ dot:    lda tmp1
 done:   rts
 fill:   cpx #0
         beq empty
+        pha
+        lda _rc_column_half
+        bne half
+        pla
 span:   sta (ptr2),y
         iny
         dex
         bne span
 empty:  rts
+half:   pla
+        jmp rc_fill_even_6502
 .endproc

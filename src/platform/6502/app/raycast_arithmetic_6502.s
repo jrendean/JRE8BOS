@@ -4,6 +4,14 @@
 .importzp ptr1,ptr2,ptr3
 .segment "CODE"
 .proc _rc_reciprocal
+        cpx #1
+        bne ordinary
+        cmp #0
+        bne ordinary
+        lda #$FF
+        ldx #0
+        rts
+ordinary:
         sta ptr1
         stx ptr1+1
         ora ptr1+1
@@ -68,3 +76,50 @@ zero:   lda #$ff
         tax
         rts
 .endproc
+.ifdef RC_HEIGHT_NATIVE
+.ifdef RC_HEIGHT_MEMO_6502
+.segment "BSS"
+height_key: .res 2
+height_value: .res 1
+.segment "CODE"
+.endif
+; Renderer-only exact clamp, AX distance -> A height, X=0. All distances
+; through 455 produce height 144, avoiding division for near walls. The
+; remaining reciprocal fits in one byte; clamp its low end to two. The optional
+; three-byte memo above keeps one exact result. Game/aim callers continue using
+; the full-precision reciprocal above.
+.export _rc_wall_height
+.proc _rc_wall_height
+        cpx #2
+        bcs divide
+        cpx #0
+        beq near
+        cmp #200
+        bcc near
+divide:
+.ifdef RC_HEIGHT_MEMO_6502
+        cmp height_key
+        bne miss
+        cpx height_key+1
+        bne miss
+        lda height_value
+        ldx #0
+        rts
+miss:   sta height_key
+        stx height_key+1
+.endif
+        jsr _rc_reciprocal
+        cmp #2
+        bcs done
+        lda #2
+done:
+.ifdef RC_HEIGHT_MEMO_6502
+        sta height_value
+.endif
+        ldx #0
+        rts
+near:   lda #144
+        ldx #0
+        rts
+.endproc
+.endif

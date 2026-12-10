@@ -1,6 +1,6 @@
 # Work status
 
-Updated 2026-12-08. This is the **current implementation and acceptance record**.
+Updated 2026-12-09. This is the **current implementation and acceptance record**.
 Priorities live only in [NEXT_WORK](NEXT_WORK.md); architectural direction is in
 [ROADMAP](ROADMAP.md). Detailed measurements/hashes belong to their bounded
 reports, and [COMPLETED](COMPLETED.md) is an index. Earlier chronological status
@@ -55,6 +55,104 @@ The user requested a saved commit checkpoint after enumerating remaining work.
 The [optimization inventory](games/RAYCAST_OPTIMIZATION.md) records known
 candidates, memory limits, rejected approaches and acceptance gates. This
 checkpoint adds no further game behavior beyond the validated revision-7 batch.
+The user subsequently authorized work across all fourteen areas. The
+[first inventory pass](games/RAYCAST_INVENTORY_PASS.md), private revision 8,
+adds native sampled-row composition, smaller Z80 invalidation, reciprocal and
+VERA setup changes, memory recovery and broader phase/scene measurements.
+Both CPU emulator suites pass with unchanged normal viewport pixels; gains
+primarily benefit 40R, with small full-mode overhead reported explicitly.
+The slower isolated compiler-speed experiment is rejected. The user copied the
+staged GAMES folders to both boards. COM3=6502 and COM4=Z80: revision-8 serial
+lifecycle passes on both with matching COM sizes/overlay headers, two launches,
+mode command delivery and Q/Ctrl-C returns. Both remain at root prompts.
+The user reports both updated systems still work fine, 2026-12-09. Z80 remains
+substantially slower; 40R may feel slower than 40 in a quick judgment. Basic
+operation is accepted, while physical frame timings, the 40/40R ordering and
+separate heard-audio acceptance remain unconfirmed. The handoff uses staged
+folders, without a release/ZIP workflow.
+The authorized [physical mode benchmark](games/RAYCAST_BOARD_BENCH.md) is now
+complete on both boards. Fixed-sequence average render times are 89.1 / 81.3 ms
+for 6502 in 40 / 40R, and 197.7 / 176.9 ms for Z80. The paced 32-command sequence
+produces 32 / 32 pictures on 6502 and 16 / 18 on Z80, with zero drops and matching
+final model state. Both return to root prompts. The optional RAYBENCH diagnostic
+shares production code; normal revision-8 COM/OVLs remain byte-identical. These
+bounded physical timings supersede the unmeasured 40/40R ordering above, while
+other scenes, subjective smoothness, adapter latency and heard audio stay separate.
+The next [Z80 wall/coverage/arithmetic batch](games/RAYCAST_Z80_SPANS.md) passes
+focused raster/all-denominator/fused-model checks, the complete Z80 guest/fault
+suite and representative scene probes. Physical COM4 comparison confirms fixed
+render time improving from 197.7/176.9 ms to 182.2/165.1 ms (40/40R), with 17/19
+paced pictures versus 16/18 for the same 32 commands and zero drops. The user
+installed the staged Z80 folder; the board returned to root. Normal viewport
+hashes match; the 6502 package and both OVLs remain byte-identical. Z80 BSS ends
+at `$7D5A`, with 166 bytes of gate headroom; observed stack minimum stays `$8185`.
+The subsequent [address/bookkeeping/pacing batch](games/RAYCAST_Z80_ADDRESS.md)
+passes full/half native/reference register-batch probes, the Z80 guest/fault
+suite and scene matrix. COM4 measurement confirms render times of 177.2/159.4 ms
+in 40/40R, with 18/20 paced pictures for the same 32 commands, zero drops and
+shorter completion time. The user installed the staged folder; the board returns
+to root. Shared C retains register policy and hoists frame constants; the native
+helper only emits eight prepared register writes. BSS ends at `$7D6A`, leaving
+150 bytes below the gate; minimum SP remains `$8185`. Normal viewport hashes,
+6502 binaries and both OVLs remain unchanged.
+The next [exact-height and ray-math pass](games/RAYCAST_Z80_HEIGHT.md) adds exact
+clamp shortcuts/memoization and faster fractional/texture multiplies on Z80.
+Exhaustive height, independent fraction/product and fused model checks, the full
+Z80 guest/fault suite and all scene probes pass. COM4 measurement confirms
+174.5/156.9 ms fixed render time in 40/40R and 19/21 pictures for the same 32
+commands, with zero drops. The finite sequence takes longer; host presentation
+trace results are mixed and are not a general latency gain. The user installed
+the combined folder and the board returned to root. Pixels, 6502 files and OVLs
+match; BSS ends at `$7D6D` (147 bytes below gate), with minimum SP still `$8185`.
+The [projection/page-fill batch](games/RAYCAST_Z80_BATCH.md) is installed and
+validated on COM4: physical fixed 40/40R render time improves about 1.0%/1.2%
+to 172.69/155.04 ms, with exact emulator
+pixels and unchanged paced picture counts. Ratio/fill/fused fixtures, gameplay,
+faults and all scenes pass. Frontend headroom/SP remain unchanged; the aligned
+column costs 255 auxiliary BSS bytes, leaving 942 bytes there. All eight physical
+trials pass with zero drops and the board returns to root. Selected fixed windows
+agree with the 10 MHz emulator within about 0.24%; 6502 files are unchanged.
+The next [traversal/seam/reciprocal batch](games/RAYCAST_Z80_CORE.md) is staged
+and validated on COM4. Isolated changes all improve fixed rendering; combined
+40/40R times are 164.60/147.44 ms (about 4.5%/4.8% faster), with 20/22 paced
+pictures instead of 19/21 and no drops. Walking and all scenes improve; exact
+pixels, model/raster/arithmetic, gameplay/fault and stack checks pass. COM grows
+658 bytes and BSS two bytes; frontend headroom is 145 bytes. Modules/6502 files
+are unchanged. COM4 confirms 164.86/147.58 ms fixed render time, 20/22 paced
+pictures, zero drops and root return. Its finite paced windows are slightly
+longer/similar; this is not an input-latency gain.
+The following [actor/bounded-row batch](games/RAYCAST_Z80_ROWS.md) is installed
+and validated on COM4. Actor shape tables and visibility-only reset combine with
+an 80-source-row partial-transfer limit and shared raw loops. Fixed render time
+improves about 0.6% in both 40/40R; open scenes improve 2..4%, near-wall scenes
+are essentially unchanged. Full gameplay/faults and per-column byte/source/
+register checks pass, with the same viewport hash and stack use. COM sizes are
+19062/19094, leaving 138/106 bytes before their image limit; BSS headroom is
+142 bytes. COM4 confirms 163.50/146.84 ms fixed rendering (about 0.8%/0.5% faster),
+20/22 paced pictures, zero drops and root return.
+The [code/frame-ray batch](games/RAYCAST_Z80_TIGHT.md) is installed and physically
+validated: 162.49/145.24 ms fixed rendering, 20/22 paced pictures, zero drops and
+root return. Its common setup, packed exact actor terms, paired camera products
+and C frame-angle selection recovered 73 bytes.
+The [dispatch/transfer batch](games/RAYCAST_Z80_DISPATCH.md) is installed
+and physically validated: 158.76/142.34 ms fixed rendering, about 2.3%/2.0%
+faster than its predecessor, 21/23 paced pictures, zero drops and root return.
+The [foreground/cast setup batch](games/RAYCAST_Z80_SETUP.md) is installed
+and physically validated on COM4 at 157.25/140.88 ms fixed work, 21/23 paced
+pictures, zero drops and root return.
+The [combined CPU pass](games/RAYCAST_PORTABLE_BATCH.md), 2026-12-10, is
+installed and passes the automatic comparison on COM3/COM4. Physical fixed
+40/40R means are 85.57/76.08 ms on 6502 and 148.01/131.58 ms on Z80, within
+0.6% of the unchanged emulator profiles. Both boards have zero drops, matching
+pose/health and root return. Paced pictures are 32/32 on 6502 and 23/25 on Z80;
+the emulator's Z80 40 count is 22, so paced behavior remains a separate result.
+Emulator fixed-work gains are 4.2%/6.0% on 6502 and 5.6%/6.4% on Z80; all nine
+scene maxima improve on each CPU. Pixels and overlays remain identical. Portable
+and native changes were trialled across CPUs, with slower/oversized experiments
+rejected and coupled assembly grouped behind independent backend guards.
+The 6502 leaves one byte before its 512-byte stack reserve; Z80 benchmark image
+headroom is 77 bytes. Further additions require space recovery. No further SD
+update or hardware repeat is pending for this selection.
 Visual frame rate and difficulty
 remain limited; this is a bounded original level, not a Doom port or campaign.
 

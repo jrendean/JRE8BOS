@@ -1,0 +1,5 @@
+"implementation","half","writes","cycles","log"
+"reference","0","52548","23772000","output/logs/raycast-z80-rows-reference-full.log"
+"reference","1","26230","13390000","output/logs/raycast-z80-rows-reference-half.log"
+"shared","0","52548","2429000","output/logs/raycast-z80-rows-shared-full.log"
+"shared","1","26230","2056000","output/logs/raycast-z80-rows-shared-half.log"

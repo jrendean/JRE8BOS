@@ -1,8 +1,7 @@
 #include "games/raycast/render_order.h"
 #include <assert.h>
 #include <stdio.h>
-#include <string.h>
-static unsigned char seen[80];
+static uint8_t seen[80];
 #ifdef ORDER_Z80_TEST
 volatile unsigned int order_test_failure;
 volatile unsigned char order_test_finished;
@@ -11,20 +10,18 @@ void order_test_stop(void) {for(;;) {}}
 #define assert(e) do {if(!(e)){order_test_failure=__LINE__;order_test_stop();}}while(0)
 #endif
 static void run(void) {
-    unsigned char i,col,last=0,distance;
-    memset(seen,0,sizeof seen);
+    uint8_t i,col,even=38,right=40,expected;
     for(i=0;i<80;++i) {
-        col=rc_render_column(i);assert(col<80 && !seen[col]);seen[col]=1;
-        assert((col&1)==(i&1));
-        if(i&1) assert(col==rc_render_column(i-1)+1);
-        else {distance=col<39?39-col:col-39;assert(distance>=last);last=distance;}
+        col=rc_render_column(i);
+        expected=(i&2)?right:even;
+        if(i&1) ++expected;
+        assert(col==expected && col<80 && !seen[col]);seen[col]=1;
+        if((i&3)==3) {even-=2;right+=2;}
     }
-    assert(rc_render_column(0)==38 && rc_render_column(1)==39);
-    assert(rc_render_column(2)==40 && rc_render_column(3)==41);
     for(i=0;i<80;++i) assert(seen[i]);
 }
 #ifdef ORDER_Z80_TEST
 void system_main(void) {run();order_test_finished=1;order_test_stop();}
 #else
-int main(void) {run();puts("PASS: center-first complete permutation, intact pairs and nondecreasing center distance");return 0;}
+int main(void) {run();puts("PASS: center-out order, full permutation and adjacent pairs");return 0;}
 #endif

@@ -2,7 +2,6 @@
 ; Exact camera-plane Q8 products (magnitude<=256, camera<=158). The compact
 ; eight-bit high-product avoids generic C stack/multiply/sign adapters.
 ; Angle-only reciprocal cache; no position/map/result caching. No callbacks.
-.export _rc_ray
 .import _rc_cast,_rc_ray_sine_source,_rc_ray_cached,pushax,incsp3,negax
 .importzp c_sp,ptr1,tmp1,tmp2
 .segment "BSS"
@@ -16,28 +15,18 @@ ray_left: .res 1
 ray_camera: .res 1
 ray_terms: .res 320
 .segment "CODE"
-.proc _rc_ray
-        pha
-        phx
-        ldy #0
-        lda (c_sp),y
-        sta ray_column
-        iny
-        lda (c_sp),y
-        sta ptr1
-        iny
-        lda (c_sp),y
-        sta ptr1+1
+.macro ray_angle_update done
+        .local clear
         ldy #4
         lda (ptr1),y
         ora #128
         cmp ray_key
-        beq cached
+        beq done
         sta ray_key
         jsr _rc_ray_sine_source
         sta ray_sin
         stx ray_sin+1
-        jsr magnitude
+        jsr ::ray_magnitude
         sta ray_ay
         stx ray_ay+1
         lda ray_key
@@ -46,7 +35,7 @@ ray_terms: .res 320
         jsr _rc_ray_sine_source
         sta ray_cos
         stx ray_cos+1
-        jsr magnitude
+        jsr ::ray_magnitude
         sta ray_ax
         stx ray_ax+1
         lda #0
@@ -55,6 +44,54 @@ clear:  dey
         sta ray_terms,y
         sta ray_terms+160,y
         bne clear
+.endmacro
+.ifdef RC_FRAME_RAYS_6502
+.export _rc_ray_begin,_rc_ray_ready
+.proc _rc_ray_begin
+        sta ptr1
+        stx ptr1+1
+        ray_angle_update ready
+ready:  rts
+.endproc
+.ifndef RC_ENGINE_CLIENT
+.export _rc_ray
+; Ordinary API retained for fixtures/independent callers; the shipping
+; renderer selects its stable angle once and calls the ready entry instead.
+.proc _rc_ray
+        pha
+        phx
+        ldy #1
+        lda (c_sp),y
+        pha
+        iny
+        lda (c_sp),y
+        tax
+        pla
+        jsr _rc_ray_begin
+        plx
+        pla
+        jmp _rc_ray_ready
+.endproc
+.endif
+.proc _rc_ray_ready
+.else
+.export _rc_ray
+.proc _rc_ray
+.endif
+        pha
+        phx
+        ldy #0
+        lda (c_sp),y
+        sta ray_column
+.ifndef RC_FRAME_RAYS_6502
+        iny
+        lda (c_sp),y
+        sta ptr1
+        iny
+        lda (c_sp),y
+        sta ptr1+1
+        ray_angle_update cached
+.endif
 cached: lda ray_column
         asl a
         asl a
@@ -145,28 +182,53 @@ yoffset:sta tmp1
         stz _rc_ray_cached
         stz _rc_ray_cached+1
         jmp incsp3
-magnitude:
-        cpx #$80
-        bcc positive
-        jmp negax
-positive:rts
 ; Return high byte of AX*camera in A, X=0. AX is unsigned 0..256.
 high_product:
         dex
         bne small
         lda ray_camera
         rts
-small:  sta tmp1
+small:
+.ifdef RC_RAY_ZERO_6502
+        tax
+        beq product_done
+.endif
+        sta tmp1
         lda ray_camera
         sta tmp2
         lda #0
+.ifdef RC_RAY_PRODUCT_PAIR_6502
+        ldx #4
+.else
         ldx #8
+.endif
 bitloop:lsr tmp2
         bcc noadd
         clc
         adc tmp1
 noadd:  ror a
+.ifdef RC_RAY_PRODUCT_PAIR_6502
+        lsr tmp2
+        bcc noadd_pair
+        clc
+        adc tmp1
+noadd_pair:
+        ror a
+.endif
         dex
         bne bitloop
+product_done:
         rts
 .endproc
+.export ray_camera,rc_ray_product_6502
+.ifdef RC_FRAME_RAYS_6502
+rc_ray_product_6502 = _rc_ray_ready::high_product
+.else
+rc_ray_product_6502 = _rc_ray::high_product
+.endif
+
+ray_magnitude:
+        cpx #$80
+        bcc positive
+        jmp negax
+positive:rts

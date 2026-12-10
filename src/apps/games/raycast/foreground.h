@@ -24,6 +24,14 @@ typedef char rc_foreground_layout[(sizeof(rc_foreground_work)==11 && offsetof(rc
 #define RC_FOREGROUND_CALL
 #endif
 /* Same C API for native leaves and reference. No I/O/callbacks. At most eight
- * far-to-near actor indices. Sources/work record remain unchanged. */
+ * far-to-near actor indices. Sources/work record remain unchanged. When
+ * rc_column_half is set, only even rows in the 144-byte column are painted. */
 void rc_foreground_build(rc_foreground_work* f) RC_FOREGROUND_CALL;
+#ifdef RC_FOREGROUND_COVERAGE
+/* Native Z80 painter: exact per-column actor identity bits. Build from all
+ * eight projected records before painting; hidden records have height zero.
+ * Depth rejection and far-to-near order remain live in the painter. */
+extern uint8_t rc_actor_columns[80];
+void rc_coverage_build(const rc_billboard* actors);
+#endif
 #endif

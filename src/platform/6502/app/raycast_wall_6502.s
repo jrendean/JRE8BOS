@@ -1,6 +1,7 @@
 ; Private C fastcall RAM-column leaf, record in AX. No IO or callbacks.
-; Scratch ZP is caller-clobbered; regbank is untouched. Exactly 144 output bytes.
+; Scratch ZP is caller-clobbered; regbank untouched. 144 rows, even slots in 40R.
 .export _rc_wall_build
+.import _rc_column_half,rc_fill_even_6502
 .importzp ptr1,ptr2,ptr3,ptr4,sreg,tmp1,tmp2,tmp3,tmp4
 .segment "CODE"
 .proc _rc_wall_build
@@ -88,6 +89,12 @@ remainder:
         lda ptr4
         cmp #3
         bcc advance
+        lda _rc_column_half
+        beq drawjoint
+        tya
+        lsr a
+        bcs advance
+drawjoint:
         lda tmp4
         sta (ptr2),y
 advance:
@@ -101,6 +108,10 @@ advance:
 ; Fill X bytes, Y output offset. Four stores share one loop branch.
 fill:   cpx #0
         beq empty
+        pha
+        lda _rc_column_half
+        bne halffill
+        pla
         pha
         txa
         and #3
@@ -128,4 +139,7 @@ group:  .repeat 4
         dex
         bne group
 empty:  rts
+halffill:
+        pla
+        jmp rc_fill_even_6502
 .endproc

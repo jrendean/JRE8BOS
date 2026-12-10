@@ -1,14 +1,11 @@
 ; Private C fastcall RAM-column leaf, HL=checked five-byte work record.
-; Exactly 144 RAM bytes, no IO/callbacks; IX/IY and the work record preserved.
+; 144 RAM rows, only even slots in 40R; IX/IY and work record preserved. No IO.
 ; Scratch is nonreentrant, matching the 65C02 leaf; game IRQs are disconnected.
 PUBLIC _rc_wall_build
+EXTERN _rc_column_half,rc_fill_even_z80,rc_fill_dense_z80
 SECTION bss_compiler
 rc_wall_pixels: defs 2
 rc_wall_top: defs 1
-rc_wall_gap: defs 1
-rc_wall_fraction: defs 1
-rc_wall_error: defs 1
-rc_wall_remaining: defs 1
 rc_wall_seam: defs 1
 SECTION code_compiler
 _rc_wall_build:
@@ -46,6 +43,14 @@ flat:   ld e,a
         ld c,a
         ld a,$33
         call fill
+        ; No segment can reach three rows when height <=16.
+        ld a,(ix+0)
+        cp 17
+IFDEF RC_SEAM_SPLIT
+        jp c,done
+ELSE
+        jr c,done
+ENDIF
         ld a,(ix+1)
         cp 5
         jr c,seam
@@ -57,76 +62,114 @@ seam:   ld e,a
         add a,a
         or e
         ld (rc_wall_seam),a
+        ; Quotient/fraction/error/count stay in D/C/E/B for eight joints.
+        ; No C callbacks, IO, or alternate register bank.
         ld a,(ix+0)
+        ld c,a
+        srl a
+        srl a
+        srl a
+        ld d,a
+        ld a,c
         and 7
-        ld (rc_wall_fraction),a
-        ld a,(ix+0)
-        srl a
-        srl a
-        srl a
-        ld (rc_wall_gap),a
-        xor a
-        ld (rc_wall_error),a
-        ld a,8
-        ld (rc_wall_remaining),a
+        ld c,a
+        ld e,0
+        ld b,8
         ld hl,(rc_wall_pixels)
         ld a,(rc_wall_top)
-        ld e,a
-        ld d,0
-        add hl,de
-joint:  ld a,(rc_wall_error)
-        ld c,a
-        ld a,(rc_wall_fraction)
+        add a,l
+        ld l,a
+        jr nc,jointready
+        inc h
+jointready:
+IFDEF RC_SEAM_SPLIT
+        ; Mode is stable for the complete column. Full rows need no repeated
+        ; half-mode/parity test at each joint; the sampled loop stays below.
+        ld a,(_rc_column_half)
+        or a
+        jr nz,joint
+fulljoint:
+        ld a,e
         add a,c
-        ld b,0
         cp 8
-        jr c,remainder
+        jr c,fullshort
         sub 8
-        inc b
-remainder:
-        ld (rc_wall_error),a
-        ld a,(rc_wall_gap)
-        add a,b
         ld e,a
-        ld d,0
+        ld a,d
+        inc a
+        jr fullgap
+fullshort:
+        ld e,a
+        ld a,d
+fullgap:
         cp 3
-        jr c,advance
+        jr c,fulladvance
+        push af
         ld a,(rc_wall_seam)
         ld (hl),a
+        pop af
+fulladvance:
+        add a,l
+        ld l,a
+        jr nc,fullnext
+        inc h
+fullnext:
+        djnz fulljoint
+        jr done
+ENDIF
+joint:  ld a,e
+        add a,c
+        cp 8
+        jr c,shortgap
+        sub 8
+        ld e,a
+        ld a,d
+        inc a
+        jr gap
+shortgap:
+        ld e,a
+        ld a,d
+gap:    cp 3
+        jr c,advance
+        push af
+IFNDEF RC_SEAM_SPLIT
+        ld a,(_rc_column_half)
+        or a
+        jr z,drawjoint
+ENDIF
+        ld a,(rc_wall_pixels)
+        xor l
+        and 1
+        jr nz,skipjoint
+drawjoint:
+        ld a,(rc_wall_seam)
+        ld (hl),a
+skipjoint:
+        pop af
 advance:
-        add hl,de
-        ld a,(rc_wall_remaining)
-        dec a
-        ld (rc_wall_remaining),a
-        jr nz,joint
-        pop ix
+        add a,l
+        ld l,a
+        jr nc,nextjoint
+        inc h
+nextjoint:
+        djnz joint
+done:   pop ix
         ret
 ; C=0..144, A=byte, HL=first output. Return HL just past the fill.
-; Seed-and-copy avoids the C memset argument/record setup for each phase.
-fill:   ld b,0
-        inc c
+; Direct stores avoid C memset adapters and seed/copy RAM reads.
+fill:   inc c
         dec c
         ret z
-        ld (hl),a
-        dec c
-        jr z,one
-        ld d,h
-        ld e,l
-        inc de
-        ; Remaining BC <=143. Copy the remainder then unroll groups of 16.
-        ld a,c
-        and 15
-        jr z,groups
-tail:   ldi
-        dec a
-        jr nz,tail
-groups: ld a,b
-        or c
-        jr z,one
-block:
-        rept 16
-        ldi
-        endr
-        jp pe,block
-one:    inc hl
-        ret
+        ld e,a
+        ld a,(_rc_column_half)
+        or a
+        jr nz,halffill
+        ld a,e
+        jp rc_fill_dense_z80
+halffill:
+        ld a,(rc_wall_pixels)
+        xor l
+        and 1
+        ld b,a
+        ld a,e
+        jp rc_fill_even_z80

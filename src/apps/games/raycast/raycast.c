@@ -1,5 +1,8 @@
 #include "engine.h"
 #include "arithmetic.h"
+#ifdef RC_FRAME_RAYS
+#include "rays.h"
+#endif
 #include "wall.h"
 #include "foreground.h"
 #include "columns.h"
@@ -16,9 +19,20 @@
 #include "app_platform_vera.h"
 #include "app_psg_effect.h"
 #include <string.h>
+#ifdef RC_ACTOR_SHAPES
+extern const uint8_t rc_actor_body[113];
+#ifdef RC_ACTOR_PACK
+extern const uint8_t rc_actor_delta[15];
+#else
+extern const uint8_t rc_actor_chest[113];
+#endif
+#endif
 #define VIEW_Y 32
 #define VIEW_H 144
 #define RC_OBJECTS (RC_ENEMIES+RC_ITEMS)
+#ifndef RC_ROW_LIMIT
+#define RC_ROW_LIMIT 144
+#endif
 #define RC_TITLE 0
 #define RC_PLAY_SCENE 1
 #define RC_HELP 2
@@ -47,7 +61,7 @@ static rc_player rendered_camera;
 #define column_pixels (rc_engine->column)
 /* Screen-space geometry, indexed by actor identity. A zero height is hidden.
  * Cache what is actually visible: subpixel world motion need not dirty VRAM. */
-static rc_billboard projected[RC_OBJECTS],previous[RC_OBJECTS];
+static rc_billboard projected[RC_OBJECTS];
 static unsigned char draw_order[RC_OBJECTS],draw_flash,draw_count;
 static const unsigned int palette[16]={
     0x000,0x112,0x223,0x334,0x445,0x667,0x99A,0xDDE,
@@ -122,14 +136,26 @@ static void invalidate(const rc_billboard* p) {
 }
 /* Project once, then invalidate only old/new actor bounds when their visible
  * geometry changes. Camera motion also changes wall occlusion and ordering. */
-static void prepare_foreground(unsigned char moved) {
+void rc_prepare_foreground(unsigned char moved) {
     int16_t depth,side,center,left,right,x,y;
     unsigned int full,height;
     unsigned char i,j,tmp,bottom,visible,kind;
+#ifdef RC_ACTOR_SHAPES
+    unsigned char body;
+#endif
     rc_billboard* p;
+    rc_billboard old;
     draw_count=0;
     for(i=0;i<RC_OBJECTS;++i) {
-        p=&projected[i];memset(p,0,sizeof *p);
+        p=&projected[i];old=*p;
+#ifdef RC_ACTOR_LIVE
+        /* Height alone owns visibility. Every visible field is assigned
+         * below; hidden records retain stable, unused geometry so old/new
+         * comparisons and invalidation still detect each transition once. */
+        p->height=0;
+#else
+        memset(p,0,sizeof *p);
+#endif
         kind=0;
         if(i<RC_ENEMIES) {visible=rc_world.enemies[i].health;x=rc_world.enemies[i].x;y=rc_world.enemies[i].y;}
         else {j=i-RC_ENEMIES;visible=(unsigned char)!(rc_world.pickups&(1<<j));x=rc_items[j].x;y=rc_items[j].y;kind=rc_items[j].kind;}
@@ -139,23 +165,42 @@ static void prepare_foreground(unsigned char moved) {
                 center=40+rc_ratio64(side,(unsigned int)depth);
                 full=rc_reciprocal((unsigned int)depth);height=kind?full/3:full*3/4;
                 if(height>(kind?48:112)) height=kind?48:112;
+#ifdef RC_ACTOR_SHAPES
+                body=rc_actor_body[height];
+                /* floor(floor(h/3)/4) == floor(h/12). Height is <=112. */
+                left=center-(int16_t)(body>>2)-1;right=center+(int16_t)(body>>2)+1;
+#else
                 left=center-(int16_t)(height/12)-1;right=center+(int16_t)(height/12)+1;
+#endif
                 if(height>=4 && right>=0 && left<RC_RAYS) {
                     if(left<0) left=0;if(right>=RC_RAYS) right=RC_RAYS-1;
                     bottom=(unsigned char)(VIEW_Y+VIEW_H/2+(full>VIEW_H?VIEW_H:full)/2);
                     p->depth=depth;p->center=center;p->left=(unsigned char)left;p->right=(unsigned char)right;
                     p->height=(unsigned char)height;p->top=(unsigned char)(bottom-height-VIEW_Y);
-                    p->head=(unsigned char)(height/4);p->body=(unsigned char)(height/3);
-                    p->chest=(unsigned char)(height*5/12);p->feet=(unsigned char)(p->top+height*3/4);p->kind=kind;
+                    p->head=(unsigned char)(height/4);
+#ifdef RC_ACTOR_SHAPES
+                    p->body=body;
+#ifdef RC_ACTOR_PACK
+                    p->chest=(unsigned char)(body+(body>>2)+((rc_actor_delta[height>>3]>>(height&7))&1));
+#else
+                    p->chest=rc_actor_chest[height];
+#endif
+#else
+                    p->body=(unsigned char)(height/3);p->chest=(unsigned char)(height*5/12);
+#endif
+                    p->feet=(unsigned char)(p->top+height*3/4);p->kind=kind;
                     p->ink=kind?(kind==RC_KEY?0xEE:0xCC):((rc_hit_pending || rc_world.hit_flash) && rc_world.hit_target==i?0xFF:0xEE);
                 }
             }
         }
-        if(moved || memcmp(p,&previous[i],sizeof *p)) {invalidate(&previous[i]);invalidate(p);}
+        if(moved || memcmp(p,&old,sizeof *p)) {invalidate(&old);invalidate(p);}
         if(p->height) draw_order[draw_count++]=i;
         /* Projection can span a video deadline even before column drawing. */
         rc_clock();
     }
+#ifdef RC_FOREGROUND_COVERAGE
+    rc_coverage_build(projected);
+#endif
     for(i=0;i<draw_count;++i) for(j=i+1;j<draw_count;++j)
         if(projected[draw_order[i]].depth<projected[draw_order[j]].depth) {
             tmp=draw_order[i];draw_order[i]=draw_order[j];draw_order[j]=tmp;
@@ -169,40 +214,102 @@ static void render(void) {
     rc_wall wall;
     rc_foreground_work fg;
     unsigned int height;
-    unsigned char col,index,color,texture,moved,style;
+    unsigned char index,color,texture,moved,style;
+#ifdef RC_RENDER_STATIC_COLUMN
+    /* The renderer is nonreentrant; checkpoints only queue input. A static
+     * byte avoids repeated indexed stack loads and is assigned before use. */
+    static unsigned char col;
+#else
+    unsigned char col;
+#endif
+#ifdef RC_WALL_PAIR
+    unsigned char wall_pair;
+#endif
     if(half_clear) {app_bitmap_rect(0,VIEW_Y,320,VIEW_H,1,checkpoint);half_clear=0;}
     moved=(unsigned char)(fresh || rendered_camera.x!=rc_camera.x || rendered_camera.y!=rc_camera.y || rendered_camera.angle!=rc_camera.angle);
-    prepare_foreground(moved);
+#ifdef RC_WALL_PAIR
+    /* 254 disables reuse for this entire frame; live tags are odd 1..79 or
+     * 255 (invalid). Hoist motion/mode tests out of every column. */
+    wall_pair=(moved && detail!=1)?255:254;
+#endif
+    rc_prepare_foreground(moved);
     fg.pixels=column_pixels;fg.actors=projected;fg.order=draw_order;fg.count=draw_count;fg.flash=draw_flash;
+    rc_columns_begin();
+#ifdef RC_FRAME_RAYS
+    rc_ray_begin(&rc_camera);
+#endif
     for(index=0;index<RC_RAYS && !done;++index) {
         col=rc_render_column(index);
         budget=(unsigned char)!(col&1);checkpoint();
         if(!moved && old_height[col]) continue;
             if(detail==1 || !(col&1) || !moved) {
+#ifdef RC_FRAME_RAYS
+                rc_ray_ready(&rc_camera,(unsigned char)(detail==1?col:(col|1)),&h);
+#else
                 rc_ray(&rc_camera,(unsigned char)(detail==1?col:(col|1)),&h);
+#endif
                 fg.depth=h.distance;
+#ifdef RC_WALL_HEIGHT
+                height=rc_wall_height(h.distance);
+#else
                 height=rc_reciprocal(h.distance);
                 if(height>VIEW_H) height=VIEW_H;
                 if(height<2) height=2;
-                color=(unsigned char)(h.material==2?10:h.material==3?14:h.material==4?11:h.material==5?15:6);
+#endif
+                color=(unsigned char)RC_WALL_MATERIAL_COLOR(h.material);
                 if(h.side) --color;
                 if(h.distance>1536 && color>2) --color;
+#ifdef RC_WALL_STYLE_KEY
+                texture=RC_WALL_TEXTURE_KEY(h.texture);
+#else
                 texture=h.texture;
+#endif
             } else {height=old_height[col-1];color=old_style[col-1]>>4;texture=old_style[col-1]&15;}
         style=(unsigned char)((color<<4)|texture);
         if(!fresh && height==old_height[col] && style==old_style[col]) continue;
         wall.height=(unsigned char)height;wall.color=color;wall.texture=texture;wall.pixels=column_pixels;
+#ifdef RC_WALL_PAIR
+        /* A reduced-detail odd column uses exactly its preceding even ray.
+         * Reuse RAM only when that even column was actually painted and its
+         * foreground is empty or wholly overwritten by the odd compositor.
+         * Checkpoints queue input, never draw or mutate
+         * the camera/buffer. This frame-local tag cannot survive a mode change,
+         * skipped even column, removed actor or a different render invocation. */
+        if(wall_pair!=col)
+#endif
         rc_wall_build(&wall);
         fg.column=col;rc_foreground_build(&fg);
+#ifdef RC_WALL_PAIR
+        if(wall_pair!=254)
+#ifdef RC_WALL_PAIR_LEAF
+            wall_pair=rc_wall_pair_tag(col);
+#else
+            wall_pair=(!(col&1) && (col<RC_PAIR_BLOCK_FIRST || col>44) && !rc_actor_columns[col])?(unsigned char)(col+1):255;
+#endif
+#endif
         /* One address setup per byte stripe replaces the previous 20+ span
          * setups per textured ray. DATA0 retains its stride-160 increment. */
+#ifdef RC_COLUMN_ROWS
+#if RC_ROW_LIMIT < 144
+        if(height<=RC_ROW_LIMIT && old_height[col]<=RC_ROW_LIMIT && !fresh && old_height[col]) {
+#else
+        if(!fresh && old_height[col]) {
+#endif
+            /* Actor/flash invalidation zeros old_height. Only untouched
+             * columns may keep the identical sky/floor outside both wall
+             * bands. Static gun/aim pixels there also remain identical. */
+            unsigned char extent=(unsigned char)(height>old_height[col]?height:old_height[col]);
+            rc_column_write_rows(column_pixels,col,(144-extent)>>1,extent);
+        } else rc_column_write(column_pixels,col);
+#else
         rc_column_write(column_pixels,col);
+#endif
         old_height[col]=height;old_style[col]=style;
     }
-    memcpy(previous,projected,sizeof previous);
     rendered_camera=rc_camera;
     fresh=rc_hit_pending=0;++rc_frames;
 }
+#ifndef RC_BOARD_BENCH
 static void show_scene(unsigned char scene,unsigned char clear,unsigned char new_game) {
     rc_scene=scene;rc_hit_pending=0;rc_timing_active=0;rc_timing_reset();rc_audio_stop();budget=255;
     if(clear && !app_bitmap_clear(1,checkpoint)) return;
@@ -217,6 +324,10 @@ static void show_scene(unsigned char scene,unsigned char clear,unsigned char new
     }
     budget=0;rc_timing_discard();rc_timing_active=(unsigned char)(scene==RC_PLAY_SCENE && !paused && !rc_world.state);
 }
+#endif
+#ifdef RC_BOARD_BENCH
+#include "board_bench.inc"
+#else
 void transient_main(void) {
     unsigned char i,actions,flags,dirty=0,event,steps,back=RC_TITLE,old_pickups;
     rc_command command;
@@ -281,3 +392,4 @@ cleanup:
     if(module_error) app_puts("RAYCAST: install matching game modules\n");
     app_puts("RAYCAST exit\n");
 }
+#endif

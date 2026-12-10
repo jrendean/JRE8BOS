@@ -1,4 +1,5 @@
 #include "games/raycast/foreground.h"
+#include "games/raycast/columns.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,10 +16,11 @@ void fg_test_stop(void) {for(;;) {}}
 #endif
 static void run(void) {
     unsigned int n;
-    uint8_t i,h,c;int16_t center,left,right;
+    uint8_t i,h,c,mode,y;int16_t center,left,right;
     rc_billboard* p;
     w.pixels=guarded+1;w.actors=actors;w.order=order;
-    for(n=0;n<2400;++n) {
+    for(mode=0;mode<2;++mode) for(n=0;n<2400;++n) {
+        rc_column_half=mode;
         c=n%80;
         for(i=0;i<8;++i) {
             p=&actors[i];h=4+(n*7+i*31)%109;
@@ -32,10 +34,13 @@ static void run(void) {
         memcpy(saved,actors,sizeof actors);
         w.column=c;w.depth=n&1?65535:64+(n%8)*300;w.count=n%9;w.flash=n&2;
         r=w;r.pixels=reference;before=w;
+#ifdef RC_FOREGROUND_COVERAGE
+        rc_coverage_build(actors);
+#endif
         memset(guarded,0xA5,sizeof guarded);memset(reference,0xA5,sizeof reference);
         rc_foreground_reference(&r);rc_foreground_build(&w);
         assert(guarded[0]==0xA5 && guarded[145]==0xA5);
-        assert(!memcmp(guarded+1,reference,144));
+        for(y=0;y<144;++y) assert(guarded[y+1]==(mode && (y&1)?0xA5:reference[y]));
         assert(!memcmp(actors,saved,sizeof actors) && !memcmp(&w,&before,sizeof w));
         for(i=0;i<8;++i) assert(order[i]==7-i);
     }

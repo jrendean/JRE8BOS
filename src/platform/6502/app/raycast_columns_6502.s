@@ -3,6 +3,9 @@
 .export _rc_column_pair_span
 .import _rc_column_half
 .importzp ptr1
+.ifndef RC_COLUMN_HALF_GROUP
+RC_COLUMN_HALF_GROUP = 1
+.endif
 .segment "CODE"
 .proc _rc_column_pair_span
         sta ptr1
@@ -20,8 +23,8 @@ loop:   .repeat 4
         dex
         bne loop
         rts
-half:   ldx #72
-hloop:  .repeat 1
+half:   ldx #(72/RC_COLUMN_HALF_GROUP)
+hloop:  .repeat ::RC_COLUMN_HALF_GROUP
         lda (ptr1),y
         sta $FE63
         sta $FE64

@@ -1,4 +1,4 @@
-#include "games/raycast/wall.h"
+#include "../../../src/apps/games/raycast/wall.h"
 #include <string.h>
 /* Frozen former renderer: eight independently filled panel bands. */
 void rc_wall_reference(rc_wall* w) RC_WALL_CALL {

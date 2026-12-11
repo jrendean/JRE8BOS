@@ -274,6 +274,39 @@ endif
 ifeq ($(RAYCAST_WALL_STYLE),key)
 APP_DEFS_RAYCAST += -DRC_WALL_STYLE_KEY
 endif
+RAYCAST_6502_PAGE_COLUMN ?= on
+ifeq ($(RAYCAST_6502_PAGE_COLUMN),on)
+RAYCAST_6502_ENGINE_OPTIONS += -PageColumn
+endif
+RAYCAST_CELL_BYTES ?= on
+ifeq ($(RAYCAST_CELL_BYTES),on)
+RAYCAST_6502_ENGINE_OPTIONS += -ByteCells
+RAYCAST_Z80_ENGINE_OPTIONS += -ByteCells
+endif
+RAYCAST_6502_SINE ?= native
+RAYCAST_Z80_SINE ?= native
+ifeq ($(RAYCAST_6502_SINE),native)
+RAYCAST_6502_ENGINE_OPTIONS += -NativeSine
+endif
+ifeq ($(RAYCAST_Z80_SINE),native)
+RAYCAST_Z80_ENGINE_OPTIONS += -NativeSine
+endif
+RAYCAST_6502_ACTOR_LIVE ?= on
+ifeq ($(RAYCAST_6502_ACTOR_LIVE),on)
+APP_6502_OPT_RAYCAST += -DRC_ACTOR_LIVE
+endif
+RAYCAST_6502_FRACTION_FAST ?= on
+ifeq ($(RAYCAST_6502_FRACTION_FAST),on)
+APP_6502_OPT_RAYCAST += --asm-define RC_FRACTION_FAST_6502
+endif
+RAYCAST_6502_RECIP_WIDE8 ?= on
+RAYCAST_6502_VALID_CLEAR ?= on
+ifeq ($(RAYCAST_6502_RECIP_WIDE8),on)
+APP_6502_OPT_RAYCAST += --asm-define RC_RECIP_WIDE8_6502
+endif
+ifeq ($(RAYCAST_6502_VALID_CLEAR),on)
+APP_6502_OPT_RAYCAST += --asm-define RC_RAY_VALID_CLEAR_6502
+endif
 RAYCAST_6502_CLOCK ?= native
 RAYCAST_6502_FRAME_RAYS ?= on
 ifeq ($(RAYCAST_6502_FRAME_RAYS),on)
@@ -314,7 +347,7 @@ endif
 ifeq ($(RAYCAST_6502_REGISTER_LEAVES),on)
 APP_6502_SRCS_RAYCAST += src/platform/6502/common/vera_registers_6502.s
 endif
-RAYCAST_6502_HALF_GROUP ?= 2
+RAYCAST_6502_HALF_GROUP ?= 4
 RAYCAST_6502_PRODUCT_PAIR ?= on
 ifeq ($(RAYCAST_6502_PRODUCT_PAIR),on)
 APP_6502_OPT_RAYCAST += --asm-define RC_RAY_PRODUCT_PAIR_6502
@@ -324,7 +357,7 @@ ifeq ($(RAYCAST_6502_ZERO_PRODUCT),on)
 APP_6502_OPT_RAYCAST += --asm-define RC_RAY_ZERO_6502
 endif
 APP_6502_OPT_RAYCAST += --asm-define RC_COLUMN_HALF_GROUP=$(RAYCAST_6502_HALF_GROUP)
-RAYCAST_Z80_ROW_LIMIT ?= 80
+RAYCAST_Z80_ROW_LIMIT ?= 96
 APP_Z80_OPT_RAYCAST += -DRC_ROW_LIMIT=$(RAYCAST_Z80_ROW_LIMIT)
 RAYCAST_Z80_SHAPES ?= on
 RAYCAST_Z80_ACTOR_LIVE ?= on
@@ -460,6 +493,49 @@ endif
 endif
 endif
 RAYCAST_Z80_PACING ?= queue
+RAYCAST_INPUT_FILTER ?= on
+ifeq ($(RAYCAST_INPUT_FILTER),on)
+APP_DEFS_RAYCAST += -DRC_INPUT_FILTER
+endif
+RAYCAST_LATE_ACTIONS ?= on
+ifeq ($(RAYCAST_LATE_ACTIONS),on)
+APP_DEFS_RAYCAST += -DRC_LATE_ACTIONS
+endif
+# Shared algorithm, independently selected after each CPU's memory/timing gate.
+RAYCAST_WALL_CACHE ?= auto
+RAYCAST_WALL_CACHE_KERNEL ?= auto
+RAYCAST_6502_WALL_CACHE_KERNEL ?= $(if $(filter auto,$(RAYCAST_WALL_CACHE_KERNEL)),$(if $(filter native,$(RAYCAST_WALL)),native,c),$(RAYCAST_WALL_CACHE_KERNEL))
+RAYCAST_Z80_WALL_CACHE_KERNEL ?= $(if $(filter auto,$(RAYCAST_WALL_CACHE_KERNEL)),renderer,$(RAYCAST_WALL_CACHE_KERNEL))
+RAYCAST_6502_WALL_CACHE ?= $(if $(filter auto,$(RAYCAST_WALL_CACHE)),on,$(RAYCAST_WALL_CACHE))
+RAYCAST_Z80_WALL_CACHE ?= $(if $(filter auto,$(RAYCAST_WALL_CACHE)),on,$(RAYCAST_WALL_CACHE))
+ifeq ($(RAYCAST_6502_WALL_CACHE),on)
+APP_6502_OPT_RAYCAST += -DRC_WALL_CACHE --asm-define RC_WALL_CACHE
+ifneq ($(RAYCAST_6502_WALL_CACHE_KERNEL),renderer)
+APP_6502_OPT_RAYCAST += -DRC_WALL_CACHE_LEAF
+ifeq ($(RAYCAST_6502_WALL_CACHE_KERNEL),native)
+ifneq ($(RAYCAST_WALL),native)
+$(error Native wall cache requires the native wall backend)
+endif
+APP_6502_OPT_RAYCAST += --asm-define RC_WALL_CACHE_NATIVE
+else
+APP_6502_SRCS_RAYCAST += src/apps/games/raycast/wall_cache.c
+endif
+endif
+endif
+ifeq ($(RAYCAST_Z80_WALL_CACHE),on)
+APP_Z80_OPT_RAYCAST += -DRC_WALL_CACHE -Ca-DRC_WALL_CACHE
+ifneq ($(RAYCAST_Z80_WALL_CACHE_KERNEL),renderer)
+APP_Z80_OPT_RAYCAST += -DRC_WALL_CACHE_LEAF
+ifeq ($(RAYCAST_Z80_WALL_CACHE_KERNEL),native)
+ifneq ($(RAYCAST_WALL),native)
+$(error Native wall cache requires the native wall backend)
+endif
+APP_Z80_OPT_RAYCAST += -Ca-DRC_WALL_CACHE_NATIVE
+else
+APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/wall_cache.c
+endif
+endif
+endif
 ifeq ($(RAYCAST_Z80_PACING),queue)
 APP_Z80_OPT_RAYCAST += -DRC_READY_COMMANDS
 endif
@@ -482,7 +558,7 @@ APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_foreground_6502.s
 APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_foreground_z80.asm
 APP_Z80_SRCS_RAYCAST += src/apps/games/raycast/foreground_coverage.c
 RAYCAST_Z80_COVERAGE ?= native
-RAYCAST_Z80_WALL_PAIR ?= on
+RAYCAST_Z80_WALL_PAIR ?= $(if $(filter on,$(RAYCAST_Z80_WALL_CACHE)),off,on)
 RAYCAST_Z80_PAIR_TAG ?= native
 RAYCAST_Z80_PAIR_OVERPAINT ?= on
 RAYCAST_Z80_STATIC_COLUMN ?= on
@@ -996,7 +1072,7 @@ clean:
 .PHONY: raycast test_raycast test_raycast_guest
 .PHONY: raycast_engine_6502 raycast_engine_z80
 raycast_engine_6502:
-	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine 6502 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine 6502 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)" $(RAYCAST_6502_ENGINE_OPTIONS)
 raycast_engine_z80:
 	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine z80 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)" $(RAYCAST_Z80_ENGINE_OPTIONS)
 app_6502_RAYCAST: raycast_engine_6502

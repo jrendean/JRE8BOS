@@ -27,6 +27,9 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
                 $layout=$layout.Replace('  DATA:     load=RAM, type=rw;','')
             }
         }
+        if($name -eq 'RAYENG' -and $defines -contains '-DRC_PAGE_COLUMN') {
+            $layout=$layout.Replace('  BSS:', '  RC_COLUMN: load=RAM, type=bss, align=$100, define=yes;'+[Environment]::NewLine+'  BSS:')
+        }
         [IO.File]::WriteAllText($config,$layout,[Text.Encoding]::ASCII)
         $arguments=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps')+$defines+$sources+@('-C',$config,'-m',$map,'-vm','-o',$binary)
         if(($fixedImage -and $frontend -eq 'BASIC') -or $name -in @('VI','EDIT','ELIB','FPICK','RAYENG','RAYMENU')) { $arguments=@('--static-locals')+$arguments }
@@ -36,6 +39,12 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         }
         $text=Get-Content -LiteralPath $map -Raw
         $bss=Address $text '__BSS_RUN__'; $bssSize=Address $text '__BSS_SIZE__'
+        if($name -eq 'RAYENG' -and $defines -contains '-DRC_PAGE_COLUMN') {
+            # Include both mutable segments and their gap in the loader's
+            # single contiguous BSS range; the column must be cleared/owned.
+            $columnBss=Address $text '__RC_COLUMN_RUN__'
+            $bssSize+=$bss-$columnBss;$bss=$columnBss
+        }
     } else {
         $memory=Join-Path $work "$name-memory.asm"
         $layout=(Get-Content (Join-Path $repoRoot 'src/platform/z80/app/transient_memory.asm') -Raw) -replace '(?im)^org 0x7800\r?\n',''

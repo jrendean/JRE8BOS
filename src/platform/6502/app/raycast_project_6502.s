@@ -3,7 +3,10 @@
 ; Add full products before truncating toward zero. Nonreentrant, no IO.
 ; Caller scratch ZP only, regbank untouched. Cached angle reset with BSS.
 .export _rc_project
-.import _rc_sin,incsp8
+.ifndef RC_SINE_NATIVE
+.import _rc_sin
+.endif
+.import incsp8
 .importzp c_sp,ptr1,ptr2,ptr3,tmp1,tmp2,tmp3
 .segment "BSS"
 dx: .res 2
@@ -205,3 +208,45 @@ negate24:
         sta tmp1
         rts
 .endproc
+
+.ifdef RC_SINE_NATIVE
+; Exact samples of model.c's interpolated quarter wave. Keep the 256 peak
+; separate, so all other samples fit in bytes. No BSS or approximation.
+.export _rc_sin
+.import negax
+.segment "RODATA"
+sine_quarter: .byte 0,12,25,37,50,62,74,86,98,109,121,131,142,152,162,171,181,189,198,205,213,219,226,231,237,241,245,248,251,253,255,255
+.segment "CODE"
+.proc _rc_sin
+        asl a
+        php
+        lsr a
+        and #63
+        cmp #33
+        bcc folded
+        eor #$FF
+        clc
+        adc #65
+folded: cmp #32
+        beq peak
+        tax
+        lda sine_quarter,x
+        ldx #0
+        bra sign
+peak:   lda #0
+        ldx #1
+sign:   plp
+        bpl positive
+        jmp negax
+positive:
+        rts
+.endproc
+.endif
+
+.ifdef RC_PAGE_COLUMN_6502
+; Linker aligns this dedicated, loader-owned mutable segment before BSS.
+; Newly recovered engine space pays the padding; no frontend or ABI change.
+.export _rc_column_buffer
+.segment "RC_COLUMN"
+_rc_column_buffer: .res 144
+.endif

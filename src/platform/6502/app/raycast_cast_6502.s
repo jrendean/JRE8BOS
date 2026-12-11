@@ -357,6 +357,21 @@ reciprocal:
 divreal:jmp _rc_reciprocal
 ; A=frac 0..255, ptr1=delta16. Return floor(frac*delta/256) AX.
 fraction:
+.ifdef RC_FRACTION_FAST_6502
+        tax
+        beq fraczero
+        cmp #128
+        bne fracgeneral
+        lda ptr1+1
+        lsr a
+        tax
+        lda ptr1
+        ror a
+        rts
+fraczero:
+        rts
+fracgeneral:
+.endif
         sta tmp4
         stz tmp1
         stz tmp2
@@ -407,3 +422,5 @@ mulnext:asl ptr1
 muldone:
         rts
 .endproc
+.export rc_fraction_6502
+rc_fraction_6502 = _rc_cast::fraction

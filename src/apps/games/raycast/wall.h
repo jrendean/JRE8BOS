@@ -13,6 +13,13 @@ typedef char rc_wall_layout[(sizeof(rc_wall)==5 && offsetof(rc_wall,pixels)==3)?
 #define RC_WALL_CALL
 #endif
 void rc_wall_build(rc_wall* w) RC_WALL_CALL;
+#ifdef RC_WALL_CACHE_LEAF
+/* Renderer-owned cache: keep one pixel buffer/mode, invalidate key[0] before
+ * each frame or any external buffer write. Foreground's dirty flag owns reuse
+ * between calls. The ordinary wall API above always paints unconditionally. */
+extern uint8_t rc_wall_cache_key[3];
+void rc_wall_cached_build(rc_wall* w) RC_WALL_CALL;
+#endif
 /* Renderer-only reuse eligibility: column 0..79, current actor masks already
  * built. Return the paired odd column, or 255 when old foreground could survive
  * its compositor. In the conservative path only empty foreground qualifies.

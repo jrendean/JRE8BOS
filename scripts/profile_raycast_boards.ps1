@@ -17,8 +17,11 @@ foreach($cpu in $Machine) {
         if($reply -notmatch 'A:\\>|GAMES>'){throw "No prompt on $name"}
         Send-Console("CD \`r");$text+=Read-Console 8000 -Prompt
         Send-Console("DIR GAMES`r");$reply=Read-Console 12000 -Prompt;$text+=$reply
-        $size=(Get-Item (Join-Path $repo "output/$cpu/RAYBENCH.COM")).Length
-        if($reply -notmatch "\s$size\s+RAYBENCH.COM"){throw "Update $cpu staged GAMES folder first (RAYBENCH size $size)"}
+        foreach($file in @('RAYCAST.COM','RAYBENCH.COM','RAYENG.OVL','RAYMENU.OVL')) {
+            $size=(Get-Item (Join-Path $repo "output/$cpu/$file")).Length
+            $pattern='\s'+$size+'\s+'+[regex]::Escape($file)+'(?:\s|$)'
+            if($reply -notmatch $pattern){throw "Update $cpu staged GAMES folder first ($file size $size)"}
+        }
         $running=$true;Send-Console("GAMES/RAYBENCH`r");$clock=[Diagnostics.Stopwatch]::StartNew();$buffer=''
         while($clock.ElapsedMilliseconds -lt 150000) {
             $chunk=$port.ReadExisting();$text+=$chunk;$buffer+=$chunk

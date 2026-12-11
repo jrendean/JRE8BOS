@@ -4,6 +4,9 @@
 PUBLIC _rc_foreground_build
 EXTERN _rc_column_half,rc_fill_even_z80,rc_fill_dense_z80
 EXTERN _rc_actor_columns
+IFDEF RC_WALL_CACHE
+EXTERN _rc_foreground_written
+ENDIF
 SECTION bss_compiler
 fg_pixels: defs 2
 fg_actors: defs 2
@@ -18,6 +21,10 @@ SECTION rodata_compiler
 actor_bits: defb 1,2,4,8,16,32,64,128
 SECTION code_compiler
 _rc_foreground_build:
+IFDEF RC_WALL_CACHE
+        xor a
+        ld (_rc_foreground_written),a
+ENDIF
 IFDEF RC_FOREGROUND_SKIP
         ; All weapon/flash/crosshair columns lie in 35..44. Outside that
         ; range an empty actor mask proves the complete compositor is a no-op.
@@ -295,6 +302,10 @@ done:   pop iy
 fill:   inc c
         dec c
         ret z
+IFDEF RC_WALL_CACHE
+        ld hl,_rc_foreground_written
+        inc (hl)
+ENDIF
         ld hl,(fg_pixels)
         ld e,b
         ld d,0

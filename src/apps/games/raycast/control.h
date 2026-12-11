@@ -5,7 +5,8 @@
 typedef struct {int8_t forward,strafe,turn;uint8_t fire,use,speed;} rc_command;
 extern app_input_state_t rc_input;
 extern unsigned char rc_done,rc_lost,rc_menu_actions,rc_walk_speed,rc_turn_speed,rc_timing_active;
-extern unsigned int rc_extra,rc_video_frames,rc_dropped_steps;
+extern unsigned char rc_extra;
+extern unsigned int rc_video_frames,rc_dropped_steps;
 void rc_controls_init(void);
 void rc_clock(void);
 void rc_poll(void);

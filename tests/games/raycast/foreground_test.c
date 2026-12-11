@@ -41,6 +41,12 @@ static void run(void) {
         rc_foreground_reference(&r);rc_foreground_build(&w);
         assert(guarded[0]==0xA5 && guarded[145]==0xA5);
         for(y=0;y<144;++y) assert(guarded[y+1]==(mode && (y&1)?0xA5:reference[y]));
+#ifdef RC_WALL_CACHE
+        /* A clean result must prove all RAM bytes survived composition.
+         * False dirty results cost work; false clean results corrupt reuse. */
+        if(!rc_foreground_written) for(y=0;y<144;++y) assert(guarded[y+1]==0xA5);
+        if(!w.count && (c<35 || c>44)) assert(!rc_foreground_written);
+#endif
         assert(!memcmp(actors,saved,sizeof actors) && !memcmp(&w,&before,sizeof w));
         for(i=0;i<8;++i) assert(order[i]==7-i);
     }

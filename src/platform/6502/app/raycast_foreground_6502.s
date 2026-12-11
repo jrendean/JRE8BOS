@@ -3,11 +3,17 @@
 ; Geometry is clipped/precomputed once per actor, not once per column.
 .export _rc_foreground_build
 .import _rc_column_half,rc_fill_even_6502
+.ifdef RC_WALL_CACHE
+.import _rc_foreground_written
+.endif
 
 .importzp ptr1,ptr2,ptr3,ptr4,sreg,tmp1,tmp2,tmp3,tmp4
 .macpack longbranch
 .segment "CODE"
 .proc _rc_foreground_build
+.ifdef RC_WALL_CACHE
+        stz _rc_foreground_written
+.endif
         sta ptr1
         stx ptr1+1
         ldy #0
@@ -295,9 +301,15 @@ dot:    lda tmp1
         ldy #72
         lda #$FF
         sta (ptr2),y
+.ifdef RC_WALL_CACHE
+        inc _rc_foreground_written
+.endif
 done:   rts
 fill:   cpx #0
         beq empty
+.ifdef RC_WALL_CACHE
+        inc _rc_foreground_written
+.endif
         pha
         lda _rc_column_half
         bne half

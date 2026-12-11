@@ -39,11 +39,27 @@ ray_terms: .res 320
         sta ray_ax
         stx ray_ax+1
         lda #0
+.ifdef RC_RAY_VALID_CLEAR_6502
+        ; Only tx owns validity. A miss rewrites both reciprocal terms before
+        ; either is read. Two forty-entry halves keep indexed offsets in Y.
+        ldy #0
+clear:  sta ray_terms,y
+        sta ray_terms+160,y
+        iny
+        sta ray_terms,y
+        sta ray_terms+160,y
+        iny
+        iny
+        iny
+        cpy #160
+        bne clear
+.else
         ldy #160
 clear:  dey
         sta ray_terms,y
         sta ray_terms+160,y
         bne clear
+.endif
 .endmacro
 .ifdef RC_FRAME_RAYS_6502
 .export _rc_ray_begin,_rc_ray_ready

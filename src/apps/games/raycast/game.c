@@ -25,6 +25,13 @@ void rc_game_new(rc_game* g,rc_player* p) {
     memset(g,0,sizeof *g);rc_new(p);g->health=100;
     for(i=0;i<RC_ENEMIES;++i) {g->enemies[i].x=spawn[i][0];g->enemies[i].y=spawn[i][1];g->enemies[i].health=2;}
 }
+void rc_game_start(rc_game* g,rc_player* p) {
+    uint8_t level=g->level;
+    if(level>=RC_LEVELS) level=0;
+    if(g->state==RC_WON) {if(++level==RC_LEVELS) level=0;}
+    rc_game_new(g,p);g->level=level;
+    if(level) rc_restore_level(g);
+}
 static uint8_t sight(const rc_player* p,const rc_enemy* e,int16_t distance) {
     (void)distance;
     return rc_visible(p,e->x,e->y);

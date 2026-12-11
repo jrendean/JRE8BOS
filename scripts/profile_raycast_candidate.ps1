@@ -64,7 +64,10 @@ try {
         Copy-Item "$build/$Machine/raycast-build/RAYENG.map" "$snapshot/raycast-build"
         Copy-Item "$build/emulator/images/$Machine/sdcard.img" $snapshot
     }
-    $exe=Build-HostGuestHarness -Source tests/games/raycast/guest.c -Destination "$root/guest-$Machine-$Case.exe"
+    # Separate object/executable paths allow a frozen benchmark and scene pass
+    # for the same CPU/case to run together without overwriting a live runner.
+    $probe=if($Scenarios){'scenes'}else{'bench'}
+    $exe=Build-HostGuestHarness -Source tests/games/raycast/guest.c -Destination "$root/guest-$Machine-$Case-$probe.exe"
     if($Scenarios) {
         $env:JRE8BOS_RAYCAST_SCENARIOS=1
         foreach($mode in @('80','40','40R')) {

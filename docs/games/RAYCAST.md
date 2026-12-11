@@ -71,18 +71,22 @@ sector beside the gold exit wall. Green medkits restore 25 health, capped at 100
 full-health kits remain available. The minimap shows the player in white.
 The blaster has unlimited ammunition and a three-simulation-step cooldown.
 
+The [three-zone campaign](RAYCAST_CAMPAIGN.md) uses different routes and cover
+in each zone. R retries the current zone; after victory R advances to the next.
+After zone 3, R starts a new campaign. Each launch begins at zone 1.
+
 | Action | Keyboard / serial | SNES port 1 |
 | --- | --- | --- |
 | Walk | W/S or up/down | Up/down |
 | Turn | A/D or left/right | Left/right |
 | Fire | Space; held adapter Space | A/B, including held |
 | Strafe | Z/X | L/R |
-| Use door | E/Enter | Keyboard/serial only |
+| Use door | E/Enter | X (press) |
 | Title/help confirmation | Space/Enter | A |
 | Help/back | H | Keyboard/serial only |
 | Pause/resume | P | Start |
 | Exit | Q/Escape/Ctrl-C | Select |
-| Restart arena | R | Keyboard/serial only |
+| Retry / next zone after victory | R | Keyboard/serial only |
 | Sound on/off | M | Keyboard/serial only |
 | Walk speed 1..3 | [ / ] | Keyboard/serial only |
 | Turn sensitivity 1..3 | K cycles fine/normal/fast | Keyboard/serial only |
@@ -94,7 +98,7 @@ Walking speed, turning sensitivity, detail and sound are visible session setting
 the HUD/minimap stay at full resolution. V cycles 80 -> 40 -> 40R -> 80. Normal
 80 and 40 modes retain full vertical detail.
 Each launch starts at walking speed 1, fine turning 1, 80 rays and sound on;
-R retains these settings while resetting the arena. Fine turning advances
+R retains these settings while retrying or advancing a zone. Fine turning advances
 2.8125 degrees per sampled turn; K selects 5.625 (the earlier rate) or 8.4375.
 No private settings file format is introduced. Mouse left-button fire is accepted
 through shared retained input; mouse look is not implemented.
@@ -334,7 +338,19 @@ rejected and coupled assembly grouped behind independent backend guards.
 The 6502 leaves one byte before its 512-byte stack reserve; Z80 benchmark image
 headroom is 77 bytes. Further additions require space recovery. No further SD
 update or hardware repeat is pending for this selection.
-Difficulty tuning, higher-rate input,
-stronger wall-clock pacing and further rendering optimization remain open.
+The following [space/render/input pass](RAYCAST_REFINEMENT.md) is installed
+and physically validated on both boards. It reuses phase scratch on 6502, expands wall-buffer reuse on Z80,
+and delivers fire/use taps to an already queued step sooner. Emulator checks
+pass; both boards complete all physical trials without dropped commands and
+return to the root prompt. Fixed timings agree with the emulator within 0.5%.
+See its report for measured gains,
+small scene tradeoffs, size limits and reproduction commands. New levels,
+enemies, music and saves remain deferred until optimization work is closed.
+
+The following [remaining performance/memory pass](RAYCAST_FINISH.md) is
+physically validated on both CPUs. Its report
+closes the current inventory with measured selections, rejections and limits,
+including input-link overload. Physical acceptance passes; proceed to the
+user-authorized polish and levels phase. No new content is in this build.
 The [remaining optimization inventory](RAYCAST_OPTIMIZATION.md) enumerates known
 candidates and constraints; ordered next work lives in [NEXT_WORK](../NEXT_WORK.md).

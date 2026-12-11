@@ -1,7 +1,7 @@
 /* Read-only call scopes adapted from tests/basic/profile.h. Costs are
  * exclusive: nested helpers are charged to their own bucket. */
 static const char* cost_names[]={"other","rays","q8","transfer","address","game","input","text","wait","memory","projection","foreground","wall","prepare","reciprocal","height"};
-static struct {unsigned pc,kind;} cost_watch[22];
+static struct {unsigned pc,kind;} cost_watch[23];
 static struct {unsigned ret,kind;} cost_scope[32];
 static uint64_t cost_cycles[16];
 static unsigned cost_step_pc,cost_cast_pc,cost_steps,cost_casts,cost_current_steps,cost_max_steps;
@@ -30,8 +30,8 @@ static void cost_trace(const emu_cpu_cycle* c) {
     ++cost_cycles[cost_depth?cost_scope[cost_depth-1].kind:0];
 }
 static void cost_begin(const char* map) {
-    static const char* names[]={"_rc_ray","_rc_cast","_rc_q8","_app_platform_vera_write_span","_app_vera_set_vram_addr","_rc_game_tick","_rc_poll","_app_bitmap_text","_rc_wait_video","_memset","_rc_project","_rc_foreground_build","_rc_wall_build","_rc_column_pair_span","_rc_column_write","_rc_prepare_foreground","_rc_reciprocal","_rc_wall_height","_rc_column_pair_rows","_rc_column_write_rows","_rc_ray_begin","_rc_ray_ready"};
-    static const unsigned kinds[]={1,1,2,3,4,5,6,7,8,9,10,11,12,3,4,13,14,15,3,4,1,1};
+    static const char* names[]={"_rc_ray","_rc_cast","_rc_q8","_app_platform_vera_write_span","_app_vera_set_vram_addr","_rc_game_tick","_rc_poll","_app_bitmap_text","_rc_wait_video","_memset","_rc_project","_rc_foreground_build","_rc_wall_build","_rc_column_pair_span","_rc_column_write","_rc_prepare_foreground","_rc_reciprocal","_rc_wall_height","_rc_column_pair_rows","_rc_column_write_rows","_rc_ray_begin","_rc_ray_ready","_rc_wall_cached_build"};
+    static const unsigned kinds[]={1,1,2,3,4,5,6,7,8,9,10,11,12,3,4,13,14,15,3,4,1,1,12};
     unsigned i,pc;const char* slash=strrchr(map,'/');char engine[1024];
     if(!slash) slash=strrchr(map,'\\');CHECK(slash);
     snprintf(engine,sizeof engine,"%.*s/raycast-build/RAYENG.map",(int)(slash-map),map);

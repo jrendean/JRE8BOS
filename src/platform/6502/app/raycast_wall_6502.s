@@ -4,9 +4,35 @@
 .import _rc_column_half,rc_fill_even_6502
 .importzp ptr1,ptr2,ptr3,ptr4,sreg,tmp1,tmp2,tmp3,tmp4
 .segment "CODE"
+.ifdef RC_WALL_CACHE_NATIVE
+.export _rc_wall_cached_build
+.import _rc_wall_cache_key,_rc_foreground_written
+; AX=work. Keep the unconditional leaf separate; no pointer survives a call.
+.proc _rc_wall_cached_build
+        sta ptr1
+        stx ptr1+1
+        lda _rc_foreground_written
+        bne miss
+        ldy #2
+compare:
+        lda (ptr1),y
+        cmp _rc_wall_cache_key,y
+        bne miss
+        dey
+        bpl compare
+        rts
+miss:   ldy #2
+copy:   lda (ptr1),y
+        sta _rc_wall_cache_key,y
+        dey
+        bpl copy
+        jmp ::_rc_wall_build::unpack
+.endproc
+.endif
 .proc _rc_wall_build
         sta ptr1
         stx ptr1+1
+unpack:
         ldy #3
         lda (ptr1),y
         sta ptr2

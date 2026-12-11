@@ -3,7 +3,9 @@
 ; Sum BEFORE Q8 rounding; negative fractions truncate toward zero once.
 ; No IO/callbacks, nonreentrant private scratch. Cache invalidated by BSS clear.
 PUBLIC _rc_project
+IFNDEF RC_SINE_NATIVE
 EXTERN _rc_sin
+ENDIF
 SECTION bss_compiler
 proj_dx: defs 2
 proj_dy: defs 2
@@ -175,3 +177,42 @@ abs_hl: xor a
         sub h
         ld h,a
         ret
+
+IFDEF RC_SINE_NATIVE
+; Ordinary C byte argument at SP+2. Same exact interpolated quarter samples
+; as model.c; peak 256 is separate. Preserve IX/IY and alternate registers.
+PUBLIC _rc_sin
+SECTION rodata_compiler
+sine_quarter: defb 0,12,25,37,50,62,74,86,98,109,121,131,142,152,162,171,181,189,198,205,213,219,226,231,237,241,245,248,251,253,255,255
+SECTION code_compiler
+_rc_sin:
+        ld hl,2
+        add hl,sp
+        ld a,(hl)
+        ld c,a
+        and 63
+        cp 33
+        jr c,sine_folded
+        neg
+        add a,64
+sine_folded:
+        cp 32
+        ld hl,256
+        jr z,sine_sign
+        ld e,a
+        ld d,0
+        ld hl,sine_quarter
+        add hl,de
+        ld l,(hl)
+        ld h,0
+sine_sign:
+        bit 6,c
+        ret z
+        xor a
+        sub l
+        ld l,a
+        sbc a,a
+        sub h
+        ld h,a
+        ret
+ENDIF

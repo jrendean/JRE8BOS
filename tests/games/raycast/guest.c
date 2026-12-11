@@ -26,6 +26,7 @@ static uint64_t bench_sample_time[32],bench_delay_sum,bench_delay_max;
 static uint8_t watch_expected[3];
 static const unsigned watch_address[3]={0x10000+164*160+78,0x10000+104*160+78,0x10000+112*160+84};
 static unsigned cost_active;
+static unsigned campaign_enabled;
 static const char* capture_prefix;
 static const char* capture_cpu;
 static unsigned hit_pending_at,hit_expiry_checked;
@@ -221,6 +222,7 @@ static void wait_value(unsigned addr,unsigned char value) {
     CHECK((peek(addr)&255)==value);
 }
 static void adapter(uint8_t type,uint8_t device,uint8_t lo,uint8_t hi) {
+    if(machine->gpio.input_count>=15) fprintf(stderr,"INPUT_CAPACITY cpu=%s cycles=%llu type=%02X device=%u\n",capture_cpu,(unsigned long long)runner.cycles,type,device);
     CHECK(emu_gpio_queue_input(&machine->gpio,type|((uint32_t)device<<8)|((uint32_t)lo<<16)|((uint32_t)hi<<24))==EMU_OK);
 }
 static void reset_game(unsigned frames,unsigned world) {
@@ -228,6 +230,10 @@ static void reset_game(unsigned frames,unsigned world) {
     CHECK(!machine->mmu.bank_enabled);
     /* A frame already in progress is not proof that R was consumed. Make the
      * reset observable before waiting for its newly rendered frame. */
+    /* Legacy rendering/combat fixtures deliberately choose the first zone;
+     * campaign progression itself is checked separately below. Old frozen
+     * builds have no level byte and must not receive this extra write. */
+    if(campaign_enabled) {machine->ram[world+29]=0;machine->ram[world+41]=0;}
     machine->ram[world+27]=99;send("r");wait_value(world+27,100);
     old=peek(frames);next_frame(frames,old);
 }
@@ -375,6 +381,7 @@ static void scene_samples(unsigned frames,unsigned camera,unsigned world,unsigne
         printf("TAIL cpu=%s name=%s samples=3 max_cycles=%llu\n",capture_cpu,names[scene],(unsigned long long)maximum);
     }
 }
+#include "campaign.inc"
 int main(int argc,char** argv) {
     unsigned frames,camera,world,scene,offset,run,i,old,angle,turned,queued,map_at,video,dropped,ticks;
     uint64_t elapsed,start,next,reads,device_frames;uint8_t saved[512];char path[1024],engine_map[1024];const char* slash;
@@ -398,6 +405,7 @@ int main(int argc,char** argv) {
     video=symbol(argv[4],"_rc_video_frames");dropped=symbol(argv[4],"_rc_dropped_steps");
     slash=strrchr(argv[4],'/');if(!slash) slash=strrchr(argv[4],'\\');CHECK(slash);
     snprintf(engine_map,sizeof engine_map,"%.*s/raycast-build/RAYENG.map",(int)(slash-argv[4]),argv[4]);map_at=symbol(engine_map,"_rc_map");
+    campaign_enabled=symbol_find(engine_map,"_rc_stage")!=0;
     memcpy(saved,machine->vera.vram+0x1fa00,512);
     if(getenv("JRE8BOS_RAYCAST_BOARD_BENCH")) {
         const char* record;unsigned id,drawn,steps,video_count,drops,pose,health,health_first=0,count=0;
@@ -433,7 +441,7 @@ int main(int argc,char** argv) {
         if(!run) runner.trace=stack_trace;
         memset(machine->vera.vram+0x10000+29*8*160+3*4,0,4);
         start=runner.cycles;offset=used;send("RAYCAST\r");wait_text(offset,"RAYCAST: native");
-        if(getenv("JRE8BOS_RAYCAST_FAULT") && !strcmp(getenv("JRE8BOS_RAYCAST_FAULT"),"menu")) goto fault_exit;
+        if(getenv("JRE8BOS_RAYCAST_FAULT") && !strncmp(getenv("JRE8BOS_RAYCAST_FAULT"),"menu",4)) goto fault_exit;
         label(3,29,expect_center_order?"T:AUTO []:SPEED V:80/40/40R":"T: AUTO TURN []: SPEED V: DETAIL",6);
         printf("TRANSITION cpu=%s phase=title cached=%u cycles=%llu\n",capture_cpu,run,(unsigned long long)(runner.cycles-start));
         CHECK(!(peek(scene)&255));snprintf(path,sizeof path,"%s-%s-title.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
@@ -495,7 +503,10 @@ int main(int argc,char** argv) {
             old=peek(frames);cycles(1000000);CHECK(peek(frames)==old);
             /* Same two-second held turn at both rendering detail settings. */
             for(i=0;i<(expect_center_order?3u:2u);++i) {
-                unsigned reports=0;reset_game(frames,world);
+                unsigned reports=0,hz=10,mixed=getenv("JRE8BOS_RAYCAST_MIXED_STREAM")!=NULL;
+                const char* rate=getenv("JRE8BOS_RAYCAST_STREAM_HZ");
+                if(rate) {hz=(unsigned)atoi(rate);CHECK(hz>=10 && hz<=125);}
+                reset_game(frames,world);
                 if(i==2) memcpy(responsive_reference,machine->vera.vram+0x11400,sizeof responsive_reference);
                 if(i) {send("v");wait_setting(i==2?27:25,i==2?'R':'4');old=peek(frames);next_frame(frames,old);}
                 if(i==2) {
@@ -507,12 +518,18 @@ int main(int argc,char** argv) {
                 }
                 angle=peek(camera+4)&255;old=peek(video);device_frames=machine->vera.frames;
                 start=runner.cycles;next=start;queued=0;
+                if(rate || mixed) printf("STREAM_BEGIN cpu=%s mode=%u hz=%u mixed=%u cycles=%llu\n",capture_cpu,i,hz,mixed,(unsigned long long)start);
                 while(runner.cycles-start<20000000) {
-                    if(reports<20 && runner.cycles>=next) {adapter(0x20,1,0x80,0);++reports;next=start+(uint64_t)reports*1000000;if(machine->gpio.input_count>queued) queued=machine->gpio.input_count;}
+                    if(reports<hz*2 && runner.cycles>=next) {
+                        adapter(0x20,1,0x80,0);
+                        if(mixed) adapter(0x30,5,0,0);
+                        ++reports;next=start+(uint64_t)reports*10000000/hz;
+                        if(machine->gpio.input_count>queued) queued=machine->gpio.input_count;
+                    }
                     cycles(5000);
                 }
                 adapter(0x20,1,0,0);cycles(7000000);turned=((peek(camera+4)&255)-angle)&127;angle=peek(camera+4)&255;cycles(5000000);
-                printf("STREAM cpu=%s rays=%s steps=%u release=%u queue=%u dropped=%u\n",argv[1],i==2?"40R":i?"40":"80",turned,(peek(camera+4)&255)==angle,machine->gpio.input_count,peek(dropped));
+                printf("STREAM cpu=%s rays=%s steps=%u release=%u queue=%u dropped=%u reports=%u hz=%u mixed=%u\n",argv[1],i==2?"40R":i?"40":"80",turned,(peek(camera+4)&255)==angle,machine->gpio.input_count,peek(dropped),reports,hz,mixed);
                 CHECK((peek(camera+4)&255)==angle && !machine->gpio.input_count && turned>=18 && turned<=22 && !peek(dropped));
                 printf("CLOCK cpu=%s rays=%s observed=%u device=%llu\n",argv[1],i==2?"40R":i?"40":"80",(unsigned)(peek(video)-old),(unsigned long long)(machine->vera.frames-device_frames));
                 CHECK((unsigned)(peek(video)-old)+2>=machine->vera.frames-device_frames);
@@ -578,6 +595,7 @@ int main(int argc,char** argv) {
             for(i=0;i<5;++i) machine->ram[world+i*5+4]=0;machine->ram[world+28]=5;machine->ram[world+33]=machine->ram[world+34]=1;
             put_word(camera,3456);put_word(camera+2,3456);send("p");wait_value(world+29,1);old=peek(frames);next_frame(frames,old);silence();
             snprintf(path,sizeof path,"%s-%s-win.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+            if(campaign_enabled) campaign_flow(frames,camera,world,map_at,symbol(argv[4],"_rc_timing_active"));
             reset_game(frames,world);adapter(0x20,1,0,1);wait_value(world+4,0);adapter(0x20,1,0,0);cycles(3000000);CHECK((peek(world+28)&255)==1);
             runner.trace=NULL;stack_active=0;
             if(machine->board->id==EMU_6502) {printf("STACK cpu=6502 used=%u reserve=%u\n",0x7f00-soft_min,soft_min-0x7d00);CHECK(soft_min>=0x7d00);}

@@ -1,6 +1,6 @@
 # Work status
 
-Updated 2026-12-09. This is the **current implementation and acceptance record**.
+Updated 2026-12-10. This is the **current implementation and acceptance record**.
 Priorities live only in [NEXT_WORK](NEXT_WORK.md); architectural direction is in
 [ROADMAP](ROADMAP.md). Detailed measurements/hashes belong to their bounded
 reports, and [COMPLETED](COMPLETED.md) is an index. Earlier chronological status
@@ -153,8 +153,33 @@ rejected and coupled assembly grouped behind independent backend guards.
 The 6502 leaves one byte before its 512-byte stack reserve; Z80 benchmark image
 headroom is 77 bytes. Further additions require space recovery. No further SD
 update or hardware repeat is pending for this selection.
+The subsequent [space/render/input pass](games/RAYCAST_REFINEMENT.md) is
+installed and passes the combined physical comparison on both CPUs: zero
+drops, matching pose/health, root return and fixed timings within 0.5% of
+the unchanged emulator.
+It preserves the 10 Hz simulation and exact pixels, improves sampled rendering,
+and merges late fire/use taps into the next queued step. The report records
+memory margins and small actor-scene tradeoffs. Feature expansion is deferred.
+
+The [remaining performance/memory pass](games/RAYCAST_FINISH.md) is now
+physically validated on both CPUs, with zero drops and root return.
+6502 fixed 40/40R work improves 11.0%/12.0%; Z80 gains are smaller and its
+paced 40R sample completes one more picture. Engine headroom grows by
+286/198 bytes. Exact pixels, bounded mixed input and staged module-failure
+checks pass. Physical fixed timings agree with the emulator within 0.23%.
+
+The following [three-zone campaign/control update](games/RAYCAST_CAMPAIGN.md)
+is staged for both CPUs. It adds two map variations, retry/advance/final-wrap
+behavior, zone messages, revised help and SNES X door use. Both compiler models
+and actual guest campaign flows pass, with unchanged rendering cost. Private
+revision 9 requires installing all three matching game files. The user reports
+both updated boards running. Both pass staged-size/overlay-header checks and
+two physical serial launch/help/retry/exit cycles, ending at root prompts.
+A full hardware campaign playthrough is outside the serial check; the earlier
+performance selection's physical validation remains complete.
+
 Visual frame rate and difficulty
-remain limited; this is a bounded original level, not a Doom port or campaign.
+remain limited; this is a bounded original three-zone raycaster, not a Doom port.
 
 BRICKRUN's bounded pacing/rendering pass is emulator-validated on both CPUs,
 2026-12-07: 52 phase probes each, baseline state/pixel equivalence, overload

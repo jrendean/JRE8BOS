@@ -4,7 +4,8 @@
 #include <string.h>
 app_input_state_t rc_input;
 unsigned char rc_done,rc_lost,rc_menu_actions,rc_walk_speed,rc_turn_speed,rc_timing_active;
-unsigned int rc_extra,rc_video_frames,rc_dropped_steps;
+unsigned char rc_extra;
+unsigned int rc_video_frames,rc_dropped_steps;
 static rc_command commands[8];
 static unsigned char head,tail,count,phase,fire_request,use_request;
 static int8_t strafe_request;
@@ -24,7 +25,7 @@ static void sample(void) {
         right=(unsigned char)(strafe_request>0 || app_input_key_down(&rc_input,0x22,0) || (rc_input.snes[0]&APP_SNES_R));
         c->strafe=left?(right?0:-1):(right?1:0);
         c->fire=(unsigned char)(fire_request || app_input_key_down(&rc_input,0x29,0) || (rc_input.snes[0]&(APP_SNES_A|APP_SNES_B)) || ((rc_input.buttons|rc_input.buttons_pressed)&1));
-        c->use=use_request;c->speed=rc_walk_speed;head=(unsigned char)((head+1)&7);++count;
+        c->use=(unsigned char)(use_request || (rc_input.pressed[0]&APP_SNES_X));c->speed=rc_walk_speed;head=(unsigned char)((head+1)&7);++count;
     } else ++rc_dropped_steps;
     fire_request=use_request=0;strafe_request=0;app_input_begin_frame(&rc_input);
 }
@@ -44,6 +45,11 @@ void rc_poll(void) {
     if(!app_input_poll(&e)) return;
     if(app_control_event_is_abort(&e)) {rc_done=1;return;}
     app_input_apply(&rc_input,&e);
+#ifdef RC_INPUT_FILTER
+    /* Motion/wheel reports cannot create menu actions. Keep their deltas in
+     * the shared state; button edges still use the full SDK action decoder. */
+    if(e.device!=INPUT_ADAPTER_DEV_MOUSE || e.type==INPUT_ADAPTER_MSG_MOUSE_BTN)
+#endif
     rc_menu_actions|=app_input_actions(&rc_input,1)&(APP_ACTION_CONFIRM|APP_ACTION_PAUSE|APP_ACTION_QUIT);
     if(rc_input.input_lost) rc_lost=1;
     if(e.device || e.type!=INPUT_ADAPTER_MSG_KEY_CHAR) return;
@@ -62,7 +68,15 @@ void rc_poll(void) {
     if(c=='x') strafe_request=1;
 }
 unsigned char rc_command_next(rc_command* c) {
-    if(!count) return 0;*c=commands[tail];tail=(unsigned char)((tail+1)&7);--count;return 1;
+    if(!count) return 0;*c=commands[tail];tail=(unsigned char)((tail+1)&7);--count;
+#ifdef RC_LATE_ACTIONS
+    /* A tap polled during a long render can use the next queued model step.
+     * Movement stays FIFO and no extra simulation step is manufactured. If
+     * the queue is empty, sample() retains ownership of the pending edges. */
+    if(fire_request) c->fire=1;if(use_request) c->use=1;
+    fire_request=use_request=0;
+#endif
+    return 1;
 }
 unsigned char rc_wait_video(void) {
     unsigned int n,old=rc_video_frames;

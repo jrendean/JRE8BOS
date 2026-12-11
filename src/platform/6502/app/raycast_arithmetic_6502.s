@@ -23,7 +23,17 @@ ordinary:
         sta ptr3+1
         lda ptr1+1
         beq small
+.ifdef RC_RECIP_WIDE8_6502
+        ; With divisor >=256, the first eight dividend bits ($FF) cannot
+        ; subtract it. Resume the exact restoring divider after those rounds:
+        ; remainder=$00FF, remaining dividend/quotient=$FF00, eight bits left.
+        stz ptr3
+        lda #$FF
+        sta ptr2
+        ldx #8
+.else
         ldx #16
+.endif
 divide: asl ptr3
         rol ptr3+1
         rol ptr2

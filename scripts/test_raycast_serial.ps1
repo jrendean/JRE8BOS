@@ -1,5 +1,6 @@
 param([string]$Port6502='COM3',[string]$PortZ80='COM4',[int]$Baud=38400,
-      [ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),[switch]$CheckStaged)
+      [ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),[switch]$CheckStaged,
+      [ValidatePattern('^[a-z0-9-]+$')][string]$LogPrefix='raycast-inventory')
 # Console lifecycle smoke check only: no firmware or SD writes, no FPS claim.
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
@@ -17,8 +18,10 @@ foreach($board in @(@('6502',$Port6502),@('z80',$PortZ80))) {
         Send-Console("CD \`r");$transcript+=Read-Console 8000 -Prompt
         Send-Console("DIR GAMES`r");$reply=Read-Console 12000 -Prompt;$transcript+=$reply
         if($CheckStaged) {
-            $length=(Get-Item (Join-Path $repo "output/$($board[0])/RAYCAST.COM")).Length
-            if($reply -notmatch "\s$length\s+RAYCAST.COM"){throw 'Installed COM size differs from staged build'}
+            foreach($file in @('RAYCAST.COM','RAYBENCH.COM','RAYENG.OVL','RAYMENU.OVL')) {
+                $length=(Get-Item (Join-Path $repo "output/$($board[0])/$file")).Length
+                if($reply -notmatch ('\s'+$length+'\s+'+[regex]::Escape($file)+'(?:\s|$)')) {throw "Installed $file size differs from staged build"}
+            }
         }
         foreach($module in @('RAYENG','RAYMENU')) {
             Send-Console("UTILS/HEXDUMP GAMES/$module.OVL 20`r")
@@ -40,8 +43,12 @@ foreach($board in @(@('6502',$Port6502),@('z80',$PortZ80))) {
             if($reply -match 'GAMES>'){throw 'Game returned during launch'}
             Send-Console(' ');$reply=Read-Console 6000;$transcript+=$reply
             if($reply -match 'GAMES>'){throw 'Game returned during start'}
+            Send-Console('h');$reply=Read-Console 6000;$transcript+=$reply
+            if($reply -match 'GAMES>'){throw 'Game returned during help'}
+            Send-Console(' ');$reply=Read-Console 6000;$transcript+=$reply
+            if($reply -match 'GAMES>'){throw 'Game returned during help return'}
             # Discrete UART commands; these do not exercise held SNES input.
-            foreach($key in @('a','d','w','s',' ','p','p','v','v','v','k')) {
+            foreach($key in @('a','d','w','s',' ','p','p','v','v','v','k','e','r')) {
                 Send-Console($key);$reply=Read-Console 400;$transcript+=$reply
                 if($reply -match 'GAMES>'){throw 'Game returned during commands'}
             }
@@ -52,12 +59,12 @@ foreach($board in @(@('6502',$Port6502),@('z80',$PortZ80))) {
             $playing=$false;$exits+=$clock.ElapsedMilliseconds
         }
         Send-Console("CD \`r");$transcript+=Read-Console 8000 -Prompt
-        $results+=[pscustomobject]@{cpu=$board[0];port=$board[1];baud=$Baud;staged_headers_checked=[bool]$CheckStaged;exit_console_ms=$exits;scope='UART launch, command delivery and q/Ctrl-C return only';transcript=$transcript}
+        $results+=[pscustomobject]@{cpu=$board[0];port=$board[1];baud=$Baud;staged_headers_checked=[bool]$CheckStaged;exit_console_ms=$exits;scope='UART launch/help-return, command delivery, retry and q/Ctrl-C return only; no screen or held-controller observation';transcript=$transcript}
         Write-Output "PASS $($board[0]) $($board[1]): two launches and console returns"
     } finally {
-        [IO.File]::WriteAllText((Join-Path $repo "output/logs/raycast-inventory-physical-$($board[0]).txt"),$transcript)
+        [IO.File]::WriteAllText((Join-Path $repo "output/logs/$LogPrefix-physical-$($board[0]).txt"),$transcript)
         if($port.IsOpen){if($playing){Send-Console([string][char]3);$null=Read-Console 12000 -Prompt};$port.Close()}
         $port.Dispose()
-        $results | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $repo 'output/logs/raycast-inventory-physical-lifecycle.json')
+        $results | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $repo "output/logs/$LogPrefix-physical-lifecycle.json")
     }
 }

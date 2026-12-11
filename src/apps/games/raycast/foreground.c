@@ -4,12 +4,18 @@
 #include <string.h>
 static void paint(uint8_t* pixels,uint8_t row,uint8_t count,uint8_t ink) {
     uint8_t end=row+count;
+#ifdef RC_WALL_CACHE
+    if(count) rc_foreground_written=1;
+#endif
     if(!rc_column_half) memset(pixels+row,ink,count);
     else for(row=(uint8_t)((row+1)&254);row<end;row+=2) pixels[row]=ink;
 }
 void rc_foreground_build(rc_foreground_work* f) RC_FOREGROUND_CALL {
     uint8_t i,relative,radius,body,eye,col=f->column;
     const rc_billboard* p;
+#ifdef RC_WALL_CACHE
+    rc_foreground_written=0;
+#endif
     for(i=0;i<f->count;++i) {
         p=&f->actors[f->order[i]];
         if(col<p->left || col>p->right || p->depth>=f->depth) continue;

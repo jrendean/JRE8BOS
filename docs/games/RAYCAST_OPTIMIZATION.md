@@ -72,7 +72,16 @@ left in the low window. Z80 BSS ends at `$7D74`, 140 bytes below `$7E00`; its
 engine ends at `$2153`. Further unrolling/tables need a size budget before code
 is added. The required 512-byte 65C02 stack reserve must remain.
 
-## Remaining candidates
+## Current disposition
+
+The 2026-12-10 [remaining performance/memory pass](RAYCAST_FINISH.md) reviews
+all fourteen areas below. Its software checks and the combined COM3/COM4 physical gate pass. The report owns the
+current selections, rejected experiments, memory margins and input-rate limit.
+No further implementation candidate is selected from this pass. The table
+below remains a historical opportunity inventory, not fourteen unfinished
+patches or a promise of unbounded optimization before polish/levels.
+
+## Historical candidates
 
 | ID | Area | Work still worth investigating | Evidence/acceptance needed |
 | --- | --- | --- | --- |

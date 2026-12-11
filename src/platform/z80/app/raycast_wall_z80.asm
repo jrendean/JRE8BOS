@@ -8,6 +8,38 @@ rc_wall_pixels: defs 2
 rc_wall_top: defs 1
 rc_wall_seam: defs 1
 SECTION code_compiler
+IFDEF RC_WALL_CACHE_NATIVE
+PUBLIC _rc_wall_cached_build
+EXTERN _rc_wall_cache_key,_rc_foreground_written
+; HL=work; tail-call the ordinary painter on a miss. Do not borrow IX/IY or
+; alternate registers. Caller owns frame/mode/buffer lifetime (wall.h).
+_rc_wall_cached_build:
+        push hl
+        ld a,(_rc_foreground_written)
+        or a
+        jr nz,cache_miss
+        ld a,(_rc_wall_cache_key)
+        cp (hl)
+        jr nz,cache_miss
+        inc hl
+        ld a,(_rc_wall_cache_key+1)
+        cp (hl)
+        jr nz,cache_miss
+        inc hl
+        ld a,(_rc_wall_cache_key+2)
+        cp (hl)
+        jr nz,cache_miss
+        pop hl
+        ret
+cache_miss:
+        pop hl
+        push hl
+        ld de,_rc_wall_cache_key
+        ld bc,3
+        ldir
+        pop hl
+        jp _rc_wall_build
+ENDIF
 _rc_wall_build:
         push ix
         push hl

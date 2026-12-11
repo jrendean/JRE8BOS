@@ -1,6 +1,6 @@
 # Next work
 
-Updated 2026-12-09. This is the **single project-level ordered backlog**.
+Updated 2026-12-10. This is the **single project-level ordered backlog**.
 [WORK_STATUS](WORK_STATUS.md) records accepted behavior and pending checks;
 [ROADMAP](ROADMAP.md) explains longer-term direction. Domain plans specify
 features, not a second competing project queue. Historical progress logs are
@@ -104,11 +104,24 @@ rejected and coupled assembly grouped behind independent backend guards.
 The 6502 leaves one byte before its 512-byte stack reserve; Z80 benchmark image
 headroom is 77 bytes. Further additions require space recovery. No further SD
 update or hardware repeat is pending for this selection.
-Further work should target measured preparation/transfer costs and broader pacing
-behavior, keeping work time, picture frequency and latency separate.
-Further transfer spans, traversal rewrites,
-input retuning and adaptive quality remain investigations with explicit memory
-and measurement gates. Enemy behavior and levels were not selected.
+The [space/render/input pass](games/RAYCAST_REFINEMENT.md)
+batches 6502 scratch reuse and sampled transfer changes, Z80 wall-buffer reuse,
+and earlier queued fire/use handling. The combined COM3/COM4 comparison now
+passes: all trials complete, zero drops, matching pose/health and root return.
+Fixed windows agree with the emulator within 0.5%.
+The following [remaining performance/memory pass](games/RAYCAST_FINISH.md) is
+physically validated on both CPUs. All fourteen inventory areas have
+a recorded disposition; measured regressions and memory failures are rejected.
+The combined COM3/COM4 comparison passes with zero drops and root return;
+fixed timings agree with the emulator within 0.23%. The user-authorized
+[three-zone campaign/control update](games/RAYCAST_CAMPAIGN.md) is now staged
+for both CPUs and installed by the user. Both boards pass the combined physical
+serial lifecycle checks and are back at root prompts. A complete hardware
+campaign playthrough and subjective difficulty/readability feedback remain
+manual acceptance work.
+No further performance candidate is selected from this pass.
+Protocol/quality/renderer redesigns are separate
+possible projects, not unchecked prerequisites to feature work.
 [Results and handoff](games/RAYCAST_RESPONSIVE.md). This is an original raycaster,
 not a Doom engine port.
 

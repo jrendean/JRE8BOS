@@ -1,5 +1,8 @@
 #ifndef RC_FOREGROUND_H
 #define RC_FOREGROUND_H
+#ifdef RC_WALL_CACHE
+extern unsigned char rc_foreground_written;
+#endif
 #include <stdint.h>
 #include <stddef.h>
 /* Precomputed spans, all rows relative to the 144-byte viewport column.

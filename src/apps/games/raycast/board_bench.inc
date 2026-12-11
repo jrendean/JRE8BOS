@@ -27,7 +27,7 @@ void transient_main(void) {
     rc_command command;
     rc_controls_init();rc_audio_init();paused=autopilot=half_clear=0;
     rc_frames=0;budget=255;detail=0;rc_column_half=0;
-    app_puts("RAYBENCH: revision 8, 32 samples, hands off; Q/Ctrl-C cancels\n");
+    app_puts("RAYBENCH r9: hands off; Q/Ctrl-C cancels\n");
     if(!app_graphics_capture(&session,APP_GRAPHICS_OWN_PSG)) return;
     rc_columns_capture();
     if(!app_bitmap_clear(1,checkpoint)) goto bench_cleanup;
@@ -93,5 +93,5 @@ void transient_main(void) {
     }
 bench_cleanup:
     rc_timing_active=rc_bench_active=0;rc_audio_stop();rc_columns_restore();app_graphics_restore(&session);
-    app_puts(done?"RAYBENCH: cancelled or failed\n":"RAYBENCH: complete\n");
+    app_puts(done?"RAYBENCH: cancelled\n":"RAYBENCH: complete\n");
 }

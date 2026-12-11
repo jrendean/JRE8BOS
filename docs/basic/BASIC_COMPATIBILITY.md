@@ -90,7 +90,7 @@ use logical offsets and are not saved. Deploy all nine matching package files.
   LCD and RTC bindings. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-16 caches.
+  Separate historical version-10 measurements from the current format-17 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

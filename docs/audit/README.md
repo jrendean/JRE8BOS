@@ -7,6 +7,7 @@
 - [Automatic acceptance scope and results](CODE_AUDIT_FINAL_RESULTS.csv).
 - [Per-file source identities and coverage](CODE_AUDIT_COVERAGE.csv).
 - [Language/framework decisions](CODE_AUDIT_TECHNOLOGY.md).
+- [Completed provenance follow-up and offline verification](../completed/audit/PROVENANCE_REVIEW.md).
 - [Completed bounded reports and hardware evidence](../completed/audit/README.md).
 
 The bounded source audit is complete; final physical acceptance passed on both systems by user report, 2026-12-06 (`807f773`).

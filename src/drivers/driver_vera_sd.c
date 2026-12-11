@@ -1,3 +1,8 @@
+/* X16 comparison comments below were present in the first local driver commit.
+ * A pinned behavioral reference and its author/terms are recorded in
+ * docs/completed/audit/PROVENANCE_REVIEW.md. The original consulted revision and any
+ * adaptation history are unknown; these comments do not assert exact identity
+ * with current X16 code or establish installed VERA firmware compatibility. */
 #include "driver_vera_sd.h"
 #include "driver_vera_sd_internal.h"
 
@@ -144,7 +149,8 @@ unsigned char vera_sd_cmd(vera_sd_driver_t* driver,
     (void)vera_sd_transfer(driver, (unsigned char)arg);
     (void)vera_sd_transfer(driver, (unsigned char)(crc | 0x01));
 
-    /* Match X16 send_cmd retry count (10 + first sample). */
+    /* Local bound: eleven response samples. X16's comparison implementation
+     * predecrements its (10 + 1) counter; that is not an identical retry loop. */
     r1 = vera_sd_wait_r1(driver, 11);
     driver->last_r1 = r1;
     return r1;

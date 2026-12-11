@@ -100,7 +100,8 @@ Wait for white/yellow labels on blue. Press Q to return; the C demo also accepts
 Esc, and both accept Ctrl-C. Both-compiler renderer and both-CPU guest checks
 cover glyph bytes, colors, clipping, preserved font/palette and shell cleanup.
 The user reports all supplied hardware smoke steps worked (2026-11-29).
-Graphical PRINT/LOCATE is not implemented.
+Graphical PRINT/LOCATE and explicit SCROLL are implemented and hardware-accepted
+on both CPUs; see the [BASIC reference](../basic/BASIC_REFERENCE.md).
 
 The implemented input slice routes GAME movement through the shared action mapper.
 It includes a reusable bounded coordinate helper and explicit input-loss reporting;

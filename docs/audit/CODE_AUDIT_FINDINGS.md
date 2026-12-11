@@ -179,7 +179,9 @@ oracles. No mechanical match is silently labelled a defect or a speed win.
 The coverage CSV distinguishes test-contract review and inherited evidence from
 implementation review; vendor and generated records have their own levels.
 
-Known source/license gaps remain in THIRD_PARTY.md. Serial standalone-ESC timeout,
-BENCH counter range and ongoing measured performance/reuse review are explicit
-backlog items. Physical acceptance of the final ROM/SD batch is complete by user report, 2026-12-06;
+Known source/license gaps remain in THIRD_PARTY.md, with fresh comparison evidence
+and explicit closure conditions in [the provenance follow-up](../completed/audit/PROVENANCE_REVIEW.md).
+Serial standalone-Escape and BENCH counter-range follow-ups are complete; use
+[the current backlog](../NEXT_WORK.md) for optional extensions and standing
+performance/reuse practices. Physical acceptance of the final ROM/SD batch is complete by user report, 2026-12-06;
 no new ATtiny/audio check is requested. Historical accepted evidence stays closed.

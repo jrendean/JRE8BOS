@@ -2,8 +2,13 @@
 
 This index distinguishes copied/adapted material, conceptual references and
 unresolved provenance. It does not assign a new license to project-authored
-code or claim that the repository-wide audit is complete. See
-[audit coverage/findings](docs/audit/CODE_AUDIT_FINDINGS.md).
+code. The repository-wide audit is complete with the explicit open facts below;
+see [audit coverage/findings](docs/audit/CODE_AUDIT_FINDINGS.md).
+
+Follow-up reviewed 2026-12-11: [source comparisons, local history, remaining
+closure conditions and verification](docs/completed/audit/PROVENANCE_REVIEW.md).
+Run `powershell -File scripts/verify_provenance.ps1` for offline payload and
+retained-notice integrity checks. These checks do not establish missing rights.
 
 | Local material | Source and disposition |
 | --- | --- |
@@ -22,14 +27,24 @@ Additional unresolved source records found during the remaining audit:
 - `emulator/src/devices/lcd.c` contains a conventional printable 5x7 glyph
   table without a recorded immediate source, author or license. Similarity to
   other classic display fonts is insufficient evidence to assign their terms.
-  The representative font is also not a claim of the installed LCD CGROM.
+  A full comparison with pinned Adafruit GFX differs in 41 of 95 glyphs and
+  does not identify the source. The representative font is also not a claim
+  of the installed LCD CGROM.
 - `src/drivers/driver_vera_sd.c` comments identify X16 ROM behavior as a
   reference for response sampling, negotiation and speed switching. The exact
   consulted file/revision and whether any original material was adapted were
   not recorded; no copied-code origin or new license is inferred here.
+  The follow-up pins `X16Community/x16-rom` `fat32/sdcard.s` at
+  `fbe32a60704f555c0515fe8d3cb76857eb56d670` as a behavioral comparison
+  (Frank van den Hoef, 2020; upstream BSD-2-Clause component policy).
+  This is not a recovered original import revision or a license assignment
+  to the local driver. The five references already exist in its first commit.
 - `src/load/lcdtest.asm`, the optional legacy `z80_load` bring-up target,
-  credits **Dincer Aydin** for `bfcheck`. Its original URL/revision and license
-  are not recorded. Preserve that credit; do not infer permission from its
+  credits **Dincer Aydin** for `bfcheck`. The published
+  [v_scroll.asm listing](http://www.dinceraydin.com/files/v_scroll_asm.htm)
+  corroborates the sequence; the local nibble busy test is adapted. The exact
+  originally consulted version and license remain unknown. Preserve that
+  credit; do not infer permission from its
   presence. Normal ROM/OS/apps use the shared HD44780 driver instead.
 
 These records do not resolve the provenance questions. Keep the gaps visible in any

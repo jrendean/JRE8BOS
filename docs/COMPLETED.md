@@ -6,6 +6,11 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Provenance investigation and maintenance reconciliation, 2026-12-11:
+  [archived evidence](completed/audit/PROVENANCE_REVIEW.md) and offline integrity
+  verifier pass. Missing permissions/import records remain explicit external
+  facts; executable instructions/data and deployment files are unchanged.
+
 - [x] BRICKRUN bounded phase profiling and equivalent-output rendering/compiler
   optimization pass validated in both native guests, 2026-12-07;
   [measurements, hashes and limits](completed/games/BRICKRUN_PACING.md).

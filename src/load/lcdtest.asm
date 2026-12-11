@@ -1,7 +1,10 @@
 
 ; Legacy standalone z80_load bring-up experiment; not linked into normal builds.
 ; Uses its original direct PPI wiring, not the current OS/SDK LCD contract.
-; bfcheck credits Dincer Aydin below; source URL/license remain unrecorded.
+; bfcheck credits Dincer Aydin below; published comparison listing:
+; http://www.dinceraydin.com/files/v_scroll_asm.htm
+; Local nibble busy test is adapted; original consulted version/license unknown.
+; Evidence and differences: docs/completed/audit/PROVENANCE_REVIEW.md.
 ; See THIRD_PARTY.md. Preserve this historical code/credit without presenting
 ; its startup delays/busy polling as the hardware-accepted shared driver.
 org $8300

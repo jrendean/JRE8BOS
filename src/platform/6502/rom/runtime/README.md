@@ -15,6 +15,12 @@ authorship. Current builds explicitly link interrupt/vector/wait sources.
 Startup is supplied by the existing `sbc.lib` archive, rather than compiling
 the adjacent `crt0.s` directly.
 
+History follow-up, 2026-12-11: the earliest available startup is commit
+`768c239cffe81c8cb1c0e5b61fa1e825f4c14203`, then at
+`platform/6502/system/crt0.s`. It establishes a local history boundary, not
+the upstream download revision. This missing historical metadata does not
+reopen the completed archive reconstruction below.
+
 Investigation completed 2026-12-05: `sbc.lib` is the cc65 `supervision.lib` base
 at `cc3c40c54e51b2d9a22b63c85c418a2b11763377` with only `crt0.o` replaced.
 All other 508 members match the installed base byte for byte. Reassembling the

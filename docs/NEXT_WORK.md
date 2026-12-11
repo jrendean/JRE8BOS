@@ -1,6 +1,6 @@
 # Next work
 
-Updated 2026-12-10. This is the **single project-level ordered backlog**.
+Updated 2026-12-11. This is the **single project-level ordered backlog**.
 [WORK_STATUS](WORK_STATUS.md) records accepted behavior and pending checks;
 [ROADMAP](ROADMAP.md) explains longer-term direction. Domain plans specify
 features, not a second competing project queue. Historical progress logs are
@@ -165,7 +165,10 @@ Shared serial Escape lookahead is complete and accepted on both boards,
 ## Other bounded candidates
 
 - Resolve the remaining source/license facts in [THIRD_PARTY](../THIRD_PARTY.md).
-  The repository-wide audit is complete; missing facts are explicitly unresolved.
+  The [2026-12-11 follow-up](completed/audit/PROVENANCE_REVIEW.md) completes available-source
+  comparisons and maintenance reconciliation; missing permissions/import records
+  have explicit closure conditions. Repeating the completed audit or hash checks
+  cannot establish those facts.
 - Common command-option helpers only when two consumers establish the same
   contract and linked size/timing demonstrate a benefit.
 - Close specific VERA firmware/SPI investigations with explicit evidence;

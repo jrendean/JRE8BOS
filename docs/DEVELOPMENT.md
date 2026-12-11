@@ -37,6 +37,13 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   nearby documentation, preserving applicable license/notice requirements.
   Explain algorithms, invariants and unusual hardware/optimization choices for
   human readers; avoid line-by-line narration and invented origins.
+  For every new external source, record the author, upstream URL, pinned
+  revision, affected local files, changes and applicable license/notice in the
+  same change. Preserve required notices and distinguish behavioral references
+  from imports. Update THIRD_PARTY.md and provenance checks when appropriate;
+  state missing facts explicitly rather than assigning inferred terms. The
+  [completed provenance follow-up](completed/audit/PROVENANCE_REVIEW.md) records
+  the established evidence and outstanding external facts.
 - Treat cleanup as part of normal changes: inspect touched code and its callers
   for stale/dead implementations, redundant logic/state, unsafe bounds and error
   handling, hidden ownership assumptions, and unnecessary work or allocation.

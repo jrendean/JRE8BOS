@@ -4,6 +4,13 @@ Planning ownership: NEXT_WORK = ordered backlog, WORK_STATUS = accepted baseline
 
 Project conventions for all contributors now live in [DEVELOPMENT.md](DEVELOPMENT.md).
 
+Standing provenance requirement (user direction, 2026-12-11): include author,
+upstream URL/pinned revision, license/notices, local changes and affected files
+whenever external code/data or behavioral references are introduced. Update
+THIRD_PARTY.md and retain required notices in the same change. Do not guess
+unknown rights or import history; completed research and remaining external
+facts are distinguished in [the archived review](completed/audit/PROVENANCE_REVIEW.md).
+
 Use [the documentation index](README.md) and subject folders for new documents.
 Archive accepted investigations with their evidence under `completed/`; keep
 unfinished work active and repair links and tool references with every move.

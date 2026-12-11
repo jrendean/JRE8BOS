@@ -1,6 +1,6 @@
 # Work status
 
-Updated 2026-12-10. This is the **current implementation and acceptance record**.
+Updated 2026-12-11. This is the **current implementation and acceptance record**.
 Priorities live only in [NEXT_WORK](NEXT_WORK.md); architectural direction is in
 [ROADMAP](ROADMAP.md). Detailed measurements/hashes belong to their bounded
 reports, and [COMPLETED](COMPLETED.md) is an index. Earlier chronological status
@@ -50,7 +50,8 @@ normal 80-ray updates are 99.2 / 212.1 ms, fresh-angle updates 114.7 / 244.6 ms,
 and responsive 40R updates 79.0 / 167.8 ms (65C02/Z80). The center completes
 earlier without changing finished normal-mode pixels. All three modes retain
 bounded input/release and cleanup. [Current batch and handoff](games/RAYCAST_RESPONSIVE.md).
-Its short physical comparison remains pending.
+Its physical comparison is closed by the later installed and measured batches
+recorded below; no repeat of this superseded revision is pending.
 The user requested a saved commit checkpoint after enumerating remaining work.
 The [optimization inventory](games/RAYCAST_OPTIMIZATION.md) records known
 candidates, memory limits, rejected approaches and acceptance gates. This
@@ -209,6 +210,11 @@ pending. [Archived scope, costs and deployment hashes](completed/sdk/SERIAL_ESCA
 [current decoder contract](sdk/SERIAL_INPUT.md).
 
 ## Accepted baseline
+
+The 2026-12-11 [provenance/maintenance follow-up](completed/audit/PROVENANCE_REVIEW.md)
+records fresh upstream comparisons, local import-history boundaries, offline
+integrity checks and corrected stale status statements. Missing source/permission
+facts remain explicit; no guest behavior, deployment or hardware retest changes.
 
 | Area | Current boundary and evidence |
 | --- | --- |

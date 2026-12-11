@@ -6,7 +6,8 @@
  * are deliberately unresolved until the installed module's ROM is identified.
  * The immediate origin/license of this conventional glyph table was not
  * recorded. Similar shapes in other projects do not establish authorship;
- * see THIRD_PARTY.md rather than inferring a license from those similarities. */
+ * see THIRD_PARTY.md and docs/completed/audit/PROVENANCE_REVIEW.md. The pinned Adafruit
+ * comparison differs in 41 glyphs and does not identify this table's source. */
 static const uint8_t ascii[95][5]={
     {0,0,0,0,0},{0,0,0x5f,0,0},{0,7,0,7,0},{0x14,0x7f,0x14,0x7f,0x14},
     {0x24,0x2a,0x7f,0x2a,0x12},{0x23,0x13,8,0x64,0x62},{0x36,0x49,0x55,0x22,0x50},{0,5,3,0,0},

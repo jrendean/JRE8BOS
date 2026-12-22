@@ -64,6 +64,12 @@ static void test_sd(void)
     CHECK(command(&s,8,0x1aa,0x87,&tick)==1);
     CHECK(transfer(&s,0xff,&tick)==0 && transfer(&s,0xff,&tick)==0);
     CHECK(transfer(&s,0xff,&tick)==1 && transfer(&s,0xff,&tick)==0xaa);
+    CHECK(command(&s,8,0x1b7,0x7f,&tick)==1);
+    CHECK(transfer(&s,0xff,&tick)==0 && transfer(&s,0xff,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==1 && transfer(&s,0xff,&tick)==0xb7);
+    CHECK(command(&s,8,0x2b7,0x45,&tick)==1);
+    CHECK(transfer(&s,0xff,&tick)==0 && transfer(&s,0xff,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0 && transfer(&s,0xff,&tick)==0xb7);
     CHECK(command(&s,55,0,1,&tick)==1);
     emu_sd_select(&s,false); emu_sd_select(&s,true);
     CHECK(command(&s,41,0x40000000,1,&tick)==0);
@@ -77,8 +83,26 @@ static void test_sd(void)
     for(i=0;i<6;++i) CHECK(transfer(&s,0xff,&tick)==0);
     CHECK(transfer(&s,0xff,&tick)==0x37 && transfer(&s,0xff,&tick)==0xc7);
     CHECK(command(&s,51,0,1,&tick)==4); /* CMD55 applies once. */
-    CHECK(command(&s,55,0,1,&tick)==0 && command(&s,13,0,1,&tick)==4);
+    CHECK(command(&s,55,0,1,&tick)==0 && command(&s,13,0,1,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0); /* R2 second byte precedes SD Status. */
+    CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
+    for(i=0;i<66;++i) CHECK(transfer(&s,0xff,&tick)==0); /* 64 status bytes plus CRC. */
     CHECK(command(&s,13,0,1,&tick)==0 && transfer(&s,0xff,&tick)==0);
+    for(i=0;i<2;++i) {
+        unsigned byte;
+        uint32_t arg=i?UINT32_C(0x80fffff1):UINT32_C(0x00fffff0);
+        CHECK(command(&s,6,arg,1,&tick)==0);
+        CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
+        for(byte=0;byte<64;++byte) {
+            uint8_t expected=0;
+            if(byte==1 && !i) expected=100;
+            if(byte>=2 && byte<=13) expected=(uint8_t)((byte&1)?1:0x80);
+            if(byte==16 && i) expected=15; /* Unsupported high-speed selection. */
+            CHECK(transfer(&s,0xff,&tick)==expected);
+        }
+        CHECK(transfer(&s,0xff,&tick)==(i?0x73:0x4f));
+        CHECK(transfer(&s,0xff,&tick)==(i?0xa4:0x18));
+    }
     CHECK(command(&s,17,1,1,&tick)==0);
     CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
     for(i=0;i<512;++i) CHECK(transfer(&s,0xff,&tick)==(uint8_t)i);

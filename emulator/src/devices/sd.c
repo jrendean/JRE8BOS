@@ -222,14 +222,18 @@ static void reply(emu_sd *s,uint8_t value)
     s->response[0]=0xff; s->response[1]=value;
 }
 
-static void data_reply(emu_sd *s,const uint8_t *data,unsigned length)
+static void data_reply_after(emu_sd *s,unsigned prefix,const uint8_t *data,unsigned length)
 {
     uint16_t crc=crc16(data,length);
-    s->response[2]=0xff; s->response[3]=0xfe;
-    memcpy(s->response+4,data,length);
-    s->response[4+length]=(uint8_t)(crc>>8); s->response[5+length]=(uint8_t)crc;
-    s->response_count=6+length;
+    s->response[prefix++]=0xff; s->response[prefix++]=0xfe;
+    memcpy(s->response+prefix,data,length);
+    prefix+=length;
+    s->response[prefix++]=(uint8_t)(crc>>8); s->response[prefix++]=(uint8_t)crc;
+    s->response_count=prefix;
 }
+
+static void data_reply(emu_sd *s,const uint8_t *data,unsigned length)
+{ data_reply_after(s,2,data,length); }
 
 static void command(emu_sd *s)
 {
@@ -247,10 +251,25 @@ static void command(emu_sd *s)
     case 0:
         s->idle=true; s->initialized=false; s->response[1]=1; s->crc_enabled=false;
         s->multi_read=s->multi_write=s->write_pending=false; break;
+    case 6: {
+        unsigned group;
+        if(app) { s->response[1]|=4; break; } /* ACMD6 is from native SD mode. */
+        if(!s->initialized) break;
+        /* Switch Function Status v0. This SPI profile offers default functions
+         * only. Value 15 in an argument leaves the group unchanged. */
+        data[1]=100; /* Nominal default current in mA for this profile. */
+        for(group=0;group<6;++group) {
+            unsigned request=(arg>>(4*group))&15, selection=request==0 || request==15?0:15;
+            data[12-2*group]=0x80; data[13-2*group]=1;
+            data[16-group/2]|=(uint8_t)(selection<<(4*(group%2)));
+            if(selection==15) data[1]=0;
+        }
+        data_reply(s,data,64); break;
+    }
     case 8:
-        s->response[2]=0; s->response[3]=0; s->response[4]=1;
+        s->response[2]=0; s->response[3]=0;
+        s->response[4]=(arg&0xf00)==0x100?1:0;
         s->response[5]=(uint8_t)arg; s->response_count=6;
-        if((arg&0xfff)!=0x1aa) s->response[1]|=0x40;
         break;
     case 55: s->app=true; break;
     case 41:
@@ -265,8 +284,11 @@ static void command(emu_sd *s)
     case 59: s->crc_enabled=(arg&1)!=0; break;
     case 16: if(arg!=512) s->response[1]|=0x40; break;
     case 13:
-        if(app) { s->response[1]|=4; break; } /* ACMD13 SD Status is distinct from R2. */
-        s->response[2]=0; s->response_count=3; break;
+        s->response[2]=0; s->response_count=3;
+        /* SD Status describes a regular one-bit card with no optional
+         * speed, erase timing or protection features advertised. */
+        if(app && s->initialized) data_reply_after(s,3,data,64);
+        break;
     case 9: {
         uint32_t units=(s->sectors+1023)/1024;
         uint32_t size=units?units-1:0;

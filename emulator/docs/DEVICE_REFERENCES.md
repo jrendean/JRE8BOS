@@ -47,6 +47,8 @@ additional reference data is imported by these corrections.
 
 SD register checks follow the same Physical Layer Simplified Specification
 v7.10. The modeled SPI profile reports OCR capacity only after initialization,
-returns an SDv2 SCR on ACMD51, and distinguishes unsupported ACMD13 from the
-ordinary CMD13 R2 response. The SCR fixture checks the eight data bytes and
-CRC16. Other unsupported commands remain outside the profile.
+returns an SDv2 SCR on ACMD51, and distinguishes ACMD13 SD Status data from the
+ordinary CMD13 R2 response. CMD6 advertises default functions only, and CMD8
+echoes arbitrary check patterns with the selected voltage indication. Fixtures
+check status payloads, CRC16 and initialized versus idle behavior. Other
+unsupported commands remain outside the profile.

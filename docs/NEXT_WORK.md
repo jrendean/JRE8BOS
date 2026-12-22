@@ -208,7 +208,8 @@ inferring it from software tests.
 2. Desktop serial terminal parsing and bounded scrollback: accepted.
 3. Configurable host controller bindings and focus/hotplug edge handling: accepted.
 4. Bounded LCD/RTC/SD protocol/failure review: accepted; full-device fidelity remains in step 6.
-5. Debug/replay completeness, failure recovery and reproducible acceptance.
+5. Debug/replay failure recovery and reproducible run manifests: accepted for
+   the built-in scheduler contract; external scheduler callbacks remain excluded.
 6. Full independent instruction-vector integration, actual adapter firmware/
    electrical execution and remaining VERA/device fidelity, with explicit
    evidence boundaries. Unimplemented features must remain visible.

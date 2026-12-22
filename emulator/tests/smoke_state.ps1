@@ -48,6 +48,18 @@ foreach($board in @('6502','z80')) {
     $script=Join-Path $runRoot "$board.debug"
     [IO.File]::WriteAllText($script,"run 17`nregs`npeek memory 0 2`nstep 2`n")
     InvokeEmulator ($common+@('--debug-script',$script))
+    $manifest=Join-Path $runRoot "$board.run"
+    InvokeEmulator ($common+@('--cycles','731','--snapshot-in',$first,'--digest-out',$manifest))
+    $fields=@{}
+    foreach($line in Get-Content -LiteralPath $manifest) {
+        $pair=$line -split '=',2; if($pair.Length -eq 2) { $fields[$pair[0]]=$pair[1] }
+    }
+    if($fields['format'] -ne 'J8RUN1' -or $fields['rom_sha256'] -ne $romHash -or $fields['audio_frames'] -ne '3') {
+        throw "Invalid run manifest: $board"
+    }
+    $manifestHash=(Get-FileHash -LiteralPath $manifest).Hash
+    InvokeEmulator ($common+@('--cycles','1','--digest-out',$manifest)) 1
+    if((Get-FileHash -LiteralPath $manifest).Hash -ne $manifestHash) { throw 'Existing manifest replaced.' }
     if((Get-FileHash -LiteralPath $rom).Hash -ne $romHash -or (Get-FileHash -LiteralPath $image).Hash -ne $imageHash) {
         throw "Input modified: $board"
     }

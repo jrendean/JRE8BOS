@@ -151,3 +151,15 @@ tests and both guests' shell/DIR/DATE/BANK checks pass. Evidence is under
 `output/logs/emulator-finish/device-*`. No CPU clock or shipped IRQ routing
 changed. Physical oscillator timing, full SD command/state coverage and other
 accuracy gaps remain explicit; this accepts the bounded profile review.
+
+## Replay/reproducibility acceptance, 2026-12-22
+
+Headless `--digest-out` emits a new-file-only manifest containing configure-time
+source identity, input identities, final state/RGB8 frame and additional-run
+raw stereo audio digests. Snapshot loading now preserves inspectable CPU bus
+faults without permitting execution to resume. Replay fixtures cover all input
+event kinds and bounded input overflow. All 18 MSVC/GCC/Clang tests pass; both
+native CLI profiles independently check manifest fields, hashes and overwrite
+protection. Evidence: `output/logs/emulator-finish/replay-*`. The existing
+built-in scheduler boundary remains; this does not establish full CPU/device
+fidelity or physical timing.

@@ -96,7 +96,8 @@ static bool valid(const emu_runner *r,const emu_host_input *input)
         r->last.bus.direction<=EMU_WRITE && r->clock.denominator && r->clock.denominator<=1000000000 &&
         r->clock.fraction<r->clock.denominator && r->clock.remainder<r->clock.denominator &&
         r->clock.whole==1000000000/r->clock.denominator && r->clock.fraction==1000000000%r->clock.denominator &&
-        r->clock.next>m->now && u->rx_head<16 && u->rx_count<=16 && u->tx_head<16 && u->tx_count<=16 &&
+        (r->clock.next>m->now || (r->faulted && r->clock.next==m->now)) &&
+        u->rx_head<16 && u->rx_count<=16 && u->tx_head<16 && u->tx_count<=16 &&
         u->input_head<EMU_UART_INPUT_CAPACITY && u->input_count<=EMU_UART_INPUT_CAPACITY &&
         (!u->tx_busy || (u->tx_clock.denominator && u->tx_clock.remainder<u->tx_clock.denominator)) &&
         (!u->rx_busy || (u->rx_clock.denominator && u->rx_clock.remainder<u->rx_clock.denominator)) &&

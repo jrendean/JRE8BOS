@@ -3,21 +3,8 @@
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Windows packages require an x64 build")
 endif()
-find_package(Git QUIET)
-set(PACKAGE_REVISION unknown)
-set(PACKAGE_DIRTY unknown)
-if(GIT_FOUND)
-    execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE PACKAGE_REVISION
-        OUTPUT_STRIP_TRAILING_WHITESPACE)
-    execute_process(COMMAND "${GIT_EXECUTABLE}" status --porcelain
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE PACKAGE_STATUS)
-    if(PACKAGE_STATUS)
-        set(PACKAGE_DIRTY yes)
-    else()
-        set(PACKAGE_DIRTY no)
-    endif()
-endif()
+set(PACKAGE_REVISION "${EMU_SOURCE_REVISION}")
+set(PACKAGE_DIRTY "${EMU_SOURCE_DIRTY}")
 configure_file(package/build-info.txt.in build-info.txt @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/build-info.txt" DESTINATION .)
 install(TARGETS jre8emu jre8emu-desktop RUNTIME DESTINATION .)

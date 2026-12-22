@@ -45,6 +45,20 @@ def test(exe, root, board):
     assert overlay.read_bytes() == overlay_bytes, "overlay changed across reopen/save"
     run(exe, common + ["--cycles", 731, "--snapshot-in", first, "--snapshot-out", actual])
     assert actual.read_bytes() == expected.read_bytes(), "snapshot continuation differs"
+    manifest = root / f"{board}.run"
+    run(exe, common + ["--cycles", 731, "--snapshot-in", first, "--digest-out", manifest])
+    fields = dict(line.split("=", 1) for line in manifest.read_text().splitlines())
+    assert fields["format"] == "J8RUN1" and fields["cpu_hz"] == "10000000"
+    assert fields["state_sha256"] == expected.read_bytes()[-32:].hex()
+    assert fields["rom_sha256"] == hashlib.sha256(data).hexdigest()
+    assert fields["sd_base_sha256"] == hashlib.sha256(base).hexdigest()
+    assert fields["frame_rgb8_sha256"] == hashlib.sha256(bytes(640 * 480 * 3)).hexdigest()
+    assert fields["audio_frames"] == "3"
+    assert fields["audio_s16le_sha256"] == hashlib.sha256(bytes(12)).hexdigest()
+    before_manifest = manifest.read_bytes()
+    run(exe, common + ["--cycles", 1, "--digest-out", manifest], 1)
+    assert manifest.read_bytes() == before_manifest, "existing manifest replaced"
+    run(exe, common + ["--cycles", 1, "--digest-out", rom], 2)
 
     # A wheel event and drain at the saved tick exercise actual input state.
     # The initial digest is the snapshot checksum, excluding its footer.

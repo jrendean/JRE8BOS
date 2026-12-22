@@ -54,6 +54,24 @@ static void test(const char *name)
     emu_replay_init(&log); CHECK(emu_replay_begin(&log,&r,&input)==EMU_OK);
     CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_KEY,0x32,2,0})==EMU_OK);
     CHECK(emu_host_key(&input,0x32,false,true)==EMU_OK);
+    CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_MOUSE,-17,23,3})==EMU_OK);
+    CHECK(emu_host_mouse(&input,-17,23,3)==EMU_OK);
+    CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_PAD,2,0x805,0})==EMU_OK);
+    CHECK(emu_host_snes(&input,2,0x805)==EMU_OK);
+    CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_WHEEL,-3,0,0})==EMU_OK);
+    CHECK(emu_host_wheel(&input,-3)==EMU_OK);
+    {
+        const uint8_t serial[]={'A','B'}; unsigned i; bool overflow=false;
+        for(i=0;i<sizeof serial;++i) CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_SERIAL,serial[i],0,0})==EMU_OK);
+        CHECK(emu_uart_queue_input(&m->uart,serial,sizeof serial,m->now)==EMU_OK);
+        for(i=0;i<EMU_HOST_INPUT_CAPACITY+32;++i) {
+            emu_result result;
+            CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_MOUSE,1,0,0})==EMU_OK);
+            result=emu_host_mouse(&input,1,0,0); CHECK(result==EMU_OK || result==EMU_OVERFLOW);
+            if(result==EMU_OVERFLOW) overflow=true;
+        }
+        CHECK(overflow);
+    }
     CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_DRAIN,0,0,0})==EMU_OK);
     emu_host_input_drain(&input,&m->gpio);
     CHECK(emu_runner_cycles(&r,100)==EMU_OK);
@@ -114,9 +132,27 @@ static void test(const char *name)
     CHECK(!remove("checkpoint.state") && !remove("expected.state") && !remove("actual.state") && !remove("inputs.replay"));
     CHECK(!remove("snapshot-base.img"));
 }
+static void test_faulted(const char *name)
+{
+    emu_machine *m=malloc(sizeof *m); emu_runner r; emu_host_input in={0}; uint8_t before[32],after[32];
+    CHECK(m); emu_machine_init(m,emu_board_find(name));
+    if(m->board->id==EMU_6502) {
+        const uint8_t code[]={0xad,0x80,0xfe}; memcpy(m->rom,code,sizeof code); m->rom[0x7ffc]=0; m->rom[0x7ffd]=0x80;
+    } else { m->rom[0]=0xdb; m->rom[1]=0x80; }
+    CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);
+    CHECK(emu_runner_cycles(&r,128)==EMU_UNMAPPED && r.faulted && r.clock.next==m->now);
+    CHECK(emu_snapshot_digest(&r,&in,before)==EMU_OK);
+    CHECK(emu_snapshot_save(&r,&in,"faulted.state")==EMU_OK);
+    emu_runner_destroy(&r); CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);
+    CHECK(emu_snapshot_load(&r,&in,"faulted.state")==EMU_OK && r.faulted);
+    CHECK(emu_snapshot_digest(&r,&in,after)==EMU_OK && !memcmp(before,after,32));
+    CHECK(emu_runner_cycles(&r,1)==EMU_INVALID); /* inspect/reset, never silently resume a fault */
+    emu_runner_destroy(&r); emu_machine_destroy(m); free(m); CHECK(!remove("faulted.state"));
+}
 int main(void)
 {
     test("6502"); test("z80");
+    test_faulted("6502"); test_faulted("z80");
     puts("PASS: both CPU mid-instruction snapshots, pending device transactions, deterministic continuation and corrupt-load retention");
     return 0;
 }

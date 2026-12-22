@@ -356,3 +356,25 @@ state hashes must match; only recorded events drive headless replay.
 Run `emulator/tests/smoke_state.ps1 -Executable <headless-exe>` for bounded
 both-CPU CLI acceptance. Native CTest covers mid-instruction continuation,
 device half-transactions, replay and rejected loads.
+
+`--digest-out FILE` creates a new `J8RUN1` text manifest and refuses to overwrite
+an existing file. It records ROM/base-image identities, final snapshot and
+640x480 RGB8 frame digests, and the little-endian signed stereo16 sample digest
+and frame count for the additional run window. Audio uses the modeled VERA
+sample stream before host playback resampling; the frame is the final image,
+not a recording of every displayed frame. Restored CPU frequency and cumulative
+cycles/time are reported. Source revision/dirty status are captured at CMake
+configuration time; use the same clean revision and rebuild for reproducibility.
+Checksums detect differences; they do not authenticate files. Faulted snapshots
+can be loaded for inspection, remain paused/faulted, and cannot resume execution.
+
+`--digest-out FILE` creates a new `J8RUN1` text manifest and refuses to overwrite
+an existing file. It records ROM/base-image identities, final snapshot and
+640x480 RGB8 frame digests, and the little-endian signed stereo16 sample digest
+and frame count for the additional run window. Audio uses the modeled VERA
+sample stream before host playback resampling; the frame is the final image,
+not a recording of every displayed frame. Restored CPU frequency and cumulative
+cycles/time are reported. Source revision/dirty status are captured at CMake
+configuration time; use the same clean revision and rebuild for reproducibility.
+Checksums detect differences; they do not authenticate files. Faulted snapshots
+can be loaded for inspection, remain paused/faulted, and cannot resume execution.

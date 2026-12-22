@@ -265,7 +265,7 @@ static void state_action(HWND owner,unsigned command)
         else if(command==CMD_STATE_LOAD) {
             result=emu_snapshot_load(app.runner,&app.input,path);
             if(result==EMU_OK) {
-                app.hz=app.runner->clock.denominator; app.fault=EMU_OK; paused=true;
+                app.hz=app.runner->clock.denominator; app.fault=app.runner->faulted?EMU_INVALID:EMU_OK; paused=true;
                 /* A snapshot's clean overlay may only have been saved on a
                  * different host. Require an explicit local save/discard. */
                 if(app.machine->vera.card.overlay) app.machine->vera.card.overlay_dirty=true;

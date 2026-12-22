@@ -4,6 +4,9 @@
 #include "jre8emu/debug.h"
 #include "jre8emu/replay.h"
 #include "jre8emu/file.h"
+#include "jre8emu/hash.h"
+#include "jre8emu/video.h"
+#include "build_identity.h"
 #include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -20,6 +23,7 @@ static void usage(void)
          "         --sd-overlay-in FILE --sd-overlay-out FILE (omit output to discard writes)\n"
          "State: --snapshot-in FILE --snapshot-out FILE --replay FILE\n"
          "Debug: --debug-script FILE (regs, peek, break, watch, run, step, clear)\n"
+         "Evidence: --digest-out FILE (new manifest: identities, final state/frame, run audio)\n"
          "CPU runs stop on unimplemented/unmapped devices. Clocks/timing remain unverified.");
 }
 
@@ -43,6 +47,46 @@ static void serial_output(void *context, emu_tick tick, uint8_t data)
     FILE *file = context;
     (void)tick;
     fputc(data, file);
+}
+typedef struct { emu_sha256 hash; uint64_t frames; } audio_digest;
+static void digest_audio(void *context,int16_t left,int16_t right)
+{
+    audio_digest *capture=context; uint16_t l=(uint16_t)left,r=(uint16_t)right;
+    uint8_t bytes[4]={(uint8_t)l,(uint8_t)(l>>8),(uint8_t)r,(uint8_t)(r>>8)};
+    emu_sha256_update(&capture->hash,bytes,sizeof bytes); ++capture->frames;
+}
+static void print_digest(FILE *file,const char *key,const uint8_t digest[32])
+{
+    unsigned i; fprintf(file,"%s=",key);
+    for(i=0;i<32;++i) fprintf(file,"%02x",(unsigned)digest[i]);
+    fputc('\n',file);
+}
+static emu_result write_manifest(const char *path,emu_runner *runner,emu_host_input *input,audio_digest *audio,emu_result run_result)
+{
+    uint8_t state[32],rom[32],frame[32],sound[32]; emu_sha256 hash;
+    uint32_t *pixels; size_t i; FILE *file; bool failed;
+    emu_result result=emu_snapshot_digest(runner,input,state); if(result!=EMU_OK) return result;
+    pixels=malloc(EMU_VIDEO_WIDTH*EMU_VIDEO_HEIGHT*sizeof *pixels); if(!pixels) return EMU_IO_ERROR;
+    emu_vera_render(&runner->machine->vera,pixels); emu_sha256_init(&hash);
+    for(i=0;i<EMU_VIDEO_WIDTH*EMU_VIDEO_HEIGHT;++i) {
+        uint8_t rgb[3]={(uint8_t)(pixels[i]>>16),(uint8_t)(pixels[i]>>8),(uint8_t)pixels[i]};
+        emu_sha256_update(&hash,rgb,sizeof rgb);
+    }
+    free(pixels); emu_sha256_finish(&hash,frame); emu_sha256_finish(&audio->hash,sound);
+    emu_sha256_init(&hash); emu_sha256_update(&hash,runner->machine->rom,EMU_ROM_SIZE); emu_sha256_finish(&hash,rom);
+    file=fopen(path,"wx"); if(!file) return EMU_IO_ERROR;
+    fprintf(file,"format=J8RUN1\nversion=%s\nsource_revision=%s\nsource_dirty=%s\nmachine=%s\n"
+        "cpu_hz=%" PRIu64 "\ncycles=%" PRIu64 "\nvirtual_ns=%" PRIu64 "\nresult=%s\nfaulted=%u\n",
+        EMU_BUILD_VERSION,EMU_SOURCE_REVISION,EMU_SOURCE_DIRTY,runner->machine->board->name,
+        runner->clock.denominator,runner->cycles,runner->machine->now,emu_result_name(run_result),(unsigned)runner->faulted);
+    print_digest(file,"rom_sha256",rom);
+    if(runner->machine->vera.card.image) print_digest(file,"sd_base_sha256",runner->machine->vera.card.base_digest);
+    else fputs("sd_base_sha256=none\n",file);
+    print_digest(file,"state_sha256",state); print_digest(file,"frame_rgb8_sha256",frame); print_digest(file,"audio_s16le_sha256",sound);
+    fprintf(file,"frame_width=%u\nframe_height=%u\naudio_frames=%" PRIu64 "\n",
+        EMU_VIDEO_WIDTH,EMU_VIDEO_HEIGHT,audio->frames);
+    failed=ferror(file)!=0; if(fclose(file)) failed=true;
+    if(failed) { remove(path); return EMU_IO_ERROR; } return EMU_OK;
 }
 
 static emu_result serial_input(emu_uart *uart, const char *path, emu_tick start)
@@ -90,6 +134,8 @@ int main(int argc, char **argv)
     const char *sd_image = NULL;
     const char *overlay_in=NULL,*overlay_out=NULL,*sd_mode=NULL;
     const char *snapshot_in=NULL,*snapshot_out=NULL,*debug_path=NULL,*replay_path=NULL;
+    const char *digest_out=NULL;
+    audio_digest audio;
     emu_host_input input={0};
     uint64_t hz = 0, cycles = 0;
     uint64_t uart_hz = 0, serial_ms = 0;
@@ -116,6 +162,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--snapshot-out") == 0 && !snapshot_out) snapshot_out=argv[i+1];
         else if (strcmp(argv[i], "--debug-script") == 0 && !debug_path) debug_path=argv[i+1];
         else if (strcmp(argv[i], "--replay") == 0 && !replay_path) replay_path=argv[i+1];
+        else if (strcmp(argv[i], "--digest-out") == 0 && !digest_out) digest_out=argv[i+1];
         else if (strcmp(argv[i], "--uart-hz") == 0 && !uart_hz) {
             if (!number(argv[i+1], &uart_hz) || uart_hz > EMU_TICKS_PER_SECOND) { usage(); return 2; }
         } else if (strcmp(argv[i], "--serial-start-ms") == 0 && !serial_ms) {
@@ -131,7 +178,7 @@ int main(int argc, char **argv)
         (rom && (!hz || (!cycles && !debug_path) || hz > EMU_TICKS_PER_SECOND)) ||
         (!rom && (hz || cycles || trace_path || serial_in || serial_out || uart_hz || serial_ms || sd_image)) ||
         (serial_ms && !serial_in) || ((overlay_in || overlay_out || sd_mode) && !sd_image) ||
-        ((snapshot_in || snapshot_out || debug_path || replay_path) && !rom) || (replay_path && (debug_path || serial_in)) ||
+        ((snapshot_in || snapshot_out || debug_path || replay_path || digest_out) && !rom) || (replay_path && (debug_path || serial_in)) ||
         (snapshot_in && overlay_in) ||
         (sd_mode && strcmp(sd_mode,"sdsc") && strcmp(sd_mode,"sdhc"))) { usage(); return 2; }
     if (rom && trace_path && strcmp(rom, trace_path) == 0) {
@@ -141,9 +188,12 @@ int main(int argc, char **argv)
         const char *protected_inputs[]={rom,sd_image,serial_in,replay_path,debug_path,serial_out,trace_path};
         const char *overlay_inputs[]={snapshot_in,snapshot_out};
         const char *snapshot_inputs[]={overlay_in,overlay_out};
+        const char *manifest_inputs[]={snapshot_in,snapshot_out,overlay_in,overlay_out};
         if(!safe_output(overlay_out,protected_inputs,sizeof protected_inputs/sizeof *protected_inputs) ||
            !safe_output(snapshot_out,protected_inputs,sizeof protected_inputs/sizeof *protected_inputs) ||
-           !safe_output(overlay_out,overlay_inputs,2) || !safe_output(snapshot_out,snapshot_inputs,2)) {
+           !safe_output(overlay_out,overlay_inputs,2) || !safe_output(snapshot_out,snapshot_inputs,2) ||
+           !safe_output(digest_out,protected_inputs,sizeof protected_inputs/sizeof *protected_inputs) ||
+           !safe_output(digest_out,manifest_inputs,4)) {
             fputs("Sidecar outputs must differ from other inputs and outputs.\n",stderr); return 2;
         }
     }
@@ -193,6 +243,10 @@ int main(int argc, char **argv)
         fputs("Snapshot load failed: check board, ROM, base SD and checksum.\n",stderr);
         emu_runner_destroy(&runner); free_machine(machine); return 1;
     }
+    if(digest_out) {
+        emu_sha256_init(&audio.hash); audio.frames=0;
+        machine->vera.audio.output=digest_audio; machine->vera.audio.output_context=&audio;
+    }
     if (trace_path) {
         /* Exclusive creation protects inputs even through path aliases/links. */
         trace = fopen(trace_path, "wx");
@@ -223,7 +277,7 @@ int main(int argc, char **argv)
             emu_runner_destroy(&runner); free_machine(machine); return 1;
         }
     }
-    printf("ROM: %s; configured CPU: %" PRIu64 " Hz (hardware clock unverified)\n", rom, hz);
+    printf("ROM: %s; configured CPU: %" PRIu64 " Hz (hardware clock unverified)\n", rom, runner.clock.denominator);
     printf("Configured UART reference: %" PRIu64 " Hz (installed oscillator unverified)\n",machine->uart.clock_hz);
     result=EMU_OK;
     if(result==EMU_OK && replay_path) {
@@ -269,6 +323,9 @@ int main(int argc, char **argv)
             emu_snapshot_save(&runner,&input,snapshot_out)!=EMU_OK)) {
             fputs("Snapshot save failed; previous snapshot preserved.\n",stderr); exit_code=1;
         }
+    }
+    if(digest_out && write_manifest(digest_out,&runner,&input,&audio,result)!=EMU_OK) {
+        fputs("Run manifest could not be written to a new file.\n",stderr); exit_code=1;
     }
     emu_runner_destroy(&runner);
     free_machine(machine);

@@ -64,3 +64,12 @@ Before adding reused code, preserve its applicable notices and record its actual
 source, author/version, affected files and modifications nearby. When provenance
 or redistribution terms are unknown, record that uncertainty rather than invent
 an attribution or license. No messages to upstream authors have been sent.
+
+External emulator CPU test data, added 2026-12-22: MIT SingleStepTests/65x02
+(Thomas Harte et al., revision `2f6980a2d95757486c7bee24355c360e40e2a224`) and
+SingleStepTests/z80 (contributors, revision
+`ebe1875d48f374bcfd4b505d8eb8ee751568b5f7`). Selected, combined and compressed
+fixtures live in `emulator/tests/vectors/`, with both upstream licenses retained.
+No generator or CPU implementation is imported by this addition. Authors,
+upstream links, exact selection, affected harness files and unresolved oracle
+boundaries are recorded in [VECTOR_TESTS](emulator/docs/VECTOR_TESTS.md).

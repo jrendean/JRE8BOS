@@ -60,6 +60,8 @@ if(WIN32)
 endif()
 include(CTest)
 if(BUILD_TESTING)
+    add_library(jre8emu_vectors SHARED tests/vector_6502.c tests/vector_z80.c src/core/state.c src/core/hash.c)
+    target_include_directories(jre8emu_vectors PRIVATE include)
     add_executable(jre8emu_binding_tests tests/test_bindings.c)
     target_link_libraries(jre8emu_binding_tests PRIVATE jre8emu_frontend)
     add_test(NAME bindings COMMAND jre8emu_binding_tests)
@@ -87,6 +89,13 @@ if(BUILD_TESTING)
         find_package(Python3 QUIET COMPONENTS Interpreter)
     endif()
     if(Python3_Interpreter_FOUND)
+        foreach(machine 6502 z80)
+            add_test(NAME external_vectors_${machine} COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_vectors.py" --machine ${machine}
+                "$<TARGET_FILE:jre8emu_vectors>"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors/${machine}-smoke.json.gz")
+            set_tests_properties(external_vectors_${machine} PROPERTIES TIMEOUT 60)
+        endforeach()
         add_test(NAME cli_state COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.py" "$<TARGET_FILE:jre8emu>")
         set_tests_properties(cli_state PROPERTIES TIMEOUT 60)

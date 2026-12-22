@@ -21,7 +21,7 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 | LCD | Shift/address/read and 5x10 custom-character changes pass bus/presentation fixtures. Physical CGROM/timing remain separate. |
 | RTC | Register masks, coherent reads, alarms/MFP, trimming and explicit power domains pass functional fixtures; state persists in snapshots. |
 | SD | Persistent overlays with base identity/checksum and atomic save, retained writes on failed load, CMD18/CMD12, SDSC addressing/CSD, write protection and power-loss fixtures pass. Small SDHC images remain synthetic. |
-| CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 6,137,301 bounded instruction vectors. Full opcode/addressing, trace and reset/bus gaps remain open; physical captures are required for timing verification. |
+| CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 6,137,301 independent vectors. [External fixtures](VECTOR_TESTS.md) pass all 2,540,000 supplied WDC cases, including bus traces. Z80 full-corpus differences and reset/interrupt/physical timing gaps remain open. |
 | VERA | Installed firmware compatibility, advanced rendering/FX/audio pipeline remain under review; do not change guest SPI constants based on assumptions. |
 | Input | [Per-CPU keyboard/XInput bindings](INPUT_BINDINGS.md) are implemented and tested. Electrical PS/2, actual AVR execution and physical controller validation remain open. |
 | Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Terminal controls/scrollback are accepted below; physical audio/controller and device-recovery validation remain open. |
@@ -163,3 +163,15 @@ native CLI profiles independently check manifest fields, hashes and overwrite
 protection. Evidence: `output/logs/emulator-finish/replay-*`. The existing
 built-in scheduler boundary remains; this does not establish full CPU/device
 fidelity or physical timing.
+
+## External vector integration, 2026-12-22
+
+[VECTOR_TESTS](VECTOR_TESTS.md) records pinned MIT corpora, exact offline CI
+selection, seeding and comparison boundaries, and full-corpus results. All
+2,540,000 supplied WDC cases pass; Z80 has 1,595,108 passes and 8,892 remaining
+SCF/CCF/repeating-block differences against its NMOS-derived oracle. No
+production CPU changes are inferred from that mismatch alone. Native MSVC
+passes 18 tests/builds the bridge; Linux GCC/Clang pass 20 tests including both
+offline vector gates. Full external runs use GCC. Evidence lives under
+`output/logs/emulator-finish/vectors-*`. This accepts the integration and WDC
+supplied-corpus result, not full Z80 or interrupt/reset/physical conformance.

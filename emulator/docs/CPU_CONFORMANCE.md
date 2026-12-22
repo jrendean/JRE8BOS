@@ -1,5 +1,10 @@
 # Bounded CPU conformance
 
+[External vectors](VECTOR_TESTS.md) additionally exercise the full supplied
+WDC corpus (2,540,000 passes) and Z80 corpus (remaining discrepancies recorded).
+Those test-only bridges use private architectural seeding; the independently
+authored public-adapter fixtures described below remain unchanged.
+
 Accepted 2026-12-22. `tests/test_cpu_arithmetic.c` executes 1,350,720 independently
 calculated vectors through the public CPU bus adapters. No upstream CPU types,
 arithmetic helpers, generated expectations or private register writes are used.

@@ -210,9 +210,11 @@ inferring it from software tests.
 4. Bounded LCD/RTC/SD protocol/failure review: accepted; full-device fidelity remains in step 6.
 5. Debug/replay failure recovery and reproducible run manifests: accepted for
    the built-in scheduler contract; external scheduler callbacks remain excluded.
-6. Full independent instruction-vector integration, actual adapter firmware/
-   electrical execution and remaining VERA/device fidelity, with explicit
-   evidence boundaries. Unimplemented features must remain visible.
+6. Full independent instruction-vector integration is implemented; all supplied
+   WDC cases pass, while Z80 oracle/hidden-state/repeating-block differences stay
+   open in VECTOR_TESTS. Continue actual adapter firmware/electrical execution
+   and remaining VERA/device fidelity with explicit evidence boundaries.
+   Unimplemented features must remain visible.
 7. Final both-guest, desktop, portable and extracted-package acceptance; update
    the accuracy matrix and separate completed software from pending physical
    comparisons and missing installed-module identity.

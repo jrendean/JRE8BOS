@@ -52,3 +52,9 @@ ordinary CMD13 R2 response. CMD6 advertises default functions only, and CMD8
 echoes arbitrary check patterns with the selected voltage indication. Fixtures
 check status payloads, CRC16 and initialized versus idle behavior. Other
 unsupported commands remain outside the profile.
+
+Multi-block SPI recovery follows the same v7.10 data-response and stop-token
+rules. Rejected data produces a CRC/write error token and leaves no programming
+busy period. It ends the data phase so the host can issue CMD12. Successful
+blocks remain written to the overlay. The normal stop token and chip-select
+release clear the transfer's write state.

@@ -132,6 +132,24 @@ static void test_sd(void)
     CHECK(command(&s,17,1,0x47,&tick)==0);
     CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
     for(i=0;i<514;++i) CHECK(transfer(&s,0xff,&tick)==0);
+    /* A good first block advances the address. A bad second block enters
+     * neither programming busy nor a third data phase, and CMD12 works. */
+    CHECK(command(&s,25,0,0x03,&tick)==0);
+    transfer(&s,0xfc,&tick);
+    for(i=0;i<514;++i) transfer(&s,0,&tick);
+    CHECK(transfer(&s,0xff,&tick)==5 && transfer(&s,0xff,&tick)==0);
+    tick+=250000;
+    transfer(&s,0xfc,&tick);
+    for(i=0;i<512;++i) transfer(&s,0x88,&tick);
+    transfer(&s,0,&tick); transfer(&s,0,&tick);
+    CHECK(transfer(&s,0xff,&tick)==0x0b && transfer(&s,0xff,&tick)==0xff);
+    CHECK(command(&s,12,0,0x61,&tick)==0);
+    CHECK(emu_sd_sector_read(&s,0,check)==EMU_OK && check[1]==0);
+    CHECK(emu_sd_sector_read(&s,1,check)==EMU_OK && check[1]==0);
+    CHECK(command(&s,25,0,0x03,&tick)==0);
+    CHECK(transfer(&s,0xfd,&tick)==0xff);
+    CHECK(command(&s,17,0,0x55,&tick)==0);
+    for(i=0;i<516;++i) transfer(&s,0xff,&tick);
     CHECK(command(&s,59,0,0x91,&tick)==0 && !s.crc_enabled);
     emu_sd_close(&s);
     file=fopen(path,"rb"); CHECK(file!=NULL);

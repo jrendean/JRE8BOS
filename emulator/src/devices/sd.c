@@ -345,7 +345,7 @@ void emu_sd_select(emu_sd *s,bool selected)
 {
     if(s->selected==selected) return;
     s->selected=selected; s->command_count=0; s->response_count=0; s->response_at=0;
-    s->write_pending=false; s->write_count=0;
+    s->write_pending=false; s->multi_write=false; s->write_count=0;
     s->multi_read=false;
     /* APP_CMD survives CS changes; power/idle state and programming busy do too. */
 }
@@ -357,7 +357,7 @@ uint8_t emu_sd_transfer(emu_sd *s,uint8_t data,emu_tick tick)
     if(s->startup_clocks<74) return 0xff;
     /* CMD12 can stop a multiple read without an extra data block, including
      * while MISO is shifting the previous block. MOSI is independent. */
-    if(s->multi_read && (s->command_count || (data&0xc0)==0x40)) {
+    if(s->multi_read && (s->command_count || data==0x4c)) {
         uint8_t outgoing=s->response_at<s->response_count?s->response[s->response_at++]:0xff;
         s->command[s->command_count++]=data;
         if(s->command_count==6) { s->command_count=0; command(s); }
@@ -375,7 +375,9 @@ uint8_t emu_sd_transfer(emu_sd *s,uint8_t data,emu_tick tick)
     }
     if(s->write_pending) {
         if(s->write_count==0) {
-            if(s->multi_write && data==0xfd) { s->write_pending=false; return 0xff; }
+            if(s->multi_write && data==0xfd) {
+                s->write_pending=s->multi_write=false; return 0xff;
+            }
             if(data==(s->multi_write?0xfc:0xfe)) s->write_count=1;
         } else {
             s->write_data[s->write_count++-1]=data;
@@ -386,8 +388,16 @@ uint8_t emu_sd_transfer(emu_sd *s,uint8_t data,emu_tick tick)
                 uint8_t response=valid?0x05:0x0b;
                 if(valid && emu_sd_sector_write(s,s->write_lba,s->write_data)!=EMU_OK) response=0x0d;
                 s->response_at=0; s->response_count=1; s->response[0]=response;
-                s->write_pending=s->multi_write; s->write_count=0; ++s->write_lba;
-                s->busy_until=tick>UINT64_MAX-250000?UINT64_MAX:tick+250000;
+                s->write_count=0;
+                if(response==0x05) {
+                    s->write_pending=s->multi_write;
+                    ++s->write_lba;
+                    s->busy_until=tick>UINT64_MAX-250000?UINT64_MAX:tick+250000;
+                } else {
+                    /* A rejected payload is not programmed. End the data
+                     * phase so the host can stop/recover with CMD12. */
+                    s->write_pending=s->multi_write=false;
+                }
             }
         }
         return 0xff;

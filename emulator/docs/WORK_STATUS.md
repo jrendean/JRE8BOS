@@ -212,3 +212,17 @@ primes in every run. The installed SIEVE files were read over serial and their
 SHA-256 digests matched the staged files used in the emulator. Boot from reset
 on the physical boards and electrical timing remain pending. Recordings and
 emulator ROM/SD manifests are under `output/logs/emulator-physical/`.
+
+After copying the current utility to both cards, `CRC32` confirmed that
+the four selected installed files match the staged copies. The host calculated
+the reference values with Python `zlib.crc32`; the boards returned one line
+per file over serial. No file contents were dumped in this check.
+
+| File | Physical 6502 / staged | Physical Z80 / staged |
+| --- | --- | --- |
+| `UTILS/CRC32.COM` | `FB4715B0` | `27BACD4D` |
+| `UTILS/SIEVE.COM` | `C22B1CCD` | `732E2638` |
+| `STAGE0.BIN` | `AC968DDE` | `D89DECF7` |
+| `SYSTEM.BIN` | `E21F6974` | `0D7C030D` |
+
+Console logs are in `output/logs/emulator-physical/20261222-crc32/`.

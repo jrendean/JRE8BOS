@@ -18,6 +18,7 @@
 #include "jre8emu/replay.h"
 #include "jre8emu/debug.h"
 #include "jre8emu/file.h"
+#include "jre8emu/terminal.h"
 #include "audio_win32.h"
 #include "settings.h"
 
@@ -58,8 +59,9 @@ typedef struct {
     POINT mouse;
     uint64_t hz;
     emu_result fault;
-    char cells[30][80],raw[65536];
-    unsigned row,col,escape,params[4],param,raw_count;
+    emu_terminal terminal;
+    char raw[65536];
+    unsigned raw_count;
     uint32_t frame[EMU_VIDEO_WIDTH*EMU_VIDEO_HEIGHT];
     unsigned paints[WINDOW_COUNT];
     window_buffer buffers[WINDOW_COUNT];
@@ -107,55 +109,28 @@ static void audio_sample(void *context,int16_t left,int16_t right)
     win_audio_sample(&app.audio,left,right,!app.turbo && !app.paused);
 }
 
-static void clear_terminal(void)
-{ memset(app.cells,' ',sizeof app.cells); app.row=app.col=0; }
-static void newline(void)
-{
-    app.col=0;
-    if(++app.row==30) {
-        memmove(app.cells,app.cells+1,29*80); memset(app.cells[29],' ',80); app.row=29;
-    }
-}
+static void clear_terminal(void) { emu_terminal_init(&app.terminal); }
 static void terminal_byte(void *context,emu_tick tick,uint8_t ch)
 {
-    unsigned n;
     (void)context; (void)tick;
     if(app.raw_count<sizeof app.raw-1) app.raw[app.raw_count++]=(char)ch;
-    app.dirty=true;
-    if(app.escape==1) {
-        app.escape=ch=='['?2:0; memset(app.params,0,sizeof app.params); app.param=0; return;
-    }
-    if(app.escape==2) {
-        if(ch>='0'&&ch<='9') { app.params[app.param]=(app.params[app.param]*10+ch-'0')%10000; return; }
-        if(ch==';') { if(app.param<3) ++app.param; return; }
-        n=app.params[0]?app.params[0]:1;
-        if(ch=='H'||ch=='f') {
-            app.row=app.params[0]?app.params[0]-1:0; app.col=app.params[1]?app.params[1]-1:0;
-        } else if(ch=='J' && (app.params[0]==2 || app.params[0]==3)) clear_terminal();
-        else if(ch=='K') memset(app.cells[app.row]+app.col,' ',80-app.col);
-        else if(ch=='A') app.row=app.row>n?app.row-n:0;
-        else if(ch=='B') app.row+=n;
-        else if(ch=='C') app.col+=n;
-        else if(ch=='D') app.col=app.col>n?app.col-n:0;
-        if(app.row>29) app.row=29;
-        if(app.col>79) app.col=79;
-        app.escape=0; return;
-    }
-    if(ch==27) app.escape=1;
-    else if(ch=='\r') app.col=0;
-    else if(ch=='\n') newline();
-    else if(ch=='\b') { if(app.col) --app.col; }
-    else if(ch=='\t') { app.col=(app.col+8)&~7u; if(app.col>=80) newline(); }
-    else if(ch>=32) {
-        app.cells[app.row][app.col++]=(char)ch;
-        if(app.col==80) newline();
-    }
+    emu_terminal_write(&app.terminal,ch); app.dirty=true;
+}
+static void scroll_terminal(HWND window,int lines)
+{
+    RECT area; unsigned rows;
+    GetClientRect(window,&area); rows=(unsigned)(area.bottom>16?(area.bottom-16)/18:1);
+    EnterCriticalSection(&app.lock); emu_terminal_scroll(&app.terminal,lines,rows);
+    app.dirty=true; LeaveCriticalSection(&app.lock); InvalidateRect(window,NULL,FALSE);
 }
 static void queue_serial(const uint8_t *bytes,unsigned count)
 {
     emu_result result=emu_uart_queue_input(&app.machine->uart,bytes,count,app.machine->now);
     unsigned i;
-    if(result==EMU_OK) for(i=0;i<count;++i) record_event(EMU_INPUT_SERIAL,bytes[i],0,0);
+    if(result==EMU_OK) {
+        app.terminal.view_offset=0;
+        for(i=0;i<count;++i) record_event(EMU_INPUT_SERIAL,bytes[i],0,0);
+    }
     if(result!=EMU_OK) MessageBeep(MB_ICONWARNING);
 }
 static DWORD WINAPI emulate(void *unused)
@@ -208,7 +183,7 @@ static void reset_machine(void)
     app.fault=emu_runner_init(app.runner,app.machine,app.hz);
     app.machine->uart.output=terminal_byte;
     win_audio_clear(&app.audio);
-    clear_terminal(); memset(app.raw,0,sizeof app.raw); app.raw_count=0; app.escape=0; app.dirty=true;
+    clear_terminal(); memset(app.raw,0,sizeof app.raw); app.raw_count=0; app.dirty=true;
     ++app.session_generation;
 }
 static bool storage_action(HWND owner,unsigned command)
@@ -332,7 +307,7 @@ static bool start_profile(unsigned cpu,const desktop_profile *p,char *error,size
     app.mouse_valid=false; app.mouse_buttons=0; app.sent_test=false; app.test_stage=0;
     machine->uart.output=terminal_byte; machine->vera.audio.output=audio_sample;
     win_audio_clear(&app.audio); clear_terminal(); memset(app.raw,0,sizeof app.raw);
-    app.raw_count=0; app.escape=0; app.dirty=true; ++app.session_generation;
+    app.raw_count=0; app.dirty=true; ++app.session_generation;
     app.info_scroll=0; app.panel_sample_valid=false;
     return true;
 failed:
@@ -502,6 +477,12 @@ static void paint_panel(HDC dc)
         SetTextColor(dc,RGB(160,45,20)); text(dc,16,538,line);
     }
 }
+static COLORREF terminal_color(unsigned color)
+{
+    unsigned on=color&8?255:170,off=color&8?85:0;
+    if(!color) return RGB(9,15,22);
+    return RGB(color&1?on:off,color&2?on:off,color&4?on:off);
+}
 static void draw_window(HWND window,unsigned kind,HDC dc)
 {
     RECT area;
@@ -521,14 +502,32 @@ static void draw_window(HWND window,unsigned kind,HDC dc)
         left=(width-draw_w)/2; top=(height-draw_h)/2; SetStretchBltMode(dc,COLORONCOLOR);
         StretchDIBits(dc,left,top,draw_w,draw_h,0,0,640,480,app.frame,&info,DIB_RGB_COLORS,SRCCOPY);
     } else if(kind==SERIAL) {
-        unsigned row,rows=(unsigned)(area.bottom>16?(area.bottom-16)/18:1),first;
+        unsigned row,rows=(unsigned)(area.bottom>16?(area.bottom-16)/18:1);
         if(!rows) rows=1;
         if(rows>30) rows=30;
-        first=app.row>=rows?app.row-rows+1:0;
-        SetBkColor(dc,RGB(9,15,22)); SetTextColor(dc,RGB(201,221,225));
-        for(row=0;row<rows && row+first<30;++row) TextOutA(dc,10,8+(int)row*18,app.cells[row+first],80);
-        if(GetFocus()==window) {
-            RECT cursor={10+(LONG)app.col*9,24+(LONG)(app.row-first)*18,19+(LONG)app.col*9,26+(LONG)(app.row-first)*18};
+        SetBkMode(dc,OPAQUE);
+        for(row=0;row<rows;++row) {
+            const emu_terminal_cell *line=emu_terminal_line(&app.terminal,rows,row); unsigned col=0;
+            if(!line) continue;
+            while(col<EMU_TERM_COLS) {
+                unsigned end=col+1,i,fg=line[col].fg,bg=line[col].bg; char text_line[EMU_TERM_COLS];
+                while(end<EMU_TERM_COLS && line[end].fg==line[col].fg && line[end].bg==line[col].bg &&
+                    line[end].attributes==line[col].attributes) ++end;
+                if((line[col].attributes&EMU_TERM_BOLD) && fg<8) fg+=8;
+                if(line[col].attributes&EMU_TERM_REVERSE) { unsigned swap=fg; fg=bg; bg=swap; }
+                for(i=col;i<end;++i) text_line[i-col]=(char)line[i].ch;
+                SetBkColor(dc,terminal_color(bg)); SetTextColor(dc,terminal_color(fg));
+                TextOutA(dc,10+(int)col*9,8+(int)row*18,text_line,(int)(end-col));
+                if(line[col].attributes&EMU_TERM_UNDERLINE) {
+                    RECT underline={10+(LONG)col*9,24+(LONG)row*18,10+(LONG)end*9,25+(LONG)row*18};
+                    HBRUSH brush=CreateSolidBrush(terminal_color(fg)); FillRect(dc,&underline,brush); DeleteObject(brush);
+                }
+                col=end;
+            }
+        }
+        if(GetFocus()==window && app.terminal.cursor_visible && !app.terminal.view_offset) {
+            unsigned cursor_row=app.terminal.row>=rows?rows-1:app.terminal.row;
+            RECT cursor={10+(LONG)app.terminal.col*9,24+(LONG)cursor_row*18,19+(LONG)app.terminal.col*9,26+(LONG)cursor_row*18};
             FillRect(dc,&cursor,(HBRUSH)GetStockObject(WHITE_BRUSH));
         }
     } else if(app.settings.cpu[app.active].show_info) {
@@ -775,6 +774,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         }
         break;
     case WM_MOUSEWHEEL:
+        if(kind==SERIAL) { scroll_terminal(window,GET_WHEEL_DELTA_WPARAM(wparam)/WHEEL_DELTA*3); return 0; }
         if(kind==VIDEO && GetFocus()==window) {
             int delta=GET_WHEEL_DELTA_WPARAM(wparam)/WHEEL_DELTA;
             EnterCriticalSection(&app.lock); record_event(EMU_INPUT_WHEEL,delta,0,0);
@@ -920,6 +920,11 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         }
         return 0;
     case WM_KEYDOWN:case WM_SYSKEYDOWN:case WM_KEYUP:case WM_SYSKEYUP:
+        if(kind==SERIAL && message==WM_KEYDOWN && (GetKeyState(VK_SHIFT)&0x8000)) {
+            if(wparam==VK_PRIOR || wparam==VK_NEXT || wparam==VK_HOME || wparam==VK_END) {
+                scroll_terminal(window,wparam==VK_HOME?10000:wparam==VK_END?-10000:wparam==VK_PRIOR?15:-15); return 0;
+            }
+        }
         if(kind==VIDEO) {
             bool extended,down=message==WM_KEYDOWN || message==WM_SYSKEYDOWN;
             uint8_t scan;

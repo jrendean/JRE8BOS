@@ -29,6 +29,11 @@ detect accidental corruption and identity mismatches; they are not authenticatio
 
 ## Historical checkpoints
 
+Host terminal update, 2026-12-22: [TERMINAL](TERMINAL.md) records the portable
+bounded screen/history/parser and native desktop integration. All 17 local
+MSVC/GCC/Clang tests, sanitizer checks and both-guest desktop smoke pass. This
+changes host presentation only; terminal state remains outside device snapshots.
+
 Branch/control/bit update, 2026-12-22: the independent CPU fixtures now cover
 6,137,301 bounded cases and all 16 local MSVC/GCC/Clang tests pass. Stack,
 relative/control and bit results are detailed in [CPU_CONFORMANCE](CPU_CONFORMANCE.md).

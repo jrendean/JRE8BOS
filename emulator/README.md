@@ -90,7 +90,10 @@ and below it when the drag ends. The picture keeps its 4:3 aspect ratio.
   the modeled ATtiny host packets. Focus loss releases held input. This is not
   yet an electrical PS/2 or AVR firmware simulation.
 - **Serial (optional):** type directly into the UART; Ctrl+V pastes ASCII clipboard text.
-  The terminal supports a basic 80x30 screen and common ANSI cursor/clear codes.
+  The terminal supports an 80x30 screen, 512 retained lines, cursor/erase/edit
+  controls, margins and 16-color text attributes. Wheel or Shift+Page Up/Down
+  scrolls history; Shift+Home/End selects oldest/live output. See
+  [the terminal contract](docs/TERMINAL.md) for supported controls and limits.
   Its shorter view follows the cursor so the latest output and prompt stay visible.
   No local echo is added. Paste/input beyond the 4096-byte host queue is rejected
   with a beep; a fast paste can still overrun the modeled 16-byte hardware FIFO.

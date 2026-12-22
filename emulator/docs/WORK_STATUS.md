@@ -24,7 +24,7 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 | CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 6,137,301 bounded instruction vectors. Full opcode/addressing, trace and reset/bus gaps remain open; physical captures are required for timing verification. |
 | VERA | Installed firmware compatibility, advanced rendering/FX/audio pipeline remain under review; do not change guest SPI constants based on assumptions. |
 | Input | Configurable host bindings, electrical PS/2 and actual AVR execution remain to be implemented/validated. |
-| Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Full terminal/scrollback and recovery/hardware interaction remain open. |
+| Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Terminal controls/scrollback are accepted below; physical audio/controller and device-recovery validation remain open. |
 | Debug/replay | Side-effect-free inspection, break/watch/step scripts, format-1 CPU/device/SD/host-input snapshots and deterministic virtual-tick input replay pass both-CPU fixtures. Built-in scheduler only; terminal/settings/speaker queue excluded. |
 | Delivery | Windows x64 ZIP, static runtime, retained notices, extracted-runtime tests and Linux GCC/Clang plus Windows CI are implemented; see [DELIVERY](DELIVERY.md). Hosted workflow execution awaits a push. |
 
@@ -66,7 +66,7 @@ Evidence under `output/logs/emulator-resume/`:
 
 No guest source or binaries were changed. CPU/board conformance, installed VERA
 compatibility, actual AVR/PS2 execution, configurable host bindings, physical
-timing/captures and terminal/scrollback remain separate
+timing/captures remain separate
 backlog items. These do not reopen the accepted functional batch above.
 
 Behavioral specifications and local consumer attribution live in
@@ -123,3 +123,12 @@ explicit user direction; no new captures are available.
 The user authorized completing the remaining existing-system software work,
 with a commit after each validated batch. Ordered work is in
 [NEXT_WORK](../../docs/NEXT_WORK.md#emulator-completion-sequence).
+
+## Serial terminal acceptance, 2026-12-22
+
+The [portable terminal model](TERMINAL.md) adds bounded 512-line scrollback,
+deferred wrap, cursor/erase/edit controls, margins and common 16-color SGR
+attributes. The Windows serial view uses it and provides wheel/Shift navigation.
+Native MSVC and Linux GCC/Clang pass 17 tests; both guest desktop profiles pass.
+Evidence lives under `output/logs/emulator-finish/terminal-*`. Hardware/replay
+state is unchanged; terminal contents remain host-only presentation.

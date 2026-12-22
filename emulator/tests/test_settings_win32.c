@@ -57,12 +57,22 @@ int main(int argc,char **argv)
     a.selected=1; a.cpu[0].mhz=8; a.cpu[1].mhz=20; a.cpu[0].serial=true;
     a.cpu[0].turbo=true; a.cpu[1].muted=true; a.cpu[1].keyboard_port=4;
     a.cpu[1].show_info=false;
+    a.cpu[0].bindings.keys[0]='F'; a.cpu[0].bindings.buttons[0]=2; a.cpu[0].bindings.buttons[1]=1;
+    a.cpu[1].bindings.keys[0]='G';
     snprintf(a.cpu[0].rom,sizeof a.cpu[0].rom,"%s\\custom rom.bin",root);
     snprintf(a.cpu[1].stage0,sizeof a.cpu[1].stage0,"%s\\selected stage zero.bin",root);
     CHECK(desktop_settings_save(&a)); desktop_settings_load(&b,root,file);
     CHECK(b.selected==1 && b.cpu[0].mhz==8 && b.cpu[1].mhz==20);
     CHECK(b.cpu[0].serial && !b.cpu[1].serial && b.cpu[0].turbo && b.cpu[1].muted && b.cpu[1].keyboard_port==4);
     CHECK(b.cpu[0].show_info && !b.cpu[1].show_info);
+    CHECK(b.cpu[0].bindings.keys[0]=='F' && b.cpu[0].bindings.buttons[0]==2 && b.cpu[0].bindings.buttons[1]==1);
+    CHECK(b.cpu[1].bindings.keys[0]=='G');
+    {
+        desktop_settings invalid=b;
+        invalid.cpu[0].bindings.keys[0]=invalid.cpu[0].bindings.keys[1];
+        CHECK(!desktop_settings_save(&invalid)); desktop_settings_load(&a,root,file);
+        CHECK(a.cpu[0].bindings.keys[0]=='F');
+    }
     CHECK(!strcmp(b.cpu[0].rom,a.cpu[0].rom) && !strcmp(b.cpu[1].stage0,a.cpu[1].stage0));
     CHECK(strcmp(b.cpu[0].stage0,b.cpu[1].stage0));
     b.cpu[0].mhz=12; CHECK(desktop_settings_save(&b)); desktop_settings_load(&a,root,file);
@@ -71,8 +81,10 @@ int main(int argc,char **argv)
     CHECK(WritePrivateProfileStringA("z80","MHz","7",file));
     CHECK(WritePrivateProfileStringA("z80","KeyboardPort","99",file));
     CHECK(WritePrivateProfileStringA("6502","ROM","relative rom.bin",file));
+    CHECK(WritePrivateProfileStringA("6502","PadKeyB","256",file));
     desktop_settings_load(&a,root,file);
     CHECK(a.cpu[0].mhz==10 && a.cpu[1].mhz==10 && a.cpu[1].keyboard_port==0);
+    CHECK(a.cpu[0].bindings.keys[0]=='Z' && a.cpu[1].bindings.keys[0]=='G');
     snprintf(base,sizeof base,"%s\\relative rom.bin",root); CHECK(!strcmp(a.cpu[0].rom,base));
     CHECK(DeleteFileA(file));
     puts("PASS: per-CPU settings persistence, 10 MHz/hidden serial defaults, supported clocks, paths with spaces and invalid-value recovery");

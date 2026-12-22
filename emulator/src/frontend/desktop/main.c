@@ -24,7 +24,7 @@
 
 enum { VIDEO, SERIAL, PANEL, WINDOW_COUNT, CMD_PAUSE=100, CMD_RESET, CMD_TURBO, CMD_PAD, CMD_MUTE,
        CMD_CPU,CMD_SPEED,CMD_SERIAL,CMD_SETTINGS,CMD_INFO,CMD_SD_SAVE,CMD_SD_LOAD,CMD_SD_DISCARD,CMD_AUDIO_RETRY,
-       CMD_STATE_SAVE,CMD_STATE_LOAD,CMD_STEP,CMD_RECORD_START,CMD_RECORD_STOP };
+       CMD_STATE_SAVE,CMD_STATE_LOAD,CMD_STEP,CMD_RECORD_START,CMD_RECORD_STOP,CMD_BINDINGS };
 enum { PANEL_LIVE_TOP=164,PANEL_LIVE_HEIGHT=504,PANEL_COMPACT_HEIGHT=154,PANEL_WIDTH=520 };
 typedef DWORD (WINAPI *get_gamepad_fn)(DWORD,XINPUT_STATE *);
 typedef struct { HDC dc; HBITMAP bitmap; HGDIOBJ original; int width,height; } window_buffer;
@@ -466,8 +466,8 @@ static void paint_panel(HDC dc)
         app.machine->vera.card.overlay_dirty?"unsaved":"saved/base"); text(dc,16,358,line);
     snprintf(line,sizeof line,"Input pending %u | overflow %" PRIu64,app.input.count,app.input.overflow); text(dc,16,382,line);
     text(dc,16,410,"VERA focus: keyboard/mouse + 4 XInput pads");
-    text(dc,16,434,"Keyboard pad: arrows, Z/X, A/S, Q/W");
-    text(dc,16,458,"Enter = Start; right Shift = Select");
+    text(dc,16,434,"Configure keys/buttons: Input menu");
+    text(dc,16,458,"Select a keyboard SNES port to enable keys");
     text(dc,16,486,"Serial focus: type or Ctrl+V to paste");
     snprintf(line,sizeof line,"Audio: %s | dropped %" PRIu64,
         app.audio.error!=MMSYSERR_NOERROR?"unavailable":app.audio.muted?"muted":app.turbo?"muted in turbo":"speakers",
@@ -656,25 +656,14 @@ static uint8_t key_scan(WPARAM vk,LPARAM flags,bool *extended)
     }
 }
 static uint16_t keyboard_pad(void)
-{
-    return (uint16_t)((app.pad_keys['Z']?1:0)|(app.pad_keys['A']?2:0)|
-        (app.pad_keys[VK_RSHIFT]?4:0)|(app.pad_keys[VK_RETURN]?8:0)|
-        (app.pad_keys[VK_UP]?16:0)|(app.pad_keys[VK_DOWN]?32:0)|
-        (app.pad_keys[VK_LEFT]?64:0)|(app.pad_keys[VK_RIGHT]?128:0)|
-        (app.pad_keys['X']?256:0)|(app.pad_keys['S']?512:0)|
-        (app.pad_keys['Q']?1024:0)|(app.pad_keys['W']?2048:0));
-}
+{ return emu_pad_keyboard(&app.settings.cpu[app.active].bindings,app.pad_keys); }
 static bool pad_key(WPARAM vk,LPARAM flags,bool down)
 {
     unsigned key=(unsigned)vk;
     if(vk==VK_SHIFT) key=((flags>>16)&255)==0x36?VK_RSHIFT:VK_LSHIFT;
-    if(!app.keyboard_port || key>=256) return false;
-    switch(key) {
-    case 'Z':case 'X':case 'A':case 'S':case 'Q':case 'W':case VK_RSHIFT:
-    case VK_RETURN:case VK_UP:case VK_DOWN:case VK_LEFT:case VK_RIGHT:
-        app.pad_keys[key]=down; return true;
-    default:return false;
-    }
+    if(vk==VK_CONTROL) key=(flags&(1L<<24))?VK_RCONTROL:VK_LCONTROL;
+    if(vk==VK_MENU) key=(flags&(1L<<24))?VK_RMENU:VK_LMENU;
+    return app.keyboard_port && emu_pad_key_event(&app.settings.cpu[app.active].bindings,app.pad_keys,key,down);
 }
 static void poll_gamepads(void)
 {
@@ -693,6 +682,7 @@ static void poll_gamepads(void)
             if(b&XINPUT_GAMEPAD_B) mask|=256; if(b&XINPUT_GAMEPAD_Y) mask|=512;
             if(b&XINPUT_GAMEPAD_LEFT_SHOULDER) mask|=1024; if(b&XINPUT_GAMEPAD_RIGHT_SHOULDER) mask|=2048;
         }
+        mask=emu_pad_physical(&app.settings.cpu[app.active].bindings,mask);
         if(focused && app.keyboard_port==i+1) mask|=keyboard_pad();
         (void)desktop_pad(i,mask);
     }
@@ -823,6 +813,15 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         LeaveCriticalSection(&app.lock);
         return 0;
     case WM_COMMAND:
+        if(LOWORD(wparam)==CMD_BINDINGS) {
+            emu_pad_bindings draft; bool paused,applied;
+            EnterCriticalSection(&app.lock); draft=app.settings.cpu[app.active].bindings; paused=app.paused; app.paused=true;
+            LeaveCriticalSection(&app.lock); applied=desktop_bindings_dialog(window,&draft);
+            EnterCriticalSection(&app.lock);
+            if(applied) { desktop_release(); memset(app.pad_keys,0,sizeof app.pad_keys);
+                app.settings.cpu[app.active].bindings=draft; save_settings(); }
+            app.paused=paused; LeaveCriticalSection(&app.lock); return 0;
+        }
         if(app.recording && (LOWORD(wparam)==CMD_CPU || LOWORD(wparam)==CMD_SETTINGS || LOWORD(wparam)==CMD_SPEED ||
             LOWORD(wparam)==CMD_RESET || LOWORD(wparam)==CMD_STATE_LOAD || LOWORD(wparam)==CMD_RECORD_START ||
             LOWORD(wparam)==CMD_SD_SAVE || LOWORD(wparam)==CMD_SD_LOAD || LOWORD(wparam)==CMD_SD_DISCARD)) {
@@ -1057,7 +1056,7 @@ int main(int argc,char **argv)
         if(!app.windows[i]) { snprintf(error,sizeof error,"Window creation failed."); goto failure; }
     }
     {
-        HMENU menu=CreateMenu(),storage=CreatePopupMenu(),audio=CreatePopupMenu(),state=CreatePopupMenu();
+        HMENU menu=CreateMenu(),storage=CreatePopupMenu(),audio=CreatePopupMenu(),state=CreatePopupMenu(),input=CreatePopupMenu();
         AppendMenuA(storage,MF_STRING,CMD_SD_SAVE,"Save SD changes...");
         AppendMenuA(storage,MF_STRING,CMD_SD_LOAD,"Load SD changes...");
         AppendMenuA(storage,MF_STRING,CMD_SD_DISCARD,"Discard SD changes...");
@@ -1069,6 +1068,8 @@ int main(int argc,char **argv)
         AppendMenuA(state,MF_STRING,CMD_STEP,"Step one instruction");
         AppendMenuA(state,MF_STRING,CMD_RECORD_START,"Record inputs...");
         AppendMenuA(state,MF_STRING,CMD_RECORD_STOP,"Stop and save recording");
+        AppendMenuA(input,MF_STRING,CMD_BINDINGS,"Controller keys and buttons...");
+        AppendMenuA(menu,MF_POPUP,(UINT_PTR)input,"Input");
         AppendMenuA(menu,MF_POPUP,(UINT_PTR)state,"State"); DrawMenuBar(app.windows[PANEL]);
     }
     app.pause_button=CreateWindowA("BUTTON","Pause",WS_VISIBLE|WS_CHILD|WS_TABSTOP,16,14,80,30,

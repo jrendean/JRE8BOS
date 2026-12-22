@@ -29,6 +29,11 @@ detect accidental corruption and identity mismatches; they are not authenticatio
 
 ## Historical checkpoints
 
+Host bindings update, 2026-12-22: [INPUT_BINDINGS](INPUT_BINDINGS.md) adds
+per-CPU keyboard and XInput mapping, validation and held-input cleanup. All
+18 local MSVC/GCC/Clang tests and both-guest desktop smoke pass. Actual AVR,
+PS/2 electrical behavior and physical controller validation remain open.
+
 Host terminal update, 2026-12-22: [TERMINAL](TERMINAL.md) records the portable
 bounded screen/history/parser and native desktop integration. All 17 local
 MSVC/GCC/Clang tests, sanitizer checks and both-guest desktop smoke pass. This

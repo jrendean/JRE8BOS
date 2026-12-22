@@ -40,6 +40,15 @@ void desktop_settings_load(desktop_settings *s,const char *root,const char *file
     s->selected=GetPrivateProfileIntA("desktop","SelectedCPU",0,s->file)==1?1:0;
     for(i=0;i<DESKTOP_CPU_COUNT;++i) {
         desktop_profile *p=&s->cpu[i]; const char *section=desktop_cpu_names[i];
+        unsigned binding; emu_pad_bindings_default(&p->bindings);
+        for(binding=0;binding<EMU_PAD_BUTTONS;++binding) {
+            char key[40];
+            snprintf(key,sizeof key,"PadKey%s",emu_pad_names[binding]);
+            p->bindings.keys[binding]=GetPrivateProfileIntA(section,key,p->bindings.keys[binding],s->file);
+            snprintf(key,sizeof key,"PadButton%s",emu_pad_names[binding]);
+            p->bindings.buttons[binding]=GetPrivateProfileIntA(section,key,p->bindings.buttons[binding],s->file);
+        }
+        if(!emu_pad_bindings_valid(&p->bindings)) emu_pad_bindings_default(&p->bindings);
         p->mhz=GetPrivateProfileIntA(section,"MHz",10,s->file);
         if(!desktop_speed_valid(p->mhz)) p->mhz=10;
         p->serial=GetPrivateProfileIntA(section,"ShowSerial",0,s->file)!=0;
@@ -84,6 +93,15 @@ bool desktop_settings_save(const desktop_settings *s)
     ok=put_number(temp,"desktop","SelectedCPU",s->selected);
     for(i=0;i<DESKTOP_CPU_COUNT;++i) {
         const desktop_profile *p=&s->cpu[i]; const char *section=desktop_cpu_names[i];
+        unsigned binding;
+        if(!emu_pad_bindings_valid(&p->bindings)) { ok=false; break; }
+        for(binding=0;binding<EMU_PAD_BUTTONS;++binding) {
+            char key[40];
+            snprintf(key,sizeof key,"PadKey%s",emu_pad_names[binding]);
+            ok=put_number(temp,section,key,p->bindings.keys[binding])&&ok;
+            snprintf(key,sizeof key,"PadButton%s",emu_pad_names[binding]);
+            ok=put_number(temp,section,key,p->bindings.buttons[binding])&&ok;
+        }
         ok=put_number(temp,section,"MHz",p->mhz)&&ok;
         ok=put_number(temp,section,"ShowSerial",p->serial)&&ok;
         ok=put_number(temp,section,"ShowInformation",p->show_info)&&ok;
@@ -250,5 +268,87 @@ bool desktop_settings_dialog(HWND owner,const desktop_settings *s,unsigned cpu,d
     }
     EnableWindow(owner,TRUE); DestroyWindow(window); SetActiveWindow(owner);
     if(d.applied) *draft=d.draft;
+    return d.applied;
+}
+
+typedef struct {
+    HWND keys[EMU_PAD_BUTTONS],buttons[EMU_PAD_BUTTONS];
+    emu_pad_bindings draft; bool done,applied;
+} bindings_dialog;
+static void binding_select(HWND combo,unsigned value)
+{
+    LRESULT i,count=SendMessageA(combo,CB_GETCOUNT,0,0);
+    for(i=0;i<count;++i) if((unsigned)SendMessageA(combo,CB_GETITEMDATA,(WPARAM)i,0)==value) {
+        SendMessageA(combo,CB_SETCURSEL,(WPARAM)i,0); return;
+    }
+    SendMessageA(combo,CB_SETCURSEL,0,0);
+}
+static void binding_item(HWND combo,const char *label,unsigned value)
+{
+    LRESULT at=SendMessageA(combo,CB_ADDSTRING,0,(LPARAM)label);
+    if(at>=0) SendMessageA(combo,CB_SETITEMDATA,(WPARAM)at,(LPARAM)value);
+}
+static LRESULT CALLBACK bindings_proc(HWND window,UINT message,WPARAM wp,LPARAM lp)
+{
+    bindings_dialog *d=(bindings_dialog *)GetWindowLongPtrA(window,GWLP_USERDATA); unsigned i;
+    if(message==WM_NCCREATE) { SetWindowLongPtrA(window,GWLP_USERDATA,(LONG_PTR)((CREATESTRUCTA *)lp)->lpCreateParams); return TRUE; }
+    if(message==WM_CLOSE) { d->done=true; return 0; }
+    if(message==WM_COMMAND) {
+        if(LOWORD(wp)==IDCANCEL) d->done=true;
+        if(LOWORD(wp)==100) {
+            emu_pad_bindings_default(&d->draft);
+            for(i=0;i<EMU_PAD_BUTTONS;++i) { binding_select(d->keys[i],d->draft.keys[i]); binding_select(d->buttons[i],d->draft.buttons[i]); }
+        }
+        if(LOWORD(wp)==IDOK) {
+            for(i=0;i<EMU_PAD_BUTTONS;++i) {
+                LRESULT key=SendMessageA(d->keys[i],CB_GETCURSEL,0,0),button=SendMessageA(d->buttons[i],CB_GETCURSEL,0,0);
+                d->draft.keys[i]=(unsigned)SendMessageA(d->keys[i],CB_GETITEMDATA,(WPARAM)key,0);
+                d->draft.buttons[i]=(unsigned)SendMessageA(d->buttons[i],CB_GETITEMDATA,(WPARAM)button,0);
+            }
+            if(!emu_pad_bindings_valid(&d->draft)) MessageBoxA(window,"Choose a different key/button for each action, or select Unassigned.","Controller keys",MB_OK|MB_ICONERROR);
+            else { d->applied=d->done=true; }
+        }
+        return 0;
+    }
+    return DefWindowProcA(window,message,wp,lp);
+}
+bool desktop_bindings_dialog(HWND owner,emu_pad_bindings *bindings)
+{
+    static const char *physical[]={"A (south)","X (west)","Back","Start","D-pad Up","D-pad Down",
+        "D-pad Left","D-pad Right","B (east)","Y (north)","Left shoulder","Right shoulder"};
+    bindings_dialog d; WNDCLASSA cls; HWND window; MSG message; unsigned i,key;
+    memset(&d,0,sizeof d); d.draft=*bindings; memset(&cls,0,sizeof cls);
+    cls.lpfnWndProc=bindings_proc; cls.hInstance=GetModuleHandleA(NULL); cls.hCursor=LoadCursor(NULL,IDC_ARROW);
+    cls.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1); cls.lpszClassName="JRE8BOSBindings"; RegisterClassA(&cls);
+    window=CreateWindowExA(WS_EX_DLGMODALFRAME,cls.lpszClassName,"Controller keys and buttons",WS_CAPTION|WS_SYSMENU,
+        CW_USEDEFAULT,CW_USEDEFAULT,620,540,owner,NULL,cls.hInstance,&d);
+    if(!window) return false;
+    CreateWindowA("STATIC","SNES action",WS_CHILD|WS_VISIBLE,16,12,110,20,window,NULL,cls.hInstance,NULL);
+    CreateWindowA("STATIC","Keyboard key",WS_CHILD|WS_VISIBLE,145,12,200,20,window,NULL,cls.hInstance,NULL);
+    CreateWindowA("STATIC","XInput button",WS_CHILD|WS_VISIBLE,365,12,200,20,window,NULL,cls.hInstance,NULL);
+    for(i=0;i<EMU_PAD_BUTTONS;++i) {
+        int y=38+(int)i*32;
+        CreateWindowA("STATIC",emu_pad_names[i],WS_CHILD|WS_VISIBLE,16,y+4,110,20,window,NULL,cls.hInstance,NULL);
+        d.keys[i]=CreateWindowA("COMBOBOX","",WS_CHILD|WS_VISIBLE|WS_TABSTOP|CBS_DROPDOWNLIST,145,y,200,220,window,NULL,cls.hInstance,NULL);
+        d.buttons[i]=CreateWindowA("COMBOBOX","",WS_CHILD|WS_VISIBLE|WS_TABSTOP|CBS_DROPDOWNLIST,365,y,220,220,window,NULL,cls.hInstance,NULL);
+        binding_item(d.keys[i],"Unassigned",0); binding_item(d.buttons[i],"Unassigned",0);
+        for(key=8;key<256;++key) if(emu_pad_key_allowed(key)) {
+            char label[80]; UINT scan=MapVirtualKeyA(key,MAPVK_VK_TO_VSC_EX);
+            LONG key_bits=(LONG)((scan&255)<<16)|((scan&0xff00)?(1L<<24):0);
+            if(scan && GetKeyNameTextA(key_bits,label,sizeof label)) binding_item(d.keys[i],label,key);
+        }
+        for(key=0;key<EMU_PAD_BUTTONS;++key) binding_item(d.buttons[i],physical[key],1u<<key);
+        binding_select(d.keys[i],d.draft.keys[i]); binding_select(d.buttons[i],d.draft.buttons[i]);
+    }
+    CreateWindowA("BUTTON","Defaults",WS_CHILD|WS_VISIBLE|WS_TABSTOP,16,450,110,30,window,(HMENU)(INT_PTR)100,cls.hInstance,NULL);
+    CreateWindowA("BUTTON","Apply",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON,365,450,100,30,window,(HMENU)(INT_PTR)IDOK,cls.hInstance,NULL);
+    CreateWindowA("BUTTON","Cancel",WS_CHILD|WS_VISIBLE|WS_TABSTOP,480,450,100,30,window,(HMENU)(INT_PTR)IDCANCEL,cls.hInstance,NULL);
+    EnumChildWindows(window,settings_font,(LPARAM)GetStockObject(DEFAULT_GUI_FONT)); EnableWindow(owner,FALSE); ShowWindow(window,SW_SHOW);
+    while(!d.done) {
+        int next=GetMessageA(&message,NULL,0,0); if(next<=0) { if(!next) PostQuitMessage((int)message.wParam); break; }
+        if(!IsDialogMessageA(window,&message)) { TranslateMessage(&message); DispatchMessageA(&message); }
+    }
+    EnableWindow(owner,TRUE); DestroyWindow(window); SetActiveWindow(owner);
+    if(d.applied) *bindings=d.draft;
     return d.applied;
 }

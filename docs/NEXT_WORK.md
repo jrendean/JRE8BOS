@@ -206,7 +206,7 @@ inferring it from software tests.
 
 1. CPU relative branches, stack/control flow and bit operations: accepted.
 2. Desktop serial terminal parsing and bounded scrollback: accepted.
-3. Configurable host controller bindings and focus/hotplug edge handling.
+3. Configurable host controller bindings and focus/hotplug edge handling: accepted.
 4. Remaining LCD/RTC/SD functional protocol and failure cases.
 5. Debug/replay completeness, failure recovery and reproducible acceptance.
 6. Full independent instruction-vector integration, actual adapter firmware/

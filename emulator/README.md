@@ -117,8 +117,9 @@ Start maps Start, and D-pad/left stick map directions. Disconnect sends a releas
 on the next poll. The panel can assign keyboard controller mode to any one of
 the four ports: arrows, Z=B, X=A, A=Y, S=X, Q=L, W=R, Enter=Start,
 right Shift=Select. These keys are consumed by controller mode; choose
-**Keyboard: PS/2** for normal typing. General HID/DirectInput and custom bindings
-remain open. Mouse wheel packets are supported; extra buttons and pointer
+**Keyboard: PS/2** for normal typing. **Input > Controller keys and buttons**
+edits per-CPU keyboard and XInput bindings; see [the binding contract](docs/INPUT_BINDINGS.md).
+General HID/DirectInput remains open. Mouse wheel packets are supported; extra buttons and pointer
 locking remain unimplemented.
 
 PSG/PCM audio goes to the Windows default playback device. Turbo is muted;

@@ -23,7 +23,7 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 | SD | Persistent overlays with base identity/checksum and atomic save, retained writes on failed load, CMD18/CMD12, SDSC addressing/CSD, write protection and power-loss fixtures pass. Small SDHC images remain synthetic. |
 | CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 6,137,301 bounded instruction vectors. Full opcode/addressing, trace and reset/bus gaps remain open; physical captures are required for timing verification. |
 | VERA | Installed firmware compatibility, advanced rendering/FX/audio pipeline remain under review; do not change guest SPI constants based on assumptions. |
-| Input | Configurable host bindings, electrical PS/2 and actual AVR execution remain to be implemented/validated. |
+| Input | [Per-CPU keyboard/XInput bindings](INPUT_BINDINGS.md) are implemented and tested. Electrical PS/2, actual AVR execution and physical controller validation remain open. |
 | Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Terminal controls/scrollback are accepted below; physical audio/controller and device-recovery validation remain open. |
 | Debug/replay | Side-effect-free inspection, break/watch/step scripts, format-1 CPU/device/SD/host-input snapshots and deterministic virtual-tick input replay pass both-CPU fixtures. Built-in scheduler only; terminal/settings/speaker queue excluded. |
 | Delivery | Windows x64 ZIP, static runtime, retained notices, extracted-runtime tests and Linux GCC/Clang plus Windows CI are implemented; see [DELIVERY](DELIVERY.md). Hosted workflow execution awaits a push. |
@@ -132,3 +132,11 @@ attributes. The Windows serial view uses it and provides wheel/Shift navigation.
 Native MSVC and Linux GCC/Clang pass 17 tests; both guest desktop profiles pass.
 Evidence lives under `output/logs/emulator-finish/terminal-*`. Hardware/replay
 state is unchanged; terminal contents remain host-only presentation.
+
+## Input binding acceptance, 2026-12-22
+
+[INPUT_BINDINGS](INPUT_BINDINGS.md) records per-CPU keyboard/XInput maps,
+unassigned/default recovery, validation, held-input cleanup and persistence.
+All 18 local MSVC/GCC/Clang tests and both-guest desktop profiles pass; evidence
+is under `output/logs/emulator-finish/bindings-*`. The guest protocol remains
+unchanged. Next is functional LCD/RTC/SD protocol and failure-case review.

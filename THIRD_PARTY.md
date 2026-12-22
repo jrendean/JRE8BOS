@@ -73,3 +73,8 @@ fixtures live in `emulator/tests/vectors/`, with both upstream licenses retained
 No generator or CPU implementation is imported by this addition. Authors,
 upstream links, exact selection, affected harness files and unresolved oracle
 boundaries are recorded in [VECTOR_TESTS](emulator/docs/VECTOR_TESTS.md).
+
+The optional [adapter firmware fixture](emulator/docs/ADAPTER_FIRMWARE.md)
+uses an external pinned simavr checkout with its GPL notices. It adds a local
+ATtiny861A GPIO and interrupt model for testing. The source tree and packages
+do not include simavr.

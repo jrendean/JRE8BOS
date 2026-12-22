@@ -175,3 +175,8 @@ passes 18 tests/builds the bridge; Linux GCC/Clang pass 20 tests including both
 offline vector gates. Full external runs use GCC. Evidence lives under
 `output/logs/emulator-finish/vectors-*`. This accepts the integration and WDC
 supplied-corpus result, not full Z80 or interrupt/reset/physical conformance.
+
+The [ATtiny861A fixture](ADAPTER_FIRMWARE.md) runs a fresh firmware image on
+simavr and checks keyboard make/break, parity recovery, SNES press/release and
+host transfers through logical pins. The desktop uses the packet adapter.
+Mouse negotiation, runtime firmware integration and physical timing are pending.

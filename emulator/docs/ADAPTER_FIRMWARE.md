@@ -1,0 +1,38 @@
+# ATtiny861A firmware fixture
+
+`tests/adapter/run.sh` executes the actual ATtiny861A flash image through
+simavr. The fixture supplies the 8 KiB flash and 512-byte SRAM geometry, ports
+A and B, and the shared pin change interrupt used by the firmware. It drives
+PS/2 frames and reads the firmware's READY, LATCH, CLOCK and DATA protocol.
+A controller shifts active-low button bits in response to firmware output
+edges. The test checks make/break, character translation, parity error and
+recovery, and controller press/release packets.
+
+Build `make attiny_input_adapter` with the repository AVR toolchain. From the
+repository root on Linux or WSL, run this against a checkout or source archive
+of the pinned simulator:
+
+```sh
+bash emulator/tests/adapter/run.sh /path/to/simavr output/attiny/input_adapter_attiny861a.bin
+```
+
+The test builds under `output/experiments/emulator-adapter`. It requires a
+Linux C compiler and linker. The normal build and Windows package have no
+simavr dependency. The existing packet model remains the runtime adapter.
+
+[simavr](https://github.com/buserror/simavr/tree/56ceb63de7a9529f24eddd3f5114c6a38fb3a1ae)
+by Michel Pollet and contributors is an external test dependency at
+`56ceb63de7a9529f24eddd3f5114c6a38fb3a1ae`. The source checkout retains its
+GPL license and file notices. The fixture compiles upstream simulator sources
+as supplied, excludes the CLI and ELF/DWARF loader, and adds the local GPIO
+and interrupt fixture in `tests/adapter/test_firmware.c`. No simulator source
+or binaries are bundled. The register map follows the
+[Atmel ATtiny261A/461A/861A datasheet](https://ww1.microchip.com/downloads/aemDocuments/documents/OTH/ProductDocuments/DataSheets/doc8197.pdf),
+8197C-AVR-05/11, sections 9, 10 and 21.
+
+Validation used a fresh wheel-enabled image with SHA-256
+`eb3cbda689bc9e0865b5052d320f864cd0e8f5bfef856286b358d97501ac9af2`.
+Evidence is in `output/logs/emulator-finish/adapter-firmware.log`.
+This nominal digital fixture uses an 8 MHz core and settled GPIO levels.
+PS/2 device negotiation, mouse streaming, complete MCU peripherals, measured
+pin timing and integration into the guest scheduler remain open.

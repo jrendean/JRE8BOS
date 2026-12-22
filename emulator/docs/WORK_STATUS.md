@@ -10,6 +10,9 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 - Both CPU boards run at 10 MHz; Z80 marking is **Z84C0010PEG**.
 - LCD is **LCM2004E**, 20x4, standard HD44780-compatible. The actual character
   ROM and measured oscillator/power characteristics remain unidentified.
+- The physical 6502 board has no RTC connected and no audio amplifier. Its
+  `DATE: RTC not found` response is expected, and amplified audio cannot be
+  checked on that board. The physical Z80 read its RTC successfully.
 - Previously reported VERA bytes are **56 30 9C 01** (48/156/1). Retain that
   observation; no repeat version request is required to acknowledge it. These
   bytes alone do not identify the flashed bitstream or resolve the SPI-bit gap.
@@ -196,3 +199,16 @@ The Windows x64 ZIP passes extracted payload and notice checks, static runtime
 checks, both CLI profiles, and both desktop guests. Native boot smoke checks
 also pass shell, DIR, DATE and BANK VERIFY with preserved base images. Logs
 are `output/logs/emulator-finish/final-package.log` and `final-boot.log`.
+
+## Physical serial comparison, 2026-12-22
+
+Both running shells passed directory listing and `BANK VERIFY` for banks
+08–1F. The Z80 returned its RTC time and the unpopulated 6502 RTC was absent
+as expected. At the configured 10 MHz and 32 SIEVE passes, both physical boards
+matched all four result lines from packaged emulator revision `815625f`.
+The 6502 reported 514 C frames and 159 assembly frames per run. The Z80
+reported 329 C frames and 228 assembly frames per run. Both reported 1028
+primes in every run. The installed SIEVE files were read over serial and their
+SHA-256 digests matched the staged files used in the emulator. Boot from reset
+on the physical boards and electrical timing remain pending. Recordings and
+emulator ROM/SD manifests are under `output/logs/emulator-physical/`.

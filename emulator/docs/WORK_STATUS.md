@@ -26,7 +26,7 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 | Input | Configurable host bindings, electrical PS/2 and actual AVR execution remain to be implemented/validated. |
 | Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Full terminal/scrollback and recovery/hardware interaction remain open. |
 | Debug/replay | Side-effect-free inspection, break/watch/step scripts, format-1 CPU/device/SD/host-input snapshots and deterministic virtual-tick input replay pass both-CPU fixtures. Built-in scheduler only; terminal/settings/speaker queue excluded. |
-| Delivery | Existing-system Windows packaging/notices and portable headless CI remain to cover. |
+| Delivery | Windows x64 ZIP, static runtime, retained notices, extracted-runtime tests and Linux GCC/Clang plus Windows CI are implemented; see [DELIVERY](DELIVERY.md). Hosted workflow execution awaits a push. |
 
 The initial stale settings object/link failure and cache-flush test failure are
 resolved. Both the isolated build at `output/experiments/emulator-resume/build`
@@ -66,9 +66,29 @@ Evidence under `output/logs/emulator-resume/`:
 
 No guest source or binaries were changed. CPU/board conformance, installed VERA
 compatibility, actual AVR/PS2 execution, configurable host bindings, physical
-timing/captures, terminal/scrollback, packaging and portable CI remain separate
+timing/captures and terminal/scrollback remain separate
 backlog items. These do not reopen the accepted functional batch above.
 
 Behavioral specifications and local consumer attribution live in
 [DEVICE_REFERENCES](DEVICE_REFERENCES.md). Update [ACCURACY](ACCURACY.md) only
 with scoped evidence; software fixtures cannot establish physical timing.
+
+## Delivery acceptance, 2026-12-22
+
+`./emulator/package.ps1 -GuestSmoke` builds/tests the static-runtime binaries,
+creates the ZIP, checks its exact extracted contents and notices, verifies no
+external MSVC runtime imports and runs both-CPU CLI and desktop guest acceptance.
+The archive is `output/emulator/packages/jre8emu-0.1.0-windows-x64.zip`;
+`build-info.txt` identifies its source/configuration. Python is optional for
+ordinary native builds and required by the portable CI CLI gate.
+
+Local evidence: `output/logs/emulator-delivery/package-final.log` and
+`package-desktop.log`; GCC and Clang CMake/CTest logs are `gcc.log` and
+`clang.log` in the same folder. Each portable build passed 13 tests, including
+independently encoded overlay/replay CLI fixtures. The Windows package passed
+13 native tests and extracted-runtime acceptance. GitHub Actions is configured
+but has not been run remotely; no package has been published.
+
+The next bounded accuracy batch is independent arithmetic conformance for the
+existing CPU adapters. Full instruction suites and physical bus/timing checks
+remain separate gates.

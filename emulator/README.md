@@ -4,6 +4,11 @@ Development resumed by user instruction, 2026-12-11, for the existing 6502/Z80
 systems. [Current execution](docs/WORK_STATUS.md) records scope and evidence;
 the [historical checkpoint](docs/PAUSED.md) retains the earlier pause inventory.
 
+`./emulator/package.ps1` builds and verifies a Windows x64 ZIP with the static
+MSVC runtime, launcher and retained notices. ROMs and SD images are supplied
+separately. [Delivery and CI](docs/DELIVERY.md) describes package contents,
+extracted-runtime checks and the Linux GCC/Clang and Windows CI gates.
+
 SD staging automatically refreshes the managed `output/emulator/images/<cpu>/sdcard.img`
 for each CPU. `run.ps1` also checks both staged folders before launching, covering
 manual file changes. `scripts/update_emulator_sd.ps1 -Machine 6502|z80|all` can

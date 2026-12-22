@@ -1,0 +1,8 @@
+JRE8BOS emulator @PROJECT_VERSION@
+Source revision: @PACKAGE_REVISION@
+Source has local changes: @PACKAGE_DIRTY@
+Compiler: @CMAKE_C_COMPILER_ID@ @CMAKE_C_COMPILER_VERSION@
+Architecture: Windows x64
+MSVC runtime: static
+Configuration: Release (package.ps1)
+Dependency revisions and notices: emulator/third_party/*/README.md

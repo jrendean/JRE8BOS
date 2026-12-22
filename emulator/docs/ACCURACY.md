@@ -29,6 +29,13 @@ detect accidental corruption and identity mismatches; they are not authenticatio
 
 ## Historical checkpoints
 
+Delivery update, 2026-12-22: [DELIVERY](DELIVERY.md) adds the Windows x64 runtime
+ZIP, retained notices and extracted-runtime acceptance. Portable Linux GCC and
+Clang CMake builds each pass 13 tests, including independent CLI overlay/replay
+format fixtures. CI is configured for those compilers and Windows MSVC; hosted
+execution has not been observed. These checks establish delivery/functional
+behavior, not additional physical timing accuracy.
+
 2026-11-29 documentation review: ongoing guest performance/memory work may
 supply new hardware timing/I/O/bus-trace comparisons. Record the exact CPU,
 clock, binaries, storage layout and inputs for each comparison. An optimization

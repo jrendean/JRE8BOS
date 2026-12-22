@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$Test,
+    [switch]$StaticRuntime,
     [string]$VisualStudioPath,
     [string]$OutDir='output/emulator/msvc'
 )
@@ -39,7 +40,8 @@ if (-not $cmake) {
     throw 'Install the C++ CMake tools for Windows component in Visual Studio, or add CMake 3.20+ to PATH.'
 }
 # NMake keeps executables directly in the build directory, preserving launcher paths.
-& $cmake.Source -S $emuRoot -B $buildRoot -G 'NMake Makefiles' -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+$runtime=if($StaticRuntime){'ON'}else{'OFF'}
+& $cmake.Source -S $emuRoot -B $buildRoot -G 'NMake Makefiles' -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "-DJRE8EMU_STATIC_RUNTIME=$runtime"
 if ($LASTEXITCODE -ne 0) { throw 'Emulator CMake configuration failed.' }
 & $cmake.Source --build $buildRoot
 if ($LASTEXITCODE -ne 0) { throw 'Emulator build failed.' }

@@ -15,7 +15,7 @@ typedef struct {
     avr_t core;
     avr_ioport_t a,b;
     avr_int_vector_t pcint;
-    unsigned pad, pad_bit;
+    unsigned pad, pad_latched, pad_bit;
 } tiny;
 typedef struct {tiny *m; unsigned group,bit,last;} pin_context;
 static pin_context pins[16];
@@ -25,9 +25,11 @@ static void controller_edge(avr_irq_t *irq,uint32_t value,void *context)
 {
     tiny *model=context;
     if (!(value&1)) return;
-    if (irq->irq==0) model->pad_bit=0;
-    else if (model->pad_bit<16) ++model->pad_bit;
-    drive(&model->core,'A',2,((model->pad >> model->pad_bit)&1)^1);
+    if (irq->irq==0) {
+        model->pad_latched=model->pad;
+        model->pad_bit=0;
+    } else if (model->pad_bit<16) ++model->pad_bit;
+    drive(&model->core,'A',2,((model->pad_latched >> model->pad_bit)&1)^1);
 }
 static void change(avr_irq_t *irq,uint32_t value,void *context)
 {
@@ -88,16 +90,58 @@ static uint32_t message(avr_t *a)
     drive(a,'B',0,0);run(a,300);
     return value;
 }
-static void keyboard_byte(avr_t *a,unsigned data,unsigned bad)
+static void ps2_byte(avr_t *a,char port,unsigned clock,unsigned data_pin,unsigned data,unsigned bad)
 {
     unsigned parity=1;
     for(unsigned bit=0;bit<11;++bit) {
         unsigned value;
         if(bit==0)value=0;else if(bit==10)value=1;
         else if(bit==9)value=parity^bad;else {value=(data>>(bit-1))&1;parity^=value;}
-        drive(a,'B',5,value);run(a,300);drive(a,'B',4,0);run(a,300);drive(a,'B',4,1);run(a,300);
+        drive(a,port,data_pin,value);run(a,300);
+        drive(a,port,clock,0);run(a,300);drive(a,port,clock,1);run(a,300);
     }
-    drive(a,'B',5,1);run(a,10000);
+    drive(a,port,data_pin,1);run(a,300);
+}
+
+static void keyboard_byte(avr_t *a,unsigned data,unsigned bad)
+{
+    ps2_byte(a,'B',4,5,data,bad);
+    run(a,10000);
+}
+
+/* Wait for the AVR to release clock while holding data low. Drive the clock
+ * for the device side, then acknowledge and send the reply as a PS/2 frame. */
+static unsigned mouse_command(avr_t *a)
+{
+    avr_cycle_count_t limit=a->cycle+6000000;
+    unsigned command=0,parity=1;
+    while((a->data[0x3a]&0xc0)!=0x80) {
+        if(a->cycle>=limit) { fputs("No PS/2 mouse request\n",stderr); exit(1); }
+        run(a,16);
+    }
+    for(unsigned bit=0;bit<10;++bit) {
+        drive(a,'A',6,0); run(a,300);
+        unsigned value=readpin(a,'A',7);
+        if(bit<8) { command|=value<<bit; parity^=value; }
+        else if(value!=(bit==8?parity:1)) {
+            fputs("Invalid mouse command framing from AVR\n",stderr);
+            exit(1);
+        }
+        drive(a,'A',6,1); run(a,300);
+    }
+    drive(a,'A',7,0); drive(a,'A',6,0); run(a,300);
+    drive(a,'A',6,1); run(a,300); drive(a,'A',7,1);
+    ps2_byte(a,'A',6,7,0xfa,0);
+    return command;
+}
+
+static void expect_mouse_command(avr_t *a,unsigned expected)
+{
+    unsigned command=mouse_command(a);
+    if(command!=expected) {
+        fprintf(stderr,"PS/2 mouse command %02x, expected %02x\n",command,expected);
+        exit(1);
+    }
 }
 static uint32_t packet(unsigned type,unsigned device,unsigned low,unsigned high)
 {
@@ -119,13 +163,15 @@ static void expect(avr_t *a,uint32_t wanted)
 
 static void drain(avr_t *a)
 {
-    for(unsigned i=0;i<32 && readpin(a,'B',3);++i) {
-        if (!message(a)) break;
+    for(unsigned i=0;i<32;++i) {
+        /* A resynchronization packet may be prepared only after the next
+         * foreground SNES poll, even after READY briefly went low. */
+        run(a,50000);
+        if (!readpin(a,'B',3)) return;
+        (void)message(a);
     }
-    if (readpin(a,'B',3)) {
-        fputs("Firmware READY stayed asserted after draining\n",stderr);
-        exit(1);
-    }
+    fputs("Firmware produced too many packets while draining\n",stderr);
+    exit(1);
 }
 
 int main(int argc,char **argv)
@@ -150,7 +196,30 @@ int main(int argc,char **argv)
     drive(a,'B',0,0); drive(a,'B',1,0);
     drive(a,'B',4,1); drive(a,'B',5,1);
     for(unsigned bit=2;bit<8;++bit) drive(a,'A',bit,1);
-    run(a,6000000);
+    expect_mouse_command(a,0xf6);
+    unsigned next_command=mouse_command(a);
+    unsigned mouse_id=0;
+    if(next_command==0xf3) {
+        static const unsigned negotiation[]={200,0xf3,100,0xf3,80,0xf2};
+        for(unsigned i=0;i<sizeof negotiation/sizeof *negotiation;++i)
+            expect_mouse_command(a,negotiation[i]);
+        mouse_id=3;
+        ps2_byte(a,'A',6,7,mouse_id,0);
+        expect_mouse_command(a,0xf4);
+    } else if(next_command!=0xf4) {
+        fprintf(stderr,"Unexpected mouse startup command %02x\n",next_command);
+        return 1;
+    }
+    run(a,50000);
+    expect(a,packet(ADAPT_MSG_STATUS,ADAPT_DEV_MOUSE,0xfa,mouse_id));
+    ps2_byte(a,'A',6,7,0x29,0); /* Left button, positive X, negative Y. */
+    ps2_byte(a,'A',6,7,3,0);
+    ps2_byte(a,'A',6,7,0xfe,0);
+    if(mouse_id) ps2_byte(a,'A',6,7,0xff,0);
+    run(a,50000);
+    expect(a,packet(ADAPT_MSG_MOUSE_BTN,ADAPT_DEV_MOUSE,1,0));
+    expect(a,packet(ADAPT_MSG_MOUSE_MOVE,ADAPT_DEV_MOUSE,3,0xfe));
+    if(mouse_id) expect(a,packet(ADAPT_MSG_MOUSE_WHEEL,ADAPT_DEV_MOUSE,0xff,0));
     drain(a);
     keyboard_byte(a,0x1c,0);
     expect(a,packet(ADAPT_MSG_KEY_DOWN,ADAPT_DEV_KEYBOARD,0x1c,0));
@@ -171,7 +240,7 @@ int main(int argc,char **argv)
     model.pad=0;
     run(a,150000);
     expect(a,packet(ADAPT_MSG_SNES_STATE,ADAPT_DEV_SNES1,0,0));
-    puts("PASS: ATtiny861A firmware PS/2 make/break, parity recovery, SNES press/release and host transfer");
+    puts("PASS: ATtiny861A PS/2 keyboard, mouse negotiation/motion, SNES and host transfer");
     avr_terminate(a);
     return 0;
 }

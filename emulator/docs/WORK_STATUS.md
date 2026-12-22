@@ -182,7 +182,8 @@ supplied-corpus result, not full Z80 or interrupt/reset/physical conformance.
 The [ATtiny861A fixture](ADAPTER_FIRMWARE.md) runs a fresh firmware image on
 simavr and checks keyboard make/break, parity recovery, SNES press/release and
 host transfers through logical pins. The desktop uses the packet adapter.
-Mouse negotiation, runtime firmware integration and physical timing are pending.
+The fixture also verifies standard and wheel mouse negotiation and motion.
+Runtime firmware integration and physical timing remain pending.
 
 The VERA sprite renderer applies the pinned rev4 798-clock line cutoff to
 presentation and collisions. Its deterministic bus model acknowledges every

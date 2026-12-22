@@ -6,7 +6,9 @@ A and B, and the shared pin change interrupt used by the firmware. It drives
 PS/2 frames and reads the firmware's READY, LATCH, CLOCK and DATA protocol.
 A controller shifts active-low button bits in response to firmware output
 edges. The test checks make/break, character translation, parity error and
-recovery, and controller press/release packets.
+recovery, and controller press/release packets. It also clocks host-to-mouse
+commands, checks parity and stop bits, acknowledges each command, and tests
+three-byte and negotiated four-byte movement/button/wheel packets.
 
 Build `make attiny_input_adapter` with the repository AVR toolchain. From the
 repository root on Linux or WSL, run this against a checkout or source archive
@@ -30,9 +32,10 @@ or binaries are bundled. The register map follows the
 [Atmel ATtiny261A/461A/861A datasheet](https://ww1.microchip.com/downloads/aemDocuments/documents/OTH/ProductDocuments/DataSheets/doc8197.pdf),
 8197C-AVR-05/11, sections 9, 10 and 21.
 
-Validation used a fresh wheel-enabled image with SHA-256
-`eb3cbda689bc9e0865b5052d320f864cd0e8f5bfef856286b358d97501ac9af2`.
-Evidence is in `output/logs/emulator-finish/adapter-firmware.log`.
+Validation covered wheel-enabled image SHA-256
+`eb3cbda689bc9e0865b5052d320f864cd0e8f5bfef856286b358d97501ac9af2` and
+standard image `2f5f4d29b7fe7c1c32893368444643e0444b3e1969f0d659a0e4837e0cbd04ca`.
+Evidence is in `output/logs/emulator-finish/adapter-mouse-*.log`.
 This nominal digital fixture uses an 8 MHz core and settled GPIO levels.
-PS/2 device negotiation, mouse streaming, complete MCU peripherals, measured
-pin timing and integration into the guest scheduler remain open.
+Additional PS/2 failure cases, complete MCU peripherals, measured pin timing
+and integration into the guest scheduler remain open.

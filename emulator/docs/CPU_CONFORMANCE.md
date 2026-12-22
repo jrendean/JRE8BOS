@@ -86,3 +86,33 @@ No production CPU/device code, clocks, guest binaries or shipped IRQ wiring
 changed. Next coverage is relative branches, stack/control flow and bit
 operations, followed by separately pinned full instruction vectors and
 physical bus traces. These fixtures do not establish full CPU or timing parity.
+
+## Relative, stack/control and bit acceptance
+
+`tests/test_cpu_control.c` adds 4,182,720 independently generated cases on
+2026-12-22, bringing bounded conformance to **6,137,301** cases. It covers:
+
+| Coverage | Cases |
+| --- | --- |
+| 65C02 conditional branches/BRA, all displacement bytes and status combinations at selected page/wrap boundaries | 582,912 |
+| 65C02 PHA/PLA, PHX/PLX, PHY/PLY, PHP/PLP, nested JSR/RTS and BRK/RTI, including all 256 stack positions | 229,632 |
+| 65C02 RMB/SMB with all byte/status inputs; zero-page/absolute TSB/TRB with all byte pairs and two flag seeds | 786,432 |
+| 65C02 BBR/BBS, all bit positions/displacements at selected origins with set/clear/complement data | 128,768 |
+| Z80 JR conditions/DJNZ, all documented flag combinations and displacement bytes at selected origins/counters | 581,760 |
+| Z80 PUSH/POP BC/DE/HL/AF/IX/IY, all 65,536 words at four stack boundaries | 1,572,864 |
+| Z80 conditional/unconditional CALL/RET and all RST vectors at four stack boundaries and all documented flags | 6,592 |
+| Z80 CB BIT/RES/SET, all bit/value/register or (HL) selectors and both carries with varied flag seeds | 98,304 |
+| Z80 DD/FD indexed BIT/RES/SET, all bit/displacement bytes with selected bases/data and varied flags | 195,456 |
+
+Checks include flag/register preservation, return destinations, stack byte
+order, stack-pointer wrap, memory mutation and write counts. Cases where a
+landing or stack write would overwrite fixture setup/reset instructions or
+the operand under test are explicitly excluded. Every displacement/bit remains
+covered elsewhere. The observer ignores the final SYNC value as STP/HALT takes
+effect; it records completed instruction fetches before the stopped state,
+without asserting physical bus phases or instruction timings.
+
+MSVC, GCC and Clang each pass 16 local CTest cases. Logs are under
+`output/logs/emulator-finish/control-*.log`. No production CPU or guest code
+changed. These additions do not replace pinned external full-instruction
+vectors, variant-specific undefined behavior research, or physical captures.

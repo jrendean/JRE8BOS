@@ -184,7 +184,7 @@ Shared serial Escape lookahead is complete and accepted on both boards,
 | Filesystem/shell | Safe mid-file cancellation, random/in-place writes, BASIC write channels and larger shell features remain separate. Batch files/pipes remain deferred. |
 | Hardware/ports | Staged 6809, 8088/8086 and 68000 bring-up, backplane work and interrupts need their own software/wiring gates. Current systems remain polled. |
 | ATtiny programming | Requirements documented; reset/routing hardware and a recovery plan are prerequisites. CPLD uses its existing JTAG header; on-board GAL programming is excluded. |
-| Emulator | Existing 6502/Z80 feature work resumed by explicit user instruction. Persistence/debug/replay, delivery/CI and bounded arithmetic/addressing/word/prefix/rotate conformance batches are accepted; relative branches, stack/control flow and bit operations are next. See [current scope/evidence](../emulator/docs/WORK_STATUS.md) and [accuracy gaps](../emulator/docs/ACCURACY.md). New platforms and rewrites remain outside scope. |
+| Emulator | Existing 6502/Z80 feature work resumed by explicit user instruction. Persistence/debug/replay, delivery/CI and bounded arithmetic/addressing/word/prefix/rotate conformance batches are accepted; relative/stack/control/bit coverage is accepted; the remaining completion sequence is below. See [current scope/evidence](../emulator/docs/WORK_STATUS.md) and [accuracy gaps](../emulator/docs/ACCURACY.md). New platforms and rewrites remain outside scope. |
 
 ## Standing work alongside delivery
 
@@ -195,3 +195,23 @@ Validate the smallest relevant scope, keep logs under output, and batch physical
 checks. These are ongoing practices, not another unfinished all-code audit.
 Revisit SIEVE on new CPUs, crystals or emulator timing changes; preserve prior
 results. [Development rules](DEVELOPMENT.md), [SIEVE](performance/SIEVE.md).
+
+## Emulator completion sequence
+
+User direction, 2026-12-22: complete each existing 6502/Z80 emulator batch,
+validate it and commit before continuing. New processors remain excluded.
+Current acceptance/evidence lives in emulator/docs/WORK_STATUS.md. No additional
+physical captures are available; keep physical verification pending rather than
+inferring it from software tests.
+
+1. CPU relative branches, stack/control flow and bit operations: accepted.
+2. Desktop serial terminal parsing and bounded scrollback.
+3. Configurable host controller bindings and focus/hotplug edge handling.
+4. Remaining LCD/RTC/SD functional protocol and failure cases.
+5. Debug/replay completeness, failure recovery and reproducible acceptance.
+6. Full independent instruction-vector integration, actual adapter firmware/
+   electrical execution and remaining VERA/device fidelity, with explicit
+   evidence boundaries. Unimplemented features must remain visible.
+7. Final both-guest, desktop, portable and extracted-package acceptance; update
+   the accuracy matrix and separate completed software from pending physical
+   comparisons and missing installed-module identity.

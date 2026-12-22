@@ -21,7 +21,7 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 | LCD | Shift/address/read and 5x10 custom-character changes pass bus/presentation fixtures. Physical CGROM/timing remain separate. |
 | RTC | Register masks, coherent reads, alarms/MFP, trimming and explicit power domains pass functional fixtures; state persists in snapshots. |
 | SD | Persistent overlays with base identity/checksum and atomic save, retained writes on failed load, CMD18/CMD12, SDSC addressing/CSD, write protection and power-loss fixtures pass. Small SDHC images remain synthetic. |
-| CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 1,954,581 arithmetic/addressing/word/prefix/rotate vectors. Full opcode/addressing, trace and reset/bus gaps remain open; physical captures are required for timing verification. |
+| CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 6,137,301 bounded instruction vectors. Full opcode/addressing, trace and reset/bus gaps remain open; physical captures are required for timing verification. |
 | VERA | Installed firmware compatibility, advanced rendering/FX/audio pipeline remain under review; do not change guest SPI constants based on assumptions. |
 | Input | Configurable host bindings, electrical PS/2 and actual AVR execution remain to be implemented/validated. |
 | Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Full terminal/scrollback and recovery/hardware interaction remain open. |
@@ -111,3 +111,15 @@ MSVC, GCC and Clang each pass 15 local CTest cases. Logs live under
 `output/logs/emulator-modes/`. No production CPU/device/guest behavior changed.
 Next: relative branches, stack/control flow and bit operations. Full instruction
 vectors, installed-variant details and physical timing remain separate gaps.
+
+## Branch/stack/control/bit acceptance, 2026-12-22
+
+[CPU_CONFORMANCE](CPU_CONFORMANCE.md) records 4,182,720 additional independent
+cases, bringing the bounded total to 6,137,301. Native MSVC and Linux GCC/Clang
+pass 16 tests each; evidence is under `output/logs/emulator-finish/control-*`.
+No production CPU behavior changed. Physical verification remains pending by
+explicit user direction; no new captures are available.
+
+The user authorized completing the remaining existing-system software work,
+with a commit after each validated batch. Ordered work is in
+[NEXT_WORK](../../docs/NEXT_WORK.md#emulator-completion-sequence).

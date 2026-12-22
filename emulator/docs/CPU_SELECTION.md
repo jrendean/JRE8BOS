@@ -1,7 +1,7 @@
 # CPU adapter selection
 
 2026-12-22 acceptance: [bounded conformance](CPU_CONFORMANCE.md) covers
-1,954,581 independent arithmetic/addressing/word/prefix/rotate vectors through
+6,137,301 independent arithmetic/addressing/control/bit vectors through
 the public adapters. The original integration checkpoints below retain their
 scope; full opcode/addressing and physical timing acceptance remain open.
 

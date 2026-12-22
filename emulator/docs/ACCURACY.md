@@ -29,6 +29,12 @@ detect accidental corruption and identity mismatches; they are not authenticatio
 
 ## Historical checkpoints
 
+Branch/control/bit update, 2026-12-22: the independent CPU fixtures now cover
+6,137,301 bounded cases and all 16 local MSVC/GCC/Clang tests pass. Stack,
+relative/control and bit results are detailed in [CPU_CONFORMANCE](CPU_CONFORMANCE.md).
+No production CPU timing changed; physical captures remain pending by user
+direction, and full instruction/installed-variant parity is still unverified.
+
 Addressing/word/prefix/rotate update, 2026-12-22:
 [CPU_CONFORMANCE](CPU_CONFORMANCE.md) records 603,861 additional independent
 result/flag/address/preservation cases, for 1,954,581 bounded CPU vectors total.

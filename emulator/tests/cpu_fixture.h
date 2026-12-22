@@ -10,12 +10,13 @@ typedef struct {
     uint8_t memory[65536];
     unsigned writes;
     uint16_t last_write;
+    uint16_t last_fetch;
 } cpu_fixture;
 
 static emu_cpu_state cpu_fixture_execute(emu_cpu *cpu,cpu_fixture *fixture,bool writable)
 {
     emu_cpu_inputs inputs={0}; unsigned tick;
-    fixture->writes=0; fixture->last_write=0;
+    fixture->writes=0; fixture->last_write=0; fixture->last_fetch=0;
     emu_cpu_restart(cpu);
     for(tick=1;tick<=256;++tick) {
         emu_cpu_cycle cycle=emu_cpu_tick(cpu,tick,inputs);
@@ -33,6 +34,7 @@ static emu_cpu_state cpu_fixture_execute(emu_cpu *cpu,cpu_fixture *fixture,bool 
         }
         state=emu_cpu_inspect(cpu);
         if(state.stopped || state.waiting) return state;
+        if(cycle.active && cycle.sync && cycle.bus.direction==EMU_READ) fixture->last_fetch=(uint16_t)cycle.bus.address;
     }
     fprintf(stderr,"CPU fixture did not reach STP/HALT\n"); exit(1);
 }

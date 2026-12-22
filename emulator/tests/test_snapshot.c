@@ -1,0 +1,122 @@
+#include "jre8emu/snapshot.h"
+#include "jre8emu/hash.h"
+#include "jre8emu/replay.h"
+#include "jre8emu/debug.h"
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#define CHECK(c) do { if(!(c)){fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c);exit(1);} } while(0)
+static void digest(const char *path,uint8_t bytes[32])
+{
+    FILE *file=fopen(path,"rb"); CHECK(file);
+    CHECK(emu_sha256_file(file,bytes)==EMU_OK && !fclose(file));
+}
+static void test(const char *name)
+{
+    emu_machine *m=malloc(sizeof *m); emu_runner r; emu_host_input input={0};
+    emu_replay log; emu_debug debug;
+    uint8_t before[32],after[32]; uint64_t cycles; FILE *file; emu_cpu_state expected,actual;
+    CHECK(m); emu_machine_init(m,emu_board_find(name));
+    {
+        uint8_t sector[512]={0}; unsigned i;
+        file=fopen("snapshot-base.img","wbx"); CHECK(file);
+        for(i=0;i<8;++i) CHECK(fwrite(sector,1,sizeof sector,file)==sizeof sector);
+        CHECK(!fclose(file));
+        CHECK(emu_sd_open(&m->vera.card,"snapshot-base.img")==EMU_OK);
+        memset(sector,0x5a,sizeof sector);
+        CHECK(emu_sd_sector_write(&m->vera.card,3,sector)==EMU_OK);
+        m->vera.card.write_pending=true; m->vera.card.write_lba=4;
+        m->vera.card.write_count=19; memset(m->vera.card.write_data,0xa7,19);
+    }
+    if(m->board->id==EMU_6502) {
+        static const uint8_t code[]={0xa9,0x37,0x8d,0,2,0xee,1,2,0x4c,0,0x80};
+        memcpy(m->rom,code,sizeof code); m->rom[0x7ffc]=0; m->rom[0x7ffd]=0x80;
+    } else {
+        static const uint8_t code[]={0x3e,0x37,0x32,0,0x82,0x21,1,0x82,0x34,0xc3,0,0};
+        memcpy(m->rom,code,sizeof code);
+    }
+    CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);
+    CHECK(emu_host_key(&input,0x1c,false,true)==EMU_OK);
+    m->gpio.lcd_half=true; m->gpio.lcd_write=0xa0;
+    m->gpio.rtc.bits=3; m->gpio.rtc.phase=0; m->gpio.rtc.byte=5;
+    m->vera.spi_busy=true; m->vera.spi_deadline=100000;
+    CHECK(emu_runner_cycles(&r,17)==EMU_OK);
+    CHECK(emu_snapshot_save(&r,&input,"checkpoint.state")==EMU_OK);
+    CHECK(emu_snapshot_save(&r,&input,"snapshot-base.img")==EMU_INVALID);
+    emu_debug_init(&debug,&r);
+    {
+        uint8_t bytes[2],first[32],last[32];
+        CHECK(emu_snapshot_digest(&r,&input,first)==EMU_OK);
+        CHECK(emu_debug_peek(&debug,EMU_MEMORY,m->board->id==EMU_6502?0x8000:0,bytes,2)==EMU_OK);
+        CHECK(emu_debug_peek(&debug,EMU_MEMORY,0xffff,bytes,2)==EMU_INVALID);
+        CHECK(emu_snapshot_digest(&r,&input,last)==EMU_OK && !memcmp(first,last,32));
+    }
+    emu_replay_init(&log); CHECK(emu_replay_begin(&log,&r,&input)==EMU_OK);
+    CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_KEY,0x32,2,0})==EMU_OK);
+    CHECK(emu_host_key(&input,0x32,false,true)==EMU_OK);
+    CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_DRAIN,0,0,0})==EMU_OK);
+    emu_host_input_drain(&input,&m->gpio);
+    CHECK(emu_runner_cycles(&r,100)==EMU_OK);
+    CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_RELEASE,0,0,0})==EMU_OK);
+    emu_host_release(&input);
+    CHECK(emu_runner_cycles(&r,631)==EMU_OK); expected=emu_cpu_inspect(r.cpu);
+    CHECK(emu_snapshot_save(&r,&input,"expected.state")==EMU_OK);
+    CHECK(emu_replay_save(&log,"inputs.replay")==EMU_OK);
+    digest("expected.state",before);
+    CHECK(emu_snapshot_load(&r,&input,"checkpoint.state")==EMU_OK);
+    CHECK(r.cycles==17 && m->gpio.lcd_half && m->gpio.rtc.bits==3 && m->vera.spi_busy);
+    CHECK(input.count && input.held[0x1c]);
+    CHECK(m->vera.card.overlay_dirty && m->vera.card.write_pending && m->vera.card.write_count==19 &&
+        m->vera.card.write_data[18]==0xa7);
+    {
+        uint8_t sector[512];
+        /* Reading increments the model's counters, so restore afterwards for replay. */
+        CHECK(emu_sd_sector_read(&m->vera.card,3,sector)==EMU_OK && sector[0]==0x5a && sector[511]==0x5a);
+        CHECK(emu_snapshot_load(&r,&input,"checkpoint.state")==EMU_OK);
+    }
+    CHECK(emu_replay_load(&log,"inputs.replay")==EMU_OK);
+    CHECK(emu_replay_run(&log,&r,&input,50)==EMU_OK);
+    CHECK(emu_replay_run(&log,&r,&input,681)==EMU_OK); actual=emu_cpu_inspect(r.cpu);
+    CHECK(expected.pc==actual.pc && expected.a==actual.a && expected.sp==actual.sp);
+    CHECK(emu_snapshot_save(&r,&input,"actual.state")==EMU_OK);
+    digest("actual.state",after); CHECK(!memcmp(before,after,32));
+    CHECK(emu_debug_run(&debug,1000,true)==EMU_OK && debug.hit);
+    debug.breaks[0]=m->board->id==EMU_6502?0x8000:0; debug.break_count=1;
+    CHECK(emu_debug_run(&debug,1000,false)==EMU_OK && debug.hit && r.last.bus.address==debug.breaks[0]);
+    debug.break_count=0; debug.watch_count=1;
+    debug.watches[0]=(emu_watch){EMU_MEMORY,EMU_WRITE,
+        m->board->id==EMU_6502?0x0200:0x8200,m->board->id==EMU_6502?0x0200:0x8200};
+    CHECK(emu_debug_run(&debug,1000,false)==EMU_OK && debug.hit && r.last.bus.direction==EMU_WRITE);
+    CHECK(emu_snapshot_load(&r,&input,"expected.state")==EMU_OK);
+    /* Failed identity checks must retain the running machine and input. */
+    m->rom[31]^=1;
+    CHECK(emu_snapshot_load(&r,&input,"checkpoint.state")==EMU_INVALID);
+    m->rom[31]^=1;
+    CHECK(emu_snapshot_save(&r,&input,"actual.state")==EMU_OK);
+    digest("actual.state",after); CHECK(!memcmp(before,after,32));
+    cycles=r.cycles;
+    file=fopen("checkpoint.state","r+b"); CHECK(file && !fseek(file,128,SEEK_SET));
+    CHECK(fputc(0x55,file)!=EOF && !fclose(file));
+    CHECK(emu_snapshot_load(&r,&input,"checkpoint.state")==EMU_INVALID && r.cycles==cycles);
+    CHECK(emu_snapshot_save(&r,&input,"actual.state")==EMU_OK);
+    digest("actual.state",after); CHECK(!memcmp(before,after,32));
+    {
+        /* Failed replay loads retain the previous usable recording. */
+        uint32_t count=log.count;
+        file=fopen("inputs.replay","ab"); CHECK(file && fputc(0,file)!=EOF && !fclose(file));
+        CHECK(emu_replay_load(&log,"inputs.replay")==EMU_INVALID && log.count==count);
+        CHECK(emu_replay_begin(&log,&r,&input)==EMU_OK);
+        CHECK(emu_replay_append(&log,(emu_input_event){m->now,EMU_INPUT_PAD,4,0,0})==EMU_INVALID);
+        CHECK(emu_runner_cycles(&r,1)==EMU_OK);
+        CHECK(emu_replay_run(&log,&r,&input,1)==EMU_INVALID);
+    }
+    emu_replay_free(&log); emu_runner_destroy(&r); emu_machine_destroy(m); free(m);
+    CHECK(!remove("checkpoint.state") && !remove("expected.state") && !remove("actual.state") && !remove("inputs.replay"));
+    CHECK(!remove("snapshot-base.img"));
+}
+int main(void)
+{
+    test("6502"); test("z80");
+    puts("PASS: both CPU mid-instruction snapshots, pending device transactions, deterministic continuation and corrupt-load retention");
+    return 0;
+}

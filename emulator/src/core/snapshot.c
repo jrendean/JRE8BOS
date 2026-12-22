@@ -1,0 +1,184 @@
+#include "jre8emu/snapshot.h"
+#include "jre8emu/state.h"
+#include "jre8emu/file.h"
+#include <stdlib.h>
+#include <string.h>
+
+/* Every persistent field is listed explicitly. Endian conversion belongs to
+ * state.c; callbacks, file handles, pointers and struct padding never enter
+ * this format. Increment its version when this field order changes. */
+static void clock_state(emu_state_stream *s,emu_clock *o)
+{
+#define F(M) EMU_FIELD(emu_clock,M,8)
+    static const emu_state_field f[]={F(next),F(whole),F(fraction),F(denominator),F(remainder)};
+#undef F
+    EMU_FIELDS(s,o,f);
+}
+static void uart_state(emu_state_stream *s,emu_uart *o)
+{
+#define F(M,W) EMU_FIELD(emu_uart,M,W)
+#define B(M) EMU_BOOL(emu_uart,M)
+    static const emu_state_field f[]={F(now,8),F(rx_earliest,8),F(timeout_deadline,8),F(clock_hz,8),F(dropped_tx,8),
+        F(dll,1),F(dlm,1),F(ier,1),F(lcr,1),F(mcr,1),F(fcr,1),F(scr,1),F(modem,1),F(modem_delta,1),
+        F(rx_head,1),F(rx_count,1),F(tx_head,1),F(tx_count,1),F(rx,1),F(rx_shift,1),F(input,1),F(tx,1),
+        F(tx_shift,1),F(input_head,4),F(input_count,4),B(tx_busy),B(rx_busy),B(thre_irq),B(overrun),B(timeout),B(tx_loopback)};
+#undef F
+#undef B
+    _Static_assert(sizeof(emu_uart_byte)==2,"UART byte serialization requires two byte fields");
+    EMU_FIELDS(s,o,f); clock_state(s,&o->tx_clock); clock_state(s,&o->rx_clock);
+}
+static void gpio_state(emu_state_stream *s,emu_gpio *o)
+{
+#define F(M,W) EMU_FIELD(emu_gpio,M,W)
+#define B(M) EMU_BOOL(emu_gpio,M)
+    static const emu_state_field f[]={F(ppi,1),F(input,4),F(shift,4),F(input_head,4),F(input_count,4),F(bit,4),
+        B(latch),B(clock),B(active),F(lcd_ddram,1),F(lcd_cgram,1),F(lcd_address,1),F(lcd_control,1),
+        F(lcd_write,1),F(lcd_read,1),F(lcd_nibble,1),F(lcd_display,1),F(lcd_shift,1),F(lcd_function,1),
+        B(lcd_four_bit),B(lcd_half),B(lcd_read_half),B(lcd_cgram_mode),F(now,8),F(lcd_busy,8)};
+#undef F
+#undef B
+#define F(M,W) EMU_FIELD(emu_rtc,M,W)
+#define B(M) EMU_BOOL(emu_rtc,M)
+    static const emu_state_field rtc[]={F(now,8),F(trim_phase,8),F(fraction,8),F(regs,1),F(pointer,1),F(byte,1),
+        F(bits,1),F(phase,1),F(ack_stage,1),F(read_latch,1),B(scl),B(sda),B(drive_low),B(addressed),
+        B(reading),B(expect_pointer),B(ack),B(main_power),B(battery_power)};
+#undef F
+#undef B
+    _Static_assert(sizeof(emu_ppi)==4,"PPI serialization requires four byte fields");
+    EMU_FIELDS(s,o,f); EMU_FIELDS(s,&o->rtc,rtc);
+}
+static void vera_state(emu_state_stream *s,emu_vera *o)
+{
+#define F(M,W) EMU_FIELD(emu_vera,M,W)
+#define B(M) EMU_BOOL(emu_vera,M)
+    static const emu_state_field f[]={F(now,8),F(spi_deadline,8),F(raster_next,8),F(line_irq_at,8),F(frames,8),
+        F(raster_line,2),F(composer_line,2),F(composer_previous,2),F(render_y,2),F(collision_frame,1),F(collisions,1),
+        B(render_started),B(sprite_attrs_dirty),B(collision_armed),F(address,4),F(address_high,1),F(ctrl,1),
+        F(regs,1),F(composer,1),F(vram,1),F(spi_ctrl,1),F(spi_received,1),F(spi_sending,1),B(spi_busy)};
+#undef F
+#undef B
+#define F(M,W) EMU_FIELD(emu_audio,M,W)
+    static const emu_state_field audio[]={F(next,8),F(phase,4),F(noise,2),F(lfsr,2),F(jump,2),F(fifo,1),
+        F(control,1),F(rate,1),F(rate_phase,1),F(head,4),F(count,4),F(pcm_left,4),F(pcm_right,4),F(samples,8)};
+#undef F
+    EMU_FIELDS(s,o,f); EMU_FIELDS(s,&o->audio,audio); emu_sd_serialize(&o->card,s);
+}
+static void input_state(emu_state_stream *s,emu_host_input *o)
+{
+#define F(M,W) EMU_FIELD(emu_host_input,M,W)
+    static const emu_state_field f[]={F(packets,4),F(head,4),F(count,4),EMU_BOOL(emu_host_input,held),
+        EMU_BOOL(emu_host_input,caps),EMU_BOOL(emu_host_input,lost),F(mouse_buttons,1),F(snes,2),F(overflow,8)};
+#undef F
+    EMU_FIELDS(s,o,f);
+}
+static void runner_state(emu_state_stream *s,emu_runner *o)
+{
+#define F(M,W) EMU_FIELD(emu_runner,M,W)
+    static const emu_state_field f[]={F(cycles,8),EMU_BOOL(emu_runner,faulted),
+        EMU_BOOL(emu_runner,inputs.irq),EMU_BOOL(emu_runner,inputs.nmi),EMU_BOOL(emu_runner,inputs.stall),
+        EMU_BOOL(emu_runner,inputs.reset),F(last.bus.tick,8),F(last.bus.address,4),F(last.bus.space,4),
+        F(last.bus.direction,4),F(last.bus.data,1),EMU_BOOL(emu_runner,last.active),EMU_BOOL(emu_runner,last.sync),F(last.signals,4)};
+#undef F
+    EMU_FIELDS(s,o,f); clock_state(s,&o->clock); emu_cpu_serialize(o->cpu,s);
+}
+static void machine_state(emu_state_stream *s,emu_machine *o)
+{
+#define F(M,W) EMU_FIELD(emu_machine,M,W)
+    static const emu_state_field f[]={F(now,8),EMU_BOOL(emu_machine,mmu.rom_disabled),EMU_BOOL(emu_machine,mmu.bank_enabled),
+        F(mmu.bank,1),EMU_BOOL(emu_machine,uart_irq_connected),EMU_BOOL(emu_machine,vera_irq_connected),F(ram,1),F(rom,1)};
+#undef F
+    EMU_FIELDS(s,o,f); uart_state(s,&o->uart); gpio_state(s,&o->gpio); vera_state(s,&o->vera);
+}
+static bool valid(const emu_runner *r,const emu_host_input *input)
+{
+    const emu_machine *m=r->machine; const emu_uart *u=&m->uart; const emu_gpio *g=&m->gpio;
+    return m->mmu.bank<32 && r->last.bus.address<=0xffff && r->last.bus.space<=EMU_IO &&
+        r->last.bus.direction<=EMU_WRITE && r->clock.denominator && r->clock.denominator<=1000000000 &&
+        r->clock.fraction<r->clock.denominator && r->clock.remainder<r->clock.denominator &&
+        r->clock.whole==1000000000/r->clock.denominator && r->clock.fraction==1000000000%r->clock.denominator &&
+        r->clock.next>m->now && u->rx_head<16 && u->rx_count<=16 && u->tx_head<16 && u->tx_count<=16 &&
+        u->input_head<EMU_UART_INPUT_CAPACITY && u->input_count<=EMU_UART_INPUT_CAPACITY &&
+        (!u->tx_busy || (u->tx_clock.denominator && u->tx_clock.remainder<u->tx_clock.denominator)) &&
+        (!u->rx_busy || (u->rx_clock.denominator && u->rx_clock.remainder<u->rx_clock.denominator)) &&
+        g->input_head<16 && g->input_count<=15 && g->bit<=32 && (!g->active || g->bit<32) &&
+        g->lcd_address<128 && g->lcd_shift<80 && g->rtc.bits<=8 && g->rtc.phase<=4 && g->rtc.ack_stage<=2 &&
+        g->rtc.fraction>-1000000000 && g->rtc.fraction<1000000000 &&
+        m->vera.address[0]<0x20000 && m->vera.address[1]<0x20000 && m->vera.raster_line<525 &&
+        m->vera.audio.head<4096 && m->vera.audio.count<=4095 &&
+        input->head<EMU_HOST_INPUT_CAPACITY && input->count<=EMU_HOST_INPUT_CAPACITY;
+}
+static emu_result identity(emu_runner *r,uint8_t rom[32])
+{
+    emu_sha256 hash; uint8_t actual[32]; emu_result result;
+    emu_sha256_init(&hash); emu_sha256_update(&hash,r->machine->rom,EMU_ROM_SIZE); emu_sha256_finish(&hash,rom);
+    if(r->machine->vera.card.image) {
+        result=emu_sha256_file(r->machine->vera.card.image,actual); if(result!=EMU_OK) return result;
+        if(memcmp(actual,r->machine->vera.card.base_digest,32)) return EMU_INVALID;
+    }
+    return EMU_OK;
+}
+emu_result emu_snapshot_save(emu_runner *r,emu_host_input *input,const char *path)
+{
+    emu_state_stream s={0}; emu_host_input empty={0}; char *temporary;
+    uint8_t header[44]={'J','8','S','T','A','T','E',1},digest[32]; emu_result result;
+    if(!r->cpu || r->scheduler.count!=1 || r->int_ack) return EMU_UNIMPLEMENTED;
+    if(r->machine->vera.card.image && emu_file_same(r->machine->vera.card.image,path)) return EMU_INVALID;
+    result=identity(r,header+12); if(result!=EMU_OK) return result;
+    header[8]=(uint8_t)r->machine->board->id;
+    result=emu_file_begin(path,&s.file,&temporary); if(result!=EMU_OK) return result;
+    emu_sha256_init(&s.hash); emu_state_bytes(&s,header,sizeof header);
+    runner_state(&s,r); machine_state(&s,r->machine); input_state(&s,input?input:&empty);
+    emu_sha256_finish(&s.hash,digest);
+    if(!s.failed && fwrite(digest,1,32,s.file)!=32) s.failed=true;
+    return emu_file_finish(s.file,temporary,path,!s.failed);
+}
+emu_result emu_snapshot_digest(emu_runner *r,emu_host_input *input,uint8_t digest[32])
+{
+    emu_state_stream s={0}; emu_host_input empty={0};
+    uint8_t header[44]={'J','8','S','T','A','T','E',1}; emu_result result;
+    if(!r->cpu || r->scheduler.count!=1 || r->int_ack) return EMU_UNIMPLEMENTED;
+    result=identity(r,header+12); if(result!=EMU_OK) return result;
+    header[8]=(uint8_t)r->machine->board->id;
+    emu_sha256_init(&s.hash); emu_state_bytes(&s,header,sizeof header);
+    runner_state(&s,r); machine_state(&s,r->machine); input_state(&s,input?input:&empty);
+    emu_sha256_finish(&s.hash,digest); return s.failed?EMU_IO_ERROR:EMU_OK;
+}
+emu_result emu_snapshot_load(emu_runner *r,emu_host_input *input,const char *path)
+{
+    emu_state_stream s={0}; emu_host_input host={0}; emu_machine *draft;
+    emu_runner candidate; uint8_t header[44],expected[32],actual[32],rom[32];
+    emu_result result=EMU_INVALID; bool initialized=false;
+    emu_trace_fn trace=r->trace; void *trace_context=r->trace_context;
+    if(!r->cpu || r->scheduler.count!=1 || r->int_ack) return EMU_UNIMPLEMENTED;
+    if(identity(r,rom)!=EMU_OK) return EMU_INVALID;
+    s.file=fopen(path,"rb"); if(!s.file) return EMU_IO_ERROR;
+    draft=malloc(sizeof *draft); if(!draft) { fclose(s.file); return EMU_IO_ERROR; }
+    emu_machine_init(draft,r->machine->board);
+    draft->vera.card.image=r->machine->vera.card.image; draft->vera.card.sectors=r->machine->vera.card.sectors;
+    memcpy(draft->vera.card.base_digest,r->machine->vera.card.base_digest,32);
+    s.reading=true; emu_sha256_init(&s.hash); emu_state_bytes(&s,header,sizeof header);
+    if(s.failed || memcmp(header,"J8STATE\1",8) || header[8]!=r->machine->board->id ||
+       header[9] || header[10] || header[11] || memcmp(rom,header+12,32)) goto done;
+    if(emu_runner_init(&candidate,draft,10000000)!=EMU_OK) { result=EMU_IO_ERROR; goto done; }
+    initialized=true; runner_state(&s,&candidate); machine_state(&s,draft); input_state(&s,&host);
+    emu_sha256_finish(&s.hash,actual);
+    if(s.failed || fread(expected,1,32,s.file)!=32 || memcmp(expected,actual,32) ||
+       fgetc(s.file)!=EOF || ferror(s.file) || !valid(&candidate,&host)) goto done;
+    emu_sha256_init(&s.hash); emu_sha256_update(&s.hash,draft->rom,EMU_ROM_SIZE); emu_sha256_finish(&s.hash,actual);
+    if(memcmp(actual,rom,32)) goto done;
+    if(fclose(s.file)) { s.file=NULL; result=EMU_IO_ERROR; goto done; } s.file=NULL;
+    draft->uart.output=r->machine->uart.output; draft->uart.output_context=r->machine->uart.output_context;
+    draft->vera.audio.output=r->machine->vera.audio.output;
+    draft->vera.audio.output_context=r->machine->vera.audio.output_context;
+    emu_sd_overlay_discard(&r->machine->vera.card); emu_cpu_destroy(r->cpu);
+    *r->machine=*draft; candidate.machine=r->machine; *r=candidate;
+    r->trace=trace; r->trace_context=trace_context; r->scheduler.now=r->machine->now;
+    r->scheduler.events[r->cpu_event].deadline=r->clock.next;
+    r->scheduler.events[r->cpu_event].context=r;
+    if(input) *input=host;
+    draft->vera.card.overlay=NULL; initialized=false; result=EMU_OK;
+done:
+    if(s.file && fclose(s.file)) result=EMU_IO_ERROR;
+    if(initialized) emu_runner_destroy(&candidate);
+    draft->vera.card.image=NULL; emu_machine_destroy(draft); free(draft); return result;
+}

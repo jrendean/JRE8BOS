@@ -1,5 +1,9 @@
 #include "jre8emu/runner.h"
 #include "jre8emu/rom.h"
+#include "jre8emu/snapshot.h"
+#include "jre8emu/debug.h"
+#include "jre8emu/replay.h"
+#include "jre8emu/file.h"
 #include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -12,7 +16,10 @@ static void usage(void)
          "       jre8emu --machine 6502|z80 --rom FILE --cpu-hz HZ --cycles N [--trace CSV]\n"
          "Clock frequency must be explicit (1..1000000000 Hz).\n"
          "Serial: --uart-hz HZ --serial-in FILE --serial-start-ms MS --serial-out FILE\n"
-         "Storage: --sd-image FILE (read-only base; writes use a volatile overlay)\n"
+         "Storage: --sd-image FILE (read-only base), --sd-mode sdhc|sdsc\n"
+         "         --sd-overlay-in FILE --sd-overlay-out FILE (omit output to discard writes)\n"
+         "State: --snapshot-in FILE --snapshot-out FILE --replay FILE\n"
+         "Debug: --debug-script FILE (regs, peek, break, watch, run, step, clear)\n"
          "CPU runs stop on unimplemented/unmapped devices. Clocks/timing remain unverified.");
 }
 
@@ -58,12 +65,32 @@ static void free_machine(emu_machine *machine)
     emu_machine_destroy(machine); free(machine);
 }
 
+/* Sidecars replace existing files atomically. Keep that policy from replacing
+ * a ROM, base image, command file or capture supplied to this invocation. */
+static bool safe_output(const char *path,const char *const *inputs,size_t count)
+{
+    size_t i;
+    if(!path) return true;
+    for(i=0;i<count;++i) if(inputs[i]) {
+        FILE *source; bool same;
+        if(!strcmp(path,inputs[i])) return false;
+        source=fopen(inputs[i],"rb");
+        if(!source) continue;
+        same=emu_file_same(source,path);
+        if(fclose(source) || same) return false;
+    }
+    return true;
+}
+
 int main(int argc, char **argv)
 {
     const emu_board *board;
     const char *name = NULL, *rom = NULL, *trace_path = NULL;
     const char *serial_in = NULL, *serial_out = NULL;
     const char *sd_image = NULL;
+    const char *overlay_in=NULL,*overlay_out=NULL,*sd_mode=NULL;
+    const char *snapshot_in=NULL,*snapshot_out=NULL,*debug_path=NULL,*replay_path=NULL;
+    emu_host_input input={0};
     uint64_t hz = 0, cycles = 0;
     uint64_t uart_hz = 0, serial_ms = 0;
     emu_machine *machine;
@@ -82,6 +109,13 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--serial-in") == 0 && !serial_in) serial_in = argv[i+1];
         else if (strcmp(argv[i], "--serial-out") == 0 && !serial_out) serial_out = argv[i+1];
         else if (strcmp(argv[i], "--sd-image") == 0 && !sd_image) sd_image = argv[i+1];
+        else if (strcmp(argv[i], "--sd-overlay-in") == 0 && !overlay_in) overlay_in=argv[i+1];
+        else if (strcmp(argv[i], "--sd-overlay-out") == 0 && !overlay_out) overlay_out=argv[i+1];
+        else if (strcmp(argv[i], "--sd-mode") == 0 && !sd_mode) sd_mode=argv[i+1];
+        else if (strcmp(argv[i], "--snapshot-in") == 0 && !snapshot_in) snapshot_in=argv[i+1];
+        else if (strcmp(argv[i], "--snapshot-out") == 0 && !snapshot_out) snapshot_out=argv[i+1];
+        else if (strcmp(argv[i], "--debug-script") == 0 && !debug_path) debug_path=argv[i+1];
+        else if (strcmp(argv[i], "--replay") == 0 && !replay_path) replay_path=argv[i+1];
         else if (strcmp(argv[i], "--uart-hz") == 0 && !uart_hz) {
             if (!number(argv[i+1], &uart_hz) || uart_hz > EMU_TICKS_PER_SECOND) { usage(); return 2; }
         } else if (strcmp(argv[i], "--serial-start-ms") == 0 && !serial_ms) {
@@ -94,11 +128,24 @@ int main(int argc, char **argv)
         } else { usage(); return 2; }
     }
     if (!name || !(board = emu_board_find(name)) ||
-        (rom && (!hz || !cycles || hz > EMU_TICKS_PER_SECOND)) ||
+        (rom && (!hz || (!cycles && !debug_path) || hz > EMU_TICKS_PER_SECOND)) ||
         (!rom && (hz || cycles || trace_path || serial_in || serial_out || uart_hz || serial_ms || sd_image)) ||
-        (serial_ms && !serial_in)) { usage(); return 2; }
+        (serial_ms && !serial_in) || ((overlay_in || overlay_out || sd_mode) && !sd_image) ||
+        ((snapshot_in || snapshot_out || debug_path || replay_path) && !rom) || (replay_path && (debug_path || serial_in)) ||
+        (snapshot_in && overlay_in) ||
+        (sd_mode && strcmp(sd_mode,"sdsc") && strcmp(sd_mode,"sdhc"))) { usage(); return 2; }
     if (rom && trace_path && strcmp(rom, trace_path) == 0) {
         fputs("ROM and trace paths must differ.\n", stderr); return 2;
+    }
+    {
+        const char *protected_inputs[]={rom,sd_image,serial_in,replay_path,debug_path,serial_out,trace_path};
+        const char *overlay_inputs[]={snapshot_in,snapshot_out};
+        const char *snapshot_inputs[]={overlay_in,overlay_out};
+        if(!safe_output(overlay_out,protected_inputs,sizeof protected_inputs/sizeof *protected_inputs) ||
+           !safe_output(snapshot_out,protected_inputs,sizeof protected_inputs/sizeof *protected_inputs) ||
+           !safe_output(overlay_out,overlay_inputs,2) || !safe_output(snapshot_out,snapshot_inputs,2)) {
+            fputs("Sidecar outputs must differ from other inputs and outputs.\n",stderr); return 2;
+        }
     }
     machine = malloc(sizeof *machine);
     if (!machine) return 1;
@@ -132,10 +179,19 @@ int main(int argc, char **argv)
             free_machine(machine); return 1;
         }
     }
+    if(sd_mode) machine->vera.card.sdsc=!strcmp(sd_mode,"sdsc");
+    if(overlay_in && emu_sd_overlay_load(&machine->vera.card,overlay_in)!=EMU_OK) {
+        fputs("Cannot load SD overlay: invalid file, base identity or checksum.\n",stderr);
+        free_machine(machine); return 1;
+    }
     result = emu_runner_init(&runner, machine, hz);
     if (result != EMU_OK) {
         fprintf(stderr, "CPU setup failed: %s\n", emu_result_name(result));
         free_machine(machine); return 1;
+    }
+    if(snapshot_in && emu_snapshot_load(&runner,&input,snapshot_in)!=EMU_OK) {
+        fputs("Snapshot load failed: check board, ROM, base SD and checksum.\n",stderr);
+        emu_runner_destroy(&runner); free_machine(machine); return 1;
     }
     if (trace_path) {
         /* Exclusive creation protects inputs even through path aliases/links. */
@@ -169,7 +225,17 @@ int main(int argc, char **argv)
     }
     printf("ROM: %s; configured CPU: %" PRIu64 " Hz (hardware clock unverified)\n", rom, hz);
     printf("Configured UART reference: %" PRIu64 " Hz (installed oscillator unverified)\n",machine->uart.clock_hz);
-    result = emu_runner_cycles(&runner, cycles);
+    result=EMU_OK;
+    if(result==EMU_OK && replay_path) {
+        emu_replay replay; emu_replay_init(&replay);
+        result=emu_replay_load(&replay,replay_path);
+        if(result==EMU_OK) result=emu_replay_run(&replay,&runner,&input,cycles);
+        emu_replay_free(&replay);
+    } else if(result==EMU_OK && debug_path) {
+        FILE *commands=fopen(debug_path,"r"); emu_debug debug;
+        if(!commands) result=EMU_IO_ERROR;
+        else { emu_debug_init(&debug,&runner); result=emu_debug_script(&debug,commands,stdout); if(fclose(commands)) result=EMU_IO_ERROR; }
+    } else if(result==EMU_OK) result=emu_runner_cycles(&runner,cycles);
     state = emu_cpu_inspect(runner.cpu);
     printf("Cycles: %" PRIu64 "; virtual ns: %" PRIu64 "; PC: %04X; A: %02X; SP: %04X; %s\n",
            runner.cycles, machine->now, (unsigned)state.pc, (unsigned)state.a,
@@ -191,6 +257,19 @@ int main(int argc, char **argv)
         bool failed = ferror(serial) != 0;
         if (fclose(serial) != 0 || failed) { fputs("Serial capture write failed.\n",stderr); exit_code=1; }
     } else if (fflush(stdout) != 0 || ferror(stdout)) exit_code=1;
+    {
+        /* Captures now exist: recheck aliases such as a/../capture which
+         * could not be compared by file identity before their creation. */
+        const char *outputs[]={serial_out,trace_path,overlay_out};
+        if(overlay_out && (!safe_output(overlay_out,outputs,2) ||
+            emu_sd_overlay_save(&machine->vera.card,overlay_out)!=EMU_OK)) {
+            fputs("Cannot save SD overlay; base image and previous overlay preserved.\n",stderr); exit_code=1;
+        }
+        if(snapshot_out && (!safe_output(snapshot_out,outputs,3) ||
+            emu_snapshot_save(&runner,&input,snapshot_out)!=EMU_OK)) {
+            fputs("Snapshot save failed; previous snapshot preserved.\n",stderr); exit_code=1;
+        }
+    }
     emu_runner_destroy(&runner);
     free_machine(machine);
     return exit_code;

@@ -96,7 +96,15 @@ bool desktop_settings_save(const desktop_settings *s)
         ok=WritePrivateProfileStringA(section,"System",p->system,temp)&&ok;
         ok=WritePrivateProfileStringA(section,"StagedFolder",p->staged,temp)&&ok;
     }
-    ok=WritePrivateProfileStringA(NULL,NULL,NULL,temp)&&ok;
+    /* Microsoft documents zero on a successful cache flush too. Do not treat
+     * that ambiguous return as a failed settings write. Flush the actual file
+     * handle before publication; references: emulator/docs/DEVICE_REFERENCES.md. */
+    (void)WritePrivateProfileStringA(NULL,NULL,NULL,temp);
+    if(ok) {
+        HANDLE file=CreateFileA(temp,GENERIC_WRITE,FILE_SHARE_READ,NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+        if(file==INVALID_HANDLE_VALUE) ok=false;
+        else { if(!FlushFileBuffers(file)) ok=false; if(!CloseHandle(file)) ok=false; }
+    }
     if(ok) ok=MoveFileExA(temp,s->file,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
     if(!ok) DeleteFileA(temp);
     return ok;

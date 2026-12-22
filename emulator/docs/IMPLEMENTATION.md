@@ -1,5 +1,10 @@
 # Ordered implementation slices
 
+Current acceptance, 2026-12-22: [WORK_STATUS](WORK_STATUS.md) records the
+completed existing-system LCD/RTC, SD persistence, debugger/snapshot/replay
+batch and remaining accuracy/delivery work. Checkpoints below retain their
+historical scope; open items superseded by that record are no longer blockers.
+
 This is the execution sequence agreed for emulator-first work while hardware
 is unavailable. The top-level `emulator/` folder is the current location;
 `src/` remains the guest tree. Do not reorganize the guest sources as part of

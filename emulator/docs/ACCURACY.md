@@ -2,6 +2,33 @@
 
 Initial checkpoint: 2026-11-23. No component has verified bus-cycle timing.
 
+## Existing-system acceptance, 2026-12-22
+
+Feature work resumed by explicit user instruction on 2026-12-11. This section
+supersedes the historical pause and functional gaps below only for the scoped
+features listed here. [WORK_STATUS](WORK_STATUS.md) owns current acceptance
+and evidence paths. No physical timing or installed-VERA compatibility claim
+is added. Both boards run at the user-confirmed 10 MHz; the Z80 is Z84C0010PEG,
+and the LCD is LCM2004E, 20x4 HD44780-compatible.
+
+| Area | Accepted functional behavior | Remaining boundary |
+| --- | --- | --- |
+| LCD | Display/entry shifting, DDRAM/CGRAM address wrap, latched data reads with stepping, 5x10 custom glyph presentation; bus and pixel fixtures | Representative ASCII only; installed CGROM, oscillator, electrical reset and invalid-command/busy edge cases lack physical validation |
+| MCP7940N | Register masks, coherent burst reads, alarm matching/MFP, signed fine/coarse trim, explicit battery/main-power transitions and power-fail timestamps | Nominal integer-ns model; no oscillator startup/analog model, trimmed MFP phase validation or separate RTC persistence file; MFP is not connected to CPU IRQ |
+| SD | Base-identity-checked persistent overlays, sorted sector records/checksum, atomic save and retained state on failed load; CMD18/CMD12, SDv2 SDSC byte addressing, write protection and explicit power loss | Synthetic small-card capacity; incomplete command/error matrix; nominal programming busy; incomplete transfers are discarded on power loss |
+| State/debug/replay | Format-1 explicit little-endian CPU/device/host-input/SD snapshots, pending transactions, side-effect-free peeks, break/watch/step scripts, virtual-tick input recording/replay with initial-state identity | Built-in CPU scheduler only; external events/interrupt-ack callbacks unsupported; terminal/settings/speaker queue excluded; no separate frame/audio digest stream or full independent CPU conformance |
+| Desktop | Correct INI flush handling; dynamic DIR smoke checks; storage save/load/discard, snapshots/step/recording and audio reconnect controls | Full terminal/scrollback, physical gamepad/speaker and device recovery validation remain open |
+
+Native MSVC: 13/13 CTest cases pass. Ubuntu/WSL GCC: all nine portable unit
+executables pass with core warnings treated as errors; direct compilation uses
+the native compilation database because WSL CMake is unavailable. Both native
+desktop profiles pass SD boot, serial/adapter DIR, rendering and profile-switch
+acceptance. Both unchanged guests pass shell/DIR/DATE/BANK VERIFY and base-image
+preservation. The bounded CLI state fixture passes on both CPUs. Checksums
+detect accidental corruption and identity mismatches; they are not authentication.
+
+## Historical checkpoints
+
 2026-11-29 documentation review: ongoing guest performance/memory work may
 supply new hardware timing/I/O/bus-trace comparisons. Record the exact CPU,
 clock, binaries, storage layout and inputs for each comparison. An optimization

@@ -65,12 +65,24 @@ static emu_cpu_state inspect(const emu_cpu *base)
     result.pc=c->PC; result.a=c->A; result.x=c->X; result.y=c->Y;
     result.s=c->S; result.p=c->P; result.board=EMU_6502; result.sp=(uint16_t)(0x100u|c->S);
     result.waiting=c->wait_flag!=0; result.stopped=c->stop_flag!=0;
+    result.instruction_boundary=(cpu->pins&W65C02_SYNC)!=0 && !result.waiting && !result.stopped;
     return result;
 }
 
+static void serialize(emu_cpu *base,emu_state_stream *s)
+{
+    emu_w65c02 *c=(emu_w65c02 *)base;
+#define F(M,W) EMU_FIELD(emu_w65c02,M,W)
+    static const emu_state_field fields[]={F(core.IR,2),F(core.PC,2),F(core.AD,2),
+        F(core.A,1),F(core.X,1),F(core.Y,1),F(core.S,1),F(core.P,1),F(core.PINS,8),
+        F(core.irq_pip,2),F(core.nmi_pip,2),F(core.brk_flags,1),F(core.wait_flag,1),F(core.stop_flag,1),F(pins,8)};
+#undef F
+    EMU_FIELDS(s,c,fields);
+    if(s->reading && (c->core.IR>2047 || c->core.wait_flag>1 || c->core.stop_flag>1)) s->failed=true;
+}
 emu_cpu *emu_w65c02_create(void)
 {
-    static const emu_cpu_ops ops={restart,tick_cycle,response,inspect};
+    static const emu_cpu_ops ops={restart,tick_cycle,response,inspect,serialize};
     emu_w65c02 *cpu=malloc(sizeof *cpu);
     if(!cpu) return NULL;
     cpu->base.ops=&ops; restart(&cpu->base); return &cpu->base;

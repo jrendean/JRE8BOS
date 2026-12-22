@@ -1,0 +1,74 @@
+# Emulator resumed work
+
+Resumed by user instruction, 2026-12-11, after the provenance/maintenance commit
+`ceb3095`. Scope is the existing 6502 and Z80 systems; new processors/platforms
+remain excluded. The earlier pause is superseded for this work. Keep one C core,
+real guest boot/I/O, polling-only shipped profiles and independent test oracles.
+
+## Hardware identity supplied by the user
+
+- Both CPU boards run at 10 MHz; Z80 marking is **Z84C0010PEG**.
+- LCD is **LCM2004E**, 20x4, standard HD44780-compatible. The actual character
+  ROM and measured oscillator/power characteristics remain unidentified.
+- Previously reported VERA bytes are **56 30 9C 01** (48/156/1). Retain that
+  observation; no repeat version request is required to acknowledge it. These
+  bytes alone do not identify the flashed bitstream or resolve the SPI-bit gap.
+
+## Accepted batch, 2026-12-22
+
+| Area | Current work / acceptance boundary |
+| --- | --- |
+| LCD | Shift/address/read and 5x10 custom-character changes pass bus/presentation fixtures. Physical CGROM/timing remain separate. |
+| RTC | Register masks, coherent reads, alarms/MFP, trimming and explicit power domains pass functional fixtures; state persists in snapshots. |
+| SD | Persistent overlays with base identity/checksum and atomic save, retained writes on failed load, CMD18/CMD12, SDSC addressing/CSD, write protection and power-loss fixtures pass. Small SDHC images remain synthetic. |
+| CPU/board | Independent conformance/trace and reset/bus gaps remain under review. Physical captures are required for timing verification. |
+| VERA | Installed firmware compatibility, advanced rendering/FX/audio pipeline remain under review; do not change guest SPI constants based on assumptions. |
+| Input | Configurable host bindings, electrical PS/2 and actual AVR execution remain to be implemented/validated. |
+| Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Full terminal/scrollback and recovery/hardware interaction remain open. |
+| Debug/replay | Side-effect-free inspection, break/watch/step scripts, format-1 CPU/device/SD/host-input snapshots and deterministic virtual-tick input replay pass both-CPU fixtures. Built-in scheduler only; terminal/settings/speaker queue excluded. |
+| Delivery | Existing-system Windows packaging/notices and portable headless CI remain to cover. |
+
+The initial stale settings object/link failure and cache-flush test failure are
+resolved. Both the isolated build at `output/experiments/emulator-resume/build`
+and normal `output/emulator/msvc` build pass 13/13 native CTest cases.
+The resumed review also blocks unrecorded SD-save state changes while recording,
+retains recording after save failure for retry, prompts for snapshot-restored
+SD changes, and prevents CLI sidecars from replacing input files/captures.
+
+Reproduce from the repository root:
+
+```powershell
+./emulator/build.ps1 -Test
+./emulator/tests/smoke_state.ps1
+./emulator/tests/smoke_boot.ps1 -Machine all
+./emulator/tests/smoke_desktop.ps1 -Machine all
+./scripts/verify_provenance.ps1
+```
+
+Evidence under `output/logs/emulator-resume/`:
+
+- `resume-default-build.log`: native build and 13 CTest cases.
+- `resume-gcc.log`: Ubuntu/WSL GCC direct build and all nine portable unit
+  executables. WSL CMake is unavailable; source lists are taken from the native
+  compilation database by `output/experiments/emulator-resume/gcc-check.sh`.
+- `resume-state-final.log`: both-CPU CLI snapshot continuation, overlay reopening,
+  debugger and input-file protection; artifacts under
+  `output/tests/emulator-state/3fe88b05c570465e88396bd73a0e6ebc/`.
+- `resume-cross-host.log`: byte-identical native Windows and Ubuntu/GCC
+  snapshot files on both CPUs using the state fixture above.
+- `resume-provenance.log`: retained payload/notice integrity checks pass.
+- `resume-boot.log`: unchanged ROM/STAGE0/SYSTEM shell, DIR, DATE and BANK VERIFY
+  on both CPUs, deterministic images and preserved base hashes; artifacts under
+  `output/emulator/smoke/e25bc7e9cc404d36b19c23c4021383c4/`.
+- `resume-desktop-final.log`: both-CPU window/boot/serial/adapter/profile-switch
+  acceptance; artifacts under
+  `output/emulator/desktop-smoke/c3a10026812a4ce186e876a817316e59/`.
+
+No guest source or binaries were changed. CPU/board conformance, installed VERA
+compatibility, actual AVR/PS2 execution, configurable host bindings, physical
+timing/captures, terminal/scrollback, packaging and portable CI remain separate
+backlog items. These do not reopen the accepted functional batch above.
+
+Behavioral specifications and local consumer attribution live in
+[DEVICE_REFERENCES](DEVICE_REFERENCES.md). Update [ACCURACY](ACCURACY.md) only
+with scoped evidence; software fixtures cannot establish physical timing.

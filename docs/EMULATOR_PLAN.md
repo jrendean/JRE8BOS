@@ -11,9 +11,11 @@ The goal is an emulator of JRE8BOS hardware, booting unmodified
 guest ROM, `STAGE0.BIN`, `SYSTEM.BIN`, and `.COM` programs from an SD image.
 See [delivery overview](SOFTWARE_DELIVERY_PLAN.md) for sequencing.
 
-Planning update: 2026-11-28. Feature development remains paused in favor of
-guest work; see [the checkpoint](../emulator/docs/PAUSED.md) and
-[current milestone boundaries](WORK_STATUS.md). See the [skeleton](../emulator/README.md),
+Planning update: 2026-12-22. Existing-system feature work resumed by user
+instruction on 2026-12-11. The persistent-overlay, LCD/RTC, snapshot/debug/replay
+batch and remaining boundaries are recorded in
+[emulator work status](../emulator/docs/WORK_STATUS.md).
+See the [emulator guide](../emulator/README.md),
 [ordered implementation steps](../emulator/docs/IMPLEMENTATION.md), and
 [accuracy matrix](../emulator/docs/ACCURACY.md) for concrete status. Full CPU
 conformance, peripheral implementation, and hardware timing acceptance remain open.

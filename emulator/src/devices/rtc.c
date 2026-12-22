@@ -1,5 +1,7 @@
 #include "jre8emu/rtc.h"
 #include <string.h>
+/* Independent behavioral model of Microchip MCP7940N DS20005010J.
+ * Register/mode reference and limitations: docs/DEVICE_REFERENCES.md. */
 enum { RECEIVE, SLAVE_ACK, SEND, MASTER_ACK, IGNORE };
 static unsigned binary(uint8_t n) { return (n>>4)*10u+(n&15u); }
 static uint8_t bcd(unsigned n) { return (uint8_t)(((n/10)<<4)|(n%10)); }
@@ -15,6 +17,7 @@ void emu_rtc_init(emu_rtc *r)
     /* Explicit deterministic initial calendar: 2000-01-01 00:00:00, running.
      * No host wall-clock reads, including in turbo/headless mode. */
     r->regs[0]=0x80; r->regs[3]=0x2f; r->regs[4]=1; r->regs[5]=0x21;
+    r->regs[7]=0x80; r->main_power=true; r->battery_power=true;
     emu_rtc_bus_reset(r);
 }
 static void second(emu_rtc *r)
@@ -36,42 +39,120 @@ static void second(emu_rtc *r)
         if(day>limit) { day=1; ++month; }
         if(month>12) { month=1; year=(year+1)%100; }
     }
-    r->regs[0]=(uint8_t)(0x80|bcd(seconds)); r->regs[1]=bcd(minutes);
+    r->regs[0]=(uint8_t)((r->regs[0]&0x80)|bcd(seconds)); r->regs[1]=bcd(minutes);
     r->regs[2]=twelve?(uint8_t)(0x40|(hour>=12?0x20:0)|bcd(hour%12?hour%12:12)):bcd(hour);
     r->regs[4]=bcd(day); r->regs[5]=(uint8_t)(bcd(month)|(year%4==0?0x20:0)); r->regs[6]=bcd(year);
+    {
+        unsigned alarm;
+        for(alarm=0;alarm<2;++alarm) {
+            unsigned base=alarm?0x11:0x0a, mask=(r->regs[base+3]>>4)&7;
+            bool match=(r->regs[base]&0x7f)==(r->regs[0]&0x7f);
+            if(mask>=1) match=match && r->regs[base+1]==r->regs[1];
+            if(mask>=2) match=match && r->regs[base+2]==r->regs[2];
+            if(mask==3 || mask==7) match=match && (r->regs[base+3]&7)==(r->regs[3]&7);
+            if(mask>=4) match=match && r->regs[base+4]==r->regs[4];
+            if(mask==7) match=match && r->regs[base+5]==(r->regs[5]&0x1f);
+            if(mask==5 || mask==6) match=false; /* reserved modes never invent a match */
+            if(match && (r->regs[7]&(0x10u<<alarm))) r->regs[base+3]|=8;
+        }
+    }
+}
+static bool running(const emu_rtc *r)
+{
+    return ((r->regs[0]&0x80) || (r->regs[7]&8)) &&
+        (r->main_power || (r->battery_power && (r->regs[3]&8)));
 }
 void emu_rtc_advance(emu_rtc *r,emu_tick until)
 {
-    emu_tick elapsed=until-r->now;
+    emu_tick elapsed;
+    if(until<r->now) return;
+    elapsed=until-r->now;
     r->now=until;
-    if(!(r->regs[0]&0x80)) { r->fraction=0; return; }
-    r->fraction+=elapsed;
-    while(r->fraction>=1000000000) { r->fraction-=1000000000; second(r); }
+    if(!running(r)) { r->fraction=0; r->regs[3]&=0xdf; return; }
+    r->regs[3]|=0x20;
+    while(elapsed) {
+        emu_tick chunk=elapsed>1000000000?1000000000:elapsed;
+        emu_tick period=(r->regs[7]&4)?UINT64_C(7812500):UINT64_C(60000000000);
+        int64_t adjustment=(int64_t)(2u*(r->regs[8]&127u))*1000000000/32768;
+        uint64_t events;
+        r->fraction+=(int64_t)chunk; elapsed-=chunk;
+        r->trim_phase+=chunk; events=r->trim_phase/period; r->trim_phase%=period;
+        if(!(r->regs[8]&128)) adjustment=-adjustment;
+        r->fraction+=(int64_t)events*adjustment;
+        while(r->fraction>=1000000000) { r->fraction-=1000000000; second(r); }
+    }
+}
+static void timestamp(emu_rtc *r,unsigned base)
+{
+    r->regs[base]=r->regs[1]; r->regs[base+1]=r->regs[2];
+    r->regs[base+2]=r->regs[4]; r->regs[base+3]=(uint8_t)((r->regs[5]&0x1f)|((r->regs[3]&7)<<5));
+}
+void emu_rtc_power(emu_rtc *r,bool main_power,bool battery_power)
+{
+    bool backup=battery_power && (r->regs[3]&8)!=0;
+    if(!main_power && !backup) {
+        emu_tick now=r->now;
+        emu_rtc_init(r); r->now=now; r->regs[0]=0; r->regs[3]=1; r->regs[5]=1;
+    } else if(r->main_power && !main_power && !(r->regs[3]&0x10)) {
+        timestamp(r,0x18); r->regs[3]|=0x10;
+    } else if(!r->main_power && main_power && (r->regs[3]&0x10)) timestamp(r,0x1c);
+    r->main_power=main_power; r->battery_power=battery_power;
+    if(!running(r)) r->regs[3]&=0xdf;
+    emu_rtc_bus_reset(r);
+}
+bool emu_rtc_mfp(const emu_rtc *r)
+{
+    unsigned control=r->regs[7],enables=control&0x30;
+    if(!r->main_power) return true; /* output disabled in backup domain */
+    if(control&0x40) {
+        static const unsigned hz[]={1,4096,8192,32768};
+        unsigned frequency=(control&4)?64:hz[control&3];
+        if(!running(r)) return false;
+        return (((r->now%1000000000)*frequency*2/1000000000)&1)!=0;
+    }
+    if(enables) {
+        bool a=(r->regs[0x0d]&8)!=0,b=(r->regs[0x14]&8)!=0;
+        bool polarity=(r->regs[0x0d]&0x80)!=0;
+        bool active=enables==0x30?(polarity?(a||b):(a&&b)):(enables==0x10?a:b);
+        return active?polarity:!polarity;
+    }
+    return (control&0x80)!=0;
+}
+static void write_register(emu_rtc *r)
+{
+    static const uint8_t masks[24]={0xff,0x7f,0x7f,0x0f,0x3f,0x1f,0xff,0xff,0xff,0,
+        0x7f,0x7f,0x7f,0xff,0x3f,0x1f,0,0x7f,0x7f,0x7f,0xff,0x3f,0x1f,0};
+    unsigned p=r->pointer;
+    if(p>=0x20) r->regs[p]=r->byte;
+    else if(p<24) {
+        uint8_t value=(uint8_t)(r->byte&masks[p]);
+        if(p==3) { value|=r->regs[3]&0x20; memset(r->regs+0x18,0,8); }
+        if(p==5) value|=r->regs[5]&0x20;
+        r->regs[p]=value;
+        if(p==6) r->regs[5]=(uint8_t)((r->regs[5]&0x1f)|(binary(value)%4==0?0x20:0));
+        if(p==0) { r->fraction=0; r->trim_phase=0; }
+        if(running(r)) r->regs[3]|=0x20; else r->regs[3]&=0xdf;
+    }
 }
 static bool received(emu_rtc *r)
 {
     if(!r->addressed) {
-        if((r->byte>>1)!=0x6f) return false;
+        if(!r->main_power || (r->byte>>1)!=0x6f) return false;
         r->addressed=true; r->reading=(r->byte&1)!=0; r->expect_pointer=!r->reading;
+        if(r->reading) memcpy(r->read_latch,r->regs,32);
         return true;
     }
     if(r->expect_pointer) {
         r->pointer=r->byte; r->expect_pointer=false; return r->pointer<96;
     }
     if(r->pointer>=96) return false;
-    if(r->pointer==3) r->regs[3]=(uint8_t)((r->regs[3]&0x20)|(r->byte&0x1f));
-    else if(r->pointer==5) r->regs[5]=(uint8_t)((r->regs[5]&0x20)|(r->byte&0x1f));
-    else r->regs[r->pointer]=r->byte;
-    if(r->pointer==0) {
-        r->fraction=0;
-        r->regs[3]=(uint8_t)((r->regs[3]&~0x20u)|((r->byte&0x80)?0x20u:0u));
-    }
+    write_register(r);
     r->pointer=following(r->pointer); return true;
 }
 static void send_begin(emu_rtc *r)
 {
     r->phase=SEND; r->bits=0;
-    r->byte=r->pointer<96?r->regs[r->pointer]:0xff;
+    r->byte=r->pointer<32?r->read_latch[r->pointer]:r->pointer<96?r->regs[r->pointer]:0xff;
     r->drive_low=(r->byte&0x80)==0;
 }
 void emu_rtc_lines(emu_rtc *r,bool scl,bool host_sda)
@@ -103,6 +184,7 @@ void emu_rtc_lines(emu_rtc *r,bool scl,bool host_sda)
             else r->drive_low=((r->byte>>(7-r->bits))&1)==0;
         } else if(r->phase==MASTER_ACK && r->bits) {
             r->pointer=following(r->pointer);
+            if(r->pointer==0) memcpy(r->read_latch,r->regs,32);
             if(r->ack) send_begin(r); else { r->phase=IGNORE; r->drive_low=false; }
         }
     }

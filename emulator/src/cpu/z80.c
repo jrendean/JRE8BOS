@@ -68,12 +68,26 @@ static emu_cpu_state inspect(const emu_cpu *base)
     s.af2=c->af2; s.bc2=c->bc2; s.de2=c->de2; s.hl2=c->hl2;
     s.i=c->i; s.r=c->r; s.im=c->im; s.iff1=c->iff1; s.iff2=c->iff2;
     s.waiting=(cpu->pins&Z80_HALT)!=0;
+    s.instruction_boundary=(cpu->pins&(Z80_M1|Z80_RD))==(Z80_M1|Z80_RD) && !c->prefix_active;
     return s;
 }
 
+static void serialize(emu_cpu *base,emu_state_stream *s)
+{
+    emu_z80 *c=(emu_z80 *)base;
+#define F(M,W) EMU_FIELD(emu_z80,M,W)
+    static const emu_state_field fields[]={F(core.step,2),F(core.addr,2),F(core.dlatch,1),F(core.opcode,1),
+        F(core.hlx_idx,1),EMU_BOOL(emu_z80,core.prefix_active),F(core.pins,8),F(core.int_bits,8),
+        F(core.pc,2),F(core.af,2),F(core.bc,2),F(core.de,2),F(core.hl,2),F(core.ix,2),F(core.iy,2),
+        F(core.wz,2),F(core.sp,2),F(core.ir,2),F(core.af2,2),F(core.bc2,2),F(core.de2,2),F(core.hl2,2),
+        F(core.im,1),EMU_BOOL(emu_z80,core.iff1),EMU_BOOL(emu_z80,core.iff2),F(pins,8),EMU_BOOL(emu_z80,resetting)};
+#undef F
+    EMU_FIELDS(s,c,fields);
+    if(s->reading && (c->core.hlx_idx>2 || c->core.im>2)) s->failed=true;
+}
 emu_cpu *emu_z80_create(void)
 {
-    static const emu_cpu_ops ops={restart,tick_cycle,response,inspect};
+    static const emu_cpu_ops ops={restart,tick_cycle,response,inspect,serialize};
     emu_z80 *cpu=malloc(sizeof *cpu);
     if(!cpu) return NULL;
     cpu->base.ops=&ops; restart(&cpu->base); return &cpu->base;

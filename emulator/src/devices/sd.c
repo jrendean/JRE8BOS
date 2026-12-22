@@ -1,15 +1,24 @@
 #include "jre8emu/sd.h"
+#include "jre8emu/hash.h"
+#include "jre8emu/file.h"
+#include "jre8emu/state.h"
 #include <stdlib.h>
 #include <string.h>
 
 struct emu_sd_overlay { uint32_t lba; uint8_t data[512]; emu_sd_overlay *next; };
 
-void emu_sd_init(emu_sd *s) { memset(s,0,sizeof *s); s->idle=true; }
+void emu_sd_init(emu_sd *s) { memset(s,0,sizeof *s); s->idle=true; s->powered=true; }
 
-void emu_sd_close(emu_sd *s)
+void emu_sd_overlay_discard(emu_sd *s)
 {
     emu_sd_overlay *entry=s->overlay;
     while(entry) { emu_sd_overlay *next=entry->next; free(entry); entry=next; }
+    s->overlay=NULL;
+    s->overlay_dirty=false;
+}
+void emu_sd_close(emu_sd *s)
+{
+    emu_sd_overlay_discard(s);
     if(s->image) fclose(s->image);
     emu_sd_init(s);
 }
@@ -17,20 +26,23 @@ void emu_sd_close(emu_sd *s)
 emu_result emu_sd_open(emu_sd *s,const char *path)
 {
     FILE *image=fopen(path,"rb");
+    uint8_t digest[32];
     long length;
     if(!image) return EMU_IO_ERROR;
     if(fseek(image,0,SEEK_END)!=0 || (length=ftell(image))<512 ||
        length%512 || length>32L*1024L*1024L || fseek(image,0,SEEK_SET)!=0) {
         fclose(image); return EMU_INVALID;
     }
+    if(emu_sha256_file(image,digest)!=EMU_OK) { fclose(image); return EMU_IO_ERROR; }
     emu_sd_close(s); s->image=image; s->sectors=(uint32_t)(length/512);
+    memcpy(s->base_digest,digest,32);
     return EMU_OK;
 }
 
 emu_result emu_sd_sector_read(emu_sd *s,uint32_t lba,uint8_t *data)
 {
     emu_sd_overlay *entry;
-    if(!s->image || lba>=s->sectors) return EMU_INVALID;
+    if(!s->image || !s->powered || lba>=s->sectors) return EMU_INVALID;
     for(entry=s->overlay;entry;entry=entry->next)
         if(entry->lba==lba) { memcpy(data,entry->data,512); ++s->reads; return EMU_OK; }
     if(fseek(s->image,(long)lba*512L,SEEK_SET)!=0 || fread(data,1,512,s->image)!=512) {
@@ -42,14 +54,143 @@ emu_result emu_sd_sector_read(emu_sd *s,uint32_t lba,uint8_t *data)
 emu_result emu_sd_sector_write(emu_sd *s,uint32_t lba,const uint8_t *data)
 {
     emu_sd_overlay *entry;
-    if(!s->image || lba>=s->sectors) return EMU_INVALID;
+    if(!s->image || !s->powered || s->write_protected || lba>=s->sectors) return EMU_INVALID;
     for(entry=s->overlay;entry;entry=entry->next) if(entry->lba==lba) break;
     if(!entry) {
         entry=malloc(sizeof *entry);
         if(!entry) return EMU_IO_ERROR;
         entry->lba=lba; entry->next=s->overlay; s->overlay=entry;
     }
-    memcpy(entry->data,data,512); ++s->writes; return EMU_OK;
+    memcpy(entry->data,data,512); ++s->writes; s->overlay_dirty=true; return EMU_OK;
+}
+
+/* J8OVL version 1 is explicitly little endian; no pointers/native structs.
+ * SHA256 covers header + sorted records, followed by the 32-byte checksum.
+ * This detects corruption/base mismatch; it is not an authentication scheme. */
+static void put32(uint8_t *p,uint32_t n)
+{ unsigned i; for(i=0;i<4;++i) p[i]=(uint8_t)(n>>(i*8)); }
+static uint32_t get32(const uint8_t *p)
+{ return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24); }
+static int compare_lba(const void *a,const void *b)
+{
+    const emu_sd_overlay *const *x=a,*const *y=b;
+    return (*x)->lba<(*y)->lba?-1:(*x)->lba>(*y)->lba?1:0;
+}
+emu_result emu_sd_overlay_save(emu_sd *s,const char *path)
+{
+    emu_sd_overlay *entry,**sorted; uint32_t count=0,i;
+    uint8_t header[48]={ 'J','8','O','V','L',1,0,0 },digest[32],record[516];
+    emu_sha256 hash; FILE *file; char *temporary; bool ok=true; emu_result result;
+    if(!s->image || emu_file_same(s->image,path)) return EMU_INVALID;
+    result=emu_sha256_file(s->image,digest);
+    if(result!=EMU_OK) return result;
+    if(memcmp(digest,s->base_digest,32)) return EMU_INVALID;
+    for(entry=s->overlay;entry;entry=entry->next) ++count;
+    sorted=malloc((count?count:1)*sizeof *sorted); if(!sorted) return EMU_IO_ERROR;
+    i=0; for(entry=s->overlay;entry;entry=entry->next) sorted[i++]=entry;
+    qsort(sorted,count,sizeof *sorted,compare_lba);
+    memcpy(header+8,digest,32); put32(header+40,s->sectors); put32(header+44,count);
+    result=emu_file_begin(path,&file,&temporary);
+    if(result!=EMU_OK) { free(sorted); return result; }
+    emu_sha256_init(&hash); emu_sha256_update(&hash,header,sizeof header);
+    ok=fwrite(header,1,sizeof header,file)==sizeof header;
+    for(i=0;i<count && ok;++i) {
+        put32(record,sorted[i]->lba); memcpy(record+4,sorted[i]->data,512);
+        emu_sha256_update(&hash,record,sizeof record);
+        ok=fwrite(record,1,sizeof record,file)==sizeof record;
+    }
+    emu_sha256_finish(&hash,digest);
+    if(ok) ok=fwrite(digest,1,32,file)==32;
+    free(sorted); result=emu_file_finish(file,temporary,path,ok);
+    if(result==EMU_OK) s->overlay_dirty=false;
+    return result;
+}
+emu_result emu_sd_overlay_load(emu_sd *s,const char *path)
+{
+    uint8_t header[48],record[516],expected[32],actual[32];
+    FILE *file; emu_sd draft; emu_sha256 hash; uint32_t count,i,previous=0;
+    emu_result result=EMU_INVALID; bool valid;
+    if(!s->image || emu_file_same(s->image,path)) return EMU_INVALID;
+    if(emu_sha256_file(s->image,actual)!=EMU_OK) return EMU_IO_ERROR;
+    if(memcmp(actual,s->base_digest,32)) return EMU_INVALID;
+    file=fopen(path,"rb"); if(!file) return EMU_IO_ERROR;
+    emu_sd_init(&draft); draft.image=s->image; draft.sectors=s->sectors;
+    if(fread(header,1,48,file)!=48 || memcmp(header,"J8OVL\1\0\0",8) ||
+       memcmp(header+8,s->base_digest,32) || get32(header+40)!=s->sectors) goto done;
+    count=get32(header+44); if(count>s->sectors) goto done;
+    emu_sha256_init(&hash); emu_sha256_update(&hash,header,48);
+    for(i=0;i<count;++i) {
+        uint32_t lba;
+        if(fread(record,1,516,file)!=516) goto done;
+        emu_sha256_update(&hash,record,516); lba=get32(record);
+        if(lba>=s->sectors || (i && lba<=previous)) goto done;
+        previous=lba; result=emu_sd_sector_write(&draft,lba,record+4);
+        if(result!=EMU_OK) goto done;
+        result=EMU_INVALID;
+    }
+    emu_sha256_finish(&hash,actual);
+    valid=fread(expected,1,32,file)==32 && !memcmp(expected,actual,32) && fgetc(file)==EOF && !ferror(file);
+    if(valid) result=EMU_OK;
+done:
+    if(fclose(file)) result=EMU_IO_ERROR;
+    if(result==EMU_OK) { emu_sd_overlay_discard(s); s->overlay=draft.overlay; draft.overlay=NULL; }
+    emu_sd_overlay_discard(&draft); return result;
+}
+void emu_sd_power(emu_sd *s,bool powered)
+{
+    s->powered=powered; s->selected=false; s->idle=true; s->initialized=false;
+    s->app=false; s->crc_enabled=false; s->startup_clocks=0; s->command_count=0;
+    s->response_at=s->response_count=s->write_count=0;
+    s->write_pending=s->multi_write=s->multi_read=false; s->busy_until=0;
+    /* Completed sectors persist in the overlay. An incomplete token is lost. */
+}
+void emu_sd_serialize(emu_sd *card,emu_state_stream *s)
+{
+    uint32_t count=0,i,base_sectors=card->sectors,previous=0; emu_sd_overlay *entry,**sorted=NULL;
+    uint8_t identity[32]; bool dirty;
+#define F(M,W) EMU_FIELD(emu_sd,M,W)
+#define B(M) EMU_BOOL(emu_sd,M)
+    static const emu_state_field fields[]={F(sectors,4),B(selected),B(idle),B(app),B(crc_enabled),B(initialized),
+        F(command,1),F(command_count,1),F(response,1),F(response_at,4),F(response_count,4),F(startup_clocks,4),
+        F(write_data,1),F(write_count,4),B(write_pending),B(multi_write),F(write_lba,4),F(busy_until,8),
+        F(commands,8),F(reads,8),F(writes,8),B(io_error),F(base_digest,1),B(multi_read),B(sdsc),B(powered),
+        B(write_protected),B(overlay_dirty),F(read_lba,4)};
+    static const emu_state_field counter[]={ {0,1,4} };
+#undef F
+#undef B
+    memcpy(identity,card->base_digest,32);
+    EMU_FIELDS(s,card,fields);
+    if(s->reading && (card->sectors!=base_sectors || memcmp(identity,card->base_digest,32) ||
+       card->command_count>5 || card->response_count>520 || card->response_at>card->response_count ||
+       card->write_count>514 || card->startup_clocks>80)) s->failed=true;
+    dirty=card->overlay_dirty;
+    if(!s->reading) for(entry=card->overlay;entry;entry=entry->next) ++count;
+    EMU_FIELDS(s,&count,counter); if(count>card->sectors) s->failed=true;
+    if(!s->reading && count && !s->failed) {
+        sorted=malloc(count*sizeof *sorted);
+        if(!sorted) s->failed=true;
+        else { i=0; for(entry=card->overlay;entry;entry=entry->next) sorted[i++]=entry;
+            qsort(sorted,count,sizeof *sorted,compare_lba); }
+    }
+    for(i=0;i<count && !s->failed;++i) {
+        uint32_t lba=s->reading?0:sorted[i]->lba; uint8_t data[512];
+        EMU_FIELDS(s,&lba,counter);
+        if(!s->reading) memcpy(data,sorted[i]->data,512);
+        emu_state_bytes(s,data,512);
+        if(s->reading && !s->failed) {
+            if((i && lba<=previous) || lba>=card->sectors) s->failed=true;
+            else {
+                /* Restore completed writes even if the snapshotted card has
+                 * since been powered off or write-protected. */
+                emu_sd_overlay *loaded=malloc(sizeof *loaded);
+                if(!loaded) s->failed=true;
+                else { loaded->lba=lba; memcpy(loaded->data,data,512); loaded->next=card->overlay; card->overlay=loaded; }
+            }
+        }
+        previous=lba;
+    }
+    free(sorted);
+    card->overlay_dirty=dirty;
 }
 
 static uint16_t crc16(const uint8_t *bytes,unsigned count)
@@ -104,7 +245,8 @@ static void command(emu_sd *s)
     }
     switch(cmd) {
     case 0:
-        s->idle=true; s->initialized=false; s->response[1]=1; s->crc_enabled=false; break;
+        s->idle=true; s->initialized=false; s->response[1]=1; s->crc_enabled=false;
+        s->multi_read=s->multi_write=s->write_pending=false; break;
     case 8:
         s->response[2]=0; s->response[3]=0; s->response[4]=1;
         s->response[5]=(uint8_t)arg; s->response_count=6;
@@ -113,9 +255,10 @@ static void command(emu_sd *s)
     case 55: s->app=true; break;
     case 41:
         if(!app) { s->response[1]|=4; break; }
+        if(!s->sdsc && !(arg&0x40000000)) break;
         s->idle=false; s->initialized=true; s->response[1]=0; break;
     case 58:
-        s->response[2]=(uint8_t)(s->initialized?0xc0:0x40);
+        s->response[2]=(uint8_t)((s->initialized?0x80:0)|(s->sdsc?0:0x40));
         s->response[3]=0xff; s->response[4]=0x80; s->response[5]=0;
         s->response_count=6; break;
     case 59: s->crc_enabled=(arg&1)!=0; break;
@@ -127,18 +270,36 @@ static void command(emu_sd *s)
         data[0]=0x40; data[3]=0x32; data[4]=0x5b; data[5]=0x59;
         data[7]=(uint8_t)((size>>16)&63); data[8]=(uint8_t)(size>>8); data[9]=(uint8_t)size;
         data[10]=0x7f; data[11]=0x80; data[12]=0x0a; data[14]=0x40;
+        if(s->sdsc) {
+            unsigned multiplier=0; uint32_t units_sdsc=s->sectors/4;
+            if(s->sectors%4) { s->response[1]|=0x40; break; }
+            while(units_sdsc>4096 && multiplier<7) { ++multiplier; units_sdsc>>=1; }
+            if(!units_sdsc || units_sdsc>4096 || ((units_sdsc<<(multiplier+2))!=s->sectors)) {
+                s->response[1]|=0x40; break;
+            }
+            size=units_sdsc-1; data[0]=0; data[5]=9;
+            data[6]=(uint8_t)((size>>10)&3); data[7]=(uint8_t)(size>>2);
+            data[8]=(uint8_t)((size&3)<<6); data[9]=(uint8_t)(multiplier>>1);
+            data[10]=(uint8_t)((multiplier&1)<<7);
+        }
         data[15]=crc7(data,15); data_reply(s,data,16); break;
     }
     case 10:
         data[0]=0x7f; memcpy(data+1,"JREEMU",6); data[15]=crc7(data,15);
         data_reply(s,data,16); break;
-    case 17:
+    case 12:
+        s->multi_read=false; s->write_pending=false; s->multi_write=false;
+        s->busy_until=0; break;
+    case 17: case 18:
         if(!s->initialized) { s->response[1]=1; break; }
+        if(s->sdsc) { if(arg&511) { s->response[1]=0x40; break; } arg>>=9; }
         if(arg>=s->sectors) { s->response[1]=0x20; break; }
         if(emu_sd_sector_read(s,arg,data)!=EMU_OK) { s->response[2]=1; s->response_count=3; break; }
-        data_reply(s,data,512); break;
+        data_reply(s,data,512); s->multi_read=cmd==18; s->read_lba=arg+1; break;
     case 24: case 25:
         if(!s->initialized) { s->response[1]=1; break; }
+        if(s->write_protected) { s->response[1]=0x40; break; }
+        if(s->sdsc) { if(arg&511) { s->response[1]=0x40; break; } arg>>=9; }
         if(arg>=s->sectors) { s->response[1]=0x20; break; }
         s->write_lba=arg; s->write_count=0; s->write_pending=true;
         s->multi_write=cmd==25; break;
@@ -152,16 +313,32 @@ void emu_sd_select(emu_sd *s,bool selected)
     if(s->selected==selected) return;
     s->selected=selected; s->command_count=0; s->response_count=0; s->response_at=0;
     s->write_pending=false; s->write_count=0;
+    s->multi_read=false;
     /* APP_CMD survives CS changes; power/idle state and programming busy do too. */
 }
 
 uint8_t emu_sd_transfer(emu_sd *s,uint8_t data,emu_tick tick)
 {
-    if(!s->image) return 0xff;
+    if(!s->image || !s->powered) return 0xff;
     if(!s->selected) { if(s->startup_clocks<80) s->startup_clocks+=8; return 0xff; }
     if(s->startup_clocks<74) return 0xff;
+    /* CMD12 can stop a multiple read without an extra data block, including
+     * while MISO is shifting the previous block. MOSI is independent. */
+    if(s->multi_read && (s->command_count || (data&0xc0)==0x40)) {
+        s->command[s->command_count++]=data;
+        if(s->command_count==6) { s->command_count=0; command(s); }
+        return 0xff;
+    }
     if(s->response_at<s->response_count) return s->response[s->response_at++];
     if(tick<s->busy_until) return 0;
+    if(s->multi_read) {
+        uint8_t bytes[512];
+        if(s->read_lba>=s->sectors || emu_sd_sector_read(s,s->read_lba,bytes)!=EMU_OK) {
+            s->multi_read=false; return 8;
+        }
+        ++s->read_lba; data_reply(s,bytes,512); s->response_at=3;
+        return s->response[2];
+    }
     if(s->write_pending) {
         if(s->write_count==0) {
             if(s->multi_write && data==0xfd) { s->write_pending=false; return 0xff; }

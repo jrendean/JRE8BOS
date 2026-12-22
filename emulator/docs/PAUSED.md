@@ -1,5 +1,10 @@
 # Emulator checkpoint and deferred work
 
+**Resumed 2026-12-11 by explicit user instruction.** This page retains the
+historical pause and its resume inventory. Current execution and hardware
+identity are in [WORK_STATUS](WORK_STATUS.md); the old pause no longer blocks
+the authorized existing-system work. New processors/platforms remain excluded.
+
 Paused at the user's request on 2026-11-25. Active development moves to
 [portable BASIC](../../docs/basic/BASIC_PLAN.md). Existing emulator builds remain
 available for running software; using them for BASIC acceptance is not a

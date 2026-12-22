@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [switch]$Test,
-    [string]$VisualStudioPath
+    [string]$VisualStudioPath,
+    [string]$OutDir='output/emulator/msvc'
 )
 
 # Native host build. CMake owns the source lists and test registration.
@@ -30,7 +31,9 @@ if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue) -or -not $env:Window
     throw 'The MSVC/Windows SDK environment is incomplete. Modify Visual Studio to install Desktop development with C++, or repair that workload.'
 }
 $emuRoot = $PSScriptRoot
-$buildRoot = Join-Path (Split-Path $emuRoot -Parent) 'output/emulator/msvc'
+$buildRoot = if ([IO.Path]::IsPathRooted($OutDir)) { $OutDir } else {
+    Join-Path (Split-Path $emuRoot -Parent) $OutDir
+}
 $cmake = Get-Command cmake.exe -ErrorAction SilentlyContinue
 if (-not $cmake) {
     throw 'Install the C++ CMake tools for Windows component in Visual Studio, or add CMake 3.20+ to PATH.'

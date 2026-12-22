@@ -1,4 +1,5 @@
 #include "jre8emu/machine.h"
+#include "jre8emu/hash.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -84,6 +85,65 @@ static void test_sd(void)
     for(i=0;i<sizeof bytes;++i) CHECK(bytes[i]==(uint8_t)i);
     CHECK(remove(path)==0);
 }
+static void test_sd_persistence(void)
+{
+    const char *path="jre8emu-persist.img",*overlay="jre8emu-persist.ovl";
+    static const uint8_t abc_digest[32]={0xba,0x78,0x16,0xbf,0x8f,0x01,0xcf,0xea,
+        0x41,0x41,0x40,0xde,0x5d,0xae,0x22,0x23,0xb0,0x03,0x61,0xa3,0x96,0x17,0x7a,0x9c,
+        0xb4,0x10,0xff,0x61,0xf2,0x00,0x15,0xad};
+    emu_sd s; emu_sha256 hash; uint8_t bytes[512]={0},check[512],digest[32];
+    emu_tick tick=0; unsigned i; FILE *file=fopen(path,"wbx"); CHECK(file);
+    for(i=0;i<8;++i) CHECK(fwrite(bytes,1,512,file)==512);
+    CHECK(!fclose(file)); emu_sha256_init(&hash);
+    emu_sha256_update(&hash,"a",1); emu_sha256_update(&hash,"bc",2);
+    emu_sha256_finish(&hash,digest); CHECK(!memcmp(digest,abc_digest,32));
+    emu_sd_init(&s); CHECK(emu_sd_open(&s,path)==EMU_OK);
+    memset(bytes,0x5a,512); CHECK(emu_sd_sector_write(&s,3,bytes)==EMU_OK);
+    CHECK(emu_sd_overlay_save(&s,path)==EMU_INVALID);
+    CHECK(emu_sd_overlay_save(&s,overlay)==EMU_OK);
+    emu_sd_close(&s); CHECK(emu_sd_open(&s,path)==EMU_OK);
+    CHECK(emu_sd_sector_read(&s,3,check)==EMU_OK && check[0]==0);
+    CHECK(emu_sd_overlay_load(&s,overlay)==EMU_OK);
+    CHECK(emu_sd_sector_read(&s,3,check)==EMU_OK && !memcmp(check,bytes,512));
+    file=fopen(overlay,"r+b"); CHECK(file && !fseek(file,52,SEEK_SET));
+    CHECK(fputc(1,file)!=EOF && !fclose(file));
+    CHECK(emu_sd_overlay_load(&s,overlay)==EMU_INVALID);
+    CHECK(emu_sd_sector_read(&s,3,check)==EMU_OK && check[0]==0x5a);
+    CHECK(emu_sd_overlay_save(&s,overlay)==EMU_OK); /* atomic replacement */
+    emu_sd_overlay_discard(&s); CHECK(emu_sd_sector_read(&s,3,check)==EMU_OK && check[0]==0);
+    s.initialized=true; s.idle=false; s.startup_clocks=80; emu_sd_select(&s,true);
+    CHECK(command(&s,18,0,1,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
+    for(i=0;i<514;++i) transfer(&s,0xff,&tick);
+    CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
+    CHECK(command(&s,12,0,1,&tick)==0 && !s.multi_read);
+    s.sdsc=true;
+    CHECK(command(&s,9,0,1,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
+    for(i=0;i<16;++i) check[i]=transfer(&s,0xff,&tick);
+    transfer(&s,0xff,&tick); transfer(&s,0xff,&tick);
+    {
+        uint32_t size=((uint32_t)(check[6]&3)<<10)|((uint32_t)check[7]<<2)|(check[8]>>6);
+        unsigned multiplier=((check[9]&3)<<1)|(check[10]>>7);
+        CHECK((check[0]>>6)==0 && (check[5]&15)==9 && ((size+1)<<(multiplier+2))==s.sectors);
+    }
+    CHECK(command(&s,17,1,1,&tick)==0x40);
+    CHECK(command(&s,17,512,1,&tick)==0);
+    for(i=0;i<516;++i) transfer(&s,0xff,&tick);
+    s.write_protected=true; CHECK(command(&s,24,512,1,&tick)==0x40);
+    s.write_protected=false; CHECK(command(&s,24,512,1,&tick)==0);
+    memset(bytes,0x66,sizeof bytes); CHECK(emu_sd_sector_write(&s,7,bytes)==EMU_OK);
+    transfer(&s,0xfe,&tick); transfer(&s,0x99,&tick);
+    emu_sd_power(&s,false); CHECK(transfer(&s,0xff,&tick)==0xff);
+    emu_sd_power(&s,true); CHECK(!s.initialized && !s.write_pending);
+    CHECK(emu_sd_sector_read(&s,1,check)==EMU_OK && check[0]==0);
+    CHECK(emu_sd_sector_read(&s,7,check)==EMU_OK && check[0]==0x66);
+    emu_sd_close(&s);
+    file=fopen(path,"r+b"); CHECK(file && fputc(1,file)!=EOF && !fclose(file));
+    CHECK(emu_sd_open(&s,path)==EMU_OK);
+    CHECK(emu_sd_overlay_load(&s,overlay)==EMU_INVALID && !s.overlay);
+    emu_sd_close(&s); CHECK(!remove(path) && !remove(overlay));
+}
 
 static void line(emu_rtc *r,bool scl,bool sda) { emu_rtc_lines(r,scl,sda); }
 static void start(emu_rtc *r) { line(r,true,true); line(r,true,false); line(r,false,false); }
@@ -115,8 +175,92 @@ static void test_rtc(void)
     r.regs[0]=0; emu_rtc_advance(&r,3000000000); CHECK(r.regs[0]==0);
     CHECK(r.regs[0x20]==0xa5); emu_rtc_bus_reset(&r); CHECK(r.regs[0x20]==0xa5);
 }
+static void rtc_write(emu_rtc *r,uint8_t address,uint8_t value)
+{
+    start(r); CHECK(send(r,0xde) && send(r,address) && send(r,value)); stop(r);
+}
+static void test_rtc_extended(void)
+{
+    emu_rtc r; uint8_t second_before;
+    emu_rtc_init(&r);
+    rtc_write(&r,1,0xff); CHECK(r.regs[1]==0x7f);
+    rtc_write(&r,9,0xff); CHECK(r.regs[9]==0);
+    rtc_write(&r,0x18,0xff); CHECK(r.regs[0x18]==0);
+    rtc_write(&r,1,0x59); rtc_write(&r,0,0xd9);
+    start(&r); CHECK(send(&r,0xde) && send(&r,0)); start(&r); CHECK(send(&r,0xdf));
+    second_before=get(&r,true); CHECK(second_before==0xd9);
+    emu_rtc_advance(&r,1000000000);
+    CHECK(r.regs[1]==0 && get(&r,false)==0x59); stop(&r); /* coherent burst */
+    rtc_write(&r,0x0a,1); rtc_write(&r,0x0d,0); rtc_write(&r,7,0x10);
+    CHECK(emu_rtc_mfp(&r)); emu_rtc_advance(&r,2000000000);
+    CHECK((r.regs[0x0d]&8) && !emu_rtc_mfp(&r));
+    rtc_write(&r,0x0d,0); CHECK(emu_rtc_mfp(&r));
+    rtc_write(&r,7,0x40); CHECK(!emu_rtc_mfp(&r));
+    emu_rtc_advance(&r,2500000000); CHECK(emu_rtc_mfp(&r));
+    rtc_write(&r,3,0x0f); rtc_write(&r,0x20,0xa5);
+    emu_rtc_power(&r,false,true); CHECK(r.regs[3]&0x10);
+    start(&r); CHECK(!send(&r,0xde)); stop(&r); /* backup disables I2C */
+    emu_rtc_advance(&r,3500000000); emu_rtc_power(&r,true,true);
+    CHECK((r.regs[3]&0x10) && r.regs[0x20]==0xa5 && r.regs[0x18]==0);
+    CHECK(r.regs[0x1f]!=0); rtc_write(&r,3,0xff);
+    CHECK(!(r.regs[3]&0x10) && r.regs[0x1f]==0);
+    emu_rtc_power(&r,false,false); CHECK(r.regs[0x20]==0 && !(r.regs[0]&0x80));
+    emu_rtc_power(&r,true,true); rtc_write(&r,0,0x80);
+    rtc_write(&r,8,0xff); emu_rtc_advance(&r,r.now+60000000000);
+    CHECK(r.fraction==7751464); /* 254/32768 seconds, integer-ns profile */
+    rtc_write(&r,0,0x80); rtc_write(&r,8,0x7f);
+    emu_rtc_advance(&r,r.now+60000000000); CHECK(r.fraction==992248536);
+}
 static void gpio_write(emu_gpio *g,uint8_t reg,uint8_t data)
 { CHECK(emu_gpio_access(g,reg,EMU_WRITE,&data)==EMU_OK); }
+static void lcd_write_byte(emu_gpio *g,uint8_t data,bool rs)
+{
+    unsigned shift; uint8_t control=rs?0x20:0;
+    emu_gpio_advance(g,g->now+2000000);
+    gpio_write(g,3,0x81);
+    for(shift=0;shift<2;++shift) {
+        gpio_write(g,0,(uint8_t)((data>>(shift?0:4))&15));
+        gpio_write(g,2,(uint8_t)(control|0x80)); gpio_write(g,2,control);
+    }
+}
+static uint8_t lcd_read_byte(emu_gpio *g,bool rs)
+{
+    uint8_t hi,lo,control=(uint8_t)(0x40|(rs?0x20:0));
+    gpio_write(g,3,0x91);
+    gpio_write(g,2,(uint8_t)(control|0x80)); hi=emu_gpio_peek(g,0)&15;
+    gpio_write(g,2,control);
+    gpio_write(g,2,(uint8_t)(control|0x80)); lo=emu_gpio_peek(g,0)&15;
+    gpio_write(g,2,control); return (uint8_t)((hi<<4)|lo);
+}
+static void test_lcd_bus(void)
+{
+    emu_gpio g,before; uint8_t address;
+    emu_gpio_init(&g); g.lcd_four_bit=true;
+    lcd_write_byte(&g,0x28,false); /* two-line, four-bit interface */
+    lcd_write_byte(&g,0xa7,false); lcd_write_byte(&g,'X',true);
+    CHECK(g.lcd_ddram[0x27]=='X' && g.lcd_address==0x40);
+    CHECK(lcd_read_byte(&g,false)&0x80); /* status never advances AC */
+    CHECK(g.lcd_address==0x40);
+    lcd_write_byte(&g,0xa7,false); emu_gpio_advance(&g,g.now+40000);
+    CHECK(lcd_read_byte(&g,true)=='X' && g.lcd_address==0x40);
+    lcd_write_byte(&g,0x04,false); lcd_write_byte(&g,0xc0,false);
+    lcd_write_byte(&g,'Y',true); CHECK(g.lcd_address==0x27);
+    lcd_write_byte(&g,0x7f,false); lcd_write_byte(&g,0xff,true);
+    CHECK(g.lcd_cgram[63]==31 && g.lcd_address==62);
+    lcd_write_byte(&g,0x06,false); lcd_write_byte(&g,0x7f,false);
+    lcd_write_byte(&g,7,true); CHECK(g.lcd_address==0);
+    lcd_write_byte(&g,0x80,false); address=g.lcd_address;
+    lcd_write_byte(&g,0x18,false); CHECK(g.lcd_shift==1 && g.lcd_address==address);
+    lcd_write_byte(&g,0x1c,false); CHECK(g.lcd_shift==0);
+    lcd_write_byte(&g,0x07,false); lcd_write_byte(&g,'Z',true);
+    CHECK(g.lcd_shift==1 && g.lcd_address==1);
+    lcd_write_byte(&g,0x03,false); CHECK(g.lcd_shift==0 && g.lcd_ddram[0]=='Z');
+    lcd_write_byte(&g,0x01,false); CHECK(g.lcd_ddram[0]==' ' && g.lcd_address==0);
+    before=g; (void)emu_gpio_peek(&g,0); CHECK(!memcmp(&g,&before,sizeof g));
+    lcd_write_byte(&g,0x20,false); lcd_write_byte(&g,0xcf,false);
+    lcd_write_byte(&g,'S',true); CHECK(g.lcd_address==0);
+    emu_gpio_reset(&g); CHECK(g.lcd_ddram[0x4f]=='S'); /* board reset is not LCD power removal */
+}
 static void test_gpio(void)
 {
     emu_gpio g; unsigned i; uint32_t packet=0;
@@ -138,7 +282,7 @@ static void test_gpio(void)
 }
 int main(void)
 {
-    test_vera(); test_sd(); test_rtc(); test_gpio();
+    test_vera(); test_sd(); test_sd_persistence(); test_rtc(); test_rtc_extended(); test_gpio(); test_lcd_bus();
     puts("PASS: VERA ports/SPI deadlines, SD protocol/CRC/overlay, RTC I2C/rollover, 8255/adapter transport");
     return 0;
 }

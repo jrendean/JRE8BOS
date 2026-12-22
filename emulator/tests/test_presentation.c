@@ -161,7 +161,7 @@ static void test_audio(void)
 static void test_lcd(void)
 {
     emu_gpio g,before; uint8_t dots[8]; unsigned i;
-    emu_gpio_init(&g); g.lcd_display=4; g.lcd_ddram[0]='A';
+    emu_gpio_init(&g); g.lcd_function=8; g.lcd_display=4; g.lcd_ddram[0]='A';
     before=g; emu_lcd_cell(&g,0,0,dots);
     CHECK(dots[0]==14 && dots[1]==17 && dots[4]==31 && dots[7]==0);
     CHECK(!memcmp(&g,&before,sizeof g));
@@ -182,6 +182,20 @@ static void test_lcd(void)
     g.lcd_display=4; emu_lcd_cell(&g,20,0,dots);
     for(i=0;i<8;++i) CHECK(dots[i]==0);
     emu_lcd_cell(&g,0,4,dots); for(i=0;i<8;++i) CHECK(dots[i]==0);
+    g.lcd_shift=1; g.lcd_ddram[1]='A';
+    emu_lcd_cell(&g,0,0,dots); CHECK(dots[0]==14 && dots[4]==31);
+    g.lcd_shift=39; g.lcd_ddram[39]='A';
+    emu_lcd_cell(&g,0,0,dots); CHECK(dots[0]==14);
+    {
+        uint8_t full[11];
+        g.lcd_shift=0; g.lcd_function=4; g.lcd_display=6;
+        g.lcd_ddram[0]=2; g.lcd_cgram[16]=7; g.lcd_cgram[25]=21; g.lcd_address=0;
+        CHECK(emu_lcd_cell_rows(&g,0,0,full)==11);
+        CHECK(full[0]==7 && full[9]==21 && full[10]==31);
+        g.lcd_ddram[0]=3; CHECK(emu_lcd_cell_rows(&g,0,0,full)==11 && full[9]==21);
+        CHECK(emu_lcd_cell_rows(&g,0,1,full)==11);
+        for(i=0;i<11;++i) CHECK(full[i]==0);
+    }
     puts("PASS: LCD dot rows, 20x4 addressing, CGRAM aliases, cursor, virtual-time blink and display-off");
 }
 int main(void)

@@ -5,7 +5,7 @@ static const emu_board boards[] = {
     { EMU_6502, "6502", "W65C02S",
       "src/firmware/IO/6502/6502Decoder.PLD (revision 02)",
       "src/firmware/MMU/Common/JRE8MMU.PLD (revision 10)" },
-    { EMU_Z80, "z80", "Z80 (10 MHz board; exact part unconfirmed)",
+    { EMU_Z80, "z80", "Z80 Z84C0010PEG (10 MHz board)",
       "src/firmware/IO/Z80/Z80Decoder.PLD (revision 05)",
       "src/firmware/MMU/Common/JRE8MMU.PLD (revision 10)" }
 };

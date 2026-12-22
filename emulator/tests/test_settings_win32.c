@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define CHECK(c) do { if(!(c)){fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c);exit(1);} } while(0)
+#define CHECK(c) do { if(!(c)){fprintf(stderr,"%s:%d: %s (Win32 error %lu)\n",__FILE__,__LINE__,#c,GetLastError());exit(1);} } while(0)
 int main(int argc,char **argv)
 {
     desktop_settings a,b; char root[1024],file[1024],base[MAX_PATH]; unsigned i;

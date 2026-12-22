@@ -110,9 +110,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   alias cleanup; document physical-card removals because copy-only upgrades do
   not propagate deletions. Test cached launches as well as qualified paths.
 
-- As of 2026-11-25, emulator feature work is paused at `emulator/docs/PAUSED.md`.
-  Prioritize portable BASIC and its JRE8BOS/file bindings. The existing emulator
-  may run guest acceptance tests; do not resume device work incidentally.
+- Emulator feature work resumed by explicit user instruction, 2026-12-11, for
+  the existing 6502/Z80 systems. Follow `emulator/docs/WORK_STATUS.md` and the
+  accuracy record; the historical pause is superseded. New processors/platforms
+  remain outside this batch. Keep real guest I/O and one shared C device core.
 
 - The LCD controller is HD44780 (user-confirmed). Render character dot matrices
   and CGRAM on an LCD surface; keep surrounding information on the native panel

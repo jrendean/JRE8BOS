@@ -12,6 +12,12 @@ add_library(jre8emu_core STATIC
     src/core/scheduler.c
     src/core/runner.c
     src/core/rom.c
+    src/core/hash.c
+    src/core/file.c
+    src/core/state.c
+    src/core/snapshot.c
+    src/core/debug.c
+    src/core/replay.c
     src/cpu/w65c02.c
     src/cpu/cpu.c
     src/cpu/z80.c
@@ -42,6 +48,9 @@ if(WIN32)
 endif()
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(jre8emu_snapshot_tests tests/test_snapshot.c)
+    target_link_libraries(jre8emu_snapshot_tests PRIVATE jre8emu_core)
+    add_test(NAME snapshots COMMAND jre8emu_snapshot_tests)
     add_executable(jre8emu_sd_driver_tests tests/test_sd_driver.c
         ../src/drivers/driver_vera_sd.c ../src/drivers/driver_vera_sd_write.c)
     target_include_directories(jre8emu_sd_driver_tests PRIVATE ../src/include)

@@ -1,8 +1,8 @@
 # JRE8BOS host emulator
 
-Development paused on 2026-11-25 while work moves to portable BASIC. The
-[checkpoint and resume backlog](docs/PAUSED.md) records remaining work.
-Existing builds remain usable for guest software testing.
+Development resumed by user instruction, 2026-12-11, for the existing 6502/Z80
+systems. [Current execution](docs/WORK_STATUS.md) records scope and evidence;
+the [historical checkpoint](docs/PAUSED.md) retains the earlier pause inventory.
 
 SD staging automatically refreshes the managed `output/emulator/images/<cpu>/sdcard.img`
 for each CPU. `run.ps1` also checks both staged folders before launching, covering
@@ -51,8 +51,8 @@ virtual CPU/device clock relationships but runs as fast as the PC permits.
 Slow hosts can fall behind the real-time target. Turbo playback remains muted.
 
 **CPU** selects W65C02S or Z80 and starts a fresh emulated system with that
-CPU's saved settings. RAM/devices restart and the previous session's volatile
-disk writes are discarded. A ROM/image load failure keeps the current session.
+CPU's saved settings. RAM/devices restart; unsaved disk changes prompt for
+save/discard first. A ROM/image load failure keeps the current session.
 The **Serial** checkbox shows/hides the optional terminal; it is hidden by
 default. Closing the serial window hides it while the UART continues running.
 
@@ -92,10 +92,10 @@ and below it when the drag ends. The picture keeps its 4:3 aspect ratio.
 - **System panel:** live UART MCR LEDs, HD44780-style 20x4 LCD with a green
   backlight, bezel and individual 5x8 dots, CGRAM glyphs, underline cursor and
   virtual-time blinking; CPU/bank/SD state, pause/resume, reset, speed and mute.
-  Geometry follows the guest driver; exact module/CGROM variant is unconfirmed.
-  Reset restarts the board models while preserving RAM/RTC and the volatile SD
+  The installed LCM2004E is 20x4; its CGROM variant remains unidentified.
+  Reset restarts the board models while preserving RAM/RTC and the SD
   overlay; physical reset domains remain provisional. Closing VERA or the panel
-  ends the session and discards volatile SD writes.
+  ends the session after offering to save unsaved SD changes.
 
 **Hide information / Show information** collapses just the live information
 area, leaving all controls available. The preference is per CPU. Expanded
@@ -110,7 +110,8 @@ on the next poll. The panel can assign keyboard controller mode to any one of
 the four ports: arrows, Z=B, X=A, A=Y, S=X, Q=L, W=R, Enter=Start,
 right Shift=Select. These keys are consumed by controller mode; choose
 **Keyboard: PS/2** for normal typing. General HID/DirectInput and custom bindings
-remain open. Mouse wheel/extra buttons and pointer locking are not implemented.
+remain open. Mouse wheel packets are supported; extra buttons and pointer
+locking remain unimplemented.
 
 PSG/PCM audio goes to the Windows default playback device. Turbo is muted;
 pause/mute/host underruns never alter guest audio state. Switch to **Real time**
@@ -255,8 +256,8 @@ Requires existing guest ROM/staged binaries. The image generator creates a new
 16 MiB FAT16 image with deterministic names/metadata and refuses to overwrite an
 existing image. Reuse an image directly or choose a new destination. The guest
 traverses FAT and runs both loaders normally. The base image opens read-only;
-guest writes go to a volatile overlay discarded on exit. Persistent overlays
-and snapshots remain open. Images are currently limited to 32 MiB.
+guest writes go to an in-memory overlay. Save it explicitly using the sidecar
+options below; otherwise it is discarded on exit. Images are limited to 32 MiB.
 
 `--cpu-hz` and `--uart-hz` are simulation settings, not confirmed installed
 clocks. UART defaults to a 1,843,200 Hz reference; divisor 3 gives 38,400 baud.
@@ -275,8 +276,9 @@ ms; choose a later time for commands after boot. Input files are limited to
 4,096 bytes; the actual receiver FIFO remains 16 bytes, so input faster than
 the guest consumes can cause a modeled overrun. The RTC starts at deterministic
 **2000-01-01 00:00:00**, advances in virtual time, and survives CPU reset in
-memory. Persistence, battery domains, alarms and calibration effects remain
-open; there is no host wall-clock synchronization.
+memory. Register masks, coherent reads, alarms/MFP, trimming and explicit
+battery/power transitions have functional fixtures. Snapshots persist this
+state; there is no separate RTC file or host wall-clock synchronization.
 For a CSV trace, append `--trace output\emulator\msvc\boot.csv`. The pathname
 must be new; pick another name to retain prior captures. On Linux/WSL the same
 arguments work with `output/emulator/posix/jre8emu` and forward-slash paths.
@@ -308,3 +310,40 @@ cases use 1 MHz, 80 million cycles and input at 40,000 virtual ms.
 SPI control bits follow original VERA RTL. A suspected mismatch in the current
 guest driver's Slow Clock/Auto-TX constants is documented in
 [VERA_SPI_REVIEW.md](../docs/hardware/VERA_SPI_REVIEW.md); guest code is unchanged.
+
+## Save SD changes, snapshots and input recordings
+
+Headless runs accept `--sd-overlay-in FILE` and `--sd-overlay-out FILE`.
+Use the same sidecar for both to continue and save a session. The base SD image
+remains read-only; sidecars check its SHA-256 identity. Failed loads retain
+existing writes, and saves publish through a temporary file and atomic replace.
+`--sd-mode sdsc` selects byte-addressed SDv2 SDSC; the default is synthetic SDHC.
+Small development images do not represent a commercially conforming SDHC capacity.
+
+`--snapshot-out FILE` saves the CPU, RAM, virtual clocks, devices, pending
+transactions, host input and SD overlay. Resume using `--snapshot-in FILE`
+with the same `--machine`, ROM and base image. Supply `--cpu-hz` as usual;
+the snapshot restores its saved frequency and `--cycles` runs additional cycles.
+Snapshot format 1 encodes explicit little-endian fields and a checksum; it is
+not a native struct dump. It supports the built-in CPU scheduler and excludes
+custom scheduled events and interrupt-acknowledge callbacks. Host terminal
+contents, settings and queued speaker samples are outside the snapshot.
+
+The desktop **State** menu offers save/load snapshots, instruction stepping
+and input recording; **Storage** offers SD save/load/discard, and **Audio**
+offers reconnect. Loading a snapshot pauses the system.
+Leaving a session with unsaved SD changes prompts to save or discard them.
+**Record inputs** writes a companion `<recording>.state`; stop recording
+to save the `.replay` file. Replay it headlessly with the companion snapshot,
+`--replay FILE` and an additional cycle budget. Recording captures serial,
+keyboard, mouse, wheel, controller, release and adapter-drain events at virtual
+ticks. Changes to CPU/clock/reset/storage are blocked while recording. Initial
+state hashes must match; only recorded events drive headless replay.
+
+`--debug-script FILE` accepts `regs`, `peek memory|io ADDRESS COUNT`,
+`break ADDRESS`, `watch memory|io read|write FIRST LAST`, `run CYCLES`,
+`step INSTRUCTIONS` and `clear`. Numbers are decimal or `0x` hexadecimal;
+`#` starts a comment. Peeks use the side-effect-free device inspection path.
+Run `emulator/tests/smoke_state.ps1 -Executable <headless-exe>` for bounded
+both-CPU CLI acceptance. Native CTest covers mid-instruction continuation,
+device half-transactions, replay and rejected loads.

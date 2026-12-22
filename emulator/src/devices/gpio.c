@@ -6,6 +6,23 @@ static uint8_t c_mask(const emu_ppi *p)
 }
 static uint8_t b_pins(const emu_ppi *p) { return (p->control&2)?0xff:p->latch[1]; }
 static uint8_t lcd_pins(const emu_ppi *p) { return p->latch[2]&(uint8_t)~c_mask(p); }
+/* HD44780U ADE-207-272(Z), Rev 0.0, instruction tables and RAM addressing.
+ * Behavioral reference only; see docs/DEVICE_REFERENCES.md. No ROM/font import. */
+static void lcd_step(emu_gpio *g,bool increment)
+{
+    unsigned a=g->lcd_address;
+    if(g->lcd_cgram_mode) a=(a+(increment?1u:63u))&63u;
+    else if(g->lcd_function&8) {
+        if(increment) a=a==0x27?0x40:a==0x67?0:a+1;
+        else a=a==0?0x67:a==0x40?0x27:a-1;
+    } else a=increment?(a==0x4f?0:a+1):(a==0?0x4f:a-1);
+    g->lcd_address=(uint8_t)(a&127u);
+}
+static void lcd_shift(emu_gpio *g,bool right)
+{
+    unsigned width=(g->lcd_function&8)?40u:80u;
+    g->lcd_shift=(uint8_t)((g->lcd_shift+(right?width-1:1))%width);
+}
 void emu_gpio_reset(emu_gpio *g)
 {
     unsigned i;
@@ -32,17 +49,19 @@ static void lcd_byte(emu_gpio *g,uint8_t byte,bool rs)
     if(rs) {
         if(g->lcd_cgram_mode) g->lcd_cgram[g->lcd_address&63]=byte&31;
         else g->lcd_ddram[g->lcd_address&127]=byte;
-        g->lcd_address=(uint8_t)((g->lcd_address+((g->lcd_control&2)?1:127))&127);
+        lcd_step(g,(g->lcd_control&2)!=0);
+        if(!g->lcd_cgram_mode && (g->lcd_control&1)) lcd_shift(g,(g->lcd_control&2)==0);
     } else if(byte&0x80) { g->lcd_address=byte&127; g->lcd_cgram_mode=false; }
     else if(byte&0x40) { g->lcd_address=byte&63; g->lcd_cgram_mode=true; }
-    else if(byte&0x20) g->lcd_four_bit=(byte&0x10)==0;
+    else if(byte&0x20) { g->lcd_four_bit=(byte&0x10)==0; g->lcd_function=byte&0x1c; }
     else if(byte&0x10) {
-        if(!(byte&8)) g->lcd_address=(uint8_t)((g->lcd_address+((byte&4)?1:127))&127);
+        if(byte&8) lcd_shift(g,(byte&4)!=0);
+        else lcd_step(g,(byte&4)!=0);
     } else if(byte&8) g->lcd_display=byte&7;
     else if(byte&4) g->lcd_control=byte&3;
     else if(byte&3) {
-        g->lcd_address=0; g->lcd_cgram_mode=false; g->lcd_busy=g->now+1520000;
-        if(byte&1) memset(g->lcd_ddram,' ',sizeof g->lcd_ddram);
+        g->lcd_address=0; g->lcd_shift=0; g->lcd_cgram_mode=false; g->lcd_busy=g->now+1520000;
+        if(!(byte&2)) { memset(g->lcd_ddram,' ',sizeof g->lcd_ddram); g->lcd_control|=2; }
     }
 }
 static void wires(emu_gpio *g,uint8_t old_c)
@@ -59,10 +78,19 @@ static void wires(emu_gpio *g,uint8_t old_c)
     else if(clock && !g->clock && g->active) { if(++g->bit>=32) g->active=false; }
     g->latch=latch; g->clock=clock;
     if((c&0x80) && !(old_c&0x80) && (c&0x40)) {
-        uint8_t value=(c&0x20)?(g->lcd_cgram_mode?g->lcd_cgram[g->lcd_address&63]:g->lcd_ddram[g->lcd_address&127]):
+        /* Latch once per byte so a rollover/deadline between nibbles cannot
+         * produce a torn status/data value. Debugger peeks never clock this. */
+        if(!g->lcd_read_half) g->lcd_read=(c&0x20)?
+            (g->lcd_cgram_mode?g->lcd_cgram[g->lcd_address&63]:g->lcd_ddram[g->lcd_address&127]):
             (uint8_t)((g->now<g->lcd_busy?0x80:0)|(g->lcd_address&0x7f));
-        g->lcd_nibble=g->lcd_read_half?(value&15):(value>>4);
-        g->lcd_read_half=!g->lcd_read_half;
+        g->lcd_nibble=g->lcd_read_half?(g->lcd_read&15):(g->lcd_read>>4);
+    }
+    if(!(c&0x80) && (old_c&0x80) && (c&0x40)) {
+        bool complete=!g->lcd_four_bit || g->lcd_read_half;
+        g->lcd_read_half=g->lcd_four_bit && !g->lcd_read_half;
+        if(complete && (c&0x20) && g->now>=g->lcd_busy) {
+            lcd_step(g,(g->lcd_control&2)!=0); g->lcd_busy=g->now+37000;
+        }
     }
     if(!(c&0x80) && (old_c&0x80) && !(c&0x40)) {
         uint8_t nibble=p->latch[0]&15;

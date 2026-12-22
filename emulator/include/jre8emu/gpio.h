@@ -9,7 +9,7 @@ typedef struct {
     unsigned input_head, input_count, bit;
     bool latch, clock, active;
     uint8_t lcd_ddram[128], lcd_cgram[64], lcd_address, lcd_control;
-    uint8_t lcd_write, lcd_read, lcd_nibble, lcd_display;
+    uint8_t lcd_write, lcd_read, lcd_nibble, lcd_display, lcd_shift, lcd_function;
     bool lcd_four_bit, lcd_half, lcd_read_half, lcd_cgram_mode;
     emu_tick now, lcd_busy;
 } emu_gpio;

@@ -1,0 +1,26 @@
+# Device behavioral references
+
+Emulator development resumed by explicit user instruction, 2026-12-11.
+These specifications inform independently written models and tests; no vendor
+implementation, ROM, glyph data or license is imported by these references.
+Existing imported CPU/VERA notices remain in [THIRD_PARTY](../../THIRD_PARTY.md).
+
+| Reference | Author / revision | Local consumers and scope |
+| --- | --- | --- |
+| [HD44780U datasheet](https://cdn-shop.adafruit.com/datasheets/HD44780.pdf) | Hitachi, ADE-207-272(Z), September 1999, Rev. 0.0 | `src/devices/gpio.c`, `lcd.c`, LCD tests: RAM addressing, instruction/shift/read behavior and custom-character geometry. Nominal instruction deadlines remain a deterministic profile, not measured module timing. Installed CGROM stays unidentified. |
+| [MCP7940N datasheet](https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/MCP7940N-Battery-Backed-I2C-RTCC-with-SRAM-20005010J.pdf) | Microchip Technology, DS20005010J, 2011–2022 | RTC register, calendar, alarm, power and I2C behavior. Silicon startup delay and analog oscillator behavior require separate physical evidence. |
+| [WritePrivateProfileStringA](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-writeprivateprofilestringa) | Microsoft, Win32 API documentation, consulted 2026-12-11 | `src/frontend/desktop/settings.c`: cache flush may return zero on success; actual file flush and replacement failures remain checked. API documentation is a behavioral reference, not imported implementation code. |
+
+Record each new external source here or in its maintained domain record with
+author/version, local modifications and applicable notices. Do not assign these
+specifications' publication terms to independently written project code.
+
+Storage/hash references added 2026-12-11:
+
+- NIST [FIPS 180-4, August 2015](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf),
+  sections 4.2.2/5/6.2: independently implemented SHA-256 in `src/core/hash.c`.
+  No external implementation imported; constants follow the standard.
+- SD Association [Physical Layer Simplified Specification, version 7.10](https://www.sdcard.org/cms/wp-content/themes/sdcard-org/dl.php?f=Part1_Physical_Layer_Simplified_Specification_Ver7.10.pdf),
+  SPI command/address/CSD semantics: independent `src/devices/sd.c` model.
+  This reference imports no SD firmware or implementation. Small development
+  images remain explicitly synthetic; nominal busy timing is unmeasured.

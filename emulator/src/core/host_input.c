@@ -94,6 +94,16 @@ emu_result emu_host_snes(emu_host_input *in,unsigned port,uint16_t buttons)
     result=push(in,0x20,port+1,buttons,buttons>>8);
     return result;
 }
+emu_result emu_host_wheel(emu_host_input *in,int delta)
+{
+    while(delta) {
+        int amount=delta>127?127:delta< -127?-127:delta;
+        emu_result result=push(in,0x32,5,(uint8_t)amount,0);
+        if(result!=EMU_OK) return result;
+        delta-=amount;
+    }
+    return EMU_OK;
+}
 void emu_host_release(emu_host_input *in)
 {
     unsigned i;

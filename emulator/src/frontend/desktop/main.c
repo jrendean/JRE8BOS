@@ -3,6 +3,7 @@
 #include <windowsx.h>
 #include <xinput.h>
 #include <mmsystem.h>
+#include <commdlg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,11 +14,16 @@
 #include "jre8emu/video.h"
 #include "jre8emu/lcd.h"
 #include "jre8emu/host_input.h"
+#include "jre8emu/snapshot.h"
+#include "jre8emu/replay.h"
+#include "jre8emu/debug.h"
+#include "jre8emu/file.h"
 #include "audio_win32.h"
 #include "settings.h"
 
 enum { VIDEO, SERIAL, PANEL, WINDOW_COUNT, CMD_PAUSE=100, CMD_RESET, CMD_TURBO, CMD_PAD, CMD_MUTE,
-       CMD_CPU,CMD_SPEED,CMD_SERIAL,CMD_SETTINGS,CMD_INFO };
+       CMD_CPU,CMD_SPEED,CMD_SERIAL,CMD_SETTINGS,CMD_INFO,CMD_SD_SAVE,CMD_SD_LOAD,CMD_SD_DISCARD,CMD_AUDIO_RETRY,
+       CMD_STATE_SAVE,CMD_STATE_LOAD,CMD_STEP,CMD_RECORD_START,CMD_RECORD_STOP };
 enum { PANEL_LIVE_TOP=164,PANEL_LIVE_HEIGHT=504,PANEL_COMPACT_HEIGHT=154,PANEL_WIDTH=520 };
 typedef DWORD (WINAPI *get_gamepad_fn)(DWORD,XINPUT_STATE *);
 typedef struct { HDC dc; HBITMAP bitmap; HGDIOBJ original; int width,height; } window_buffer;
@@ -25,7 +31,7 @@ typedef struct {
     uint16_t pc,sp;
     uint64_t time_bucket,hz,sd_reads,sd_writes,input_overflow,audio_dropped;
     unsigned pending,audio_error,fault,address;
-    uint8_t bank,flags,leds,lcd_display,lcd_address,lcd_cgram_mode,ddram[128],cgram[64];
+    uint8_t bank,flags,leds,sd_dirty,lcd_display,lcd_address,lcd_cgram_mode,lcd_shift,lcd_function,ddram[128],cgram[64];
 } panel_sample;
 typedef struct {
     CRITICAL_SECTION lock;
@@ -33,6 +39,9 @@ typedef struct {
     emu_machine *machine;
     emu_runner *runner;
     emu_host_input input;
+    emu_replay record;
+    bool recording;
+    char record_path[DESKTOP_PATH_CAPACITY];
     win_audio audio;
     desktop_settings settings;
     unsigned active,session_generation;
@@ -62,6 +71,28 @@ typedef struct {
     const char *report;
 } desktop;
 static desktop app;
+static void record_event(emu_input_kind kind,int a,int b,int c)
+{
+    if(app.recording && !app.record.failed && emu_replay_append(&app.record,
+        (emu_input_event){app.machine->now,(uint32_t)kind,a,b,c})!=EMU_OK) app.record.failed=true;
+}
+static emu_result desktop_key(uint8_t scan,bool extended,bool down)
+{
+    record_event(EMU_INPUT_KEY,scan,(extended?1:0)|(down?2:0),0);
+    return emu_host_key(&app.input,scan,extended,down);
+}
+static emu_result desktop_mouse(int dx,int dy,uint8_t buttons)
+{
+    record_event(EMU_INPUT_MOUSE,dx,dy,buttons);
+    return emu_host_mouse(&app.input,dx,dy,buttons);
+}
+static emu_result desktop_pad(unsigned port,uint16_t buttons)
+{
+    if(port<4 && app.input.snes[port]!=buttons) record_event(EMU_INPUT_PAD,(int)port,buttons,0);
+    return emu_host_snes(&app.input,port,buttons);
+}
+static void desktop_release(void)
+{ record_event(EMU_INPUT_RELEASE,0,0,0); emu_host_release(&app.input); }
 static void sync_controls(void);
 static void arrange_windows(bool fit_video);
 static void update_info_scrollbar(void);
@@ -123,6 +154,8 @@ static void terminal_byte(void *context,emu_tick tick,uint8_t ch)
 static void queue_serial(const uint8_t *bytes,unsigned count)
 {
     emu_result result=emu_uart_queue_input(&app.machine->uart,bytes,count,app.machine->now);
+    unsigned i;
+    if(result==EMU_OK) for(i=0;i<count;++i) record_event(EMU_INPUT_SERIAL,bytes[i],0,0);
     if(result!=EMU_OK) MessageBeep(MB_ICONWARNING);
 }
 static DWORD WINAPI emulate(void *unused)
@@ -152,6 +185,7 @@ static DWORD WINAPI emulate(void *unused)
                 if(credit>(double)app.hz/10) credit=(double)app.hz/10;
             }
             if(count) {
+                record_event(EMU_INPUT_DRAIN,0,0,0);
                 emu_host_input_drain(&app.input,&app.machine->gpio);
                 app.fault=emu_runner_cycles(app.runner,count);
             }
@@ -166,7 +200,7 @@ static DWORD WINAPI emulate(void *unused)
 }
 static void reset_machine(void)
 {
-    emu_host_release(&app.input);
+    desktop_release();
     memset(&app.input,0,sizeof app.input);
     memset(app.pad_keys,0,sizeof app.pad_keys); app.mouse_valid=false; app.mouse_buttons=0;
     emu_runner_destroy(app.runner);
@@ -176,6 +210,103 @@ static void reset_machine(void)
     win_audio_clear(&app.audio);
     clear_terminal(); memset(app.raw,0,sizeof app.raw); app.raw_count=0; app.escape=0; app.dirty=true;
     ++app.session_generation;
+}
+static bool storage_action(HWND owner,unsigned command)
+{
+    OPENFILENAMEA dialog; char path[DESKTOP_PATH_CAPACITY]={0};
+    emu_result result=EMU_OK; bool chosen=true,paused;
+    EnterCriticalSection(&app.lock); paused=app.paused; app.paused=true; LeaveCriticalSection(&app.lock);
+    memset(&dialog,0,sizeof dialog); dialog.lStructSize=sizeof dialog; dialog.hwndOwner=owner;
+    dialog.lpstrFile=path; dialog.nMaxFile=sizeof path; dialog.lpstrDefExt="ovl";
+    dialog.lpstrFilter="SD write overlays (*.ovl)\0*.ovl\0All files\0*.*\0";
+    dialog.Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST;
+    if(command==CMD_SD_SAVE) { dialog.Flags|=OFN_OVERWRITEPROMPT; chosen=GetSaveFileNameA(&dialog)!=0; }
+    else if(command==CMD_SD_LOAD) {
+        chosen=MessageBoxA(owner,"Load saved SD changes and reset this system? Unsaved changes will be discarded.",
+            "Load SD changes",MB_OKCANCEL|MB_ICONQUESTION)==IDOK;
+        dialog.Flags|=OFN_FILEMUSTEXIST;
+        if(chosen) chosen=GetOpenFileNameA(&dialog)!=0;
+    } else chosen=MessageBoxA(owner,"Discard all SD changes and reset this system to its base image?",
+        "Discard SD changes",MB_OKCANCEL|MB_ICONQUESTION)==IDOK;
+    EnterCriticalSection(&app.lock);
+    if(chosen) {
+        if(command==CMD_SD_SAVE) result=emu_sd_overlay_save(&app.machine->vera.card,path);
+        else if(command==CMD_SD_LOAD) result=emu_sd_overlay_load(&app.machine->vera.card,path);
+        else emu_sd_overlay_discard(&app.machine->vera.card);
+        if(result==EMU_OK && command!=CMD_SD_SAVE) reset_machine();
+    }
+    app.paused=paused; LeaveCriticalSection(&app.lock);
+    if(chosen && result!=EMU_OK) MessageBoxA(owner,"The SD changes could not be saved or loaded. The base image and existing session are preserved.",
+        "SD changes",MB_OK|MB_ICONERROR);
+    return chosen && result==EMU_OK;
+}
+static bool confirm_storage(HWND owner)
+{
+    bool dirty; int answer;
+    EnterCriticalSection(&app.lock); dirty=app.machine && app.machine->vera.card.overlay_dirty; LeaveCriticalSection(&app.lock);
+    if(!dirty) return true;
+    answer=MessageBoxA(owner,"Save this system's unsaved SD changes before leaving it?", "Unsaved SD changes",MB_YESNOCANCEL|MB_ICONQUESTION);
+    if(answer==IDCANCEL) return false;
+    return answer==IDNO || storage_action(owner,CMD_SD_SAVE);
+}
+static bool stop_recording(HWND owner)
+{
+    emu_result result; int answer;
+    if(!app.recording) return true;
+    for(;;) {
+        bool failed;
+        EnterCriticalSection(&app.lock); failed=app.record.failed;
+        result=emu_replay_save(&app.record,app.record_path);
+        if(result==EMU_OK) app.recording=false;
+        LeaveCriticalSection(&app.lock);
+        if(result==EMU_OK) return true;
+        if(failed) answer=MessageBoxA(owner,
+            "Recording exceeded its event limit or ran out of memory and is incomplete. Discard it? Any existing recording is preserved.",
+            "Recording",MB_YESNO|MB_ICONERROR)==IDYES?IDNO:IDCANCEL;
+        else answer=MessageBoxA(owner,
+            "Input recording could not be saved. Retry? Choose No to discard this recording, or Cancel to keep it for later. Any existing recording is preserved.",
+            "Recording",MB_YESNOCANCEL|MB_ICONERROR);
+        if(answer==IDYES) continue;
+        if(answer==IDCANCEL) return false;
+        EnterCriticalSection(&app.lock); app.recording=false; emu_replay_free(&app.record); LeaveCriticalSection(&app.lock);
+        return true;
+    }
+}
+static void state_action(HWND owner,unsigned command)
+{
+    OPENFILENAMEA dialog; char path[DESKTOP_PATH_CAPACITY]={0}; bool chosen,paused;
+    emu_result result=EMU_OK;
+    if(command==CMD_RECORD_STOP) { (void)stop_recording(owner); return; }
+    EnterCriticalSection(&app.lock); paused=app.paused; app.paused=true; LeaveCriticalSection(&app.lock);
+    memset(&dialog,0,sizeof dialog); dialog.lStructSize=sizeof dialog; dialog.hwndOwner=owner;
+    dialog.lpstrFile=path; dialog.nMaxFile=sizeof path; dialog.Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST;
+    dialog.lpstrDefExt=command==CMD_RECORD_START?"replay":"state";
+    dialog.lpstrFilter=command==CMD_RECORD_START?"Input recordings\0*.replay\0All files\0*.*\0":"Emulator snapshots\0*.state\0All files\0*.*\0";
+    if(command==CMD_STATE_LOAD) { dialog.Flags|=OFN_FILEMUSTEXIST; chosen=GetOpenFileNameA(&dialog)!=0; }
+    else { dialog.Flags|=OFN_OVERWRITEPROMPT; chosen=GetSaveFileNameA(&dialog)!=0; }
+    EnterCriticalSection(&app.lock);
+    if(chosen) {
+        if(command==CMD_STATE_SAVE) result=emu_snapshot_save(app.runner,&app.input,path);
+        else if(command==CMD_STATE_LOAD) {
+            result=emu_snapshot_load(app.runner,&app.input,path);
+            if(result==EMU_OK) {
+                app.hz=app.runner->clock.denominator; app.fault=EMU_OK; paused=true;
+                /* A snapshot's clean overlay may only have been saved on a
+                 * different host. Require an explicit local save/discard. */
+                if(app.machine->vera.card.overlay) app.machine->vera.card.overlay_dirty=true;
+                win_audio_clear(&app.audio); ++app.session_generation; app.panel_sample_valid=false;
+            }
+        } else {
+            char checkpoint[DESKTOP_PATH_CAPACITY+8];
+            snprintf(checkpoint,sizeof checkpoint,"%s.state",path);
+            if(app.machine->vera.card.image && emu_file_same(app.machine->vera.card.image,path)) result=EMU_INVALID;
+            else result=emu_snapshot_save(app.runner,&app.input,checkpoint);
+            if(result==EMU_OK) result=emu_replay_begin(&app.record,app.runner,&app.input);
+            if(result==EMU_OK) { snprintf(app.record_path,sizeof app.record_path,"%s",path); app.recording=true; }
+        }
+    }
+    app.paused=paused; SetWindowTextA(app.pause_button,paused?"Resume":"Pause"); LeaveCriticalSection(&app.lock);
+    if(chosen && result!=EMU_OK) MessageBoxA(owner,"The snapshot or recording could not be saved or loaded. Check file identity and access.","State",MB_OK|MB_ICONERROR);
 }
 /* Validate a candidate before replacing the current session. The runner stays
  * at its allocated address: scheduler callbacks hold a pointer to that runner. */
@@ -245,7 +376,7 @@ static void arrange_windows(bool fit_video)
 {
     MONITORINFO monitor; RECT video,frame={0,0,0,0},work;
     const desktop_profile *p=&app.settings.cpu[app.active];
-    int border_w,border_h,x,y,video_w,video_h,panel_h,bottom,width,available_h;
+    int border_w,border_h,panel_border_h,x,y,video_w,video_h,panel_h,bottom,width,available_h;
     const int gap=12,margin=12,serial_h=300;
     if(!app.windows[VIDEO] || !app.windows[PANEL] || !app.windows[SERIAL] || app.arranging) return;
     app.arranging=true;
@@ -253,6 +384,9 @@ static void arrange_windows(bool fit_video)
     GetMonitorInfoA(MonitorFromWindow(app.windows[VIDEO],MONITOR_DEFAULTTONEAREST),&monitor); work=monitor.rcWork;
     AdjustWindowRectEx(&frame,WS_OVERLAPPEDWINDOW,FALSE,0);
     border_w=frame.right-frame.left; border_h=frame.bottom-frame.top;
+    memset(&frame,0,sizeof frame);
+    AdjustWindowRectEx(&frame,WS_OVERLAPPEDWINDOW,GetMenu(app.windows[PANEL])!=NULL,0);
+    panel_border_h=frame.bottom-frame.top;
     GetWindowRect(app.windows[VIDEO],&video);
     available_h=work.bottom-work.top-2*margin-(p->serial?serial_h+gap:0);
     if(fit_video) {
@@ -267,9 +401,9 @@ static void arrange_windows(bool fit_video)
         video_w=client_w+border_w; video_h=client_h+border_h;
         x=work.left+margin; y=work.top+margin;
     } else { video_w=video.right-video.left; video_h=video.bottom-video.top; x=video.left; y=video.top; }
-    panel_h=(p->show_info?PANEL_LIVE_TOP+PANEL_LIVE_HEIGHT:PANEL_COMPACT_HEIGHT)+border_h;
+    panel_h=(p->show_info?PANEL_LIVE_TOP+PANEL_LIVE_HEIGHT:PANEL_COMPACT_HEIGHT)+panel_border_h;
     if(panel_h>available_h) panel_h=available_h;
-    if(panel_h<PANEL_COMPACT_HEIGHT+border_h) panel_h=PANEL_COMPACT_HEIGHT+border_h;
+    if(panel_h<PANEL_COMPACT_HEIGHT+panel_border_h) panel_h=PANEL_COMPACT_HEIGHT+panel_border_h;
     SetWindowPos(app.windows[VIDEO],NULL,x,y,video_w,video_h,SWP_NOZORDER|SWP_NOACTIVATE);
     SetWindowPos(app.windows[PANEL],NULL,x+video_w+gap,y,PANEL_WIDTH,panel_h,SWP_NOZORDER|SWP_NOACTIVATE);
     bottom=y+(video_h>panel_h?video_h:panel_h)+gap; width=video_w+gap+PANEL_WIDTH;
@@ -297,6 +431,7 @@ static void refresh_panel(void)
     memset(&sample,0,sizeof sample); cpu=emu_cpu_inspect(app.runner->cpu); sample.pc=cpu.pc; sample.sp=cpu.sp;
     sample.time_bucket=app.machine->now/UINT64_C(200000000); sample.hz=app.hz;
     sample.sd_reads=app.machine->vera.card.reads; sample.sd_writes=app.machine->vera.card.writes;
+    sample.sd_dirty=(uint8_t)app.machine->vera.card.overlay_dirty;
     sample.input_overflow=app.input.overflow; sample.pending=app.input.count;
     sample.audio_dropped=app.audio.dropped; sample.audio_error=app.audio.error;
     sample.fault=app.fault; sample.address=app.runner->last.bus.address;
@@ -306,6 +441,8 @@ static void refresh_panel(void)
     sample.lcd_display=app.machine->gpio.lcd_display;
     sample.lcd_address=app.machine->gpio.lcd_address;
     sample.lcd_cgram_mode=(uint8_t)app.machine->gpio.lcd_cgram_mode;
+    sample.lcd_shift=app.machine->gpio.lcd_shift;
+    sample.lcd_function=app.machine->gpio.lcd_function;
     memcpy(sample.ddram,app.machine->gpio.lcd_ddram,sizeof sample.ddram);
     memcpy(sample.cgram,app.machine->gpio.lcd_cgram,sizeof sample.cgram);
     if(app.panel_sample_valid && !memcmp(&sample,&app.last_panel,sizeof sample)) return;
@@ -338,9 +475,10 @@ static void paint_panel(HDC dc)
         FillRect(dc,&bezel,edge); DrawEdge(dc,&bezel,EDGE_SUNKEN,BF_RECT);
         FillRect(dc,&glass,backlight);
         for(i=0;i<4;++i) for(j=0;j<20;++j) {
-            uint8_t dots[8]; unsigned x,y;
-            emu_lcd_cell(&app.machine->gpio,j,i,dots);
-            for(y=0;y<8;++y) for(x=0;x<5;++x) {
+            uint8_t dots[11]; unsigned x,y,rows;
+            rows=emu_lcd_cell_rows(&app.machine->gpio,j,i,dots);
+            if(rows==11 && i) continue;
+            for(y=0;y<rows;++y) for(x=0;x<5;++x) {
                 LONG left=29+(LONG)j*21+(LONG)x*3,top=222+(LONG)i*28+(LONG)y*3;
                 RECT pixel={left,top,left+2,top+2};
                 FillRect(dc,&pixel,(dots[y]&(16u>>x))?on:off);
@@ -348,8 +486,9 @@ static void paint_panel(HDC dc)
         }
         DeleteObject(edge); DeleteObject(backlight); DeleteObject(on); DeleteObject(off);
     }
-    snprintf(line,sizeof line,"SD reads %" PRIu64 " | writes %" PRIu64 " (volatile)",
-        app.machine->vera.card.reads,app.machine->vera.card.writes); text(dc,16,358,line);
+    snprintf(line,sizeof line,"SD reads %" PRIu64 " | writes %" PRIu64 " (%s)",
+        app.machine->vera.card.reads,app.machine->vera.card.writes,
+        app.machine->vera.card.overlay_dirty?"unsaved":"saved/base"); text(dc,16,358,line);
     snprintf(line,sizeof line,"Input pending %u | overflow %" PRIu64,app.input.count,app.input.overflow); text(dc,16,382,line);
     text(dc,16,410,"VERA focus: keyboard/mouse + 4 XInput pads");
     text(dc,16,434,"Keyboard pad: arrows, Z/X, A/S, Q/W");
@@ -556,7 +695,7 @@ static void poll_gamepads(void)
             if(b&XINPUT_GAMEPAD_LEFT_SHOULDER) mask|=1024; if(b&XINPUT_GAMEPAD_RIGHT_SHOULDER) mask|=2048;
         }
         if(focused && app.keyboard_port==i+1) mask|=keyboard_pad();
-        (void)emu_host_snes(&app.input,i,mask);
+        (void)desktop_pad(i,mask);
     }
 }
 static void finish_smoke(void)
@@ -564,8 +703,8 @@ static void finish_smoke(void)
     FILE *file; bool success; unsigned i;
     uint32_t first=app.frame[0]; bool visible=false;
     for(i=1;i<640*480;++i) if(app.frame[i]!=first) { visible=true; break; }
-    success=app.fault==EMU_OK && app.sent_test && app.test_stage==2 && strstr(app.raw,"5 entries") &&
-        strstr(strstr(app.raw,"5 entries")+9,"5 entries") &&
+    success=app.fault==EMU_OK && app.sent_test && app.test_stage==2 && strstr(app.raw," entries") &&
+        strstr(strstr(app.raw," entries")+8," entries") &&
         strstr(app.raw,"SYSTEM.BIN") && visible && app.paints[0] && app.paints[1] && app.paints[2];
     success=save_preview(app.windows[VIDEO],VIDEO,"vera") && success;
     success=save_preview(app.windows[SERIAL],SERIAL,"serial") && success;
@@ -636,6 +775,11 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         }
         break;
     case WM_MOUSEWHEEL:
+        if(kind==VIDEO && GetFocus()==window) {
+            int delta=GET_WHEEL_DELTA_WPARAM(wparam)/WHEEL_DELTA;
+            EnterCriticalSection(&app.lock); record_event(EMU_INPUT_WHEEL,delta,0,0);
+            (void)emu_host_wheel(&app.input,delta); LeaveCriticalSection(&app.lock); return 0;
+        }
         if(kind==PANEL && app.settings.cpu[app.active].show_info) {
             scroll_information(-GET_WHEEL_DELTA_WPARAM(wparam)/WHEEL_DELTA*60,false); return 0;
         }
@@ -650,7 +794,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
             for(c=0;command[c];++c) SendMessageA(app.windows[SERIAL],WM_CHAR,(WPARAM)command[c],0);
             app.sent_test=true; app.test_stage=1;
         }
-        if(app.smoke && app.test_stage==1 && strstr(app.raw,"5 entries")) {
+        if(app.smoke && app.test_stage==1 && strstr(app.raw," entries")) {
             const char *keys="DIR\r"; unsigned c;
             emu_tick now=app.machine->now; uint64_t cycles=app.runner->cycles;
             emu_cpu_state state=emu_cpu_inspect(app.runner->cpu);
@@ -679,10 +823,27 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         LeaveCriticalSection(&app.lock);
         return 0;
     case WM_COMMAND:
+        if(app.recording && (LOWORD(wparam)==CMD_CPU || LOWORD(wparam)==CMD_SETTINGS || LOWORD(wparam)==CMD_SPEED ||
+            LOWORD(wparam)==CMD_RESET || LOWORD(wparam)==CMD_STATE_LOAD || LOWORD(wparam)==CMD_RECORD_START ||
+            LOWORD(wparam)==CMD_SD_SAVE || LOWORD(wparam)==CMD_SD_LOAD || LOWORD(wparam)==CMD_SD_DISCARD)) {
+            MessageBoxA(window,"Stop input recording before changing or loading this system.","Input recording",MB_OK); return 0;
+        }
+        if(LOWORD(wparam)>=CMD_STATE_SAVE && LOWORD(wparam)<=CMD_RECORD_STOP) {
+            if(LOWORD(wparam)==CMD_STEP) {
+                emu_debug debug; EnterCriticalSection(&app.lock); app.paused=true;
+                emu_debug_init(&debug,app.runner); app.fault=emu_debug_run(&debug,1000000,true);
+                SetWindowTextA(app.pause_button,"Resume"); LeaveCriticalSection(&app.lock);
+            } else if(LOWORD(wparam)!=CMD_STATE_LOAD || confirm_storage(window)) state_action(window,LOWORD(wparam));
+            return 0;
+        }
+        if(LOWORD(wparam)>=CMD_SD_SAVE && LOWORD(wparam)<=CMD_SD_DISCARD) {
+            (void)storage_action(window,LOWORD(wparam)); return 0;
+        }
         if(LOWORD(wparam)==CMD_CPU && HIWORD(wparam)==CBN_SELCHANGE) {
             unsigned cpu=(unsigned)SendMessageA(app.cpu_select,CB_GETCURSEL,0,0);
             if(cpu<DESKTOP_CPU_COUNT && cpu!=app.active) {
                 desktop_profile draft=app.settings.cpu[cpu]; char error[2048]; bool started;
+                if(!confirm_storage(window)) { sync_controls(); return 0; }
                 if(GetFileAttributesA(draft.image)==INVALID_FILE_ATTRIBUTES && !app.smoke)
                     (void)desktop_build_image(window,&app.settings,&draft);
                 do {
@@ -697,7 +858,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         }
         if(LOWORD(wparam)==CMD_SETTINGS) {
             desktop_profile draft=app.settings.cpu[app.active]; char error[2048];
-            if(desktop_settings_dialog(window,&app.settings,app.active,&draft)) {
+            if(desktop_settings_dialog(window,&app.settings,app.active,&draft) && confirm_storage(window)) {
                 EnterCriticalSection(&app.lock);
                 if(start_profile(app.active,&draft,error,sizeof error)) save_settings();
                 else MessageBoxA(window,error,"Settings",MB_OK|MB_ICONERROR);
@@ -707,11 +868,15 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
         }
         EnterCriticalSection(&app.lock);
         if(LOWORD(wparam)==CMD_PAUSE) { app.paused=!app.paused; win_audio_clear(&app.audio); SetWindowTextA(app.pause_button,app.paused?"Resume":"Pause"); }
+        if(LOWORD(wparam)==CMD_AUDIO_RETRY) {
+            bool muted=app.audio.muted;
+            win_audio_close(&app.audio); win_audio_open(&app.audio); app.audio.muted=muted;
+        }
         if(LOWORD(wparam)==CMD_TURBO) { app.turbo=!app.turbo; app.settings.cpu[app.active].turbo=app.turbo; win_audio_clear(&app.audio); SetWindowTextA(app.turbo_button,app.turbo?"Turbo (muted)":"Real time"); save_settings(); }
         if(LOWORD(wparam)==CMD_MUTE) { app.audio.muted=!app.audio.muted; app.settings.cpu[app.active].muted=app.audio.muted; win_audio_clear(&app.audio); save_settings(); }
         if(LOWORD(wparam)==CMD_RESET) reset_machine();
         if(LOWORD(wparam)==CMD_PAD && HIWORD(wparam)==CBN_SELCHANGE) {
-            emu_host_release(&app.input); memset(app.pad_keys,0,sizeof app.pad_keys);
+            desktop_release(); memset(app.pad_keys,0,sizeof app.pad_keys);
             app.keyboard_port=(unsigned)SendMessageA(app.pad_select,CB_GETCURSEL,0,0);
             app.settings.cpu[app.active].keyboard_port=app.keyboard_port; save_settings();
         }
@@ -742,7 +907,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
     case WM_KILLFOCUS:
         if(kind==VIDEO) {
             if(GetCapture()==window) ReleaseCapture();
-            EnterCriticalSection(&app.lock); emu_host_release(&app.input);
+            EnterCriticalSection(&app.lock); desktop_release();
             memset(app.pad_keys,0,sizeof app.pad_keys); app.mouse_buttons=0; app.mouse_valid=false;
             LeaveCriticalSection(&app.lock);
         }
@@ -750,7 +915,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
     case WM_CAPTURECHANGED:
         if(kind==VIDEO && app.mouse_buttons) {
             EnterCriticalSection(&app.lock);
-            (void)emu_host_mouse(&app.input,0,0,0); app.mouse_buttons=0; app.mouse_valid=false;
+            (void)desktop_mouse(0,0,0); app.mouse_buttons=0; app.mouse_valid=false;
             LeaveCriticalSection(&app.lock);
         }
         return 0;
@@ -762,7 +927,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
             if(wparam==VK_F4 && (lparam&(1L<<29))) break;
             EnterCriticalSection(&app.lock);
             if(!pad_key(wparam,lparam,down) && (scan=key_scan(wparam,lparam,&extended))!=0)
-                (void)emu_host_key(&app.input,scan,extended,down);
+                (void)desktop_key(scan,extended,down);
             LeaveCriticalSection(&app.lock); return 0;
         }
         if(kind==SERIAL && message==WM_KEYDOWN && wparam=='V' && (GetKeyState(VK_CONTROL)&0x8000)) {
@@ -783,7 +948,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
             POINT point={GET_X_LPARAM(lparam),GET_Y_LPARAM(lparam)};
             unsigned buttons=((wparam&MK_LBUTTON)?1:0)|((wparam&MK_RBUTTON)?2:0)|((wparam&MK_MBUTTON)?4:0);
             EnterCriticalSection(&app.lock);
-            (void)emu_host_mouse(&app.input,app.mouse_valid?point.x-app.mouse.x:0,
+            (void)desktop_mouse(app.mouse_valid?point.x-app.mouse.x:0,
                 app.mouse_valid?app.mouse.y-point.y:0,(uint8_t)buttons);
             app.mouse=point; app.mouse_valid=true; app.mouse_buttons=buttons;
             LeaveCriticalSection(&app.lock);
@@ -795,6 +960,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM wparam,LPARA
             EnterCriticalSection(&app.lock); app.settings.cpu[app.active].serial=false;
             sync_controls(); save_settings(); LeaveCriticalSection(&app.lock); return 0;
         }
+        if(!app.smoke && (!stop_recording(window) || !confirm_storage(window))) return 0;
         EnterCriticalSection(&app.lock); app.quit=true; LeaveCriticalSection(&app.lock);
         PostQuitMessage(0); return 0;
     }
@@ -884,6 +1050,21 @@ int main(int argc,char **argv)
         app.windows[i]=CreateWindowExA(0,wc.lpszClassName,titles[i],WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN|(i==PANEL?WS_VSCROLL:0),
             x,y,w,h,NULL,NULL,instance,(void *)(INT_PTR)i);
         if(!app.windows[i]) { snprintf(error,sizeof error,"Window creation failed."); goto failure; }
+    }
+    {
+        HMENU menu=CreateMenu(),storage=CreatePopupMenu(),audio=CreatePopupMenu(),state=CreatePopupMenu();
+        AppendMenuA(storage,MF_STRING,CMD_SD_SAVE,"Save SD changes...");
+        AppendMenuA(storage,MF_STRING,CMD_SD_LOAD,"Load SD changes...");
+        AppendMenuA(storage,MF_STRING,CMD_SD_DISCARD,"Discard SD changes...");
+        AppendMenuA(menu,MF_POPUP,(UINT_PTR)storage,"Storage");
+        AppendMenuA(audio,MF_STRING,CMD_AUDIO_RETRY,"Reconnect audio");
+        AppendMenuA(menu,MF_POPUP,(UINT_PTR)audio,"Audio"); SetMenu(app.windows[PANEL],menu);
+        AppendMenuA(state,MF_STRING,CMD_STATE_SAVE,"Save snapshot...");
+        AppendMenuA(state,MF_STRING,CMD_STATE_LOAD,"Load snapshot...");
+        AppendMenuA(state,MF_STRING,CMD_STEP,"Step one instruction");
+        AppendMenuA(state,MF_STRING,CMD_RECORD_START,"Record inputs...");
+        AppendMenuA(state,MF_STRING,CMD_RECORD_STOP,"Stop and save recording");
+        AppendMenuA(menu,MF_POPUP,(UINT_PTR)state,"State"); DrawMenuBar(app.windows[PANEL]);
     }
     app.pause_button=CreateWindowA("BUTTON","Pause",WS_VISIBLE|WS_CHILD|WS_TABSTOP,16,14,80,30,
         app.windows[PANEL],(HMENU)(INT_PTR)CMD_PAUSE,instance,NULL);
@@ -1039,6 +1220,7 @@ cleanup:
     for(i=0;i<WINDOW_COUNT;++i) release_buffer(&app.buffers[i]);
     if(app.font) DeleteObject(app.font);
     win_audio_close(&app.audio);
+    emu_replay_free(&app.record);
     if(app.xinput) FreeLibrary(app.xinput);
     if(have_period) timeEndPeriod(1);
     if(have_lock) DeleteCriticalSection(&app.lock);

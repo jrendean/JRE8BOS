@@ -29,6 +29,13 @@ detect accidental corruption and identity mismatches; they are not authenticatio
 
 ## Historical checkpoints
 
+Addressing/word/prefix/rotate update, 2026-12-22:
+[CPU_CONFORMANCE](CPU_CONFORMANCE.md) records 603,861 additional independent
+result/flag/address/preservation cases, for 1,954,581 bounded CPU vectors total.
+All 15 local MSVC/GCC/Clang tests pass. These are flat-bus adapter fixtures;
+they do not establish full board decode, instruction-cycle or physical timing
+conformance. No production CPU or timing implementation changed.
+
 Arithmetic update, 2026-12-22: [CPU_CONFORMANCE](CPU_CONFORMANCE.md) supplies
 1,350,720 independent arithmetic vectors through the public adapters. Native
 MSVC and Linux GCC/Clang pass the bounded result/flag checks; no production

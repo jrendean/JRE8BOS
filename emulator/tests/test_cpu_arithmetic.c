@@ -1,4 +1,5 @@
 #include "jre8emu/cpu.h"
+#include "cpu_fixture.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,26 +8,12 @@
  * reuse their flag helpers here. Specifications, scope and exclusions are in
  * docs/CPU_CONFORMANCE.md. Programs execute through the public bus adapter;
  * registers are established by instructions, never private state injection. */
-static uint8_t memory[65536];
+static cpu_fixture fixture;
+#define memory fixture.memory
 
 static emu_cpu_state execute(emu_cpu *cpu)
 {
-    emu_cpu_inputs inputs={0};
-    unsigned tick;
-    emu_cpu_restart(cpu);
-    for(tick=1;tick<=128;++tick) {
-        emu_cpu_cycle cycle=emu_cpu_tick(cpu,tick,inputs);
-        emu_cpu_state state;
-        if(cycle.active) {
-            if(cycle.bus.space!=EMU_MEMORY || cycle.bus.direction!=EMU_READ || cycle.bus.address>65535) {
-                fprintf(stderr,"Unexpected arithmetic-fixture bus transaction\n"); exit(1);
-            }
-            emu_cpu_read_response(cpu,memory[cycle.bus.address]);
-        }
-        state=emu_cpu_inspect(cpu);
-        if(state.stopped || state.waiting) return state;
-    }
-    fprintf(stderr,"Arithmetic program did not reach STP/HALT\n"); exit(1);
+    return cpu_fixture_execute(cpu,&fixture,false);
 }
 
 static int signed_byte(unsigned value) { return value<128?(int)value:(int)value-256; }

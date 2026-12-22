@@ -5,11 +5,14 @@ These specifications inform independently written models and tests; no vendor
 implementation, ROM, glyph data or license is imported by these references.
 Existing imported CPU/VERA notices remain in [THIRD_PARTY](../../THIRD_PARTY.md).
 
-Independent CPU arithmetic fixtures added 2026-12-22 use WDC's W65C02S
+Independent CPU conformance fixtures added 2026-12-22 use WDC's W65C02S
 datasheet (April 8, 2022) and Zilog's Z80 CPU User Manual UM008011-0816
 (August 2016) solely as behavioral specifications. No code or vector dataset
 was imported. Authors, links, local consumer and explicit coverage exclusions:
-[CPU_CONFORMANCE](CPU_CONFORMANCE.md).
+[CPU_CONFORMANCE](CPU_CONFORMANCE.md). Consumers are `tests/test_cpu_arithmetic.c`
+and `tests/test_cpu_modes.c`; addressing, word arithmetic and rotate semantics
+use the same revisions. The Zilog manual's HTML mirror consulted for this
+extension is linked in that record; no mirror code/data/text is imported.
 
 | Reference | Author / revision | Local consumers and scope |
 | --- | --- | --- |

@@ -1,12 +1,13 @@
-# Bounded CPU arithmetic conformance
+# Bounded CPU conformance
 
 Accepted 2026-12-22. `tests/test_cpu_arithmetic.c` executes 1,350,720 independently
 calculated vectors through the public CPU bus adapters. No upstream CPU types,
 arithmetic helpers, generated expectations or private register writes are used.
 Tiny instruction programs establish operands and carry, perform one operation,
-then reach STP/HALT. A 128-tick guard catches failure to finish; it does not
-assert a physical instruction duration. Memory reads use a test-only flat bus;
-the existing board/runner tests cover decode and peripheral integration.
+then reach STP/HALT. The shared `tests/cpu_fixture.h` driver now limits programs
+to 256 ticks; that guard does not assert a physical instruction duration.
+Memory uses a test-only flat bus; the existing board/runner tests cover decode
+and peripheral integration. The arithmetic consumer rejects all writes.
 
 | CPU / operations | Input space | Checks |
 | --- | --- | --- |
@@ -42,7 +43,46 @@ Both Linux CI compiler jobs and the Windows package build execute the fixture.
 Native MSVC, Linux GCC and Clang logs are under
 `output/logs/emulator-conformance/`. All existing emulator tests stay required.
 
-Next coverage: documented addressing modes and 16-bit/prefix/rotate behavior,
-then separately pinned independent full instruction vectors and physical bus
-traces for the installed boards. No production CPU/device code, clocks, guest
-binaries or shipped interrupt wiring changed in this batch.
+## Addressing, word arithmetic and rotate acceptance
+
+Also accepted 2026-12-22: `tests/test_cpu_modes.c` adds 603,861 vectors, bringing
+the two conformance fixtures to **1,954,581** cases. The shared header handles
+bus transport only; expectations remain outside the production implementation.
+All register/flag setup runs as instructions, including POP AF for Z80 flag
+seeds. Memory-capable programs verify write count and destination as well as
+results; read-only cases still reject any write.
+
+| Coverage | Vectors | Boundary and preservation checks |
+| --- | --- | --- |
+| 65C02 LDA/STA, eight memory forms | 164,352 | All byte data, selected zero-page/pointer/index/page/16-bit wrap boundaries; X and Y are distinct; load/store flags and index preservation |
+| 65C02 JMP indirect and indexed indirect | 21 | Page-end high-byte fetch and 16-bit pointer wrap; incorrect NMOS-style high-byte location leads to a distinct result |
+| 65C02 ASL/LSR/ROL/ROR | 30,720 | All byte values and both carries, accumulator/zero-page/zero-page-X/absolute/absolute-X; C/N/Z, preserved V/D, one memory write |
+| Z80 ADD HL/IX/IY and ADC/SBC HL | 192,640 | Four documented source pairs across 14 boundary words and all 64 documented input-flag combinations; sign/zero/half-carry/overflow/borrow and unaffected register/flag checks |
+| Z80 RLCA/RRCA/RLA/RRA | 65,536 | All byte values and all 64 documented input-flag combinations; preserved S/Z/PV, cleared H/N |
+| Z80 CB RLC/RRC/RL/RR/SLA/SRA/SRL | 28,672 | All byte values, both carries and eight register/(HL) selectors; documented flags, unchanged other registers, one write for (HL) |
+| Z80 DD/FD indexed A loads/stores and documented CB memory rotates/shifts | 121,920 | All signed displacement bytes at three boundary bases and five data values; address wrap, distinct IX/IY and unchanged BC/DE/HL/SP, documented flags and one destination write |
+
+The addressing fixture omits cases where data overlaps its own pointer or BIT
+flag seed. Z80 low addresses 0000..0002 hold the reset jump and are skipped as
+indexed data destinations; each displacement remains covered at another base.
+Word arithmetic uses a boundary grid, not every pair of 16-bit operands. Z80
+CB/indexed cases use 00/D7 flag seeds; word arithmetic and accumulator rotates
+cover all 64 documented flag combinations. Undocumented
+SLL and indexed-CB register-copy forms and bits 3/5 remain excluded. LDX/LDY
+addressing, relative branches, stack/control flow, bit operations, DAA and the
+remaining instruction families still need broader independent coverage.
+
+Behavioral references are the same WDC/Zilog revisions above, now also covering
+addressing, word arithmetic and rotate/shift instruction tables. Zilog's manual
+was also consulted through its [HTML mirror](https://zany80.github.io/documentation/Z80/UserManual.html),
+which identifies UM008011-0816, August 2016. The mirror is a specification
+reference only; no implementation, vector data or publication text is imported.
+
+Run `ctest --test-dir <build> -R 'cpu_arithmetic|cpu_modes' -V` for this bounded
+gate. Native MSVC and Linux GCC/Clang each pass all 15 locally available CTest
+cases, including both conformance fixtures. Current logs are under
+`output/logs/emulator-modes/`; CI will execute the same new test on its next run.
+No production CPU/device code, clocks, guest binaries or shipped IRQ wiring
+changed. Next coverage is relative branches, stack/control flow and bit
+operations, followed by separately pinned full instruction vectors and
+physical bus traces. These fixtures do not establish full CPU or timing parity.

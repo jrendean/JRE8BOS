@@ -1,8 +1,8 @@
 # CPU adapter selection
 
-2026-12-22 acceptance: [arithmetic conformance](CPU_CONFORMANCE.md) adds
-1,350,720 independent binary/valid-BCD and Z80 byte/flag vectors through the
-public adapters. The original integration checkpoints below retain their
+2026-12-22 acceptance: [bounded conformance](CPU_CONFORMANCE.md) covers
+1,954,581 independent arithmetic/addressing/word/prefix/rotate vectors through
+the public adapters. The original integration checkpoints below retain their
 scope; full opcode/addressing and physical timing acceptance remain open.
 
 Decision, 2026-11-23: use the pinned `floooh/chips` W65C02S core for initial

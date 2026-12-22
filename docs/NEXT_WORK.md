@@ -184,7 +184,7 @@ Shared serial Escape lookahead is complete and accepted on both boards,
 | Filesystem/shell | Safe mid-file cancellation, random/in-place writes, BASIC write channels and larger shell features remain separate. Batch files/pipes remain deferred. |
 | Hardware/ports | Staged 6809, 8088/8086 and 68000 bring-up, backplane work and interrupts need their own software/wiring gates. Current systems remain polled. |
 | ATtiny programming | Requirements documented; reset/routing hardware and a recovery plan are prerequisites. CPLD uses its existing JTAG header; on-board GAL programming is excluded. |
-| Emulator | Existing 6502/Z80 feature work resumed by explicit user instruction. Persistence/debug/replay, delivery/CI and independent arithmetic conformance batches are accepted; documented addressing and 16-bit/prefix/rotate coverage is next. See [current scope/evidence](../emulator/docs/WORK_STATUS.md) and [accuracy gaps](../emulator/docs/ACCURACY.md). New platforms and rewrites remain outside scope. |
+| Emulator | Existing 6502/Z80 feature work resumed by explicit user instruction. Persistence/debug/replay, delivery/CI and bounded arithmetic/addressing/word/prefix/rotate conformance batches are accepted; relative branches, stack/control flow and bit operations are next. See [current scope/evidence](../emulator/docs/WORK_STATUS.md) and [accuracy gaps](../emulator/docs/ACCURACY.md). New platforms and rewrites remain outside scope. |
 
 ## Standing work alongside delivery
 

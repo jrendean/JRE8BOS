@@ -21,7 +21,7 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 | LCD | Shift/address/read and 5x10 custom-character changes pass bus/presentation fixtures. Physical CGROM/timing remain separate. |
 | RTC | Register masks, coherent reads, alarms/MFP, trimming and explicit power domains pass functional fixtures; state persists in snapshots. |
 | SD | Persistent overlays with base identity/checksum and atomic save, retained writes on failed load, CMD18/CMD12, SDSC addressing/CSD, write protection and power-loss fixtures pass. Small SDHC images remain synthetic. |
-| CPU/board | [Independent arithmetic conformance](CPU_CONFORMANCE.md) passes 1,350,720 vectors. Full opcode/addressing, trace and reset/bus gaps remain open; physical captures are required for timing verification. |
+| CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 1,954,581 arithmetic/addressing/word/prefix/rotate vectors. Full opcode/addressing, trace and reset/bus gaps remain open; physical captures are required for timing verification. |
 | VERA | Installed firmware compatibility, advanced rendering/FX/audio pipeline remain under review; do not change guest SPI constants based on assumptions. |
 | Input | Configurable host bindings, electrical PS/2 and actual AVR execution remain to be implemented/validated. |
 | Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Full terminal/scrollback and recovery/hardware interaction remain open. |
@@ -96,6 +96,18 @@ binary/valid-BCD and Z80 byte/flag vectors, executed through the public adapters
 Native MSVC passes 14 CTest cases. Linux GCC and Clang pass 14 each, including
 portable CLI acceptance. Logs are under `output/logs/emulator-conformance/`.
 No CPU/device implementation, timing, guest binaries or IRQ wiring changed.
-The next bounded coverage is documented addressing and 16-bit/prefix/rotate
-operations. Full external instruction suites and physical bus/timing checks
-remain separate gates.
+The subsequent addressing/word/prefix/rotate batch below extends this baseline.
+Full external instruction suites and physical bus/timing checks remain separate
+gates.
+
+## Addressing and word/prefix/rotate acceptance, 2026-12-22
+
+[CPU_CONFORMANCE](CPU_CONFORMANCE.md) records 603,861 new vectors covering
+65C02 LDA/STA boundaries, CMOS indirect jumps and shifts/rotates, plus Z80 word
+arithmetic, accumulator/CB rotations and DD/FD indexed memory operations.
+The shared flat-bus driver now handles controlled writes and a 256-tick guard;
+all earlier arithmetic expectations remain independent and pass unchanged.
+MSVC, GCC and Clang each pass 15 local CTest cases. Logs live under
+`output/logs/emulator-modes/`. No production CPU/device/guest behavior changed.
+Next: relative branches, stack/control flow and bit operations. Full instruction
+vectors, installed-variant details and physical timing remain separate gaps.

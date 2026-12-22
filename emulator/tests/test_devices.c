@@ -56,6 +56,11 @@ static void test_sd(void)
     emu_sd_select(&s,true);
     CHECK(command(&s,0,0,1,&tick)==9); /* Invalid mandatory command CRC. */
     CHECK(command(&s,0,0,0x95,&tick)==1);
+    CHECK(command(&s,58,0,1,&tick)==1 && transfer(&s,0xff,&tick)==0);
+    for(i=0;i<3;++i) transfer(&s,0xff,&tick);
+    CHECK(command(&s,9,0,1,&tick)==1 && transfer(&s,0xff,&tick)==0xff);
+    CHECK(command(&s,55,0,1,&tick)==1);
+    CHECK(command(&s,51,0,1,&tick)==1 && transfer(&s,0xff,&tick)==0xff);
     CHECK(command(&s,8,0x1aa,0x87,&tick)==1);
     CHECK(transfer(&s,0xff,&tick)==0 && transfer(&s,0xff,&tick)==0);
     CHECK(transfer(&s,0xff,&tick)==1 && transfer(&s,0xff,&tick)==0xaa);
@@ -64,6 +69,16 @@ static void test_sd(void)
     CHECK(command(&s,41,0x40000000,1,&tick)==0);
     CHECK(command(&s,58,0,1,&tick)==0 && transfer(&s,0xff,&tick)==0xc0);
     for(i=0;i<3;++i) transfer(&s,0xff,&tick);
+    CHECK(command(&s,51,0,1,&tick)==4);
+    CHECK(command(&s,55,0,1,&tick)==0);
+    CHECK(command(&s,51,0,1,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
+    CHECK(transfer(&s,0xff,&tick)==2 && transfer(&s,0xff,&tick)==1);
+    for(i=0;i<6;++i) CHECK(transfer(&s,0xff,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0x37 && transfer(&s,0xff,&tick)==0xc7);
+    CHECK(command(&s,51,0,1,&tick)==4); /* CMD55 applies once. */
+    CHECK(command(&s,55,0,1,&tick)==0 && command(&s,13,0,1,&tick)==4);
+    CHECK(command(&s,13,0,1,&tick)==0 && transfer(&s,0xff,&tick)==0);
     CHECK(command(&s,17,1,1,&tick)==0);
     CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
     for(i=0;i<512;++i) CHECK(transfer(&s,0xff,&tick)==(uint8_t)i);

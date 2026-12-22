@@ -258,15 +258,19 @@ static void command(emu_sd *s)
         if(!s->sdsc && !(arg&0x40000000)) break;
         s->idle=false; s->initialized=true; s->response[1]=0; break;
     case 58:
-        s->response[2]=(uint8_t)((s->initialized?0x80:0)|(s->sdsc?0:0x40));
+        /* CCS is valid only after the card finishes power-up. */
+        s->response[2]=(uint8_t)(s->initialized?(s->sdsc?0x80:0xc0):0);
         s->response[3]=0xff; s->response[4]=0x80; s->response[5]=0;
         s->response_count=6; break;
     case 59: s->crc_enabled=(arg&1)!=0; break;
     case 16: if(arg!=512) s->response[1]|=0x40; break;
-    case 13: s->response[2]=0; s->response_count=3; break;
+    case 13:
+        if(app) { s->response[1]|=4; break; } /* ACMD13 SD Status is distinct from R2. */
+        s->response[2]=0; s->response_count=3; break;
     case 9: {
         uint32_t units=(s->sectors+1023)/1024;
         uint32_t size=units?units-1:0;
+        if(!s->initialized) break;
         data[0]=0x40; data[3]=0x32; data[4]=0x5b; data[5]=0x59;
         data[7]=(uint8_t)((size>>16)&63); data[8]=(uint8_t)(size>>8); data[9]=(uint8_t)size;
         data[10]=0x7f; data[11]=0x80; data[12]=0x0a; data[14]=0x40;
@@ -285,6 +289,7 @@ static void command(emu_sd *s)
         data[15]=crc7(data,15); data_reply(s,data,16); break;
     }
     case 10:
+        if(!s->initialized) break;
         data[0]=0x7f; memcpy(data+1,"JREEMU",6); data[15]=crc7(data,15);
         data_reply(s,data,16); break;
     case 12:
@@ -304,6 +309,12 @@ static void command(emu_sd *s)
         s->write_lba=arg; s->write_count=0; s->write_pending=true;
         s->multi_write=cmd==25; break;
     case 23: if(!app) s->response[1]|=4; break;
+    case 51:
+        if(!app) { s->response[1]|=4; break; }
+        if(!s->initialized) break;
+        /* SCR structure 0, SD physical spec 2.0, single-bit profile. */
+        data[0]=2; data[1]=1;
+        data_reply(s,data,8); break;
     default: s->response[1]|=4; break; /* Unsupported command reports illegal. */
     }
 }

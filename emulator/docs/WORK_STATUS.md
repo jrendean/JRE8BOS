@@ -186,3 +186,8 @@ presentation and collisions. Its deterministic bus model acknowledges every
 32-bit fetch on the first possible clock. A saturated line fixture checks the
 last writable pixel and that clipped sprites consume time. Shared VRAM
 arbitration and exact installed bitstream behavior remain open.
+
+SD register acceptance covers power-up OCR reporting, readiness of register
+data reads, ACMD51 data/CRC and the CMD13 versus ACMD13 distinction. Native
+MSVC and Linux GCC/Clang pass all registered tests. Logs are under
+`output/logs/emulator-finish/sd-register-*` and `final-clang.log`.

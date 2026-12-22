@@ -44,3 +44,9 @@ MISO data while assembling CMD12 on MOSI. Independent device fixtures cover
 that full-duplex stop, known command CRCs, rejected payload CRC retention and
 retry, plus complete LCD busy writes/status/data reads. No vendor code or
 additional reference data is imported by these corrections.
+
+SD register checks follow the same Physical Layer Simplified Specification
+v7.10. The modeled SPI profile reports OCR capacity only after initialization,
+returns an SDv2 SCR on ACMD51, and distinguishes unsupported ACMD13 from the
+ordinary CMD13 R2 response. The SCR fixture checks the eight data bytes and
+CRC16. Other unsupported commands remain outside the profile.

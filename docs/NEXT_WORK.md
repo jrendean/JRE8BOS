@@ -212,7 +212,7 @@ inferring it from software tests.
    the built-in scheduler contract; external scheduler callbacks remain excluded.
 6. External vector integration, ATtiny861A pin fixture, VERA sprite cutoff and
    SD register review are implemented. Remaining software work includes Z80
-   oracle/hidden-state and repeating-block differences, runtime AVR integration,
+   SCF/CCF oracle and hidden-state differences, runtime AVR integration,
    shared VERA arbitration, composition/FX and audio
    pipeline accuracy, and additional SD commands. Installed-module identity
    and physical measurements remain pending separately.

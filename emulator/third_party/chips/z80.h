@@ -723,6 +723,31 @@ static inline void _z80_sbc16(z80_t* cpu, uint16_t val) {
              ((res & 0xFFFF) ? 0 : Z80_ZF);
 }
 
+/* JRE8BOS change: repeating block opcodes expose the rewound PC's X/Y
+   bits before the next fetch (including an intervening interrupt).
+   See README.md for the behavioral reference and validation scope. */
+static inline void _z80_block_repeat(z80_t* cpu) {
+    cpu->wz = --cpu->pc;
+    --cpu->pc;
+    cpu->f = (cpu->f & ~(Z80_XF | Z80_YF)) | ((cpu->pc >> 8) & (Z80_XF | Z80_YF));
+}
+
+static inline void _z80_block_repeat_io(z80_t* cpu) {
+    uint8_t parity_input = cpu->b;
+    _z80_block_repeat(cpu);
+    if (cpu->f & Z80_CF) {
+        cpu->f &= ~Z80_HF;
+        if (cpu->dlatch & 0x80) {
+            --parity_input;
+            if ((cpu->b & 15) == 0) cpu->f |= Z80_HF;
+        } else {
+            ++parity_input;
+            if ((cpu->b & 15) == 15) cpu->f |= Z80_HF;
+        }
+    }
+    cpu->f ^= (uint8_t)((_z80_szp_flags[parity_input & 7] & Z80_PF) ^ Z80_PF);
+}
+
 static inline bool _z80_ldi_ldd(z80_t* cpu, uint8_t val) {
     const uint8_t res = cpu->a + val;
     cpu->bc -= 1;
@@ -2584,7 +2609,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1512: _goto(1513); // LDIR (5)
         case 1513: if(!_z80_ldi_ldd(cpu,cpu->dlatch)){_goto(1514+5);};_goto(1514); // LDIR (6)
         case 1514: _goto(1515); // LDIR (7)
-        case 1515: cpu->wz=--cpu->pc;--cpu->pc;;_goto(1516); // LDIR (8)
+        case 1515: _z80_block_repeat(cpu);_goto(1516); // LDIR (8)
         case 1516: _goto(1517); // LDIR (9)
         case 1517: _goto(1518); // LDIR (10)
         case 1518: _goto(1519); // LDIR (11)
@@ -2597,7 +2622,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1525: _goto(1526); // CPIR (5)
         case 1526: _goto(1527); // CPIR (6)
         case 1527: _goto(1528); // CPIR (7)
-        case 1528: cpu->wz=--cpu->pc;--cpu->pc;_goto(1529); // CPIR (8)
+        case 1528: _z80_block_repeat(cpu);_goto(1529); // CPIR (8)
         case 1529: _goto(1530); // CPIR (9)
         case 1530: _goto(1531); // CPIR (10)
         case 1531: _goto(1532); // CPIR (11)
@@ -2610,7 +2635,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1538: _goto(1539); // INIR (5)
         case 1539: _wait();_mwrite(cpu->hl++,cpu->dlatch);if (!_z80_ini_ind(cpu,cpu->dlatch,cpu->c+1)){_goto(1540+5);};_goto(1540); // INIR (6)
         case 1540: _goto(1541); // INIR (7)
-        case 1541: cpu->wz=--cpu->pc;--cpu->pc;_goto(1542); // INIR (8)
+        case 1541: _z80_block_repeat_io(cpu);_goto(1542); // INIR (8)
         case 1542: _goto(1543); // INIR (9)
         case 1543: _goto(1544); // INIR (10)
         case 1544: _goto(1545); // INIR (11)
@@ -2623,7 +2648,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1551: _iowrite(cpu->bc,cpu->dlatch);_goto(1552); // OTIR (5)
         case 1552: _wait();cpu->wz=cpu->bc+1;if(!_z80_outi_outd(cpu,cpu->dlatch)){_goto(1553+5);};_goto(1553); // OTIR (6)
         case 1553: _goto(1554); // OTIR (7)
-        case 1554: cpu->wz=--cpu->pc;--cpu->pc;_goto(1555); // OTIR (8)
+        case 1554: _z80_block_repeat_io(cpu);_goto(1555); // OTIR (8)
         case 1555: _goto(1556); // OTIR (9)
         case 1556: _goto(1557); // OTIR (10)
         case 1557: _goto(1558); // OTIR (11)
@@ -2636,7 +2661,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1564: _goto(1565); // LDDR (5)
         case 1565: if(!_z80_ldi_ldd(cpu,cpu->dlatch)){_goto(1566+5);};_goto(1566); // LDDR (6)
         case 1566: _goto(1567); // LDDR (7)
-        case 1567: cpu->wz=--cpu->pc;--cpu->pc;;_goto(1568); // LDDR (8)
+        case 1567: _z80_block_repeat(cpu);_goto(1568); // LDDR (8)
         case 1568: _goto(1569); // LDDR (9)
         case 1569: _goto(1570); // LDDR (10)
         case 1570: _goto(1571); // LDDR (11)
@@ -2649,7 +2674,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1577: _goto(1578); // CPDR (5)
         case 1578: _goto(1579); // CPDR (6)
         case 1579: _goto(1580); // CPDR (7)
-        case 1580: cpu->wz=--cpu->pc;--cpu->pc;_goto(1581); // CPDR (8)
+        case 1580: _z80_block_repeat(cpu);_goto(1581); // CPDR (8)
         case 1581: _goto(1582); // CPDR (9)
         case 1582: _goto(1583); // CPDR (10)
         case 1583: _goto(1584); // CPDR (11)
@@ -2662,7 +2687,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1590: _goto(1591); // INDR (5)
         case 1591: _wait();_mwrite(cpu->hl--,cpu->dlatch);if (!_z80_ini_ind(cpu,cpu->dlatch,cpu->c-1)){_goto(1592+5);};_goto(1592); // INDR (6)
         case 1592: _goto(1593); // INDR (7)
-        case 1593: cpu->wz=--cpu->pc;--cpu->pc;_goto(1594); // INDR (8)
+        case 1593: _z80_block_repeat_io(cpu);_goto(1594); // INDR (8)
         case 1594: _goto(1595); // INDR (9)
         case 1595: _goto(1596); // INDR (10)
         case 1596: _goto(1597); // INDR (11)
@@ -2675,7 +2700,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1603: _iowrite(cpu->bc,cpu->dlatch);_goto(1604); // OTDR (5)
         case 1604: _wait();cpu->wz=cpu->bc-1;if(!_z80_outi_outd(cpu,cpu->dlatch)){_goto(1605+5);};_goto(1605); // OTDR (6)
         case 1605: _goto(1606); // OTDR (7)
-        case 1606: cpu->wz=--cpu->pc;--cpu->pc;_goto(1607); // OTDR (8)
+        case 1606: _z80_block_repeat_io(cpu);_goto(1607); // OTDR (8)
         case 1607: _goto(1608); // OTDR (9)
         case 1608: _goto(1609); // OTDR (10)
         case 1609: _goto(1610); // OTDR (11)

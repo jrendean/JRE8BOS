@@ -227,3 +227,9 @@ per file over serial. No file contents were dumped in this check.
 | `SYSTEM.BIN` | `E21F6974` | `0D7C030D` |
 
 Console logs are in `output/logs/emulator-physical/20261222-crc32/`.
+
+The Z80 core now exposes the flags generated during repeating block
+instructions. The full pinned corpus reports 1,601,790 passes and 2,210
+remaining SCF/CCF discrepancies. All eight repeating block families pass.
+The external suite remains an NMOS-derived comparison. See
+[VECTOR_TESTS](VECTOR_TESTS.md) for the coverage and pending CMOS questions.

@@ -23,7 +23,7 @@ and the LCD is LCM2004E, 20x4 HD44780-compatible.
 
 Native MSVC passes 18 CTest cases. GCC and Clang under WSL pass 20 cases,
 including both offline vector gates. The full supplied WDC corpus passed all
-2,540,000 cases. The Z80 corpus passed 1,595,108 cases and reported 8,892
+2,540,000 cases. The Z80 corpus passed 1,601,790 cases and reported 2,210
 discrepancies. See [VECTOR_TESTS](VECTOR_TESTS.md) for the comparison scope and
 open CMOS questions. Both existing guests have shell, DIR, DATE, BANK VERIFY
 and base-image preservation checks. Physical verification stays pending.

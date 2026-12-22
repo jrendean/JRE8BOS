@@ -41,9 +41,9 @@ static unsigned layer(const emu_vera *v,unsigned index,unsigned x,unsigned y)
 uint8_t emu_vera_sprite_line(const emu_vera *v,unsigned y,uint16_t *line)
 {
     unsigned i,x,search_tick=0,renderer_ready=0;
-    /* The rev4 state machines stop after clock 798. Model the earliest
-     * possible bus acknowledgement (one clock per 32-bit fetch). Shared
-     * VRAM contention can make the actual renderer stop earlier. */
+    /* The rev4 state machines stop after clock 798. A word fetch waits one
+     * clock for the registered VRAM acknowledgement, then one for the
+     * renderer to latch the word. Contention can delay the acknowledgement. */
     const unsigned last_tick=798;
     uint8_t collisions=0;
     memset(line,0,EMU_VIDEO_WIDTH*sizeof *line);
@@ -57,15 +57,15 @@ uint8_t emu_vera_sprite_line(const emu_vera *v,unsigned y,uint16_t *line)
         unsigned pixel_tick,pixels_per_word=32/bpp;
         if(!depth || dy>=h) { ++search_tick; continue; }
         if(search_tick<renderer_ready) search_tick=renderer_ready;
-        /* Two attribute states, start, then wait for the first word. The
+        /* Two attribute states, start, then two waits for the first word. The
          * search can skip inactive entries while the renderer is busy. */
-        pixel_tick=search_tick+4;
+        pixel_tick=search_tick+5;
         search_tick+=2;
-        renderer_ready=pixel_tick+w+(w-1)/pixels_per_word;
+        renderer_ready=pixel_tick+w+2*((w-1)/pixels_per_word);
         if(a&2) dy=h-1-dy;
         for(x=0;x<w;++x) {
             unsigned dx=(sx+x)&1023,color;
-            if(pixel_tick+x+x/pixels_per_word>last_tick) break;
+            if(pixel_tick+x+2*(x/pixels_per_word)>last_tick) break;
             if(dx>=EMU_VIDEO_WIDTH) continue;
             color=packed(v,base,dy*w+((a&1)?w-1-x:x),bpp);
             if(!color) continue;

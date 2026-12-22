@@ -186,8 +186,9 @@ The fixture also verifies standard and wheel mouse negotiation and motion.
 Runtime firmware integration and physical timing remain pending.
 
 The VERA sprite renderer applies the pinned rev4 798-clock line cutoff to
-presentation and collisions. Its deterministic bus model acknowledges every
-32-bit fetch on the first possible clock. A saturated line fixture checks the
+presentation and collisions. Its deterministic bus model includes the
+registered acknowledgement and renderer latch for each uncontended word.
+A saturated line fixture checks the
 last writable pixel and that clipped sprites consume time. Shared VRAM
 arbitration and exact installed bitstream behavior remain open.
 

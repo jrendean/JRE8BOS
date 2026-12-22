@@ -83,17 +83,17 @@ static void test_sprite_budget(void)
     emu_vera *v=malloc(sizeof *v); uint16_t line[640]; unsigned i;
     CHECK(v); emu_vera_init(v);
     for(i=0;i<64;++i) put(v,0x1000+i,1);
-    for(i=0;i<11;++i) {
+    for(i=0;i<10;++i) {
         unsigned at=0x1fc00+i*8;
-        unsigned x=i<9?700:i==9?0:100;
+        unsigned x=i<8?700:i==8?0:100;
         put(v,at,0x80); put(v,at+1,0x80);
         put(v,at+2,(uint8_t)x); put(v,at+3,(uint8_t)(x>>8));
         put(v,at+6,0x14); put(v,at+7,0x30);
     }
-    /* Nine 83-clock sprites consume time even when clipped. The tenth
-     * starts at clock 751, with pixel 38 written on the last clock, 798. */
+    /* Eight 99-clock sprites consume time even when clipped. The ninth
+     * starts at clock 797, with its second pixel written on clock 798. */
     CHECK(emu_vera_sprite_line(v,0,line)==0);
-    for(i=0;i<640;++i) CHECK((line[i]&255)==(i<39?1:0));
+    for(i=0;i<640;++i) CHECK((line[i]&255)==(i<2?1:0));
     emu_sd_close(&v->card); free(v);
 }
 static emu_result ack(void *context,emu_tick tick,uint8_t *value)

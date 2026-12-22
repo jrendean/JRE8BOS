@@ -5,6 +5,12 @@ These specifications inform independently written models and tests; no vendor
 implementation, ROM, glyph data or license is imported by these references.
 Existing imported CPU/VERA notices remain in [THIRD_PARTY](../../THIRD_PARTY.md).
 
+Independent CPU arithmetic fixtures added 2026-12-22 use WDC's W65C02S
+datasheet (April 8, 2022) and Zilog's Z80 CPU User Manual UM008011-0816
+(August 2016) solely as behavioral specifications. No code or vector dataset
+was imported. Authors, links, local consumer and explicit coverage exclusions:
+[CPU_CONFORMANCE](CPU_CONFORMANCE.md).
+
 | Reference | Author / revision | Local consumers and scope |
 | --- | --- | --- |
 | [HD44780U datasheet](https://cdn-shop.adafruit.com/datasheets/HD44780.pdf) | Hitachi, ADE-207-272(Z), September 1999, Rev. 0.0 | `src/devices/gpio.c`, `lcd.c`, LCD tests: RAM addressing, instruction/shift/read behavior and custom-character geometry. Nominal instruction deadlines remain a deterministic profile, not measured module timing. Installed CGROM stays unidentified. |

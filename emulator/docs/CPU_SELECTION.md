@@ -1,5 +1,10 @@
 # CPU adapter selection
 
+2026-12-22 acceptance: [arithmetic conformance](CPU_CONFORMANCE.md) adds
+1,350,720 independent binary/valid-BCD and Z80 byte/flag vectors through the
+public adapters. The original integration checkpoints below retain their
+scope; full opcode/addressing and physical timing acceptance remain open.
+
 Decision, 2026-11-23: use the pinned `floooh/chips` W65C02S core for initial
 65C02 execution. This is independent of the X16 emulator and does not commit
 the project to this core for final timing acceptance.

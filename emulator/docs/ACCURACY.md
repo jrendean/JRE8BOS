@@ -29,6 +29,12 @@ detect accidental corruption and identity mismatches; they are not authenticatio
 
 ## Historical checkpoints
 
+Arithmetic update, 2026-12-22: [CPU_CONFORMANCE](CPU_CONFORMANCE.md) supplies
+1,350,720 independent arithmetic vectors through the public adapters. Native
+MSVC and Linux GCC/Clang pass the bounded result/flag checks; no production
+CPU timing or device behavior changed. Full addressing/opcode and physical
+timing conformance remain open.
+
 Delivery update, 2026-12-22: [DELIVERY](DELIVERY.md) adds the Windows x64 runtime
 ZIP, retained notices and extracted-runtime acceptance. Portable Linux GCC and
 Clang CMake builds each pass 13 tests, including independent CLI overlay/replay

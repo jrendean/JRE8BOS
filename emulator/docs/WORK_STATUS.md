@@ -21,7 +21,7 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 | LCD | Shift/address/read and 5x10 custom-character changes pass bus/presentation fixtures. Physical CGROM/timing remain separate. |
 | RTC | Register masks, coherent reads, alarms/MFP, trimming and explicit power domains pass functional fixtures; state persists in snapshots. |
 | SD | Persistent overlays with base identity/checksum and atomic save, retained writes on failed load, CMD18/CMD12, SDSC addressing/CSD, write protection and power-loss fixtures pass. Small SDHC images remain synthetic. |
-| CPU/board | Independent conformance/trace and reset/bus gaps remain under review. Physical captures are required for timing verification. |
+| CPU/board | [Independent arithmetic conformance](CPU_CONFORMANCE.md) passes 1,350,720 vectors. Full opcode/addressing, trace and reset/bus gaps remain open; physical captures are required for timing verification. |
 | VERA | Installed firmware compatibility, advanced rendering/FX/audio pipeline remain under review; do not change guest SPI constants based on assumptions. |
 | Input | Configurable host bindings, electrical PS/2 and actual AVR execution remain to be implemented/validated. |
 | Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Full terminal/scrollback and recovery/hardware interaction remain open. |
@@ -89,6 +89,13 @@ independently encoded overlay/replay CLI fixtures. The Windows package passed
 13 native tests and extracted-runtime acceptance. GitHub Actions is configured
 but has not been run remotely; no package has been published.
 
-The next bounded accuracy batch is independent arithmetic conformance for the
-existing CPU adapters. Full instruction suites and physical bus/timing checks
+## Arithmetic acceptance, 2026-12-22
+
+[CPU_CONFORMANCE](CPU_CONFORMANCE.md) records 1,350,720 independently calculated
+binary/valid-BCD and Z80 byte/flag vectors, executed through the public adapters.
+Native MSVC passes 14 CTest cases. Linux GCC and Clang pass 14 each, including
+portable CLI acceptance. Logs are under `output/logs/emulator-conformance/`.
+No CPU/device implementation, timing, guest binaries or IRQ wiring changed.
+The next bounded coverage is documented addressing and 16-bit/prefix/rotate
+operations. Full external instruction suites and physical bus/timing checks
 remain separate gates.

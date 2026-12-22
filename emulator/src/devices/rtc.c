@@ -107,8 +107,13 @@ bool emu_rtc_mfp(const emu_rtc *r)
     if(control&0x40) {
         static const unsigned hz[]={1,4096,8192,32768};
         unsigned frequency=(control&4)?64:hz[control&3];
+        int64_t phase;
         if(!running(r)) return false;
-        return (((r->now%1000000000)*frequency*2/1000000000)&1)!=0;
+        /* Corrected divider phase drives trimmed outputs. The direct 32768-Hz
+         * setting bypasses trimming; neither phase advances while stopped. */
+        phase=frequency==32768?(int64_t)(r->trim_phase%1000000000):r->fraction;
+        if(phase<0) phase+=1000000000;
+        return ((((uint64_t)phase*frequency*2)/1000000000)&1)!=0;
     }
     if(enables) {
         bool a=(r->regs[0x0d]&8)!=0,b=(r->regs[0x14]&8)!=0;

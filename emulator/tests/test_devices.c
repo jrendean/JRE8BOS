@@ -79,6 +79,21 @@ static void test_sd(void)
     for(i=0;i<512;++i) CHECK(check[i]==0x5a);
     CHECK(command(&s,17,2,1,&tick)==0x20);
     CHECK(command(&s,63,0,1,&tick)==4);
+    /* Command CRCs are independent polynomial-division fixtures; the all-zero
+     * payload has CRC16 zero. Rejected writes must retain the previous sector. */
+    CHECK(command(&s,59,1,1,&tick)==0 && s.crc_enabled);
+    CHECK(command(&s,24,1,1,&tick)==8);
+    CHECK(command(&s,24,1,0x7d,&tick)==0); transfer(&s,0xfe,&tick);
+    for(i=0;i<513;++i) transfer(&s,0,&tick);
+    transfer(&s,1,&tick); CHECK(transfer(&s,0xff,&tick)==0x0b);
+    tick+=1000000; CHECK(emu_sd_sector_read(&s,1,check)==EMU_OK && check[0]==0x5a);
+    CHECK(command(&s,24,1,0x7d,&tick)==0); transfer(&s,0xfe,&tick);
+    for(i=0;i<514;++i) transfer(&s,0,&tick);
+    CHECK(transfer(&s,0xff,&tick)==5); tick+=1000000;
+    CHECK(command(&s,17,1,0x47,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
+    for(i=0;i<514;++i) CHECK(transfer(&s,0xff,&tick)==0);
+    CHECK(command(&s,59,0,0x91,&tick)==0 && !s.crc_enabled);
     emu_sd_close(&s);
     file=fopen(path,"rb"); CHECK(file!=NULL);
     CHECK(fread(bytes,1,sizeof bytes,file)==sizeof bytes && fclose(file)==0);
@@ -117,6 +132,13 @@ static void test_sd_persistence(void)
     for(i=0;i<514;++i) transfer(&s,0xff,&tick);
     CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
     CHECK(command(&s,12,0,1,&tick)==0 && !s.multi_read);
+    CHECK(command(&s,18,0,1,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
+    /* MOSI's six-byte stop command must not suppress the outgoing data stream. */
+    CHECK(transfer(&s,0x4c,&tick)==0);
+    for(i=0;i<4;++i) CHECK(transfer(&s,0,&tick)==0);
+    CHECK(transfer(&s,1,&tick)==0 && !s.multi_read);
+    CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0);
     s.sdsc=true;
     CHECK(command(&s,9,0,1,&tick)==0);
     CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
@@ -210,19 +232,34 @@ static void test_rtc_extended(void)
     CHECK(r.fraction==7751464); /* 254/32768 seconds, integer-ns profile */
     rtc_write(&r,0,0x80); rtc_write(&r,8,0x7f);
     emu_rtc_advance(&r,r.now+60000000000); CHECK(r.fraction==992248536);
+    {
+        emu_rtc wave;
+        emu_rtc_init(&wave); emu_rtc_advance(&wave,750000000);
+        rtc_write(&wave,0,0x80); rtc_write(&wave,7,0x40);
+        CHECK(!emu_rtc_mfp(&wave)); /* divider restarts independently of host time */
+        emu_rtc_advance(&wave,wave.now+500000000); CHECK(emu_rtc_mfp(&wave));
+        rtc_write(&wave,0,0); emu_rtc_advance(&wave,wave.now+750000000); CHECK(!emu_rtc_mfp(&wave));
+        rtc_write(&wave,0,0x80); CHECK(!emu_rtc_mfp(&wave));
+        rtc_write(&wave,8,0xff); emu_rtc_advance(&wave,wave.now+60000000000);
+        emu_rtc_advance(&wave,wave.now+495000000); CHECK(emu_rtc_mfp(&wave));
+        rtc_write(&wave,7,0x42); CHECK(emu_rtc_mfp(&wave)); /* trimmed 8192-Hz phase */
+        rtc_write(&wave,7,0x43); /* untrimmed direct oscillator output */
+        CHECK(!emu_rtc_mfp(&wave)); /* 0.495 s is in the low half of this profile */
+    }
 }
 static void gpio_write(emu_gpio *g,uint8_t reg,uint8_t data)
 { CHECK(emu_gpio_access(g,reg,EMU_WRITE,&data)==EMU_OK); }
-static void lcd_write_byte(emu_gpio *g,uint8_t data,bool rs)
+static void lcd_write_now(emu_gpio *g,uint8_t data,bool rs)
 {
     unsigned shift; uint8_t control=rs?0x20:0;
-    emu_gpio_advance(g,g->now+2000000);
     gpio_write(g,3,0x81);
     for(shift=0;shift<2;++shift) {
         gpio_write(g,0,(uint8_t)((data>>(shift?0:4))&15));
         gpio_write(g,2,(uint8_t)(control|0x80)); gpio_write(g,2,control);
     }
 }
+static void lcd_write_byte(emu_gpio *g,uint8_t data,bool rs)
+{ emu_gpio_advance(g,g->now+2000000); lcd_write_now(g,data,rs); }
 static uint8_t lcd_read_byte(emu_gpio *g,bool rs)
 {
     uint8_t hi,lo,control=(uint8_t)(0x40|(rs?0x20:0));
@@ -256,6 +293,10 @@ static void test_lcd_bus(void)
     CHECK(g.lcd_shift==1 && g.lcd_address==1);
     lcd_write_byte(&g,0x03,false); CHECK(g.lcd_shift==0 && g.lcd_ddram[0]=='Z');
     lcd_write_byte(&g,0x01,false); CHECK(g.lcd_ddram[0]==' ' && g.lcd_address==0);
+    lcd_write_now(&g,'!',true); lcd_write_now(&g,0xa0,false);
+    CHECK(g.lcd_ddram[0]==' ' && g.lcd_address==0); /* complete busy writes are ignored */
+    CHECK(lcd_read_byte(&g,false)&128); CHECK(lcd_read_byte(&g,true)==' ' && g.lcd_address==0);
+    emu_gpio_advance(&g,g.lcd_busy); CHECK(!(lcd_read_byte(&g,false)&128));
     before=g; (void)emu_gpio_peek(&g,0); CHECK(!memcmp(&g,&before,sizeof g));
     lcd_write_byte(&g,0x20,false); lcd_write_byte(&g,0xcf,false);
     lcd_write_byte(&g,'S',true); CHECK(g.lcd_address==0);

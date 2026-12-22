@@ -325,9 +325,10 @@ uint8_t emu_sd_transfer(emu_sd *s,uint8_t data,emu_tick tick)
     /* CMD12 can stop a multiple read without an extra data block, including
      * while MISO is shifting the previous block. MOSI is independent. */
     if(s->multi_read && (s->command_count || (data&0xc0)==0x40)) {
+        uint8_t outgoing=s->response_at<s->response_count?s->response[s->response_at++]:0xff;
         s->command[s->command_count++]=data;
         if(s->command_count==6) { s->command_count=0; command(s); }
-        return 0xff;
+        return outgoing;
     }
     if(s->response_at<s->response_count) return s->response[s->response_at++];
     if(tick<s->busy_until) return 0;

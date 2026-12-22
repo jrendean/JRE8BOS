@@ -29,6 +29,12 @@ detect accidental corruption and identity mismatches; they are not authenticatio
 
 ## Historical checkpoints
 
+Device protocol update, 2026-12-22: RTC MFP uses running divider phase and
+trim/bypass policy; SD CMD12 preserves simultaneous outgoing block data. CRC
+rejection/retry and LCD busy/read fixtures pass with all 18 local tests and
+both-guest boot/diagnostics. Evidence: `output/logs/emulator-finish/device-*`.
+These corrections do not establish physical oscillator or bus timing parity.
+
 Host bindings update, 2026-12-22: [INPUT_BINDINGS](INPUT_BINDINGS.md) adds
 per-CPU keyboard and XInput mapping, validation and held-input cleanup. All
 18 local MSVC/GCC/Clang tests and both-guest desktop smoke pass. Actual AVR,

@@ -140,3 +140,14 @@ unassigned/default recovery, validation, held-input cleanup and persistence.
 All 18 local MSVC/GCC/Clang tests and both-guest desktop profiles pass; evidence
 is under `output/logs/emulator-finish/bindings-*`. The guest protocol remains
 unchanged. Next is functional LCD/RTC/SD protocol and failure-case review.
+
+## Device protocol review acceptance, 2026-12-22
+
+RTC MFP now follows the running/trimmed divider with the documented direct
+oscillator bypass. SD multi-read CMD12 collection preserves simultaneous data
+output. Tests cover restart/trim phase, CMD12 full duplex, command/payload CRC
+failure and retry, and LCD busy/read boundaries. All 18 local MSVC/GCC/Clang
+tests and both guests' shell/DIR/DATE/BANK checks pass. Evidence is under
+`output/logs/emulator-finish/device-*`. No CPU clock or shipped IRQ routing
+changed. Physical oscillator timing, full SD command/state coverage and other
+accuracy gaps remain explicit; this accepts the bounded profile review.

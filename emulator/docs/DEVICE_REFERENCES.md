@@ -34,3 +34,13 @@ Storage/hash references added 2026-12-11:
   SPI command/address/CSD semantics: independent `src/devices/sd.c` model.
   This reference imports no SD firmware or implementation. Small development
   images remain explicitly synthetic; nominal busy timing is unmeasured.
+
+Protocol review, 2026-12-22: `rtc.c` now derives MFP output from the running
+divider, applying trim except on the direct 32768-Hz setting (MCP7940N section
+5.5.1); clock stop/restart no longer inherits absolute host-time phase. The
+integer-nanosecond waveform is still a deterministic profile, not measured
+oscillator startup or electrical timing. `sd.c` continues shifting pending
+MISO data while assembling CMD12 on MOSI. Independent device fixtures cover
+that full-duplex stop, known command CRCs, rejected payload CRC retention and
+retry, plus complete LCD busy writes/status/data reads. No vendor code or
+additional reference data is imported by these corrections.

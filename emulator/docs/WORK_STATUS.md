@@ -180,3 +180,9 @@ The [ATtiny861A fixture](ADAPTER_FIRMWARE.md) runs a fresh firmware image on
 simavr and checks keyboard make/break, parity recovery, SNES press/release and
 host transfers through logical pins. The desktop uses the packet adapter.
 Mouse negotiation, runtime firmware integration and physical timing are pending.
+
+The VERA sprite renderer applies the pinned rev4 798-clock line cutoff to
+presentation and collisions. Its deterministic bus model acknowledges every
+32-bit fetch on the first possible clock. A saturated line fixture checks the
+last writable pixel and that clipped sprites consume time. Shared VRAM
+arbitration and exact installed bitstream behavior remain open.

@@ -36,8 +36,10 @@ host timer. VSYNC is latched at the end of visible line 479 even with IEN zero.
 AFLOW is level-sensitive below 1024 FIFO bytes and cannot be acknowledged by
 W1C. The 4096-address FIFO reserves one entry, giving 4095 usable bytes.
 Sprites prefer higher depth and then lower index, with collision masks merged
-only on winning writes, as in this source. Physical VRAM arbitration, the
-798-clock sprite render budget, pixel-level register effects, reset
+only on winning writes, as in this source. The scanline renderer applies the
+798-clock cutoff with minimum one-clock word acknowledgements and overlapping
+attribute search. Physical VRAM arbitration and its earlier cutoffs,
+pixel-level register effects, reset
 reconfiguration latency, current-field/interlaced/composite timing and exact
 flashed-module parity remain open. Composite/interlaced mode writes reject
 explicitly. Rev4 CTRL bits 2-6 are ignored, including newer-core version probes;

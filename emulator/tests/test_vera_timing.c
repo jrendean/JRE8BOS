@@ -78,6 +78,24 @@ static void test_collisions(void)
     CHECK(emu_vera_sprite_line(v,0,line)==0);
     emu_sd_close(&v->card); free(v);
 }
+static void test_sprite_budget(void)
+{
+    emu_vera *v=malloc(sizeof *v); uint16_t line[640]; unsigned i;
+    CHECK(v); emu_vera_init(v);
+    for(i=0;i<64;++i) put(v,0x1000+i,1);
+    for(i=0;i<11;++i) {
+        unsigned at=0x1fc00+i*8;
+        unsigned x=i<9?700:i==9?0:100;
+        put(v,at,0x80); put(v,at+1,0x80);
+        put(v,at+2,(uint8_t)x); put(v,at+3,(uint8_t)(x>>8));
+        put(v,at+6,0x14); put(v,at+7,0x30);
+    }
+    /* Nine 83-clock sprites consume time even when clipped. The tenth
+     * starts at clock 751, with pixel 38 written on the last clock, 798. */
+    CHECK(emu_vera_sprite_line(v,0,line)==0);
+    for(i=0;i<640;++i) CHECK((line[i]&255)==(i<39?1:0));
+    emu_sd_close(&v->card); free(v);
+}
 static emu_result ack(void *context,emu_tick tick,uint8_t *value)
 { unsigned *count=context; (void)tick; ++*count; *value=0xff; return EMU_OK; }
 static void test_cpu_irq(void)
@@ -103,7 +121,7 @@ static void test_cpu_irq(void)
 }
 int main(void)
 {
-    test_raster(); test_collisions(); test_cpu_irq();
+    test_raster(); test_collisions(); test_sprite_budget(); test_cpu_irq();
     puts("PASS: VERA VGA scan/LINE/VSYNC, W1C/AFLOW/collision IRQs, sprite depth, disconnected default and 65C02/Z80 IRQ delivery");
     return 0;
 }

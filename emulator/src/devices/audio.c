@@ -1,7 +1,7 @@
 /* Functional translation of rev4 PSG/PCM behavior; volume tables from VERA
  * RTL (c) 2022 Frank van den Hoef, MIT. See third_party/vera-reference.
- * Sample-level model: FPGA pipeline latency and noise sampling within the
- * 512-clock output period are not yet modeled. */
+ * Sample-level model: fixed noise sampling phases follow the RTL, while
+ * register writes and output latency are still modeled at sample granularity. */
 #include "jre8emu/audio.h"
 #include <string.h>
 static const uint16_t psg_volume[]={
@@ -13,6 +13,8 @@ static const uint16_t psg_volume[]={
 static const uint8_t pcm_volume[]={0,2,4,6,8,10,12,16,21,27,35,45,59,76,99,128};
 static uint16_t lfsr_step(uint16_t value)
 { return (uint16_t)((value<<1)|(((value>>1)^(value>>2)^(value>>4)^(value>>15))&1)); }
+static uint16_t lfsr_back(uint16_t value)
+{ return (uint16_t)((value>>1)|(((value^(value>>2)^(value>>3)^(value>>5))&1u)<<15)); }
 void emu_audio_init(emu_audio *a,emu_tick now)
 {
     unsigned i,j;
@@ -54,15 +56,14 @@ static int16_t output_sample(int32_t value)
 emu_result emu_audio_advance(emu_audio *a,emu_tick until,const uint8_t *psg)
 {
     while(a->next<=until) {
-        unsigned i,noise=0,bits,previous=a->rate_phase;
-        uint16_t jumped=0;
+        unsigned i,noise=0,noise_clocks=0,previous=a->rate_phase;
+        uint16_t jumped=0,noise_lfsr=0;
         int32_t left=0,right=0;
         bool wide=(a->control&32)!=0,stereo=(a->control&16)!=0;
         unsigned needed=(wide?2u:1u)*(stereo?2u:1u);
         /* Jump the free-running 25 MHz LFSR by 512 clocks per output sample. */
         for(i=0;i<16;++i) if(a->lfsr&(1u<<i)) jumped^=a->jump[i];
-        a->lfsr=jumped; bits=jumped;
-        for(i=0;i<10;++i) { noise=((noise<<1)|(bits&1))&1023; bits=lfsr_step((uint16_t)bits); }
+        a->lfsr=jumped;
         for(i=0;i<16;++i) {
             const uint8_t *r=psg+i*4; unsigned phase=a->phase[i],wave=r[3]>>6,signal;
             unsigned next=(r[2]&192)?(phase+r[0]+((unsigned)r[1]<<8))&0x1ffff:0;
@@ -74,7 +75,23 @@ emu_result emu_audio_advance(emu_audio *a,emu_tick until,const uint8_t *psg)
             sample=((int32_t)signal-512)*(int32_t)psg_volume[r[2]&63];
             if(r[2]&64) left+=sample;
             if(r[2]&128) right+=sample;
-            if((phase&0x10000) && !(next&0x10000)) a->noise[i]=(uint16_t)noise;
+            if((phase&0x10000) && !(next&0x10000)) {
+                /* dacif raises next_sample after clock 512. PSG then uses one
+                 * IDLE edge and five FETCH edges before CALC reads the last
+                 * ten bits. Later channels each add five FETCH and one CALC.
+                 * Start four clocks back to reconstruct channel zero's window. */
+                if(!noise_clocks) {
+                    unsigned back;
+                    noise_lfsr=jumped;
+                    for(back=0;back<4;++back) noise_lfsr=lfsr_back(noise_lfsr);
+                }
+                while(noise_clocks<10+6*i) {
+                    noise=((noise<<1)|(noise_lfsr&1u))&1023;
+                    noise_lfsr=lfsr_step(noise_lfsr);
+                    ++noise_clocks;
+                }
+                a->noise[i]=(uint16_t)noise;
+            }
             a->phase[i]=next;
         }
         a->rate_phase=(uint8_t)(a->rate_phase+a->rate);

@@ -157,6 +157,17 @@ static void test_audio(void)
     CHECK(emu_audio_advance(&a,204800,psg)==EMU_OK);
     for(i=1;i<=10;++i) CHECK(emu_audio_advance(&b,i*20480,psg)==EMU_OK);
     CHECK(a.lfsr==b.lfsr && a.samples==b.samples && a.phase[0]==b.phase[0] && a.noise[0]==b.noise[0]);
+    /* Independent serial clock fixture: reset seed 1, clock the rev4 shift
+     * registers through 1542 and 1632 edges. Both voices wrap on frame 3. */
+    memset(psg,0,sizeof psg); emu_audio_init(&a,0); memset(&log,0,sizeof log);
+    a.output=record_audio; a.output_context=&log;
+    psg[0]=psg[1]=psg[3]=psg[60]=psg[61]=psg[63]=255;
+    psg[2]=127; psg[62]=191; /* Channel 0 left, channel 15 right. */
+    CHECK(emu_audio_advance(&a,61440,psg)==EMU_OK);
+    CHECK(a.noise[0]==823 && a.noise[15]==535);
+    CHECK(log.samples[2][0]==-1024 && log.samples[2][1]==-1024);
+    CHECK(emu_audio_advance(&a,81920,psg)==EMU_OK);
+    CHECK(log.samples[3][0]==622 && log.samples[3][1]==46);
 }
 static void test_lcd(void)
 {

@@ -18,17 +18,18 @@ use local code and do not download any upstream source.
 | `fpga/source/audio/psg.v` | `dfc97e55dc06d2d5d22fd92451d24bca7e8dcfd1d7eb1aaf02160823a9db4b7c` |
 | `fpga/source/audio/pcm.v` | `9afa5eaf1d6d8b9b86a3084971f97171d109821189383ca313898ac704ff954d` |
 | `fpga/source/audio/audio.v` | `ad8520e30b9dba0c4d8317109dc49d239330b894ab83a12478b204267afe20f3` |
+| `fpga/source/audio/dacif.v` | `766d2d3a16c10cf5f8b101e7e8ddb60d092d8439450639c11a53c82d217f81ed` |
 | `fpga/source/audio/audio_fifo.v` | `3e47723716e837b0cbf9e6a710713c58dc452b234bee16247b07cf53b3214255` |
 | `fpga/source/video/video_vga.v` | `d25364e72ef25fd017584b98ca7719281ca9558eed4cdaec7fda82f5522e9d3e` |
 | `fpga/source/graphics/composer.v` | `b4c0fc904c05ba404be3b7306395dfa1001c2a8ef11c93cfe5f9f998f544efa0` |
 | `fpga/source/graphics/sprite_renderer.v` | `33cbb1f13f6516b036ea59f1ee760637bbf92fc4106e15c1a4e21e59692268b2` |
 | `LICENSE` | `85eb364d52c3eef12f4ae0bd61970dbd415f411f1bc3acb4acc63c77638be15e` |
 
-This is a functional sample-level implementation. FPGA pipeline latency,
-subsample register changes, noise sampling phase within the 512-clock frame,
-FIFO edge/partial-frame timing, analog output and exact installed revision
-remain unverified. Noise is deterministic but does not yet claim bit-exact
-agreement with the FPGA. Video presentation is still a snapshot; headless VGA
+This is a functional sample-level implementation. PSG noise uses the fixed
+per-channel sampling phase from `psg.v` and `dacif.v`, including the prior-bit
+history of the free-running LFSR. FPGA output pipeline latency, subsample
+register changes, FIFO edge/partial-frame timing, analog output and exact
+installed revision remain open. Video presentation is still a snapshot; headless VGA
 line/blank events and sprite collision accumulation now advance independently.
 The composer has a separate early frame reset and one-line lookahead; tests
 record its RTL counter phase and 40ns LINE-to-ISR delay, not an assumed 60Hz

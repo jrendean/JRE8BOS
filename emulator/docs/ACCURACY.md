@@ -21,13 +21,12 @@ and the LCD is LCM2004E, 20x4 HD44780-compatible.
 | State/debug/replay | Format-1 explicit little-endian CPU/device/host-input/SD snapshots, pending transactions, inspectable faults, side-effect-free peeks, break/watch/step scripts, virtual-tick input recording/replay with initial-state identity; final state/frame and run-window audio manifests | Built-in CPU scheduler only; external events/interrupt-ack callbacks unsupported; terminal/settings/speaker queue excluded; no full independent CPU conformance |
 | Desktop | Correct INI flush handling; dynamic DIR smoke checks; storage save/load/discard, snapshots/step/recording, audio reconnect, terminal/scrollback and configurable controller bindings | Physical gamepad/speaker and device recovery validation remain open |
 
-Native MSVC: 13/13 CTest cases pass. Ubuntu/WSL GCC: all nine portable unit
-executables pass with core warnings treated as errors; direct compilation uses
-the native compilation database because WSL CMake is unavailable. Both native
-desktop profiles pass SD boot, serial/adapter DIR, rendering and profile-switch
-acceptance. Both unchanged guests pass shell/DIR/DATE/BANK VERIFY and base-image
-preservation. The bounded CLI state fixture passes on both CPUs. Checksums
-detect accidental corruption and identity mismatches; they are not authentication.
+Native MSVC passes 18 CTest cases. GCC and Clang under WSL pass 20 cases,
+including both offline vector gates. The full supplied WDC corpus passed all
+2,540,000 cases. The Z80 corpus passed 1,595,108 cases and reported 8,892
+discrepancies. See [VECTOR_TESTS](VECTOR_TESTS.md) for the comparison scope and
+open CMOS questions. Both existing guests have shell, DIR, DATE, BANK VERIFY
+and base-image preservation checks. Physical verification stays pending.
 
 ## Historical checkpoints
 

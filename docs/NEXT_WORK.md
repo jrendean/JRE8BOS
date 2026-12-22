@@ -210,11 +210,11 @@ inferring it from software tests.
 4. Bounded LCD/RTC/SD protocol/failure review: accepted; full-device fidelity remains in step 6.
 5. Debug/replay failure recovery and reproducible run manifests: accepted for
    the built-in scheduler contract; external scheduler callbacks remain excluded.
-6. Full independent instruction-vector integration is implemented; all supplied
-   WDC cases pass, while Z80 oracle/hidden-state/repeating-block differences stay
-   open in VECTOR_TESTS. Continue actual adapter firmware/electrical execution
-   and remaining VERA/device fidelity with explicit evidence boundaries.
-   Unimplemented features must remain visible.
-7. Final both-guest, desktop, portable and extracted-package acceptance; update
-   the accuracy matrix and separate completed software from pending physical
-   comparisons and missing installed-module identity.
+6. External vector integration, ATtiny861A pin fixture, VERA sprite cutoff and
+   SD register review are implemented. Remaining software work includes Z80
+   oracle/hidden-state and repeating-block differences, runtime AVR integration
+   and mouse negotiation, shared VERA arbitration, composition/FX and audio
+   pipeline accuracy, and additional SD commands. Installed-module identity
+   and physical measurements remain pending separately.
+7. The current build passes both-guest, desktop, portable and extracted-package
+   acceptance. Repeat the affected checks when addressing the open work in step 6.

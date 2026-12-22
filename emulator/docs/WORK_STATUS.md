@@ -191,3 +191,8 @@ SD register acceptance covers power-up OCR reporting, readiness of register
 data reads, ACMD51 data/CRC and the CMD13 versus ACMD13 distinction. Native
 MSVC and Linux GCC/Clang pass all registered tests. Logs are under
 `output/logs/emulator-finish/sd-register-*` and `final-clang.log`.
+
+The Windows x64 ZIP passes extracted payload and notice checks, static runtime
+checks, both CLI profiles, and both desktop guests. Native boot smoke checks
+also pass shell, DIR, DATE and BANK VERIFY with preserved base images. Logs
+are `output/logs/emulator-finish/final-package.log` and `final-boot.log`.

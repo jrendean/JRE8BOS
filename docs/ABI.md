@@ -705,6 +705,18 @@ The current file-oriented apps are:
   not override the compatibility aliases.
 - `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
   columns.
+- `CRC32 <file>` prints eight hexadecimal digits and the filename on one line.
+  Use `CRC32 UTILS/SIEVE.COM` to compare an installed copy over serial. It
+  reads the complete file in small blocks and supports Ctrl-C. The result
+  matches Python's `zlib.crc32` and is intended for checking file copies.
+  The [CRC RevEng catalogue](https://reveng.sourceforge.io/crc-catalogue/all.htm#crc.cat.crc-32-iso-hdlc),
+  maintained by Greg Cook, supplies the CRC-32/ISO-HDLC parameters for
+  `src/apps/crc32.c`. The table was generated locally from the polynomial.
+  No catalogue source code is imported.
+  Build both binaries with `make app_6502_CRC32 app_z80_CRC32 OUTDIR=output/experiments/crc32`
+  and run `./scripts/test_crc32.ps1` against the existing emulator and staged
+  guest images. The test covers the standard check string, a file larger than
+  64 KiB, an empty file, and a missing file.
 - `DEBUG.COM run <addr>` runs code at an explicit address as a diagnostic
   operation. This is app-local and not a resident shell built-in or OS ABI vector.
 - `VERA.COM` is the app-local VERA diagnostic/demo surface. Current commands

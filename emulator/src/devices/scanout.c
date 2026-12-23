@@ -47,7 +47,8 @@ void emu_scanout_tick(emu_vera *v)
     in.layers[0]=p->layers[0][bank]; in.layers[1]=p->layers[1][bank]; in.sprites=p->sprites[bank];
     in.line=p->scaled_y>>7; in.enabled[0]=(video&16)!=0; in.enabled[1]=(video&32)!=0;
     in.start=p->start; in.frame_done=x==799 && y==479;
-    in.cpu=(p->cpu_slots&1)!=0; in.cpu_addr=v->address[v->ctrl&1]>>2;
+    in.cpu=(p->cpu_slots&1)!=0;
+    in.cpu_addr=(v->bus.delay==3 && v->bus.write?v->bus.address:v->bus.fetch_address)>>2;
     p->cpu_slots>>=1;
     for(unsigned i=0;i<2;++i) {
         emu_layer_engine *l=&p->engine.layer[i];

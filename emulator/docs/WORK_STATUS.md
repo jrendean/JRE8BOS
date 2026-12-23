@@ -370,3 +370,9 @@ checking. The debug build exposed an AVR shift-expression signedness warning;
 explicit unsigned operands resolve it without changing results. All 1,572,864
 AVR arithmetic cases pass under native MSVC, GCC, Clang and sanitizers, and
 the actual firmware runtime passes. Logs: `output/logs/emulator-finish/wrapup-*`.
+
+The final bus audit also selects the queued IB address for VRAM grants, rather
+than CTRL.ADDRSEL's current pointer. DATA1 and a write crossing a word boundary
+now check the registered RAM word as well as the returned byte. Native MSVC,
+GCC and Clang pass the focused bus and independent graphics/composer fixtures.
+Logs: `output/logs/emulator-finish/wrapup-bus-*`.

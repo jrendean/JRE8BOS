@@ -81,6 +81,16 @@ static void test_prefetch(void)
     v->address[1]=0x1fa01; value=0xff;
     CHECK(emu_vera_access(v,4,EMU_WRITE,&value)==EMU_OK);
     CHECK(emu_vera_advance(v,720)==EMU_OK && v->vram[0x1fa01]==15);
+    CHECK(emu_vera_advance(v,800)==EMU_OK);
+    /* DATA1 grants use the pending port, independently of CTRL.ADDRSEL. */
+    v->address[1]=0x20; v->vram[0x20]=0x69;
+    CHECK(emu_vera_access(v,4,EMU_READ,&value)==EMU_OK);
+    CHECK(emu_vera_advance(v,920)==EMU_OK && v->scanout.engine.ram_data==0x69);
+    CHECK(emu_vera_advance(v,960)==EMU_OK && rd(v,4)==0x69);
+    v->address[1]=0x23; v->address_high[1]=0x10; value=0x99;
+    CHECK(emu_vera_access(v,4,EMU_WRITE,&value)==EMU_OK && v->address[1]==0x24);
+    CHECK(emu_vera_advance(v,1040)==EMU_OK && v->scanout.engine.ram_data==0x69 && v->vram[0x23]==0x99);
+    CHECK(emu_vera_advance(v,1120)==EMU_OK && rd(v,4)==0);
     emu_sd_close(&v->card); free(v);
 }
 static void test_collisions(void)

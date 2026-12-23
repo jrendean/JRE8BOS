@@ -3,7 +3,9 @@
 2026-12-22 acceptance: [bounded conformance](CPU_CONFORMANCE.md) covers
 6,137,301 independent arithmetic/addressing/control/bit vectors through
 the public adapters. The original integration checkpoints below retain their
-scope; full opcode/addressing and physical timing acceptance remain open.
+scope. All 2,540,000 supplied WDC and 1,604,000 supplied Z80 external cases
+now pass; see [coverage and limits](VECTOR_TESTS.md). Twelve physical decimal
+6502 and twelve Z80 SCF/CCF results match. Electrical timing remains unverified.
 
 Decision, 2026-11-23: use the pinned `floooh/chips` W65C02S core for initial
 65C02 execution. This is independent of the X16 emulator and does not commit

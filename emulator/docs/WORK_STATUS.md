@@ -24,11 +24,11 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 | LCD | Shift/address/read and 5x10 custom-character changes pass bus/presentation fixtures. Physical CGROM/timing remain separate. |
 | RTC | Register masks, coherent reads, alarms/MFP, trimming and explicit power domains pass functional fixtures; state persists in snapshots. |
 | SD | Persistent overlays with base identity/checksum and atomic save, retained writes on failed load, CMD18/CMD12, SDSC addressing/CSD, write protection and power-loss fixtures pass. Small SDHC images remain synthetic. |
-| CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 6,137,301 independent vectors. [External fixtures](VECTOR_TESTS.md) pass all 2,540,000 supplied WDC cases, including bus traces. Z80 full-corpus differences and reset/interrupt/physical timing gaps remain open. |
+| CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 6,137,301 independent vectors. [External fixtures](VECTOR_TESTS.md) pass all 2,540,000 supplied WDC cases, including bus traces. All 1,604,000 supplied Z80 cases pass. Twelve physical cases on each CPU match; reset/interrupt/electrical timing gaps remain open. |
 | VERA | Installed firmware compatibility, advanced rendering/FX/audio pipeline remain under review; do not change guest SPI constants based on assumptions. |
-| Input | [Per-CPU keyboard/XInput bindings](INPUT_BINDINGS.md) are implemented and tested. Electrical PS/2, actual AVR execution and physical controller validation remain open. |
+| Input | [Per-CPU keyboard/XInput bindings](INPUT_BINDINGS.md) are implemented and tested. Actual firmware passes the separate pin fixture; runtime AVR integration, electrical PS/2 and physical controller validation remain open. |
 | Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Terminal controls/scrollback are accepted below; physical audio/controller and device-recovery validation remain open. |
-| Debug/replay | Side-effect-free inspection, break/watch/step scripts, format-1 CPU/device/SD/host-input snapshots and deterministic virtual-tick input replay pass both-CPU fixtures. Built-in scheduler only; terminal/settings/speaker queue excluded. |
+| Debug/replay | Side-effect-free inspection, break/watch/step scripts, versioned CPU/device/SD/host-input snapshots and deterministic virtual-tick input replay pass both-CPU fixtures. Built-in scheduler only; terminal/settings/speaker queue excluded. |
 | Delivery | Windows x64 ZIP, static runtime, retained notices, extracted-runtime tests and Linux GCC/Clang plus Windows CI are implemented; see [DELIVERY](DELIVERY.md). Hosted workflow execution awaits a push. |
 
 The initial stale settings object/link failure and cache-flush test failure are

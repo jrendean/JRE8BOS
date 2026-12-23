@@ -241,3 +241,21 @@ Format-1 loading remains supported and is tested alongside format-2 round trips.
 The pinned rev4 VERA register model also returns zero for audio FIFO reads and
 masks reserved high scroll bits. Evidence is under
 `output/logs/emulator-finish/sd-count-*` and `vera-read-*`.
+
+## Z80 flag-history acceptance, 2026-12-22
+
+The core now tracks flag-writing instructions separately from flag values,
+clears history for DD/FD prefixes and preserves F's X/Y bits in SCF/CCF when
+required. The production adapter matches all twelve cases captured from the
+installed Z84C0010PEG over serial. All 1,604,000 pinned external Z80 cases pass;
+94 selected cases remain in offline CI. This is not electrical bus validation.
+See [vector evidence and physical procedure](VECTOR_TESTS.md).
+
+Z80 snapshots use format 3 for both history fields. Tests resume at each of 100
+successive T-states and check identical complete continuation digests. Loading
+format 1 is also tested using its independent wire layout; older snapshots
+start with cleared history. Native MSVC and Linux GCC/Clang suites pass.
+Logs are under `output/logs/emulator-finish/z80-q-final-*` and
+`vectors-z80-q-final.log`. The physical diagnostic changes RAM only; no SD
+update was needed. Runtime AVR integration, VERA arbitration/composition/FX
+and audio pipeline fidelity remain open.

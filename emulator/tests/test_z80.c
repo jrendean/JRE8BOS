@@ -149,10 +149,29 @@ static void test_nmi(void)
     r.inputs.nmi=true; CHECK(emu_runner_cycles(&r,200)==EMU_OK);
     CHECK(m->ram[0x8001]==2); release(&r,m);
 }
+static void test_board_flag_history(void)
+{
+    /* Z84C0010PEG board, 2026-12-22: POP AF followed by SCF/CCF,
+     * with no prefix, DD or FD. Expected bytes are physical observations. */
+    unsigned op,prefix,carry;
+    for(op=0;op<2;++op) for(prefix=0;prefix<3;++prefix) for(carry=0;carry<2;++carry) {
+        uint8_t code[32]={0x31,0x00,0x90,0x21,(uint8_t)(0x28+carry),0x00,0xe5,0xf1};
+        size_t n=8; emu_machine *m; emu_runner r;
+        if(prefix) code[n++]=(uint8_t)(prefix==1?0xdd:0xfd);
+        code[n++]=(uint8_t)(op?0x3f:0x37);
+        code[n++]=0xf5; code[n++]=0xe1;
+        code[n++]=0x22; code[n++]=0x00; code[n++]=0x82; code[n++]=0x76;
+        m=machine(code,n); CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);
+        CHECK(emu_runner_cycles(&r,150)==EMU_OK && emu_cpu_inspect(r.cpu).waiting);
+        CHECK(m->ram[0x8200]==(op&&carry?0x38:0x29) && m->ram[0x8201]==0);
+        release(&r,m);
+    }
+}
 int main(void)
 {
     CHECK(emu_cpu_create((emu_board_id)99)==NULL);
     test_bus_wait_halt(); test_prefix_and_block(); test_banking(); test_interrupt_modes(); test_nmi();
+    test_board_flag_history();
     puts("PASS: Z80 I/O aliases/FIFO read count, M1/refresh/WAIT/HALT/reset, prefixes/LDIR/DAA, MMU, IM0/1/2/EI/NMI");
     return 0;
 }

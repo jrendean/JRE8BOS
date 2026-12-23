@@ -21,14 +21,17 @@ additional upstream runtime files are needed. The header credits MAME for its
 decimal arithmetic approach; retain that attribution as well.
 
 Local Z80 SHA-256:
-`7fab1d59467dd1d6c68246b148d8ce72b204729b42ba28fd1e225d3c750a970b`.
+`1f14b75ef2f76ab122eb135995db73a36a6b241fc708edccbf909f5c0ab83c1b`.
 The local change updates X/Y from the rewound opcode address and adjusts
 H/PV for repeating block I/O. It applies only to the iteration that repeats.
 The independently implemented rules use David Banks's
 [Z80Decoder findings](https://github.com/hoglet67/Z80Decoder/wiki/Undocumented-Flags),
 wiki revision `49e542dd40c36ef7367cb5806292764416dc987a`, as a behavioral
 reference. No wiki code or text is imported. The pinned external fixture also
-checks the resulting flags. Matching the installed CMOS part remains unverified.
+checks the resulting flags. Flag writes additionally track instruction history
+for SCF/CCF, including unchanged flag results and prefix clearing. Twelve
+POP AF/SCF/CCF cases match the installed CMOS part; other physical history
+sequences remain unverified. Snapshot format 3 preserves both history fields.
 
 The upstream header describes cycle-level instruction-vector and Klaus-test
 validation. Those complete suites have not been run locally: local evidence is

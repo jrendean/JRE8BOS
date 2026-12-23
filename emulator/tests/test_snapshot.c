@@ -133,14 +133,14 @@ static void test(const char *name)
         m->vera.card.written_blocks=1;
         CHECK(emu_snapshot_save(&r,&input,"write-status.state")==EMU_OK);
         file=fopen("write-status.state","rb"); CHECK(file);
-        CHECK(fread(header,1,8,file)==8 && header[7]==2 && !fclose(file));
+        CHECK(fread(header,1,8,file)==8 && header[7]==(m->board->id==EMU_Z80?3:2) && !fclose(file));
         CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
         m->vera.card.written_blocks=0;
         CHECK(emu_snapshot_load(&r,&input,"write-status.state")==EMU_OK);
         CHECK(m->vera.card.written_blocks==1);
         CHECK(emu_snapshot_digest(&r,&input,after)==EMU_OK && !memcmp(before,after,32));
         CHECK(emu_snapshot_load(&r,&input,"expected.state")==EMU_OK);
-        CHECK(m->vera.card.written_blocks==0); /* Original format-1 file. */
+        CHECK(m->vera.card.written_blocks==0);
         CHECK(!remove("write-status.state"));
     }
     emu_replay_free(&log); emu_runner_destroy(&r); emu_machine_destroy(m); free(m);
@@ -164,10 +164,51 @@ static void test_faulted(const char *name)
     CHECK(emu_runner_cycles(&r,1)==EMU_INVALID); /* inspect/reset, never silently resume a fault */
     emu_runner_destroy(&r); emu_machine_destroy(m); free(m); CHECK(!remove("faulted.state"));
 }
+static void test_z80_history(void)
+{
+    /* Check every T-state across flag-writing, POP AF, prefix and carry ops.
+     * Each restored continuation must reproduce the complete state digest. */
+    const uint8_t code[]={0x31,0x00,0x90,0x21,0x29,0x00,0xe5,0xf1,
+        0x37,0x3f,0x3c,0xdd,0x37,0x3f,0xc3,0x03,0x00};
+    emu_machine *m=malloc(sizeof *m); emu_runner r; emu_host_input in={0};
+    uint8_t expected[32],actual[32]; unsigned i;
+    CHECK(m); emu_machine_init(m,emu_board_find("z80")); memcpy(m->rom,code,sizeof code);
+    CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);
+    for(i=0;i<100;++i) {
+        CHECK(emu_snapshot_save(&r,&in,"history.state")==EMU_OK);
+        CHECK(emu_runner_cycles(&r,61)==EMU_OK);
+        CHECK(emu_snapshot_digest(&r,&in,expected)==EMU_OK);
+        CHECK(emu_snapshot_load(&r,&in,"history.state")==EMU_OK);
+        CHECK(emu_runner_cycles(&r,61)==EMU_OK);
+        CHECK(emu_snapshot_digest(&r,&in,actual)==EMU_OK && !memcmp(expected,actual,32));
+        CHECK(emu_snapshot_load(&r,&in,"history.state")==EMU_OK);
+        CHECK(emu_runner_cycles(&r,1)==EMU_OK);
+    }
+    /* Construct the documented old wire layout, independently of the writer:
+     * 44-byte header + 80-byte runner + 64-byte Z80, then two new Q bytes.
+     * Format 1 also omits the four-byte SD write counter at the end. */
+    {
+        FILE *file=fopen("history.state","rb"); long length; uint8_t *bytes; emu_sha256 hash;
+        CHECK(file && !fseek(file,0,SEEK_END)); length=ftell(file); CHECK(length>224);
+        CHECK(!fseek(file,0,SEEK_SET)); bytes=malloc((size_t)length); CHECK(bytes);
+        CHECK(fread(bytes,1,(size_t)length,file)==(size_t)length && !fclose(file));
+        CHECK(bytes[7]==3); bytes[7]=1;
+        memmove(bytes+188,bytes+190,(size_t)length-190); length-=6;
+        emu_sha256_init(&hash); emu_sha256_update(&hash,bytes,(size_t)length-32);
+        emu_sha256_finish(&hash,bytes+length-32);
+        file=fopen("legacy.state","wb"); CHECK(file);
+        CHECK(fwrite(bytes,1,(size_t)length,file)==(size_t)length && !fclose(file)); free(bytes);
+        CHECK(emu_snapshot_load(&r,&in,"legacy.state")==EMU_OK);
+        CHECK(emu_runner_cycles(&r,100)==EMU_OK);
+        CHECK(!remove("legacy.state"));
+    }
+    emu_runner_destroy(&r); emu_machine_destroy(m); free(m); CHECK(!remove("history.state"));
+}
 int main(void)
 {
     test("6502"); test("z80");
     test_faulted("6502"); test_faulted("z80");
+    test_z80_history();
     puts("PASS: both CPU mid-instruction snapshots, pending device transactions, deterministic continuation and corrupt-load retention");
     return 0;
 }

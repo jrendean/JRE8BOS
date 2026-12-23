@@ -363,6 +363,7 @@ typedef struct {
     uint16_t af2, bc2, de2, hl2; // shadow register bank
     uint8_t im;
     bool iff1, iff2;
+    bool q, flags_written; /* JRE8BOS flag history, including unchanged results. */
 } z80_t;
 
 // initialize a new Z80 instance and return initial pin mask
@@ -462,6 +463,12 @@ static inline uint64_t _z80_halt(z80_t* cpu, uint64_t pins) {
 }
 
 // sign+zero+parity lookup table
+/* Local flag writes track instruction history even if the value is unchanged. */
+static inline void _z80_write_flags(z80_t* cpu, uint8_t value) {
+    cpu->flags_written = true;
+    cpu->f = value;
+}
+
 static const uint8_t _z80_szp_flags[256] = {
   0x44,0x00,0x00,0x04,0x00,0x04,0x04,0x00,0x08,0x0c,0x0c,0x08,0x0c,0x08,0x08,0x0c,
   0x00,0x04,0x04,0x00,0x04,0x00,0x00,0x04,0x0c,0x08,0x08,0x0c,0x08,0x0c,0x0c,0x08,
@@ -537,51 +544,51 @@ static inline uint8_t _z80_sziff2_flags(z80_t* cpu, uint8_t val) {
 
 static inline void _z80_add8(z80_t* cpu, uint8_t val) {
     uint32_t res = cpu->a + val;
-    cpu->f = _z80_add_flags(cpu->a, val, res);
+    _z80_write_flags(cpu, _z80_add_flags(cpu->a, val, res));
     cpu->a = (uint8_t)res;
 }
 
 static inline void _z80_adc8(z80_t* cpu, uint8_t val) {
     uint32_t res = cpu->a + val + (cpu->f & Z80_CF);
-    cpu->f = _z80_add_flags(cpu->a, val, res);
+    _z80_write_flags(cpu, _z80_add_flags(cpu->a, val, res));
     cpu->a = (uint8_t)res;
 }
 
 static inline void _z80_sub8(z80_t* cpu, uint8_t val) {
     uint32_t res = (uint32_t) ((int)cpu->a - (int)val);
-    cpu->f = _z80_sub_flags(cpu->a, val, res);
+    _z80_write_flags(cpu, _z80_sub_flags(cpu->a, val, res));
     cpu->a = (uint8_t)res;
 }
 
 static inline void _z80_sbc8(z80_t* cpu, uint8_t val) {
     uint32_t res = (uint32_t) ((int)cpu->a - (int)val - (cpu->f & Z80_CF));
-    cpu->f = _z80_sub_flags(cpu->a, val, res);
+    _z80_write_flags(cpu, _z80_sub_flags(cpu->a, val, res));
     cpu->a = (uint8_t)res;
 }
 
 static inline void _z80_and8(z80_t* cpu, uint8_t val) {
     cpu->a &= val;
-    cpu->f = _z80_szp_flags[cpu->a] | Z80_HF;
+    _z80_write_flags(cpu, _z80_szp_flags[cpu->a] | Z80_HF);
 }
 
 static inline void _z80_xor8(z80_t* cpu, uint8_t val) {
     cpu->a ^= val;
-    cpu->f = _z80_szp_flags[cpu->a];
+    _z80_write_flags(cpu, _z80_szp_flags[cpu->a]);
 }
 
 static inline void _z80_or8(z80_t* cpu, uint8_t val) {
     cpu->a |= val;
-    cpu->f = _z80_szp_flags[cpu->a];
+    _z80_write_flags(cpu, _z80_szp_flags[cpu->a]);
 }
 
 static inline void _z80_cp8(z80_t* cpu, uint8_t val) {
     uint32_t res = (uint32_t) ((int)cpu->a - (int)val);
-    cpu->f = _z80_cp_flags(cpu->a, val, res);
+    _z80_write_flags(cpu, _z80_cp_flags(cpu->a, val, res));
 }
 
 static inline void _z80_neg8(z80_t* cpu) {
     uint32_t res = (uint32_t) (0 - (int)cpu->a);
-    cpu->f = _z80_sub_flags(0, cpu->a, res);
+    _z80_write_flags(cpu, _z80_sub_flags(0, cpu->a, res));
     cpu->a = (uint8_t)res;
 }
 
@@ -591,7 +598,7 @@ static inline uint8_t _z80_inc8(z80_t* cpu, uint8_t val) {
     if (res == 0x80) {
         f |= Z80_VF;
     }
-    cpu->f = f | (cpu->f & Z80_CF);
+    _z80_write_flags(cpu, f | (cpu->f & Z80_CF));
     return res;
 }
 
@@ -601,7 +608,7 @@ static inline uint8_t _z80_dec8(z80_t* cpu, uint8_t val) {
     if (res == 0x7F) {
         f |= Z80_VF;
     }
-    cpu->f = f | (cpu->f & Z80_CF);
+    _z80_write_flags(cpu, f | (cpu->f & Z80_CF));
     return res;
 }
 
@@ -626,25 +633,25 @@ static inline void _z80_exx(z80_t* cpu) {
 
 static inline void _z80_rlca(z80_t* cpu) {
     uint8_t res = (cpu->a << 1) | (cpu->a >> 7);
-    cpu->f = ((cpu->a >> 7) & Z80_CF) | (cpu->f & (Z80_SF|Z80_ZF|Z80_PF)) | (res & (Z80_YF|Z80_XF));
+    _z80_write_flags(cpu, ((cpu->a >> 7) & Z80_CF) | (cpu->f & (Z80_SF|Z80_ZF|Z80_PF)) | (res & (Z80_YF|Z80_XF)));
     cpu->a = res;
 }
 
 static inline void _z80_rrca(z80_t* cpu) {
     uint8_t res = (cpu->a >> 1) | (cpu->a << 7);
-    cpu->f = (cpu->a & Z80_CF) | (cpu->f & (Z80_SF|Z80_ZF|Z80_PF)) | (res & (Z80_YF|Z80_XF));
+    _z80_write_flags(cpu, (cpu->a & Z80_CF) | (cpu->f & (Z80_SF|Z80_ZF|Z80_PF)) | (res & (Z80_YF|Z80_XF)));
     cpu->a = res;
 }
 
 static inline void _z80_rla(z80_t* cpu) {
     uint8_t res = (cpu->a << 1) | (cpu->f & Z80_CF);
-    cpu->f = ((cpu->a >> 7) & Z80_CF) | (cpu->f & (Z80_SF|Z80_ZF|Z80_PF)) | (res & (Z80_YF|Z80_XF));
+    _z80_write_flags(cpu, ((cpu->a >> 7) & Z80_CF) | (cpu->f & (Z80_SF|Z80_ZF|Z80_PF)) | (res & (Z80_YF|Z80_XF)));
     cpu->a = res;
 }
 
 static inline void _z80_rra(z80_t* cpu) {
     uint8_t res = (cpu->a >> 1) | ((cpu->f & Z80_CF) << 7);
-    cpu->f = (cpu->a & Z80_CF) | (cpu->f & (Z80_SF|Z80_ZF|Z80_PF)) | (res & (Z80_YF|Z80_XF));
+    _z80_write_flags(cpu, (cpu->a & Z80_CF) | (cpu->f & (Z80_SF|Z80_ZF|Z80_PF)) | (res & (Z80_YF|Z80_XF)));
     cpu->a = res;
 }
 
@@ -666,24 +673,26 @@ static inline void _z80_daa(z80_t* cpu) {
             res += 0x60;
         }
     }
-    cpu->f &= Z80_CF|Z80_NF;
-    cpu->f |= (cpu->a > 0x99) ? Z80_CF : 0;
-    cpu->f |= (cpu->a ^ res) & Z80_HF;
-    cpu->f |= _z80_szp_flags[res];
+    _z80_write_flags(cpu, cpu->f & (Z80_CF|Z80_NF));
+    _z80_write_flags(cpu, cpu->f | ((cpu->a > 0x99) ? Z80_CF : 0));
+    _z80_write_flags(cpu, cpu->f | ((cpu->a ^ res) & Z80_HF));
+    _z80_write_flags(cpu, cpu->f | (_z80_szp_flags[res]));
     cpu->a = res;
 }
 
 static inline void _z80_cpl(z80_t* cpu) {
     cpu->a ^= 0xFF;
-    cpu->f= (cpu->f & (Z80_SF|Z80_ZF|Z80_PF|Z80_CF)) |Z80_HF|Z80_NF| (cpu->a & (Z80_YF|Z80_XF));
+    _z80_write_flags(cpu, (cpu->f & (Z80_SF|Z80_ZF|Z80_PF|Z80_CF)) |Z80_HF|Z80_NF| (cpu->a & (Z80_YF|Z80_XF)));
 }
 
 static inline void _z80_scf(z80_t* cpu) {
-    cpu->f = (cpu->f & (Z80_SF|Z80_ZF|Z80_PF|Z80_CF)) | Z80_CF | (cpu->a & (Z80_YF|Z80_XF));
+    const uint8_t xy=(cpu->a | (cpu->q?0:cpu->f)) & (Z80_YF|Z80_XF);
+    _z80_write_flags(cpu, (cpu->f & (Z80_SF|Z80_ZF|Z80_PF)) | Z80_CF | xy);
 }
 
 static inline void _z80_ccf(z80_t* cpu) {
-    cpu->f = ((cpu->f & (Z80_SF|Z80_ZF|Z80_PF|Z80_CF)) | ((cpu->f & Z80_CF)<<4) | (cpu->a & (Z80_YF|Z80_XF))) ^ Z80_CF;
+    const uint8_t xy=(cpu->a | (cpu->q?0:cpu->f)) & (Z80_YF|Z80_XF);
+    _z80_write_flags(cpu, ((cpu->f & (Z80_SF|Z80_ZF|Z80_PF|Z80_CF)) | ((cpu->f & Z80_CF)<<4) | xy) ^ Z80_CF);
 }
 
 static inline void _z80_add16(z80_t* cpu, uint16_t val) {
@@ -691,10 +700,10 @@ static inline void _z80_add16(z80_t* cpu, uint16_t val) {
     cpu->wz = acc + 1;
     const uint32_t res = acc + val;
     cpu->hlx[cpu->hlx_idx].hl = res;
-    cpu->f = (cpu->f & (Z80_SF|Z80_ZF|Z80_VF)) |
+    _z80_write_flags(cpu, (cpu->f & (Z80_SF|Z80_ZF|Z80_VF)) |
              (((acc ^ res ^ val)>>8)&Z80_HF) |
              ((res >> 16) & Z80_CF) |
-             ((res >> 8) & (Z80_YF|Z80_XF));
+             ((res >> 8) & (Z80_YF|Z80_XF)));
 }
 
 static inline void _z80_adc16(z80_t* cpu, uint16_t val) {
@@ -703,11 +712,11 @@ static inline void _z80_adc16(z80_t* cpu, uint16_t val) {
     cpu->wz = acc + 1;
     const uint32_t res = acc + val + (cpu->f & Z80_CF);
     cpu->hl = res;
-    cpu->f = (((val ^ acc ^ 0x8000) & (val ^ res) & 0x8000) >> 13) |
+    _z80_write_flags(cpu, (((val ^ acc ^ 0x8000) & (val ^ res) & 0x8000) >> 13) |
              (((acc ^ res ^ val) >>8 ) & Z80_HF) |
              ((res >> 16) & Z80_CF) |
              ((res >> 8) & (Z80_SF|Z80_YF|Z80_XF)) |
-             ((res & 0xFFFF) ? 0 : Z80_ZF);
+             ((res & 0xFFFF) ? 0 : Z80_ZF));
 }
 
 static inline void _z80_sbc16(z80_t* cpu, uint16_t val) {
@@ -716,11 +725,11 @@ static inline void _z80_sbc16(z80_t* cpu, uint16_t val) {
     cpu->wz = acc + 1;
     const uint32_t res = acc - val - (cpu->f & Z80_CF);
     cpu->hl = res;
-    cpu->f = (Z80_NF | (((val ^ acc) & (acc ^ res) & 0x8000) >> 13)) |
+    _z80_write_flags(cpu, (Z80_NF | (((val ^ acc) & (acc ^ res) & 0x8000) >> 13)) |
              (((acc ^ res ^ val) >> 8) & Z80_HF) |
              ((res >> 16) & Z80_CF) |
              ((res >> 8) & (Z80_SF|Z80_YF|Z80_XF)) |
-             ((res & 0xFFFF) ? 0 : Z80_ZF);
+             ((res & 0xFFFF) ? 0 : Z80_ZF));
 }
 
 /* JRE8BOS change: repeating block opcodes expose the rewound PC's X/Y
@@ -729,32 +738,32 @@ static inline void _z80_sbc16(z80_t* cpu, uint16_t val) {
 static inline void _z80_block_repeat(z80_t* cpu) {
     cpu->wz = --cpu->pc;
     --cpu->pc;
-    cpu->f = (cpu->f & ~(Z80_XF | Z80_YF)) | ((cpu->pc >> 8) & (Z80_XF | Z80_YF));
+    _z80_write_flags(cpu, (cpu->f & ~(Z80_XF | Z80_YF)) | ((cpu->pc >> 8) & (Z80_XF | Z80_YF)));
 }
 
 static inline void _z80_block_repeat_io(z80_t* cpu) {
     uint8_t parity_input = cpu->b;
     _z80_block_repeat(cpu);
     if (cpu->f & Z80_CF) {
-        cpu->f &= ~Z80_HF;
+        _z80_write_flags(cpu, cpu->f & (~Z80_HF));
         if (cpu->dlatch & 0x80) {
             --parity_input;
-            if ((cpu->b & 15) == 0) cpu->f |= Z80_HF;
+            if ((cpu->b & 15) == 0) _z80_write_flags(cpu, cpu->f | (Z80_HF));
         } else {
             ++parity_input;
-            if ((cpu->b & 15) == 15) cpu->f |= Z80_HF;
+            if ((cpu->b & 15) == 15) _z80_write_flags(cpu, cpu->f | (Z80_HF));
         }
     }
-    cpu->f ^= (uint8_t)((_z80_szp_flags[parity_input & 7] & Z80_PF) ^ Z80_PF);
+    _z80_write_flags(cpu, cpu->f ^ ((uint8_t)((_z80_szp_flags[parity_input & 7] & Z80_PF) ^ Z80_PF)));
 }
 
 static inline bool _z80_ldi_ldd(z80_t* cpu, uint8_t val) {
     const uint8_t res = cpu->a + val;
     cpu->bc -= 1;
-    cpu->f = (cpu->f & (Z80_SF|Z80_ZF|Z80_CF)) |
+    _z80_write_flags(cpu, (cpu->f & (Z80_SF|Z80_ZF|Z80_CF)) |
              ((res & 2) ? Z80_YF : 0) |
              ((res & 8) ? Z80_XF : 0) |
-             (cpu->bc ? Z80_VF : 0);
+             (cpu->bc ? Z80_VF : 0));
     return cpu->bc != 0;
 }
 
@@ -769,7 +778,7 @@ static inline bool _z80_cpi_cpd(z80_t* cpu, uint8_t val) {
     if (res & 2) { f |= Z80_YF; }
     if (res & 8) { f |= Z80_XF; }
     if (cpu->bc) { f |= Z80_VF; }
-    cpu->f = f;
+    _z80_write_flags(cpu, f);
     return (cpu->bc != 0) && !(f & Z80_ZF);
 }
 
@@ -780,7 +789,7 @@ static inline bool _z80_ini_ind(z80_t* cpu, uint8_t val, uint8_t c) {
     uint32_t t = (uint32_t)c + val;
     if (t & 0x100) { f |= Z80_HF|Z80_CF; }
     f |= _z80_szp_flags[((uint8_t)(t & 7)) ^ b] & Z80_PF;
-    cpu->f = f;
+    _z80_write_flags(cpu, f);
     return (b != 0);
 }
 
@@ -791,12 +800,12 @@ static inline bool _z80_outi_outd(z80_t* cpu, uint8_t val) {
     uint32_t t = (uint32_t)cpu->l + val;
     if (t & 0x0100) { f |= Z80_HF|Z80_CF; }
     f |= _z80_szp_flags[((uint8_t)(t & 7)) ^ b] & Z80_PF;
-    cpu->f = f;
+    _z80_write_flags(cpu, f);
     return (b != 0);
 }
 
 static inline uint8_t _z80_in(z80_t* cpu, uint8_t val) {
-    cpu->f = (cpu->f & Z80_CF) | _z80_szp_flags[val];
+    _z80_write_flags(cpu, (cpu->f & Z80_CF) | _z80_szp_flags[val]);
     return val;
 }
 
@@ -804,7 +813,7 @@ static inline uint8_t _z80_rrd(z80_t* cpu, uint8_t val) {
     const uint8_t l = cpu->a & 0x0F;
     cpu->a = (cpu->a & 0xF0) | (val & 0x0F);
     val = (val >> 4) | (l << 4);
-    cpu->f = (cpu->f & Z80_CF) | _z80_szp_flags[cpu->a];
+    _z80_write_flags(cpu, (cpu->f & Z80_CF) | _z80_szp_flags[cpu->a]);
     return val;
 }
 
@@ -812,55 +821,55 @@ static inline uint8_t _z80_rld(z80_t* cpu, uint8_t val) {
     const uint8_t l = cpu->a & 0x0F;
     cpu->a = (cpu->a & 0xF0) | (val >> 4);
     val = (val << 4) | l;
-    cpu->f = (cpu->f & Z80_CF) | _z80_szp_flags[cpu->a];
+    _z80_write_flags(cpu, (cpu->f & Z80_CF) | _z80_szp_flags[cpu->a]);
     return val;
 }
 
 static inline uint8_t _z80_rlc(z80_t* cpu, uint8_t val) {
     uint8_t res = (val<<1) | (val>>7);
-    cpu->f = _z80_szp_flags[res] | ((val>>7) & Z80_CF);
+    _z80_write_flags(cpu, _z80_szp_flags[res] | ((val>>7) & Z80_CF));
     return res;
 }
 
 static inline uint8_t _z80_rrc(z80_t* cpu, uint8_t val) {
     uint8_t res = (val>>1) | (val<<7);
-    cpu->f = _z80_szp_flags[res] | (val & Z80_CF);
+    _z80_write_flags(cpu, _z80_szp_flags[res] | (val & Z80_CF));
     return res;
 }
 
 static inline uint8_t _z80_rl(z80_t* cpu, uint8_t val) {
     uint8_t res = (val<<1) | (cpu->f & Z80_CF);
-    cpu->f = _z80_szp_flags[res] | ((val>>7) & Z80_CF);
+    _z80_write_flags(cpu, _z80_szp_flags[res] | ((val>>7) & Z80_CF));
     return res;
 }
 
 static inline uint8_t _z80_rr(z80_t* cpu, uint8_t val) {
     uint8_t res = (val>>1) | ((cpu->f & Z80_CF)<<7);
-    cpu->f = _z80_szp_flags[res] | (val & Z80_CF);
+    _z80_write_flags(cpu, _z80_szp_flags[res] | (val & Z80_CF));
     return res;
 }
 
 static inline uint8_t _z80_sla(z80_t* cpu, uint8_t val) {
     uint8_t res = val<<1;
-    cpu->f = _z80_szp_flags[res] | ((val>>7) & Z80_CF);
+    _z80_write_flags(cpu, _z80_szp_flags[res] | ((val>>7) & Z80_CF));
     return res;
 }
 
 static inline uint8_t _z80_sra(z80_t* cpu, uint8_t val) {
     uint8_t res = (val>>1) | (val & 0x80);
-    cpu->f = _z80_szp_flags[res] | (val & Z80_CF);
+    _z80_write_flags(cpu, _z80_szp_flags[res] | (val & Z80_CF));
     return res;
 }
 
 static inline uint8_t _z80_sll(z80_t* cpu, uint8_t val) {
     uint8_t res = (val<<1) | 1;
-    cpu->f = _z80_szp_flags[res] | ((val>>7) & Z80_CF);
+    _z80_write_flags(cpu, _z80_szp_flags[res] | ((val>>7) & Z80_CF));
     return res;
 }
 
 static inline uint8_t _z80_srl(z80_t* cpu, uint8_t val) {
     uint8_t res = val>>1;
-    cpu->f = _z80_szp_flags[res] | (val & Z80_CF);
+    _z80_write_flags(cpu, _z80_szp_flags[res] | (val & Z80_CF));
     return res;
 }
 
@@ -916,12 +925,12 @@ static inline bool _z80_cb_action(z80_t* cpu, uint8_t z0, uint8_t z1) {
             break;
         case 1: // bit
             res = val & (1<<y);
-            cpu->f = (cpu->f & Z80_CF) | Z80_HF | (res ? (res & Z80_SF) : (Z80_ZF|Z80_PF));
+            _z80_write_flags(cpu, (cpu->f & Z80_CF) | Z80_HF | (res ? (res & Z80_SF) : (Z80_ZF|Z80_PF)));
             if (z0 == 6) {
-                cpu->f |= (cpu->wz >> 8) & (Z80_YF|Z80_XF);
+                _z80_write_flags(cpu, cpu->f | ((cpu->wz >> 8) & (Z80_YF|Z80_XF)));
             }
             else {
-                cpu->f |= val & (Z80_YF|Z80_XF);
+                _z80_write_flags(cpu, cpu->f | (val & (Z80_YF|Z80_XF)));
             }
             break;
         case 2: // res
@@ -969,6 +978,8 @@ static inline uint64_t _z80_refresh(z80_t* cpu, uint64_t pins) {
 
 // initiate a fetch machine cycle for regular (non-prefixed) instructions, or initiate interrupt handling
 static inline uint64_t _z80_fetch(z80_t* cpu, uint64_t pins) {
+    cpu->q=cpu->flags_written;
+    cpu->flags_written=false;
     cpu->hlx_idx = 0;
     cpu->prefix_active = false;
     // shortcut no interrupts requested
@@ -1035,6 +1046,7 @@ static inline uint64_t _z80_fetch_cb(z80_t* cpu, uint64_t pins) {
 }
 
 static inline uint64_t _z80_fetch_dd(z80_t* cpu, uint64_t pins) {
+    cpu->q=false;
     cpu->step = Z80_DDFD_M1_T2;
     cpu->hlx_idx = 1;
     cpu->prefix_active = true;
@@ -1042,6 +1054,7 @@ static inline uint64_t _z80_fetch_dd(z80_t* cpu, uint64_t pins) {
 }
 
 static inline uint64_t _z80_fetch_fd(z80_t* cpu, uint64_t pins) {
+    cpu->q=false;
     cpu->step = Z80_DDFD_M1_T2;
     cpu->hlx_idx = 2;
     cpu->prefix_active = true;
@@ -2376,7 +2389,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1279: _goto(1280); // LD (nn),DE (11)
         case 1280: _fetch(); // LD (nn),DE (12)
         case 1281: pins=_z80_fetch(cpu,pins);cpu->iff1=cpu->iff2;goto step_to; // RETI (6)
-        case 1282: cpu->a=cpu->i;cpu->f=_z80_sziff2_flags(cpu, cpu->i);_fetch(); // LD A,I (1)
+        case 1282: cpu->a=cpu->i;_z80_write_flags(cpu, _z80_sziff2_flags(cpu, cpu->i));_fetch(); // LD A,I (1)
         case 1283: _goto(1284); // IN E,(C) (1)
         case 1284: _wait();_ioread(cpu->bc);_goto(1285); // IN E,(C) (2)
         case 1285: cpu->dlatch=_gd();cpu->wz=cpu->bc+1;_goto(1286); // IN E,(C) (3)
@@ -2405,7 +2418,7 @@ uint64_t z80_tick(z80_t* cpu, uint64_t pins) {
         case 1308: cpu->d=_gd();_goto(1309); // LD DE,(nn) (11)
         case 1309: _fetch(); // LD DE,(nn) (12)
         case 1310: pins=_z80_fetch(cpu,pins);cpu->iff1=cpu->iff2;goto step_to; // RETI (6)
-        case 1311: cpu->a=cpu->r;cpu->f=_z80_sziff2_flags(cpu, cpu->r);_fetch(); // LD A,R (1)
+        case 1311: cpu->a=cpu->r;_z80_write_flags(cpu, _z80_sziff2_flags(cpu, cpu->r));_fetch(); // LD A,R (1)
         case 1312: _goto(1313); // IN H,(C) (1)
         case 1313: _wait();_ioread(cpu->bc);_goto(1314); // IN H,(C) (2)
         case 1314: cpu->dlatch=_gd();cpu->wz=cpu->bc+1;_goto(1315); // IN H,(C) (3)

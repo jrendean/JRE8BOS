@@ -83,6 +83,10 @@ static void serialize(emu_cpu *base,emu_state_stream *s)
         F(core.im,1),EMU_BOOL(emu_z80,core.iff1),EMU_BOOL(emu_z80,core.iff2),F(pins,8),EMU_BOOL(emu_z80,resetting)};
 #undef F
     EMU_FIELDS(s,c,fields);
+    if(s->version>=3) {
+        static const emu_state_field history[]={EMU_BOOL(emu_z80,core.q),EMU_BOOL(emu_z80,core.flags_written)};
+        EMU_FIELDS(s,c,history);
+    }
     if(s->reading && (c->core.hlx_idx>2 || c->core.im>2)) s->failed=true;
 }
 emu_cpu *emu_z80_create(void)

@@ -20,6 +20,7 @@ EXPORT int vector_z80(uint16_t *regs,uint8_t *memory,uint16_t *ports,unsigned co
     cpu.core.af2=regs[8]; cpu.core.bc2=regs[9]; cpu.core.de2=regs[10]; cpu.core.hl2=regs[11];
     cpu.core.ir=regs[12]; cpu.core.wz=regs[13]; cpu.core.im=(uint8_t)regs[14];
     cpu.core.iff1=regs[15]!=0; cpu.core.iff2=regs[16]!=0;
+    cpu.core.flags_written=regs[17]!=0;
     for(i=0;i<=count;++i) {
         cycle=tick_cycle(&cpu.base,i,inputs);
         if(i==count) {

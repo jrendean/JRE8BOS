@@ -3,7 +3,7 @@
 #include "hash.h"
 #include <stddef.h>
 typedef struct emu_state_stream {
-    FILE *file; emu_sha256 hash; bool reading,failed;
+    FILE *file; emu_sha256 hash; bool reading,failed; unsigned version;
 } emu_state_stream;
 typedef struct { size_t offset,count; unsigned width; } emu_state_field;
 #define EMU_FIELD(T,F,W) {offsetof(T,F),sizeof(((T *)0)->F)/(W),W}

@@ -15,6 +15,7 @@ def z80_state(state):
         values[key] = (state[key[0]] << 8) | state[key[1]]
     for key in ("af_", "bc_", "de_", "hl_"):
         values[key] = state[key]
+    values["q"] = state["q"]
     return values
 
 
@@ -45,7 +46,7 @@ def main():
                 memory[address] = value
             initial = case["initial"] if args.machine == "6502" else z80_state(case["initial"])
             final = case["final"] if args.machine == "6502" else z80_state(case["final"])
-            regs = (word * len(keys))(*(initial[key] for key in keys))
+            regs = (word * (len(keys)+1))(*(initial[key] for key in keys),initial.get("q",0))
             count = len(case["cycles"])
             trace = (word * (count * 3))()
             if args.machine == "z80":

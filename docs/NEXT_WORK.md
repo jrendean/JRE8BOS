@@ -225,3 +225,15 @@ inferring it from software tests.
    extracted-package checks pass. No guest/card update is required. Future
    compatibility work needs an identified target; physical measurements remain
    pending as previously agreed. [Completion record](../emulator/docs/WORK_STATUS.md#existing-profile-software-completion-2026-12-23).
+
+Firmware-identification follow-up: [VERADUMP and its PC receiver](hardware/VERA_FLASH_BACKUP.md)
+are built and staged for both CPUs. Software tests cover read-only SPI,
+retransmission/cancellation, restored SD operation and transfers beyond 64 KiB.
+The first 4 KiB physical read on COM3 succeeded: JEDEC EF4015, 2 MiB capacity,
+and a flash header explicitly identifying `VERA R48.156.1` (June 15, 2025).
+Two independent 4 KiB reads match, including the host comparison check.
+The full 2 MiB COM3 backup also passed file checksum and short-read prefix
+checks, establishing 6502 physical acceptance. A repeated full capture and
+the Z80 hardware check remain pending and require the user's JP1 steps.
+No ROM/SYSTEM change is needed. Exact source-revision identification remains
+open despite the confirmed image header and complete saved firmware.

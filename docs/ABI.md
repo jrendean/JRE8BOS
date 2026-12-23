@@ -711,12 +711,16 @@ The current file-oriented apps are:
   matches Python's `zlib.crc32` and is intended for checking file copies.
   The [CRC RevEng catalogue](https://reveng.sourceforge.io/crc-catalogue/all.htm#crc.cat.crc-32-iso-hdlc),
   maintained by Greg Cook, supplies the CRC-32/ISO-HDLC parameters for
-  `src/apps/crc32.c`. The table was generated locally from the polynomial.
+  `src/apps/crc32.c` and the shared `src/apps/app_crc32.h` primitive. The table was generated locally from the polynomial.
   No catalogue source code is imported.
   Build both binaries with `make app_6502_CRC32 app_z80_CRC32 OUTDIR=output/experiments/crc32`
   and run `./scripts/test_crc32.ps1` against the existing emulator and staged
   guest images. The test covers the standard check string, a file larger than
   64 KiB, an empty file, and a missing file.
+- `VERADUMP.COM` is a RAM-resident, read-only VERA firmware flash backup app.
+  Its PC receiver handles binary packets and prompts for JP1 selection/restoration.
+  It makes no filesystem call while flash is selected and will not return to
+  the shell until JP1-open confirmation. [Usage and recovery](hardware/VERA_FLASH_BACKUP.md).
 - `DEBUG.COM run <addr>` runs code at an explicit address as a diagnostic
   operation. This is app-local and not a resident shell built-in or OS ABI vector.
 - `VERA.COM` is the app-local VERA diagnostic/demo surface. Current commands

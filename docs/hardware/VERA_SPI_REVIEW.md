@@ -26,9 +26,11 @@ or a generated Git identifier. Rebuilding a fixed source does not turn minor
 The current Radiant project identifies schema 4.2 and directly includes top.v.
 
 `r47_p1` is a candidate, not an identified installed image: its minor differs.
-A custom build or a register-read/timing issue could explain the observation;
-neither explanation is established. No repeated version capture is requested
-and the emulator baseline is not changed by this source-only investigation.
+The first physical flash capture now independently corroborates 48.156.1:
+the image header literally contains `VERA R48.156.1`, `Lattice`, `DiamondNG`,
+`Part: iCE40UP5K-SG48` and `Date: Jun 15 2025 14:07:`. A register-read issue
+therefore does not explain away the version discrepancy. The exact source
+revision remains unidentified; the emulator baseline is unchanged.
 
 ### Read-only flash backup is feasible
 
@@ -53,8 +55,17 @@ accounting for any image table/padding, with known prebuilt bitstreams first.
 Rebuilding a candidate for byte comparison may help later, but differing FPGA
 tool versions, settings or place-and-route results can prevent identical output
 from equivalent RTL. Flash backup alone does not recover the original Verilog.
-The proposed next hardware step is a read-only backup, with checksum-verified
-serial transfer; no erase, update or reconfiguration is needed.
+The [VERADUMP application and PC receiver](VERA_FLASH_BACKUP.md) now provide
+that read-only backup path, with checksum-verified serial transfer. On
+2026-12-23 the user completed a 4 KiB capture on COM3, with JEDEC `EF4015`
+and a reported capacity of 2 MiB. Its independently checked SHA-256 is
+`667A0C857BECA8B3BB969BC3A8B8AD51CE2FE237BFE88D0554E5A7049BAB989B`.
+A second independent 4 KiB capture matches the first, including independently
+checked SHA-256 and the receiver's comparison result. The full 2 MiB backup
+also completed, with independently recomputed CRC32 `6788F51F` and SHA-256
+`9AF2DFC437A68E3EFAA1DC71A1EAE8302D00401C353D8FAB2C9AE855E891275F`;
+its first 4 KiB match both short captures. No erase, update or reconfiguration
+was needed. See the backup guide for the evidence and remaining checks.
 
 All referenced upstream files remain in the ignored research mirror; no HDL,
 programmer implementation or firmware binary is imported into the emulator.

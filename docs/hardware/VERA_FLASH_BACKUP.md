@@ -1,0 +1,207 @@
+# Read-only VERA flash backup
+
+`VERADUMP.COM` is a normal resident transient app for either existing CPU.
+`scripts/vera_flash_backup.ps1` receives its binary output on a Windows PC.
+It needs Windows PowerShell 5.1 or compatible Windows PowerShell with .NET
+serial-port support; no Python or separate serial package is needed.
+The C# transport and `raycast_serial.ps1` must remain alongside the receiver.
+
+The app issues only JEDEC ID (`9F`) and ordinary Read Data (`03`) as flash
+commands. It contains no write-enable, erase, program or reconfigure operation.
+The SPI DATA register is written to clock read commands/dummy bytes; those
+register writes do not program flash. The app retains the current UART baud
+and uses raw bytes so newline, NUL, XON/XOFF and high-bit data survive unchanged.
+
+## Build and install
+
+From the repository root:
+
+```powershell
+make veradump
+```
+
+This builds both ordinary COM apps and stages them at:
+
+* `output/sd/6502/UTILS/VERADUMP.COM`
+* `output/sd/z80/UTILS/VERADUMP.COM`
+
+The same target creates `output/tools/vera-flash-backup.zip` with both CPU
+binaries, this guide and the three PC-side files. In that bundle, the app paths
+are `6502/VERADUMP.COM` and `z80/VERADUMP.COM`; run the PC commands from the
+unpacked root so `scripts/vera_flash_backup.ps1` and its companions stay together.
+
+Copy the correct CPU's file to `UTILS/VERADUMP.COM` on that board's card.
+No ROM, STAGE0 or SYSTEM update is needed. Close JP1 only after the app has
+loaded into RAM and the receiver explicitly asks. The SD card is unavailable
+while JP1 selects flash. The staged CRC32/SHA-256 record is
+`output/logs/veradump/staging.json`; the installed file can be checked with the
+existing `CRC32 UTILS/VERADUMP.COM` command while JP1 is open.
+
+`VERADUMP` can be launched as a normal shell command. The PC script normally
+launches it itself, after opening the serial connection. Close PuTTY or other
+terminal programs using that COM port first, and leave the board at a shell
+prompt with JP1 open. `-AppCommand` can supply a path when needed.
+
+## Capture over serial
+
+For the current 6502 board on COM3:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\vera_flash_backup.ps1 -Port COM3 -OutFile .\output\vera-backups\6502-vera-1.bin
+```
+
+For the current Z80 board, use COM4 and a different output filename. Defaults
+are 38400 baud, 8N1, no flow control, DTR/RTS enabled, matching the current
+boards. `-Baud` changes only the PC connection; the app does not change the
+board's configured UART speed.
+
+The prompts enforce this order:
+
+1. Leave JP1 **open** and confirm the board is at its shell prompt.
+2. The script launches the app and waits for its READY marker.
+3. Close JP1, then press Enter on the PC. The app reads JEDEC identification.
+4. The PC receives the backup with progress, CRC checking and retransmission.
+5. Open JP1 when prompted, then press Enter. Only this confirmation releases
+   the app to invalidate the media cache and return to the shell.
+
+With Winbond `EF 40 15`, the full capture is 2 MiB. The minimum raw transfer
+time at 38400 baud is about nine minutes; CRC, acknowledgements and CPU work
+add overhead. The first physical full capture recorded about 76 minutes
+including the jumper-restoration wait; nine minutes is only a wire-speed floor,
+not a measured completion estimate. Unknown/absent chips are reported with their actual JEDEC bytes
+and remain in the resident jumper-restoration state. Accepted IDs are Winbond
+manufacturer EF, memory type 40/60, capacity exponent 14..18 hexadecimal
+(1..16 MiB), using 24-bit addressing. Other flash families are not guessed.
+
+For a quick first transport check, `-Length 4096` captures only the first 4 KiB.
+`-Start` and `-Length` are byte counts; decimal or PowerShell hexadecimal values
+are accepted. Length zero means all remaining flash. A partial-range capture
+is not a complete firmware backup; its range is recorded in the JSON sidecar.
+
+Run a second independent read into a new file and compare it with the first:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\vera_flash_backup.ps1 -Port COM3 -OutFile .\output\vera-backups\6502-vera-2.bin -CompareWith .\output\vera-backups\6502-vera-1.bin
+```
+
+Use the same range for both reads. Successful captures produce `.bin` and
+`.bin.json` files containing JEDEC ID, range, byte count, CRC32, SHA-256 and
+time/port details. Existing output, `.partial` or JSON files are never
+overwritten. Data stays in `.partial` until the complete-image CRC and jumper
+restoration handshake succeed; comparison failures also preserve that file.
+Binary data is written to disk, not printed as a hexdump.
+Port initialization happens before creating a partial file. If startup fails
+before a flash request, the receiver removes only its own newly created empty
+partial; pre-existing partial files and any requested capture remain protected.
+
+## Cancellation and recovery
+
+On an ordinary transfer failure the receiver sends ABORT and prompts to open
+JP1. A disconnected or interrupted PC can leave the app waiting in RAM. It
+does not automatically resume shell/SD activity on timeout or cancellation.
+Reconnect with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\vera_flash_backup.ps1 -Port COM3 -Finish
+```
+
+Open JP1 when prompted and confirm. Start a fresh capture into a new filename
+after returning to the shell. `-Finish` is for a running VERADUMP app; it is
+not a normal shell command or an automatic transfer-resume mechanism. Keep
+JP1 open before any normal SD operation or restart.
+
+## Wire contract
+
+Each packet is `J8VF`, type (one byte), sequence (u32 LE), payload length
+(u16 LE), payload and CRC32 (u32 LE). CRC32/ISO-HDLC covers all bytes preceding
+the CRC, including magic/type/sequence/length. Maximum device payload is 260;
+maximum host payload is 8. Invalid host CRCs/lengths are ignored and resynchronized.
+
+| Type | Payload |
+| --- | --- |
+| 01 descriptor, sequence 0 | Protocol 01, three JEDEC bytes, capacity/start/count as u32 LE |
+| 02 data, sequence 1 onward | Absolute flash address as u32 LE, then up to 256 bytes |
+| 03 end | Total count and image CRC32 as u32 LE; next unique sequence |
+| 04 error | ASCII error message |
+| 10 begin, sequence 0 | Start and count as u32 LE; zero count selects the remainder |
+| 11 ACK / 12 retry | Empty; sequence identifies the packet |
+| 13 abort | Empty; stop transfer and remain resident |
+| 14 JP1-open confirmation, sequence 0 | Empty; restore SD access and exit |
+
+Device packet IDs are unique across descriptor/data/end. Retried packets reuse
+their original IDs and cached bytes; retries never reread flash or update the
+image CRC twice. The receiver validates address, length, sequence and final
+count/CRC before publication. Duplicate packets are acknowledged without
+appending data twice. Host control messages are paced in eight-byte chunks.
+The app makes no filesystem call between READY and JP1-open confirmation.
+
+## Verification and provenance
+
+Run `make test_veradump` or `./scripts/test_veradump.ps1`. The existing emulator
+boots the real OS and each CPU's actual COM file; a test-only SPI endpoint
+supplies known flash contents and asserts every opcode starts a read transaction.
+Tests cover damaged BEGIN/ACK CRCs, repeated descriptors/data/end, stale ACK,
+unaligned ranges and final partial blocks, transfers beyond 64 KiB/packet 255,
+absent/unsupported flash, out-of-range requests,
+abort before/during transfer, resident hold, SD restoration and a subsequent DIR.
+Base SD images remain unchanged. The production C# receiver reads those raw
+transcripts and checks exact binary bytes, CRC/sequence/range/footer failures
+and preservation of existing output/partial/metadata files. This validates
+software interoperability, not physical SPI timing or a board flash backup.
+
+Software acceptance evidence: `output/logs/veradump-large-acceptance.log` and
+`output/logs/veradump-receiver-final.log`, with transcripts under
+`output/tests/veradump/56bd6d0f0ffa4e95a6d3c9220c1cb65f/`. Each CPU passed all
+eight guest scenarios, including a 65,793-byte capture across address and
+sequence carry boundaries. The PC receiver reconstructs both captures exactly.
+The existing CRC32 COM files and SYSTEM images rebuild byte-identically.
+The repeated short reads and successful full 6502 capture below establish
+physical acceptance for that board. Z80 physical acceptance remains separate.
+
+### First physical capture, 2026-12-23
+
+The user completed the read and JP1-restoration handshake on the 6502 board
+using COM3. `output/vera-backups/6502-test.bin` contains 4096 bytes starting at
+address zero. The JSON sidecar records JEDEC `EF4015`, capacity 2,097,152 bytes,
+CRC32 `247F03AC` and SHA-256
+`667A0C857BECA8B3BB969BC3A8B8AD51CE2FE237BFE88D0554E5A7049BAB989B`;
+the saved file's SHA-256 was independently checked on the PC.
+
+The flash header contains `VERA R48.156.1`, `Lattice`, `DiamondNG`,
+`Part: iCE40UP5K-SG48` and `Date: Jun 15 2025 14:07:`. This corroborates the
+earlier version-register observation without identifying the source revision.
+This is a successful physical transport check, not a full firmware backup.
+A second independent COM3 read into `6502-test-2.bin` completed with
+`-CompareWith` on the same day. Both saved 4096-byte files independently hash
+to the SHA-256 above; both report CRC32 `247F03AC`. Short-read repeatability
+and the host comparison path are physically verified.
+
+The full COM3 capture `output/vera-backups/6502-vera-full.bin` subsequently
+completed with 2,097,152 bytes, CRC32 `6788F51F` and SHA-256
+`9AF2DFC437A68E3EFAA1DC71A1EAE8302D00401C353D8FAB2C9AE855E891275F`.
+Both checksums were independently recomputed from the saved file, and its
+first 4096 bytes match the short captures exactly. The sidecar records
+4538.43 seconds including the wait for jumper restoration. A second complete
+read has not been performed; Z80 hardware validation also remains pending.
+
+PC startup regression checks additionally execute the real `-Port` binding and
+failed-open path, then inject only an in-memory serial constructor to check
+post-open cancellation, empty-file cleanup, port disposal and identical retries.
+The port name is stored separately from the shared serial connection object,
+avoiding PowerShell's case-insensitive `$Port`/`$script:port` name collision.
+Evidence: `output/logs/veradump-startup-fix.log` and
+`output/logs/veradump-receiver-fix.log`. Guest binaries are unchanged by this fix.
+
+CRC32's four-byte nibble primitive is shared with the existing CRC32 utility
+in `src/apps/app_crc32.h`; it is the existing independently generated ISO-HDLC
+table, not an imported implementation. The PC uses an independent bytewise
+polynomial implementation and the published `123456789` check value.
+
+SPI behavior is an independent implementation based on Winbond's
+[W25Q16JV datasheet, Revision G, March 22, 2018](https://www.mouser.com/datasheet/2/830/w25q16jv_spi_revg_03222018_plus-2487087.pdf),
+standard SPI instruction table and JEDEC/Read Data sections. JP1 routing is
+specified by Joe Burks/Frank van den Hoef's
+[rev4 schematic at 9e05b13](https://github.com/jburks/vera-module/blob/9e05b13db19a6ffa143d12c4458c8ce7c531bfeb/pcb/rev4/vera-module-rev4.sch).
+No vendor source, HDL, programmer implementation, firmware or datasheet text
+is imported. The prior [identity investigation](VERA_SPI_REVIEW.md) records
+the branch/version audit and why a backup is useful.

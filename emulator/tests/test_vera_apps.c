@@ -113,6 +113,8 @@ static void wait_position(unsigned x,unsigned y)
 {
     uint64_t start=runner.cycles;
     while((sprite_x()!=x || sprite_y()!=y) && runner.cycles-start<UINT64_C(5000000)) cycles(10000);
+    if(sprite_x()!=x || sprite_y()!=y) fprintf(stderr,"Position %u,%u; expected %u,%u; queued %u\n",
+        sprite_x(),sprite_y(),x,y,machine->gpio.input_count);
     CHECK(sprite_x()==x && sprite_y()==y);
 }
 int main(int argc,char **argv)
@@ -178,12 +180,15 @@ int main(int argc,char **argv)
     /* These are guest input acceptance cases, not new emulator device models. */
     cycles(5000000); before_x=sprite_x(); before_y=sprite_y();
     adapter(0x30,5,20,10); wait_position(before_x+20,before_y-10); frame("game-mouse");
-    /* A queued slow transport must show intermediate motion, rather than
-     * withholding the sprite until the entire batch has been read. */
+    /* GAME consumes at most eight events per frame. Queue more than that so
+     * intermediate progress is required without assuming one event per frame. */
     before_x=sprite_x(); before_y=sprite_y();
-    for(i=0;i<4;++i) adapter(0x30,5,1,0);
-    wait_position(before_x+1,before_y); CHECK(machine->gpio.input_count>=2);
-    wait_position(before_x+4,before_y); frame("game-mouse-burst");
+    for(i=0;i<12;++i) adapter(0x30,5,1,0);
+    start=runner.cycles;
+    while(sprite_x()==before_x && runner.cycles-start<UINT64_C(5000000)) cycles(1000);
+    CHECK(sprite_x()>before_x && sprite_x()<=before_x+8 && sprite_y()==before_y);
+    CHECK(machine->gpio.input_count>=3);
+    wait_position(before_x+12,before_y); frame("game-mouse-burst");
     before_x=sprite_x(); before_y=sprite_y();
     adapter(0x32,5,1,0); wait_position(before_x,before_y+4);
     adapter(0x32,5,255,0); wait_position(before_x,before_y); frame("game-wheel");

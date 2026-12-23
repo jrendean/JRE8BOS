@@ -276,3 +276,11 @@ matches all 36 mono/stereo, 8/16-bit boundary cases, with the same matrix in
 offline CTest. [Fixture and reproduction](AUDIO_RTL.md). MSVC and Linux
 GCC/Clang pass all registered tests. Frame-level output latency and writes
 during a fetch remain open; no physical sound equivalence is claimed.
+
+The guest VERA acceptance fixture now queues twelve mouse packets, exceeding
+GAME's eight-event frame budget. It checks intermediate progress with remaining
+packets, cumulative displacement, wheel, key release/input loss and text restore.
+The previous four-packet assertion assumed one packet per frame and failed
+against the current staged guest, which correctly combined all four. Both
+6502 and Z80 full guest runs now pass, including identical initial GAME frames
+and unchanged base SD images. Logs: `output/logs/emulator-finish/guest-burst-*`.

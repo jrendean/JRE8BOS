@@ -308,3 +308,14 @@ MSVC passes 20 CTests and Linux GCC/Clang 22. See
 [backend contract and evidence](ADAPTER_FIRMWARE.md#runtime-firmware-backend).
 Runtime AVR integration is complete for the supplied firmware; broader MCU
 peripherals and electrical measurements remain outside this digital tier.
+
+## Audio pipeline acceptance, 2026-12-23
+
+The pinned rev4 audio model now advances PSG/PCM/BRAM/FIFO stages at 25 MHz,
+including writes/reset, exact-tail cancellation, noise sampling, DAC latency
+and signed quantization. All 4096 independently generated RTL clocks match.
+Both CPUs resume 100 snapshots across active audio work with identical complete
+continuations. Archived snapshot formats 1-5 migrate and resume in new format 6.
+Native MSVC passes 21 CTests and Linux GCC/Clang 23; both real VERA/PSG/GAME
+runs and the optional AVR backend pass. [Contract, reference and evidence](AUDIO_RTL.md).
+No physical speaker/analog or installed-bitstream accuracy claim is added.

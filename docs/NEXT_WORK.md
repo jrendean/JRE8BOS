@@ -213,9 +213,9 @@ inferring it from software tests.
 6. External vector integration, ATtiny861A pin fixture, VERA sprite cutoff and
    SD register review are implemented. Z80 flag history passes the pinned corpus
    and twelve physical SCF/CCF cases. Runtime AVR integration is implemented.
-   Remaining work includes
-   shared VERA arbitration, composition/FX and audio
-   pipeline accuracy, and additional SD commands. Installed-module identity
+   The clocked audio pipeline passes the pinned RTL trace and both guests.
+   Remaining work includes shared VERA arbitration, composition/FX and
+   additional SD commands. Installed-module identity
    and physical measurements remain pending separately.
 7. The current build passes both-guest, desktop, portable and extracted-package
    acceptance. Repeat the affected checks when addressing the open work in step 6.

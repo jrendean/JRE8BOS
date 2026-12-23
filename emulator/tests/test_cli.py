@@ -4,6 +4,7 @@ Synthetic ROMs exercise CPU state across process boundaries without guest tools.
 The wire formats are the project's J8OVL/J8INPUT version 1, not native structs.
 """
 import hashlib
+import gzip
 from pathlib import Path
 import struct
 import subprocess
@@ -84,8 +85,35 @@ def test(exe, root, board):
     print(f"PASS: {board} CLI continuation, independent overlay/replay formats, corruption and identity rejection")
 
 
+def test_legacy_snapshots(exe, root):
+    image = root / "legacy.img"
+    image.write_bytes(bytes(4096))
+    firmware = root / "legacy-adapter.bin"
+    firmware.write_bytes(bytes.fromhex("0c e0 07 bb 08 e0 08 bb ff cf"))
+    fixtures = Path(__file__).parent / "snapshots"
+    for version in range(1, 6):
+        board = "z80" if version in (3, 5) else "6502"
+        data = bytearray(b"\xff" * 32768)
+        data[:3] = bytes([0xc3, 0, 0] if board == "z80" else [0x4c, 0, 0x80])
+        data[0x7ffc:0x7ffe] = bytes([0, 0x80])
+        rom, state, converted = [root / f"legacy-v{version}.{suffix}" for suffix in ("rom", "state", "converted")]
+        rom.write_bytes(data)
+        payload = gzip.decompress((fixtures / f"legacy-v{version}.state.gz").read_bytes())
+        assert payload[:8] == b"J8STATE" + bytes([version])
+        assert hashlib.sha256(payload[:-32]).digest() == payload[-32:]
+        state.write_bytes(payload)
+        args = ["--machine", board, "--rom", rom, "--sd-image", image, "--cpu-hz", 10000000]
+        if version == 5:
+            args += ["--adapter-firmware", firmware]
+        run(exe, args + ["--cycles", 64, "--snapshot-in", state, "--snapshot-out", converted])
+        assert converted.read_bytes()[:8] == b"J8STATE\x06"
+        run(exe, args + ["--cycles", 64, "--snapshot-in", converted])
+    print("PASS: archived snapshot formats 1-5 migrate and resume in format 6")
+
+
 if __name__ == "__main__":
     executable = str(Path(sys.argv[1]).resolve(strict=True))
     with tempfile.TemporaryDirectory(prefix="jre8emu cli ", dir=Path.cwd()) as directory:
         for cpu in ("6502", "z80"):
             test(executable, Path(directory), cpu)
+        test_legacy_snapshots(executable, Path(directory))

@@ -87,7 +87,7 @@ bool emu_vera_irq(const emu_vera *v)
 emu_result emu_vera_advance(emu_vera *v,emu_tick until)
 {
     if(until<v->now) return EMU_BAD_TIME;
-    { emu_result result=emu_audio_advance(&v->audio,until,v->vram+0x1f9c0);
+    { emu_result result=emu_audio_advance(&v->audio,until);
       if(result!=EMU_OK) return result; }
     while(v->raster_next<=until || (v->line_irq_at && v->line_irq_at<=until)) {
         if(v->line_irq_at && v->line_irq_at<=until && v->line_irq_at<v->raster_next) {
@@ -171,6 +171,8 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
     case 3: case 4:
         port=reg-3;
         v->vram[v->address[port]]=*data;
+        if(v->address[port]>=0x1f9c0 && v->address[port]<0x1fa00)
+            emu_audio_attr(&v->audio,v->address[port]-0x1f9c0,*data);
         if(v->address[port]>=0x1fc00) v->sprite_attrs_dirty=true;
         if(v->address[port]>=0x1fa00 && v->address[port]<0x1fc00 && (v->address[port]&1))
             v->vram[v->address[port]]&=15;

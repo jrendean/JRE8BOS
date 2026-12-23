@@ -133,7 +133,7 @@ static void test(const char *name)
         m->vera.card.written_blocks=1;
         CHECK(emu_snapshot_save(&r,&input,"write-status.state")==EMU_OK);
         file=fopen("write-status.state","rb"); CHECK(file);
-        CHECK(fread(header,1,8,file)==8 && header[7]==(m->board->id==EMU_Z80?3:2) && !fclose(file));
+        CHECK(fread(header,1,8,file)==8 && header[7]==6 && !fclose(file));
         CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
         m->vera.card.written_blocks=0;
         CHECK(emu_snapshot_load(&r,&input,"write-status.state")==EMU_OK);
@@ -152,7 +152,7 @@ static void test(const char *name)
             m->vera.card.status2=0x20;
             CHECK(emu_snapshot_save(&r,&input,"erase.state")==EMU_OK);
             file=fopen("erase.state","rb"); CHECK(file);
-            CHECK(fread(header,1,8,file)==8 && header[7]==4 && !fclose(file));
+            CHECK(fread(header,1,8,file)==8 && header[7]==6 && !fclose(file));
             CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
             m->vera.card.erase_phase=m->vera.card.status2=0;
             m->vera.card.erase_first=m->vera.card.erase_last=0;
@@ -208,14 +208,15 @@ static void test_z80_history(void)
     }
     /* Construct the documented old wire layout, independently of the writer:
      * 44-byte header + 80-byte runner + 64-byte Z80, then two new Q bytes.
-     * Format 1 also omits the four-byte SD write counter at the end. */
+     * Format 1 omits 14 SD extension bytes plus the 145-byte format-6
+     * audio/backend suffix. Removing those and Q removes 161 bytes. */
     {
         FILE *file=fopen("history.state","rb"); long length; uint8_t *bytes; emu_sha256 hash;
         CHECK(file && !fseek(file,0,SEEK_END)); length=ftell(file); CHECK(length>224);
         CHECK(!fseek(file,0,SEEK_SET)); bytes=malloc((size_t)length); CHECK(bytes);
         CHECK(fread(bytes,1,(size_t)length,file)==(size_t)length && !fclose(file));
-        CHECK(bytes[7]==3); bytes[7]=1;
-        memmove(bytes+188,bytes+190,(size_t)length-190); length-=6;
+        CHECK(bytes[7]==6); bytes[7]=1;
+        memmove(bytes+188,bytes+190,(size_t)length-190); length-=161;
         emu_sha256_init(&hash); emu_sha256_update(&hash,bytes,(size_t)length-32);
         emu_sha256_finish(&hash,bytes+length-32);
         file=fopen("legacy.state","wb"); CHECK(file);
@@ -226,11 +227,37 @@ static void test_z80_history(void)
     }
     emu_runner_destroy(&r); emu_machine_destroy(m); free(m); CHECK(!remove("history.state"));
 }
+static void test_audio_history(const char *name)
+{
+    emu_machine *m=malloc(sizeof *m); emu_runner r; emu_host_input in={0}; uint8_t expected[32],actual[32];
+    CHECK(m); emu_machine_init(m,emu_board_find(name));
+    m->rom[0]=m->board->id==EMU_Z80?0xc3:0x4c; m->rom[1]=0; m->rom[2]=m->board->id==EMU_Z80?0:0x80;
+    m->rom[0x7ffc]=0; m->rom[0x7ffd]=0x80;
+    for(unsigned i=0;i<64;++i) {
+        uint8_t value=i%4==2?255:i%4==3?(uint8_t)((i/4)*16):255;
+        emu_audio_attr(&m->vera.audio,i,value); m->vera.vram[0x1f9c0+i]=value;
+        CHECK(emu_machine_advance(m,m->now+40)==EMU_OK);
+    }
+    emu_audio_control(&m->vera.audio,0x3f); m->vera.audio.rate=128;
+    for(unsigned i=0;i<5;++i) {
+        emu_audio_write(&m->vera.audio,(uint8_t)(0x40+i)); CHECK(emu_machine_advance(m,m->now+40)==EMU_OK);
+    }
+    CHECK(emu_runner_init(&r,m,10000000)==EMU_OK && emu_runner_cycles(&r,175)==EMU_OK);
+    for(unsigned i=0;i<100;++i) {
+        CHECK(emu_snapshot_save(&r,&in,"audio.state")==EMU_OK);
+        CHECK(emu_runner_cycles(&r,517)==EMU_OK && emu_snapshot_digest(&r,&in,expected)==EMU_OK);
+        CHECK(emu_snapshot_load(&r,&in,"audio.state")==EMU_OK);
+        CHECK(emu_runner_cycles(&r,517)==EMU_OK && emu_snapshot_digest(&r,&in,actual)==EMU_OK && !memcmp(expected,actual,32));
+        CHECK(emu_snapshot_load(&r,&in,"audio.state")==EMU_OK && emu_runner_cycles(&r,1)==EMU_OK);
+    }
+    emu_runner_destroy(&r); emu_machine_destroy(m); free(m); CHECK(!remove("audio.state"));
+}
 int main(void)
 {
     test("6502"); test("z80");
     test_faulted("6502"); test_faulted("z80");
     test_z80_history();
+    test_audio_history("6502"); test_audio_history("z80");
     puts("PASS: both CPU mid-instruction snapshots, pending device transactions, deterministic continuation and corrupt-load retention");
     return 0;
 }

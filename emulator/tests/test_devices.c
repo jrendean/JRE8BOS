@@ -14,6 +14,7 @@ static void test_vera(void)
     emu_vera *v=malloc(sizeof *v); uint8_t data;
     CHECK(v!=NULL); emu_vera_init(v);
     vera_write(v,0x1d,0xa5);
+    CHECK(emu_vera_advance(v,40)==EMU_OK);
     CHECK(v->audio.count==1 && vera_read(v,0x1d)==0 && v->audio.count==1);
     CHECK(emu_vera_peek(v,0x1d,&data)==EMU_OK && data==0 && v->audio.count==1);
     vera_write(v,0x11,0xff); vera_write(v,0x13,0xff);
@@ -30,12 +31,13 @@ static void test_vera(void)
     vera_write(v,3,0xff); CHECK(v->vram[0x1fa01]==15);
     vera_write(v,0x1f,1); vera_write(v,0x1e,0xaa);
     CHECK(vera_read(v,0x1f)&0x80);
-    CHECK(emu_vera_advance(v,799)==EMU_OK && v->spi_busy);
-    CHECK(emu_vera_advance(v,800)==EMU_OK && !v->spi_busy && vera_read(v,0x1e)==0xff);
+    emu_tick deadline=v->spi_deadline;
+    CHECK(emu_vera_advance(v,deadline-1)==EMU_OK && v->spi_busy);
+    CHECK(emu_vera_advance(v,deadline)==EMU_OK && !v->spi_busy && vera_read(v,0x1e)==0xff);
     vera_write(v,0x1f,7);
     CHECK(emu_vera_peek(v,0x1e,&data)==EMU_OK && !v->spi_busy);
-    CHECK(vera_read(v,0x1e)==0xff && v->spi_busy && v->spi_deadline==26400);
-    CHECK(emu_vera_advance(v,26400)==EMU_OK);
+    CHECK(vera_read(v,0x1e)==0xff && v->spi_busy && v->spi_deadline==deadline+25600);
+    CHECK(emu_vera_advance(v,v->spi_deadline)==EMU_OK);
     CHECK(emu_vera_advance(v,1)==EMU_BAD_TIME);
     data=1; CHECK(emu_vera_access(v,6,EMU_WRITE,&data)==EMU_OK && !emu_vera_irq(v));
     emu_sd_close(&v->card); free(v);

@@ -333,12 +333,10 @@ Small development images do not represent a commercially conforming SDHC capacit
 transactions, host input and SD overlay. Resume using `--snapshot-in FILE`
 with the same `--machine`, ROM and base image. Supply `--cpu-hz` as usual;
 the snapshot restores its saved frequency and `--cycles` runs additional cycles.
-Snapshots encode explicit little-endian fields and a checksum. Format 2 adds
-the SD successful-block count used by ACMD22. Z80 saves use format 3 to retain
-SCF/CCF flag history, including mid-instruction flag writes. 6502 saves without
-the SD counter retain format 1. Format 4 additionally records pending SD erase ranges and status. All four
-formats load; old Z80 snapshots start
-with cleared flag history because that state was not recorded. The stored state is
+Snapshots use format 6 with explicit little-endian fields and a checksum,
+including the clocked audio pipeline and optional AVR/wire state. Formats 1-5
+remain loadable; previously absent internal state is initialized deterministically.
+Firmware snapshots require the same external flash image. The stored state is
 not a native struct dump. It supports the built-in CPU scheduler and excludes
 custom scheduled events and interrupt-acknowledge callbacks. Host terminal
 contents, settings and queued speaker samples are outside the snapshot.
@@ -387,5 +385,5 @@ can be loaded for inspection, remain paused/faulted, and cannot resume execution
 Optional input firmware: select a raw ATtiny861A `.bin` in desktop Settings,
 or pass `--adapter-firmware FILE` to the CLI. The firmware runs at nominal
 8 MHz with digital PS/2/SNES devices; leaving the path blank selects packet
-input. Format-5 snapshots require the same firmware when loading. See
+input. Firmware snapshots require the same firmware image when loading. See
 [firmware backend and validation](docs/ADAPTER_FIRMWARE.md#runtime-firmware-backend).

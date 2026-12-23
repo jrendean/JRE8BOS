@@ -45,5 +45,27 @@ The stimulus changes volume from its reset value on the first measured edge,
 so the RTL's combinational volume table settles before observation. The
 uninitialized previous rate bit is normalized to zero only before its first
 use; all observable samples and other recorded fields are fully defined.
-This fixture establishes the independent oracle for the next pipeline batch;
-it does not yet mark the production sample-level model as cycle accurate.
+The production model now matches all recorded fields and decoded signed output
+at every one of these 4096 clocks. Ordinary CTest reads the retained trace and
+does not require RTL, Icarus or network access.
+
+## Clocked implementation acceptance, 2026-12-23
+
+The C model matches all 36 recorded state/output columns after all 4096
+reference clocks, including signed 24-to-16-bit conversion. PSG attributes and
+FIFO writes/reset are consumed on the next 25 MHz edge; a write/read collision
+uses the previous RAM value, and full/empty acceptance uses the pre-edge count.
+The PCM byte fetch and volume stages run separately from the 16-channel PSG
+fetch/calculation pipeline. DAC capture starts on edge 513 and repeats every
+512 edges, retaining the previously completed mix. Electrical I2S edges and
+analog output remain outside the host sample callback.
+
+Each CPU also resumes 100 successive snapshots across active PSG/PCM pipeline
+work and reproduces the complete continuation digest. Format 6 retains the
+pipeline and pending writes; archived formats 1-5 are tested for migration and
+resume. Missing old pipeline state is initialized deterministically, so old
+waveform/replay output is not guaranteed to match a corrected implementation.
+Native MSVC passes 21 CTests, Linux GCC/Clang 23. Both unchanged guests pass
+VERA graphics/PSG/GAME acceptance with preserved base images. The optional
+firmware backend and both-host startup snapshots still pass.
+Evidence: `output/logs/emulator-finish/audio-pipeline-*`.

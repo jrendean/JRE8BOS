@@ -5,7 +5,10 @@
 #include <string.h>
 #define CHECK(c) do { if(!(c)){fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c);exit(1);} } while(0)
 static void wr(emu_vera *v,uint8_t reg,uint8_t value)
-{ CHECK(emu_vera_access(v,reg,EMU_WRITE,&value)==EMU_OK); }
+{
+    CHECK(emu_vera_access(v,reg,EMU_WRITE,&value)==EMU_OK);
+    if(reg==0x1b || reg==0x1d) CHECK(emu_vera_advance(v,v->now+40)==EMU_OK);
+}
 static uint8_t rd(const emu_vera *v,uint8_t reg)
 { uint8_t value; CHECK(emu_vera_peek(v,reg,&value)==EMU_OK); return value; }
 static void put(emu_vera *v,unsigned address,uint8_t value)

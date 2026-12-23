@@ -29,11 +29,10 @@ use local code and do not download any upstream source.
 | `fpga/source/top.v` | `b8e6865a652ec87faa491ce617ec921aa525d10395ad71cd04b44cb7d81a6e83` |
 | `LICENSE` | `85eb364d52c3eef12f4ae0bd61970dbd415f411f1bc3acb4acc63c77638be15e` |
 
-This is a functional sample-level implementation. PSG noise uses the fixed
-per-channel sampling phase from `psg.v` and `dacif.v`, including the prior-bit
-history of the free-running LFSR. FPGA output pipeline latency, subsample
-register changes, FIFO edge/partial-frame timing, analog output and exact
-installed revision remain open. Video presentation is still a snapshot; headless VGA
+The audio model advances the registered PSG/PCM/BRAM/FIFO pipeline at 25 MHz,
+including LFSR/noise history, attribute fetches, partial frames, FIFO edges and
+the I2S stereo capture. An independent pinned-RTL trace checks 4096 clocks.
+Analog output and exact installed revision remain open. Video presentation is still a snapshot; headless VGA
 line/blank events and sprite collision accumulation now advance independently.
 The layer renderer applies the bitmap palette offset to 2/4/8 bpp and uses
 palette indices 0 and 1 directly in the 1bpp bitmap mode, as in the pinned RTL.

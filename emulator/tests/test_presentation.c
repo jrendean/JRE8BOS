@@ -130,65 +130,37 @@ static void record_audio(void *context,int16_t left,int16_t right)
 }
 static void test_audio(void)
 {
-    emu_audio a,b; audio_log log={0}; uint8_t psg[64]={0}; unsigned i;
+    emu_audio a,b; audio_log log={0}; unsigned i;
     emu_audio_init(&a,0); a.output=record_audio; a.output_context=&log;
-    psg[1]=128; psg[2]=127; psg[3]=63; /* pulse, period 4 samples, left only */
-    CHECK(emu_audio_advance(&a,20479,psg)==EMU_OK && log.count==0);
-    CHECK(emu_audio_advance(&a,81920,psg)==EMU_OK && log.count==4);
-    CHECK(log.samples[0][0]==1022 && log.samples[1][0]==1022);
-    CHECK(log.samples[2][0]==-1024 && log.samples[3][0]==-1024 && log.samples[0][1]==0);
-    CHECK(a.phase[0]==0 && a.samples==4);
-    psg[2]=0; CHECK(emu_audio_advance(&a,102400,psg)==EMU_OK && a.phase[0]==0 && log.samples[4][0]==0);
-    memset(psg,0,sizeof psg); emu_audio_init(&a,0); memset(&log,0,sizeof log);
-    a.output=record_audio; a.output_context=&log;
-    CHECK(emu_audio_status(&a)==64);
-    for(i=0;i<4097;++i) emu_audio_write(&a,0x40);
+    const uint8_t attrs[]={0,128,127,63};
+    for(i=0;i<4;++i) { emu_audio_attr(&a,i,attrs[i]); CHECK(emu_audio_advance(&a,(i+1)*40)==EMU_OK); }
+    CHECK(emu_audio_advance(&a,20519)==EMU_OK && !log.count);
+    CHECK(emu_audio_advance(&a,102440)==EMU_OK && log.count==5);
+    CHECK(log.samples[0][0]==0 && log.samples[1][0]==1022 && log.samples[2][0]==1022);
+    CHECK(log.samples[3][0]==-1024 && log.samples[4][0]==-1024 && log.samples[0][1]==0);
+    emu_audio_attr(&a,2,0); CHECK(emu_audio_advance(&a,122920)==EMU_OK && !log.samples[5][0] && !a.phase[0]);
+    emu_audio_init(&a,0);
+    for(i=0;i<4097;++i) { emu_audio_write(&a,0x40); CHECK(emu_audio_advance(&a,(i+1)*40)==EMU_OK); }
     CHECK(a.count==4095 && emu_audio_status(&a)==128);
-    emu_audio_control(&a,0x8f); CHECK(a.count==0 && emu_audio_status(&a)==0x4f);
-    emu_audio_write(&a,0x40); emu_audio_write(&a,0xc0); a.rate=64;
-    CHECK(emu_audio_advance(&a,81920,psg)==EMU_OK);
-    CHECK(log.samples[0][0]==0 && log.samples[1][0]==8192 && log.samples[1][1]==8192);
-    CHECK(log.samples[2][0]==8192 && log.samples[3][0]==0 && a.count==0);
-    emu_audio_init(&a,0); memset(&log,0,sizeof log); a.output=record_audio; a.output_context=&log;
-    emu_audio_control(&a,0x3f); a.rate=128;
-    emu_audio_write(&a,0); emu_audio_write(&a,0x40); emu_audio_write(&a,0); emu_audio_write(&a,0xc0);
-    emu_audio_write(&a,0); /* One unread byte lets FETCH reach DONE. */
-    CHECK(emu_audio_advance(&a,20480,psg)==EMU_OK);
-    CHECK(log.samples[0][0]==8192 && log.samples[0][1]==-8192);
-    emu_audio_write(&a,1); /* partial stereo frame is discarded, not underflowed */
-    CHECK(emu_audio_advance(&a,40960,psg)==EMU_OK && a.count==0 && log.samples[1][0]==0);
-    emu_audio_init(&a,0); emu_audio_init(&b,0);
-    psg[0]=0xff; psg[1]=0xff; psg[2]=0xff; psg[3]=0xff;
-    CHECK(emu_audio_advance(&a,204800,psg)==EMU_OK);
-    for(i=1;i<=10;++i) CHECK(emu_audio_advance(&b,i*20480,psg)==EMU_OK);
-    CHECK(a.lfsr==b.lfsr && a.samples==b.samples && a.phase[0]==b.phase[0] && a.noise[0]==b.noise[0]);
-    /* Independent serial clock fixture: reset seed 1, clock the rev4 shift
-     * registers through 1542 and 1632 edges. Both voices wrap on frame 3. */
-    memset(psg,0,sizeof psg); emu_audio_init(&a,0); memset(&log,0,sizeof log);
-    a.output=record_audio; a.output_context=&log;
-    psg[0]=psg[1]=psg[3]=psg[60]=psg[61]=psg[63]=255;
-    psg[2]=127; psg[62]=191; /* Channel 0 left, channel 15 right. */
-    CHECK(emu_audio_advance(&a,61440,psg)==EMU_OK);
-    CHECK(a.noise[0]==823 && a.noise[15]==535);
-    CHECK(log.samples[2][0]==-1024 && log.samples[2][1]==-1024);
-    CHECK(emu_audio_advance(&a,81920,psg)==EMU_OK);
-    CHECK(log.samples[3][0]==622 && log.samples[3][1]==46);
-    /* Same independently specified input matrix as the optional RTL fixture:
-     * zero through eight FIFO bytes in each width/channel format. */
+    emu_audio_control(&a,0x8f); CHECK(a.count==4095);
+    CHECK(emu_audio_advance(&a,a.pipe.now+40)==EMU_OK && !a.count && emu_audio_status(&a)==0x4f);
+    /* The same 36 frame-tail cases as the independent PCM RTL fixture. */
     for(unsigned mode=0;mode<4;++mode) for(unsigned count=0;count<=8;++count) {
-        unsigned needed=(mode&2?2u:1u)*(mode&1?2u:1u);
-        int32_t left=0,right=0;
-        memset(psg,0,sizeof psg); emu_audio_init(&a,0);
-        emu_audio_control(&a,(uint8_t)(15+((mode&1)?16:0)+((mode&2)?32:0)));
-        a.rate=128;
-        for(i=0;i<count;++i) emu_audio_write(&a,(uint8_t)(0x40+i));
-        CHECK(emu_audio_advance(&a,20480,psg)==EMU_OK);
-        if(count>needed) {
-            left=mode&2?0x4140:0x4000;
-            right=mode&1?(mode&2?0x4342:0x4100):left;
-        }
+        unsigned needed=(mode&2?2u:1u)*(mode&1?2u:1u); int32_t left=0,right=0;
+        emu_audio_init(&a,0); emu_audio_control(&a,(uint8_t)(15+((mode&1)?16:0)+((mode&2)?32:0))); a.rate=128;
+        for(i=0;i<count;++i) { emu_audio_write(&a,(uint8_t)(0x40+i)); CHECK(emu_audio_advance(&a,(i+1)*40)==EMU_OK); }
+        CHECK(emu_audio_advance(&a,20920)==EMU_OK);
+        if(count>needed) { left=mode&2?0x4140:0x4000; right=mode&1?(mode&2?0x4342:0x4100):left; }
         CHECK(a.pcm_left==left && a.pcm_right==right && a.count==(count>needed?count-needed:0));
     }
+    emu_audio_init(&a,0); emu_audio_init(&b,0);
+    for(i=0;i<64;++i) {
+        emu_audio_attr(&a,i,255); emu_audio_attr(&b,i,255);
+        CHECK(emu_audio_advance(&a,(i+1)*40)==EMU_OK && emu_audio_advance(&b,(i+1)*40)==EMU_OK);
+    }
+    CHECK(emu_audio_advance(&a,204800)==EMU_OK);
+    for(i=1;i<=10;++i) CHECK(emu_audio_advance(&b,i*20480)==EMU_OK);
+    CHECK(!memcmp(&a,&b,sizeof a));
 }
 static void test_lcd(void)
 {

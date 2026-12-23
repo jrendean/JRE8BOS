@@ -178,6 +178,98 @@ static void test_sd(void)
     for(i=0;i<sizeof bytes;++i) CHECK(bytes[i]==(uint8_t)i);
     CHECK(remove(path)==0);
 }
+static uint8_t fixture_crc7(const uint8_t *data,unsigned size)
+{
+    unsigned remainder=0;
+    for(unsigned n=0;n<size*8;++n) {
+        remainder=(remainder<<1)|((data[n/8]>>(7-n%8))&1u);
+        if(remainder&128) remainder^=0x89;
+    }
+    for(unsigned n=0;n<7;++n) { remainder<<=1; if(remainder&128) remainder^=0x89; }
+    return (uint8_t)((remainder<<1)|1);
+}
+static uint8_t csd_write(emu_sd *s,uint8_t data[16],emu_tick *tick,bool bad)
+{
+    const uint8_t cmd[]={0x5b,0,0,0,0}; unsigned crc=0;
+    CHECK(command(s,27,0,fixture_crc7(cmd,5),tick)==0);
+    transfer(s,0xfe,tick);
+    for(unsigned i=0;i<16;++i) {
+        transfer(s,data[i],tick); crc^=(unsigned)data[i]<<8;
+        for(unsigned b=0;b<8;++b) crc=((crc<<1)^((crc&0x8000)?0x1021:0))&0xffff;
+    }
+    transfer(s,(uint8_t)(crc>>8),tick); transfer(s,(uint8_t)(crc^(bad?1:0)),tick);
+    uint8_t response=transfer(s,0xff,tick); *tick+=300000; return response;
+}
+static void csd_read(emu_sd *s,uint8_t data[16],emu_tick *tick)
+{
+    const uint8_t cmd[]={0x49,0,0,0,0};
+    CHECK(command(s,9,0,fixture_crc7(cmd,5),tick)==0);
+    CHECK(transfer(s,0xff,tick)==0xff && transfer(s,0xff,tick)==0xfe);
+    for(unsigned i=0;i<16;++i) data[i]=transfer(s,0xff,tick);
+    transfer(s,0xff,tick); transfer(s,0xff,tick);
+    CHECK(data[15]==fixture_crc7(data,15));
+}
+static void test_sd_csd(void)
+{
+    const char *path="jre8emu-csd.img"; uint8_t data[16],base[512]={0}; emu_sd s; emu_tick tick=0;
+    FILE *f=fopen(path,"wbx"); CHECK(f);
+    for(unsigned i=0;i<8;++i) CHECK(fwrite(base,1,512,f)==512);
+    CHECK(!fclose(f)); emu_sd_init(&s); CHECK(emu_sd_open(&s,path)==EMU_OK);
+    s.initialized=true; s.idle=false; s.startup_clocks=80; s.crc_enabled=true; emu_sd_select(&s,true);
+    for(unsigned mode=0;mode<2;++mode) {
+        s.sdsc=mode!=0; csd_read(&s,data,&tick);
+        CHECK(data[0]==(mode?0:0x40) && data[1]==0x0e);
+        CHECK(((data[4]<<4)|(data[5]>>4))==0x535); /* No lock class. */
+        CHECK((((data[12]&3)<<2)|(data[13]>>6))==9 && (data[10]&64));
+        data[14]=0x50; data[15]=fixture_crc7(data,15);
+        emu_tick previous_busy=s.busy_until;
+        CHECK(csd_write(&s,data,&tick,true)==0x0b && s.csd_flags==0x40 && s.busy_until==previous_busy);
+        CHECK(csd_write(&s,data,&tick,false)==5 && s.csd_flags==0x50 && !s.writes && !s.written_blocks);
+        CHECK(emu_sd_sector_write(&s,0,base)==EMU_INVALID);
+        s.crc_enabled=false;
+        CHECK(command(&s,24,0,1,&tick)==0x40);
+        s.crc_enabled=true;
+        data[14]=0x40; data[15]=fixture_crc7(data,15);
+        CHECK(csd_write(&s,data,&tick,false)==5 && s.csd_flags==0x40);
+        data[0]^=1; data[15]=fixture_crc7(data,15);
+        CHECK(csd_write(&s,data,&tick,false)==0x0d && s.csd_flags==0x40 && (s.status2&0x80));
+        const uint8_t status_cmd[]={0x4d,0,0,0,0};
+        CHECK(command(&s,13,0,fixture_crc7(status_cmd,5),&tick)==0);
+        CHECK(transfer(&s,0xff,&tick)==0x80 && !s.status2);
+        csd_read(&s,data,&tick);
+        /* CS release and power loss discard partial register payloads. */
+        const uint8_t cmd[]={0x5b,0,0,0,0};
+        CHECK(command(&s,27,0,fixture_crc7(cmd,5),&tick)==0);
+        transfer(&s,0xfe,&tick); transfer(&s,0,&tick); emu_sd_select(&s,false); emu_sd_select(&s,true);
+        CHECK(!s.program_csd && !s.write_pending && s.csd_flags==0x40);
+        CHECK(command(&s,27,0,fixture_crc7(cmd,5),&tick)==0);
+        transfer(&s,0xfe,&tick); transfer(&s,0,&tick);
+        emu_sd_power(&s,false); emu_sd_power(&s,true);
+        CHECK(!s.program_csd && !s.write_pending && s.csd_flags==0x40);
+        s.initialized=true; s.idle=false; s.startup_clocks=80; s.crc_enabled=true; emu_sd_select(&s,true);
+    }
+    {
+        const uint8_t unsupported[]={1,5,11,15,19,20,21,22,23,26,28,29,30,31,34,35,36,37,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,56,57,60,61,62,63};
+        for(unsigned i=0;i<sizeof unsupported;++i) {
+            uint8_t cmd[]={0x40,0,0,0,0}; cmd[0]|=unsupported[i];
+            CHECK(command(&s,unsupported[i],0,fixture_crc7(cmd,5),&tick)==4);
+            CHECK(!s.write_pending && !s.program_csd && !s.multi_read && !s.writes && s.csd_flags==0x40);
+        }
+    }
+    s.sdsc=false; csd_read(&s,data,&tick); data[14]=0x60; data[15]=fixture_crc7(data,15);
+    CHECK(csd_write(&s,data,&tick,false)==5 && s.csd_flags==0x60);
+    data[14]=0x40; data[15]=fixture_crc7(data,15);
+    CHECK(csd_write(&s,data,&tick,false)==0x0d && s.csd_flags==0x60);
+    data[14]=0x20; data[15]=fixture_crc7(data,15);
+    CHECK(csd_write(&s,data,&tick,false)==0x0d && s.csd_flags==0x60);
+    emu_sd_power(&s,false); emu_sd_power(&s,true);
+    CHECK(s.csd_flags==0x60 && !s.program_csd && emu_sd_sector_write(&s,0,base)==EMU_INVALID);
+    emu_sd_close(&s); f=fopen(path,"rb"); CHECK(f);
+    for(unsigned i=0;i<8;++i) {
+        uint8_t check[512]; CHECK(fread(check,1,512,f)==512 && !memcmp(check,base,512));
+    }
+    CHECK(!fclose(f) && !remove(path));
+}
 static void test_sd_erase(void)
 {
     const char *path="jre8emu-erase.img"; emu_sd s; emu_tick tick=0;
@@ -452,7 +544,7 @@ static void test_gpio(void)
 }
 int main(void)
 {
-    test_vera(); test_sd(); test_sd_erase(); test_sd_persistence(); test_rtc(); test_rtc_extended(); test_gpio(); test_lcd_bus();
+    test_vera(); test_sd(); test_sd_csd(); test_sd_erase(); test_sd_persistence(); test_rtc(); test_rtc_extended(); test_gpio(); test_lcd_bus();
     puts("PASS: VERA ports/SPI deadlines, SD protocol/CRC/overlay, RTC I2C/rollover, 8255/adapter transport");
     return 0;
 }

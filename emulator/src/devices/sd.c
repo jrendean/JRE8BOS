@@ -7,7 +7,7 @@
 
 struct emu_sd_overlay { uint32_t lba; uint8_t data[512]; emu_sd_overlay *next; };
 
-void emu_sd_init(emu_sd *s) { memset(s,0,sizeof *s); s->idle=true; s->powered=true; }
+void emu_sd_init(emu_sd *s) { memset(s,0,sizeof *s); s->idle=true; s->powered=true; s->csd_flags=0x40; }
 
 void emu_sd_overlay_discard(emu_sd *s)
 {
@@ -54,7 +54,7 @@ emu_result emu_sd_sector_read(emu_sd *s,uint32_t lba,uint8_t *data)
 emu_result emu_sd_sector_write(emu_sd *s,uint32_t lba,const uint8_t *data)
 {
     emu_sd_overlay *entry;
-    if(!s->image || !s->powered || s->write_protected || lba>=s->sectors) return EMU_INVALID;
+    if(!s->image || !s->powered || s->write_protected || (s->csd_flags&0x30) || lba>=s->sectors) return EMU_INVALID;
     for(entry=s->overlay;entry;entry=entry->next) if(entry->lba==lba) break;
     if(!entry) {
         entry=malloc(sizeof *entry);
@@ -142,6 +142,7 @@ void emu_sd_power(emu_sd *s,bool powered)
     s->app=false; s->crc_enabled=false; s->startup_clocks=0; s->command_count=0;
     s->response_at=s->response_count=s->write_count=0;
     s->write_pending=s->multi_write=s->multi_read=false; s->busy_until=0;
+    s->program_csd=false;
     s->written_blocks=0;
     s->erase_phase=s->status2=0; s->erase_first=s->erase_last=0;
     /* Completed sectors persist in the overlay. An incomplete token is lost. */
@@ -265,6 +266,36 @@ static bool erase_range(emu_sd *s)
     return true;
 }
 
+static bool csd(const emu_sd *s,uint8_t data[16])
+{
+    uint32_t units=(s->sectors+1023)/1024,size=units?units-1:0;
+    memset(data,0,16);
+    /* Classes 0/2/4/5/8/10; lock/password class 7 is not implemented. */
+    data[0]=0x40; data[1]=0x0e; data[3]=0x32; data[4]=0x53; data[5]=0x59;
+    data[7]=(uint8_t)((size>>16)&63); data[8]=(uint8_t)(size>>8); data[9]=(uint8_t)size;
+    data[10]=0x7f; data[11]=0x80; data[12]=0x0a; data[13]=0x40; data[14]=s->csd_flags;
+    if(s->sdsc) {
+        unsigned multiplier=0; uint32_t small=s->sectors/4;
+        if(s->sectors%4) return false;
+        while(small>4096 && multiplier<7) { ++multiplier; small>>=1; }
+        if(!small || small>4096 || (small<<(multiplier+2))!=s->sectors) return false;
+        size=small-1; data[0]=0;
+        data[6]=(uint8_t)((size>>10)&3); data[7]=(uint8_t)(size>>2);
+        data[8]=(uint8_t)((size&3)<<6); data[9]=(uint8_t)(multiplier>>1);
+        data[10]=(uint8_t)(((multiplier&1)<<7)|0x7f);
+    }
+    data[15]=crc7(data,15); return true;
+}
+static bool program_csd(emu_sd *s)
+{
+    uint8_t old[16],mask=s->sdsc?0xfc:0x70,once=s->sdsc?0xe0:0x60;
+    if(!csd(s,old) || memcmp(old,s->write_data,14) ||
+       ((old[14]^s->write_data[14])&~mask) ||
+       (old[14]&once&~s->write_data[14]) || s->write_data[15]!=crc7(s->write_data,15)) {
+        s->status2|=0x80; return false;
+    }
+    s->csd_flags=s->write_data[14]; return true;
+}
 static void command(emu_sd *s,emu_tick tick)
 {
     uint8_t cmd=s->command[0]&63u;
@@ -286,6 +317,7 @@ static void command(emu_sd *s,emu_tick tick)
     case 0:
         s->idle=true; s->initialized=false; s->response[1]=1; s->crc_enabled=false;
         s->multi_read=s->multi_write=s->write_pending=false; s->written_blocks=0;
+        s->program_csd=false;
         erase_reset(s); s->status2=0; break;
     case 6: {
         unsigned group;
@@ -326,25 +358,9 @@ static void command(emu_sd *s,emu_tick tick)
         if(app && s->initialized) data_reply_after(s,3,data,64);
         break;
     case 9: {
-        uint32_t units=(s->sectors+1023)/1024;
-        uint32_t size=units?units-1:0;
         if(!s->initialized) break;
-        data[0]=0x40; data[3]=0x32; data[4]=0x5b; data[5]=0x59;
-        data[7]=(uint8_t)((size>>16)&63); data[8]=(uint8_t)(size>>8); data[9]=(uint8_t)size;
-        data[10]=0x7f; data[11]=0x80; data[12]=0x0a; data[14]=0x40;
-        if(s->sdsc) {
-            unsigned multiplier=0; uint32_t units_sdsc=s->sectors/4;
-            if(s->sectors%4) { s->response[1]|=0x40; break; }
-            while(units_sdsc>4096 && multiplier<7) { ++multiplier; units_sdsc>>=1; }
-            if(!units_sdsc || units_sdsc>4096 || ((units_sdsc<<(multiplier+2))!=s->sectors)) {
-                s->response[1]|=0x40; break;
-            }
-            size=units_sdsc-1; data[0]=0; data[5]=9;
-            data[6]=(uint8_t)((size>>10)&3); data[7]=(uint8_t)(size>>2);
-            data[8]=(uint8_t)((size&3)<<6); data[9]=(uint8_t)(multiplier>>1);
-            data[10]=(uint8_t)((multiplier&1)<<7);
-        }
-        data[15]=crc7(data,15); data_reply(s,data,16); break;
+        if(!csd(s,data)) { s->response[1]|=0x40; break; }
+        data_reply(s,data,16); break;
     }
     case 10:
         if(!s->initialized) break;
@@ -367,11 +383,15 @@ static void command(emu_sd *s,emu_tick tick)
         data_reply(s,data,4); break;
     case 24: case 25:
         if(!s->initialized) { s->response[1]=1; break; }
-        if(s->write_protected) { s->response[1]=0x40; break; }
+        if(s->write_protected || (s->csd_flags&0x30)) { s->response[1]=0x40; break; }
         if(s->sdsc) { if(arg&511) { s->response[1]=0x40; break; } arg>>=9; }
         if(arg>=s->sectors) { s->response[1]=0x20; break; }
         s->write_lba=arg; s->write_count=0; s->written_blocks=0; s->write_pending=true;
         s->multi_write=cmd==25; break;
+    case 27:
+        if(!s->initialized) break;
+        if(s->write_protected) { s->response[1]|=0x40; break; }
+        s->write_pending=s->program_csd=true; s->multi_write=false; s->write_count=0; break;
     case 23: if(!app) s->response[1]|=4; break;
     case 32: case 33:
         if(!s->initialized) break;
@@ -391,7 +411,7 @@ static void command(emu_sd *s,emu_tick tick)
         if(app) { s->response[1]|=4; erase_reset(s); break; }
         if(s->erase_phase!=2) { s->response[1]|=0x10; erase_reset(s); break; }
         if(arg) { s->response[1]|=0x40; erase_reset(s); break; }
-        if(s->write_protected) s->status2|=0x20; /* WP_ERASE_SKIP in R2. */
+        if(s->write_protected || (s->csd_flags&0x30)) s->status2|=0x20; /* WP_ERASE_SKIP in R2. */
         else if(!erase_range(s)) s->status2|=4;
         else s->busy_until=tick>UINT64_MAX-250000?UINT64_MAX:tick+250000;
         erase_reset(s); break;
@@ -410,6 +430,7 @@ void emu_sd_select(emu_sd *s,bool selected)
     if(s->selected==selected) return;
     s->selected=selected; s->command_count=0; s->response_count=0; s->response_at=0;
     s->write_pending=false; s->multi_write=false; s->write_count=0;
+    s->program_csd=false;
     s->multi_read=false;
     /* APP_CMD survives CS changes; power/idle state and programming busy do too. */
 }
@@ -445,24 +466,26 @@ uint8_t emu_sd_transfer(emu_sd *s,uint8_t data,emu_tick tick)
             if(data==(s->multi_write?0xfc:0xfe)) s->write_count=1;
         } else {
             s->write_data[s->write_count++-1]=data;
-            if(s->write_count==515) {
-                uint16_t crc=crc16(s->write_data,512);
+            unsigned size=s->program_csd?16:512;
+            if(s->write_count==size+3) {
+                uint16_t crc=crc16(s->write_data,size);
                 bool valid=!s->crc_enabled ||
-                    (s->write_data[512]==(uint8_t)(crc>>8) && s->write_data[513]==(uint8_t)crc);
+                    (s->write_data[size]==(uint8_t)(crc>>8) && s->write_data[size+1]==(uint8_t)crc);
                 uint8_t response=valid?0x05:0x0b;
-                if(valid && emu_sd_sector_write(s,s->write_lba,s->write_data)!=EMU_OK) response=0x0d;
+                bool registers=s->program_csd;
+                if(valid && (registers?!program_csd(s):emu_sd_sector_write(s,s->write_lba,s->write_data)!=EMU_OK)) response=0x0d;
                 s->response_at=0; s->response_count=1; s->response[0]=response;
                 s->write_count=0;
                 if(response==0x05) {
                     s->write_pending=s->multi_write;
-                    ++s->write_lba;
-                    ++s->written_blocks;
+                    if(!registers) { ++s->write_lba; ++s->written_blocks; }
                     s->busy_until=tick>UINT64_MAX-250000?UINT64_MAX:tick+250000;
                 } else {
                     /* A rejected payload is not programmed. End the data
                      * phase so the host can stop/recover with CMD12. */
                     s->write_pending=s->multi_write=false;
                 }
+                s->program_csd=false;
             }
         }
         return 0xff;

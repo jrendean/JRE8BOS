@@ -74,3 +74,33 @@ written behavioral implementation, with no publication text or vendor code
 imported. Optional discard/secure erase, lock/password and native SD modes
 remain unsupported. The fixed 250 microsecond busy duration is a development
 profile, not measured flash timing.
+
+## SPI command completion review, 2026-12-23
+
+CMD27 now programs the 16-byte CSD payload with CRC checking, immutable-field
+validation and one-way COPY/permanent-WP bits. Temporary protection can be
+cleared through CMD27; protected sectors reject writes/erase. CS release or
+power loss discards partial register programming. Completed register settings
+survive emulated power cycling and format-9 snapshots; sector-only overlay
+files do not contain card registers. Reopening a card creates fresh registers.
+
+The independent implementation/tests use the same SD Association v7.10,
+sections 4.3.4, 5.3 and 7.3; the consulted [HTML mirror](https://studylib.net/doc/25376201/part1-physical-layer-simplified-specification-ver7.10)
+adds no imported code or publication text. The CSD now reports 512-byte writes,
+single-block erase and matching class bits in both capacity modes. Lock class
+7 is cleared because password commands are unsupported. This synthetic profile
+does not claim complete SDHC standards compliance.
+
+| Commands | Modeled behavior |
+| --- | --- |
+| CMD0/8/55, ACMD41, CMD58/59 | Reset, initialization, voltage/OCR, CRC policy |
+| CMD6/9/10/13/16 | Default function query, CSD/CID, status, fixed block size |
+| CMD17/18/12 | Single/multiple read and full-duplex stop |
+| CMD24/25, ACMD22/23 | Overlay writes, successful count, pre-erase hint |
+| CMD27/32/33/38 | CSD programming and overlay erase |
+| ACMD13/51 | SD Status and SCR |
+| Other indices | Illegal-command response; no media/register change |
+
+Fixtures exercise forty unsupported indices and rejected CSD changes without
+changing the base image. Native SD/UHS/SDIO, vendor commands, passwords and
+physical flash timing remain outside this development SPI profile.

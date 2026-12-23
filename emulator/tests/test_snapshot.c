@@ -133,7 +133,7 @@ static void test(const char *name)
         m->vera.card.written_blocks=1;
         CHECK(emu_snapshot_save(&r,&input,"write-status.state")==EMU_OK);
         file=fopen("write-status.state","rb"); CHECK(file);
-        CHECK(fread(header,1,8,file)==8 && header[7]==8 && !fclose(file));
+        CHECK(fread(header,1,8,file)==8 && header[7]==9 && !fclose(file));
         CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
         m->vera.card.written_blocks=0;
         CHECK(emu_snapshot_load(&r,&input,"write-status.state")==EMU_OK);
@@ -144,6 +144,17 @@ static void test(const char *name)
         CHECK(!remove("write-status.state"));
     }
     {
+        m->vera.card.csd_flags=0x50; m->vera.card.program_csd=true;
+        m->vera.card.write_pending=true; m->vera.card.multi_write=false; m->vera.card.write_count=11;
+        CHECK(emu_snapshot_save(&r,&input,"csd.state")==EMU_OK);
+        CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
+        m->vera.card.csd_flags=0x40; m->vera.card.program_csd=false; m->vera.card.write_count=0;
+        CHECK(emu_snapshot_load(&r,&input,"csd.state")==EMU_OK);
+        CHECK(m->vera.card.csd_flags==0x50 && m->vera.card.program_csd && m->vera.card.write_count==11);
+        CHECK(emu_snapshot_digest(&r,&input,after)==EMU_OK && !memcmp(before,after,32));
+        CHECK(emu_snapshot_load(&r,&input,"expected.state")==EMU_OK && !remove("csd.state"));
+    }
+    {
         unsigned phase;
         for(phase=1;phase<=2;++phase) {
             uint8_t header[8];
@@ -152,7 +163,7 @@ static void test(const char *name)
             m->vera.card.status2=0x20;
             CHECK(emu_snapshot_save(&r,&input,"erase.state")==EMU_OK);
             file=fopen("erase.state","rb"); CHECK(file);
-            CHECK(fread(header,1,8,file)==8 && header[7]==8 && !fclose(file));
+            CHECK(fread(header,1,8,file)==8 && header[7]==9 && !fclose(file));
             CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
             m->vera.card.erase_phase=m->vera.card.status2=0;
             m->vera.card.erase_first=m->vera.card.erase_last=0;
@@ -215,8 +226,16 @@ static void test_z80_history(void)
         CHECK(file && !fseek(file,0,SEEK_END)); length=ftell(file); CHECK(length>224);
         CHECK(!fseek(file,0,SEEK_SET)); bytes=malloc((size_t)length); CHECK(bytes);
         CHECK(fread(bytes,1,(size_t)length,file)==(size_t)length && !fclose(file));
-        CHECK(bytes[7]==8);
-        long legacy7=length-EMU_VERA_BUS_STATE_BYTES;
+        CHECK(bytes[7]==9);
+        long legacy8=length-2;
+        bytes[7]=8;
+        emu_sha256_init(&hash); emu_sha256_update(&hash,bytes,(size_t)legacy8-32);
+        emu_sha256_finish(&hash,bytes+legacy8-32);
+        file=fopen("legacy8.state","wb"); CHECK(file);
+        CHECK(fwrite(bytes,1,(size_t)legacy8,file)==(size_t)legacy8 && !fclose(file));
+        CHECK(emu_snapshot_load(&r,&in,"legacy8.state")==EMU_OK && emu_runner_cycles(&r,100)==EMU_OK);
+        CHECK(!remove("legacy8.state"));
+        long legacy7=length-EMU_VERA_BUS_STATE_BYTES-2;
         bytes[7]=7;
         emu_sha256_init(&hash); emu_sha256_update(&hash,bytes,(size_t)legacy7-32);
         emu_sha256_finish(&hash,bytes+legacy7-32);
@@ -225,7 +244,7 @@ static void test_z80_history(void)
         CHECK(emu_snapshot_load(&r,&in,"legacy7.state")==EMU_OK && emu_runner_cycles(&r,100)==EMU_OK);
         CHECK(!remove("legacy7.state"));
         /* Format 6 ends immediately before the graphics block. */
-        long legacy6=length-EMU_SCANOUT_STATE_BYTES-EMU_VERA_BUS_STATE_BYTES;
+        long legacy6=length-EMU_SCANOUT_STATE_BYTES-EMU_VERA_BUS_STATE_BYTES-2;
         bytes[7]=6;
         emu_sha256_init(&hash); emu_sha256_update(&hash,bytes,(size_t)legacy6-32);
         emu_sha256_finish(&hash,bytes+legacy6-32);
@@ -234,7 +253,7 @@ static void test_z80_history(void)
         CHECK(emu_snapshot_load(&r,&in,"legacy6.state")==EMU_OK && emu_runner_cycles(&r,100)==EMU_OK);
         CHECK(!remove("legacy6.state"));
         bytes[7]=1;
-        memmove(bytes+188,bytes+190,(size_t)length-190); length-=161+EMU_SCANOUT_STATE_BYTES+EMU_VERA_BUS_STATE_BYTES;
+        memmove(bytes+188,bytes+190,(size_t)length-190); length-=163+EMU_SCANOUT_STATE_BYTES+EMU_VERA_BUS_STATE_BYTES;
         emu_sha256_init(&hash); emu_sha256_update(&hash,bytes,(size_t)length-32);
         emu_sha256_finish(&hash,bytes+length-32);
         file=fopen("legacy.state","wb"); CHECK(file);

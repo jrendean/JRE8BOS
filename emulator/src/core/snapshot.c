@@ -176,11 +176,17 @@ static void vera_bus_state(emu_state_stream *s,emu_vera *v)
         EMU_FIELD(emu_vera_bus,latch,1),EMU_FIELD(emu_vera_bus,cache,1),EMU_BOOL(emu_vera_bus,write)};
     EMU_FIELDS(s,&v->bus,fields);
     if(s->reading && (v->bus.address>=0x20000 || v->bus.fetch_address>=0x20000 || v->bus.delay>4 || v->bus.port>1)) s->failed=true;
+    if(s->version>=9) {
+        static const emu_state_field registers[]={EMU_FIELD(emu_sd,csd_flags,1),EMU_BOOL(emu_sd,program_csd)};
+        EMU_FIELDS(s,&v->card,registers);
+        if(s->reading && ((v->card.csd_flags&3) || (!v->card.sdsc && (v->card.csd_flags&0x8c)) ||
+           (v->card.program_csd && (!v->card.write_pending || v->card.multi_write || v->card.write_count>18)))) s->failed=true;
+    }
 }
 emu_result emu_snapshot_save(emu_runner *r,emu_host_input *input,const char *path)
 {
     emu_state_stream s={0}; emu_host_input empty={0}; char *temporary;
-    uint8_t header[44]={'J','8','S','T','A','T','E',8},digest[32]; emu_result result;
+    uint8_t header[44]={'J','8','S','T','A','T','E',9},digest[32]; emu_result result;
     if(!r->cpu || r->scheduler.count!=1 || r->int_ack) return EMU_UNIMPLEMENTED;
     if(input && input->firmware!=r->machine->gpio.adapter.enabled) return EMU_INVALID;
     if(r->machine->vera.card.image && emu_file_same(r->machine->vera.card.image,path)) return EMU_INVALID;
@@ -202,7 +208,7 @@ emu_result emu_snapshot_save(emu_runner *r,emu_host_input *input,const char *pat
 emu_result emu_snapshot_digest(emu_runner *r,emu_host_input *input,uint8_t digest[32])
 {
     emu_state_stream s={0}; emu_host_input empty={0};
-    uint8_t header[44]={'J','8','S','T','A','T','E',8}; emu_result result;
+    uint8_t header[44]={'J','8','S','T','A','T','E',9}; emu_result result;
     if(!r->cpu || r->scheduler.count!=1 || r->int_ack) return EMU_UNIMPLEMENTED;
     if(input && input->firmware!=r->machine->gpio.adapter.enabled) return EMU_INVALID;
     result=identity(r,header+12); if(result!=EMU_OK) return result;
@@ -231,7 +237,7 @@ emu_result emu_snapshot_load(emu_runner *r,emu_host_input *input,const char *pat
     draft->vera.card.image=r->machine->vera.card.image; draft->vera.card.sectors=r->machine->vera.card.sectors;
     memcpy(draft->vera.card.base_digest,r->machine->vera.card.base_digest,32);
     s.reading=true; emu_sha256_init(&s.hash); emu_state_bytes(&s,header,sizeof header);
-    if(s.failed || memcmp(header,"J8STATE",7) || header[7]<1 || header[7]>8 ||
+    if(s.failed || memcmp(header,"J8STATE",7) || header[7]<1 || header[7]>9 ||
        header[8]!=r->machine->board->id ||
        header[9] || header[10] || header[11] || memcmp(rom,header+12,32)) goto done;
     if(emu_runner_init(&candidate,draft,10000000)!=EMU_OK) { result=EMU_IO_ERROR; goto done; }

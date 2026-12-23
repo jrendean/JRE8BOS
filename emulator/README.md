@@ -333,8 +333,9 @@ Small development images do not represent a commercially conforming SDHC capacit
 transactions, host input and SD overlay. Resume using `--snapshot-in FILE`
 with the same `--machine`, ROM and base image. Supply `--cpu-hz` as usual;
 the snapshot restores its saved frequency and `--cycles` runs additional cycles.
-Snapshots use format 6 with explicit little-endian fields and a checksum,
-including the clocked audio pipeline and optional AVR/wire state. Formats 1-5
+Snapshots use format 9 with explicit little-endian fields and a checksum,
+including clocked audio/video/bus pipelines, CSD and optional AVR/wire state.
+Formats 1-8
 remain loadable; previously absent internal state is initialized deterministically.
 Firmware snapshots require the same external flash image. The stored state is
 not a native struct dump. It supports the built-in CPU scheduler and excludes

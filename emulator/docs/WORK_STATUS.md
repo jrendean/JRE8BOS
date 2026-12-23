@@ -350,14 +350,16 @@ Format 8 adds the CPU-bus pipeline; formats 1-7 remain loadable. MSVC passes 23
 CTests, GCC/Clang 25 each. Logs: `output/logs/emulator-finish/vera-prefetch-*`.
 The API-to-FPGA phase is deterministic; physical CDC timing is unmeasured.
 
-DATA-port timing acceptance: each port now retains its prefetched byte, writes
-land on the IB edge and address/DATA accesses schedule the subsequent fetch.
-Audio and graphics advance in chronological FPGA order. Cross-port stale cache,
-delayed palette masking and 100 active pending-write snapshots on each CPU pass.
-Format 8 adds the CPU-bus pipeline; formats 1-7 remain loadable. MSVC passes 23
-CTests, GCC/Clang 25 each. Logs: `output/logs/emulator-finish/vera-prefetch-*`.
-The API-to-FPGA phase is deterministic; physical CDC timing is unmeasured.
+Both guest VERA/PSG/GAME suites also pass after prefetch integration, with
+identical GAME frames and unchanged base images. Artifacts:
+`output/emulator/vera-apps/31a0618cae084730b016bbbcdf2e99eb/`.
 
-Both real guest VERA/PSG/GAME suites pass with identical initial GAME frames and
-unchanged base SD images. Artifacts:
-`output/emulator/vera-apps/a6331e40b3e642a5996d84e5e7d59c7c/`.
+The final bounded SD command review adds CMD27 CSD programming with immutable
+and one-way fields, temporary/permanent write protection, interrupted-transfer
+and CRC rejection fixtures. CSD write length, erase flags and SDSC class bits
+are corrected; unsupported lock class is no longer advertised. Forty unsupported
+indices return illegal-command without side effects. Format 9 preserves card
+registers and partial CSD programming; formats 1-8 remain loadable. Both CPUs
+round-trip partial register transactions. All MSVC/GCC/Clang checks pass after
+the targeted SDSC correction. Logs: `output/logs/emulator-finish/sd-csd-*`.
+[Command matrix and limits](DEVICE_REFERENCES.md#spi-command-completion-review-2026-12-23).

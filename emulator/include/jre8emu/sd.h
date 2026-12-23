@@ -24,6 +24,8 @@ typedef struct {
     uint32_t read_lba, written_blocks;
     uint32_t erase_first,erase_last;
     uint8_t erase_phase,status2;
+    uint8_t csd_flags;
+    bool program_csd;
 } emu_sd;
 
 void emu_sd_init(emu_sd *card);

@@ -1,5 +1,67 @@
 # VERA SPI register and emulator review
 
+## Firmware identity investigation, 2026-12-23
+
+All 32 public branch tips of `jburks/vera-module` were fetched into an ignored
+local mirror and inspected, together with 99 recorded revisions changing
+`fpga/source/top.v`. [Complete branch/commit/blob inventory](VERA_BRANCH_VERSION_AUDIT.csv).
+The reported bytes remain `56 30 9C 01` (signature V, then 48/156/1).
+No inspected version-return expression explicitly supplies minor 156/0x9C.
+
+| Branch | Source-defined version | Pinned branch tip |
+| --- | --- | --- |
+| r47_p1 | 48.0.1 | `9e05b13db19a6ffa143d12c4458c8ce7c531bfeb` |
+| r47 | 47.0.0 | `1735b71038cc67b2ac79eec0381e9a7addba2899` |
+| fast-writes | 0.3.3 | `6e49855244edb3c8abb511dc7ebdfccd28531b21` |
+| fx | 0.3.1 | `4ddb2e0f789f576322af19c2608f324b6d9b40a6` |
+| release_version | 0.1.1 | `cb0302fe3b0a907e1fd35a04619e7e444041e108` |
+
+The remaining 27 tips lack this explicit V/version readback block in `top.v`.
+In [r47_p1 top.v](https://github.com/jburks/vera-module/blob/9e05b13db19a6ffa143d12c4458c8ce7c531bfeb/fpga/source/top.v#L1),
+VERSION_MAJOR/MINOR/BUILD are literal 48/0/1. Commit
+[`24223b2`](https://github.com/jburks/vera-module/commit/24223b249b634766bbf4af60794ed2985d35f30d)
+manually changes 47.1.1 to 48.0.1. The version is not a compiled-output checksum
+or a generated Git identifier. Rebuilding a fixed source does not turn minor
+0 into 156. Matching these three bytes would not establish binary identity.
+The current Radiant project identifies schema 4.2 and directly includes top.v.
+
+`r47_p1` is a candidate, not an identified installed image: its minor differs.
+A custom build or a register-read/timing issue could explain the observation;
+neither explanation is established. No repeated version capture is requested
+and the emulator baseline is not changed by this source-only investigation.
+
+### Read-only flash backup is feasible
+
+The same revision's [rev4 schematic](https://github.com/jburks/vera-module/blob/9e05b13db19a6ffa143d12c4458c8ce7c531bfeb/pcb/rev4/vera-module-rev4.sch)
+labels JP1 **Flash enable**. Its SPI multiplexing gates route the shared SPI
+interface to configuration flash instead of the SD card when selected. U7 is
+identified as W25Q16JVSNIQ. This supports a host-CPU utility that reads flash
+and streams a backup to the PC over serial while JP1 selects flash; normal SD
+access must resume only after restoring the jumper. Actual board revision and
+jumper identity must be checked before hardware use. A logic analyzer is not
+required for this normal readback path.
+
+An alternative is the repository's external USB programmer. Its
+[programmer_tool/main.c](https://github.com/jburks/vera-module/blob/9e05b13db19a6ffa143d12c4458c8ce7c531bfeb/programmer/programmer_tool/main.c)
+implements `-D` flash dump with optional start/size. The dump path calls flash
+detection and reads, without erase/program operations; `usb.c` requires its
+specific USB programmer, so it cannot be used directly on the boards' UART
+ports. No programmer command or flash operation was executed during this audit.
+
+A backup contains FPGA configuration data. Compare the selected boot image,
+accounting for any image table/padding, with known prebuilt bitstreams first.
+Rebuilding a candidate for byte comparison may help later, but differing FPGA
+tool versions, settings or place-and-route results can prevent identical output
+from equivalent RTL. Flash backup alone does not recover the original Verilog.
+The proposed next hardware step is a read-only backup, with checksum-verified
+serial transfer; no erase, update or reconfiguration is needed.
+
+All referenced upstream files remain in the ignored research mirror; no HDL,
+programmer implementation or firmware binary is imported into the emulator.
+Only this audit and its branch inventory are retained in the project.
+
+## Earlier review
+
 Reviewed 2026-11-23 while implementing emulator boot. Installed VERA module and
 FPGA revision still need identification; no guest code is changed by this review.
 

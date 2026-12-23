@@ -201,7 +201,7 @@ emu_result emu_avr_step(emu_avr *a)
             reg[SREG]=(uint8_t)((reg[SREG]&(I|T|H|C))|(n?N:0)|(v?V:0)|(n!=v?S:0)|(!result?Z:0));
         } else if(mode==5 || mode==6 || mode==7) {
             bool n,c=(x&1)!=0,v;
-            result=(x>>1)|(mode==5?(x&128):mode==7?((reg[SREG]&C)<<7):0);
+            result=(x>>1)|(mode==5?(x&128u):mode==7?((unsigned)(reg[SREG]&C)<<7):0u);
             n=(result&128)!=0; v=n!=c; reg[d]=(uint8_t)result;
             reg[SREG]=(uint8_t)((reg[SREG]&(I|T|H))|(n?N:0)|(v?V:0)|(n!=v?S:0)|(!result?Z:0)|(c?C:0));
         } else a->fault=EMU_UNIMPLEMENTED;

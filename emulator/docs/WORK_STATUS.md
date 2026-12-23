@@ -363,3 +363,10 @@ registers and partial CSD programming; formats 1-8 remain loadable. Both CPUs
 round-trip partial register transactions. All MSVC/GCC/Clang checks pass after
 the targeted SDSC correction. Logs: `output/logs/emulator-finish/sd-csd-*`.
 [Command matrix and limits](DEVICE_REFERENCES.md#spi-command-completion-review-2026-12-23).
+
+Final sanitizer review: graphics/composer RTL fixtures, device protocols and
+snapshot continuation pass AddressSanitizer/UndefinedBehaviorSanitizer with leak
+checking. The debug build exposed an AVR shift-expression signedness warning;
+explicit unsigned operands resolve it without changing results. All 1,572,864
+AVR arithmetic cases pass under native MSVC, GCC, Clang and sanitizers, and
+the actual firmware runtime passes. Logs: `output/logs/emulator-finish/wrapup-*`.

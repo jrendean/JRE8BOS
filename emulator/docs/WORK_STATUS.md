@@ -234,3 +234,10 @@ instructions. The full pinned corpus reports 1,601,790 passes and 2,210
 remaining SCF/CCF discrepancies. All eight repeating block families pass.
 The external suite remains an NMOS-derived comparison. See
 [VECTOR_TESTS](VECTOR_TESTS.md) for the coverage and pending CMOS questions.
+
+ACMD22 now returns successful blocks from the last SD write, preserving the
+count after a rejected payload. Snapshots with a nonzero count use format 2.
+Format-1 loading remains supported and is tested alongside format-2 round trips.
+The pinned rev4 VERA register model also returns zero for audio FIFO reads and
+masks reserved high scroll bits. Evidence is under
+`output/logs/emulator-finish/sd-count-*` and `vera-read-*`.

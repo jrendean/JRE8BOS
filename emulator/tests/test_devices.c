@@ -13,6 +13,13 @@ static void test_vera(void)
 {
     emu_vera *v=malloc(sizeof *v); uint8_t data;
     CHECK(v!=NULL); emu_vera_init(v);
+    vera_write(v,0x1d,0xa5);
+    CHECK(v->audio.count==1 && vera_read(v,0x1d)==0 && v->audio.count==1);
+    CHECK(emu_vera_peek(v,0x1d,&data)==EMU_OK && data==0 && v->audio.count==1);
+    vera_write(v,0x11,0xff); vera_write(v,0x13,0xff);
+    vera_write(v,0x18,0xff); vera_write(v,0x1a,0xff);
+    CHECK(vera_read(v,0x11)==15 && vera_read(v,0x13)==15);
+    CHECK(vera_read(v,0x18)==15 && vera_read(v,0x1a)==15);
     vera_write(v,0,0xff); vera_write(v,1,0xff); vera_write(v,2,0x11);
     vera_write(v,3,0xa5); CHECK(v->vram[0x1ffff]==0xa5 && v->address[0]==0);
     vera_write(v,5,1); vera_write(v,0,0x10); vera_write(v,2,0x10);

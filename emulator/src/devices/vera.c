@@ -142,7 +142,7 @@ emu_result emu_vera_peek(const emu_vera *v,uint8_t reg,uint8_t *data)
         *data=v->composer[(v->ctrl>>1)&1u][reg-9]; break;
     case 0x1b: *data=emu_audio_status(&v->audio); break;
     case 0x1c: *data=v->audio.rate; break;
-    case 0x1d: return EMU_UNIMPLEMENTED; /* Write-only FIFO has no defined readback policy yet. */
+    case 0x1d: *data=0; break; /* Rev4 top.v explicitly returns zero. */
     case 0x1e: *data=v->spi_received; break;
     case 0x1f: *data=(uint8_t)(v->spi_ctrl|(v->spi_busy?0x80u:0u)); break;
     default: *data=v->regs[reg]; break;
@@ -182,6 +182,8 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
     case 6:
         v->regs[reg]=*data&0x8f; break;
     case 7: v->regs[7]&=(uint8_t)~(*data&7); break;
+    case 0x11: case 0x13: case 0x18: case 0x1a:
+        v->regs[reg]=*data&15; break; /* Scroll registers expose twelve bits. */
     case 9: case 10: case 11: case 12:
         if(reg==9 && !(v->ctrl&2)) {
             if((*data&3)>1) return EMU_UNIMPLEMENTED; /* Composite/interlace clocks are not VGA. */

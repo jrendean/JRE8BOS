@@ -38,6 +38,9 @@ The layer renderer applies the bitmap palette offset to 2/4/8 bpp and uses
 palette indices 0 and 1 directly in the 1bpp bitmap mode, as in the pinned RTL.
 Audio FIFO reads return zero without consuming data. The high scroll registers
 mask their reserved upper nibble on writes, matching the register decoder.
+The PCM fetch cancels its sample when the FIFO empties, including an exact
+frame-sized tail. The optional [RTL fixture](../../docs/AUDIO_RTL.md) and
+offline C tests cover 36 boundary cases across all four PCM formats.
 The composer has a separate early frame reset and one-line lookahead; tests
 record its RTL counter phase and 40ns LINE-to-ISR delay, not an assumed 60Hz
 host timer. VSYNC is latched at the end of visible line 479 even with IEN zero.

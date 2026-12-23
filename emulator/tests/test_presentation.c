@@ -148,10 +148,11 @@ static void test_audio(void)
     emu_audio_write(&a,0x40); emu_audio_write(&a,0xc0); a.rate=64;
     CHECK(emu_audio_advance(&a,81920,psg)==EMU_OK);
     CHECK(log.samples[0][0]==0 && log.samples[1][0]==8192 && log.samples[1][1]==8192);
-    CHECK(log.samples[2][0]==8192 && log.samples[3][0]==-8192 && a.count==0);
+    CHECK(log.samples[2][0]==8192 && log.samples[3][0]==0 && a.count==0);
     emu_audio_init(&a,0); memset(&log,0,sizeof log); a.output=record_audio; a.output_context=&log;
     emu_audio_control(&a,0x3f); a.rate=128;
     emu_audio_write(&a,0); emu_audio_write(&a,0x40); emu_audio_write(&a,0); emu_audio_write(&a,0xc0);
+    emu_audio_write(&a,0); /* One unread byte lets FETCH reach DONE. */
     CHECK(emu_audio_advance(&a,20480,psg)==EMU_OK);
     CHECK(log.samples[0][0]==8192 && log.samples[0][1]==-8192);
     emu_audio_write(&a,1); /* partial stereo frame is discarded, not underflowed */
@@ -172,6 +173,22 @@ static void test_audio(void)
     CHECK(log.samples[2][0]==-1024 && log.samples[2][1]==-1024);
     CHECK(emu_audio_advance(&a,81920,psg)==EMU_OK);
     CHECK(log.samples[3][0]==622 && log.samples[3][1]==46);
+    /* Same independently specified input matrix as the optional RTL fixture:
+     * zero through eight FIFO bytes in each width/channel format. */
+    for(unsigned mode=0;mode<4;++mode) for(unsigned count=0;count<=8;++count) {
+        unsigned needed=(mode&2?2u:1u)*(mode&1?2u:1u);
+        int32_t left=0,right=0;
+        memset(psg,0,sizeof psg); emu_audio_init(&a,0);
+        emu_audio_control(&a,(uint8_t)(15+((mode&1)?16:0)+((mode&2)?32:0)));
+        a.rate=128;
+        for(i=0;i<count;++i) emu_audio_write(&a,(uint8_t)(0x40+i));
+        CHECK(emu_audio_advance(&a,20480,psg)==EMU_OK);
+        if(count>needed) {
+            left=mode&2?0x4140:0x4000;
+            right=mode&1?(mode&2?0x4342:0x4100):left;
+        }
+        CHECK(a.pcm_left==left && a.pcm_right==right && a.count==(count>needed?count-needed:0));
+    }
 }
 static void test_lcd(void)
 {

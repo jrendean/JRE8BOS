@@ -96,7 +96,9 @@ emu_result emu_audio_advance(emu_audio *a,emu_tick until,const uint8_t *psg)
         }
         a->rate_phase=(uint8_t)(a->rate_phase+a->rate);
         if((previous^a->rate_phase)&128) {
-            if(a->count>=needed) {
+            /* rev4 tests FIFO empty in every FETCH state, before DONE can
+             * publish the sample. An exactly exhausted FIFO cancels it too. */
+            if(a->count>needed) {
                 a->pcm_left=pcm_sample(a,wide);
                 a->pcm_right=stereo?pcm_sample(a,wide):a->pcm_left;
             } else { a->head=(a->head+a->count)&4095; a->count=0; a->pcm_left=a->pcm_right=0; }

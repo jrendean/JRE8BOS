@@ -15,18 +15,19 @@ and the LCD is LCM2004E, 20x4 HD44780-compatible.
 | --- | --- | --- |
 | LCD | Display/entry shifting, DDRAM/CGRAM address wrap, latched data reads with stepping, 5x10 custom glyph presentation; bus and pixel fixtures | Representative ASCII only; installed CGROM, oscillator, electrical reset and invalid-command/busy edge cases lack physical validation |
 | MCP7940N | Register masks, coherent burst reads, alarm matching/MFP, signed fine/coarse trim, explicit battery/main-power transitions and power-fail timestamps | Nominal integer-ns model; no oscillator startup/analog model, trimmed MFP phase validation or separate RTC persistence file; MFP is not connected to CPU IRQ |
-| SD | Persistent overlays, atomic save and retained state on failed load, CMD18/CMD12, SDv2 SDSC byte addressing, write protection, explicit power loss and initialization-dependent OCR/CSD/CID/SCR reads | Synthetic small-card capacity, incomplete command/error matrix, nominal programming busy and discarded incomplete transfers on power loss |
+| SD | Persistent overlays, atomic save and retained state on failed load, CMD18/CMD12, SDv2 SDSC byte addressing, write protection, explicit power loss and initialization-dependent OCR/CSD/CID/SCR reads, overlay-backed CMD32/33/38 erase | Synthetic small-card capacity, incomplete command/error matrix, nominal programming busy and discarded incomplete transfers on power loss |
 | VERA | Pinned rev4 VGA raster, sprite depth/collisions and 798-clock render cutoff with minimum fetch latency, sample-level PSG/PCM with fixed per-channel noise sampling phase | Shared VRAM arbitration, composite/interlace, FX, subsample register and audio pipeline timing, and installed bitstream identity remain open |
-| Input adapter | Packet model in the desktop and separate ATtiny861A firmware fixture for keyboard, SNES and host transfers | Runtime firmware integration, mouse negotiation and physical timing remain open |
-| State/debug/replay | Format-1 explicit little-endian CPU/device/host-input/SD snapshots, pending transactions, inspectable faults, side-effect-free peeks, break/watch/step scripts, virtual-tick input recording/replay with initial-state identity; final state/frame and run-window audio manifests | Built-in CPU scheduler only; external events/interrupt-ack callbacks unsupported; terminal/settings/speaker queue excluded; no full independent CPU conformance |
+| Input adapter | Packet model in the desktop and separate ATtiny861A firmware fixture for keyboard, SNES and host transfers | Runtime firmware integration and physical timing remain open; the firmware fixture covers mouse negotiation |
+| State/debug/replay | Versioned explicit little-endian CPU/device/host-input/SD snapshots, pending transactions, inspectable faults, side-effect-free peeks, break/watch/step scripts, virtual-tick input recording/replay with initial-state identity; final state/frame and run-window audio manifests | Built-in CPU scheduler only; external events/interrupt-ack callbacks unsupported; terminal/settings/speaker queue excluded; no full independent CPU conformance |
 | Desktop | Correct INI flush handling; dynamic DIR smoke checks; storage save/load/discard, snapshots/step/recording, audio reconnect, terminal/scrollback and configurable controller bindings | Physical gamepad/speaker and device recovery validation remain open |
 
 Native MSVC passes 18 CTest cases. GCC and Clang under WSL pass 20 cases,
 including both offline vector gates. The full supplied WDC corpus passed all
-2,540,000 cases. The Z80 corpus passed 1,601,790 cases and reported 2,210
-discrepancies. See [VECTOR_TESTS](VECTOR_TESTS.md) for the comparison scope and
-open CMOS questions. Both existing guests have shell, DIR, DATE, BANK VERIFY
-and base-image preservation checks. Physical verification stays pending.
+2,540,000 cases. The Z80 corpus passed all 1,604,000 cases; twelve physical
+SCF/CCF results also match. See [VECTOR_TESTS](VECTOR_TESTS.md) for the comparison
+scope and physical limits. Both existing guests have shell, DIR, DATE, BANK VERIFY
+and base-image preservation checks. SIEVE timing and CRC32 file identities match
+both physical boards; electrical timing verification stays pending.
 
 ## Historical checkpoints
 

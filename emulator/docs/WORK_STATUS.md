@@ -269,3 +269,10 @@ Format 4 stores pending ranges and status; older formats remain loadable.
 Both CPU snapshot fixtures and native MSVC/Linux GCC/Clang suites pass.
 Logs: `output/logs/emulator-finish/sd-erase-*`. These temporary-image tests do
 not erase or update physical SD cards. Busy timing remains nominal.
+
+PCM FIFO boundary acceptance, 2026-12-22: a pinned-RTL fixture found that an
+exactly exhausted FIFO cancels the sample before DONE. The C model now
+matches all 36 mono/stereo, 8/16-bit boundary cases, with the same matrix in
+offline CTest. [Fixture and reproduction](AUDIO_RTL.md). MSVC and Linux
+GCC/Clang pass all registered tests. Frame-level output latency and writes
+during a fetch remain open; no physical sound equivalence is claimed.

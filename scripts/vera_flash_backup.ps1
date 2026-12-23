@@ -8,6 +8,7 @@ param(
     [Parameter(ParameterSetName='Dump')][string]$AppCommand='VERADUMP',
     [Parameter(Mandatory=$true,ParameterSetName='Finish')][switch]$Finish,
     [ValidateRange(1200,115200)][int]$Baud=38400,
+    [ValidateSet(0,38400,57600,115200)][int]$TransferBaud=0,
     [ValidateRange(1,20)][int]$MaxRetries=5
 )
 $ErrorActionPreference='Stop'
@@ -27,7 +28,25 @@ function Restore-Sd {
     Read-Host 'OPEN JP1 to restore the SD card, then press Enter' | Out-Null
     for($attempt=0;$attempt -lt $MaxRetries;++$attempt) {
         Send-Control 20 0
-        try { [Jre8Bos.VeraFlash.Wire]::Marker($script:port.BaseStream,'VERADUMP1 DONE'); return }
+        try {
+            [Jre8Bos.VeraFlash.Wire]::Marker($script:port.BaseStream,"VERADUMP1 DONE`n")
+            $script:port.BaudRate=$Baud
+            return
+        }
+        catch [TimeoutException] { if($attempt+1 -eq $MaxRetries) { throw } }
+    }
+}
+function Switch-TransferBaud {
+    if(!$TransferBaud -or $TransferBaud -eq $Baud) { return }
+    Send-Control 21 0 ([byte[]]@([byte](115200/$TransferBaud)))
+    [Jre8Bos.VeraFlash.Wire]::Marker($script:port.BaseStream,"VERADUMP1 BAUD_SWITCH`n")
+    $script:port.BaudRate=$TransferBaud
+    # Allow the guest to drain its last stop bit and set its divisor before
+    # the first probe. Every later probe is safe to repeat at the new speed.
+    Start-Sleep -Milliseconds 50
+    for($attempt=0;$attempt -lt $MaxRetries;++$attempt) {
+        Send-Control 22 0
+        try { [Jre8Bos.VeraFlash.Wire]::Marker($script:port.BaseStream,"VERADUMP1 BAUD_READY`n"); return }
         catch [TimeoutException] { if($attempt+1 -eq $MaxRetries) { throw } }
     }
 }
@@ -50,6 +69,7 @@ try {
     $script:port.ReadTimeout=10000; $script:port.WriteTimeout=2000; $script:port.ReadBufferSize=65536
     $script:port.Open(); $script:port.BaseStream.ReadTimeout=10000
     if($Finish) {
+        if($TransferBaud) { $script:port.BaudRate=$TransferBaud }
         $resident=$true; Send-Control 19 0
         Restore-Sd; $released=$true
         Write-Output 'JP1 restoration confirmed; application returned to the shell.'
@@ -65,6 +85,7 @@ try {
     Send-Console ($AppCommand+"`r")
     [Jre8Bos.VeraFlash.Wire]::Marker($script:port.BaseStream,'VERADUMP1 READY')
     $resident=$true
+    Switch-TransferBaud
     Read-Host 'CLOSE JP1 to select flash, then press Enter to start the read-only backup' | Out-Null
     $request=New-Object byte[] 8
     [Jre8Bos.VeraFlash.Wire]::Put32($request,0,$Start)
@@ -92,6 +113,7 @@ try {
             Write-Progress -Activity "VERA flash backup ($($session.Jedec))" -Status "$($session.Received) / $($session.Length) bytes" -PercentComplete (100.0*$session.Received/$session.Length)
         }
     }
+    $timer.Stop() # Exclude the human JP1-restoration wait from transfer time.
     # A footer ACK may itself be lost. Repeat it while waiting for the safe
     # jumper-restoration marker; the guest remains resident until CMD_OPEN.
     for($attempt=0;$attempt -lt $MaxRetries;++$attempt) {
@@ -107,15 +129,16 @@ try {
     }
     [IO.File]::Move($partial,$target)
     $ownsPartial=$false
-    $record=[ordered]@{protocol=1;port=$PortName;baud=$Baud;jedec=$session.Jedec;flash_bytes=$session.FlashSize;
+    $record=[ordered]@{protocol=1;port=$PortName;baud=$(if($TransferBaud){$TransferBaud}else{$Baud});console_baud=$Baud;jedec=$session.Jedec;flash_bytes=$session.FlashSize;
         start=$session.Start;bytes=$session.Received;crc32=('{0:X8}' -f $session.ImageCrc);sha256=$hash;
-        compared_with=$CompareWith;utc=[DateTime]::UtcNow.ToString('o');seconds=$timer.Elapsed.TotalSeconds}
+        compared_with=$CompareWith;utc=[DateTime]::UtcNow.ToString('o');seconds=$timer.Elapsed.TotalSeconds;timing_scope='transfer'}
     $json=[Text.Encoding]::UTF8.GetBytes(($record | ConvertTo-Json))
     $meta=[IO.File]::Open($metadata,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     try { $meta.Write($json,0,$json.Length) } finally { $meta.Dispose() }
     Write-Progress -Activity 'VERA flash backup' -Completed
     Write-Output "Saved $($session.Received) bytes to $target"
     Write-Output "SHA-256: $hash"
+    Write-Output ('Transfer: {0:F2} seconds, {1:F0} bytes/second (excludes jumper wait)' -f $timer.Elapsed.TotalSeconds,($session.Received/$timer.Elapsed.TotalSeconds))
     if($CompareWith) { Write-Output 'PASS: both independent flash reads match.' }
 } catch {
     $failure=$_
@@ -135,7 +158,7 @@ try {
                 try {
                     if($resident -and !$released -and $script:port.IsOpen) {
                         try { Send-Control 19 0 } catch { }
-                        Write-Warning "Application stays resident. Open JP1, then run this script with -Port $PortName -Finish."
+                        Write-Warning "Application stays resident. Open JP1, then run this script with -Port $PortName -Baud $Baud -TransferBaud $TransferBaud -Finish. If baud negotiation failed, also try -TransferBaud 0."
                     }
                 } finally { $script:port.Dispose() }
             }

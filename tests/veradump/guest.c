@@ -66,7 +66,14 @@ static void control(unsigned type,uint32_t seq,const unsigned char *payload,unsi
     bytes[4]=(unsigned char)type; put32(bytes+5,seq); bytes[9]=(unsigned char)length;
     if(length) memcpy(bytes+11,payload,length);
     put32(bytes+11+length,crc(bytes,11+length)); if(damage) bytes[14+length]^=1;
-    CHECK(emu_uart_queue_input(&m->uart,bytes,15+length,m->now)==EMU_OK);
+    /* Match the production PC writer's eight-byte chunks and 5 ms gap.
+     * Back-to-back stale ACK/retry frames must follow the same FIFO policy
+     * at fast rates rather than creating an unrealistic 30-byte burst. */
+    for(unsigned offset=0;offset<15+length;offset+=8) {
+        unsigned count=15+length-offset; if(count>8) count=8;
+        CHECK(emu_uart_queue_input(&m->uart,bytes+offset,count,m->now)==EMU_OK);
+        cycles(50000);
+    }
 }
 static unsigned packet(unsigned char out[275],FILE *transcript) {
     uint64_t begin=r.cycles;
@@ -94,11 +101,28 @@ static unsigned packet(unsigned char out[275],FILE *transcript) {
         cycles(1000);
     }
 }
-static void scenario(const char *root,const char *name,unsigned kind) {
+static void scenario(const char *root,const char *name,unsigned kind,unsigned divisor) {
     unsigned char request[8],frame[275],old[275],expected[65793]; char path[2048];
     uint32_t start_address=kind==7?0x1ff80:499,total=kind==7?65793:769;
     CHECK(emu_snapshot_load(&r,&input,"ready.state")==EMU_OK);
-    used=at=0; commands=reads=0; phase=0; selected=false; absent=kind==1; id_kind=kind; flash=true; r.trace=spi_trace;
+    used=at=0; commands=reads=0; phase=0; selected=false; absent=kind==1; id_kind=kind; flash=false; r.trace=spi_trace;
+    CHECK(m->uart.dll==3 && !m->uart.dlm);
+    if(divisor!=3) {
+        unsigned char speed=4;
+        control(21,0,&speed,1,false); cycles(150000);
+        CHECK(m->uart.dll==3 && !contains(0,"BAUD_SWITCH") && !commands);
+        speed=(unsigned char)divisor;
+        control(21,1,&speed,1,false); cycles(150000); CHECK(m->uart.dll==3);
+        control(21,0,&speed,1,true); cycles(150000); CHECK(m->uart.dll==3);
+        control(21,0,&speed,1,false);
+        wait_text(0,"VERADUMP1 BAUD_SWITCH\n"); cycles(10000);
+        CHECK(m->uart.dll==divisor && !m->uart.dlm && !commands);
+        for(unsigned retry=0;retry<2;++retry) {
+            unsigned mark=used; control(22,0,NULL,0,false);
+            wait_text(mark,"VERADUMP1 BAUD_READY\n");
+        }
+    }
+    flash=true;
     uint64_t sd_reads=m->vera.card.reads,sd_writes=m->vera.card.writes;
     snprintf(path,sizeof path,"%s/%s.bin",root,name); FILE *f=fopen(path,"wbx"); CHECK(f);
     put32(request,kind==2?0x1ffff6:start_address); put32(request+4,kind==2?11:total);
@@ -149,6 +173,7 @@ static void scenario(const char *root,const char *name,unsigned kind) {
     control(20,1,NULL,0,false); cycles(100000); CHECK(!contains(0,"VERADUMP1 DONE"));
     flash=false; control(20,0,NULL,0,false);
     wait_text(0,"VERADUMP1 DONE"); wait_text(0,"A:\\>");
+    CHECK(m->uart.dll==3 && !m->uart.dlm && m->uart.lcr==3);
     unsigned start=used;
     const char *dir="DIR\r";
     for(unsigned i=0;dir[i];++i) { CHECK(emu_uart_queue_input(&m->uart,(const uint8_t*)dir+i,1,m->now)==EMU_OK); cycles(100000); }
@@ -167,6 +192,11 @@ int main(int argc,char **argv) {
     while(m->uart.tx_busy || m->uart.tx_count) cycles(1000);
     CHECK(emu_snapshot_save(&r,&input,"ready.state")==EMU_OK);
     const char *names[]={"success","absent","range","abort","cancel-before-start","unknown-chip","address-width","long-range"};
-    for(unsigned i=0;i<8;++i) scenario(argv[4],names[i],i);
+    for(unsigned i=0;i<8;++i) scenario(argv[4],names[i],i,3);
+    scenario(argv[4],"57600-success",0,2);
+    scenario(argv[4],"115200-success",0,1);
+    scenario(argv[4],"115200-abort",3,1);
+    scenario(argv[4],"115200-cancel",4,1);
+    scenario(argv[4],"115200-long-range",7,1);
     CHECK(!remove("ready.state")); emu_runner_destroy(&r); emu_machine_destroy(m); free(m); return 0;
 }

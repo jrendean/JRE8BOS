@@ -29,5 +29,6 @@ try {
     }
     & ./tests/veradump/receiver.ps1 -FixtureRoot $root
     & ./tests/veradump/startup.ps1 -TestRoot (Join-Path $root 'pc-startup')
+    & ./tests/veradump/baud.ps1
     Write-Output "VERADUMP evidence: $root"
 } finally { Pop-Location }

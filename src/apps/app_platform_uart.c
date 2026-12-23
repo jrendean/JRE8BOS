@@ -24,8 +24,24 @@ static void write_uart(void* context,unsigned char reg,unsigned char value) {
 #endif
 }
 static uart16550_driver_t uart;
+static unsigned char saved_lcr,saved_dll,saved_dlm;
+static void drain(void) {
+    while(!(read_uart(0,5)&64)) { }
+}
+static void divisor(unsigned char low,unsigned char high,unsigned char lcr) {
+    drain();
+    write_uart(0,3,(unsigned char)(lcr|128));
+    write_uart(0,0,low); write_uart(0,1,high);
+    write_uart(0,3,lcr);
+}
 void app_uart_bind(void) {
     uart.context=0; uart.read=read_uart; uart.write=write_uart;
+    drain(); saved_lcr=read_uart(0,3);
+    write_uart(0,3,(unsigned char)(saved_lcr|128));
+    saved_dll=read_uart(0,0); saved_dlm=read_uart(0,1);
+    write_uart(0,3,saved_lcr);
 }
 unsigned char app_uart_get(void) { return (unsigned char)uart16550_getc(&uart); }
 void app_uart_put(unsigned char value) { uart16550_putc(&uart,(char)value); }
+void app_uart_set_divisor(unsigned char value) { divisor(value,0,saved_lcr); }
+void app_uart_restore(void) { divisor(saved_dll,saved_dlm,saved_lcr); }

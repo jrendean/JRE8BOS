@@ -16,6 +16,8 @@
 #define CMD_RETRY 18
 #define CMD_ABORT 19
 #define CMD_OPEN 20
+#define CMD_BAUD 21
+#define CMD_PING 22
 
 static const unsigned char magic[4]={'J','8','V','F'};
 static unsigned char header[11],incoming[8],payload[260];
@@ -143,6 +145,19 @@ void transient_main(void) {
     for(;;) {
         receive();
         if(command==CMD_ABORT && !receive_length) { error=1; break; }
+        /* Negotiate only before BEGIN, while JP1 is still open. Send the
+         * switch marker entirely at the current speed before changing it.
+         * PING is repeatable, so no new-speed readiness bytes can be lost
+         * while the PC reconfigures its port. */
+        if(command==CMD_BAUD && receive_length==1 && !receive_sequence &&
+           incoming[0]>=1 && incoming[0]<=3) {
+            raw_text("VERADUMP1 BAUD_SWITCH\n");
+            app_uart_set_divisor(incoming[0]);
+            continue;
+        }
+        if(command==CMD_PING && !receive_length && !receive_sequence) {
+            raw_text("VERADUMP1 BAUD_READY\n"); continue;
+        }
         if(command!=CMD_BEGIN || receive_length!=8 || receive_sequence) continue;
         start=get32(incoming); count=get32(incoming+4);
         if(!flash_id()) { report_error("SPI timeout"); error=1; break; }
@@ -182,5 +197,6 @@ void transient_main(void) {
     app_platform_vera_write_reg(31,saved_spi);
     app_fat_invalidate_media_cache();
     raw_text("VERADUMP1 DONE\n");
+    app_uart_restore();
     app_exit(error);
 }

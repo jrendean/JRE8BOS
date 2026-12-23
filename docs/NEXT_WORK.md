@@ -234,6 +234,13 @@ and a flash header explicitly identifying `VERA R48.156.1` (June 15, 2025).
 Two independent 4 KiB reads match, including the host comparison check.
 The full 2 MiB COM3 backup also passed file checksum and short-read prefix
 checks, establishing 6502 physical acceptance. A repeated full capture and
-the Z80 hardware check remain pending and require the user's JP1 steps.
+full Z80 readback remain pending and require the user's JP1 steps.
 No ROM/SYSTEM change is needed. Exact source-revision identification remains
 open despite the confirmed image header and complete saved firmware.
+The follow-up app/receiver can temporarily negotiate 57600/115200 and restore
+the console divisor. The updated Z80 app completed a 4096-byte physical read
+at 115200 on COM4 in 3.974 seconds, excluding the jumper wait; its independent
+checksums match both 6502 short reads. A timed 38400 Z80 baseline and 6502
+faster-rate physical check remain pending. Fresh COM files must be installed
+before using the new speed option. Transfer timing now excludes the unattended
+JP1-restoration wait.

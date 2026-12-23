@@ -55,6 +55,40 @@ are 38400 baud, 8N1, no flow control, DTR/RTS enabled, matching the current
 boards. `-Baud` changes only the PC connection; the app does not change the
 board's configured UART speed.
 
+### Optional faster transfer
+
+The updated app and receiver support `-TransferBaud 57600` or
+`-TransferBaud 115200`. Keep `-Baud 38400` for the current shell. For example,
+after installing the updated Z80 `UTILS/VERADUMP.COM`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\vera_flash_backup.ps1 -Port COM4 -OutFile .\output\vera-backups\z80-fast-test.bin -Length 4096 -TransferBaud 115200
+```
+
+The app loads at the console speed, acknowledges switching at that speed,
+drains its transmitter, then changes the divisor. The PC changes speed and
+probes the app before asking to close JP1. All flash traffic and the OPEN_JP1
+handshake then use the transfer speed. After JP1 is restored, the app sends
+DONE, drains the transmitter and restores the original divisor before exiting;
+the receiver also returns to the console speed. The current boards use divisor
+3 at 38400, 2 at 57600 and 1 at 115200. No ROM or SYSTEM update is needed.
+
+The default does not negotiate a speed change and works with the original app.
+Faster transfers require the updated app on the card; changing only `-Baud`
+does not configure the board. If recovery is needed at the fast speed, use
+`-Port COM4 -Baud 38400 -TransferBaud 115200 -Finish`. If switching was never
+acknowledged, retry recovery without `-TransferBaud` at the console speed.
+
+Start with a short capture and an independent matching repeat before a full
+read. CRC checking and retries remain enabled at both faster rates. The raw
+2 MiB wire-speed floor at 115200 is about three minutes; CPU work, SPI reads
+and acknowledgements add overhead. Actual improvement needs a physical test.
+New captures stop the `seconds` timer after the final data/footer acknowledgement,
+before the jumper-restoration prompt, and print bytes per second. The JSON
+`baud` is the transfer speed; `console_baud` records the original PC speed.
+`timing_scope: transfer` distinguishes the new timing from older captures
+whose `seconds` included the jumper-restoration wait.
+
 The prompts enforce this order:
 
 1. Leave JP1 **open** and confirm the board is at its shell prompt.
@@ -128,6 +162,8 @@ maximum host payload is 8. Invalid host CRCs/lengths are ignored and resynchroni
 | 11 ACK / 12 retry | Empty; sequence identifies the packet |
 | 13 abort | Empty; stop transfer and remain resident |
 | 14 JP1-open confirmation, sequence 0 | Empty; restore SD access and exit |
+| 15 baud request, sequence 0, before BEGIN | One byte: UART divisor 1, 2 or 3; ASCII BAUD_SWITCH marker at old speed, then switch |
+| 16 baud probe, sequence 0, before BEGIN | Empty; ASCII BAUD_READY marker at current speed; safe to repeat |
 
 Device packet IDs are unique across descriptor/data/end. Retried packets reuse
 their original IDs and cached bytes; retries never reread flash or update the
@@ -135,6 +171,8 @@ image CRC twice. The receiver validates address, length, sequence and final
 count/CRC before publication. Duplicate packets are acknowledged without
 appending data twice. Host control messages are paced in eight-byte chunks.
 The app makes no filesystem call between READY and JP1-open confirmation.
+Baud markers include a final LF; the receiver consumes it before switching.
+The original divisor is restored only after the complete DONE marker is sent.
 
 ## Verification and provenance
 
@@ -157,7 +195,25 @@ eight guest scenarios, including a 65,793-byte capture across address and
 sequence carry boundaries. The PC receiver reconstructs both captures exactly.
 The existing CRC32 COM files and SYSTEM images rebuild byte-identically.
 The repeated short reads and successful full 6502 capture below establish
-physical acceptance for that board. Z80 physical acceptance remains separate.
+physical acceptance for that board. The subsequent short Z80 capture below
+establishes physical transport acceptance at 115200, including the final
+JP1-restoration/DONE handshake. Full Z80 readback and a timed comparison
+against 38400 remain separate checks; 6502 faster-rate hardware acceptance
+is still pending.
+
+Speed-switch software checks run thirteen scenarios per CPU: the original
+eight, short reads at 57600/115200, cancellation before/during a fast read,
+and a 65,793-byte fast read. They assert valid divisor changes, rejection of
+damaged/invalid negotiation, repeatable probes, read-only flash access and
+restored UART settings plus DIR. The guest host follows the production
+eight-byte/5 ms control pacing. The production receiver verifies that fast
+packet streams match its independently checked default-rate inputs. PC tests
+also check switch-marker ordering, probe timeout/retry, DONE-marker ordering,
+restoration and default/old-app behavior without opening physical ports.
+Evidence: `output/logs/veradump-baud-acceptance.log` and
+`output/logs/veradump-baud-host.log`.
+All 26 guest scenarios and the PC checks passed, with transcripts under
+`output/tests/veradump/9ec7edb0f59d4c6aa50066c1f2c1d675/`.
 
 ### First physical capture, 2026-12-23
 
@@ -184,7 +240,23 @@ Both checksums were independently recomputed from the saved file, and its
 first 4096 bytes match the short captures exactly. The sidecar records
 4538.43 seconds including an unattended wait for jumper restoration; the user
 confirmed walking away, so this is not a transfer-speed measurement. A second complete
-read has not been performed; Z80 hardware validation also remains pending.
+read has not been performed.
+
+### Z80 faster-rate physical capture, 2026-12-23
+
+`output/vera-backups/z80-fast-test.bin` completed on COM4 with 4096 bytes
+starting at zero, transfer baud 115200 and console baud 38400. Its saved
+CRC32 `247F03AC` and SHA-256
+`667A0C857BECA8B3BB969BC3A8B8AD51CE2FE237BFE88D0554E5A7049BAB989B`
+were independently recomputed and match both earlier 6502 short reads.
+JEDEC is `EF4015`, capacity 2 MiB; the header also says `VERA R48.156.1`
+with the same June 15, 2025 build date. Matching prefixes do not establish
+that the complete flash contents of both boards are identical.
+
+The new timer records 3.9742226 seconds (about 1031 bytes/second), excluding
+the human jumper-restoration wait. A timed Z80 read at 38400 is still needed
+to quantify the baud change's benefit. A full Z80 capture, repeated full
+reads and a 6502 faster-rate physical check remain pending.
 
 PC startup regression checks additionally execute the real `-Port` binding and
 failed-open path, then inject only an in-memory serial constructor to check

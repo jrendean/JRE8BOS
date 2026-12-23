@@ -5,4 +5,8 @@
 void app_uart_bind(void);
 unsigned char app_uart_get(void);
 void app_uart_put(unsigned char value);
+/* Drain the transmitter before changing divisor latches. Bind saves the
+ * original divisor/LCR; restore returns the resident console configuration. */
+void app_uart_set_divisor(unsigned char divisor);
+void app_uart_restore(void);
 #endif

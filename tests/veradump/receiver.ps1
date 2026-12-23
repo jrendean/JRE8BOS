@@ -119,6 +119,17 @@ foreach($board in @('6502','z80')) {
         Write-Output "PASS: $board receiver reconstructs >64 KiB across flash-address and packet-255 boundaries"
     } finally { $wire.Dispose(); $output.Dispose() }
 }
+# Compare complete fast-rate packet streams with the default-rate streams
+# already reconstructed and checked against the independent flash pattern.
+foreach($board in @('6502','z80')) {
+    foreach($fast in @('57600-success','115200-success','115200-long-range')) {
+        $baseline=if($fast -like '*long-range'){'long-range'}else{'success'}
+        $actual=(Get-FileHash -LiteralPath (Join-Path $FixtureRoot "$board/$fast.bin")).Hash
+        $expected=(Get-FileHash -LiteralPath (Join-Path $FixtureRoot "$board/$baseline.bin")).Hash
+        Check ($actual -eq $expected) "$board $fast packet stream differs from the independently verified baseline."
+    }
+    Write-Output "PASS: $board faster-rate packet streams match verified default-rate receiver inputs"
+}
 # Existing destinations and incomplete backups are protected before opening a
 # serial port or prompting for JP1. This invokes the real entry script.
 $guard=Join-Path $FixtureRoot 'preserve.bin'

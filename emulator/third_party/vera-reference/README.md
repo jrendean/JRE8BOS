@@ -20,6 +20,7 @@ use local code and do not download any upstream source.
 | `fpga/source/audio/audio.v` | `ad8520e30b9dba0c4d8317109dc49d239330b894ab83a12478b204267afe20f3` |
 | `fpga/source/audio/dacif.v` | `766d2d3a16c10cf5f8b101e7e8ddb60d092d8439450639c11a53c82d217f81ed` |
 | `fpga/source/audio/audio_fifo.v` | `3e47723716e837b0cbf9e6a710713c58dc452b234bee16247b07cf53b3214255` |
+| `fpga/source/dpram.v` | `6b3ad6ce1c1131e63e36dccbb21f02f67d117679bf90fb7bd0a8222120c0ecc4` |
 | `fpga/source/video/video_vga.v` | `d25364e72ef25fd017584b98ca7719281ca9558eed4cdaec7fda82f5522e9d3e` |
 | `fpga/source/graphics/composer.v` | `b4c0fc904c05ba404be3b7306395dfa1001c2a8ef11c93cfe5f9f998f544efa0` |
 | `fpga/source/graphics/sprite_renderer.v` | `33cbb1f13f6516b036ea59f1ee760637bbf92fc4106e15c1a4e21e59692268b2` |

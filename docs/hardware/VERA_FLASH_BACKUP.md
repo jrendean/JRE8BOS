@@ -66,9 +66,10 @@ The prompts enforce this order:
 
 With Winbond `EF 40 15`, the full capture is 2 MiB. The minimum raw transfer
 time at 38400 baud is about nine minutes; CRC, acknowledgements and CPU work
-add overhead. The first physical full capture recorded about 76 minutes
-including the jumper-restoration wait; nine minutes is only a wire-speed floor,
-not a measured completion estimate. Unknown/absent chips are reported with their actual JEDEC bytes
+add overhead. The first physical full capture's timer includes an unattended
+wait for jumper restoration, as confirmed by the user, so it does not measure
+transfer time or throughput. Nine minutes is only a wire-speed floor, not a
+measured completion estimate. Unknown/absent chips are reported with their actual JEDEC bytes
 and remain in the resident jumper-restoration state. Accepted IDs are Winbond
 manufacturer EF, memory type 40/60, capacity exponent 14..18 hexadecimal
 (1..16 MiB), using 24-bit addressing. Other flash families are not guessed.
@@ -181,7 +182,8 @@ completed with 2,097,152 bytes, CRC32 `6788F51F` and SHA-256
 `9AF2DFC437A68E3EFAA1DC71A1EAE8302D00401C353D8FAB2C9AE855E891275F`.
 Both checksums were independently recomputed from the saved file, and its
 first 4096 bytes match the short captures exactly. The sidecar records
-4538.43 seconds including the wait for jumper restoration. A second complete
+4538.43 seconds including an unattended wait for jumper restoration; the user
+confirmed walking away, so this is not a transfer-speed measurement. A second complete
 read has not been performed; Z80 hardware validation also remains pending.
 
 PC startup regression checks additionally execute the real `-Port` binding and

@@ -14,6 +14,7 @@ static uint8_t rd(const emu_vera *v,uint8_t reg)
 static void put(emu_vera *v,unsigned address,uint8_t value)
 {
     wr(v,0,(uint8_t)address); wr(v,1,(uint8_t)(address>>8)); wr(v,2,(uint8_t)(address>>16)); wr(v,3,value);
+    CHECK(emu_vera_advance(v,v->now+160)==EMU_OK);
 }
 static void test_raster(void)
 {
@@ -55,6 +56,31 @@ static void test_raster(void)
     wr(v,0x1b,128); CHECK(emu_vera_irq(v) && (rd(v,7)&8));
     wr(v,5,0x7e); CHECK(rd(v,5)==2 && rd(v,9)==0); wr(v,5,0); /* New-core version probe on rev4. */
     { uint8_t value=2; CHECK(emu_vera_access(v,9,EMU_WRITE,&value)==EMU_UNIMPLEMENTED); }
+    emu_sd_close(&v->card); free(v);
+}
+static void test_prefetch(void)
+{
+    emu_vera *v=malloc(sizeof *v); uint8_t value; CHECK(v); emu_vera_init(v);
+    v->vram[0x10]=0xa5; v->vram[0x11]=0xc3;
+    wr(v,0,0x10);
+    CHECK(rd(v,3)==0);
+    CHECK(emu_vera_advance(v,80)==EMU_OK && rd(v,3)==0);
+    CHECK(emu_vera_advance(v,120)==EMU_OK && rd(v,3)==0 && v->bus.latch==0xa5);
+    CHECK(emu_vera_advance(v,160)==EMU_OK && rd(v,3)==0xa5);
+    v->address_high[0]=0x10;
+    CHECK(emu_vera_access(v,3,EMU_READ,&value)==EMU_OK && value==0xa5 && v->address[0]==0x11);
+    CHECK(emu_vera_advance(v,320)==EMU_OK && rd(v,3)==0xc3);
+    /* Writes through port 1 do not invalidate port 0's retained prefetch. */
+    v->address[1]=0x11; value=0x3c;
+    CHECK(emu_vera_access(v,4,EMU_WRITE,&value)==EMU_OK && v->vram[0x11]==0xc3);
+    CHECK(emu_vera_advance(v,360)==EMU_OK && v->vram[0x11]==0xc3);
+    CHECK(emu_vera_advance(v,400)==EMU_OK && v->vram[0x11]==0x3c && rd(v,4)==0);
+    CHECK(emu_vera_advance(v,480)==EMU_OK && rd(v,4)==0x3c && rd(v,3)==0xc3);
+    wr(v,0,0x11); CHECK(emu_vera_advance(v,640)==EMU_OK && rd(v,3)==0x3c);
+    /* Dedicated palette RAM masks high bits at the delayed write edge. */
+    v->address[1]=0x1fa01; value=0xff;
+    CHECK(emu_vera_access(v,4,EMU_WRITE,&value)==EMU_OK);
+    CHECK(emu_vera_advance(v,720)==EMU_OK && v->vram[0x1fa01]==15);
     emu_sd_close(&v->card); free(v);
 }
 static void test_collisions(void)
@@ -125,7 +151,7 @@ static void test_cpu_irq(void)
 }
 int main(void)
 {
-    test_raster(); test_collisions(); test_sprite_budget(); test_cpu_irq();
+    test_raster(); test_prefetch(); test_collisions(); test_sprite_budget(); test_cpu_irq();
     puts("PASS: VERA VGA scan/LINE/VSYNC, W1C/AFLOW/collision IRQs, sprite depth, disconnected default and 65C02/Z80 IRQ delivery");
     return 0;
 }

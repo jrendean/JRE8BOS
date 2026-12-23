@@ -6,7 +6,10 @@
 #define CHECK(c) do { if(!(c)){fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c);exit(1);} } while(0)
 
 static void vera_write(emu_vera *v,uint8_t reg,uint8_t data)
-{ CHECK(emu_vera_access(v,reg,EMU_WRITE,&data)==EMU_OK); }
+{
+    CHECK(emu_vera_access(v,reg,EMU_WRITE,&data)==EMU_OK);
+    if(reg<=4) CHECK(emu_vera_advance(v,v->now+160)==EMU_OK);
+}
 static uint8_t vera_read(emu_vera *v,uint8_t reg)
 { uint8_t data=0; CHECK(emu_vera_access(v,reg,EMU_READ,&data)==EMU_OK); return data; }
 static void test_vera(void)

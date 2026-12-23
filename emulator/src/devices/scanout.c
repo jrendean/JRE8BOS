@@ -73,6 +73,18 @@ void emu_scanout_tick(emu_vera *v)
     if(x==799) p->scaled_x=0;
     p->bank=next_bank!=0; p->x=(uint16_t)(x==799?0:x+1);
     v->render_started=p->vertical; v->render_y=p->scaled_y;
+    /* The CPU register stage is followed by IB write, prefetch read and
+     * result-latch edges. Dedicated palette/attribute RAM is read-before-write. */
+    emu_vera_bus *b=&v->bus;
+    if(b->delay==3 && b->write) {
+        uint8_t value=b->value;
+        if(b->address>=0x1fa00 && b->address<0x1fc00 && (b->address&1)) value&=15;
+        v->vram[b->address]=value;
+        if(b->address>=0x1f9c0 && b->address<0x1fa00) emu_audio_attr(&v->audio,b->address-0x1f9c0,value);
+    }
+    if(b->delay==2) b->latch=v->vram[b->fetch_address];
+    if(b->delay==1) b->cache[b->port]=b->latch;
+    if(b->delay) --b->delay;
 }
 void emu_scanout_state(emu_scanout *p,emu_state_stream *s)
 {

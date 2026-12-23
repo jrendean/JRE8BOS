@@ -106,9 +106,9 @@ def test_legacy_snapshots(exe, root):
         if version == 5:
             args += ["--adapter-firmware", firmware]
         run(exe, args + ["--cycles", 64, "--snapshot-in", state, "--snapshot-out", converted])
-        assert converted.read_bytes()[:8] == b"J8STATE\x07"
+        assert converted.read_bytes()[:8] == b"J8STATE\x08"
         run(exe, args + ["--cycles", 64, "--snapshot-in", converted])
-    print("PASS: archived snapshot formats 1-5 migrate and resume in format 7")
+    print("PASS: archived snapshot formats 1-5 migrate and resume in format 8")
 
 
 if __name__ == "__main__":

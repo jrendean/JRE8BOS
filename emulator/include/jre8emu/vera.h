@@ -4,6 +4,12 @@
 #include "sd.h"
 #include "audio.h"
 #include "graphics.h"
+typedef struct {
+    uint32_t address,fetch_address;
+    uint8_t delay,port,value,latch,cache[2];
+    bool write;
+} emu_vera_bus;
+#define EMU_VERA_BUS_STATE_BYTES 15
 typedef struct emu_vera_tag {
     emu_tick now, spi_deadline;
     emu_tick raster_next, line_irq_at;
@@ -19,6 +25,7 @@ typedef struct emu_vera_tag {
     emu_sd card;
     emu_audio audio;
     emu_scanout scanout;
+    emu_vera_bus bus;
 } emu_vera;
 
 void emu_vera_init(emu_vera *vera);

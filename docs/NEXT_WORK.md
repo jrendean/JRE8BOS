@@ -215,8 +215,9 @@ inferring it from software tests.
    and twelve physical SCF/CCF cases. Runtime AVR integration is implemented.
    The clocked audio pipeline passes the pinned RTL trace and both guests.
    Clocked VERA arbitration, renderers and VGA composition now pass independent
-   RTL and both-guest comparisons. Remaining work includes CPU prefetch details,
-   output modes/FX compatibility and additional SD commands. Installed-module identity
+   RTL and both-guest comparisons. DATA prefetch and pending bus writes pass
+   targeted timing/snapshot fixtures. Remaining work includes output modes/FX
+   compatibility and the final SD command review. Installed-module identity
    and physical measurements remain pending separately.
 7. The current build passes both-guest, desktop, portable and extracted-package
    acceptance. Repeat the affected checks when addressing the open work in step 6.

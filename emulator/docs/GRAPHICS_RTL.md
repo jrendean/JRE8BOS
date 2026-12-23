@@ -43,3 +43,14 @@ reference files. The fixture seeds the VGA counters to the hardware reset
 position (the upstream Icarus branch deliberately starts near field end), and
 defines RAM/pipeline initialization explicitly. It checks generated digital
 pixels, not analog/electrical timing or the installed bitstream identity.
+
+CPU DATA reads use separate retained prefetch bytes. Relative to the API
+transaction, the IB write runs on edge 2, prefetch read on edge 3 and cached
+result latch on edge 4. Address writes and DATA reads also initiate prefetch.
+A write through one port leaves the other port's cached byte unchanged.
+The edge ordering follows the pinned `top.v` fetch/save registers; it is a
+deterministic digital phase convention, not a measured board CDC phase.
+Focused fixtures check the delayed write, latch and cross-port stale value.
+Audio and graphics now advance in chronological FPGA-edge order, retaining
+read-before-write for shared attributes. Format 8 adds pending IB addresses,
+write data, delay and both cache bytes; formats 1-7 remain loadable.

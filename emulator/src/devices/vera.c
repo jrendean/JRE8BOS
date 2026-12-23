@@ -14,6 +14,7 @@ void emu_vera_reset(emu_vera *v)
     memset(v->address_high,0,sizeof v->address_high);
     memset(v->regs,0,sizeof v->regs);
     memset(v->composer,0,sizeof v->composer);
+    memset(&v->bus,0,sizeof v->bus);
     v->composer[0][1]=128; v->composer[0][2]=128;
     v->composer[1][1]=160; v->composer[1][3]=240;
     memset(v->vram,0,sizeof v->vram);
@@ -61,19 +62,21 @@ bool emu_vera_irq(const emu_vera *v)
 emu_result emu_vera_advance(emu_vera *v,emu_tick until)
 {
     if(until<v->now) return EMU_BAD_TIME;
-    { emu_result result=emu_audio_advance(&v->audio,until);
-      if(result!=EMU_OK) return result; }
     while(v->scanout.clock<=until) {
         if(v->line_irq_at && v->line_irq_at<=v->scanout.clock) {
             v->regs[7]|=2; v->line_irq_at=0;
         }
         emu_scanout_tick(v);
+        { emu_result result=emu_audio_advance(&v->audio,v->scanout.clock);
+          if(result!=EMU_OK) return result; }
         if(v->raster_next==v->scanout.clock) {
             emu_result result=raster_edge(v); if(result!=EMU_OK) return result;
         }
         if(UINT64_MAX-v->scanout.clock<40) return EMU_OVERFLOW;
         v->scanout.clock+=40;
     }
+    { emu_result result=emu_audio_advance(&v->audio,until);
+      if(result!=EMU_OK) return result; }
     if(v->spi_busy && v->spi_deadline<=until) {
         v->spi_received=emu_sd_transfer(&v->card,v->spi_sending,v->spi_deadline);
         v->spi_busy=false;
@@ -98,6 +101,12 @@ static void increment(emu_vera *v,unsigned port)
     uint32_t step=steps[v->address_high[port]>>4];
     v->address[port]=(v->address[port]+((v->address_high[port]&8)?(0x20000u-step):step))&0x1ffffu;
 }
+static void prefetch(emu_vera *v,unsigned port,bool write,unsigned address,uint8_t value)
+{
+    v->bus.delay=4; v->bus.port=(uint8_t)port; v->bus.write=write;
+    v->bus.address=address; v->bus.value=value; v->bus.fetch_address=v->address[port];
+    v->scanout.cpu_slots|=(uint8_t)(write?6:4);
+}
 
 emu_result emu_vera_peek(const emu_vera *v,uint8_t reg,uint8_t *data)
 {
@@ -108,7 +117,7 @@ emu_result emu_vera_peek(const emu_vera *v,uint8_t reg,uint8_t *data)
     case 1: *data=(uint8_t)(v->address[port]>>8); break;
     case 2: *data=(uint8_t)((v->address_high[port]&0xf8u)|((v->address[port]>>16)&1u)); break;
     case 3: case 4:
-        *data=v->vram[v->address[reg-3]]; break;
+        *data=v->bus.cache[reg-3]; break;
     case 5: *data=v->ctrl; break;
     case 6: case 8: {
         unsigned scan=(v->composer_previous&512)?511:(v->composer_line&511);
@@ -138,7 +147,7 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
     if(direction==EMU_READ) {
         result=emu_vera_peek(v,reg,data);
         if(result!=EMU_OK) return result;
-        if(reg==3 || reg==4) { increment(v,reg-3); v->scanout.cpu_slots|=4; }
+        if(reg==3 || reg==4) { increment(v,reg-3); prefetch(v,reg-3,false,0,0); }
         if(reg==0x1e && (v->spi_ctrl&5)==5) return spi_start(v,0xff);
         return EMU_OK;
     }
@@ -150,13 +159,8 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
         v->address_high[port]=*data&0xf9; break;
     case 3: case 4:
         port=reg-3;
-        v->vram[v->address[port]]=*data;
-        if(v->address[port]>=0x1f9c0 && v->address[port]<0x1fa00)
-            emu_audio_attr(&v->audio,v->address[port]-0x1f9c0,*data);
-        if(v->address[port]>=0x1fc00) v->sprite_attrs_dirty=true;
-        if(v->address[port]>=0x1fa00 && v->address[port]<0x1fc00 && (v->address[port]&1))
-            v->vram[v->address[port]]&=15;
-        increment(v,port); break;
+        { unsigned address=v->address[port]; increment(v,port); prefetch(v,port,true,address,*data); }
+        break;
     case 5:
         if(*data&0x80) emu_vera_reset(v);
         else v->ctrl=*data&3; /* Rev4 has one DCSEL bit; reserved bits are ignored. */
@@ -184,7 +188,6 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
         break;
     default: v->regs[reg]=*data; break;
     }
-    if(reg<=2) v->scanout.cpu_slots|=4;
-    if(reg==3 || reg==4) v->scanout.cpu_slots|=6;
+    if(reg<=2) prefetch(v,port,false,0,0);
     return EMU_OK;
 }

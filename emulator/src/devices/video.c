@@ -81,6 +81,13 @@ uint8_t emu_vera_sprite_line(const emu_vera *v,unsigned y,uint16_t *line)
 }
 void emu_vera_render(const emu_vera *v,uint32_t *pixels)
 {
+    if(v->scanout.valid) {
+        for(unsigned n=0;n<EMU_VIDEO_WIDTH*EMU_VIDEO_HEIGHT;++n) {
+            unsigned rgb=v->scanout.frame[n];
+            pixels[n]=((rgb&0xf00)<<12)|((rgb&0xf00)<<8)|((rgb&0xf0)<<8)|((rgb&0xf0)<<4)|((rgb&15)<<4)|(rgb&15);
+        }
+        return;
+    }
     uint32_t palette[256]; uint16_t sprite_line[EMU_VIDEO_WIDTH];
     unsigned x,y,i,video=v->composer[0][0];
     unsigned left=v->composer[1][0]*4,right=v->composer[1][1]*4;

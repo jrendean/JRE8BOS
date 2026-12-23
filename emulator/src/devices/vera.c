@@ -23,6 +23,7 @@ void emu_vera_reset(emu_vera *v)
     v->raster_line=v->composer_line=v->composer_previous=v->render_y=0;
     v->collision_frame=v->collisions=0; v->render_started=false;
     v->sprite_attrs_dirty=true; v->collision_armed=false;
+    emu_scanout_init(v);
     emu_sd_select(&v->card,false);
 }
 
@@ -31,29 +32,10 @@ void emu_vera_init(emu_vera *v)
     memset(v,0,sizeof *v); emu_sd_init(&v->card); emu_vera_reset(v);
 }
 
-static void render_collisions(emu_vera *v)
-{
-    unsigned i,seen=0;
-    if(v->sprite_attrs_dirty) {
-        v->collision_armed=false;
-        for(i=0;i<128;++i) {
-            unsigned a=v->vram[0x1fc06+i*8],mask=a>>4;
-            if(!(a&12)) continue;
-            if(mask&seen) v->collision_armed=true;
-            seen|=mask;
-        }
-        v->sprite_attrs_dirty=false;
-    }
-    if(v->collision_armed) {
-        uint16_t line[EMU_VIDEO_WIDTH];
-        v->collision_frame|=emu_vera_sprite_line(v,v->render_y>>7,line);
-    }
-}
 static emu_result raster_edge(emu_vera *v)
 {
     unsigned previous=v->composer_line;
     unsigned irqline=v->regs[8]|((v->regs[6]&128u)<<1);
-    unsigned start=v->composer[1][2]*2,stop=v->composer[1][3]*2;
     /* 25 MHz, 800 clocks/line, 525 lines/field. composer starts the next
      * render frame one scanline early (physical end of line 523). Follow its
      * independent counter and 40ns registered LINE -> ISR delay from rev4 RTL. */
@@ -63,17 +45,9 @@ static emu_result raster_edge(emu_vera *v)
         if(UINT64_MAX-v->raster_next<40) return EMU_OVERFLOW;
         v->line_irq_at=v->raster_next+40;
     }
-    if(!v->render_started && v->composer_line>=start) {
-        v->render_started=true; v->render_y=0; render_collisions(v);
-    } else if((v->render_y>>7)<480 && previous>=start && previous<stop) {
-        v->render_y=(uint16_t)(v->render_y+v->composer[0][2]); render_collisions(v);
-    }
     if(v->raster_line==479) {
         ++v->frames; v->regs[7]|=1;
-        v->collisions=v->collision_frame; v->collision_frame=0;
-        if(v->collisions) v->regs[7]|=4;
     }
-    if(v->raster_line==523) v->render_started=false;
     v->raster_line=(uint16_t)((v->raster_line+1)%525);
     if(UINT64_MAX-v->raster_next<32000) return EMU_OVERFLOW;
     v->raster_next+=32000;
@@ -89,12 +63,16 @@ emu_result emu_vera_advance(emu_vera *v,emu_tick until)
     if(until<v->now) return EMU_BAD_TIME;
     { emu_result result=emu_audio_advance(&v->audio,until);
       if(result!=EMU_OK) return result; }
-    while(v->raster_next<=until || (v->line_irq_at && v->line_irq_at<=until)) {
-        if(v->line_irq_at && v->line_irq_at<=until && v->line_irq_at<v->raster_next) {
+    while(v->scanout.clock<=until) {
+        if(v->line_irq_at && v->line_irq_at<=v->scanout.clock) {
             v->regs[7]|=2; v->line_irq_at=0;
-        } else {
+        }
+        emu_scanout_tick(v);
+        if(v->raster_next==v->scanout.clock) {
             emu_result result=raster_edge(v); if(result!=EMU_OK) return result;
         }
+        if(UINT64_MAX-v->scanout.clock<40) return EMU_OVERFLOW;
+        v->scanout.clock+=40;
     }
     if(v->spi_busy && v->spi_deadline<=until) {
         v->spi_received=emu_sd_transfer(&v->card,v->spi_sending,v->spi_deadline);
@@ -139,7 +117,9 @@ emu_result emu_vera_peek(const emu_vera *v,uint8_t reg,uint8_t *data)
     }
     case 7: *data=(uint8_t)((v->regs[7]&7)|(v->audio.count<1024?8:0)|(v->collisions<<4)); break;
     case 9: case 10: case 11: case 12:
-        *data=v->composer[(v->ctrl>>1)&1u][reg-9]; break;
+        *data=v->composer[(v->ctrl>>1)&1u][reg-9];
+        if(reg==9 && !(v->ctrl&2) && v->scanout.field) *data|=128;
+        break;
     case 0x1b: *data=emu_audio_status(&v->audio); break;
     case 0x1c: *data=v->audio.rate; break;
     case 0x1d: *data=0; break; /* Rev4 top.v explicitly returns zero. */
@@ -158,7 +138,7 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
     if(direction==EMU_READ) {
         result=emu_vera_peek(v,reg,data);
         if(result!=EMU_OK) return result;
-        if(reg==3 || reg==4) increment(v,reg-3);
+        if(reg==3 || reg==4) { increment(v,reg-3); v->scanout.cpu_slots|=4; }
         if(reg==0x1e && (v->spi_ctrl&5)==5) return spi_start(v,0xff);
         return EMU_OK;
     }
@@ -204,5 +184,7 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
         break;
     default: v->regs[reg]=*data; break;
     }
+    if(reg<=2) v->scanout.cpu_slots|=4;
+    if(reg==3 || reg==4) v->scanout.cpu_slots|=6;
     return EMU_OK;
 }

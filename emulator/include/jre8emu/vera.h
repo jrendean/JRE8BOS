@@ -3,7 +3,8 @@
 
 #include "sd.h"
 #include "audio.h"
-typedef struct {
+#include "graphics.h"
+typedef struct emu_vera_tag {
     emu_tick now, spi_deadline;
     emu_tick raster_next, line_irq_at;
     uint64_t frames;
@@ -17,6 +18,7 @@ typedef struct {
     bool spi_busy;
     emu_sd card;
     emu_audio audio;
+    emu_scanout scanout;
 } emu_vera;
 
 void emu_vera_init(emu_vera *vera);

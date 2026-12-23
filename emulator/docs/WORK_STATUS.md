@@ -25,7 +25,7 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
 | RTC | Register masks, coherent reads, alarms/MFP, trimming and explicit power domains pass functional fixtures; state persists in snapshots. |
 | SD | Persistent overlays with base identity/checksum and atomic save, retained writes on failed load, CMD18/CMD12, SDSC addressing/CSD, write protection and power-loss fixtures pass. Small SDHC images remain synthetic. |
 | CPU/board | [Bounded conformance](CPU_CONFORMANCE.md) passes 6,137,301 independent vectors. [External fixtures](VECTOR_TESTS.md) pass all 2,540,000 supplied WDC cases, including bus traces. All 1,604,000 supplied Z80 cases pass. Twelve physical cases on each CPU match; reset/interrupt/electrical timing gaps remain open. |
-| VERA | Installed firmware compatibility, advanced rendering/FX/audio pipeline remain under review; do not change guest SPI constants based on assumptions. |
+| VERA | Clocked rev4 layer/sprite arbitration, double buffering, composition and audio pipelines have independent RTL comparisons. CPU prefetch details, other output modes/FX and installed firmware compatibility remain under review; do not change guest SPI constants based on assumptions. |
 | Input | [Per-CPU keyboard/XInput bindings](INPUT_BINDINGS.md) are implemented and tested. Actual firmware runs optionally in both frontends; pin and guest fixtures pass. Broader MCU/electrical/physical controller validation remains open. |
 | Desktop | Correct settings cache-flush return handling; dynamic directory-count smoke checks; storage/state/recording menus and audio reconnect implemented. Both profile smoke fixtures pass. Terminal controls/scrollback are accepted below; physical audio/controller and device-recovery validation remain open. |
 | Debug/replay | Side-effect-free inspection, break/watch/step scripts, versioned CPU/device/SD/host-input snapshots and deterministic virtual-tick input replay pass both-CPU fixtures. Built-in scheduler only; terminal/settings/speaker queue excluded. |
@@ -324,3 +324,24 @@ The clocked layer/sprite engines and shared VRAM arbiter now match 12,800
 independent RTL clocks and complete final line buffers across sixteen cases.
 MSVC passes 22 CTests; GCC and Clang pass 24 each. Runtime buffer/composer
 integration remains open. [Evidence and reproduction](GRAPHICS_RTL.md).
+
+The live device now runs the tested graphics engines at 25 MHz, with shared
+CPU/layer/sprite VRAM priority, physical line-buffer aliasing/swaps, registered
+composition/scaling/palette output and sprite erasure. A separate pinned-RTL
+fixture matches 9,600 composer/buffer/VGA clocks. Sprite collision IRQ now
+reaches status one clock after the renderer's frame capture; DC_VIDEO exposes
+the read-only field bit. Host presentation reads emitted pixels without changing
+state. Format 7 retains all buffers and pending graphics work; native format-6
+migration and archived formats 1-5 are checked. Both CPUs resume 100 successive
+snapshots across active graphics and audio work with identical continuations.
+MSVC passes 23 CTests; GCC and Clang pass 25 each. Evidence is under
+`output/logs/emulator-finish/graphics-runtime-*`. Physical timing and installed
+bitstream identity remain pending.
+
+Both real guest VERA/PSG/GAME suites pass with identical initial GAME frames and
+unchanged base SD images. Artifacts:
+`output/emulator/vera-apps/a6331e40b3e642a5996d84e5e7d59c7c/`.
+
+Both real guest VERA/PSG/GAME suites pass with identical initial GAME frames and
+unchanged base SD images. Artifacts:
+`output/emulator/vera-apps/a6331e40b3e642a5996d84e5e7d59c7c/`.

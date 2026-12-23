@@ -25,8 +25,21 @@ used Icarus Verilog 12.0 (Ubuntu 12.0-2build2). No simulator or upstream RTL is
 bundled. The fixture uses RAM reads for CPU contention; it does not exercise
 the upstream simulation branch's RAM write behavior.
 
-MSVC, GCC and Clang pass the complete comparison. This acceptance covers the
-engine and its supplied buffers. Connecting its clock, double buffers and
-composition pipeline to the running VERA device remains a separate integration
-step. It does not establish the installed board's bitstream identity or physical
-LCD, bus, analog or electrical timing.
+MSVC, GCC and Clang pass the complete engine comparison.
+
+The runtime now clocks those engines with CPU-access contention, double line
+buffers, registered composition/scaling/palette stages and sprite clearing.
+Presentation reads the RGB12 samples already emitted by the running device;
+it cannot change renderer state. Before the first device clock, the existing
+functional inspector remains available for initialization/debug fixtures.
+Format 7 preserves every pipeline register, buffer, pending access and emitted
+pixel. Formats 1-6 migrate with empty historical video buffers.
+
+`test_scanout.v` separately drives the original composer, physical line buffers
+and VGA output. Its retained `scanout.csv` checks 9,600 clocks, including both
+buffer banks, upper-RAM aliases, scaling, borders and sprite erasure. Reproduce
+with `run_scanout.sh` using a flat directory containing the five hash-checked
+reference files. The fixture seeds the VGA counters to the hardware reset
+position (the upstream Icarus branch deliberately starts near field end), and
+defines RAM/pipeline initialization explicitly. It checks generated digital
+pixels, not analog/electrical timing or the installed bitstream identity.

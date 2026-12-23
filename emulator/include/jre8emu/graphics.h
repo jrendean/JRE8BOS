@@ -29,4 +29,21 @@ typedef struct {
 /* One 25 MHz edge. Outputs and RAM use their pre-edge values, with registered
  * arbitration acknowledgements. Inputs provide the active render buffers. */
 void emu_graphics_tick(emu_graphics_engine *engine,const emu_graphics_inputs *inputs);
+typedef struct {
+    emu_graphics_engine engine;
+    emu_tick clock;
+    uint32_t scaled_x;
+    uint16_t x,scaled_y,layer_read[2],sprite_read,palette;
+    uint16_t coord_x[2],coord_y[2];
+    uint8_t layers[2][2][1024],erase_index,cpu_slots;
+    uint16_t sprites[2][1024],frame[640*480];
+    bool bank,next_line,start,vertical,active,valid,erase,field;
+} emu_scanout;
+struct emu_vera_tag;
+void emu_scanout_tick(struct emu_vera_tag *vera);
+void emu_scanout_init(struct emu_vera_tag *vera);
+struct emu_state_stream;
+/* Explicit wire length, independent of compiler padding. */
+#define EMU_SCANOUT_STATE_BYTES 622737
+void emu_scanout_state(emu_scanout *scanout,struct emu_state_stream *stream);
 #endif

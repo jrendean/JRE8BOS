@@ -25,6 +25,8 @@ use local code and do not download any upstream source.
 | `fpga/source/graphics/composer.v` | `b4c0fc904c05ba404be3b7306395dfa1001c2a8ef11c93cfe5f9f998f544efa0` |
 | `fpga/source/graphics/sprite_renderer.v` | `33cbb1f13f6516b036ea59f1ee760637bbf92fc4106e15c1a4e21e59692268b2` |
 | `fpga/source/graphics/layer_renderer.v` | `e980ec293277de523d295e9c4fec84dee17c49c27a70e3a45ee2384f9d99f083` |
+| `fpga/source/graphics/layer_line_buffer.v` | `03a967eb1415bda320cd55a6f8546e23e995509a364bd60087f4cb2ea8460b3b` |
+| `fpga/source/graphics/sprite_line_buffer.v` | `707d4f5c119dda3dae62cd14ca49098b89fb7cb7e013081488eb8aed6dfc12af` |
 | `fpga/source/vram_if.v` | `73cef1df427d9d393d77cec48eea73f5910c4030ad549a1d4381c0fa8d18c96f` |
 | `fpga/source/main_ram.v` | `ceea47eaad87aecd6c1e72d64e1130b57da353c60d72489965601d51e72290a2` |
 | `fpga/source/top.v` | `b8e6865a652ec87faa491ce617ec921aa525d10395ad71cd04b44cb7d81a6e83` |

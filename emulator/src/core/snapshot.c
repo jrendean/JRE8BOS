@@ -172,7 +172,7 @@ static emu_result identity(emu_runner *r,uint8_t rom[32])
 emu_result emu_snapshot_save(emu_runner *r,emu_host_input *input,const char *path)
 {
     emu_state_stream s={0}; emu_host_input empty={0}; char *temporary;
-    uint8_t header[44]={'J','8','S','T','A','T','E',6},digest[32]; emu_result result;
+    uint8_t header[44]={'J','8','S','T','A','T','E',7},digest[32]; emu_result result;
     if(!r->cpu || r->scheduler.count!=1 || r->int_ack) return EMU_UNIMPLEMENTED;
     if(input && input->firmware!=r->machine->gpio.adapter.enabled) return EMU_INVALID;
     if(r->machine->vera.card.image && emu_file_same(r->machine->vera.card.image,path)) return EMU_INVALID;
@@ -185,6 +185,7 @@ emu_result emu_snapshot_save(emu_runner *r,emu_host_input *input,const char *pat
     runner_state(&s,r); machine_state(&s,r->machine); input_state(&s,input?input:&empty);
     write_status_state(&s,&r->machine->vera.card,header[7]);
     pipeline_state(&s,r,input?input:&empty);
+    emu_scanout_state(&r->machine->vera.scanout,&s);
     emu_sha256_finish(&s.hash,digest);
     if(!s.failed && fwrite(digest,1,32,s.file)!=32) s.failed=true;
     return emu_file_finish(s.file,temporary,path,!s.failed);
@@ -192,7 +193,7 @@ emu_result emu_snapshot_save(emu_runner *r,emu_host_input *input,const char *pat
 emu_result emu_snapshot_digest(emu_runner *r,emu_host_input *input,uint8_t digest[32])
 {
     emu_state_stream s={0}; emu_host_input empty={0};
-    uint8_t header[44]={'J','8','S','T','A','T','E',6}; emu_result result;
+    uint8_t header[44]={'J','8','S','T','A','T','E',7}; emu_result result;
     if(!r->cpu || r->scheduler.count!=1 || r->int_ack) return EMU_UNIMPLEMENTED;
     if(input && input->firmware!=r->machine->gpio.adapter.enabled) return EMU_INVALID;
     result=identity(r,header+12); if(result!=EMU_OK) return result;
@@ -203,6 +204,7 @@ emu_result emu_snapshot_digest(emu_runner *r,emu_host_input *input,uint8_t diges
     runner_state(&s,r); machine_state(&s,r->machine); input_state(&s,input?input:&empty);
     write_status_state(&s,&r->machine->vera.card,header[7]);
     pipeline_state(&s,r,input?input:&empty);
+    emu_scanout_state(&r->machine->vera.scanout,&s);
     emu_sha256_finish(&s.hash,digest); return s.failed?EMU_IO_ERROR:EMU_OK;
 }
 emu_result emu_snapshot_load(emu_runner *r,emu_host_input *input,const char *path)
@@ -219,7 +221,7 @@ emu_result emu_snapshot_load(emu_runner *r,emu_host_input *input,const char *pat
     draft->vera.card.image=r->machine->vera.card.image; draft->vera.card.sectors=r->machine->vera.card.sectors;
     memcpy(draft->vera.card.base_digest,r->machine->vera.card.base_digest,32);
     s.reading=true; emu_sha256_init(&s.hash); emu_state_bytes(&s,header,sizeof header);
-    if(s.failed || memcmp(header,"J8STATE",7) || header[7]<1 || header[7]>6 ||
+    if(s.failed || memcmp(header,"J8STATE",7) || header[7]<1 || header[7]>7 ||
        header[8]!=r->machine->board->id ||
        header[9] || header[10] || header[11] || memcmp(rom,header+12,32)) goto done;
     if(emu_runner_init(&candidate,draft,10000000)!=EMU_OK) { result=EMU_IO_ERROR; goto done; }
@@ -227,6 +229,10 @@ emu_result emu_snapshot_load(emu_runner *r,emu_host_input *input,const char *pat
     initialized=true; runner_state(&s,&candidate); machine_state(&s,draft); input_state(&s,&host);
     write_status_state(&s,&draft->vera.card,header[7]);
     pipeline_state(&s,&candidate,&host);
+    if(header[7]>=7) {
+        emu_scanout_state(&draft->vera.scanout,&s);
+        if(draft->vera.scanout.clock<=draft->vera.now || draft->vera.scanout.clock-draft->vera.now>40) s.failed=true;
+    }
     emu_sha256_finish(&s.hash,actual);
     if(s.failed || fread(expected,1,32,s.file)!=32 || memcmp(expected,actual,32) ||
        fgetc(s.file)!=EOF || ferror(s.file) || !valid(&candidate,&host)) goto done;
@@ -236,6 +242,14 @@ emu_result emu_snapshot_load(emu_runner *r,emu_host_input *input,const char *pat
     if(draft->gpio.adapter.enabled && (!r->machine->gpio.adapter.enabled ||
        memcmp(draft->gpio.adapter.avr.flash,r->machine->gpio.adapter.avr.flash,8192))) goto done;
     if(header[7]<6 && emu_audio_legacy(&draft->vera.audio,draft->vera.now,draft->vera.vram+0x1f9c0)!=EMU_OK) goto done;
+    if(header[7]<7) {
+        emu_vera *v=&draft->vera;
+        if(v->raster_next<=v->now || v->raster_next-v->now>32000) goto done;
+        emu_scanout_init(v);
+        v->scanout.clock=v->raster_next-((v->raster_next-v->now-1)/40)*40;
+        v->scanout.x=(uint16_t)(799-(v->raster_next-v->scanout.clock)/40);
+        v->scanout.vertical=v->render_started; v->scanout.scaled_y=v->render_y;
+    }
     if(fclose(s.file)) { s.file=NULL; result=EMU_IO_ERROR; goto done; } s.file=NULL;
     draft->uart.output=r->machine->uart.output; draft->uart.output_context=r->machine->uart.output_context;
     draft->vera.audio.output=r->machine->vera.audio.output;

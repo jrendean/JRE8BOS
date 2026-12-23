@@ -71,7 +71,8 @@ static void test_collisions(void)
     put(v,0x1fc0e,0x1c);
     wr(v,6,4);
     CHECK(emu_vera_advance(v,15359999)==EMU_OK && !(rd(v,7)&0xf4));
-    CHECK(emu_vera_advance(v,15360000)==EMU_OK && (rd(v,7)&0xf4)==0x14 && emu_vera_irq(v));
+    CHECK(emu_vera_advance(v,15360000)==EMU_OK && (rd(v,7)&0xf4)==0x10 && !emu_vera_irq(v));
+    CHECK(emu_vera_advance(v,15360040)==EMU_OK && (rd(v,7)&0xf4)==0x14 && emu_vera_irq(v));
     wr(v,7,0xff); CHECK((rd(v,7)&0xf4)==0x10 && !emu_vera_irq(v));
     put(v,0x1fc0a,10); /* Stop overlapping before the next rendered frame. */
     CHECK(emu_vera_advance(v,32160000)==EMU_OK && !(rd(v,7)&0xf4) && !emu_vera_irq(v));

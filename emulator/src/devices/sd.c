@@ -143,6 +143,7 @@ void emu_sd_power(emu_sd *s,bool powered)
     s->response_at=s->response_count=s->write_count=0;
     s->write_pending=s->multi_write=s->multi_read=false; s->busy_until=0;
     s->written_blocks=0;
+    s->erase_phase=s->status2=0; s->erase_first=s->erase_last=0;
     /* Completed sectors persist in the overlay. An incomplete token is lost. */
 }
 void emu_sd_serialize(emu_sd *card,emu_state_stream *s)
@@ -236,7 +237,35 @@ static void data_reply_after(emu_sd *s,unsigned prefix,const uint8_t *data,unsig
 static void data_reply(emu_sd *s,const uint8_t *data,unsigned length)
 { data_reply_after(s,2,data,length); }
 
-static void command(emu_sd *s)
+static void erase_reset(emu_sd *s)
+{ s->erase_phase=0; s->erase_first=s->erase_last=0; }
+
+/* Allocate the complete replacement before changing existing sectors. This
+ * keeps a host allocation failure from silently erasing part of the range. */
+static bool erase_range(emu_sd *s)
+{
+    emu_sd_overlay *draft=NULL,**link,*entry; uint32_t lba;
+    for(lba=s->erase_first;lba<=s->erase_last;++lba) {
+        entry=calloc(1,sizeof *entry);
+        if(!entry) {
+            while(draft) { entry=draft; draft=entry->next; free(entry); }
+            s->io_error=true; return false;
+        }
+        entry->lba=lba; entry->next=draft; draft=entry;
+    }
+    link=&s->overlay;
+    while(*link) {
+        entry=*link;
+        if(entry->lba>=s->erase_first && entry->lba<=s->erase_last) {
+            *link=entry->next; free(entry);
+        } else link=&entry->next;
+    }
+    *link=draft; s->overlay_dirty=true;
+    s->writes+=(uint64_t)s->erase_last-s->erase_first+1;
+    return true;
+}
+
+static void command(emu_sd *s,emu_tick tick)
 {
     uint8_t cmd=s->command[0]&63u;
     uint32_t arg=((uint32_t)s->command[1]<<24)|((uint32_t)s->command[2]<<16)|
@@ -248,10 +277,16 @@ static void command(emu_sd *s)
     if((s->crc_enabled || cmd==0 || cmd==8) && s->command[5]!=crc7(s->command,5)) {
         s->response[1]|=8; return;
     }
+    /* SD Physical Layer 3.01 sections 4.3.5 and 7.3: CMD13 may inspect
+     * between erase commands; another command cancels the pending sequence. */
+    if(s->erase_phase && cmd!=13 && cmd!=32 && cmd!=33 && cmd!=38 && cmd!=0) {
+        erase_reset(s); s->response[1]|=2;
+    }
     switch(cmd) {
     case 0:
         s->idle=true; s->initialized=false; s->response[1]=1; s->crc_enabled=false;
-        s->multi_read=s->multi_write=s->write_pending=false; s->written_blocks=0; break;
+        s->multi_read=s->multi_write=s->write_pending=false; s->written_blocks=0;
+        erase_reset(s); s->status2=0; break;
     case 6: {
         unsigned group;
         if(app) { s->response[1]|=4; break; } /* ACMD6 is from native SD mode. */
@@ -285,7 +320,7 @@ static void command(emu_sd *s)
     case 59: s->crc_enabled=(arg&1)!=0; break;
     case 16: if(arg!=512) s->response[1]|=0x40; break;
     case 13:
-        s->response[2]=0; s->response_count=3;
+        s->response[2]=s->status2; s->status2=0; s->response_count=3;
         /* SD Status describes a regular one-bit card with no optional
          * speed, erase timing or protection features advertised. */
         if(app && s->initialized) data_reply_after(s,3,data,64);
@@ -338,6 +373,28 @@ static void command(emu_sd *s)
         s->write_lba=arg; s->write_count=0; s->written_blocks=0; s->write_pending=true;
         s->multi_write=cmd==25; break;
     case 23: if(!app) s->response[1]|=4; break;
+    case 32: case 33:
+        if(!s->initialized) break;
+        if(app) { s->response[1]|=4; erase_reset(s); break; }
+        if((cmd==32 && s->erase_phase) || (cmd==33 && s->erase_phase!=1)) {
+            s->response[1]|=0x10; erase_reset(s); break;
+        }
+        /* Erase addresses ignore the sub-block bits for SDSC. */
+        if(s->sdsc) arg>>=9;
+        if(arg>=s->sectors) { s->response[1]|=0x20; erase_reset(s); break; }
+        if(cmd==32) { s->erase_first=arg; s->erase_phase=1; }
+        else if(arg<s->erase_first) { s->response[1]|=0x40; erase_reset(s); }
+        else { s->erase_last=arg; s->erase_phase=2; }
+        break;
+    case 38:
+        if(!s->initialized) break;
+        if(app) { s->response[1]|=4; erase_reset(s); break; }
+        if(s->erase_phase!=2) { s->response[1]|=0x10; erase_reset(s); break; }
+        if(arg) { s->response[1]|=0x40; erase_reset(s); break; }
+        if(s->write_protected) s->status2|=0x20; /* WP_ERASE_SKIP in R2. */
+        else if(!erase_range(s)) s->status2|=4;
+        else s->busy_until=tick>UINT64_MAX-250000?UINT64_MAX:tick+250000;
+        erase_reset(s); break;
     case 51:
         if(!app) { s->response[1]|=4; break; }
         if(!s->initialized) break;
@@ -367,7 +424,7 @@ uint8_t emu_sd_transfer(emu_sd *s,uint8_t data,emu_tick tick)
     if(s->multi_read && (s->command_count || data==0x4c)) {
         uint8_t outgoing=s->response_at<s->response_count?s->response[s->response_at++]:0xff;
         s->command[s->command_count++]=data;
-        if(s->command_count==6) { s->command_count=0; command(s); }
+        if(s->command_count==6) { s->command_count=0; command(s,tick); }
         return outgoing;
     }
     if(s->response_at<s->response_count) return s->response[s->response_at++];
@@ -412,6 +469,6 @@ uint8_t emu_sd_transfer(emu_sd *s,uint8_t data,emu_tick tick)
     }
     if(!s->command_count && (data&0xc0)!=0x40) return 0xff;
     s->command[s->command_count++]=data;
-    if(s->command_count==6) { s->command_count=0; command(s); }
+    if(s->command_count==6) { s->command_count=0; command(s,tick); }
     return 0xff;
 }

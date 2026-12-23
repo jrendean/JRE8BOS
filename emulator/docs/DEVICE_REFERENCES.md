@@ -63,3 +63,14 @@ ACMD22 returns the successful-block count from the most recent write command
 as four big-endian bytes with CRC16. A rejected payload preserves the count
 of preceding accepted blocks. Power reset clears it. Snapshots use a format-2
 extension when the count is nonzero and continue loading format-1 files.
+
+Erase behavior in `src/devices/sd.c` and its independent device tests additionally
+consulted SD Group/SD Association [Physical Layer Simplified Specification 3.01,
+May 18, 2010](https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/kinetis/28816/1/Simplified_Physical_Layer_Spec_3.01.pdf),
+sections 4.3.5 and 7.3. CMD32/CMD33 delimit an inclusive range; CMD38 uses
+overlay-only zero fill. R1 reports sequence, range and cancellation errors;
+CMD13 reports and clears write-protected erase skips. This is an independently
+written behavioral implementation, with no publication text or vendor code
+imported. Optional discard/secure erase, lock/password and native SD modes
+remain unsupported. The fixed 250 microsecond busy duration is a development
+profile, not measured flash timing.

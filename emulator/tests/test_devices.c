@@ -173,6 +173,57 @@ static void test_sd(void)
     for(i=0;i<sizeof bytes;++i) CHECK(bytes[i]==(uint8_t)i);
     CHECK(remove(path)==0);
 }
+static void test_sd_erase(void)
+{
+    const char *path="jre8emu-erase.img"; emu_sd s; emu_tick tick=0;
+    uint8_t bytes[512],check[512]; unsigned i; FILE *file=fopen(path,"wbx"); CHECK(file);
+    memset(bytes,0xa5,sizeof bytes);
+    for(i=0;i<8;++i) CHECK(fwrite(bytes,1,sizeof bytes,file)==sizeof bytes);
+    CHECK(!fclose(file)); emu_sd_init(&s); CHECK(emu_sd_open(&s,path)==EMU_OK);
+    for(i=0;i<10;++i) transfer(&s,0xff,&tick);
+    emu_sd_select(&s,true);
+    CHECK(command(&s,0,0,0x95,&tick)==1);
+    CHECK(command(&s,32,1,1,&tick)==1 && !s.erase_phase);
+    CHECK(command(&s,55,0,1,&tick)==1 && command(&s,41,0x40000000,1,&tick)==0);
+    CHECK(command(&s,33,3,1,&tick)==0x10 && !s.erase_phase);
+    CHECK(command(&s,38,0,1,&tick)==0x10);
+    CHECK(command(&s,32,1,1,&tick)==0);
+    CHECK(command(&s,32,2,1,&tick)==0x10 && !s.erase_phase);
+    CHECK(command(&s,32,3,1,&tick)==0 && command(&s,33,2,1,&tick)==0x40);
+    CHECK(command(&s,32,8,1,&tick)==0x20);
+    CHECK(command(&s,32,1,1,&tick)==0 && command(&s,33,8,1,&tick)==0x20);
+    CHECK(command(&s,32,1,1,&tick)==0 && command(&s,16,512,1,&tick)==2 && !s.erase_phase);
+    CHECK(command(&s,32,1,1,&tick)==0 && command(&s,13,0,1,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0 && s.erase_phase==1);
+    emu_sd_select(&s,false); emu_sd_select(&s,true); /* Range survives CS. */
+    CHECK(command(&s,33,3,1,&tick)==0 && command(&s,38,1,1,&tick)==0x40 && !s.erase_phase);
+    s.write_protected=true;
+    CHECK(command(&s,32,1,1,&tick)==0 && command(&s,33,3,1,&tick)==0);
+    CHECK(command(&s,38,0,1,&tick)==0 && !s.writes && !s.busy_until);
+    CHECK(command(&s,13,0,1,&tick)==0 && transfer(&s,0xff,&tick)==0x20);
+    CHECK(command(&s,13,0,1,&tick)==0 && transfer(&s,0xff,&tick)==0);
+    s.write_protected=false;
+    memset(check,0x5a,sizeof check); CHECK(emu_sd_sector_write(&s,2,check)==EMU_OK);
+    CHECK(command(&s,32,1,1,&tick)==0 && command(&s,33,3,1,&tick)==0);
+    CHECK(command(&s,38,0,1,&tick)==0 && !s.erase_phase && s.writes==4);
+    CHECK(transfer(&s,0xff,&tick)==0); tick=s.busy_until;
+    CHECK(transfer(&s,0xff,&tick)==0xff);
+    for(i=0;i<8;++i) {
+        unsigned j; CHECK(emu_sd_sector_read(&s,i,check)==EMU_OK);
+        for(j=0;j<512;++j) CHECK(check[j]==(i>=1 && i<=3?0:0xa5));
+    }
+    /* SDSC erase addresses discard sub-block bits. */
+    s.sdsc=true;
+    CHECK(command(&s,32,4*512+17,1,&tick)==0 && command(&s,33,4*512+511,1,&tick)==0);
+    CHECK(command(&s,38,0,1,&tick)==0); tick=s.busy_until;
+    CHECK(emu_sd_sector_read(&s,4,check)==EMU_OK && !check[0] && !check[511]);
+    CHECK(command(&s,32,0,1,&tick)==0);
+    emu_sd_power(&s,false); CHECK(!s.erase_phase && !s.erase_first && !s.erase_last && !s.status2);
+    emu_sd_close(&s);
+    file=fopen(path,"rb"); CHECK(file);
+    for(i=0;i<8;++i) CHECK(fread(check,1,512,file)==512 && !memcmp(check,bytes,512));
+    CHECK(!fclose(file) && !remove(path));
+}
 static void test_sd_persistence(void)
 {
     const char *path="jre8emu-persist.img",*overlay="jre8emu-persist.ovl";
@@ -396,7 +447,7 @@ static void test_gpio(void)
 }
 int main(void)
 {
-    test_vera(); test_sd(); test_sd_persistence(); test_rtc(); test_rtc_extended(); test_gpio(); test_lcd_bus();
+    test_vera(); test_sd(); test_sd_erase(); test_sd_persistence(); test_rtc(); test_rtc_extended(); test_gpio(); test_lcd_bus();
     puts("PASS: VERA ports/SPI deadlines, SD protocol/CRC/overlay, RTC I2C/rollover, 8255/adapter transport");
     return 0;
 }

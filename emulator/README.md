@@ -336,7 +336,8 @@ the snapshot restores its saved frequency and `--cycles` runs additional cycles.
 Snapshots encode explicit little-endian fields and a checksum. Format 2 adds
 the SD successful-block count used by ACMD22. Z80 saves use format 3 to retain
 SCF/CCF flag history, including mid-instruction flag writes. 6502 saves without
-the SD counter retain format 1. All three formats load; old Z80 snapshots start
+the SD counter retain format 1. Format 4 additionally records pending SD erase ranges and status. All four
+formats load; old Z80 snapshots start
 with cleared flag history because that state was not recorded. The stored state is
 not a native struct dump. It supports the built-in CPU scheduler and excludes
 custom scheduled events and interrupt-acknowledge callbacks. Host terminal

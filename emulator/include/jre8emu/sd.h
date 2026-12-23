@@ -22,6 +22,8 @@ typedef struct {
     uint8_t base_digest[32];
     bool multi_read, sdsc, powered, write_protected, overlay_dirty;
     uint32_t read_lba, written_blocks;
+    uint32_t erase_first,erase_last;
+    uint8_t erase_phase,status2;
 } emu_sd;
 
 void emu_sd_init(emu_sd *card);

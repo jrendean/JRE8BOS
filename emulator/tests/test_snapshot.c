@@ -143,6 +143,28 @@ static void test(const char *name)
         CHECK(m->vera.card.written_blocks==0);
         CHECK(!remove("write-status.state"));
     }
+    {
+        unsigned phase;
+        for(phase=1;phase<=2;++phase) {
+            uint8_t header[8];
+            m->vera.card.erase_phase=(uint8_t)phase;
+            m->vera.card.erase_first=2; m->vera.card.erase_last=phase==2?4:0;
+            m->vera.card.status2=0x20;
+            CHECK(emu_snapshot_save(&r,&input,"erase.state")==EMU_OK);
+            file=fopen("erase.state","rb"); CHECK(file);
+            CHECK(fread(header,1,8,file)==8 && header[7]==4 && !fclose(file));
+            CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
+            m->vera.card.erase_phase=m->vera.card.status2=0;
+            m->vera.card.erase_first=m->vera.card.erase_last=0;
+            CHECK(emu_snapshot_load(&r,&input,"erase.state")==EMU_OK);
+            CHECK(m->vera.card.erase_phase==phase && m->vera.card.erase_first==2 &&
+                m->vera.card.erase_last==(phase==2?4u:0u) && m->vera.card.status2==0x20);
+            CHECK(emu_snapshot_digest(&r,&input,after)==EMU_OK && !memcmp(before,after,32));
+        }
+        CHECK(emu_snapshot_load(&r,&input,"expected.state")==EMU_OK);
+        CHECK(!m->vera.card.erase_phase && !m->vera.card.status2);
+        CHECK(!remove("erase.state"));
+    }
     emu_replay_free(&log); emu_runner_destroy(&r); emu_machine_destroy(m); free(m);
     CHECK(!remove("checkpoint.state") && !remove("expected.state") && !remove("actual.state") && !remove("inputs.replay"));
     CHECK(!remove("snapshot-base.img"));

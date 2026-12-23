@@ -259,3 +259,13 @@ Logs are under `output/logs/emulator-finish/z80-q-final-*` and
 `vectors-z80-q-final.log`. The physical diagnostic changes RAM only; no SD
 update was needed. Runtime AVR integration, VERA arbitration/composition/FX
 and audio pipeline fidelity remain open.
+
+SD erase acceptance, 2026-12-22: CMD32/CMD33/CMD38 now erase an inclusive
+range into the overlay, matching the advertised zero erased-data value.
+Allocation completes before any existing sectors change. Fixtures cover
+sequence/range failures, cancellation, status inspection, chip-select changes,
+SDSC addressing, write protection, busy and unchanged base-image bytes.
+Format 4 stores pending ranges and status; older formats remain loadable.
+Both CPU snapshot fixtures and native MSVC/Linux GCC/Clang suites pass.
+Logs: `output/logs/emulator-finish/sd-erase-*`. These temporary-image tests do
+not erase or update physical SD cards. Busy timing remains nominal.

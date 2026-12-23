@@ -2,8 +2,9 @@
 #define JRE8EMU_HOST_INPUT_H
 #include "gpio.h"
 #define EMU_HOST_INPUT_CAPACITY 2048
-/* Functional ATtiny host-protocol tier, based on src/firmware/Input.
- * No PS/2 electrical timing or AVR instruction execution. */
+/* The default tier builds host packets; firmware mode queues raw PS/2 keys
+ * and peripheral reports for the scheduled AVR. Set mode before accepting
+ * events. Neither tier models electrical voltage, rise times or metastability. */
 typedef struct {
     uint32_t packets[EMU_HOST_INPUT_CAPACITY];
     unsigned head,count;
@@ -11,6 +12,7 @@ typedef struct {
     uint8_t mouse_buttons;
     uint16_t snes[4];
     uint64_t overflow;
+    bool firmware,transmitted[512];
 } emu_host_input;
 emu_result emu_host_key(emu_host_input *input,uint8_t scan,bool extended,bool down);
 emu_result emu_host_mouse(emu_host_input *input,int dx,int dy,uint8_t buttons);

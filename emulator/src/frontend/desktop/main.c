@@ -176,7 +176,7 @@ static DWORD WINAPI emulate(void *unused)
 static void reset_machine(void)
 {
     desktop_release();
-    memset(&app.input,0,sizeof app.input);
+    if(!app.machine->gpio.adapter.enabled) memset(&app.input,0,sizeof app.input);
     memset(app.pad_keys,0,sizeof app.pad_keys); app.mouse_valid=false; app.mouse_buttons=0;
     emu_runner_destroy(app.runner);
     emu_machine_reset(app.machine);
@@ -291,6 +291,10 @@ static bool start_profile(unsigned cpu,const desktop_profile *p,char *error,size
     emu_result result; const emu_board *board=emu_board_find(desktop_cpu_names[cpu]);
     if(!machine || !runner) { free(machine); free(runner); snprintf(error,capacity,"Cannot allocate an emulator session."); return false; }
     emu_machine_init(machine,board);
+    if(p->firmware[0]) {
+        result=emu_adapter_load(&machine->gpio.adapter,p->firmware,0);
+        if(result!=EMU_OK) { snprintf(error,capacity,"Cannot load ATtiny firmware '%s': %s",p->firmware,emu_result_name(result)); goto failed; }
+    }
     result=emu_rom_load(machine,p->rom);
     if(result!=EMU_OK) { snprintf(error,capacity,"Cannot load 32 KiB ROM '%s': %s",p->rom,emu_result_name(result)); goto failed; }
     result=emu_sd_open(&machine->vera.card,p->image);
@@ -304,6 +308,7 @@ static bool start_profile(unsigned cpu,const desktop_profile *p,char *error,size
     app.hz=(uint64_t)p->mhz*1000000; app.turbo=p->turbo; app.audio.muted=p->muted;
     app.keyboard_port=p->keyboard_port; app.paused=false; app.fault=EMU_OK;
     memset(&app.input,0,sizeof app.input); memset(app.pad_keys,0,sizeof app.pad_keys);
+    app.input.firmware=machine->gpio.adapter.enabled;
     app.mouse_valid=false; app.mouse_buttons=0; app.sent_test=false; app.test_stage=0;
     machine->uart.output=terminal_byte; machine->vera.audio.output=audio_sample;
     win_audio_clear(&app.audio); clear_terminal(); memset(app.raw,0,sizeof app.raw);
@@ -1178,7 +1183,9 @@ int main(int argc,char **argv)
             snprintf(error,sizeof error,"Desktop controls or focus releases failed."); goto failure;
         }
         SendMessageA(app.windows[PANEL],WM_COMMAND,CMD_RESET,0);
-        if(app.fault!=EMU_OK || app.runner->cycles!=0) { snprintf(error,sizeof error,"Reset control failed."); goto failure; }
+        if(app.fault!=EMU_OK || app.runner->cycles!=0 || app.input.firmware!=app.machine->gpio.adapter.enabled) {
+            snprintf(error,sizeof error,"Reset control failed."); goto failure;
+        }
     }
     for(i=0;i<WINDOW_COUNT;++i) {
         if(i!=SERIAL || app.settings.cpu[app.active].serial) ShowWindow(app.windows[i],app.smoke?SW_SHOWNOACTIVATE:SW_SHOW);

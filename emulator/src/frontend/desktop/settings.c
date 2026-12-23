@@ -73,6 +73,7 @@ void desktop_settings_load(desktop_settings *s,const char *root,const char *file
         snprintf(fallback,sizeof fallback,"output/sd/%s/STAGE0.BIN",section); get_path(s,section,"Stage0",fallback,p->stage0);
         snprintf(fallback,sizeof fallback,"output/sd/%s/SYSTEM.BIN",section); get_path(s,section,"System",fallback,p->system);
         snprintf(fallback,sizeof fallback,"output/sd/%s",section); get_path(s,section,"StagedFolder",fallback,p->staged);
+        get_path(s,section,"AdapterFirmware","",p->firmware);
     }
 }
 static bool put_number(const char *file,const char *section,const char *key,unsigned value)
@@ -113,6 +114,7 @@ bool desktop_settings_save(const desktop_settings *s)
         ok=WritePrivateProfileStringA(section,"Stage0",p->stage0,temp)&&ok;
         ok=WritePrivateProfileStringA(section,"System",p->system,temp)&&ok;
         ok=WritePrivateProfileStringA(section,"StagedFolder",p->staged,temp)&&ok;
+        ok=WritePrivateProfileStringA(section,"AdapterFirmware",p->firmware,temp)&&ok;
     }
     /* Microsoft documents zero on a successful cache flush too. Do not treat
      * that ambiguous return as a failed settings write. Flush the actual file
@@ -158,7 +160,7 @@ bool desktop_build_image(HWND owner,const desktop_settings *s,const desktop_prof
 enum { FIELD_ROM=200,FIELD_IMAGE,FIELD_STAGE0,FIELD_SYSTEM,FIELD_STAGED,BROWSE_BASE=300,BUILD_IMAGE=400 };
 typedef struct {
     const desktop_settings *settings; unsigned cpu; desktop_profile draft;
-    HWND fields[5],speed,serial; bool done,applied,built;
+    HWND fields[6],speed,serial; bool done,applied,built;
     desktop_profile built_profile;
 } settings_dialog;
 static bool pick_file(HWND owner,char *path,bool save)
@@ -171,10 +173,11 @@ static bool pick_file(HWND owner,char *path,bool save)
 }
 static bool read_fields(settings_dialog *d)
 {
-    char *paths[]={d->draft.rom,d->draft.image,d->draft.stage0,d->draft.system,d->draft.staged}; unsigned i;
-    for(i=0;i<5;++i) {
+    char *paths[]={d->draft.rom,d->draft.image,d->draft.stage0,d->draft.system,d->draft.staged,d->draft.firmware}; unsigned i;
+    for(i=0;i<6;++i) {
         char value[DESKTOP_PATH_CAPACITY]; size_t length;
         GetWindowTextA(d->fields[i],value,sizeof value);
+        if(i==5 && !value[0]) { paths[i][0]=0; continue; }
         if(!desktop_resolve_path(d->settings->root,value,paths[i])) {
             MessageBoxA(d->fields[i],"A path is empty, too long or contains an invalid quote. Correct it before applying.","Settings",MB_OK|MB_ICONERROR);
             return false;
@@ -199,7 +202,7 @@ static LRESULT CALLBACK settings_proc(HWND window,UINT message,WPARAM wp,LPARAM 
     if(message==WM_COMMAND) {
         unsigned id=LOWORD(wp);
         if(id==IDCANCEL) d->done=true;
-        if(id>=BROWSE_BASE && id<BROWSE_BASE+4) {
+        if(id>=BROWSE_BASE && id<BROWSE_BASE+6) {
             char path[DESKTOP_PATH_CAPACITY]; unsigned field=id-BROWSE_BASE;
             GetWindowTextA(d->fields[field],path,sizeof path);
             if(pick_file(window,path,false)) SetWindowTextA(d->fields[field],path);
@@ -229,36 +232,36 @@ static BOOL CALLBACK settings_font(HWND child,LPARAM font)
 bool desktop_settings_dialog(HWND owner,const desktop_settings *s,unsigned cpu,desktop_profile *draft)
 {
     settings_dialog d; WNDCLASSA cls; HWND window; MSG message; unsigned i; char title[80];
-    const char *labels[]={"ROM file (32 KiB)","SD image","STAGE0.BIN file","SYSTEM.BIN file","Staged SD folder (apps/assets)"};
-    const char *paths[]={draft->rom,draft->image,draft->stage0,draft->system,draft->staged};
+    const char *labels[]={"ROM file (32 KiB)","SD image","STAGE0.BIN file","SYSTEM.BIN file","Staged SD folder (apps/assets)","ATtiny firmware (optional; leave blank for packet input)"};
+    const char *paths[]={draft->rom,draft->image,draft->stage0,draft->system,draft->staged,draft->firmware};
     memset(&d,0,sizeof d); d.settings=s; d.cpu=cpu; d.draft=*draft;
     memset(&cls,0,sizeof cls); cls.lpfnWndProc=settings_proc; cls.hInstance=GetModuleHandleA(NULL);
     cls.hCursor=LoadCursor(NULL,IDC_ARROW); cls.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1); cls.lpszClassName="JRE8BOSSettings";
     RegisterClassA(&cls);
     snprintf(title,sizeof title,"JRE8BOS settings | %s",desktop_cpu_names[cpu]);
     window=CreateWindowExA(WS_EX_DLGMODALFRAME,cls.lpszClassName,title,WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN,
-        CW_USEDEFAULT,CW_USEDEFAULT,750,500,owner,NULL,cls.hInstance,&d);
+        CW_USEDEFAULT,CW_USEDEFAULT,750,562,owner,NULL,cls.hInstance,&d);
     if(!window) return false;
-    for(i=0;i<5;++i) {
+    for(i=0;i<6;++i) {
         int y=14+(int)i*62;
         CreateWindowA("STATIC",labels[i],WS_VISIBLE|WS_CHILD,14,y,650,20,window,NULL,cls.hInstance,NULL);
         d.fields[i]=CreateWindowExA(WS_EX_CLIENTEDGE,"EDIT",paths[i],WS_VISIBLE|WS_CHILD|WS_TABSTOP|ES_AUTOHSCROLL,
             14,y+22,610,24,window,(HMENU)(INT_PTR)(FIELD_ROM+i),cls.hInstance,NULL);
         SendMessageA(d.fields[i],EM_LIMITTEXT,DESKTOP_PATH_CAPACITY-1,0);
-        if(i<4) CreateWindowA("BUTTON","Browse...",WS_VISIBLE|WS_CHILD|WS_TABSTOP,632,y+22,90,24,
+        if(i!=4) CreateWindowA("BUTTON","Browse...",WS_VISIBLE|WS_CHILD|WS_TABSTOP,632,y+22,90,24,
             window,(HMENU)(INT_PTR)(BROWSE_BASE+i),cls.hInstance,NULL);
     }
-    d.speed=CreateWindowA("COMBOBOX","",WS_VISIBLE|WS_CHILD|WS_TABSTOP|CBS_DROPDOWNLIST,14,330,125,220,window,NULL,cls.hInstance,NULL);
+    d.speed=CreateWindowA("COMBOBOX","",WS_VISIBLE|WS_CHILD|WS_TABSTOP|CBS_DROPDOWNLIST,14,392,125,220,window,NULL,cls.hInstance,NULL);
     for(i=0;i<DESKTOP_SPEED_COUNT;++i) {
         char label[32]; snprintf(label,sizeof label,"%u MHz",desktop_speeds[i]); SendMessageA(d.speed,CB_ADDSTRING,0,(LPARAM)label);
         if(desktop_speeds[i]==draft->mhz) SendMessageA(d.speed,CB_SETCURSEL,i,0);
     }
-    d.serial=CreateWindowA("BUTTON","Show serial window",WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_AUTOCHECKBOX,160,330,225,26,window,NULL,cls.hInstance,NULL);
+    d.serial=CreateWindowA("BUTTON","Show serial window",WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_AUTOCHECKBOX,160,392,225,26,window,NULL,cls.hInstance,NULL);
     SendMessageA(d.serial,BM_SETCHECK,draft->serial?BST_CHECKED:BST_UNCHECKED,0);
-    CreateWindowA("STATIC","STAGE0/SYSTEM boot from SD. Build a new image after changing these files.",WS_VISIBLE|WS_CHILD,14,370,710,22,window,NULL,cls.hInstance,NULL);
-    CreateWindowA("BUTTON","Build new SD image...",WS_VISIBLE|WS_CHILD|WS_TABSTOP,14,412,200,30,window,(HMENU)(INT_PTR)BUILD_IMAGE,cls.hInstance,NULL);
-    CreateWindowA("BUTTON","Apply and restart",WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_DEFPUSHBUTTON,430,412,170,30,window,(HMENU)(INT_PTR)IDOK,cls.hInstance,NULL);
-    CreateWindowA("BUTTON","Cancel",WS_VISIBLE|WS_CHILD|WS_TABSTOP,614,412,108,30,window,(HMENU)(INT_PTR)IDCANCEL,cls.hInstance,NULL);
+    CreateWindowA("STATIC","STAGE0/SYSTEM boot from SD. Build a new image after changing these files.",WS_VISIBLE|WS_CHILD,14,432,710,22,window,NULL,cls.hInstance,NULL);
+    CreateWindowA("BUTTON","Build new SD image...",WS_VISIBLE|WS_CHILD|WS_TABSTOP,14,474,200,30,window,(HMENU)(INT_PTR)BUILD_IMAGE,cls.hInstance,NULL);
+    CreateWindowA("BUTTON","Apply and restart",WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_DEFPUSHBUTTON,430,474,170,30,window,(HMENU)(INT_PTR)IDOK,cls.hInstance,NULL);
+    CreateWindowA("BUTTON","Cancel",WS_VISIBLE|WS_CHILD|WS_TABSTOP,614,474,108,30,window,(HMENU)(INT_PTR)IDCANCEL,cls.hInstance,NULL);
     EnumChildWindows(window,settings_font,(LPARAM)GetStockObject(DEFAULT_GUI_FONT));
     EnableWindow(owner,FALSE); ShowWindow(window,SW_SHOW);
     while(!d.done) {

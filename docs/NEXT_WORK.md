@@ -212,7 +212,8 @@ inferring it from software tests.
    the built-in scheduler contract; external scheduler callbacks remain excluded.
 6. External vector integration, ATtiny861A pin fixture, VERA sprite cutoff and
    SD register review are implemented. Z80 flag history passes the pinned corpus
-   and twelve physical SCF/CCF cases. Remaining work includes runtime AVR integration,
+   and twelve physical SCF/CCF cases. Runtime AVR integration is implemented.
+   Remaining work includes
    shared VERA arbitration, composition/FX and audio
    pipeline accuracy, and additional SD commands. Installed-module identity
    and physical measurements remain pending separately.

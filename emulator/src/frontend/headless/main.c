@@ -22,6 +22,7 @@ static void usage(void)
          "Storage: --sd-image FILE (read-only base), --sd-mode sdhc|sdsc\n"
          "         --sd-overlay-in FILE --sd-overlay-out FILE (omit output to discard writes)\n"
          "State: --snapshot-in FILE --snapshot-out FILE --replay FILE\n"
+         "Input: --adapter-firmware FILE (ATtiny861A raw flash; optional)\n"
          "Debug: --debug-script FILE (regs, peek, break, watch, run, step, clear)\n"
          "Evidence: --digest-out FILE (new manifest: identities, final state/frame, run audio)\n"
          "CPU runs stop on unimplemented/unmapped devices. Clocks/timing remain unverified.");
@@ -80,6 +81,11 @@ static emu_result write_manifest(const char *path,emu_runner *runner,emu_host_in
         EMU_BUILD_VERSION,EMU_SOURCE_REVISION,EMU_SOURCE_DIRTY,runner->machine->board->name,
         runner->clock.denominator,runner->cycles,runner->machine->now,emu_result_name(run_result),(unsigned)runner->faulted);
     print_digest(file,"rom_sha256",rom);
+    if(runner->machine->gpio.adapter.enabled) {
+        uint8_t flash[32]; emu_sha256_init(&hash);
+        emu_sha256_update(&hash,runner->machine->gpio.adapter.avr.flash,8192); emu_sha256_finish(&hash,flash);
+        fputs("input_adapter=firmware\nadapter_hz=8000000\n",file); print_digest(file,"adapter_flash_sha256",flash);
+    } else fputs("input_adapter=packet\n",file);
     if(runner->machine->vera.card.image) print_digest(file,"sd_base_sha256",runner->machine->vera.card.base_digest);
     else fputs("sd_base_sha256=none\n",file);
     print_digest(file,"state_sha256",state); print_digest(file,"frame_rgb8_sha256",frame); print_digest(file,"audio_s16le_sha256",sound);
@@ -134,7 +140,7 @@ int main(int argc, char **argv)
     const char *sd_image = NULL;
     const char *overlay_in=NULL,*overlay_out=NULL,*sd_mode=NULL;
     const char *snapshot_in=NULL,*snapshot_out=NULL,*debug_path=NULL,*replay_path=NULL;
-    const char *digest_out=NULL;
+    const char *digest_out=NULL,*firmware=NULL;
     audio_digest audio;
     emu_host_input input={0};
     uint64_t hz = 0, cycles = 0;
@@ -163,6 +169,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--debug-script") == 0 && !debug_path) debug_path=argv[i+1];
         else if (strcmp(argv[i], "--replay") == 0 && !replay_path) replay_path=argv[i+1];
         else if (strcmp(argv[i], "--digest-out") == 0 && !digest_out) digest_out=argv[i+1];
+        else if (strcmp(argv[i], "--adapter-firmware") == 0 && !firmware) firmware=argv[i+1];
         else if (strcmp(argv[i], "--uart-hz") == 0 && !uart_hz) {
             if (!number(argv[i+1], &uart_hz) || uart_hz > EMU_TICKS_PER_SECOND) { usage(); return 2; }
         } else if (strcmp(argv[i], "--serial-start-ms") == 0 && !serial_ms) {
@@ -178,14 +185,14 @@ int main(int argc, char **argv)
         (rom && (!hz || (!cycles && !debug_path) || hz > EMU_TICKS_PER_SECOND)) ||
         (!rom && (hz || cycles || trace_path || serial_in || serial_out || uart_hz || serial_ms || sd_image)) ||
         (serial_ms && !serial_in) || ((overlay_in || overlay_out || sd_mode) && !sd_image) ||
-        ((snapshot_in || snapshot_out || debug_path || replay_path || digest_out) && !rom) || (replay_path && (debug_path || serial_in)) ||
+        ((snapshot_in || snapshot_out || debug_path || replay_path || digest_out || firmware) && !rom) || (replay_path && (debug_path || serial_in)) ||
         (snapshot_in && overlay_in) ||
         (sd_mode && strcmp(sd_mode,"sdsc") && strcmp(sd_mode,"sdhc"))) { usage(); return 2; }
     if (rom && trace_path && strcmp(rom, trace_path) == 0) {
         fputs("ROM and trace paths must differ.\n", stderr); return 2;
     }
     {
-        const char *protected_inputs[]={rom,sd_image,serial_in,replay_path,debug_path,serial_out,trace_path};
+        const char *protected_inputs[]={rom,sd_image,serial_in,replay_path,debug_path,serial_out,trace_path,firmware};
         const char *overlay_inputs[]={snapshot_in,snapshot_out};
         const char *snapshot_inputs[]={overlay_in,overlay_out};
         const char *manifest_inputs[]={snapshot_in,snapshot_out,overlay_in,overlay_out};
@@ -200,6 +207,11 @@ int main(int argc, char **argv)
     machine = malloc(sizeof *machine);
     if (!machine) return 1;
     emu_machine_init(machine, board);
+    if(firmware) {
+        result=emu_adapter_load(&machine->gpio.adapter,firmware,0);
+        if(result!=EMU_OK) { fprintf(stderr,"Adapter firmware load failed: %s\n",emu_result_name(result)); free_machine(machine); return 1; }
+        input.firmware=true;
+    }
     if (uart_hz) machine->uart.clock_hz = uart_hz;
     printf("JRE8BOS emulator: %s / %s\nDecoder: %s\nMMU: %s\n",
            board->name, board->cpu, board->decoder_source, board->mmu_source);
@@ -208,7 +220,7 @@ int main(int argc, char **argv)
              "Timed UART, VERA VRAM/SPI/SD, GPIO and basic RTC/LCD/input transport available.\n"
              "Windows desktop, snapshot video and sample-level PSG/PCM are available.\n"
              "VGA VSYNC/raster/collision status runs headlessly; physical CPU IRQ wires stay disconnected.\n"
-             "Advanced RTC, pixel fetch/FPGA timing and adapter firmware execution remain incomplete.");
+             "Optional ATtiny firmware executes with digital PS/2/SNES devices. FPGA/electrical timing remains unverified.");
         free_machine(machine); return 0;
     }
     result = emu_rom_load(machine, rom);

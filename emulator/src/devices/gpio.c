@@ -28,6 +28,7 @@ void emu_gpio_reset(emu_gpio *g)
     unsigned i;
     for(i=0;i<2;++i) { memset(&g->ppi[i],0,sizeof g->ppi[i]); g->ppi[i].control=0x9b; }
     g->latch=true; g->clock=true; g->active=false;
+    emu_adapter_host(&g->adapter,true,true);
     emu_rtc_bus_reset(&g->rtc);
 }
 void emu_gpio_init(emu_gpio *g)
@@ -36,9 +37,15 @@ void emu_gpio_init(emu_gpio *g)
     g->lcd_control=2;
     emu_rtc_init(&g->rtc); emu_gpio_reset(g);
 }
-void emu_gpio_advance(emu_gpio *g,emu_tick until) { g->now=until; emu_rtc_advance(&g->rtc,until); }
+emu_result emu_gpio_advance(emu_gpio *g,emu_tick until)
+{
+    emu_result result=emu_adapter_advance(&g->adapter,until);
+    if(result!=EMU_OK) return result;
+    g->now=until; emu_rtc_advance(&g->rtc,until); return EMU_OK;
+}
 emu_result emu_gpio_queue_input(emu_gpio *g,uint32_t packet)
 {
+    if(g->adapter.enabled) return EMU_UNIMPLEMENTED;
     if(g->input_count==15) return EMU_OVERFLOW; /* 16-slot firmware ring reserves one slot. */
     g->input[(g->input_head+g->input_count)&15]=packet; ++g->input_count; return EMU_OK;
 }
@@ -69,6 +76,7 @@ static void wires(emu_gpio *g,uint8_t old_c)
     emu_ppi *p=&g->ppi[0];
     uint8_t b=b_pins(p), c=lcd_pins(p);
     bool latch=(b&0x10)!=0, clock=(b&0x20)!=0;
+    emu_adapter_host(&g->adapter,latch,clock);
     emu_rtc_lines(&g->rtc,(b&1)!=0,(b&2)!=0);
     if(latch && !g->latch) {
         g->shift=0; g->bit=0; g->active=true;
@@ -107,7 +115,8 @@ uint8_t emu_gpio_peek(const emu_gpio *g,uint8_t reg)
     if(port==3) return 0xff; /* 8255 control is write-only; deterministic undriven policy. */
     if(index==0 && port==0) input=(uint8_t)(0xf0|g->lcd_nibble);
     if(index==0 && port==2) input=(uint8_t)(0xf0|(g->rtc.scl?8:0)|(g->rtc.sda?4:0)|
-        (g->input_count?2:0)|((g->active && ((g->shift>>g->bit)&1u))?1:0));
+        (g->adapter.enabled?((g->adapter.avr.data[0x36]>>2)&3):
+        (g->input_count?2:0)|((g->active && ((g->shift>>g->bit)&1u))?1:0)));
     mask=port==0?((p->control&0x10)?0xff:0):port==1?((p->control&2)?0xff:0):c_mask(p);
     return (uint8_t)((input&mask)|(p->latch[port]&(uint8_t)~mask));
 }

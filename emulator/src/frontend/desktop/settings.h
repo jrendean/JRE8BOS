@@ -14,6 +14,7 @@ typedef struct {
     bool serial,turbo,muted,show_info;
     char rom[DESKTOP_PATH_CAPACITY],image[DESKTOP_PATH_CAPACITY];
     char stage0[DESKTOP_PATH_CAPACITY],system[DESKTOP_PATH_CAPACITY],staged[DESKTOP_PATH_CAPACITY];
+    char firmware[DESKTOP_PATH_CAPACITY];
 } desktop_profile;
 typedef struct {
     desktop_profile cpu[DESKTOP_CPU_COUNT];

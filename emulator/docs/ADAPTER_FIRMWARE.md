@@ -63,3 +63,40 @@ Behavioral reference: Microchip Technology [AVR Instruction Set Manual,
 DS40002198B, 2021](https://ww1.microchip.com/downloads/en/DeviceDoc/AVR-InstructionSet-Manual-DS40002198.pdf).
 The independently written executor imports no simulator code or publication
 text. Register/pin geometry uses the previously recorded Atmel 8197C datasheet.
+
+## Runtime firmware backend
+
+Choose **ATtiny firmware** in desktop Settings, or supply
+`--adapter-firmware output/attiny/input_adapter_attiny861a.bin` to the CLI.
+An empty setting retains packet input. The per-CPU INI key is
+`AdapterFirmware`. Build the raw image with `make attiny_input_adapter`; the
+package does not bundle firmware. Both standard and wheel images above work.
+The selected image is validated before replacing a running session.
+
+The AVR advances at a nominal 8 MHz alongside either host CPU. PPI LATCH/CLOCK
+lines drive PB0/PB1; READY/DATA are read from the firmware's PB3/PB2. Keyboard
+make/break/modifiers go over PS/2 pins, mouse commands are acknowledged with
+standard/wheel negotiation and framed reports, and all four SNES states are
+shifted on the firmware's latch/clock edges. No prepared adapter packets are
+written into MCU RAM. Separate PS/2 links can finish in either order.
+
+Wire queues apply backpressure to the bounded host queue. Focus release sends
+breaks for keys already handed to the firmware, including consumed modifiers.
+Host-queue overflow releases known transmitted keys after the backlog; later
+makes/typematic events recover holds. CPU reset retains the separately running
+ATtiny and pending releases. The PS/2 device tier supplies nominal digital
+edges, not measured keyboard/mouse latency, analog lines or arbitrary devices.
+
+Format-5 snapshots retain flash/SRAM/registers, the AVR clock boundary,
+interrupt delay, PS/2 transfers/queues/negotiation, SNES latches and host mode.
+Load requires the same external firmware flash identity. Formats 1-4 remain
+loadable and restore their packet backend. Run manifests name the backend and
+hash the complete 8192-byte flash (unused bytes padded with FF).
+
+Validation: `jre8emu_adapter_runtime_tests` is an offline scheduling/snapshot
+CTest. Passing a firmware filename additionally tests real startup, keyboard,
+modifiers/release, mouse/wheel, SNES and both host-CPU snapshots during startup.
+`smoke_desktop.ps1 -Machine all -AdapterFirmware FILE` boots both real guests
+and runs UART DIR plus firmware-keyboard DIR, including reset and CPU switching.
+MSVC passes 20 CTests; Linux GCC/Clang pass 22. Evidence is under
+`output/logs/emulator-finish/adapter-runtime-*`. No SD update is required.

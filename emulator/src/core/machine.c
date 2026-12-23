@@ -29,7 +29,7 @@ emu_result emu_machine_advance(emu_machine *machine, emu_tick until)
     if (until < machine->now) return EMU_BAD_TIME;
     result = emu_uart_advance(&machine->uart, until);
     if (result == EMU_OK) result = emu_vera_advance(&machine->vera, until);
-    if (result == EMU_OK) emu_gpio_advance(&machine->gpio, until);
+    if (result == EMU_OK) result=emu_gpio_advance(&machine->gpio, until);
     if (result == EMU_OK) machine->now = until;
     return result;
 }

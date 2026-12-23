@@ -61,6 +61,7 @@ int main(int argc,char **argv)
     a.cpu[1].bindings.keys[0]='G';
     snprintf(a.cpu[0].rom,sizeof a.cpu[0].rom,"%s\\custom rom.bin",root);
     snprintf(a.cpu[1].stage0,sizeof a.cpu[1].stage0,"%s\\selected stage zero.bin",root);
+    snprintf(a.cpu[0].firmware,sizeof a.cpu[0].firmware,"%s\\adapter firmware.bin",root);
     CHECK(desktop_settings_save(&a)); desktop_settings_load(&b,root,file);
     CHECK(b.selected==1 && b.cpu[0].mhz==8 && b.cpu[1].mhz==20);
     CHECK(b.cpu[0].serial && !b.cpu[1].serial && b.cpu[0].turbo && b.cpu[1].muted && b.cpu[1].keyboard_port==4);
@@ -75,6 +76,7 @@ int main(int argc,char **argv)
     }
     CHECK(!strcmp(b.cpu[0].rom,a.cpu[0].rom) && !strcmp(b.cpu[1].stage0,a.cpu[1].stage0));
     CHECK(strcmp(b.cpu[0].stage0,b.cpu[1].stage0));
+    CHECK(!strcmp(a.cpu[0].firmware,b.cpu[0].firmware) && !b.cpu[1].firmware[0]);
     b.cpu[0].mhz=12; CHECK(desktop_settings_save(&b)); desktop_settings_load(&a,root,file);
     CHECK(a.cpu[0].mhz==12 && a.cpu[1].mhz==20 && a.selected==1);
     CHECK(WritePrivateProfileStringA("6502","MHz","invalid",file));

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet('6502','z80','all')][string]$Machine='all',[string]$Executable)
+param([ValidateSet('6502','z80','all')][string]$Machine='all',[string]$Executable,[string]$AdapterFirmware)
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if(!$Executable) { $Executable=Join-Path $repoRoot 'output/emulator/msvc/jre8emu-desktop.exe' }
@@ -16,6 +16,7 @@ foreach($board in $boards) {
     $hashes[$board]=$before
     $rom=Join-Path $repoRoot "output/rom/$board/rom_burn.bin"
     $ini+="[$board]`r`nROM=$rom`r`nSDImage=$image`r`n"
+    if($AdapterFirmware) { $firmware=(Resolve-Path -LiteralPath $AdapterFirmware).Path; $ini+="AdapterFirmware=$firmware`r`n" }
 }
 [IO.File]::WriteAllText($configuration,$ini,[Text.Encoding]::ASCII)
 foreach($board in $boards) {

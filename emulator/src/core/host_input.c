@@ -41,6 +41,7 @@ emu_result emu_host_key(emu_host_input *in,uint8_t scan,bool extended,bool down)
     emu_result result;
     bool was=in->held[index],shift,ctrl;
     in->held[index]=down;
+    if(in->firmware) return push(in,0x80,0,scan,(down?1:0)|(extended?2:0));
     if(!forwarded_key(index)) {
         if(index==0x58 && down&&!was) in->caps=!in->caps;
         return EMU_OK;
@@ -73,6 +74,16 @@ emu_result emu_host_mouse(emu_host_input *in,int dx,int dy,uint8_t buttons)
 {
     emu_result result;
     buttons&=7;
+    if(in->firmware) {
+        bool changed=buttons!=in->mouse_buttons; in->mouse_buttons=buttons;
+        if(!dx && !dy && changed) return push(in,0x82,buttons,0,0);
+        while(dx || dy) {
+            int x=dx>127?127:dx< -127?-127:dx,y=dy>127?127:dy< -127?-127:dy;
+            result=push(in,0x82,buttons,(uint8_t)x,(uint8_t)y); if(result!=EMU_OK) return result;
+            dx-=x; dy-=y;
+        }
+        return EMU_OK;
+    }
     if(buttons!=in->mouse_buttons) {
         in->mouse_buttons=buttons; /* Track physical state even if its packet is lost. */
         result=push(in,0x31,5,buttons,0); if(result!=EMU_OK) return result;
@@ -104,6 +115,13 @@ emu_result emu_host_wheel(emu_host_input *in,int delta)
     }
     return EMU_OK;
 }
+static void firmware_releases(emu_host_input *in,bool clear)
+{
+    unsigned i;
+    for(i=0;i<512;++i) if(in->transmitted[i]) (void)push(in,0x80,0,i&255,i>=256?2:0);
+    (void)push(in,0x31,5,clear?0:in->mouse_buttons,0);
+    for(i=0;i<4;++i) (void)push(in,0x20,i+1,clear?0:in->snes[i],clear?0:in->snes[i]>>8);
+}
 void emu_host_release(emu_host_input *in)
 {
     unsigned i;
@@ -113,6 +131,12 @@ void emu_host_release(emu_host_input *in)
     /* A discarded queue may contain a break for a key no longer held on the
      * host. Reset delivered state too; enumerating current holds cannot find it. */
     in->lost=false;
+    if(in->firmware) {
+        firmware_releases(in,true);
+        memset(in->held,0,sizeof in->held);
+        memset(in->snes,0,sizeof in->snes); in->mouse_buttons=0;
+        return;
+    }
     (void)push(in,0x7f,0,1,0);
     /* Release every forwarded raw key, then clear consumed modifiers. */
     for(i=0;i<512;++i) if(in->held[i] && forwarded_key(i))
@@ -123,6 +147,24 @@ void emu_host_release(emu_host_input *in)
 }
 void emu_host_input_drain(emu_host_input *in,emu_gpio *gpio)
 {
+    if(in->firmware) {
+        while(in->count || in->lost) {
+            uint32_t event; emu_result result;
+            if(!in->count) {
+                in->lost=false; firmware_releases(in,false);
+                if(!in->count) break;
+            }
+            event=in->packets[in->head]; result=emu_adapter_queue(&gpio->adapter,event);
+            if(result==EMU_OVERFLOW) break;
+            if(result!=EMU_OK) { gpio->adapter.avr.fault=result; break; }
+            if((event&255)==0x80) {
+                unsigned scan=(event>>16)&255,flags=event>>24;
+                in->transmitted[scan+((flags&2)?256:0)]=(flags&1)!=0;
+            }
+            in->head=(in->head+1)%EMU_HOST_INPUT_CAPACITY; --in->count;
+        }
+        return;
+    }
     for(;;) {
         if(!in->count && in->lost) {
             unsigned i;

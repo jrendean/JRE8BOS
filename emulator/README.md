@@ -383,3 +383,9 @@ cycles/time are reported. Source revision/dirty status are captured at CMake
 configuration time; use the same clean revision and rebuild for reproducibility.
 Checksums detect differences; they do not authenticate files. Faulted snapshots
 can be loaded for inspection, remain paused/faulted, and cannot resume execution.
+
+Optional input firmware: select a raw ATtiny861A `.bin` in desktop Settings,
+or pass `--adapter-firmware FILE` to the CLI. The firmware runs at nominal
+8 MHz with digital PS/2/SNES devices; leaving the path blank selects packet
+input. Format-5 snapshots require the same firmware when loading. See
+[firmware backend and validation](docs/ADAPTER_FIRMWARE.md#runtime-firmware-backend).

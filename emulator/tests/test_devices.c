@@ -135,15 +135,24 @@ static void test_sd(void)
     /* A good first block advances the address. A bad second block enters
      * neither programming busy nor a third data phase, and CMD12 works. */
     CHECK(command(&s,25,0,0x03,&tick)==0);
+    CHECK(s.written_blocks==0);
     transfer(&s,0xfc,&tick);
     for(i=0;i<514;++i) transfer(&s,0,&tick);
     CHECK(transfer(&s,0xff,&tick)==5 && transfer(&s,0xff,&tick)==0);
+    CHECK(s.written_blocks==1);
     tick+=250000;
     transfer(&s,0xfc,&tick);
     for(i=0;i<512;++i) transfer(&s,0x88,&tick);
     transfer(&s,0,&tick); transfer(&s,0,&tick);
     CHECK(transfer(&s,0xff,&tick)==0x0b && transfer(&s,0xff,&tick)==0xff);
     CHECK(command(&s,12,0,0x61,&tick)==0);
+    CHECK(command(&s,55,0,0x65,&tick)==0);
+    CHECK(command(&s,22,0,0x43,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==0xff && transfer(&s,0xff,&tick)==0xfe);
+    for(i=0;i<3;++i) CHECK(transfer(&s,0xff,&tick)==0);
+    CHECK(transfer(&s,0xff,&tick)==1);
+    CHECK(transfer(&s,0xff,&tick)==0x10 && transfer(&s,0xff,&tick)==0x21);
+    CHECK(command(&s,22,0,0x43,&tick)==4);
     CHECK(emu_sd_sector_read(&s,0,check)==EMU_OK && check[1]==0);
     CHECK(emu_sd_sector_read(&s,1,check)==EMU_OK && check[1]==0);
     CHECK(command(&s,25,0,0x03,&tick)==0);

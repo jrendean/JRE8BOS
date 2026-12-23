@@ -128,6 +128,21 @@ static void test(const char *name)
         CHECK(emu_runner_cycles(&r,1)==EMU_OK);
         CHECK(emu_replay_run(&log,&r,&input,1)==EMU_INVALID);
     }
+    {
+        uint8_t header[8];
+        m->vera.card.written_blocks=1;
+        CHECK(emu_snapshot_save(&r,&input,"write-status.state")==EMU_OK);
+        file=fopen("write-status.state","rb"); CHECK(file);
+        CHECK(fread(header,1,8,file)==8 && header[7]==2 && !fclose(file));
+        CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
+        m->vera.card.written_blocks=0;
+        CHECK(emu_snapshot_load(&r,&input,"write-status.state")==EMU_OK);
+        CHECK(m->vera.card.written_blocks==1);
+        CHECK(emu_snapshot_digest(&r,&input,after)==EMU_OK && !memcmp(before,after,32));
+        CHECK(emu_snapshot_load(&r,&input,"expected.state")==EMU_OK);
+        CHECK(m->vera.card.written_blocks==0); /* Original format-1 file. */
+        CHECK(!remove("write-status.state"));
+    }
     emu_replay_free(&log); emu_runner_destroy(&r); emu_machine_destroy(m); free(m);
     CHECK(!remove("checkpoint.state") && !remove("expected.state") && !remove("actual.state") && !remove("inputs.replay"));
     CHECK(!remove("snapshot-base.img"));

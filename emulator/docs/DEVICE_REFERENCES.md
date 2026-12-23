@@ -58,3 +58,8 @@ rules. Rejected data produces a CRC/write error token and leaves no programming
 busy period. It ends the data phase so the host can issue CMD12. Successful
 blocks remain written to the overlay. The normal stop token and chip-select
 release clear the transfer's write state.
+
+ACMD22 returns the successful-block count from the most recent write command
+as four big-endian bytes with CRC16. A rejected payload preserves the count
+of preceding accepted blocks. Power reset clears it. Snapshots use a format-2
+extension when the count is nonzero and continue loading format-1 files.

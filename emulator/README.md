@@ -333,7 +333,9 @@ Small development images do not represent a commercially conforming SDHC capacit
 transactions, host input and SD overlay. Resume using `--snapshot-in FILE`
 with the same `--machine`, ROM and base image. Supply `--cpu-hz` as usual;
 the snapshot restores its saved frequency and `--cycles` runs additional cycles.
-Snapshot format 1 encodes explicit little-endian fields and a checksum; it is
+Snapshots encode explicit little-endian fields and a checksum. Format 2 adds
+the SD successful-block count used by ACMD22. Saves without that state retain
+format 1, and both formats can be loaded. The stored state is
 not a native struct dump. It supports the built-in CPU scheduler and excludes
 custom scheduled events and interrupt-acknowledge callbacks. Host terminal
 contents, settings and queued speaker samples are outside the snapshot.

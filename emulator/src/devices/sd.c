@@ -142,6 +142,7 @@ void emu_sd_power(emu_sd *s,bool powered)
     s->app=false; s->crc_enabled=false; s->startup_clocks=0; s->command_count=0;
     s->response_at=s->response_count=s->write_count=0;
     s->write_pending=s->multi_write=s->multi_read=false; s->busy_until=0;
+    s->written_blocks=0;
     /* Completed sectors persist in the overlay. An incomplete token is lost. */
 }
 void emu_sd_serialize(emu_sd *card,emu_state_stream *s)
@@ -250,7 +251,7 @@ static void command(emu_sd *s)
     switch(cmd) {
     case 0:
         s->idle=true; s->initialized=false; s->response[1]=1; s->crc_enabled=false;
-        s->multi_read=s->multi_write=s->write_pending=false; break;
+        s->multi_read=s->multi_write=s->write_pending=false; s->written_blocks=0; break;
     case 6: {
         unsigned group;
         if(app) { s->response[1]|=4; break; } /* ACMD6 is from native SD mode. */
@@ -323,12 +324,18 @@ static void command(emu_sd *s)
         if(arg>=s->sectors) { s->response[1]=0x20; break; }
         if(emu_sd_sector_read(s,arg,data)!=EMU_OK) { s->response[2]=1; s->response_count=3; break; }
         data_reply(s,data,512); s->multi_read=cmd==18; s->read_lba=arg+1; break;
+    case 22:
+        if(!app) { s->response[1]|=4; break; }
+        if(!s->initialized) break;
+        data[0]=(uint8_t)(s->written_blocks>>24); data[1]=(uint8_t)(s->written_blocks>>16);
+        data[2]=(uint8_t)(s->written_blocks>>8); data[3]=(uint8_t)s->written_blocks;
+        data_reply(s,data,4); break;
     case 24: case 25:
         if(!s->initialized) { s->response[1]=1; break; }
         if(s->write_protected) { s->response[1]=0x40; break; }
         if(s->sdsc) { if(arg&511) { s->response[1]=0x40; break; } arg>>=9; }
         if(arg>=s->sectors) { s->response[1]=0x20; break; }
-        s->write_lba=arg; s->write_count=0; s->write_pending=true;
+        s->write_lba=arg; s->write_count=0; s->written_blocks=0; s->write_pending=true;
         s->multi_write=cmd==25; break;
     case 23: if(!app) s->response[1]|=4; break;
     case 51:
@@ -392,6 +399,7 @@ uint8_t emu_sd_transfer(emu_sd *s,uint8_t data,emu_tick tick)
                 if(response==0x05) {
                     s->write_pending=s->multi_write;
                     ++s->write_lba;
+                    ++s->written_blocks;
                     s->busy_until=tick>UINT64_MAX-250000?UINT64_MAX:tick+250000;
                 } else {
                     /* A rejected payload is not programmed. End the data

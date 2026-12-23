@@ -71,6 +71,14 @@ static void input_state(emu_state_stream *s,emu_host_input *o)
 #undef F
     EMU_FIELDS(s,o,f);
 }
+static void write_status_state(emu_state_stream *s,emu_sd *card,unsigned version)
+{
+    static const emu_state_field f[]={EMU_FIELD(emu_sd,written_blocks,4)};
+    if(version==1) return;
+    EMU_FIELDS(s,card,f);
+    if(s->reading && (!card->written_blocks || card->written_blocks>card->sectors ||
+       card->written_blocks>card->writes)) s->failed=true;
+}
 static void runner_state(emu_state_stream *s,emu_runner *o)
 {
 #define F(M,W) EMU_FIELD(emu_runner,M,W)
@@ -126,9 +134,11 @@ emu_result emu_snapshot_save(emu_runner *r,emu_host_input *input,const char *pat
     if(r->machine->vera.card.image && emu_file_same(r->machine->vera.card.image,path)) return EMU_INVALID;
     result=identity(r,header+12); if(result!=EMU_OK) return result;
     header[8]=(uint8_t)r->machine->board->id;
+    if(r->machine->vera.card.written_blocks) header[7]=2;
     result=emu_file_begin(path,&s.file,&temporary); if(result!=EMU_OK) return result;
     emu_sha256_init(&s.hash); emu_state_bytes(&s,header,sizeof header);
     runner_state(&s,r); machine_state(&s,r->machine); input_state(&s,input?input:&empty);
+    write_status_state(&s,&r->machine->vera.card,header[7]);
     emu_sha256_finish(&s.hash,digest);
     if(!s.failed && fwrite(digest,1,32,s.file)!=32) s.failed=true;
     return emu_file_finish(s.file,temporary,path,!s.failed);
@@ -140,8 +150,10 @@ emu_result emu_snapshot_digest(emu_runner *r,emu_host_input *input,uint8_t diges
     if(!r->cpu || r->scheduler.count!=1 || r->int_ack) return EMU_UNIMPLEMENTED;
     result=identity(r,header+12); if(result!=EMU_OK) return result;
     header[8]=(uint8_t)r->machine->board->id;
+    if(r->machine->vera.card.written_blocks) header[7]=2;
     emu_sha256_init(&s.hash); emu_state_bytes(&s,header,sizeof header);
     runner_state(&s,r); machine_state(&s,r->machine); input_state(&s,input?input:&empty);
+    write_status_state(&s,&r->machine->vera.card,header[7]);
     emu_sha256_finish(&s.hash,digest); return s.failed?EMU_IO_ERROR:EMU_OK;
 }
 emu_result emu_snapshot_load(emu_runner *r,emu_host_input *input,const char *path)
@@ -158,10 +170,12 @@ emu_result emu_snapshot_load(emu_runner *r,emu_host_input *input,const char *pat
     draft->vera.card.image=r->machine->vera.card.image; draft->vera.card.sectors=r->machine->vera.card.sectors;
     memcpy(draft->vera.card.base_digest,r->machine->vera.card.base_digest,32);
     s.reading=true; emu_sha256_init(&s.hash); emu_state_bytes(&s,header,sizeof header);
-    if(s.failed || memcmp(header,"J8STATE\1",8) || header[8]!=r->machine->board->id ||
+    if(s.failed || memcmp(header,"J8STATE",7) || (header[7]!=1 && header[7]!=2) ||
+       header[8]!=r->machine->board->id ||
        header[9] || header[10] || header[11] || memcmp(rom,header+12,32)) goto done;
     if(emu_runner_init(&candidate,draft,10000000)!=EMU_OK) { result=EMU_IO_ERROR; goto done; }
     initialized=true; runner_state(&s,&candidate); machine_state(&s,draft); input_state(&s,&host);
+    write_status_state(&s,&draft->vera.card,header[7]);
     emu_sha256_finish(&s.hash,actual);
     if(s.failed || fread(expected,1,32,s.file)!=32 || memcmp(expected,actual,32) ||
        fgetc(s.file)!=EOF || ferror(s.file) || !valid(&candidate,&host)) goto done;

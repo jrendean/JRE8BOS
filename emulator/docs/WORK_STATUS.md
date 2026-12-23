@@ -376,3 +376,34 @@ than CTRL.ADDRSEL's current pointer. DATA1 and a write crossing a word boundary
 now check the registered RAM word as well as the returned byte. Native MSVC,
 GCC and Clang pass the focused bus and independent graphics/composer fixtures.
 Logs: `output/logs/emulator-finish/wrapup-bus-*`.
+
+## Existing-profile software completion, 2026-12-23
+
+The existing 6502/Z80 rev4 VGA software batches are complete within the accuracy
+matrix's stated contract. Both full VERA/PSG/GAME runs pass with identical GAME
+frames. Both CPUs also pass shell, DIR, DATE and BANK VERIFY, deterministic SD
+image generation and unchanged base images:
+`output/emulator/smoke/30f1082332a7488bba7ee9c2ba412800/`.
+CLI snapshot/debug/overlay acceptance is under
+`output/tests/emulator-state/ee37e541ce124dcc8a6413d5524b7f2f/`.
+
+Both desktop profiles pass using the actual wheel-enabled ATtiny firmware
+(`output/emulator/desktop-smoke/2c9c2048ac384b74a3b5b0f9b2d2e198/`), and
+both extracted static-runtime executables pass packet-backend desktop checks
+(`output/emulator/desktop-smoke/42491876eca5403d9b2eb5c423d20ad9/`).
+The desktop harness now allows 180 seconds of host time for the same bounded
+guest cycles and success assertions: the older 60-second limit timed out once
+on Z80 while other CPU-heavy checks ran. The rerun passes both profiles.
+
+The Windows archive is `output/emulator/packages/jre8emu-0.1.0-windows-x64.zip`;
+its generated `verification.json` records source identity and archive checksum.
+Final logs use `output/logs/emulator-finish/wrapup-*`. Native MSVC has 23 tests;
+portable GCC/Clang have 25, including both offline instruction-vector gates.
+No guest or SD staging files changed, so no card update is required.
+
+Pending boundaries remain explicit: exact installed VERA bitstream/source
+identity, board CDC/electrical/LCD/analog measurements and physical controller
+checks. Composite/interlace and FX beyond the pinned rev4 VGA profile remain
+unsupported; this completion does not claim those features or full silicon
+equivalence. Previously supplied version bytes and missing 6502 RTC/amplifier
+facts remain recorded above; no repeated capture or board action is requested.

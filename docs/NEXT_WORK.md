@@ -1,6 +1,6 @@
 # Next work
 
-Updated 2026-12-11. This is the **single project-level ordered backlog**.
+Updated 2026-12-23. This is the **single project-level ordered backlog**.
 [WORK_STATUS](WORK_STATUS.md) records accepted behavior and pending checks;
 [ROADMAP](ROADMAP.md) explains longer-term direction. Domain plans specify
 features, not a second competing project queue. Historical progress logs are
@@ -220,5 +220,8 @@ inferring it from software tests.
    CMD27 CSD programming/protection and negative-command coverage. Output modes/FX
    compatibility beyond the pinned rev4 VGA profile, installed-module identity
    and physical measurements remain pending separately.
-7. The current build passes both-guest, desktop, portable and extracted-package
-   acceptance. Repeat the affected checks when addressing the open work in step 6.
+7. Existing-profile software completion is accepted for the pinned rev4 VGA
+   contract: both-guest, firmware/packet desktop, portable, sanitizer and
+   extracted-package checks pass. No guest/card update is required. Future
+   compatibility work needs an identified target; physical measurements remain
+   pending as previously agreed. [Completion record](../emulator/docs/WORK_STATUS.md#existing-profile-software-completion-2026-12-23).

@@ -246,10 +246,12 @@ produces identical initial GAME BMP files on both CPUs (SHA-256
 The desktop regression under `output/emulator/desktop-smoke/fdded16c83354ae1b4232108e5c09260/`
 passes the paused-panel and control-region invalidation checks on both CPUs.
 
-Remaining accuracy limits include the source-revision versus flashed-module
-identity, pixel-fetch/VRAM contention, sprite renderer time limits and analog/
-interlaced output. Snapshot graphics and these functional app passes do not
-establish full FPGA cycle accuracy or audible speaker equivalence.
+The current acceptance matrix above supersedes the historical snapshot-renderer
+limits: VRAM contention, renderer cutoff and VGA composition now run on clocked
+pipelines with independent RTL fixtures. Flashed-module identity, board CDC
+phase, alternate output modes/FX and physical analog/electrical measurements
+remain open. These software results do not establish full silicon timing or
+audible speaker equivalence.
 
 Before claiming timing accuracy, record exact board/CPU/FPGA identity, clock
 domains, source and firmware hashes, bus granularity, wait states, independent

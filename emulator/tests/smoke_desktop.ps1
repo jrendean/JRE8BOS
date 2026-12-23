@@ -27,7 +27,9 @@ foreach($board in $boards) {
     $arguments=@('--machine',$board,'--settings',('"'+$configuration+'"'),'--smoke-test',('"'+$report+'"'))
     if($Machine -eq 'all') { $arguments+='--smoke-switch' }
     $process=Start-Process -FilePath $Executable -ArgumentList $arguments -WindowStyle Hidden -PassThru
-    if(!$process.WaitForExit(60000)) {
+    # Clocked FPGA pipelines add host work. Keep the guest cycle/report gates,
+    # but allow loaded or slower hosts enough wall time to finish them.
+    if(!$process.WaitForExit(180000)) {
         # Only stop the process created by this test, never a user's emulator session.
         $process.Kill(); throw "Desktop test timed out for $board; artifacts: $runRoot"
     }

@@ -1,6 +1,6 @@
 # Work status
 
-Updated 2026-12-11. This is the **current implementation and acceptance record**.
+Updated 2026-12-23. This is the **current implementation and acceptance record**.
 Priorities live only in [NEXT_WORK](NEXT_WORK.md); architectural direction is in
 [ROADMAP](ROADMAP.md). Detailed measurements/hashes belong to their bounded
 reports, and [COMPLETED](COMPLETED.md) is an index. Earlier chronological status
@@ -230,7 +230,7 @@ facts remain explicit; no guest behavior, deployment or hardware retest changes.
 | BENCH | Checked 32-bit totals and block-range preflight pass compiler/native checks on both CPUs; committed as `f1e1ee9`. [Contract](performance/BENCH.md). No manual test required. |
 | SIEVE | Standard-C and native kernels, scoped compiler profiles and one-command comparison accepted on both 10-MHz boards; emulator frame counts match. [Evidence](performance/SIEVE.md). Not full CPU conformance. |
 | Code audit / provenance | Repository-wide review and software/hardware follow-ups are complete with explicit review levels. Known missing origin/license facts remain in [THIRD_PARTY](../THIRD_PARTY.md). [Coverage and limits](audit/CODE_AUDIT.md). Reuse/readability review is now a standing rule, not an open full-audit milestone. |
-| Emulator / output tooling | Functional two-CPU core/frontend and automatic guest checks exist; feature work stays paused. Generated output, logs/tests/experiments and managed SD images have defined folders. [Accuracy](../emulator/docs/ACCURACY.md), [output layout](BUILD_OUTPUT.md). |
+| Emulator / output tooling | Resumed existing-CPU software batches include persistence/debug/replay, optional native ATtiny firmware, clocked rev4 VGA/audio/VRAM pipelines, SD CSD programming and extracted Windows delivery. Independent RTL, CPU vectors, MSVC/GCC/Clang and both-guest checks are retained. Installed VERA identity and physical measurements stay pending; alternate output modes/FX are unsupported beyond the pinned VGA profile. [Current evidence](../emulator/docs/WORK_STATUS.md), [accuracy](../emulator/docs/ACCURACY.md), [output layout](BUILD_OUTPUT.md). |
 
 ## Acceptance policy
 

@@ -121,3 +121,24 @@ MSVC, GCC and Clang each pass 16 local CTest cases. Logs are under
 `output/logs/emulator-finish/control-*.log`. No production CPU or guest code
 changed. These additions do not replace pinned external full-instruction
 vectors, variant-specific undefined behavior research, or physical captures.
+
+## Physical decimal arithmetic comparison, 2026-12-22
+
+A 202-byte RAM diagnostic at `$6000` preserves A/X/Y/P, exercises twelve
+valid-BCD ADC/SBC cases and writes A plus P masked with `$CB` at `$6200`.
+The mask retains N/V/D/Z/C. `DEBUG LOADHEX`, `DEBUG RUN $6000` and
+`DEBUG DUMP $6200 24` require no SD update. The installed W65C02S and the
+production adapter both returned these result/flag pairs:
+
+```text
+00 0A  10 08  00 0B  00 4B  00 0B  80 C8
+00 0B  99 88  99 88  79 49  00 0B  08 09
+```
+
+The first six are ADC and the rest SBC. Exact operands, carry inputs and
+observed expectations are retained in `test_cpu_arithmetic.c`. This adds
+physical decimal overflow checks without deriving V from binary arithmetic.
+It does not establish physical instruction duration, reset or invalid BCD.
+Logs: `output/logs/emulator-physical/20261222-decimal/`; upload generator and
+raw diagnostic: `output/experiments/6502-decimal/`. Both ports were closed
+and both boards remain at their shell prompts after the RAM-only diagnostics.

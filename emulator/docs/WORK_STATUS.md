@@ -284,3 +284,9 @@ The previous four-packet assertion assumed one packet per frame and failed
 against the current staged guest, which correctly combined all four. Both
 6502 and Z80 full guest runs now pass, including identical initial GAME frames
 and unchanged base SD images. Logs: `output/logs/emulator-finish/guest-burst-*`.
+
+Twelve physical W65C02S decimal ADC/SBC cases now match the production adapter,
+including N/V/D/Z/C and both carry inputs. Those observed expectations are
+retained in the public-adapter arithmetic fixture; MSVC and Linux GCC/Clang
+pass. [Physical procedure and limits](CPU_CONFORMANCE.md#physical-decimal-arithmetic-comparison-2026-12-22).
+No SD update was needed, and both boards returned to their shell prompts.

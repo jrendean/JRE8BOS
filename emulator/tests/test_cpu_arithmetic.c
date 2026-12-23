@@ -65,6 +65,29 @@ static unsigned test_6502(void)
     return count;
 }
 
+static void test_physical_6502_decimal(void)
+{
+    /* A and masked NV-D-ZC bytes read from the physical W65C02S, 2026-12-22.
+     * In particular, check V instead of deriving it from a binary-only oracle. */
+    static const uint8_t cases[][6]={
+        {0x69,0x00,0x00,0,0x00,0x0a},{0x69,0x09,0x01,0,0x10,0x08},
+        {0x69,0x99,0x01,0,0x00,0x0b},{0x69,0x50,0x50,0,0x00,0x4b},
+        {0x69,0x99,0x00,1,0x00,0x0b},{0x69,0x79,0x00,1,0x80,0xc8},
+        {0xe9,0x00,0x00,1,0x00,0x0b},{0xe9,0x00,0x01,1,0x99,0x88},
+        {0xe9,0x00,0x00,0,0x99,0x88},{0xe9,0x80,0x01,1,0x79,0x49},
+        {0xe9,0x50,0x50,1,0x00,0x0b},{0xe9,0x10,0x01,0,0x08,0x09}
+    };
+    emu_cpu *cpu=emu_cpu_create(EMU_6502); unsigned i; if(!cpu) exit(1);
+    memset(memory,0,sizeof memory); memory[0xfffd]=0x80;
+    for(i=0;i<sizeof cases/sizeof cases[0];++i) {
+        const uint8_t *c=cases[i];
+        uint8_t program[]={0xf8,c[3]?0x38:0x18,0xa9,c[1],c[0],c[2],0xdb};
+        memcpy(memory+0x8000,program,sizeof program);
+        verify("physical 65C02",c[0],1,c[1],c[2],c[3],execute(cpu),c[4],c[5],0xcb);
+    }
+    emu_cpu_destroy(cpu); puts("PASS: 12 physical W65C02S decimal ADC/SBC result/flag cases");
+}
+
 enum { ADD,ADC,SUB,SBC,CP,AND,XOR,OR };
 static unsigned test_z80(void)
 {
@@ -105,6 +128,7 @@ static unsigned test_z80(void)
 int main(void)
 {
     unsigned count=test_6502(); count+=test_z80();
+    test_physical_6502_decimal();
     printf("PASS: %u independent CPU arithmetic vectors; no physical timing claim\n",count);
     return 0;
 }

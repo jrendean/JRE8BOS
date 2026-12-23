@@ -63,6 +63,11 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Validate the changed behavior with focused automatic checks. State the exact
   scope of remaining hardware work and keep manual input/output short; do not
   reopen unrelated accepted suites or claim the whole audit complete from a scan.
+- User direction (2026-12-23): run only targeted and/or relevant tests for each
+  change. Do not run all tests after every edit or completed step. Once all
+  planned work is finished, run the entire test suite as the final acceptance
+  gate. Reuse passing results during implementation unless a relevant change
+  or failure requires another run; documentation-only notes do not restart tests.
 - Budget validation as part of the change: choose the smallest fixtures covering
   its consumers and failure boundaries, run independent checks together where
   practical, and keep full logs under `output/logs` while reporting short results.

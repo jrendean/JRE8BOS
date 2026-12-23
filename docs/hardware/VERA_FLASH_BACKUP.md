@@ -254,9 +254,21 @@ with the same June 15, 2025 build date. Matching prefixes do not establish
 that the complete flash contents of both boards are identical.
 
 The new timer records 3.9742226 seconds (about 1031 bytes/second), excluding
-the human jumper-restoration wait. A timed Z80 read at 38400 is still needed
-to quantify the baud change's benefit. A full Z80 capture, repeated full
-reads and a 6502 faster-rate physical check remain pending.
+the human jumper-restoration wait.
+
+The subsequent `z80-38400-test.bin` read completed at 38400 in 4.0361283
+seconds (about 1015 bytes/second), with `-CompareWith` against the fast read.
+Both saved files independently hash to the SHA-256 above. This also verifies
+that a normal-speed launch works after returning from a faster transfer.
+The paired times differ by only about 1.5%; with one sample at each rate,
+this does not establish a meaningful speed improvement. The UART baud rate
+appears to be a small part of the current total cost; CPU/SPI/CRC/host overhead
+would need profiling before choosing an optimization. Do not claim a threefold
+speedup from the threefold baud increase. A linear estimate from the short
+capture is about 34 minutes for 2 MiB, not a full-transfer measurement.
+
+A full Z80 capture, repeated full reads and a 6502 faster-rate physical check
+remain pending.
 
 PC startup regression checks additionally execute the real `-Port` binding and
 failed-open path, then inject only an in-memory serial constructor to check

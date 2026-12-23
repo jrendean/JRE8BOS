@@ -240,7 +240,10 @@ open despite the confirmed image header and complete saved firmware.
 The follow-up app/receiver can temporarily negotiate 57600/115200 and restore
 the console divisor. The updated Z80 app completed a 4096-byte physical read
 at 115200 on COM4 in 3.974 seconds, excluding the jumper wait; its independent
-checksums match both 6502 short reads. A timed 38400 Z80 baseline and 6502
-faster-rate physical check remain pending. Fresh COM files must be installed
+checksums match both 6502 short reads. A matching 38400 Z80 read completed in
+4.036 seconds and passed comparison with the fast capture. The roughly 1.5%
+timing difference from this single paired sample does not establish meaningful
+acceleration; profile before choosing further speed work. Full Z80 readback
+and the 6502 faster-rate physical check remain pending. Fresh COM files must be installed
 before using the new speed option. Transfer timing now excludes the unattended
 JP1-restoration wait.

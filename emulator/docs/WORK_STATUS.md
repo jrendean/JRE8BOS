@@ -290,3 +290,9 @@ including N/V/D/Z/C and both carry inputs. Those observed expectations are
 retained in the public-adapter arithmetic fixture; MSVC and Linux GCC/Clang
 pass. [Physical procedure and limits](CPU_CONFORMANCE.md#physical-decimal-arithmetic-comparison-2026-12-22).
 No SD update was needed, and both boards returned to their shell prompts.
+
+The native ATtiny861A execution core passes the same firmware pin fixture as
+simavr, using both standard and wheel-enabled images. All 1,572,864 independent
+arithmetic cases and control/GPIO/error tests pass under MSVC, GCC and Clang.
+Logs: `output/logs/emulator-finish/avr-core-final-*`. The packet model remains
+the runtime input backend until the scheduling/integration batch below.

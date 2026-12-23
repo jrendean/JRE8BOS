@@ -1,6 +1,9 @@
 /* Optional simavr fixture for ATtiny861A GPIO and shared PCINT vector.
  * Register map: Atmel 8197C-AVR-05/11, sections 9, 10 and register summary.
  * See docs/ADAPTER_FIRMWARE.md for dependency and coverage. */
+#ifdef JRE8EMU_AVR_FIXTURE
+#include "native_avr_fixture.h"
+#else
 #include "sim_avr.h"
 #include "sim_io.h"
 #include "sim_irq.h"
@@ -78,6 +81,7 @@ static unsigned readpin(avr_t *a,char port,unsigned bit)
     avr_ioport_state_t state={0}; avr_ioctl(a,AVR_IOCTL_IOPORT_GETSTATE(port),&state);
     return (state.pin>>bit)&1;
 }
+#endif
 static uint32_t message(avr_t *a)
 {
     uint32_t value=0; drive(a,'B',0,1);run(a,300);
@@ -191,7 +195,9 @@ int main(int argc,char **argv)
     }
     avr_t *a=&model.core;
     avr_init(a);
+#ifndef JRE8EMU_AVR_FIXTURE
     a->log=0;
+#endif
     memcpy(a->flash,flash,n);
     drive(a,'B',0,0); drive(a,'B',1,0);
     drive(a,'B',4,1); drive(a,'B',5,1);

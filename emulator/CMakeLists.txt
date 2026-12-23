@@ -28,6 +28,7 @@ add_library(jre8emu_core STATIC
     src/cpu/w65c02.c
     src/cpu/cpu.c
     src/cpu/z80.c
+    src/cpu/avr.c
     src/machines/board.c
     src/devices/mmu.c)
 target_sources(jre8emu_core PRIVATE src/devices/uart.c)
@@ -49,6 +50,10 @@ add_executable(jre8emu src/frontend/headless/main.c)
 target_include_directories(jre8emu PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(jre8emu PRIVATE jre8emu_core)
 add_executable(jre8emu_app_tests tests/test_vera_apps.c)
+add_executable(jre8emu_adapter_tests tests/adapter/test_firmware.c)
+target_compile_definitions(jre8emu_adapter_tests PRIVATE JRE8EMU_AVR_FIXTURE)
+target_include_directories(jre8emu_adapter_tests PRIVATE ../src/firmware/Input)
+target_link_libraries(jre8emu_adapter_tests PRIVATE jre8emu_core)
 target_link_libraries(jre8emu_app_tests PRIVATE jre8emu_core)
 if(WIN32)
     add_executable(jre8emu-desktop WIN32 src/frontend/desktop/main.c src/frontend/desktop/audio_win32.c src/frontend/desktop/settings.c)
@@ -60,6 +65,9 @@ if(WIN32)
 endif()
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(jre8emu_avr_tests tests/test_avr.c)
+    target_link_libraries(jre8emu_avr_tests PRIVATE jre8emu_core)
+    add_test(NAME avr_core COMMAND jre8emu_avr_tests)
     add_library(jre8emu_vectors SHARED tests/vector_6502.c tests/vector_z80.c src/core/state.c src/core/hash.c)
     target_include_directories(jre8emu_vectors PRIVATE include)
     add_executable(jre8emu_binding_tests tests/test_bindings.c)

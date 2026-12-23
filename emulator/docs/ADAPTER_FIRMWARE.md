@@ -39,3 +39,27 @@ Evidence is in `output/logs/emulator-finish/adapter-mouse-*.log`.
 This nominal digital fixture uses an 8 MHz core and settled GPIO levels.
 Additional PS/2 failure cases, complete MCU peripherals, measured pin timing
 and integration into the guest scheduler remain open.
+
+## Native ATtiny execution core
+
+`src/cpu/avr.c` independently implements the ATtiny861A instruction/register
+subset used by the supplied adapter firmware, including SRAM/stack, SREG,
+GPIO and shared pin-change interrupts. It uses Microchip's AVRe instruction
+cycle counts. Unsupported opcodes, peripherals, clock prescalers and invalid
+data addresses return explicit errors. This is the existing input peripheral,
+not another supported host CPU board.
+
+The normal build supplies `jre8emu_adapter_tests FIRMWARE_BIN`. It runs the
+same maintained pin sequences and expected packets as the simavr fixture;
+no firmware or simulator is bundled. Both recorded standard and wheel images
+pass keyboard/parity/recovery, mouse negotiation/motion, SNES and host transfer.
+CTest independently checks 1,572,864 arithmetic/flag cases plus skip/call/stack,
+interrupt delay, pin toggling and fault boundaries. Instruction commits are
+coarse boundaries; this is not an electrical or complete MCU model. Timers,
+ADC, EEPROM, programming and unrelated instructions are outside this core.
+Runtime scheduling/host-input integration is the next batch.
+
+Behavioral reference: Microchip Technology [AVR Instruction Set Manual,
+DS40002198B, 2021](https://ww1.microchip.com/downloads/en/DeviceDoc/AVR-InstructionSet-Manual-DS40002198.pdf).
+The independently written executor imports no simulator code or publication
+text. Register/pin geometry uses the previously recorded Atmel 8197C datasheet.

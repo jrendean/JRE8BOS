@@ -23,6 +23,7 @@ use local code and do not download any upstream source.
 | `fpga/source/video/video_vga.v` | `d25364e72ef25fd017584b98ca7719281ca9558eed4cdaec7fda82f5522e9d3e` |
 | `fpga/source/graphics/composer.v` | `b4c0fc904c05ba404be3b7306395dfa1001c2a8ef11c93cfe5f9f998f544efa0` |
 | `fpga/source/graphics/sprite_renderer.v` | `33cbb1f13f6516b036ea59f1ee760637bbf92fc4106e15c1a4e21e59692268b2` |
+| `fpga/source/graphics/layer_renderer.v` | `e980ec293277de523d295e9c4fec84dee17c49c27a70e3a45ee2384f9d99f083` |
 | `fpga/source/vram_if.v` | `73cef1df427d9d393d77cec48eea73f5910c4030ad549a1d4381c0fa8d18c96f` |
 | `LICENSE` | `85eb364d52c3eef12f4ae0bd61970dbd415f411f1bc3acb4acc63c77638be15e` |
 
@@ -32,6 +33,8 @@ history of the free-running LFSR. FPGA output pipeline latency, subsample
 register changes, FIFO edge/partial-frame timing, analog output and exact
 installed revision remain open. Video presentation is still a snapshot; headless VGA
 line/blank events and sprite collision accumulation now advance independently.
+The layer renderer applies the bitmap palette offset to 2/4/8 bpp and uses
+palette indices 0 and 1 directly in the 1bpp bitmap mode, as in the pinned RTL.
 The composer has a separate early frame reset and one-line lookahead; tests
 record its RTL counter phase and 40ns LINE-to-ISR delay, not an assumed 60Hz
 host timer. VSYNC is latched at the end of visible line 479 even with IEN zero.

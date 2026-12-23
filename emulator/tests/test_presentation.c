@@ -39,6 +39,10 @@ static void test_video(void)
     /* Eight-bit pixels >=16 do not receive palette offset. */
     v->regs[13]=7; v->vram[0x4000]=0x21;
     emu_vera_render(v,pixels); CHECK(pixels[0]==0xffffff);
+    /* The 1bpp bitmap bypasses the palette offset, even when it is nonzero. */
+    v->regs[13]=4; v->vram[0x4000]=0x80; color(v,17,0x0f0);
+    emu_vera_render(v,pixels); CHECK(pixels[0]==0xff0000 && pixels[1]==0);
+    v->regs[13]=7; v->vram[0x4000]=0x21;
     /* Equal-depth overlapping sprites: lower index wins. */
     v->composer[0][0]=0x41;
     v->vram[0x1fc00]=0x80; v->vram[0x1fc06]=12; v->vram[0x1000]=0x20;

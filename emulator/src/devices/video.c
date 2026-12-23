@@ -20,7 +20,8 @@ static unsigned layer(const emu_vera *v,unsigned index,unsigned x,unsigned y)
     if(config&4) {
         w=(r[2]&1)?640:320;
         color=packed(v,base,y*w+x,bpp);
-        return palette_offset(color,r[4]&15);
+        /* Rev4 applies the bitmap palette offset only to 2/4/8 bpp. */
+        return bpp==1?color:palette_offset(color,r[4]&15);
     }
     w=(r[2]&1)?16:8; h=(r[2]&2)?16:8;
     mapw=32u<<((config>>4)&3); maph=32u<<(config>>6);

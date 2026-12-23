@@ -319,3 +319,8 @@ continuations. Archived snapshot formats 1-5 migrate and resume in new format 6.
 Native MSVC passes 21 CTests and Linux GCC/Clang 23; both real VERA/PSG/GAME
 runs and the optional AVR backend pass. [Contract, reference and evidence](AUDIO_RTL.md).
 No physical speaker/analog or installed-bitstream accuracy claim is added.
+
+The clocked layer/sprite engines and shared VRAM arbiter now match 12,800
+independent RTL clocks and complete final line buffers across sixteen cases.
+MSVC passes 22 CTests; GCC and Clang pass 24 each. Runtime buffer/composer
+integration remains open. [Evidence and reproduction](GRAPHICS_RTL.md).

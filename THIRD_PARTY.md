@@ -33,6 +33,11 @@ not assign an outbound project license.
 
 Additional unresolved source records found during the remaining audit:
 
+- `src/drivers/font_code437_8x8.bin` is the same 2048-byte Agfa font payload
+  identified above (same SHA256). It is source/reference data, not an additional
+  linked ROM font. Its original-author/terms exception is identical to the C
+  initializer's; neither copy receives a project-authored license by inference.
+
 - `emulator/src/devices/lcd.c` contains a conventional printable 5x7 glyph
   table without a recorded immediate source, author or license. Similarity to
   other classic display fonts is insufficient evidence to assign their terms.

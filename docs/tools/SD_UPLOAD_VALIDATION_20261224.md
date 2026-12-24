@@ -86,8 +86,10 @@ with PC companion files, checksums and retained notices. Keep each CPU's
 EDIT/VI/ELIB package together. All 28 on-card deployment CRCs match, and both
 boards pass the 21-check upload sequence, scoped utility checks and VI/EDIT
 two-buffer load/save/switch checks. Those accepted runs remove their scratch
-files and restore their root prompts. Later cleanup stalls on the Z80; two
-earlier diagnostic directories remain. Corrected files were installed over serial; another
+files and restore their root prompts. A later Z80 stall requires reset; the old
+diagnostic directories are then removed. Continuous 128-command checks pass,
+but the following serial connection is unresponsive again. Stability remains
+open in the physical record. Corrected files were installed over serial; another
 card update is not required.
 
 Existing mouse/wheel interaction acceptance stays closed. Physical file CRCs

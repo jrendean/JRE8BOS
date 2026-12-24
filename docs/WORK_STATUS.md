@@ -132,8 +132,12 @@ CRCs match. An initial Z80 SD I/O error did not recur after power cycling in
 three full-size retries, including the complete cancellation sequence; its cause
 remains unknown and is retained in the record. After the final CRC checks, the
 Z80 stalls again during cleanup command entry, before any deletion. Its console
-recovery/stability and two retained diagnostic directories remain open; serial
-traffic is paused pending the owner's display observation.
+stability remains open. The owner confirms the local keyboard is frozen too.
+After reset, old diagnostic directories are removed and both a 128-command
+physical session and an emulator continuous-session prefix pass. The next serial
+connection again gets no response before any file operation. Another reset and
+serial-control-line information are requested; a persistent-port/RAM-CRC probe
+is prepared. No unproven production fix is applied.
 Both SD folders and
 the combined update bundle are staged. CPU ROM font programming/visual review
 is separate; the uploader does not program ROM or VERA flash.

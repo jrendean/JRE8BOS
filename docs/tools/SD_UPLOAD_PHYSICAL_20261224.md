@@ -70,10 +70,49 @@ characters and spaces; no prompt follows. Ctrl-C/Enter and a slow STATUS probe
 receive no response. This happens while entering a command, before its Enter
 and before any cleanup deletion, so it is not isolated to a maximum-file write.
 Serial traffic is stopped and the owner is asked what the display shows.
-The initial `UT440130` and `UT07E295` diagnostic directories remain; the final
+At that point the initial `UT440130` and `UT07E295` diagnostic directories remain; the final
 accepted upload/editor/utility runs have removed their own scratch directories.
-The cause and current Z80 console recovery remain pending. Do not count this
+The cause remains unknown; subsequent recovery is recorded below. Do not count this
 as a fully closed hardware stability result or an established SD-only fault.
+
+### Recovery and continuous-session follow-up
+
+The owner confirms the display stopped at `A:\>dir a:/ut4401` and that the local
+keyboard is also unresponsive. Serial Enter does not recover it. This establishes
+a wider console stall, without proving where the CPU is waiting. After the
+owner resets the Z80, STATUS and both retained directory listings work. All
+exact diagnostic files and both old directories are then removed successfully;
+the root listing returns to its original nine entries.
+
+A single open serial connection completes 128 consecutive read-only commands:
+STATUS, DIR of OS/root, SYSTEM.BIN CRC, HELP and numbered ECHO results. The
+saved transcript independently verifies every command body and all 128 prompts,
+with no unknown commands. This is one boot/session without snapshot resets.
+The emulator likewise passes a 128-command continuous prefix, checking expected
+results, no UART overrun and no bank mapping leak. Its longer diagnostic process
+is intentionally stopped after that verified prefix; no 512-command pass is claimed.
+This addresses a coverage gap: the existing upload cases reset a snapshot before
+each scenario, whereas the physical checks run sequentially.
+
+After the physical serial session closes, the next connection gets no echo or
+prompt for its initial DIR. No new file or diagnostic app has been transferred.
+This is another unresolved serial-console failure, and a reset is requested.
+Port closure/reopening is a candidate boundary to test, not an established cause.
+The owner is also asked whether RTS/CTS/DTR are connected or only TX/RX/ground.
+
+A temporary 506-byte read-only diagnostic successfully checks the full Z80
+resident SYSTEM image in the emulator against the independent file CRC
+`C3B93AE1`. Its range is `$8400` plus 26824 bytes; the map has no initialized
+mutable data sections in that image. It reads RAM and returns only a CRC,
+without dumping contents or modifying resident memory. It has not yet run on
+the board. A persistent-port probe is prepared to compare this checksum before
+and after editor bank/cache use, then explicitly test port reopening once the
+board is reset. No additional production code change or speculative fix is made.
+
+New evidence: `z80/cleanup-after-reset.log`, `reset-inspection.txt`,
+`console-stress-physical.json` and transcript, `console-stress-guest.json`, and
+the empty-response `ram-check-console.txt` under the same log root. The temporary
+probe's emulator evidence is under `output/experiments/sd-upload-physical-20261224/syscrc-guest/`.
 
 Both emulator VI save workflows pass with four-sector clusters and the corrected
 writer. Both physical boards' VI and EDIT checks also pass: each loads two multi-sector

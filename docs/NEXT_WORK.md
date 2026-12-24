@@ -35,8 +35,10 @@ its scoped physical handoff is tracked in
 are installed and CRC-checked on both boards, both complete upload sequences
 and scoped editor checks pass, and the initial Z80 SD I/O observation is retained
 without a claimed root cause. A later Z80 console stall during command entry
-keeps hardware stability/recovery open; serial traffic is paused pending the
-owner's display observation.
+keeps hardware stability/recovery open. Reset and a continuous 128-command check
+recover/pass, but the next serial connection again gets no response. Another
+reset and serial-control-line information are requested for a persistent-port
+comparison; the cause is not established.
 Hardware/port implementation stays deferred.
 
 The selected application sequence is complete: source/DIAG organization,

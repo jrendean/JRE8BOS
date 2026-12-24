@@ -13,11 +13,11 @@ $sources = @('tests/fat/memory_test.c', 'src/drivers/fat_read.c',
     'src/drivers/fat_legacy_lookup.c',
     'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c', 'src/drivers/fat_file_write.c', 'src/drivers/fat_file_append.c',
     'src/drivers/fat_delete.c', 'src/drivers/fat_rename.c', 'src/drivers/fat_rmdir.c',
-    'src/drivers/fat_entry_reload.c', 'src/apps/app_fat_copy.c', 'src/apps/app_fat_del.c', 'src/apps/app_fat_prepare.c')
+    'src/drivers/fat_entry_reload.c', 'src/apps/common/app_fat_copy.c', 'src/apps/common/app_fat_del.c', 'src/apps/common/app_fat_prepare.c')
 $objects = @()
 foreach ($source in $sources) {
     $object = Join-Path $testOutput ([IO.Path]::GetFileNameWithoutExtension($source) + '.o')
-    & $compiler -t sim65c02 -Os -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps -Isrc/drivers -c -o $object $source
+    & $compiler -t sim65c02 -Os -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers -c -o $object $source
     if ($LASTEXITCODE -ne 0) { throw "FAT test compilation failed: $source" }
     $objects += $object
 }
@@ -44,7 +44,7 @@ $z80Compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zc
 $z80Simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks
 $z80Binary = (Join-Path $testOutput 'fat_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DFAT_Z80_TEST `
-    -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps -Isrc/drivers `
+    -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers `
     src/platform/z80/sys/system_image_memory.asm src/platform/z80/sys/system_image_start.asm `
     @sources -o $z80Binary -m
 if ($LASTEXITCODE -ne 0) { throw 'Z80 FAT test compilation failed' }

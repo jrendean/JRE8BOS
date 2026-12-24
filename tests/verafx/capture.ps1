@@ -48,19 +48,19 @@ try {
         }
         $changed=ConvertFrom-VeraFxReport ($report.Replace(' 12 34 ',' 13 34 '))
         Check (!$changed.matches -and !$changed.z80_matches) 'Changed FX observation hidden.'
-        $folder=Join-Path $sandbox "output/sd/$board/UTILS"
+        $folder=Join-Path $sandbox "output/sd/$board/DIAG"
         New-Item -ItemType Directory -Force $folder | Out-Null
-        Copy-Item (Join-Path $repo "output/sd/$board/UTILS/VERAFX.COM") $folder
+        Copy-Item (Join-Path $repo "output/sd/$board/DIAG/VERAFX.COM") $folder
         $bytes=[IO.File]::ReadAllBytes((Join-Path $folder 'VERAFX.COM'))
         $crc='{0:X8}' -f [Jre8Bos.VeraFlash.Wire]::Crc($bytes,$bytes.Length)
-        $global:Jre8BosFxFixture.Replies=[string[]]@("$crc  UTILS/VERAFX.COM`r`nA:\>`r`n",$report,$report,"7 entries`r`nA:\>`r`n")
+        $global:Jre8BosFxFixture.Replies=[string[]]@("$crc  DIAG/VERAFX.COM`r`nA:\>`r`n",$report,$report,"7 entries`r`nA:\>`r`n")
         $target=Join-Path $sandbox "$board.json"
         & $entry -Port COM3 -Machine $board -OutFile $target
         $record=Get-Content $target -Raw | ConvertFrom-Json
         Check ($record.repeat_matches -and $record.directory_passed -and
             $(if($board -eq 'z80'){$record.reports[1].z80_matches}else{$record.reports[1].matches}) -and
             $global:Jre8BosFxFixture.Port.Disposed) 'Capture acceptance/cleanup failed.'
-        $global:Jre8BosFxFixture.Replies=[string[]]@("00000000  UTILS/VERAFX.COM`r`nA:\>`r`n")
+        $global:Jre8BosFxFixture.Replies=[string[]]@("00000000  DIAG/VERAFX.COM`r`nA:\>`r`n")
         $caught=$false;try { & $entry -Port COM3 -Machine $board -OutFile (Join-Path $sandbox "$board-wrong.json") } catch { $caught=$true }
         Check ($caught -and $global:Jre8BosFxFixture.Port.Next -eq 1 -and $global:Jre8BosFxFixture.Port.Disposed) 'Wrong file was executed or port leaked.'
     }

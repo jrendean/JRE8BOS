@@ -15,9 +15,9 @@ New-Item -ItemType Directory -Force $root | Out-Null
 $binary=Join-Path $root 'VERAFX.BIN'
 $zcc=Resolve-ToolchainTool -Tool z88dk -Command zcc
 # Existing C app/SDK/transport, relocated by the linker. No new assembly.
-& $zcc +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DJRE8BOS_APP -DVERAFX_RAM_ENTRY "-I$repo/src/include" "-I$repo/src/apps" `
+& $zcc +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DJRE8BOS_APP -DVERAFX_RAM_ENTRY "-I$repo/src/include" "-I$repo/src/apps/common" `
     (Join-Path $repo 'src/platform/z80/app/app_syscall.asm') (Join-Path $repo 'src/platform/z80/common/io_z80.asm') `
-    (Join-Path $repo 'src/apps/verafx.c') (Join-Path $repo 'src/apps/app_platform_vera.c') -bn $binary -m -Cl-r24576
+    (Join-Path $repo 'src/apps/diag/verafx.c') (Join-Path $repo 'src/apps/common/app_platform_vera.c') -bn $binary -m -Cl-r24576
 if($LASTEXITCODE) { throw 'RAM diagnostic build failed.' }
 $bytes=[IO.File]::ReadAllBytes($binary)
 $map=[IO.File]::ReadAllText((Join-Path $root 'VERAFX.map'))

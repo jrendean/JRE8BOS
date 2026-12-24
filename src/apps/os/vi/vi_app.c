@@ -6,4 +6,4 @@
 #define EDITOR_CODE_ENTRY VI_CODE_ENTRY
 #define EDITOR_CODE_BSS VI_CODE_BSS
 #define EDITOR_CODE_BSS_BYTES VI_CODE_BSS_BYTES
-#include "../app_editor_app.c"
+#include "../../common/app_editor_app.c"

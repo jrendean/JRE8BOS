@@ -11,7 +11,7 @@
 #undef os
 static os_vector_table_t vectors;
 #define os (&vectors)
-#include "../../src/apps/debug.c"
+#include "../../src/apps/utils/debug.c"
 #ifdef DEBUG_HEX_Z80_TEST
 volatile unsigned int debug_hex_failure;
 volatile unsigned char debug_hex_finished;

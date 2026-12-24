@@ -59,8 +59,8 @@ $inventory=foreach($path in $paths) {
     $extension=[IO.Path]::GetExtension($path).ToLowerInvariant()
     $source=$extension -in @('.c','.h','.s','.asm','.inc','.ps1','.cmd','.sh','.pld','.bas','.cmake','.cfg') -or
         [IO.Path]::GetFileName($path) -in @('makefile','CMakeLists.txt')
-    $area=if($path -match '^src/apps/basic/'){ 'BASIC' }
-        elseif($path -match '^src/apps/vi/'){ 'VI' }
+    $area=if($path -match '^src/apps/os/basic/'){ 'BASIC' }
+        elseif($path -match '^src/apps/os/vi/'){ 'VI' }
         elseif($path -match '^src/apps/games/'){ 'Games' }
         elseif($path -match '^src/apps/'){ 'Apps and SDK' }
         elseif($path -match '^src/firmware/Input/'){ 'ATtiny' }

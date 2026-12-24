@@ -1,7 +1,7 @@
 # VI lifecycle and shared text-buffer audit
 
 2026-12-05, against `69245d7`. This bounded audit covers all four
-`src/apps/vi/` files, `app_text_buffer.c/.h`, VI build/test recipes and the
+`src/apps/os/vi/` files, `app_text_buffer.c/.h`, VI build/test recipes and the
 relevant BASIC frontend startup/cleanup path. It does not close the BASIC
 parser, other apps or repository-wide audit.
 

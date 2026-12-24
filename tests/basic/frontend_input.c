@@ -24,7 +24,7 @@ enum { BASIC_ENGINE_DATA_BYTES=3,
     IMAGE(MEM,3584,0x5000,0),IMAGE(FIL,3840,0x5100,0),
     BASIC_IO_BYTES_IMAGE=600,BASIC_IO_ENTRY=0x4200,BASIC_IO_BSS=0x4458,BASIC_IO_BSS_BYTES=0 };
 #endif
-#include "../../src/apps/basic/basic_app.c"
+#include "../../src/apps/os/basic/basic_app.c"
 
 volatile unsigned int frontend_input_failure;
 volatile unsigned char frontend_input_finished;

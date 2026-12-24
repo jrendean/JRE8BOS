@@ -19,7 +19,7 @@ try {
     $template=$template.Replace('section rodata_pcm_levels',"section rocode_crt_common`nsection rodata_pcm_levels")
     [IO.File]::WriteAllText($layout,$template)
     $common=@('+z80','--no-crt','-SO2','--opt-code-size','-D_Z80','-DJRE8BOS_APP',
-        '-DAPP_MOD_COMPACT_CACHE','-Isrc/include','-Isrc/apps')+@($Definitions -split '\s+' | Where-Object {$_})
+        '-DAPP_MOD_COMPACT_CACHE','-Isrc/include','-Isrc/apps/common')+@($Definitions -split '\s+' | Where-Object {$_})
     $inputs=@('src/platform/z80/app/transient_start.asm','src/platform/z80/app/app_syscall.asm',
         'src/platform/z80/common/io_z80.asm')+@(($NativeSources+' '+$Sources) -split '\s+' | Where-Object {$_})
     $objects=@();$index=0

@@ -9,7 +9,7 @@ try {
         $probe=Join-Path $root "$board-bank.COM"
         if($board -eq '6502') {
             $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
-            $options=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps',
+            $options=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps/common',
                 'src/platform/6502/app/transient_start.s','src/platform/6502/app/app_syscall.s','tests/basic/bank_api.c',
                 '-C','src/platform/6502/app/transient.cfg','-o',$probe)
             if((Invoke-Cc65Build -Compiler $compiler -CompilerArguments $options -BaseDirectory $repo)){throw '6502 bank probe build failed'}
@@ -17,7 +17,7 @@ try {
             $layout=Join-Path $root 'bank-probe-memory.asm'
             $text=(Get-Content src/platform/z80/app/transient_memory.asm -Raw) -replace '(?im)^org 0x7800\r?\n',''
             [IO.File]::WriteAllText($layout,$text)
-            & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt -SO3 --opt-code-size --dataseg code_crt_common --constseg rodata_compiler -D_Z80 -DJRE8BOS_APP -Isrc/include -Isrc/apps $layout src/platform/z80/app/transient_start.asm src/platform/z80/app/app_syscall.asm tests/basic/bank_api.c -bn $probe
+            & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt -SO3 --opt-code-size --dataseg code_crt_common --constseg rodata_compiler -D_Z80 -DJRE8BOS_APP -Isrc/include -Isrc/apps/common $layout src/platform/z80/app/transient_start.asm src/platform/z80/app/app_syscall.asm tests/basic/bank_api.c -bn $probe
             if($LASTEXITCODE){throw 'Z80 bank probe build failed'}
         }
     }

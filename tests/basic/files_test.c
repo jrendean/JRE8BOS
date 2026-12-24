@@ -9,7 +9,7 @@
 static os_vector_table_t files_os;
 #undef os
 #define os (&files_os)
-#include "../../src/apps/basic/basic_files.c"
+#include "../../src/apps/os/basic/basic_files.c"
 
 static basic_runtime runtime;
 static char output[80];

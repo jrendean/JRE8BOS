@@ -8,11 +8,11 @@ $testOutput = Join-Path $repoRoot 'output/tests/psg'
 New-Item -ItemType Directory -Force -Path $testOutput | Out-Null
 $compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
-$sources = @('tests/control/psg_test.c', 'src/apps/app_vera_psg.c', 'src/apps/app_control.c')
+$sources = @('tests/control/psg_test.c', 'src/apps/common/app_vera_psg.c', 'src/apps/common/app_control.c')
 $objects = @()
 foreach ($source in $sources) {
     $object = Join-Path $testOutput ([IO.Path]::GetFileNameWithoutExtension($source) + '.o')
-    & $compiler -t sim65c02 -Os -Isrc/include -Isrc/apps -c -o $object $source
+    & $compiler -t sim65c02 -Os -Isrc/include -Isrc/apps/common -c -o $object $source
     if ($LASTEXITCODE -ne 0) { throw "PSG compilation failed: $source" }
     $objects += $object
 }
@@ -28,7 +28,7 @@ $z80Compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zc
 $z80Simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks
 $z80Binary = (Join-Path $testOutput 'psg_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DPSG_Z80_TEST `
-    -Isrc/include -Isrc/apps src/platform/z80/app/transient_memory.asm `
+    -Isrc/include -Isrc/apps/common src/platform/z80/app/transient_memory.asm `
     src/platform/z80/sys/system_image_start.asm @sources -o $z80Binary -m
 if ($LASTEXITCODE -ne 0) { throw 'Z80 PSG test compilation failed' }
 $map = Get-Content (Join-Path $testOutput 'psg_z80.map') -Raw

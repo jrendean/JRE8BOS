@@ -16,7 +16,7 @@ state before testing whether enqueue succeeded. A rejected press or release
 therefore looked delivered and would not retry while the controller stayed still.
 
 There is a second recovery boundary: the existing INPUT_LOST marker clears held
-state in SDK consumers (`src/apps/app_input_state.c`). An unchanged held SNES
+state in SDK consumers (`src/apps/common/app_input_state.c`). An unchanged held SNES
 button must be sent again after that marker, even when its original event was
 delivered before an unrelated keyboard/mouse overflow.
 

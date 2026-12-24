@@ -27,7 +27,7 @@ An installed-target observation is needed before selecting compatibility rules.
 
 `VERACOMP.COM` is a normal SDK app built for both existing CPUs. Build/stage
 with `make veracomp`; no ROM, STAGE0 or SYSTEM update is needed. The staged
-files are `output/sd/<cpu>/UTILS/VERACOMP.COM`; hashes are recorded at
+files are `output/sd/<cpu>/DIAG/VERACOMP.COM`; hashes are recorded at
 `output/logs/vera-compat/staging.json`. The package
 `output/tools/vera-compatibility.zip` contains both apps, this guide and the
 PC files. Copy the CPU-specific COM onto the corresponding card.

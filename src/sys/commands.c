@@ -256,6 +256,11 @@ static unsigned char try_transient_command(const char* command_line, const char*
         status = fat_find_path(transient_path, &media_file_entry);
     }
     if (status == FAT_ERR_NOTFOUND && cacheable) {
+        sys_strcopy(transient_path, "DIAG/", sizeof(transient_path));
+        sys_strcopy(transient_path + 5, filename, sizeof(transient_path) - 5);
+        status = fat_find_path(transient_path, &media_file_entry);
+    }
+    if (status == FAT_ERR_NOTFOUND && cacheable) {
         sys_strcopy(transient_path, "UTILS/", sizeof(transient_path));
         sys_strcopy(transient_path + 6, filename, sizeof(transient_path) - 6);
         status = fat_find_path(transient_path, &media_file_entry);

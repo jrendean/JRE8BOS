@@ -42,7 +42,7 @@ compilers. `make test_psg` checks audio diagnostic programming and cleanup on
 both compilers. `make size` reports resident room and the tightest 6502 app reserves.
 
 The selected portable integer BASIC milestone is hardware-accepted on both systems (2026-12-02). See its
-[build/run instructions](src/apps/basic/README.md) and
+[build/run instructions](src/apps/os/basic/README.md) and
 [implemented/planned language profile](docs/basic/BASIC_COMPATIBILITY.md).
 It includes string/array and shared input, frame, bitmap and PSG bindings;
 the broader language plan and performance work remain open. [VI.COM](docs/apps/VI.md)

@@ -5,14 +5,14 @@ $testRoot=Join-Path (Split-Path $PSScriptRoot -Parent) 'output/tests/basic-media
 New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
-$sources=@('tests/basic/device_test.c','src/apps/basic/basic_device.c','src/apps/basic/basic_arguments.c',
-    'src/apps/basic/basic_value.c','src/apps/basic/basic_store.c','src/apps/app_overlay_cache.c',
-    'src/apps/app_input_state.c','src/apps/app_vera_gfx.c','src/apps/app_vera_transfer.c','src/apps/app_vera_sprite.c','src/apps/app_graphics_session.c',
-    'src/apps/app_frame.c','src/apps/app_vera_audio.c','src/apps/app_psg_effect.c','src/apps/app_psg_presets.c','src/apps/app_bitmap.c','src/apps/app_platform_vera_fill.c')
+$sources=@('tests/basic/device_test.c','src/apps/os/basic/basic_device.c','src/apps/os/basic/basic_arguments.c',
+    'src/apps/os/basic/basic_value.c','src/apps/os/basic/basic_store.c','src/apps/common/app_overlay_cache.c',
+    'src/apps/common/app_input_state.c','src/apps/common/app_vera_gfx.c','src/apps/common/app_vera_transfer.c','src/apps/common/app_vera_sprite.c','src/apps/common/app_graphics_session.c',
+    'src/apps/common/app_frame.c','src/apps/common/app_vera_audio.c','src/apps/common/app_psg_effect.c','src/apps/common/app_psg_presets.c','src/apps/common/app_bitmap.c','src/apps/common/app_platform_vera_fill.c')
 $objects=@()
 foreach($source in $sources) {
     $object=Join-Path $testRoot ([IO.Path]::GetFileNameWithoutExtension($source)+'.o')
-    & $compiler -t sim65c02 -Os -D_6502 -DBASIC_IO_MODULE -Isrc/include -Isrc/apps -c -o $object $source
+    & $compiler -t sim65c02 -Os -D_6502 -DBASIC_IO_MODULE -Isrc/include -Isrc/apps/common -c -o $object $source
     if($LASTEXITCODE -ne 0) { throw "BASIC media compilation failed: $source" }
     $objects+=$object
 }
@@ -27,7 +27,7 @@ $binary=(Join-Path $testRoot 'device-z80.bin').Replace('\','/')
 $testStartup=Join-Path $testRoot 'device-start.asm'
 $startup=(Get-Content 'src/platform/z80/sys/system_image_start.asm' -Raw).Replace('0x83FF','0xEFFF')
 [IO.File]::WriteAllText($testStartup,$startup)
-& $zcc +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DBASIC_IO_MODULE -DDEVICE_Z80_TEST -Isrc/include -Isrc/apps `
+& $zcc +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DBASIC_IO_MODULE -DDEVICE_Z80_TEST -Isrc/include -Isrc/apps/common `
     src/platform/z80/app/transient_memory.asm $testStartup @sources -o $binary -m
 if($LASTEXITCODE -ne 0) { throw 'Z80 BASIC media compilation failed' }
 $map=Get-Content (Join-Path $testRoot 'device-z80.map') -Raw

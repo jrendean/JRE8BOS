@@ -83,6 +83,6 @@ $checks=for($i=0;$i -lt 4;$i++){if($common.options[$i].min){"((v)[$i]>=$($common
 $header+='#define APP_GAME_SHARED_VALUES_VALID(v) ('+($checks -join ' && ')+')'
 $header+='#define APP_GAME_SHARED_VALID(s) APP_GAME_SHARED_VALUES_VALID((s)->value)'
 $header+='#endif'
-$text=($header -join "`n")+"`n";$path=Join-Path $repo 'src/apps/app_game_profiles.h'
+$text=($header -join "`n")+"`n";$path=Join-Path $repo 'src/apps/common/app_game_profiles.h'
 if(!(Test-Path $path) -or [IO.File]::ReadAllText($path).Replace("`r`n","`n") -cne $text){[IO.File]::WriteAllText($path,$text)}
 Write-Output "Generated shared settings profiles and schemas: $destination"

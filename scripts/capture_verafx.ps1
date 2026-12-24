@@ -11,7 +11,7 @@ foreach($path in @($target,$log)) { if(Test-Path -LiteralPath $path) { throw "Re
 $parent=Split-Path $target -Parent
 if(!(Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force $parent | Out-Null }
 $repo=Split-Path $PSScriptRoot -Parent
-$bytes=[IO.File]::ReadAllBytes((Join-Path $repo "output/sd/$Machine/UTILS/VERAFX.COM"))
+$bytes=[IO.File]::ReadAllBytes((Join-Path $repo "output/sd/$Machine/DIAG/VERAFX.COM"))
 $crc='{0:X8}' -f [Jre8Bos.VeraFlash.Wire]::Crc($bytes,$bytes.Length)
 $script:port=$null;$text=''
 try {
@@ -19,9 +19,9 @@ try {
     $script:port.Handshake=[IO.Ports.Handshake]::None;$script:port.DtrEnable=$true;$script:port.RtsEnable=$true
     $script:port.ReadTimeout=1000;$script:port.WriteTimeout=2000;$script:port.ReadBufferSize=65536
     $script:port.Open();$script:port.DiscardInBuffer()
-    Send-Console "CRC32 UTILS/VERAFX.COM`r"
+    Send-Console "CRC32 DIAG/VERAFX.COM`r"
     $capture=Read-Console -Milliseconds 30000 -Prompt;$text+=$capture
-    if($capture -notmatch ('(?m)^'+$crc+'  UTILS/VERAFX\.COM\r?$')) { throw "On-card VERAFX.COM must have CRC32 $crc; update the CPU-specific staged file." }
+    if($capture -notmatch ('(?m)^'+$crc+'  DIAG/VERAFX\.COM\r?$')) { throw "On-card VERAFX.COM must have CRC32 $crc; update the CPU-specific staged file." }
     $reports=@()
     foreach($attempt in 1..2) {
         Send-Console "VERAFX`r"

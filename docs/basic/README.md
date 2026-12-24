@@ -12,7 +12,7 @@
 - [Ordered non-audio backlog](BASIC_NEXT_WORK.md): remaining features, release
   closure and ongoing performance/code-sharing work.
 - [Language plan](BASIC_PLAN.md): broader future work.
-- [Build/run guide](../../src/apps/basic/README.md) and
+- [Build/run guide](../../src/apps/os/basic/README.md) and
   [test guide](../../tests/basic/README.md).
 
 ## Recent accepted audits

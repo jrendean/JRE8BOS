@@ -5,8 +5,8 @@
 static os_vector_table_t test_os;
 #undef os
 #define os (&test_os)
-#include "../../src/apps/app_text_read.c"
-#include "../../src/apps/basic/basic_channels.c"
+#include "../../src/apps/common/app_text_read.c"
+#include "../../src/apps/os/basic/basic_channels.c"
 
 static const unsigned char* source;
 static unsigned int source_size,at,reads,fail_read,checks,cancel_at;

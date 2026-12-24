@@ -84,7 +84,7 @@ before deletion. Each buffer has one undo record; contiguous typing/backspacing
 forms a group until movement or a command. Undo after save marks the file dirty.
 
 VI and EDIT share one gap buffer, transaction/search/buffer core, fixed frontend,
-checked loader and FAT writer. The thin `src/apps/edit` policy translates UI
+checked loader and FAT writer. The thin `src/apps/os/edit` policy translates UI
 input into that core. Typing at the current gap stays in the UI. Relocation,
 nonlocal insertion, save preparation and mouse placement run in ELIB after the
 UI returns. VI's O command preserves its above-line insertion/undo behavior.

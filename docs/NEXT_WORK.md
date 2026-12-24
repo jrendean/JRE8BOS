@@ -23,6 +23,29 @@ a selected feature that needs an unsupported capability.
 
 ## Remaining work items
 
+### Active sequence selected by the user, 2026-12-23
+
+1. Completed: reorganize application sources to mirror OS/UTILS/GAMES/DIAG output folders,
+   with shared app-linked code in COMMON. Move recent VERA diagnostics and
+   benchmarks to DIAG on both source and staged cards; update build, lookup,
+   staging and maintenance references and preserve app binary behavior.
+2. Filesystem/shell (original item **4**): implement safe cancellation and
+   shared write/append/random-write services first. The user explicitly keeps
+   batch files and pipes deferred for this work.
+3. Provenance facts (original item **9**): pursue available source/import and
+   permission evidence; retain concrete external blockers without inventing
+   rights or repeating the completed general audit. No upstream messages are
+   authorized by this selection.
+4. Editor extensions (original item **3**): mouse wheel, dragging and clickable
+   dialog buttons, plus extended-character EDIT presentation closer to DOS
+   EDIT. Preserve shared VI/EDIT behavior, text-file bytes and input recovery.
+
+Commit each validated batch and continue in this order. Use targeted checks
+during implementation and the full suite at final acceptance. Existing emulator
+acceptance stays closed except for integration needed by these app changes.
+
+### Other recorded choices
+
 These are the remaining choices in project order. Existing acceptance checks
 are distinguished from optional extensions; this list does not authorize every
 deferred feature or reopen already accepted work.
@@ -52,9 +75,8 @@ deferred feature or reopen already accepted work.
 9. **Remaining provenance facts:** obtain missing source/import/permission
    records. The completed audit is not another implementation or hash-review task.
 
-Details and existing scope links follow. The first item needs human play
-feedback; BRICKRUN is the next software candidate once its pacing/release goal
-is selected.
+Details and existing scope links follow. The original game acceptance items
+remain pending human feedback; they do not precede the newly selected sequence.
 
 ## Game checkpoints and manual acceptance
 

@@ -2,7 +2,7 @@
 
 For games, also follow the [game development rules](games/GAME_DEVELOPMENT.md).
 
-Exact-file consumers can link `src/apps/app_file_path.c` and use
+Exact-file consumers can link `src/apps/common/app_file_path.c` and use
 `app_file_path_split` from its header. It shares OS lexical normalization and
 drive policy, splits a directory and bounded 8.3 leaf, rejects wildcards/empty
 leaves, and preserves absolute-root intent from the original argument. DIR and

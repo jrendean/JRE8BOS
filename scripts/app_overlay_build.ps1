@@ -31,7 +31,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
             $layout=$layout.Replace('  BSS:', '  RC_COLUMN: load=RAM, type=bss, align=$100, define=yes;'+[Environment]::NewLine+'  BSS:')
         }
         [IO.File]::WriteAllText($config,$layout,[Text.Encoding]::ASCII)
-        $arguments=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps')+$defines+$sources+@('-C',$config,'-m',$map,'-vm','-o',$binary)
+        $arguments=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps/common')+$defines+$sources+@('-C',$config,'-m',$map,'-vm','-o',$binary)
         if(($fixedImage -and $frontend -eq 'BASIC') -or $name -in @('VI','EDIT','ELIB','FPICK','RAYENG','RAYMENU')) { $arguments=@('--static-locals')+$arguments }
         $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
         if((Invoke-Cc65Build -Compiler $compiler -CompilerArguments $arguments -BaseDirectory $repoRoot) -ne 0) {
@@ -52,7 +52,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         if(!$fixedImage) { $layout=$layout.Replace('org 0x2D00',$(if($auxiliary){'org 0x1000'}else{'org 0x4200'})) }
         if($name -eq 'PCMGAIN'){$layout=$layout.Replace('section rodata_pcm_levels',"section rodata_pcm_levels`nalign 256")}
         [IO.File]::WriteAllText($memory,$layout,[Text.Encoding]::ASCII)
-        $arguments=@('+z80','--no-crt','-SO3','--opt-code-size','-D_Z80','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps',$memory)+$defines+$sources+@('-bn',$binary,'-m')
+        $arguments=@('+z80','--no-crt','-SO3','--opt-code-size','-D_Z80','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps/common',$memory)+$defines+$sources+@('-bn',$binary,'-m')
         & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) @arguments; CheckExit $name
         $text=Get-Content -LiteralPath $map -Raw
         $bss=Address $text '__BSS_head'; $bssSize=(Address $text '__BSS_UNINITIALIZED_head')-$bss
@@ -101,7 +101,7 @@ function Build-SharedFileWriter {
     $read=if($Machine -eq '6502'){'src/platform/6502/common/vera_sd_read_6502.s'}else{'src/platform/z80/common/vera_sd_read_z80.asm'}
     $write=if($Machine -eq '6502'){'src/platform/6502/common/vera_sd_write_6502.s'}else{'src/platform/z80/common/vera_sd_write_z80.asm'}
     $writerIo=if($Machine -eq 'z80'){@('src/platform/z80/common/io_z80.asm')}else{@()}
-    Build 'FWRITE' (@('src/apps/app_file_overlay.c','src/apps/app_fat_prepare.c','src/apps/app_fat_file_write.c','src/apps/app_platform_block.c',
+    Build 'FWRITE' (@('src/apps/common/app_file_overlay.c','src/apps/common/app_fat_prepare.c','src/apps/common/app_fat_file_write.c','src/apps/common/app_platform_block.c',
         'src/drivers/driver_vera_sd.c','src/drivers/driver_vera_sd_write.c','src/drivers/block_device.c','src/drivers/block_device_write.c',
         'src/drivers/fat_read.c','src/drivers/fat_write_common.c','src/drivers/fat_timestamp.c','src/drivers/fat_file_write.c',
         $rtc,$read,$write)+$writerIo) @('-DFAT_MUTATION_ONLY','-DFAT_FILE_STREAM') $false

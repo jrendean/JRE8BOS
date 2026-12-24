@@ -18,7 +18,7 @@ Status: active language/performance work, reviewed 2026-11-29. Tracked by [NEXT_
 are in [SOFTWARE_DELIVERY_PLAN.md](../SOFTWARE_DELIVERY_PLAN.md).
 
 Emulator feature development is [paused](../../emulator/docs/PAUSED.md). The first
-shared C integer prototype lives in `src/apps/basic/`, builds as `OS/BASIC.COM`
+shared C integer prototype lives in `src/apps/os/basic/`, builds as `OS/BASIC.COM`
 on both current CPUs, and is documented in [BASIC_COMPATIBILITY.md](BASIC_COMPATIBILITY.md).
 It is a feasibility candidate, not a frozen language/engine choice. Direct mode,
 numbered editing, control flow, ASCII LOAD and LED bindings are the initial slice.
@@ -73,16 +73,16 @@ compatibility measurements before committing.
 ## Proposed Implementation And Files
 
 ```text
-src/apps/basic/basic.c           transient_main, direct mode, options, lifecycle
-src/apps/basic/basic_lex.*       Tokenizer and stable internal token definitions
-src/apps/basic/basic_parse.*     Expressions, precedence, statement dispatch
-src/apps/basic/basic_exec.*      Program counter, bounded FOR/GOSUB/control stacks
-src/apps/basic/basic_program.*   Sorted numbered lines, editing, token storage
-src/apps/basic/basic_value.*     Numeric semantics, arrays, strings, conversion
-src/apps/basic/basic_store.*     Flat/banked storage through offsets and object APIs
-src/apps/basic/basic_files.*     ASCII load/save and later channel operations
-src/apps/basic/basic_devices.*   JRE8BOS extensions and capability/status handling
-src/apps/basic/basic_host.h      Console/files/storage/device callback boundary
+src/apps/os/basic/basic.c           transient_main, direct mode, options, lifecycle
+src/apps/os/basic/basic_lex.*       Tokenizer and stable internal token definitions
+src/apps/os/basic/basic_parse.*     Expressions, precedence, statement dispatch
+src/apps/os/basic/basic_exec.*      Program counter, bounded FOR/GOSUB/control stacks
+src/apps/os/basic/basic_program.*   Sorted numbered lines, editing, token storage
+src/apps/os/basic/basic_value.*     Numeric semantics, arrays, strings, conversion
+src/apps/os/basic/basic_store.*     Flat/banked storage through offsets and object APIs
+src/apps/os/basic/basic_files.*     ASCII load/save and later channel operations
+src/apps/os/basic/basic_devices.*   JRE8BOS extensions and capability/status handling
+src/apps/os/basic/basic_host.h      Console/files/storage/device callback boundary
 assets/basic/*.BAS               Original language and hardware examples
 tests/basic/                    Host runner, fixtures, compatibility expectations
 docs/basic/BASIC_COMPATIBILITY.md      Proposed language/extension reference and matrix

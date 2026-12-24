@@ -39,8 +39,8 @@ The updated files are actually present in the folders copied to the cards:
 
 | CPU | Staged file | Bytes | CRC32 |
 | --- | --- | ---: | --- |
-| 6502 | `output/sd/6502/UTILS/VERAFX.COM` | 2331 | A0D6C287 |
-| Z80 | `output/sd/z80/UTILS/VERAFX.COM` | 1897 | 86EC0B41 |
+| 6502 | `output/sd/6502/DIAG/VERAFX.COM` | 2331 | A0D6C287 |
+| Z80 | `output/sd/z80/DIAG/VERAFX.COM` | 1897 | 86EC0B41 |
 
 The user has installed the staged SDK updates: STAGE0.BIN, SYSTEM.BIN and
 SD.COM file identities now match by on-card CRC32 on both boards, with working

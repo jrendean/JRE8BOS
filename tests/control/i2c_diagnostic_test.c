@@ -2,7 +2,7 @@
  * status failure and report a failed restore, rather than comparing bytes alone. */
 #include <assert.h>
 #include <stdio.h>
-#include "../../src/apps/i2cdiag.c"
+#include "../../src/apps/utils/i2cdiag.c"
 #ifdef I2C_DIAGNOSTIC_Z80_TEST
 volatile unsigned int i2c_diagnostic_failure;
 volatile unsigned char i2c_diagnostic_finished;

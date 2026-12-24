@@ -69,93 +69,95 @@ DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
 APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI EDIT
-APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP CRC32 VERADUMP VERACOMP VERAFX MEM BENCH SIEVE INPUT I2C MODPLAY GAMECFG
+APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP CRC32 MEM INPUT I2C MODPLAY GAMECFG
+APP_DIAG_NAMES = VERADUMP VERACOMP VERAFX BENCH SIEVE
 APP_GAME_NAMES = GAME TEXTDEMO SFXDEMO BRICKRUN RAYCAST
-APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_GAME_NAMES)
+APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_DIAG_NAMES) $(APP_GAME_NAMES)
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
 APP_OS_COMS = $(addsuffix .COM,$(APP_OS_NAMES))
 APP_UTILS_COMS = $(addsuffix .COM,$(APP_UTILS_NAMES))
+APP_DIAG_COMS = $(addsuffix .COM,$(APP_DIAG_NAMES))
 APP_GAME_COMS = $(addsuffix .COM,$(APP_GAME_NAMES))
 APP_FAT_TIMESTAMP_SRCS = src/drivers/fat_timestamp.c
 APP_FAT_TIMESTAMP_APPS = LABEL TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_6502_SRCS_$(app) += src/platform/6502/app/rtc_timestamp_6502.s))
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_Z80_SRCS_$(app) += src/platform/z80/app/rtc_timestamp_z80.asm))
-APP_FAT_WRITE_FILE_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_file_write.c src/apps/app_fat_file_append.c src/apps/app_platform_block.c \
+APP_FAT_WRITE_FILE_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_file_write.c src/apps/common/app_fat_file_append.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) \
 	src/drivers/fat_file_write.c src/drivers/fat_file_append.c
-APP_FAT_INFO_SRCS = src/apps/app_fat_info.c
-APP_FAT_COPY_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
+APP_FAT_INFO_SRCS = src/apps/common/app_fat_info.c
+APP_FAT_COPY_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_copy.c src/apps/common/app_fat_del.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_copy.c src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
-APP_FAT_MOVE_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_copy.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
+APP_FAT_MOVE_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_copy.c src/apps/common/app_fat_del.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_copy.c src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
-APP_FAT_TOUCH_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_touch.c src/apps/app_platform_block.c \
+APP_FAT_TOUCH_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_touch.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_touch.c
-APP_FAT_DEL_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_del.c src/apps/app_platform_block.c \
+APP_FAT_DEL_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_del.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
-APP_FAT_REN_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_ren.c src/apps/app_platform_block.c \
+APP_FAT_REN_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_ren.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rename.c src/drivers/fat_entry_reload.c
-APP_FAT_MKDIR_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_mkdir.c src/apps/app_platform_block.c \
+APP_FAT_MKDIR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_mkdir.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_mkdir.c
-APP_FAT_RMDIR_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_rmdir.c src/apps/app_platform_block.c \
+APP_FAT_RMDIR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_rmdir.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rmdir.c src/drivers/fat_entry_reload.c
-APP_FAT_LABEL_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_label.c src/apps/app_platform_block.c \
+APP_FAT_LABEL_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_label.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_media.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_label.c
-APP_FAT_ATTR_SRCS = src/apps/app_fat_prepare.c src/apps/app_fat_attr.c src/apps/app_platform_block.c \
+APP_FAT_ATTR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_attr.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_attr.c
 
-APP_SRCS_HELP = src/apps/help.c
-APP_SRCS_HELLO = src/apps/hello.c
+APP_SRCS_HELP = src/apps/os/help.c
+APP_SRCS_HELLO = src/apps/utils/hello.c
 # BASIC has a fixed frontend and separate engine/FAT overlays; see build_basic.ps1.
-APP_SRCS_LED = src/apps/led.c src/apps/app_platform_led.c src/drivers/driver_led_bank.c
-APP_SRCS_LCD = src/apps/lcd.c src/apps/app_platform_lcd.c src/drivers/driver_hd44780.c
-APP_SRCS_VERA = src/apps/vera.c src/apps/app_vera_psg.c src/apps/app_status.c src/apps/app_platform_block.c
-APP_SRCS_DEBUG = src/apps/debug.c src/apps/app_dump.c src/apps/app_platform_diag.c src/apps/app_run_program.c
-APP_SRCS_SD = src/apps/sd.c src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
-APP_SRCS_BANK = src/apps/app_platform_bank.c src/apps/bank.c
+APP_SRCS_LED = src/apps/utils/led.c src/apps/common/app_platform_led.c src/drivers/driver_led_bank.c
+APP_SRCS_LCD = src/apps/utils/lcd.c src/apps/common/app_platform_lcd.c src/drivers/driver_hd44780.c
+APP_SRCS_VERA = src/apps/utils/vera.c src/apps/common/app_vera_psg.c src/apps/common/app_status.c src/apps/common/app_platform_block.c
+APP_SRCS_DEBUG = src/apps/utils/debug.c src/apps/common/app_dump.c src/apps/common/app_platform_diag.c src/apps/common/app_run_program.c
+APP_SRCS_SD = src/apps/utils/sd.c src/apps/common/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
+APP_SRCS_BANK = src/apps/common/app_platform_bank.c src/apps/utils/bank.c
 APP_6502_SRCS_BANK = src/platform/6502/app/app_platform_bank_6502.s
-APP_SRCS_TYPE = src/apps/type.c src/apps/app_status.c
-APP_SRCS_LOAD = src/apps/load.c src/apps/app_status.c
-APP_SRCS_LABEL = src/apps/label.c src/apps/app_decimal.c src/apps/app_status.c $(APP_FAT_INFO_SRCS) $(APP_FAT_LABEL_SRCS)
-APP_SRCS_PWD = src/apps/pwd.c
-APP_SRCS_DIR = src/apps/dir.c src/apps/app_file_path.c src/apps/app_decimal.c src/apps/app_decimal_field.c src/apps/app_status.c
-APP_SRCS_DATE = src/apps/date.c src/apps/app_platform_i2c.c \
+APP_SRCS_TYPE = src/apps/os/type.c src/apps/common/app_status.c
+APP_SRCS_LOAD = src/apps/os/load.c src/apps/common/app_status.c
+APP_SRCS_LABEL = src/apps/os/label.c src/apps/common/app_decimal.c src/apps/common/app_status.c $(APP_FAT_INFO_SRCS) $(APP_FAT_LABEL_SRCS)
+APP_SRCS_PWD = src/apps/os/pwd.c
+APP_SRCS_DIR = src/apps/os/dir.c src/apps/common/app_file_path.c src/apps/common/app_decimal.c src/apps/common/app_decimal_field.c src/apps/common/app_status.c
+APP_SRCS_DATE = src/apps/os/date.c src/apps/common/app_platform_i2c.c \
 	src/drivers/i2c.c src/drivers/rtc_mcp7940n.c
-APP_SRCS_I2C = src/apps/i2cdiag.c src/apps/app_platform_i2c.c src/drivers/i2c.c
-APP_SRCS_HEXDUMP = src/apps/hexdump.c src/apps/app_status.c src/apps/app_dump.c
-APP_SRCS_CRC32 = src/apps/crc32.c src/apps/app_status.c
-APP_SRCS_VERADUMP = src/apps/veradump.c src/apps/app_platform_vera.c src/apps/app_platform_uart.c src/drivers/driver_16550.c
-APP_SRCS_VERACOMP = src/apps/veracomp.c src/apps/app_vera_probe.c src/apps/app_platform_vera.c
-APP_SRCS_VERAFX = src/apps/verafx.c src/apps/app_platform_vera.c
-APP_SRCS_TOUCH = src/apps/touch.c src/apps/app_status.c $(APP_FAT_TOUCH_SRCS)
-APP_SRCS_DEL = src/apps/del.c src/apps/app_status.c $(APP_FAT_DEL_SRCS)
-APP_SRCS_REN = src/apps/ren.c src/apps/app_status.c $(APP_FAT_REN_SRCS)
-APP_SRCS_ECHO = src/apps/echo.c src/apps/app_status.c $(APP_FAT_WRITE_FILE_SRCS)
-APP_SRCS_MKDIR = src/apps/mkdir.c src/apps/app_status.c $(APP_FAT_MKDIR_SRCS)
-APP_SRCS_RMDIR = src/apps/rmdir.c src/apps/app_status.c $(APP_FAT_RMDIR_SRCS)
-APP_SRCS_COPY = src/apps/copy.c src/apps/app_status.c $(APP_FAT_COPY_SRCS)
-APP_SRCS_MOVE = src/apps/move.c src/apps/app_status.c $(APP_FAT_MOVE_SRCS)
-APP_SRCS_ATTRIB = src/apps/attrib.c src/apps/app_file_path.c src/apps/app_status.c $(APP_FAT_ATTR_SRCS)
-APP_SRCS_MEM = src/apps/mem.c
+APP_SRCS_I2C = src/apps/utils/i2cdiag.c src/apps/common/app_platform_i2c.c src/drivers/i2c.c
+APP_SRCS_HEXDUMP = src/apps/utils/hexdump.c src/apps/common/app_status.c src/apps/common/app_dump.c
+APP_SRCS_CRC32 = src/apps/utils/crc32.c src/apps/common/app_status.c
+APP_SRCS_VERADUMP = src/apps/diag/veradump.c src/apps/common/app_platform_vera.c src/apps/common/app_platform_uart.c src/drivers/driver_16550.c
+APP_SRCS_VERACOMP = src/apps/diag/veracomp.c src/apps/diag/app_vera_probe.c src/apps/common/app_platform_vera.c
+APP_SRCS_VERAFX = src/apps/diag/verafx.c src/apps/common/app_platform_vera.c
+APP_SRCS_TOUCH = src/apps/os/touch.c src/apps/common/app_status.c $(APP_FAT_TOUCH_SRCS)
+APP_SRCS_DEL = src/apps/os/del.c src/apps/common/app_status.c $(APP_FAT_DEL_SRCS)
+APP_SRCS_REN = src/apps/os/ren.c src/apps/common/app_status.c $(APP_FAT_REN_SRCS)
+APP_SRCS_ECHO = src/apps/os/echo.c src/apps/common/app_status.c $(APP_FAT_WRITE_FILE_SRCS)
+APP_SRCS_MKDIR = src/apps/os/mkdir.c src/apps/common/app_status.c $(APP_FAT_MKDIR_SRCS)
+APP_SRCS_RMDIR = src/apps/os/rmdir.c src/apps/common/app_status.c $(APP_FAT_RMDIR_SRCS)
+APP_SRCS_COPY = src/apps/os/copy.c src/apps/common/app_status.c $(APP_FAT_COPY_SRCS)
+APP_SRCS_MOVE = src/apps/os/move.c src/apps/common/app_status.c $(APP_FAT_MOVE_SRCS)
+APP_SRCS_ATTRIB = src/apps/os/attrib.c src/apps/common/app_file_path.c src/apps/common/app_status.c $(APP_FAT_ATTR_SRCS)
+APP_SRCS_MEM = src/apps/utils/mem.c
 # Benchmark-only compiler experiments: never change SYSTEM/other app flags.
 ifneq ($(filter command environment,$(origin SIEVE_CC65_FLAGS) $(origin SIEVE_Z80_FLAGS)),)
 SIEVE_PROFILE ?= custom
@@ -178,24 +180,24 @@ APP_6502_OPT_BRICKRUN = --static-locals -Os
 APP_6502_OPT_RAYCAST = --static-locals -Os
 APP_Z80_OPT_RAYCAST = -DAPP_AUX_BYTE_HEADER
 APP_Z80_BASE_SIEVE = $(SIEVE_Z80_FLAGS)
-APP_SRCS_SIEVE = src/apps/sieve.c src/apps/app_sieve.c src/apps/app_platform_bench.c src/apps/app_platform_vera.c src/apps/app_frame.c src/apps/app_frame_next.c src/apps/app_control.c
+APP_SRCS_SIEVE = src/apps/diag/sieve.c src/apps/diag/app_sieve.c src/apps/common/app_platform_bench.c src/apps/common/app_platform_vera.c src/apps/common/app_frame.c src/apps/common/app_frame_next.c src/apps/common/app_control.c
 APP_6502_SRCS_SIEVE = src/platform/6502/app/sieve_6502.s
 APP_Z80_OPT_SIEVE = --dataseg code_crt_common
 APP_Z80_SRCS_SIEVE = src/platform/z80/app/sieve_z80.asm
 
-APP_SRCS_BENCH = src/apps/bench.c src/apps/app_decimal.c src/apps/app_status.c src/apps/app_platform_bench.c \
-	src/apps/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
+APP_SRCS_BENCH = src/apps/diag/bench.c src/apps/common/app_decimal.c src/apps/common/app_status.c src/apps/common/app_platform_bench.c \
+	src/apps/common/app_platform_block.c src/drivers/driver_vera_sd.c src/drivers/block_device.c
 APP_Z80_SRCS_INPUT += src/platform/z80/common/input_adapter_z80.asm
-APP_SRCS_INPUT = src/apps/input.c src/apps/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
-APP_SRCS_GAME = src/apps/game.c src/apps/app_sprite_load.c src/apps/app_input.c \
-	src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_capabilities.c \
-	src/apps/app_frame.c \
-	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
-	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
+APP_SRCS_INPUT = src/apps/utils/input.c src/apps/common/app_platform_adapter_host.c src/drivers/driver_input_adapter.c
+APP_SRCS_GAME = src/apps/games/game.c src/apps/common/app_sprite_load.c src/apps/common/app_input.c \
+	src/apps/common/app_input_state.c src/apps/common/app_input_actions.c src/apps/common/app_capabilities.c \
+	src/apps/common/app_frame.c \
+	src/apps/common/app_graphics_session.c src/apps/common/app_vera_audio.c \
+	src/apps/common/app_vera_gfx.c src/apps/common/app_vera_transfer.c src/apps/common/app_vera_sprite.c src/apps/common/app_platform_vera.c
 
 APP_DEFS_BRICKRUN = -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DBR_NO_REPLAY_HASH -DAPP_VERA_SAVE_COLORS=16 -DAPP_BITMAP_TEXT_PREFETCH
 APP_DEFS_RAYCAST = -DAPP_BITMAP_NO_PIXEL -DAPP_BITMAP_EVEN_RECT -DRC_ENGINE_CLIENT -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DAPP_VERA_SAVE_COLORS=16 -DAPP_BITMAP_TEXT_PREFETCH
-APP_SRCS_RAYCAST = src/apps/games/raycast/raycast.c src/apps/games/raycast/control.c src/apps/games/raycast/audio.c src/apps/games/raycast/geometry.c src/apps/games/raycast/engine_client.c src/apps/app_aux_overlay.c src/apps/app_bitmap.c src/apps/app_bitmap_rect.c src/apps/app_bitmap_text.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_psg_effect.c src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c src/apps/app_control.c
+APP_SRCS_RAYCAST = src/apps/games/raycast/raycast.c src/apps/games/raycast/control.c src/apps/games/raycast/audio.c src/apps/games/raycast/geometry.c src/apps/games/raycast/engine_client.c src/apps/common/app_aux_overlay.c src/apps/common/app_bitmap.c src/apps/common/app_bitmap_rect.c src/apps/common/app_bitmap_text.c src/apps/common/app_input_state.c src/apps/common/app_input_actions.c src/apps/common/app_psg_effect.c src/apps/common/app_graphics_session.c src/apps/common/app_vera_audio.c src/apps/common/app_vera_gfx.c src/apps/common/app_vera_transfer.c src/apps/common/app_vera_sprite.c src/apps/common/app_platform_vera.c src/apps/common/app_control.c
 RAYCAST_RAYS ?= cached
 ifeq ($(RAYCAST_RAYS),reference)
 APP_DEFS_RAYCAST += -DRC_RAY_REFERENCE
@@ -205,7 +207,7 @@ ifeq ($(RAYCAST_TRANSFER),native)
 APP_6502_SRCS_RAYCAST = src/platform/6502/common/vera_write_span_6502.s
 APP_Z80_SRCS_RAYCAST = src/platform/z80/common/vera_write_span_z80.asm
 else
-APP_SRCS_RAYCAST += src/apps/app_platform_vera_write_span.c src/apps/app_platform_vera_span.c src/apps/app_platform_vera_fill.c
+APP_SRCS_RAYCAST += src/apps/common/app_platform_vera_write_span.c src/apps/common/app_platform_vera_span.c src/apps/common/app_platform_vera_fill.c
 endif
 RAYCAST_GEOMETRY ?= native
 RAYCAST_6502_CAST ?= fused
@@ -342,7 +344,7 @@ RAYCAST_6502_REGISTER_LEAVES = on
 endif
 ifeq ($(RAYCAST_6502_CLOCK),fixed)
 APP_6502_OPT_RAYCAST += -DRC_CLOCK_RAW
-APP_6502_SRCS_RAYCAST += src/apps/app_platform_vera_irq.c
+APP_6502_SRCS_RAYCAST += src/apps/common/app_platform_vera_irq.c
 endif
 ifeq ($(RAYCAST_6502_SETUP),packet)
 APP_6502_OPT_RAYCAST += -DRC_COLUMN_REGS8 --asm-define APP_VERA_REGS8_NATIVE
@@ -381,7 +383,7 @@ APP_Z80_OPT_RAYCAST += -DRC_CLOCK_RAW
 ifeq ($(RAYCAST_Z80_CLOCK),native)
 APP_Z80_SRCS_RAYCAST += src/platform/z80/common/vera_irq_z80.asm
 else
-APP_Z80_SRCS_RAYCAST += src/apps/app_platform_vera_irq.c
+APP_Z80_SRCS_RAYCAST += src/apps/common/app_platform_vera_irq.c
 endif
 endif
 ifeq ($(RAYCAST_Z80_FRAME_RAYS),on)
@@ -456,7 +458,7 @@ APP_SRCS_RAYCAST += src/apps/games/raycast/render_mode.c
 APP_6502_SRCS_RAYCAST += src/platform/6502/app/raycast_even_fill_6502.s
 APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_fill_z80.asm
 ifneq ($(RAYCAST_ADDRESS),native)
-APP_SRCS_RAYCAST += src/apps/app_platform_vera_address.c
+APP_SRCS_RAYCAST += src/apps/common/app_platform_vera_address.c
 endif
 APP_SRCS_RAYCAST += src/apps/games/raycast/render_order.c
 APP_DEFS_RAYCAST += -DRC_ORDER_NATIVE_6502
@@ -600,11 +602,11 @@ APP_DEFS_RAYCAST += -DAPP_VERA_NATIVE_ADDRESS
 APP_6502_SRCS_RAYCAST += src/platform/6502/common/vera_address_6502.s
 APP_Z80_SRCS_RAYCAST += src/platform/z80/common/vera_address_z80.asm
 endif
-APP_SRCS_BRICKRUN = src/apps/app_game_settings.c src/apps/app_game_settings_load.c src/apps/app_settings_packet.c src/apps/app_settings_read.c src/apps/games/brickrun/brickrun.c src/apps/games/brickrun/model.c src/apps/games/brickrun/motion.c src/apps/games/brickrun/render.c src/apps/app_bitmap.c src/apps/app_bitmap_rect.c src/apps/app_platform_vera_span.c src/apps/app_platform_vera_fill.c src/apps/app_bitmap_text.c src/apps/app_input_state.c src/apps/app_input_actions.c src/apps/app_frame_next.c src/apps/app_psg_effect.c src/apps/app_graphics_session.c src/apps/app_vera_audio.c src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_vera_sprite_move.c src/apps/app_platform_vera.c src/apps/app_control.c
+APP_SRCS_BRICKRUN = src/apps/common/app_game_settings.c src/apps/common/app_game_settings_load.c src/apps/common/app_settings_packet.c src/apps/common/app_settings_read.c src/apps/games/brickrun/brickrun.c src/apps/games/brickrun/model.c src/apps/games/brickrun/motion.c src/apps/games/brickrun/render.c src/apps/common/app_bitmap.c src/apps/common/app_bitmap_rect.c src/apps/common/app_platform_vera_span.c src/apps/common/app_platform_vera_fill.c src/apps/common/app_bitmap_text.c src/apps/common/app_input_state.c src/apps/common/app_input_actions.c src/apps/common/app_frame_next.c src/apps/common/app_psg_effect.c src/apps/common/app_graphics_session.c src/apps/common/app_vera_audio.c src/apps/common/app_vera_gfx.c src/apps/common/app_vera_transfer.c src/apps/common/app_vera_sprite.c src/apps/common/app_vera_sprite_move.c src/apps/common/app_platform_vera.c src/apps/common/app_control.c
 
-APP_SRCS_SFXDEMO = src/apps/app_game_settings.c src/apps/app_settings_packet.c src/apps/app_settings_value.c src/apps/app_settings_read.c src/apps/app_settings_load.c src/apps/sfxdemo.c src/apps/app_psg_effect.c src/apps/app_psg_presets.c src/apps/app_frame.c src/apps/app_vera_audio.c src/apps/app_vera_transfer.c src/apps/app_platform_vera.c src/apps/app_control.c
+APP_SRCS_SFXDEMO = src/apps/common/app_game_settings.c src/apps/common/app_settings_packet.c src/apps/common/app_settings_value.c src/apps/common/app_settings_read.c src/apps/common/app_settings_load.c src/apps/games/sfxdemo.c src/apps/common/app_psg_effect.c src/apps/common/app_psg_presets.c src/apps/common/app_frame.c src/apps/common/app_vera_audio.c src/apps/common/app_vera_transfer.c src/apps/common/app_platform_vera.c src/apps/common/app_control.c
 
-APP_SRCS_MODPLAY = src/apps/app_file_picker.c src/apps/app_aux_overlay.c src/apps/app_resource_transfer.c src/apps/app_resource.c src/apps/app_resource_file.c src/apps/app_resource_position.c src/apps/modplay.c src/apps/app_mod.c src/apps/app_mod_fx.c src/apps/app_mod_ui.c src/apps/app_mod_prepare.c src/apps/app_pcm_mix.c src/apps/app_pcm.c src/apps/app_platform_vera.c src/apps/app_control.c src/apps/app_frame_next.c
+APP_SRCS_MODPLAY = src/apps/common/app_file_picker.c src/apps/common/app_aux_overlay.c src/apps/common/app_resource_transfer.c src/apps/common/app_resource.c src/apps/common/app_resource_file.c src/apps/common/app_resource_position.c src/apps/utils/modplay.c src/apps/utils/app_mod.c src/apps/utils/app_mod_fx.c src/apps/utils/app_mod_ui.c src/apps/utils/app_mod_prepare.c src/apps/utils/app_pcm_mix.c src/apps/utils/app_pcm.c src/apps/common/app_platform_vera.c src/apps/common/app_control.c src/apps/common/app_frame_next.c
 # zsdcc's SO3 peephole pass recurses/crashes for this mixer's cache loop; SO2
 # preserves the same C implementation and is measured/tested for this app.
 # MODPLAY keeps the bank-transfer workspace first in initialized DATA; its
@@ -613,12 +615,12 @@ APP_6502_SRCS_MODPLAY = src/platform/6502/app/pcm_mix_span_6502.s src/platform/6
 APP_Z80_SRCS_MODPLAY = src/platform/z80/app/pcm_mix_span_z80.asm src/platform/z80/app/pcm_planar_z80.asm src/platform/z80/app/modplay_state.c
 APP_DEFS_MODPLAY = -DAPP_PICKER_AUX_ONLY -DAPP_PCM_EXTERNAL_LEVELS -DAPP_MOD_PREPARE_SHIFT=1 -DAPP_PCM_CHANNELS=2
 
-APP_SRCS_TEXTDEMO = src/apps/textdemo.c src/apps/app_bitmap_text.c src/apps/app_bitmap.c src/apps/app_platform_vera_fill.c \
-	src/apps/app_graphics_session.c src/apps/app_vera_audio.c \
-	src/apps/app_vera_gfx.c src/apps/app_vera_transfer.c src/apps/app_vera_sprite.c src/apps/app_platform_vera.c
+APP_SRCS_TEXTDEMO = src/apps/games/textdemo.c src/apps/common/app_bitmap_text.c src/apps/common/app_bitmap.c src/apps/common/app_platform_vera_fill.c \
+	src/apps/common/app_graphics_session.c src/apps/common/app_vera_audio.c \
+	src/apps/common/app_vera_gfx.c src/apps/common/app_vera_transfer.c src/apps/common/app_vera_sprite.c src/apps/common/app_platform_vera.c
 
 APP_CONTROL_APPS = INPUT GAME TEXTDEMO BANK VERA BENCH COPY MOVE TYPE HEXDUMP CRC32
-$(foreach app,$(APP_CONTROL_APPS),$(eval APP_SRCS_$(app) += src/apps/app_control.c))
+$(foreach app,$(APP_CONTROL_APPS),$(eval APP_SRCS_$(app) += src/apps/common/app_control.c))
 
 APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
 APP_Z80_FAST_SD_WRITE_APPS = ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB
@@ -639,8 +641,6 @@ ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     CLEAN_OUT_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)','$(ROMZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROMZ80)' | Out-Null"
     CLEAN_ALL := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTDIR)'; New-Item -ItemType Directory -Force -Path '$(OUTDIR)' | Out-Null"
     REMOVE_Z80_LOAD := $(PS) -Command "Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)\testload__.ihx'"
-    COPY_SD_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SD6502)'; New-Item -ItemType Directory -Force -Path '$(SD6502)','$(SD6502)\OS','$(SD6502)\UTILS','$(SD6502)\GAMES' | Out-Null; Copy-Item -Force '$(OUT6502)\stage0.bin' '$(SD6502)\STAGE0.BIN'; Copy-Item -Force '$(OUT6502)\system.bin' '$(SD6502)\SYSTEM.BIN'; $(foreach com,$(APP_OS_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\OS';) $(foreach com,$(APP_UTILS_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\UTILS';) $(foreach com,$(APP_GAME_COMS),Copy-Item -Force '$(OUT6502)\$(com)' '$(SD6502)\GAMES';)"
-    COPY_SD_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(SDZ80)'; New-Item -ItemType Directory -Force -Path '$(SDZ80)','$(SDZ80)\OS','$(SDZ80)\UTILS','$(SDZ80)\GAMES' | Out-Null; Copy-Item -Force '$(OUTZ80)\stage0.bin' '$(SDZ80)\STAGE0.BIN'; Copy-Item -Force '$(OUTZ80)\system.bin' '$(SDZ80)\SYSTEM.BIN'; $(foreach com,$(APP_OS_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\OS';) $(foreach com,$(APP_UTILS_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\UTILS';) $(foreach com,$(APP_GAME_COMS),Copy-Item -Force '$(OUTZ80)\$(com)' '$(SDZ80)\GAMES';)"
 else
     CL65_6502 := $(CL65)
     CL65_ROM_6502 := $(CL65)
@@ -651,9 +651,11 @@ else
     CLEAN_OUT_Z80 := rm -rf $(OUTZ80) $(ROMZ80) && mkdir -p $(OUTZ80) $(ROMZ80)
     CLEAN_ALL := rm -rf $(OUTDIR) && mkdir -p $(OUTDIR)
     REMOVE_Z80_LOAD := rm -f $(OUTZ80)/testload__.ihx
-    COPY_SD_6502 := rm -rf $(SD6502) && mkdir -p $(SD6502)/OS $(SD6502)/UTILS $(SD6502)/GAMES && cp $(OUT6502)/stage0.bin $(SD6502)/STAGE0.BIN && cp $(OUT6502)/system.bin $(SD6502)/SYSTEM.BIN && cp $(foreach com,$(APP_OS_COMS),$(OUT6502)/$(com)) $(SD6502)/OS/ && cp $(foreach com,$(APP_UTILS_COMS),$(OUT6502)/$(com)) $(SD6502)/UTILS/ && cp $(foreach com,$(APP_GAME_COMS),$(OUT6502)/$(com)) $(SD6502)/GAMES/
-    COPY_SD_Z80 := rm -rf $(SDZ80) && mkdir -p $(SDZ80)/OS $(SDZ80)/UTILS $(SDZ80)/GAMES && cp $(OUTZ80)/stage0.bin $(SDZ80)/STAGE0.BIN && cp $(OUTZ80)/system.bin $(SDZ80)/SYSTEM.BIN && cp $(foreach com,$(APP_OS_COMS),$(OUTZ80)/$(com)) $(SDZ80)/OS/ && cp $(foreach com,$(APP_UTILS_COMS),$(OUTZ80)/$(com)) $(SDZ80)/UTILS/ && cp $(foreach com,$(APP_GAME_COMS),$(OUTZ80)/$(com)) $(SDZ80)/GAMES/
 endif
+
+APP_STAGE_FLAGS = -OsApps "$(APP_OS_COMS)" -UtilsApps "$(APP_UTILS_COMS)" -GameApps "$(APP_GAME_COMS)" -DiagApps "$(APP_DIAG_COMS)" -SkipImageUpdate
+COPY_SD_6502 = $(PS_SCRIPT) scripts/stage_apps.ps1 -Machine 6502 -OutputRoot "$(OUTDIR)" $(APP_STAGE_FLAGS)
+COPY_SD_Z80 = $(PS_SCRIPT) scripts/stage_apps.ps1 -Machine z80 -OutputRoot "$(OUTDIR)" $(APP_STAGE_FLAGS)
 
 all: 6502 z80
 
@@ -682,6 +684,7 @@ test:
 	$(MAKE) test_game_settings
 
 test_tools:
+	$(PS_SCRIPT) tests/tools/test_app_staging.ps1
 	$(PS_SCRIPT) tests/tools/test_emulator_sd.ps1
 	$(PS_SCRIPT) tests/tools/test_output_layout.ps1
 
@@ -904,7 +907,7 @@ app_6502_$(1): system_6502
 		$(DEBUG_DEFS) \
 		-D JRE8BOS_APP \
 		-I src/include \
-		-I src/apps \
+		-I src/apps/common \
 		src/platform/6502/app/transient_start.s \
 		src/platform/6502/app/app_syscall.s $$(APP_DEFS_$(1)) $$(APP_6502_SRCS_$(1)) $$(APP_SRCS_$(1)) \
 		-C src/platform/6502/app/transient.cfg \
@@ -1011,7 +1014,7 @@ app_z80_$(1): system_z80
 		$(DEBUG_DEFS) \
 		-DJRE8BOS_APP \
 		-Isrc/include \
-		-Isrc/apps \
+		-Isrc/apps/common \
 		src/platform/z80/app/transient_memory.asm \
 		src/platform/z80/app/transient_start.asm \
 		src/platform/z80/app/app_syscall.asm src/platform/z80/common/io_z80.asm $$(APP_Z80_SRCS_$(1)) $$(APP_SRCS_$(1)) \
@@ -1083,7 +1086,7 @@ app_6502_RAYCAST: raycast_engine_6502
 app_z80_RAYCAST: raycast_engine_z80
 # Diagnostic-only frontend: reuse the selected renderer, ABI and controls.
 # Keep out of APP_NAMES so ordinary game/system builds stay unchanged.
-APP_SRCS_RAYBENCH = $(APP_SRCS_RAYCAST) src/apps/app_serial_debug.c src/apps/app_platform_serial.c
+APP_SRCS_RAYBENCH = $(APP_SRCS_RAYCAST) src/apps/common/app_serial_debug.c src/apps/common/app_platform_serial.c
 APP_DEFS_RAYBENCH = $(APP_DEFS_RAYCAST) -DRC_BOARD_BENCH
 APP_6502_OPT_RAYBENCH = $(APP_6502_OPT_RAYCAST)
 APP_Z80_OPT_RAYBENCH = $(APP_Z80_OPT_RAYCAST)

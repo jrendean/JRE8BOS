@@ -1,4 +1,4 @@
-#include "app_sieve.h"
+#include "../../src/apps/diag/app_sieve.h"
 #include <assert.h>
 #include <stdio.h>
 static unsigned int polls,abort_at;

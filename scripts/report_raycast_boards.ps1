@@ -26,7 +26,7 @@ try {
         $physical | Export-Csv docs/games/RAYCAST_BOARD_PHYSICAL.csv -NoTypeInformation
     }
     $paths=@((Import-Csv docs/games/RAYCAST_INVENTORY_SOURCES.csv).file)
-    $paths+=@('src/apps/games/raycast/board_bench.inc','src/apps/app_serial_debug.c','src/apps/app_serial_debug.h','src/apps/app_platform_serial.c','src/apps/app_platform_serial.h','scripts/raycast_serial.ps1','scripts/test_raycast_board_bench.ps1','scripts/profile_raycast_boards.ps1','scripts/report_raycast_boards.ps1')
+    $paths+=@('src/apps/games/raycast/board_bench.inc','src/apps/common/app_serial_debug.c','src/apps/common/app_serial_debug.h','src/apps/common/app_platform_serial.c','src/apps/common/app_platform_serial.h','scripts/raycast_serial.ps1','scripts/test_raycast_board_bench.ps1','scripts/profile_raycast_boards.ps1','scripts/report_raycast_boards.ps1')
     $paths | Sort-Object -Unique | ForEach-Object {
         if(Test-Path -LiteralPath $_){[pscustomobject]@{file=$_;sha256=(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash}}
     } | Export-Csv docs/games/RAYCAST_BOARD_SOURCES.csv -NoTypeInformation

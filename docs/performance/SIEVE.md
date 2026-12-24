@@ -7,7 +7,7 @@ ABI, ROM or emulator device implementation changes are required.
 
 ## One command on each board
 
-Copy only `output/sd/<cpu>/UTILS/SIEVE.COM` to `UTILS` on that SD card. Keep the
+Copy only `output/sd/<cpu>/DIAG/SIEVE.COM` to `UTILS` on that SD card. Keep the
 current accepted SYSTEM. Run:
 
 ```text
@@ -138,10 +138,10 @@ was copied/vendored. Do not invent a source revision or license ownership for
 conceptual inspiration. Any later code reuse requires its actual author,
 revision, license and notices. The repository-wide attribution audit remains open.
 
-- `src/apps/app_sieve.c/.h`: standard C, bitmap and kernel/checkpoint contract.
+- `src/apps/diag/app_sieve.c/.h`: standard C, bitmap and kernel/checkpoint contract.
 - `src/platform/{6502,z80}/app/sieve_*`: native passes, register preservation
   and odd-square recurrence; private implementation behind a C API.
-- `src/apps/sieve.c`: shared lifecycle, timing, count checks and compact output.
+- `src/apps/diag/sieve.c`: shared lifecycle, timing, count checks and compact output.
 - `tests/sieve/model_test.c`: independent trial-division oracle for every bitmap
   entry, prime count, cancellation in all phases and repeated native passes.
 - `tests/sieve/guest.inc`: existing emulator APIs; cycle totals, independent

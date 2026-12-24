@@ -39,7 +39,7 @@ including dirty rendering and sustained-input timing checks.
 | How does the machine boot? | `src/rom/`, `src/stage0/`, `src/sys/system_main.c`; [architecture](ARCHITECTURE.md) and [boot check](BOOT_SMOKE_TEST.md) |
 | How does a command/app call the OS? | `src/sys/commands.c`, `src/sys/os_services.c`, `src/include/`; [ABI](ABI.md) and [SDK](SDK.md) |
 | Where does portable logic end? | Shared `src/drivers/` and `src/apps/app_*` helpers; CPU startup, assembly and bus transport under `src/platform/` |
-| How does BASIC reach graphics/audio? | `src/apps/basic/` parses language operations and dispatches modules; shared app-linked media helpers perform reusable behavior; [overlay guide](sdk/APP_OVERLAYS.md) explains placement/caching |
+| How does BASIC reach graphics/audio? | `src/apps/os/basic/` parses language operations and dispatches modules; shared app-linked media helpers perform reusable behavior; [overlay guide](sdk/APP_OVERLAYS.md) explains placement/caching |
 | How do input/firmware and hardware relate? | `src/firmware/`, `src/sys/sys_input.c`, shared input helpers; [wiring index](wiring/README.md) and relevant firmware README |
 | How does the emulator run the same guest? | `emulator/src/core`, `machines`, `cpu`, `devices`, `frontend`; host models execute guest binaries rather than substitute host app logic |
 
@@ -52,9 +52,9 @@ Three useful traces through the current shared code:
 
 | Operation | Follow the implementation | Boundary to preserve |
 | --- | --- | --- |
-| BASIC SAVE | `src/apps/basic/basic_app.c` loads `app_file_overlay.c` through `app_overlay.c`; the writer uses `app_fat_file_write.c`, `app_fat_prepare.c` and the shared FAT/block drivers. `scripts/app_overlay_build.ps1` builds that same FWRITE module for BASIC, VI and GAMECFG. | The interpreter's bank object remains owned by BASIC; the writer streams it while its code occupies the overlay window. Keep caller data outside that window and preserve commit/error cleanup. |
-| COPY/MOVE | `src/apps/copy.c` / `move.c` implement command policy; `app_fat_copy.c` uses resident file reads and app-local FAT mutation drivers. `app_fat_prepare.c` supplies the common mount sequence. | MOVE deletes the source after successful copying; overwrite/cancellation boundaries belong to the command contract. A shared helper must not merge independent FAT state or reorder transactions. |
-| MOD playback | `src/apps/modplay.c` coordinates loading/playback; `app_mod.c` / `app_mod_fx.c` handle tracker semantics; shared resource, PCM and mixer modules handle banked samples, mixing and VERA output. | Native mixer kernels sit behind the shared C interface. Keep bank ownership, FIFO deadlines and cleanup distinct from optional UI work. See MODPLAY's optimization reports for measured tradeoffs. |
+| BASIC SAVE | `src/apps/os/basic/basic_app.c` loads `app_file_overlay.c` through `app_overlay.c`; the writer uses `app_fat_file_write.c`, `app_fat_prepare.c` and the shared FAT/block drivers. `scripts/app_overlay_build.ps1` builds that same FWRITE module for BASIC, VI and GAMECFG. | The interpreter's bank object remains owned by BASIC; the writer streams it while its code occupies the overlay window. Keep caller data outside that window and preserve commit/error cleanup. |
+| COPY/MOVE | `src/apps/os/copy.c` / `move.c` implement command policy; `app_fat_copy.c` uses resident file reads and app-local FAT mutation drivers. `app_fat_prepare.c` supplies the common mount sequence. | MOVE deletes the source after successful copying; overwrite/cancellation boundaries belong to the command contract. A shared helper must not merge independent FAT state or reorder transactions. |
+| MOD playback | `src/apps/utils/modplay.c` coordinates loading/playback; `app_mod.c` / `app_mod_fx.c` handle tracker semantics; shared resource, PCM and mixer modules handle banked samples, mixing and VERA output. | Native mixer kernels sit behind the shared C interface. Keep bank ownership, FIFO deadlines and cleanup distinct from optional UI work. See MODPLAY's optimization reports for measured tradeoffs. |
 
 The two implementations of a CPU backend are intentional. Separate optional
 link units are intentional too: LABEL links plain decimal output, while DIR
@@ -84,8 +84,8 @@ Use Git to recover decisions and scope:
 
 ```text
 git log --oneline -- docs/NEXT_WORK.md
-git log -p -- src/apps/app_vera_audio.c
-git blame src/apps/app_vera_audio.c
+git log -p -- src/apps/common/app_vera_audio.c
+git blame src/apps/common/app_vera_audio.c
 git show 282af2a
 ```
 

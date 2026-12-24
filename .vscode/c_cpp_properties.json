@@ -6,28 +6,28 @@
   "configurations": [
     {
       "name": "Z80 System",
-      "includePath": ["${workspaceFolder}/src/include", "${workspaceFolder}/src/apps", "${workspaceFolder}/src/apps/basic", "${toolRoot}/z88dk/include"],
+      "includePath": ["${workspaceFolder}/src/include", "${workspaceFolder}/src/apps/common", "${workspaceFolder}/src/apps/os/basic", "${toolRoot}/z88dk/include"],
       "defines": ["_Z80", "JRE8BOS_SYSTEM", "__fastcall__=", "__z88dk_fastcall="],
       "compilerPath": "",
       "cStandard": "c99"
     },
     {
       "name": "Z80 App",
-      "includePath": ["${workspaceFolder}/src/include", "${workspaceFolder}/src/apps", "${workspaceFolder}/src/apps/basic", "${toolRoot}/z88dk/include"],
+      "includePath": ["${workspaceFolder}/src/include", "${workspaceFolder}/src/apps/common", "${workspaceFolder}/src/apps/os/basic", "${toolRoot}/z88dk/include"],
       "defines": ["_Z80", "JRE8BOS_APP", "__fastcall__=", "__z88dk_fastcall="],
       "compilerPath": "",
       "cStandard": "c99"
     },
     {
       "name": "6502 System",
-      "includePath": ["${workspaceFolder}/src/include", "${workspaceFolder}/src/apps", "${workspaceFolder}/src/apps/basic", "${toolRoot}/cc65/include"],
+      "includePath": ["${workspaceFolder}/src/include", "${workspaceFolder}/src/apps/common", "${workspaceFolder}/src/apps/os/basic", "${toolRoot}/cc65/include"],
       "defines": ["_6502", "JRE8BOS_SYSTEM", "__fastcall__=", "__z88dk_fastcall="],
       "compilerPath": "",
       "cStandard": "c99"
     },
     {
       "name": "6502 App",
-      "includePath": ["${workspaceFolder}/src/include", "${workspaceFolder}/src/apps", "${workspaceFolder}/src/apps/basic", "${toolRoot}/cc65/include"],
+      "includePath": ["${workspaceFolder}/src/include", "${workspaceFolder}/src/apps/common", "${workspaceFolder}/src/apps/os/basic", "${toolRoot}/cc65/include"],
       "defines": ["_6502", "JRE8BOS_APP", "__fastcall__=", "__z88dk_fastcall="],
       "compilerPath": "",
       "cStandard": "c99"

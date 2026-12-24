@@ -10,7 +10,7 @@ $work=Join-Path $out 'picker-build'
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $syscall=if($Machine -eq '6502'){'src/platform/6502/app/app_syscall.s'}else{'src/platform/z80/app/app_syscall.asm'}
 $io=if($Machine -eq 'z80'){@('src/platform/z80/common/io_z80.asm')}else{@()}
-Build 'FPICK' (@($syscall,'src/apps/app_picker_model.c','src/apps/app_picker_ui.c',
-    'src/apps/app_terminal.c','src/apps/app_platform_terminal.c','src/apps/app_platform_vera.c')+$io) @('-DAPP_EDITOR_MODELESS') $false
+Build 'FPICK' (@($syscall,'src/apps/common/app_picker_model.c','src/apps/common/app_picker_ui.c',
+    'src/apps/common/app_terminal.c','src/apps/common/app_platform_terminal.c','src/apps/common/app_platform_vera.c')+$io) @('-DAPP_EDITOR_MODELESS') $false
 
-Build 'PCMGAIN' @('src/apps/app_pcm_gain_module.c') @('-DAPP_PCM_CHANNELS=2') $false
+Build 'PCMGAIN' @('src/apps/utils/app_pcm_gain_module.c') @('-DAPP_PCM_CHANNELS=2') $false

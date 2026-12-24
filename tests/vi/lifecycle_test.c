@@ -16,7 +16,7 @@ static os_vector_table_t services;
 #define VI_CODE_ENTRY 0x4200
 #define VI_CODE_BSS 0x4300
 #define VI_CODE_BSS_BYTES 1
-#include "../../src/apps/vi/vi_app.c"
+#include "../../src/apps/os/vi/vi_app.c"
 
 volatile unsigned int vi_lifecycle_failure;
 volatile unsigned char vi_lifecycle_finished;

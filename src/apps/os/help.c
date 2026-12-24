@@ -19,7 +19,7 @@ void transient_main(void) {
     app_puts("date /sqw [hz|off]\n");
     app_puts("date /status\n");
     app_puts("i2c [/mfp high|low]\n");
-    app_puts("path: current; os; utils\n");
+    app_puts("path: current; os; diag; utils\n");
     app_puts("aliases: ls=dir cat=type\n");
     app_exit_success();
 }

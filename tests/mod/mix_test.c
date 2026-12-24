@@ -1,5 +1,5 @@
-#include "app_pcm_mix.h"
-#include "app_pcm_mix_span.h"
+#include "../../src/apps/utils/app_pcm_mix.h"
+#include "../../src/apps/utils/app_pcm_mix_span.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

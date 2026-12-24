@@ -6,7 +6,7 @@
 static os_vector_table_t services;
 #undef os
 #define os (&services)
-#include "../../src/apps/bench.c"
+#include "../../src/apps/diag/bench.c"
 #ifdef BENCH_Z80_TEST
 volatile unsigned int bench_test_failure;
 volatile unsigned char bench_test_finished;

@@ -133,7 +133,7 @@ using both actual guests, repeated cached launches, all 29 result bytes,
 patterned scratch restoration, subsequent DIR and unchanged base images.
 The PC entry replays those real reports through an external-I/O fixture;
 malformed/changed results, wrong on-card CRC and port cleanup are checked.
-Both CPU-specific apps are staged in `output/sd/<cpu>/UTILS/VERAFX.COM`.
+Both CPU-specific apps are staged in `output/sd/<cpu>/DIAG/VERAFX.COM`.
 [Physical handoff, file CRCs and exact scope](../../docs/hardware/VERA_FX_COMPATIBILITY.md).
 New cards are needed for that physical workload and the staged SDK SPI-mask
 boot check; no flash dump, new ROM or JP1 operation is needed.
@@ -213,7 +213,7 @@ scope are retained in the observer guide. No production VERA behavior or
 snapshot contract is changed by this diagnostic batch.
 
 Next required hardware action is to copy the CPU-specific
-`output/sd/<cpu>/UTILS/VERACOMP.COM` onto one board's card, leave JP1 open and
+`output/sd/<cpu>/DIAG/VERACOMP.COM` onto one board's card, leave JP1 open and
 return to its shell. The PC script can then collect the short observation
 over serial. This is the prerequisite for installed-firmware compatibility
 changes; another full dump, speed test or timing instrument is not needed.
@@ -452,7 +452,7 @@ per file over serial. No file contents were dumped in this check.
 | File | Physical 6502 / staged | Physical Z80 / staged |
 | --- | --- | --- |
 | `UTILS/CRC32.COM` | `FB4715B0` | `27BACD4D` |
-| `UTILS/SIEVE.COM` | `C22B1CCD` | `732E2638` |
+| `DIAG/SIEVE.COM` | `C22B1CCD` | `732E2638` |
 | `STAGE0.BIN` | `AC968DDE` | `D89DECF7` |
 | `SYSTEM.BIN` | `E21F6974` | `0D7C030D` |
 

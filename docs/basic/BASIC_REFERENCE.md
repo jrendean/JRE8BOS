@@ -66,7 +66,7 @@ recovery release all owned objects. Other pre-existing bank objects are retained
 SD staging refreshes the corresponding managed emulator image automatically;
 `emulator/run.ps1` also checks for manual staging edits before launch. Reopen
 an existing emulator session to use a refreshed image. See the
-[build/run guide](../../src/apps/basic/README.md).
+[build/run guide](../../src/apps/os/basic/README.md).
 
 ## Source syntax and execution
 

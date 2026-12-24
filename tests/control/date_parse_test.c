@@ -2,7 +2,7 @@
  * validators. No I2C hardware or native filesystem is involved here. */
 #include <assert.h>
 #include <stdio.h>
-#include "../../src/apps/date.c"
+#include "../../src/apps/os/date.c"
 #ifdef DATE_PARSE_Z80_TEST
 volatile unsigned int date_parse_failure;
 volatile unsigned char date_parse_finished;

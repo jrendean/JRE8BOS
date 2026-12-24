@@ -19,7 +19,7 @@ try {
     $extraDefines=@($Definitions | ForEach-Object {"-D$_"})
     $assemblerDefines=@($Z80AssemblerDefinitions | ForEach-Object {"-Ca-D$_"})
     $assembler65=@($AssemblerDefinitions6502 | ForEach-Object {'--asm-define';$_})
-    $args65=@('-t','sim65c02','-Isrc/apps','-Isrc/include')+$Cc65Options+$extraDefines+$assembler65+$Sources+$Sources6502+@('-o',"$root/model-test")
+    $args65=@('-t','sim65c02','-Isrc/apps/common','-Isrc/include')+$Cc65Options+$extraDefines+$assembler65+$Sources+$Sources6502+@('-o',"$root/model-test")
     if((Invoke-Cc65Build -Compiler $compiler -CompilerArguments $args65 -BaseDirectory $repoRoot)){throw "$Name 6502 fixture build failed"}
     & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) "$root/model-test"
     if($LASTEXITCODE){throw "$Name 6502 fixture failed"}
@@ -31,7 +31,7 @@ try {
     $compilePreference=$ErrorActionPreference
     try {
         $ErrorActionPreference='Continue'
-        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt "-SO$Z80Optimization" "--opt-code-$Z80CodeGoal" "-D$Z80Define" -D_Z80 -Isrc/apps -Isrc/include @extraDefines @assemblerDefines $layout $startup @Sources @SourcesZ80 -bn $binary -m 2>&1 | ForEach-Object { Write-Output "$_" }
+        & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt "-SO$Z80Optimization" "--opt-code-$Z80CodeGoal" "-D$Z80Define" -D_Z80 -Isrc/apps/common -Isrc/include @extraDefines @assemblerDefines $layout $startup @Sources @SourcesZ80 -bn $binary -m 2>&1 | ForEach-Object { Write-Output "$_" }
         $compileExit=$LASTEXITCODE
     } finally {$ErrorActionPreference=$compilePreference}
     if($compileExit){throw "$Name Z80 fixture build failed"}

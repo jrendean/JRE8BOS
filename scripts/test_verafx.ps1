@@ -2,6 +2,7 @@ param([string]$AppRoot='output')
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
+. (Join-Path $PSScriptRoot 'app_staging.ps1')
 Push-Location $repo
 try {
     $root=Join-Path $repo ('output/tests/verafx/'+[guid]::NewGuid().ToString('N'))
@@ -11,7 +12,7 @@ try {
         $sd=Join-Path $root "$board/sd"
         New-Item -ItemType Directory -Force $sd | Out-Null
         Copy-Item "output/sd/$board/*" $sd -Recurse
-        Copy-Item "$AppRoot/$board/VERAFX.COM" (Join-Path $sd 'UTILS')
+        Install-ManagedApp -Source (Join-Path $AppRoot "$board/VERAFX.COM") -CardRoot $sd -Folder DIAG | Out-Null
         $image=Join-Path $root "$board/sd.img"
         & ./scripts/create_sd_image.ps1 -Source $sd -Destination $image | Out-Null
         $before=(Get-FileHash -LiteralPath $image).Hash

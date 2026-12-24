@@ -8,7 +8,7 @@
 #undef os
 static os_vector_table_t vectors;
 #define os (&vectors)
-#include "../../src/apps/bank.c"
+#include "../../src/apps/utils/bank.c"
 #ifdef BANK_DIAGNOSTIC_Z80_TEST
 volatile unsigned int bank_diagnostic_failure;
 volatile unsigned char bank_diagnostic_finished;

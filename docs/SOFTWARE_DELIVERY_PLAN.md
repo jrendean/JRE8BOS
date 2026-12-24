@@ -55,12 +55,12 @@ must update both toolchains together.
 Proposed additions:
 
 ```text
-src/apps/basic/                 BASIC entry point, portable engine, OS/device adapter
+src/apps/os/basic/                 BASIC entry point, portable engine, OS/device adapter
 src/apps/games/breakout/        First complete game's model, rendering, assets manifest
 src/apps/games/blocks/          Optional later falling-block game
 src/apps/app_input_actions.*    App-linked retained keys/buttons/mouse and action mapping
 src/apps/app_graphics_session.* App-linked VERA enter/restore/cleanup policy
-src/apps/app_media.h            Optional umbrella for shared input/graphics/audio services
+src/apps/common/app_media.h            Optional umbrella for shared input/graphics/audio services
 src/apps/app_vera_audio.*       Shared app-linked sound/effect services after PSG validation
 assets/basic/                  Original example .BAS source
 assets/games/breakout/          Original editable art, levels, sound definitions, notices

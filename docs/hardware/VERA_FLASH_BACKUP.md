@@ -28,20 +28,20 @@ make veradump
 
 This builds both ordinary COM apps and stages them at:
 
-* `output/sd/6502/UTILS/VERADUMP.COM`
-* `output/sd/z80/UTILS/VERADUMP.COM`
+* `output/sd/6502/DIAG/VERADUMP.COM`
+* `output/sd/z80/DIAG/VERADUMP.COM`
 
 The same target creates `output/tools/vera-flash-backup.zip` with both CPU
 binaries, this guide and the three PC-side files. In that bundle, the app paths
 are `6502/VERADUMP.COM` and `z80/VERADUMP.COM`; run the PC commands from the
 unpacked root so `scripts/vera_flash_backup.ps1` and its companions stay together.
 
-Copy the correct CPU's file to `UTILS/VERADUMP.COM` on that board's card.
+Copy the correct CPU's file to `DIAG/VERADUMP.COM` on that board's card.
 No ROM, STAGE0 or SYSTEM update is needed. Close JP1 only after the app has
 loaded into RAM and the receiver explicitly asks. The SD card is unavailable
 while JP1 selects flash. The staged CRC32/SHA-256 record is
 `output/logs/veradump/staging.json`; the installed file can be checked with the
-existing `CRC32 UTILS/VERADUMP.COM` command while JP1 is open.
+existing `CRC32 DIAG/VERADUMP.COM` command while JP1 is open.
 
 `VERADUMP` can be launched as a normal shell command. The PC script normally
 launches it itself, after opening the serial connection. Close PuTTY or other
@@ -65,7 +65,7 @@ board's configured UART speed.
 
 The updated app and receiver support `-TransferBaud 57600` or
 `-TransferBaud 115200`. Keep `-Baud 38400` for the current shell. For example,
-after installing the updated Z80 `UTILS/VERADUMP.COM`:
+after installing the updated Z80 `DIAG/VERADUMP.COM`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\vera_flash_backup.ps1 -Port COM4 -OutFile .\output\vera-backups\z80-fast-test.bin -Length 4096 -TransferBaud 115200
@@ -294,7 +294,7 @@ Evidence: `output/logs/veradump-startup-fix.log` and
 `output/logs/veradump-receiver-fix.log`. Guest binaries are unchanged by this fix.
 
 CRC32's four-byte nibble primitive is shared with the existing CRC32 utility
-in `src/apps/app_crc32.h`; it is the existing independently generated ISO-HDLC
+in `src/apps/common/app_crc32.h`; it is the existing independently generated ISO-HDLC
 table, not an imported implementation. The PC uses an independent bytewise
 polynomial implementation and the published `123456789` check value.
 

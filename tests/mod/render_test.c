@@ -1,6 +1,6 @@
 /* Offline full C render: independent integer synthesis of the original probe.
  * The staged generator uses Math.Sin; neither uses a native kernel as oracle. */
-#include "app_mod.h"
+#include "../../src/apps/utils/app_mod.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

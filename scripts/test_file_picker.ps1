@@ -1,6 +1,6 @@
 param([switch]$Guest,[ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'))
 $ErrorActionPreference='Stop'
-& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name file-picker -Sources @('tests/control/file_picker_test.c','src/apps/app_picker_model.c','src/sys/sys_path.c','src/sys/sys_string.c') -SymbolPrefix picker_test -Z80Define PICKER_Z80_TEST
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name file-picker -Sources @('tests/control/file_picker_test.c','src/apps/common/app_picker_model.c','src/sys/sys_path.c','src/sys/sys_string.c') -SymbolPrefix picker_test -Z80Define PICKER_Z80_TEST
 # Independent arithmetic oracle for every immutable gain byte, including the
 # signed half and floor rounding. No table macros or mixer code are reused.
 foreach($cpu in $Machine) {

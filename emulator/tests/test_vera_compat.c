@@ -1,7 +1,7 @@
 /* Execute the shared C observer through the production rev4 device, then an
  * independent banked-register fixture. The latter is not an R48 emulator. */
 #include "jre8emu/vera.h"
-#include "app_vera_probe.h"
+#include "../../src/apps/diag/app_vera_probe.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

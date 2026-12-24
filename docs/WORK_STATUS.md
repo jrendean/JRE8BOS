@@ -9,6 +9,18 @@ and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
 
+Application sources now mirror their staged categories: `os`, `utils`, `games`
+and `diag`, with app-linked shared code in `common`. VERADUMP, VERACOMP, VERAFX,
+BENCH and SIEVE ship in DIAG on both CPUs. Shell lookup is current directory,
+OS, DIAG, then UTILS. [Layout and physical-card migration](../src/apps/README.md).
+Both complete app builds pass. Comparisons cover 60 COM/OVL artifacts per CPU:
+only HELP changes, to describe DIAG lookup. ROM and stage0 remain byte-identical;
+SYSTEM grows 79 bytes on 6502 and 67 bytes on Z80. Managed staging preserves
+unrelated card files and removes only obsolete aliases of the staged app.
+Targeted staging and diagnostic guest/capture checks cover this migration.
+The selected next work is cancellation and shared file-write services, then
+remaining provenance facts, then editor interaction and DOS-style presentation.
+
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.
 The known Z80 VERA read behavior remains documented and modeled; resolving

@@ -1,5 +1,5 @@
 #include "app_common.h"
-#include "app_mod_ui.h"
+#include "../../src/apps/utils/app_mod_ui.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

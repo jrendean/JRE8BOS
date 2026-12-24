@@ -4,9 +4,9 @@ $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
 $root=Join-Path $repoRoot 'output/tests/bitmap-scroll'
 New-Item -ItemType Directory -Force -Path $root | Out-Null
-$sources=@('tests/basic/scroll_test.c','src/apps/app_bitmap_scroll.c','src/apps/app_platform_vera_fill.c')
+$sources=@('tests/basic/scroll_test.c','src/apps/common/app_bitmap_scroll.c','src/apps/common/app_platform_vera_fill.c')
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
-$result=Invoke-Cc65Build -Compiler $compiler -CompilerArguments (@('-t','sim65c02','-Os','-Isrc/apps')+$sources+@('-o',"$root/scroll-tests")) -BaseDirectory $repoRoot
+$result=Invoke-Cc65Build -Compiler $compiler -CompilerArguments (@('-t','sim65c02','-Os','-Isrc/apps/common')+$sources+@('-o',"$root/scroll-tests")) -BaseDirectory $repoRoot
 if($result){throw 'Bitmap scroll fixture build failed'}
 & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) "$root/scroll-tests"
 if($LASTEXITCODE){throw 'Bitmap scroll fixture failed'}
@@ -18,7 +18,7 @@ $text=(Get-Content 'src/platform/z80/app/transient_memory.asm' -Raw) -replace '(
 $text=$text.Replace('section code_l_sdcc',"section code_l`nsection code_l_sdcc")
 [IO.File]::WriteAllText($layout,$text)
 $binary=Join-Path $root 'scroll-z80.bin'
-& (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt -SO3 --opt-code-size -DSCROLL_Z80_TEST -Isrc/apps $layout $startup @sources -o $binary -m
+& (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zcc) +z80 --no-crt -SO3 --opt-code-size -DSCROLL_Z80_TEST -Isrc/apps/common $layout $startup @sources -o $binary -m
 if($LASTEXITCODE){throw 'Z80 bitmap scroll build failed'}
 $map=Get-Content (Join-Path $root 'scroll-z80.map') -Raw
 function Address([string]$symbol) {

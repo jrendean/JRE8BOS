@@ -1,4 +1,4 @@
-/* Run the shipping observer twice (including cached bare-name launch), then
+/* Run the shipping observer by bare, cached and qualified names, then
  * DIR. Uses the existing CPU, OS, UART and VERA without fixture replacement. */
 #include "jre8emu/runner.h"
 #include "jre8emu/rom.h"
@@ -48,8 +48,10 @@ int main(int argc,char **argv) {
         FILE *file=fopen(path,"wbx"); CHECK(file);
         CHECK(fwrite(serial+start,1,used-start,file)==used-start && !fclose(file));
     }
-    unsigned start=command("DIR\r"); CHECK(strstr(serial+start," entries"));
+    unsigned start=command("DIAG/VERACOMP\r");
+    CHECK(strstr(serial+start,"VERACOMP1 BEGIN") && strstr(serial+start,"VERACOMP1 END "));
+    start=command("DIR\r"); CHECK(strstr(serial+start," entries"));
     CHECK(!m->vera.card.writes && !m->uart.overrun && m->uart.dll==3 && !m->uart.dlm);
-    printf("PASS: %s actual VERACOMP twice, cached launch, restored DIR and unchanged base image\n",argv[1]);
+    printf("PASS: %s DIAG VERACOMP twice, cached and qualified launch, restored DIR and unchanged base image\n",argv[1]);
     emu_runner_destroy(&r); emu_machine_destroy(m); free(m); return 0;
 }

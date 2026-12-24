@@ -133,7 +133,7 @@ game over/victory offer play again, title and quit.
   palette and packed-pixel source art. The generator validates five nonempty
   8x5 layouts, sprite dimensions/indices and RGB12 colors, then emits levels.h
   and assets.h. Headers are committed for review and checked for reproducibility.
-- [Shared rectangle fill](../../src/apps/app_bitmap_rect.c): checked opaque packed
+- [Shared rectangle fill](../../src/apps/common/app_bitmap_rect.c): checked opaque packed
   fills with preserved neighboring nibbles and per-row cancellation. Other
   native apps can link this service directly.
 

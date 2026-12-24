@@ -15,12 +15,13 @@ function Address([string]$symbol) {
 }
 foreach ($command in @('type','hexdump','vera')) {
     $fixture = if ($command -eq 'vera') {'vera_control_test'} else {'output_test'}
-    $sources = @("tests/control/$fixture.c", "src/apps/$command.c", 'src/apps/app_control.c')
-    if ($command -eq 'hexdump') { $sources += 'src/apps/app_dump.c' }
+    $category=if($command -eq 'type'){'os'}else{'utils'}
+    $sources = @("tests/control/$fixture.c", "src/apps/$category/$command.c", 'src/apps/common/app_control.c')
+    if ($command -eq 'hexdump') { $sources += 'src/apps/common/app_dump.c' }
     $objects = @()
     foreach ($source in $sources) {
         $object = Join-Path $testRoot ($command + '_' + [IO.Path]::GetFileNameWithoutExtension($source) + '.o')
-        & $compiler -t sim65c02 -Os -Isrc/include -Isrc/apps -c -o $object (Join-Path $repoRoot $source)
+        & $compiler -t sim65c02 -Os -Isrc/include -Isrc/apps/common -c -o $object (Join-Path $repoRoot $source)
         if ($LASTEXITCODE -ne 0) { throw "Follow-up compile failed: $source" }
         $objects += $object
     }
@@ -33,7 +34,7 @@ foreach ($command in @('type','hexdump','vera')) {
         if ($LASTEXITCODE -ne 0) { throw "Follow-up failed: $command/$scenario" }
     }
     $binary = (Join-Path $testRoot "${command}_z80.bin").Replace('\','/')
-    & $zcc +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DFOLLOWUP_Z80_TEST -Isrc/include -Isrc/apps `
+    & $zcc +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DFOLLOWUP_Z80_TEST -Isrc/include -Isrc/apps/common `
         src/platform/z80/app/transient_memory.asm src/platform/z80/sys/system_image_start.asm @sources -o $binary -m
     if ($LASTEXITCODE -ne 0) { throw "Z80 follow-up compile failed: $command" }
     $map = Get-Content (Join-Path $testRoot "${command}_z80.map") -Raw

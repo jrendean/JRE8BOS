@@ -62,7 +62,7 @@ try {
         $physical | Export-Csv docs/games/RAYCAST_Z80_ADDRESS_PHYSICAL.csv -NoTypeInformation
     }
     $paths=@((Import-Csv docs/games/RAYCAST_Z80_SPANS_SOURCES.csv).file)
-    $paths+=@('src/apps/app_platform_vera.h','src/apps/app_platform_vera_regs8.c','src/platform/z80/common/vera_regs8_z80.asm','scripts/profile_raycast_z80_next.ps1','scripts/report_raycast_z80_address.ps1')
+    $paths+=@('src/apps/common/app_platform_vera.h','src/apps/common/app_platform_vera_regs8.c','src/platform/z80/common/vera_regs8_z80.asm','scripts/profile_raycast_z80_next.ps1','scripts/report_raycast_z80_address.ps1')
     $paths | Sort-Object -Unique | ForEach-Object {
         if(Test-Path -LiteralPath $_){[pscustomobject]@{file=$_;sha256=(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash}}
     } | Export-Csv docs/games/RAYCAST_Z80_ADDRESS_SOURCES.csv -NoTypeInformation

@@ -470,7 +470,7 @@ The banked-memory app path is the current example:
 
 | Layer | Shared interface | 6502 implementation | Z80 implementation |
 | --- | --- | --- | --- |
-| `BANK.COM` bank access | `src/apps/app_platform_bank.c` and `.h` | `src/platform/6502/app/app_platform_bank_6502.s` performs each mapped byte access below the bank window because the cc65 software stack overlaps that window | `src/platform/z80/common/io_z80.asm` supplies the port-write primitive; the mapped memory access remains in the shared C file because the Z80 stack is outside the window |
+| `BANK.COM` bank access | `src/apps/common/app_platform_bank.c` and `.h` | `src/platform/6502/app/app_platform_bank_6502.s` performs each mapped byte access below the bank window because the cc65 software stack overlaps that window | `src/platform/z80/common/io_z80.asm` supplies the port-write primitive; the mapped memory access remains in the shared C file because the Z80 stack is outside the window |
 | Resident bank access | `src/sys/memory_control.c` and `src/include/memory_control.h` | `src/platform/6502/sys/memory_bank_6502.s` performs bounded transfers while the window is mapped | The shared C implementation uses `src/platform/z80/common/io_z80.asm` for control-port output and accesses the window directly |
 
 When adding another 8-bit CPU, first implement the shared interface using that

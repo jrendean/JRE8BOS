@@ -1,7 +1,7 @@
 # Shared app media services
 
 Initial reusable slice, 2026-11-28; status reviewed 2026-11-29. Public C interfaces are grouped by the
-optional `src/apps/app_media.h`; each consumer links only the implementations
+optional `src/apps/common/app_media.h`; each consumer links only the implementations
 it needs. GAME uses capabilities, retained input, session cleanup and frame
 polling. BASIC consumes the same capabilities, retained input, frame clock,
 graphics ownership and PSG services through its private format-17 device overlay.

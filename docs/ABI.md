@@ -23,7 +23,7 @@ This document describes the ABI and memory layout that exists today. It is descr
     see [VI.md](apps/VI.md). Private overlays do not change the resident ABI.
   - Stable diagnostics and utilities: `UTILS/HELLO.COM`, `UTILS/LED.COM`,
     `UTILS/LCD.COM`, `UTILS/VERA.COM`, `UTILS/DEBUG.COM`, `UTILS/SD.COM`,
-    `UTILS/BANK.COM`, `UTILS/HEXDUMP.COM`, `UTILS/MEM.COM`, `UTILS/BENCH.COM`,
+    `UTILS/BANK.COM`, `UTILS/HEXDUMP.COM`, `UTILS/MEM.COM`, `DIAG/BENCH.COM`,
     and `UTILS/INPUT.COM`
   - Sample games: `GAMES/GAME.COM`, with generated `GAMES/GAME.PAL` and
     `GAMES/GAME.SPR` assets
@@ -706,12 +706,12 @@ The current file-oriented apps are:
 - `HEXDUMP.COM <file> [len]` dumps file bytes with hexadecimal and ASCII
   columns.
 - `CRC32 <file>` prints eight hexadecimal digits and the filename on one line.
-  Use `CRC32 UTILS/SIEVE.COM` to compare an installed copy over serial. It
+  Use `CRC32 DIAG/SIEVE.COM` to compare an installed copy over serial. It
   reads the complete file in small blocks and supports Ctrl-C. The result
   matches Python's `zlib.crc32` and is intended for checking file copies.
   The [CRC RevEng catalogue](https://reveng.sourceforge.io/crc-catalogue/all.htm#crc.cat.crc-32-iso-hdlc),
   maintained by Greg Cook, supplies the CRC-32/ISO-HDLC parameters for
-  `src/apps/crc32.c` and the shared `src/apps/app_crc32.h` primitive. The table was generated locally from the polynomial.
+  `src/apps/utils/crc32.c` and the shared `src/apps/common/app_crc32.h` primitive. The table was generated locally from the polynomial.
   No catalogue source code is imported.
   Build both binaries with `make app_6502_CRC32 app_z80_CRC32 OUTDIR=output/experiments/crc32`
   and run `./scripts/test_crc32.ps1` against the existing emulator and staged

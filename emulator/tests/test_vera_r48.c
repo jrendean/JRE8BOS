@@ -1,6 +1,6 @@
 #include "jre8emu/vera.h"
 #include "jre8emu/snapshot.h"
-#include "app_vera_probe.h"
+#include "../../src/apps/diag/app_vera_probe.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

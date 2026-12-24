@@ -3,9 +3,9 @@ $ErrorActionPreference='Stop'
 & (Join-Path $PSScriptRoot 'generate_brickrun_assets.ps1') -Check
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name brickrun-model -Sources @('tests/games/brickrun/model_test.c','src/apps/games/brickrun/model.c') -SymbolPrefix model_test -Z80Define MODEL_Z80_TEST -ToolRoot $ToolRoot
 
-& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name bitmap-rect -Sources @('tests/games/brickrun/rect_test.c','src/apps/app_bitmap_rect.c','src/apps/app_platform_vera_span.c','src/apps/app_bitmap.c') -SymbolPrefix rect_test -Z80Define RECT_Z80_TEST -ToolRoot $ToolRoot
-& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name brickrun-motion -Sources @('tests/games/brickrun/motion_test.c','src/apps/games/brickrun/motion.c','src/apps/app_input_actions.c') -SymbolPrefix motion_test -Z80Define MOTION_Z80_TEST -ToolRoot $ToolRoot
-& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name game-media -Sources @('tests/games/brickrun/media_test.c','src/apps/app_frame_next.c','src/apps/app_vera_sprite_move.c') -SymbolPrefix media_test -Z80Define MEDIA_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name bitmap-rect -Sources @('tests/games/brickrun/rect_test.c','src/apps/common/app_bitmap_rect.c','src/apps/common/app_platform_vera_span.c','src/apps/common/app_bitmap.c') -SymbolPrefix rect_test -Z80Define RECT_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name brickrun-motion -Sources @('tests/games/brickrun/motion_test.c','src/apps/games/brickrun/motion.c','src/apps/common/app_input_actions.c') -SymbolPrefix motion_test -Z80Define MOTION_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name game-media -Sources @('tests/games/brickrun/media_test.c','src/apps/common/app_frame_next.c','src/apps/common/app_vera_sprite_move.c') -SymbolPrefix media_test -Z80Define MEDIA_Z80_TEST -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name brickrun-stress -Sources @('tests/games/brickrun/stress.c','src/apps/games/brickrun/model.c') -SymbolPrefix stress_test -Z80Define STRESS_Z80_TEST -MaxCycles 2000000000
 if($Guest){
     . (Join-Path $PSScriptRoot 'toolchain.ps1')

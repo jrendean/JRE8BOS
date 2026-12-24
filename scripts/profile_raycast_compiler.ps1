@@ -6,7 +6,7 @@ Push-Location $repo
 try {
     $root='output/tests/raycast-inventory';$candidate="$root/compiler-build"
     $zcc=Resolve-ToolchainTool -Tool z88dk -Command zcc
-    & $zcc +z80 --no-crt -SO3 --opt-code-speed -D_Z80 -DJRE8BOS_APP -DRC_ENGINE_CLIENT -DRC_NATIVE_RAY_Z80 -DRC_FUSED_CAST -Isrc/include -Isrc/apps -c src/apps/games/raycast/ray_cached_z80.c -o "$root/ray-speed.o"
+    & $zcc +z80 --no-crt -SO3 --opt-code-speed -D_Z80 -DJRE8BOS_APP -DRC_ENGINE_CLIENT -DRC_NATIVE_RAY_Z80 -DRC_FUSED_CAST -Isrc/include -Isrc/apps/common -c src/apps/games/raycast/ray_cached_z80.c -o "$root/ray-speed.o"
     if($LASTEXITCODE){throw 'Per-unit compile failed'}
     New-Item -ItemType Directory -Force "$candidate/z80" | Out-Null
     $previous=$ErrorActionPreference

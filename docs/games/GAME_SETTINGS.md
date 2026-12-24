@@ -80,7 +80,7 @@ The shell searches OS/UTILS automatically; use `GAMES/BRICKRUN` and
    supply an ordered `choices` array. Definitions require 1..12 total options.
 2. Run `scripts/generate_game_settings.ps1` (or its Make prerequisite
    `game_settings_assets`). It validates definitions, updates the checked-in
-   generated `src/apps/app_game_profiles.h`, and produces CPU-independent
+   generated `src/apps/common/app_game_profiles.h`, and produces CPU-independent
    `output/generated/settings/*.GSC`. Do not edit generated headers/sidecars.
 3. Include `app_game_profiles.h`; instantiate the compact numeric profile and
    load once before starting gameplay. Use SFXDEMO's implementation as an example:

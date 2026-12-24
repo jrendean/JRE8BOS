@@ -1,5 +1,6 @@
 param([string]$OutputRoot='output')
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'app_staging.ps1')
 $repo=Split-Path $PSScriptRoot -Parent
 $root=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot)
 if(!('Jre8Bos.VeraFlash.Wire' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'vera_flash_transport.cs') }
@@ -10,10 +11,10 @@ foreach($board in @('6502','z80')) {
     $source=Join-Path $root "$board/VERACOMP.COM"
     $bytes=[IO.File]::ReadAllBytes($source)
     if(!$bytes.Length -or $bytes.Length -gt 0x4b00) { throw "Invalid observer size: $source" }
-    $folder=Join-Path $root "sd/$board/UTILS"
+    $folder=Join-Path $root "sd/$board/DIAG"
     New-Item -ItemType Directory -Force $folder | Out-Null
     $target=Join-Path $folder 'VERACOMP.COM'
-    Copy-Item -LiteralPath $source -Destination $target -Force
+    $target=Install-ManagedApp -Source $source -CardRoot (Join-Path $root "sd/$board") -Folder DIAG
     $hash=(Get-FileHash -LiteralPath $source).Hash
     if((Get-FileHash -LiteralPath $target).Hash -ne $hash) { throw 'Staged observer differs.' }
     $crc='{0:X8}' -f [Jre8Bos.VeraFlash.Wire]::Crc($bytes,$bytes.Length)

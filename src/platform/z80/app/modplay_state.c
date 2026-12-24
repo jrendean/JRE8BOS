@@ -1,4 +1,4 @@
-#include "app_mod.h"
+#include "../../../apps/utils/app_mod.h"
 #include <stddef.h>
 /* Compiled separately into data_pcm_low. The linker aligns the whole instance,
  * so its leading caches need no per-instance 255-byte rounding reserve. C

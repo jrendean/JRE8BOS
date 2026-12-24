@@ -3,7 +3,7 @@
 #include "app_overlay_cache.h"
 #include <string.h>
 #ifdef BASIC_CACHE_INPUT
-#include "basic/basic_runtime.h"
+#include "../os/basic/basic_runtime.h"
 #include <stddef.h>
 typedef void (*capture_fn)(void);
 typedef struct { const unsigned char* source; unsigned int n,done; } cache_work;

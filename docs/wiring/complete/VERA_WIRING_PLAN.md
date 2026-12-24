@@ -51,7 +51,7 @@ Example `56 30 00 01` means **48.0.1**; this is illustrative, not an expected
 version assigned to this board. The command then reads the channel-0 VRAM
 mirror; it does not start or alter PSG tones. It changes the VRAM address-port
 selection for those mirror reads, so use it from the shell, not during an app.
-See [app_vera_psg.c](../../../src/apps/app_vera_psg.c) and the
+See [app_vera_psg.c](../../../src/apps/common/app_vera_psg.c) and the
 [VERA version-register reference](https://github.com/X16Community/x16-docs/blob/master/X16%20Reference%20-%2009%20-%20VERA%20Programmer%27s%20Reference.md).
 
 Older cores may print `VERA version register unavailable on this core`; that

@@ -18,7 +18,7 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $SystemRoot "$board/system.bin") -Destination (Join-Path $staged 'SYSTEM.BIN')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
     if($case -eq 'bench-wide') {
-        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/BENCH.COM") -Destination (Join-Path $staged 'UTILS/BENCH.COM')
+        Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/BENCH.COM") -Destination (Join-Path $staged 'DIAG/BENCH.COM')
         [IO.File]::WriteAllBytes((Join-Path $staged 'BENCH.BIN'),(New-Object byte[] 40000))
     }
     if($case -eq 'audit-frontends') {

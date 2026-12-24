@@ -27,14 +27,15 @@ were removed, restoring their original absence before manual feedback. Both
 scratch directories were removed after verifying their original note CRCs.
 Both ports are released and both boards were left at root prompts.
 
-## Remaining work
+## Separate filename correction
 
-The nonroot save check exposed [the shared editor path bug](EDITOR_CWD_PATHS.md).
-It is reproduced in the emulator and is being fixed; it is not an emulator
-fidelity discrepancy. No successful nonroot save is claimed for this package.
+The nonroot save check exposed [the shared editor path bug](EDITOR_CWD_PATHS_20261224.md).
+It is reproduced in the emulator; it is not an emulator fidelity discrepancy.
+The later `3957384` correction now passes changed-file CRCs and nonroot EDIT/VI
+load/save on both boards. That later acceptance has its own physical observations;
+the failed saves above remain evidence for the preceding `b4ec2bc` package.
 
 The user confirms perceived redraw speed, actual wheel inversion and persistence
 across reboot work on both boards, 2026-12-24. This closes the redraw and global
 wheel-preference follow-ups. Their acceptance does not need repeating for the
-separate filename correction; only its changed files and nonroot save need a
-scoped physical check after the next update.
+separate filename correction, whose scoped physical checks are now complete too.

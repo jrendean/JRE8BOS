@@ -60,4 +60,4 @@ both real guest systems with a stored INVERT setting, changes it through ECHO,
 checks invalid-file fallback and deletion, and observes document/dialog/shared
 picker behavior. Its private card images never modify staged user settings.
 The user confirms physical wheel inversion and persistence across reboot on both
-boards, 2026-12-24. [On-board storage/reload checks and acceptance](../apps/APP_WORK_FOLLOWUP_PHYSICAL.md).
+boards, 2026-12-24. [On-board storage/reload checks and acceptance](../completed/apps/APP_WORK_FOLLOWUP_PHYSICAL_20261224.md).

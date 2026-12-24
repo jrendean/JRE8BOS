@@ -181,8 +181,8 @@ repeat is required for that historical batch. The 2026-12-23 interaction and
 format-16 visual changes were accepted on both boards on 2026-12-24, including
 physical mouse controls. Follow-up [redraw optimization](../completed/apps/EDIT_DIALOG_PERF_20261224.md)
 and the global wheel preference are accepted on both boards, 2026-12-24.
-The separate [nonroot filename correction](EDITOR_CWD_PATHS.md) is being validated
-and still needs deployment and its scoped save check.
+The separate [nonroot filename correction](../completed/apps/EDITOR_CWD_PATHS_20261224.md) is accepted on
+both boards after matching CRCs and nonroot load/save checks, 2026-12-24.
 
 ## Visual references
 

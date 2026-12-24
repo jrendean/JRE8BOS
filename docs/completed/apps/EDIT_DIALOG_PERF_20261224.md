@@ -56,7 +56,7 @@ Raw evidence and build-size logs are under `output/experiments/edit-dialog-perf/
 On both physical boards the OS-directory dialog emits 2,096 bytes, selection
 119 and paging 436; serial observers verify writes stay inside changed list
 regions. The user accepts redraw speed on both boards, 2026-12-24.
-[Follow-up observations](../../apps/APP_WORK_FOLLOWUP_PHYSICAL.md) also record
+[Follow-up observations](APP_WORK_FOLLOWUP_PHYSICAL_20261224.md) also record
 the separately discovered filename bug; it does not reopen this redraw scope.
 The preceding package's [functional acceptance](APP_WORK_PHYSICAL_20261224.md)
 remains recorded.

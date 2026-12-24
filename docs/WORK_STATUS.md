@@ -57,7 +57,7 @@ six shared-browser integrations, both compiler model/surface fixtures and all
 32 host checks. Independent CPU guests run in isolation; compiler/tool fixtures
 stay serialized. The emulator rebuild ran after guest readers/linkers, and
 production/core hashes stayed stable across the resumed groups.
-[Exact coverage, interruption recovery and evidence](apps/APP_WORK_VALIDATION.md).
+[Exact coverage, interruption recovery and evidence](completed/apps/APP_WORK_VALIDATION_20261224.md).
 
 Physical follow-up for the preceding `3238b51` package on 2026-12-24 verifies all
 44 deployed file CRCs on COM3/6502
@@ -66,11 +66,11 @@ Save-as/Open/Find/discard dialogs pass on both boards; all disposable files were
 removed and root prompts restored. The user accepts EDIT/VI appearance on both
 VERA displays and confirms physical wheel/drag/dialog-button controls on both.
 [Physical observations](completed/apps/APP_WORK_PHYSICAL_20261224.md) and
-[scoped handoff](apps/APP_WORK_ACCEPTANCE.md). No new ROM, font/palette asset or
+[scoped handoff](completed/apps/APP_WORK_ACCEPTANCE_20261224.md). No new ROM, font/palette asset or
 adapter firmware is required.
 
-The user's follow-up reports slow Open-dialog and file-list redraws and selects
-a persistent system-wide wheel-direction preference. The clipped renderer and
+The user's follow-up led to faster Open-dialog/file-list redraws and a
+persistent system-wide wheel-direction preference. The clipped renderer and
 separate frame/list/path/hint invalidation pass focused checks on both CPUs:
 opening emits 1,982 rather than 10,740 serial bytes; paging emits 384 rather than
 11,059. [Measured scope and bounds](completed/apps/EDIT_DIALOG_PERF_20261224.md). The persistent
@@ -83,19 +83,22 @@ That `b4ec2bc` update changed ten files from prior physical acceptance. Both
 cards were updated and all ten CRCs match the values retained in the physical
 observations. Serial observers confirm clipped selection/page
 updates, and the user accepts speed, inversion and reboot persistence on both
-boards. [Physical follow-up](apps/APP_WORK_FOLLOWUP_PHYSICAL.md).
+boards. [Physical follow-up](completed/apps/APP_WORK_FOLLOWUP_PHYSICAL_20261224.md).
 
 That run exposed an existing shared VI/EDIT filename bug outside the root
 directory. Canonical names were passed back through current-directory resolution,
-allowing wrong-file loads or failed saves. Both emulators reproduce it. The
-[correction](apps/EDITOR_CWD_PATHS.md), code `3957384`, passes all 38 editor and
+allowing wrong-file loads or failed saves. Both emulators reproduced it. The
+[correction](completed/apps/EDITOR_CWD_PATHS_20261224.md), code `3957384`, passes all 38 editor and
 six browser workflows, both compiler model/lifecycle suites and memory
 validation. The unaffected full root and 32-host results are retained. Both SD
 folders and emulator images are staged; all 44 staged/raw hashes match. Only
 VI.COM, EDIT.COM and ELIB.OVL per CPU differ from the just-verified package,
-listed in the [six-file update manifest](apps/APP_WORK_UPDATE.csv). Await copying
-those files, their CRC checks and the scoped nonroot load/save check. The
-accepted renderer and wheel work remain closed.
+listed in the [six-file update manifest](apps/APP_WORK_UPDATE.csv). Both cards
+are updated: all six CRCs and nonroot EDIT/VI load/save checks pass. Original
+files and wheel settings are preserved; scratch files are removed and both
+boards are at root prompts with serial ports released. The selected application
+sequence is complete. The next implementation item is copyright/licensing policy
+and appropriate source headers in NEXT_WORK. Renderer and wheel acceptance remain closed.
 
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.

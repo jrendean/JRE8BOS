@@ -2,33 +2,33 @@
 
 This is the scoped hardware handoff for the 2026-12-23 source/DIAG,
 filesystem and editor changes. Previous emulator and app acceptances remain
-closed; the new behavior below needs confirmation on the updated cards.
+closed. All behavior below is now accepted; these are historical, scoped checks.
 
 2026-12-24 result: both cards' 44 file identities and the serial filesystem/editor
 workflows pass, and the user accepts EDIT/VI appearance on both VERA displays.
 The user also confirms physical wheel, drag and dialog-button controls on both.
-[Observations and evidence](../completed/apps/APP_WORK_PHYSICAL_20261224.md).
-The [dialog redraw](../completed/apps/EDIT_DIALOG_PERF_20261224.md) and system-wide
+[Observations and evidence](APP_WORK_PHYSICAL_20261224.md).
+The [dialog redraw](EDIT_DIALOG_PERF_20261224.md) and system-wide
 wheel follow-ups are now accepted on both boards too.
-[Physical observations and the separately found path bug](APP_WORK_FOLLOWUP_PHYSICAL.md).
+[Physical observations and the separately found path bug](APP_WORK_FOLLOWUP_PHYSICAL_20261224.md).
 
 ## Filename correction handoff
 
-The [shared nonroot path correction](EDITOR_CWD_PATHS.md), code `3957384`, passes
-final validation and is staged. Copy OS/VI.COM, OS/EDIT.COM and OS/ELIB.OVL from
-each matching `output/sd/<cpu>` folder to that board's card, preserving its
-WHEEL.CFG and user files. Reboot with JP1 open and leave the root shell prompt.
-[Six changed-file CRCs](APP_WORK_UPDATE.csv) and a disposable nonroot load/save
-check remain. No SYSTEM/ROM update or repeat of accepted mouse/redraw/preference
-checks is needed.
+The [shared nonroot path correction](EDITOR_CWD_PATHS_20261224.md), code `3957384`, passes
+final software and both-board physical validation. The user copied the three
+matching OS files per CPU and rebooted. All six CRCs and nonroot EDIT/VI
+load/save checks pass; wheel settings and original files are preserved and all
+scratch files removed. Both boards are at root prompts with ports released.
+No further card, editor, mouse or redraw checks remain for this sequence.
 
 ## Redraw and wheel follow-up handoff
 
 The final software suite passes and both SD folders/emulator images are staged.
-[Validation and limits](APP_WORK_VALIDATION.md); [ten changed-file CRCs](APP_WORK_UPDATE.csv).
+[Validation and limits](APP_WORK_VALIDATION_20261224.md); the ten historical changed-file
+CRCs are retained in [physical observations](APP_WORK_FOLLOWUP_PHYSICAL_20261224.csv).
 This update's ten changed-file CRCs, clipped redraw output and user speed,
 inversion and reboot-persistence checks pass on both boards. The steps below
-record that accepted scope; only the filename correction above remains active.
+record that accepted scope; the filename correction above is accepted too.
 
 - Copy the matching `output/sd/6502` and `output/sd/z80` contents to their cards,
   preserving user files, then reboot with JP1 open and leave the root prompts.
@@ -42,7 +42,7 @@ record that accepted scope; only the filename correction above remains active.
 - Quit EDIT, run `ECHO INVERT > A:/OS/WHEEL.CFG`, then reopen EDIT and check the
   document, Open/Save lists and Ctrl-L shared picker. All should reverse wheel
   direction. Reboot and check that the preference persists. Restore with
-  `ECHO NORMAL > A:/OS/WHEEL.CFG` if desired. [Preference details](../sdk/INPUT_PREFERENCES.md).
+  `ECHO NORMAL > A:/OS/WHEEL.CFG` if desired. [Preference details](../../sdk/INPUT_PREFERENCES.md).
 
 No ROM, font, VERA flash or input-adapter firmware update is required.
 
@@ -58,10 +58,10 @@ input-adapter firmware updates are not required.
 Remove old root/OS/UTILS copies of BENCH.COM, SIEVE.COM, VERADUMP.COM,
 VERACOMP.COM and VERAFX.COM if present; ordinary card copying does not propagate
 deletions. The canonical copies now live in DIAG. Preserve unrelated user files.
-[Source layout and lookup](../../src/apps/README.md).
+[Source layout and lookup](../../../src/apps/README.md).
 
 Use CRC32.COM for on-board file identity checks, including SYSTEM.BIN and the
-changed OS files. The [deployment manifest](APP_WORK_FILES.csv) records expected
+changed OS files. The [deployment manifest](../../apps/APP_WORK_FILES.csv) records expected
 CRC32 values for 22 files per CPU. No hexdumps are
 needed. Bare VERACOMP/VERAFX and qualified `DIAG/VERACOMP` launches should still
 return to a working shell. Existing capture scripts verify their files by CRC.

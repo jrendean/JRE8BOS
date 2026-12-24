@@ -65,8 +65,16 @@ path case rerun. Successful `paths-*.json` receipts retain that distinction from
 the first fixture run. No product-code change was needed for the fixture fix.
 
 The corrected package is staged in both SD folders and emulator images; all 44
-staged/raw identities match. [Six-file delta](APP_WORK_UPDATE.csv). It has not
-yet been installed on the boards. Update the matching three OS files on each
-card and perform only changed-file
-CRCs and the previously failing nonroot edit/save check. Renderer and wheel
-acceptance remain separate from this filename fix.
+staged/raw identities match. [Six-file delta](../../apps/APP_WORK_UPDATE.csv).
+
+The user installed the update on both boards, 2026-12-24. All six changed-file
+CRCs match. From the OS directory, EDIT loads the intended absolute-path file,
+saves a prefix edit and quits; its saved CRC is correct. VI loads that file,
+uses parent-relative Save as, performs a subsequent save, then quits. CRCs
+verify both its new file and the unchanged original. Both wheel-setting CRCs
+remain 372543EE before/after; no setting is written by these checks. All scratch
+files/directories are removed, both boards return to root prompts and both
+serial ports are released. [Fourteen passing physical observations](EDITOR_CWD_PATHS_PHYSICAL_20261224.csv).
+
+The filename correction is accepted. Renderer and wheel acceptance remain
+closed; no further editor or card-update checks are pending for this sequence.

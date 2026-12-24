@@ -55,9 +55,9 @@ a selected feature that needs an unsupported capability.
    clipped serial redraws and user speed/inversion/reboot-persistence feedback.
    [Redraw evidence](completed/apps/EDIT_DIALOG_PERF_20261224.md).
    That physical run exposed a separate nonroot VI/EDIT filename bug.
-   [Its correction](apps/EDITOR_CWD_PATHS.md) passes final editor/browser/model
-   checks and is staged. Finish the six-file card update and scoped nonroot
-   save check before moving to the next implementation item.
+   [Its correction](completed/apps/EDITOR_CWD_PATHS_20261224.md) passes final editor/browser/model
+   checks and both-board changed-file CRC/nonroot load-save checks. The editor
+   sequence is complete; move to the copyright/licensing work below.
 6. Determine the copyright ownership and licensing policy for project code,
    then add appropriate headers across source files. Inventory original,
    generated and third-party files first; preserve existing notices and terms,
@@ -82,25 +82,21 @@ deferred feature or reopen already accepted work.
 2. **BRICKRUN release readiness:** choose the next bounded pacing target, then
    address remaining scheduling/render work if needed; finish difficulty,
    serve-angle, lives and all-layout play review.
-3. **Editor filename correction:** original controls/appearance and the redraw/
-   global-wheel follow-ups are accepted on both boards. Finish only the newly
-   discovered nonroot filename correction and its scoped deployment/save check.
-   VI stays keyboard-only. Existing historical acceptance remains closed.
-4. **Filesystem and shell extensions:** cancellable copies and shared
+3. **Filesystem and shell extensions:** cancellable copies and shared
    write/append/range-write services are implemented. Batch files, pipes and
    BASIC file-write bindings remain deferred; deployed filesystem physical checks pass.
-5. **BASIC extensions:** choose a bounded language slice from the domain plan:
+4. **BASIC extensions:** choose a bounded language slice from the domain plan:
    file writes, richer graphics/formatting, arrays, real math, structured
    execution or LCD/RTC bindings. The integer milestone is already accepted.
-6. **MODPLAY/media extensions:** optional playlists, browsing during playback,
+5. **MODPLAY/media extensions:** optional playlists, browsing during playback,
    additional effects or large-file streaming. Tracker/background audio require
    separate resource and ownership budgets.
-7. **Hardware and processor ports:** stage 6809, then 8088, with later 8086/68000
+6. **Hardware and processor ports:** stage 6809, then 8088, with later 8086/68000
    choices; define backplane/interrupt wiring and software gates. Include
    emulator parity with each selected hardware/platform addition.
-8. **ATtiny in-system programming:** establish reset/routing hardware and a
+7. **ATtiny in-system programming:** establish reset/routing hardware and a
    recovery plan before implementation; retain the existing CPLD JTAG route.
-9. **Remaining provenance facts:** obtain missing source/import/permission
+8. **Remaining provenance facts:** obtain missing source/import/permission
    records. The completed audit is not another implementation or hash-review task.
 
 Details and existing scope links follow. The original game acceptance items

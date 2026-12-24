@@ -9,8 +9,10 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 - [x] EDIT dialog redraw and persistent system-wide wheel direction accepted
   on both boards, 2026-12-24: changed-file CRCs, clipped serial output and user
   speed/inversion/reboot-persistence feedback pass. [Redraw evidence](completed/apps/EDIT_DIALOG_PERF_20261224.md)
-  and [physical observations](apps/APP_WORK_FOLLOWUP_PHYSICAL.md). The separately
-  found nonroot filename correction retains its own deployment/save check.
+  and [physical observations](completed/apps/APP_WORK_FOLLOWUP_PHYSICAL_20261224.md). The separately
+  found [nonroot filename correction](completed/apps/EDITOR_CWD_PATHS_20261224.md) also passes all
+  six changed-file CRCs and EDIT/VI load/save checks on both boards. Settings and
+  original files are retained; scratch files removed; root prompts restored.
 
 - [x] Application source/DIAG layout, cancellable filesystem commands and
   format-16 DOS EDIT/keyboard-only VI accepted on both boards, 2026-12-24.

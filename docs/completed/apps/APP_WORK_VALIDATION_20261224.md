@@ -2,10 +2,10 @@
 
 Code package: `b4ec2bc` (global wheel preference), including `26402e6` (EDIT
 redraw optimization). Earlier hardware acceptance is scoped to `3238b51` in
-the [archived physical record](../completed/apps/APP_WORK_PHYSICAL_20261224.md).
+the [archived physical record](APP_WORK_PHYSICAL_20261224.md).
 The user accepts physical redraw speed, wheel inversion and reboot persistence
-on both boards. [Follow-up evidence](APP_WORK_FOLLOWUP_PHYSICAL.md). That run
-found the separate [nonroot filename bug](EDITOR_CWD_PATHS.md); its correction
+on both boards. [Follow-up evidence](APP_WORK_FOLLOWUP_PHYSICAL_20261224.md). That run
+found the separate [nonroot filename bug](EDITOR_CWD_PATHS_20261224.md); its correction
 has its own validation/deployment scope. This report records the preceding
 `b4ec2bc` acceptance, while the active manifests advance with subsequent updates.
 
@@ -57,19 +57,21 @@ receipts and `output/experiments/edit-dialog-perf/finish-tools.log`.
 
 Both full memory validators pass: SYSTEM.BIN is 31,997 bytes on 6502 and 26,949
 on Z80. Existing auxiliary/transient boundaries and OS ABI $002F are retained.
-Measured redraw comparisons remain in [their own report](../completed/apps/EDIT_DIALOG_PERF_20261224.md).
+Measured redraw comparisons remain in [their own report](EDIT_DIALOG_PERF_20261224.md).
 
 ## Deployment
 
 Both SD folders and emulator images are staged. All 44 staged artifacts match
-their raw builds. The [full deployment manifest](APP_WORK_FILES.csv)
+their raw builds. The [full deployment manifest](../../apps/APP_WORK_FILES.csv)
 records 22 files per CPU. The update changes SYSTEM.BIN, OS/HELP.COM, OS/EDIT.COM,
 OS/EDIT.OVL and OS/EDIALOG.OVL on each CPU; remaining package files stay identical
 to the physically verified package. Existing OS/WHEEL.CFG files are preserved.
 The ten-file delta was recorded at `c21790a`; its on-board CRC observations are
 retained in the [physical follow-up](APP_WORK_FOLLOWUP_PHYSICAL_20261224.csv).
-The active [update manifest](APP_WORK_UPDATE.csv) now describes only the six
+The active [update manifest](../../apps/APP_WORK_UPDATE.csv) now describes only the six
 files changed by the subsequent filename correction, whose 38 editor and six
-browser checks pass. [Current code/deployment evidence](EDITOR_CWD_PATHS.md).
-The [handoff](APP_WORK_ACCEPTANCE.md#filename-correction-handoff) owns the small
-remaining physical check; no ROM or adapter firmware update is needed.
+browser checks pass. [Current code/deployment evidence](EDITOR_CWD_PATHS_20261224.md).
+The [handoff](APP_WORK_ACCEPTANCE_20261224.md#filename-correction-handoff) is complete:
+all six corrected-file CRCs and nonroot EDIT/VI load/save checks pass on both
+boards. Settings are preserved, scratch files removed and root prompts restored.
+No ROM or adapter firmware update or further editor validation is needed.

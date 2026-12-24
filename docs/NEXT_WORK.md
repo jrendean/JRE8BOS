@@ -233,8 +233,10 @@ The first 4 KiB physical read on COM3 succeeded: JEDEC EF4015, 2 MiB capacity,
 and a flash header explicitly identifying `VERA R48.156.1` (June 15, 2025).
 Two independent 4 KiB reads match, including the host comparison check.
 The full 2 MiB COM3 backup also passed file checksum and short-read prefix
-checks, establishing 6502 physical acceptance. A repeated full capture and
-full Z80 readback remain pending and require the user's JP1 steps.
+checks, establishing 6502 physical acceptance. A second full capture at
+115200 also passed comparison and independently checked SHA-256 against the
+first; transfer-only time was 1910.876 seconds. Full Z80 readback remains
+pending and requires the user's JP1 steps.
 No ROM/SYSTEM change is needed. Exact source-revision identification remains
 open despite the confirmed image header and complete saved firmware.
 The follow-up app/receiver can temporarily negotiate 57600/115200 and restore
@@ -243,7 +245,9 @@ at 115200 on COM4 in 3.974 seconds, excluding the jumper wait; its independent
 checksums match both 6502 short reads. A matching 38400 Z80 read completed in
 4.036 seconds and passed comparison with the fast capture. The roughly 1.5%
 timing difference from this single paired sample does not establish meaningful
-acceleration; profile before choosing further speed work. Full Z80 readback
-and the 6502 faster-rate physical check remain pending. Fresh COM files must be installed
+acceleration; profile before choosing further speed work. The user reported
+a possible stop during a full Z80 run; its cause remains unidentified and no
+failed full-run artifact is present locally. Full Z80 readback remains pending.
+Fresh COM files must be installed
 before using the new speed option. Transfer timing now excludes the unattended
 JP1-restoration wait.

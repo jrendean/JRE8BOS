@@ -197,9 +197,9 @@ The existing CRC32 COM files and SYSTEM images rebuild byte-identically.
 The repeated short reads and successful full 6502 capture below establish
 physical acceptance for that board. The subsequent short Z80 capture below
 establishes physical transport acceptance at 115200, including the final
-JP1-restoration/DONE handshake. Full Z80 readback and a timed comparison
-against 38400 remain separate checks; 6502 faster-rate hardware acceptance
-is still pending.
+JP1-restoration/DONE handshake. The timed Z80 comparison and a second full
+6502 capture at 115200 also passed, as recorded below. Full Z80 readback
+remains a separate check.
 
 Speed-switch software checks run thirteen scenarios per CPU: the original
 eight, short reads at 57600/115200, cancellation before/during a fast read,
@@ -239,8 +239,15 @@ completed with 2,097,152 bytes, CRC32 `6788F51F` and SHA-256
 Both checksums were independently recomputed from the saved file, and its
 first 4096 bytes match the short captures exactly. The sidecar records
 4538.43 seconds including an unattended wait for jumper restoration; the user
-confirmed walking away, so this is not a transfer-speed measurement. A second complete
-read has not been performed.
+confirmed walking away, so this is not a transfer-speed measurement.
+
+The second complete COM3 capture, `output/vera-backups/6502-vera-fast.bin`,
+completed at 115200 and passed `-CompareWith` against the original full read.
+Both saved 2,097,152-byte files independently hash to the full-image SHA-256
+above; both report CRC32 `6788F51F`. Transfer-only time was 1910.8757839
+seconds (31 minutes 51 seconds, about 1097 bytes/second). This establishes
+full-read repeatability across both rates on the 6502 board. The JSON UTC
+completion is 2026-12-24T00:45:19.6959783Z (December 23 local time).
 
 ### Z80 faster-rate physical capture, 2026-12-23
 
@@ -267,8 +274,10 @@ would need profiling before choosing an optimization. Do not claim a threefold
 speedup from the threefold baud increase. A linear estimate from the short
 capture is about 34 minutes for 2 MiB, not a full-transfer measurement.
 
-A full Z80 capture, repeated full reads and a 6502 faster-rate physical check
-remain pending.
+A full Z80 capture remains pending. The user reported a possible stop around
+one-third to halfway through a Z80 run; no failed full-run file/log is present
+in the backup directory to establish its cause. The successful full 6502
+transfer does not by itself isolate a Z80 hardware, app or host issue.
 
 PC startup regression checks additionally execute the real `-Port` binding and
 failed-open path, then inject only an in-memory serial constructor to check

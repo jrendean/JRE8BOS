@@ -13,7 +13,14 @@ foreach ($record in $manifest) {
     Write-Output "PASS: $($record.Path)"
 }
 
-# Keep unknown-source glyphs identifiable without assigning another font's terms.
+# Keep the newly established palette source's exact upstream notice.
+$paletteNotice=Join-Path $repo 'assets/vera/LICENSE.vera'
+if((Get-FileHash -LiteralPath $paletteNotice -Algorithm SHA256).Hash -ne '85EB364D52C3EEF12F4AE0BD61970DBD415F411F1BC3ACB4ACC63C77638BE15E') {
+    throw 'Pinned VERA palette notice changed; review its source and terms'
+}
+Write-Output 'PASS: retained MIT VERA palette notice (512-byte payload checked above)'
+
+# The representative LCD table still has a separate unresolved origin.
 $source = Get-Content -LiteralPath (Join-Path $repo 'emulator/src/devices/lcd.c') -Raw
 $match = [regex]::Match($source, '(?s)ascii\[95\]\[5\]\s*=\s*\{(.*?)\};')
 if (!$match.Success) { throw 'LCD glyph initializer not found; review its provenance record' }

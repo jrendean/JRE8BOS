@@ -670,6 +670,7 @@ test_tools:
 	$(PS_SCRIPT) tests/tools/test_app_staging.ps1
 	$(PS_SCRIPT) tests/tools/test_emulator_sd.ps1
 	$(PS_SCRIPT) tests/tools/test_output_layout.ps1
+	$(PS_SCRIPT) tests/tools/test_source_headers.ps1
 
 ifeq ($(OS),Windows_NT)
 emulator:

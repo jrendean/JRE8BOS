@@ -23,7 +23,7 @@ verification cannot recover a missing author, import revision or permission.
 
 | Open fact | Evidence needed to close it |
 | --- | --- |
-| Agfa font and palette | Original asset author/source plus explicit applicable terms for those bytes; a firmware authorship statement alone does not answer this |
+| Agfa font, C and binary copies | Original font author/source plus explicit applicable terms; a firmware authorship statement alone does not answer this |
 | Emulator LCD table | The immediate original table/source and applicable terms, or a separately scoped replacement with documented source and display review |
 | Legacy LCD busy-check adaptation | The originally consulted example/version and applicable permission; the already credited source family is known |
 | VERA SD adaptation history | The original source file/revision and identification of copied/adapted portions, if any; the existing behavior comparison pin is not that record |
@@ -36,6 +36,13 @@ would ask these specific questions; none have been sent. Changing existing
 fonts, palettes or optional legacy assembly requires its own reviewed scope.
 
 ## Licensing handoff, 2026-12-24
+
+**Palette source resolved by complete comparison:** the existing 512-byte
+palette is byte-identical to the freshly retrieved, pinned MIT VERA
+`palette_ram.mem`. The project now explicitly adopts that licensed source and
+retains Frank van den Hoef's exact notice. [Evidence and scope](PALETTE_PROVENANCE_20261224.md).
+No colors/ROMs change and no new visual acceptance is required. This does not
+license the separate Agfa CP437 font or reconstruct Agfa's import history.
 
 Fresh public-source review still finds the Agfa README's educational/preservation
 description and Adrian Black firmware credit, without explicit font/palette
@@ -67,11 +74,13 @@ imported, and the existing unknown-origin disposition remains.
 Local history still places the LCD table at its first introduction and the
 five X16 behavioral comments in the SD driver's first commit. There is no newly
 supplied import record that resolves either. Available-source work for item 2
-is complete with these explicit external gaps; it is not a claim that the
+is complete with the palette source resolved and the remaining external gaps;
+it is not a claim that the
 missing permissions have been obtained.
 
 For item 1, choose a policy for **project-authored portions**, preserve existing
-zlib/MIT/BSD/cc65 notices, and keep unresolved font/palette/LCD/legacy-SD records
+zlib/MIT/BSD/cc65 notices (including the resolved palette), and keep unresolved
+font/LCD/legacy-SD records
 outside any blanket grant. A project license cannot supply someone else's
 missing permission. Unknown-source portions need explicit terms, a separately
 reviewed sourced replacement or exclusion before claiming a fully cleared

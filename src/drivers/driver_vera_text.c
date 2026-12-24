@@ -41,10 +41,12 @@
 #if VERA_TEXT_WITH_ASSETS
 extern const unsigned char agfa_font_code437_8x8[2048];
 
-/* Full palette from Adrian Black's Agfa project, palette.inc at
- * c99f9e17acc412d7bef01c86533682d946224125. See THIRD_PARTY.md for attribution
- * and unresolved data-license provenance. Keep all 512 explicit bytes: the
- * previous partial initializer silently zero-filled its missing tail. */
+/* Default palette from VERA palette_ram.mem at
+ * 9e05b13db19a6ffa143d12c4458c8ce7c531bfeb, MIT (c) 2022 Frank van den Hoef.
+ * Exact notice: assets/vera/LICENSE.vera; source/equality record: THIRD_PARTY.md.
+ * All 512 bytes match the earlier Agfa copy; this adopts the licensed source
+ * without changing colors. Keep every explicit byte: the former partial
+ * initializer silently zero-filled its missing tail. The font is separate. */
 static const unsigned char vera_palette_data[512] = {
     0x00,0x00,0xFF,0x0F,0x00,0x08,0xFE,0x0A,0x4C,0x0C,0xC5,0x00,0x0A,0x00,0xE7,0x0E,
     0x85,0x0D,0x40,0x06,0x77,0x0F,0x33,0x03,0x77,0x07,0xF6,0x0A,0x8F,0x00,0xBB,0x0B,

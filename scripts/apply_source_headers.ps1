@@ -12,7 +12,7 @@ $inventoryPath=if([IO.Path]::IsPathRooted($Inventory)){$Inventory}else{Join-Path
 $rows=Import-Csv -LiteralPath $inventoryPath
 $derived=@('emulator/src/devices/audio.c','emulator/src/devices/fx.c',
     'emulator/src/devices/graphics.c','emulator/src/devices/scanout.c',
-    'emulator/src/devices/vera.c','emulator/src/devices/video.c')
+    'emulator/src/devices/vera.c','emulator/src/devices/video.c','src/drivers/driver_vera_text.c')
 $plan=@(foreach($row in $rows | Where-Object {$_.ProposedAction -eq 'Proposed source header'}) {
     if($row.Class -ne 'Project candidate'){throw "Not a reviewed project candidate: $($row.Path)"}
     $path=[IO.Path]::GetFullPath((Join-Path $repo $row.Path))

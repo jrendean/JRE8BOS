@@ -51,8 +51,15 @@ EDIT's 16-character typing measurements are 6129000/7249000 cycles at simulated
 10 MHz, retaining the 8-million-cycle and 4096-byte gates. Both memory gates pass;
 the 6502 UI still has eight bytes free in its region above the required 512-byte
 stack reserve. [Current package and bounds](apps/EDIT.md).
-Final complete-suite verification and the [scoped physical handoff](apps/APP_WORK_ACCEPTANCE.md)
-remain; no new ROM, font/palette asset or adapter firmware is required.
+The complete baseline validation sequence passed: both app builds and memory
+gates, every root test component (including the repaired relocated game-test
+includes), VI/EDIT, picker, compiler paths, SIEVE, VERADUMP, VERA compatibility
+and emulator host checks. The initial root invocation stopped on fixture include
+paths; the repaired components passed in the recovery sequence. Evidence is in
+`output/logs/app-work-final-recovery.log` and `output/logs/app-work-final/`.
+The later screenshot-based EDIT refinement and VI keyboard-only cleanup remain
+in an isolated prototype and are not yet staged. The [scoped physical handoff](apps/APP_WORK_ACCEPTANCE.md)
+follows the final package; no new ROM, font/palette asset or adapter firmware is required.
 
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.

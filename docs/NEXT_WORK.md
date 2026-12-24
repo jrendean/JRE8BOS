@@ -37,7 +37,7 @@ a selected feature that needs an unsupported capability.
    rights or repeating the completed general audit. No upstream messages are
    authorized by this selection.
    [Follow-up and exact closure conditions](audit/PROVENANCE_PENDING.md).
-4. Implemented; final suite and physical checks pending: editor extensions (original item **3**), mouse wheel, dragging and clickable
+4. Implemented; baseline software validation passed, physical checks pending: editor extensions (original item **3**), mouse wheel, dragging and clickable
    dialog buttons, plus extended-character EDIT presentation closer to DOS
    EDIT. Preserve shared VI/EDIT behavior, text-file bytes and input recovery.
 5. After the current test pass, refine EDIT's DOS appearance from the supplied
@@ -47,8 +47,15 @@ a selected feature that needs an unsupported capability.
    document, filename title, one bottom status bar and larger gray dialogs.
    Keep VI plain, lightweight and driven by VI keyboard controls; remove its
    newly added wheel behavior. Commit this visual refinement separately.
+6. Determine the copyright ownership and licensing policy for project code,
+   then add appropriate headers across source files. Inventory original,
+   generated and third-party files first; preserve existing notices and terms,
+   and identify missing ownership facts rather than assigning unsupported
+   rights. Record the proposed policy before applying headers throughout.
 
-Commit each validated batch and continue in this order. Use targeted checks
+Commit each validated batch and continue in this order. Group related code and
+documentation changes into coherent commits; minor related documentation edits
+do not need separate commits. Use targeted checks
 during implementation and the full suite at final acceptance. Existing emulator
 acceptance stays closed except for integration needed by these app changes.
 

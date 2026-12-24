@@ -42,6 +42,12 @@ void app_uart_bind(void) {
     write_uart(0,3,saved_lcr);
 }
 unsigned char app_uart_get(void) { return (unsigned char)uart16550_getc(&uart); }
+#if defined(APP_UART_NONBLOCKING)
+unsigned char app_uart_try_get(unsigned char* value) {
+    if(!uart16550_has_rx(&uart)) return 0;
+    *value=(unsigned char)uart16550_getc(&uart); return 1;
+}
+#endif
 void app_uart_put(unsigned char value) { uart16550_putc(&uart,(char)value); }
 void app_uart_set_divisor(unsigned char value) { divisor(value,0,saved_lcr); }
 void app_uart_restore(void) { divisor(saved_dll,saved_dlm,saved_lcr); }

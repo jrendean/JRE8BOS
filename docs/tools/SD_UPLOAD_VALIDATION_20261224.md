@@ -1,0 +1,74 @@
+# Serial SD upload validation, 2026-12-24
+
+The selected PC-to-SD milestone is implemented for both current CPUs. It is a
+normal `UTILS/SDRECV.COM` plus the PC script and shared C# framing helper. It
+supports 0..65535-byte files, explicit replacement, per-frame/whole-file CRC,
+receiver-driven requests, bounded retry/idle waits and prepublication cancellation.
+[Usage/protocol](SD_UPLOAD.md), [deployment identities](SD_UPLOAD_FILES_20261224.csv).
+
+## Software evidence
+
+- Targeted builds of both receivers and HELP pass. Existing VERADUMP is rebuilt
+  on both CPUs and remains byte-identical; the new nonblocking UART helper is
+  selected only by SDRECV. The optional create-only stream writer likewise adds
+  no instructions to existing consumers without `FAT_FILE_STREAM_NEW`.
+- Memory gates pass. Receiver image/BSS are 17729/876 bytes on 6502 and
+  15370/880 on Z80. Remaining state-window space is 1875/1168 bytes, respectively,
+  within unchanged transient/stack regions. No resident code, syscall ABI or
+  bank allocation is added.
+- Forty real-COM guest scenarios pass, 20 per CPU, through UART/VERA/FAT. They
+  include 65535-byte transfers, empty/sector boundaries, create/replace/refusal,
+  bad frame/START/whole-file/commit CRC, wrong/duplicate data offsets, cancellation
+  at data/commit, result replay, host disconnect, nested paths, protected files
+  and disk failure. Independent host FAT reads verify file bytes, mirror
+  consistency and prepublication cleanup where media remains writable. All
+  cases restore UART settings and a functioning shell. Base fixture images
+  remain unchanged; writes belong to private emulator overlays.
+- PC client fixtures pass boundary sizes 0/1/255/256/257/511/512/513/65535,
+  corrupted/lost responses, invalid success/ranges, cancellation, uncertain
+  disk completion and local path/size rejection before opening the serial port.
+- All 32 emulator host tests and the final complete root suite pass. Individual
+  source changes used targeted checks; the full root lane ran once at completion.
+
+Both CPU guest groups ran concurrently with isolated executables/images. Native
+compiler/model writers remain serialized. An early Z80 handshake failure was
+fixed by an explicit byte-width CRC comparison and revalidated with the actual
+current binary; stale diagnostic fixture copies are not counted as passing.
+
+Both new ROMs differ from their preceding capacity images only in the 2048-byte
+sourced font region (1310 differing bytes each); ROM instructions/addresses are
+unchanged. Across the existing 128-image inventory, only two font ROMs and two
+HELP images change; 124 existing images stay byte-identical. SDRECV adds two
+images. The [provenance closure](../audit/PROVENANCE_CLOSURE_20261224.md) retains
+source/notice identities; no permission for removed historical versions is inferred.
+
+Logs/receipts: `output/logs/serial-upload-20261224/`, including guest logs,
+`final-host.log`, `final-root.log`, memory/size reports and `acceptance.json`.
+The new staged artifact freeze covers 28 images and 26 matching SD copies.
+
+## Physical handoff
+
+Both ordinary `output/sd/<cpu>` folders are staged, preserving user content.
+The combined local bundle is `output/tools/sd-upload-20261224.zip`; each card
+folder contains the 11 preceding capacity changes plus HELP and SDRECV, along
+with PC companion files, checksums and retained notices. Keep each CPU's
+EDIT/VI/ELIB package together. Physical acceptance is pending.
+
+After copying the cards and rebooting to root prompts with JP1 open, verify
+on-card CRCs, then upload a binary on both boards, check its CRC, refusal and
+explicit replacement, and cancellation while retaining an existing destination.
+The prior capacity boot/shell/editor roundtrip checks remain scoped to their
+new files. Existing mouse/wheel interaction acceptance stays closed.
+
+The CPU ROM programmer files are separate and not installed by SD copying or
+this uploader. Programming them enables the new CP437 font and needs a physical
+visual review. Existing ROMs may be retained for serial-loader validation.
+No VERA firmware or jumper operation is part of this handoff.
+
+## Final root-suite status
+
+The single final `make test` lane passes all 11 groups: input, media, BASIC,
+control, FAT, PSG, tools (including the PC upload client), BRICKRUN, RAYCAST,
+MODPLAY and game settings. `final-root.pass` records exit status zero. No full
+suite is restarted for subsequent documentation/comment or package-list changes.
+Physical checks remain pending; no pending hardware result is counted as passing.

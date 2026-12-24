@@ -28,14 +28,17 @@ Provenance follow-up now closes the five current-source exceptions through
 owner-authorized licensed font replacements, retirement of the unused LCD
 experiment and explicit SD reference sourcing. [Evidence](audit/PROVENANCE_CLOSURE_20261224.md).
 GPLv3-only root/subfolder notices are applied; retained component terms remain.
-Serial upload to SD (8) is selected next. Hardware/port implementation stays deferred.
+Serial upload to SD (8) is software-accepted, including the final full root suite;
+its scoped physical handoff is tracked in
+[its validation record](tools/SD_UPLOAD_VALIDATION_20261224.md). Hardware/port implementation stays deferred.
+
 The selected application sequence is complete: source/DIAG organization,
 cancellable filesystem operations and shared write services, available-source
 provenance investigation, DOS-style EDIT, keyboard-only VI, clipped redraw,
 global wheel inversion/persistence and the nonroot filename correction.
 Software and scoped both-board acceptance are recorded in
 [the completed handoff](completed/apps/APP_WORK_ACCEPTANCE_20261224.md).
-Missing external provenance facts remain open separately.
+Historical import limitations remain documented separately.
 
 ## Remaining work items
 
@@ -48,7 +51,7 @@ Missing external provenance facts remain open separately.
 | 5 | Shell and filesystem extensions | Batch files, pipes, richer history/completion and any process/stream abstraction. Current COPY/MOVE cancellation and shared write/append/range services are delivered. | Optional software designs; batch files/pipes remain deferred until selected. [Write contract](sdk/FILE_WRITE.md). |
 | 6 | BASIC extensions | Choose a bounded slice: write/append channels, real math, multidimensional arrays, structured execution/source, richer text/sprite/asset bindings or LCD/RTC bindings. | Language semantics, memory budgets and change-specific fixtures. Existing integer milestone is complete. [Detailed choices](basic/BASIC_NEXT_WORK.md). |
 | 7 | MODPLAY/media extensions | Playlists, browsing while playing, additional effects/formats, larger-file streaming, tracker editing or background game audio. | Separate playback/ownership/CPU budgets; current standalone player and controls are accepted. [Current limits](audio/MODPLAY.md). |
-| 8 | PC-to-SD serial upload | A reusable normal app and PC script for binary uploads, CRC checking, retry/cancel and safe file replacement, reducing card swaps. | Selected 2026-12-24; implementation follows provenance closure. Existing DEBUG loads RAM; it is not a general SD file-upload workflow. |
+| 8 | PC-to-SD serial upload | Initial 0..65535-byte milestone implemented: normal SDRECV app, PC script, CRC/retry/cancel and safe create/replace. Both receivers pass 40 targeted guest scenarios; scoped physical checks remain. | [Usage](tools/SD_UPLOAD.md), [validation/handoff](tools/SD_UPLOAD_VALIDATION_20261224.md). Larger files and reconnect/resume are future slices. |
 | 9 | Space/performance capacity | Current recovery/duplication pass is committed, rebuilt and software-accepted; scoped physical handoff remains. Further placement changes belong to a selected feature. | 6502 SYSTEM image headroom is now 305 bytes, EDIT frontend 16 and ELIB 706, within unchanged regions. Both CPUs also reclaim utility and ROM workspace. [Measurements and hardware handoff](performance/CAPACITY_RECOVERY_20261224.md). |
 | 10 | New CPU boards and backplane | 6809 first in the existing plan, then 8088; 8086/68000 follow chosen toolchain/ABI/addressing gates. Deliver wiring/PLD, startup/linker, ROM/system/syscalls, drivers and representative apps. | Large staged hardware/software projects; include emulator parity or an explicit linked follow-up. [Port direction](ROADMAP.md#additional-processor-ports). |
 | 11 | Interrupt-driven I/O | Agree wiring and vectors, dispatch/acknowledgment, bounded handlers and buffering; start with a forced diagnostic source, then UART/input. | Hardware plus resident-space/reentrancy design. Current boards remain polled. Not a commitment to preemptive multitasking. [Plan](hardware/INTERRUPT_ARCHITECTURE.md). |

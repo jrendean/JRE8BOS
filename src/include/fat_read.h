@@ -108,6 +108,8 @@ fat_status_t fat_write_file_replace_path(const char* path, const unsigned char* 
  * The callback must not reenter this app-local FAT state. An independent
  * resident reader may supply bytes. Data is requested in <=512 bytes. */
 typedef fat_status_t (*fat_file_source_fn)(void*,unsigned int,unsigned char*,unsigned int);
+/* Create-only streaming counterpart; select FAT_FILE_STREAM_NEW. */
+fat_status_t fat_write_file_new_source_path(const char*,fat_file_source_fn,void*,unsigned int);
 fat_status_t fat_write_file_replace_source_path(const char*,fat_file_source_fn,void*,unsigned int);
 fat_status_t fat_append_file_path(const char* path, const unsigned char* data, unsigned int length);
 fat_status_t fat_copy_stream_new_path(const char* dst_path, unsigned char handle);

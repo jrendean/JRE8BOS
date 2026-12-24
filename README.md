@@ -31,6 +31,8 @@ are available under **Tasks: Run Task**.
 
 Build products are written under `output/`. Ready-to-copy SD-card trees are in
 `output/sd/6502` and `output/sd/z80`.
+[PC-to-SD serial upload](docs/tools/SD_UPLOAD.md) transfers files up to 65535 bytes
+after the initial CPU-specific SDRECV.COM installation.
 After staging, each CPU's emulator `output/images/<cpu>/sdcard.img` is refreshed
 automatically. `emulator/run.ps1` also checks for manual staging edits before
 launching. To refresh directly, run `scripts/update_emulator_sd.ps1`; unchanged

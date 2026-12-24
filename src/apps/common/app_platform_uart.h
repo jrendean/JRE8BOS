@@ -4,6 +4,8 @@
  * translate bytes or draw them on VERA. Caller owns the input stream. */
 void app_uart_bind(void);
 unsigned char app_uart_get(void);
+/* APP_UART_NONBLOCKING: return zero without changing *value when idle. */
+unsigned char app_uart_try_get(unsigned char* value);
 void app_uart_put(unsigned char value);
 /* Drain the transmitter before changing divisor latches. Bind saves the
  * original divisor/LCR; restore returns the resident console configuration. */

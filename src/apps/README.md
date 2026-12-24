@@ -6,7 +6,7 @@ syscall and measured native helpers remain under `src/platform/<cpu>`.
 | Source | SD destination | Ownership |
 | --- | --- | --- |
 | `os/` | `OS/` | Shell commands, BASIC, VI and EDIT; larger apps retain their own subfolders |
-| `utils/` | `UTILS/` | General utilities, MODPLAY and GAMECFG, including their private helpers |
+| `utils/` | `UTILS/` | General utilities, SDRECV, MODPLAY and GAMECFG, including their private helpers |
 | `games/` | `GAMES/` | Native games/demos and their private modules/assets |
 | `diag/` | `DIAG/` | BENCH, SIEVE, VERADUMP, VERACOMP, VERAFX and their private helpers |
 | `common/` | App-linked | Shared app contracts, platform transports, graphics/input, editor, settings and filesystem helpers |

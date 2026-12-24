@@ -69,7 +69,7 @@ DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
 APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI EDIT
-APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP CRC32 MEM INPUT I2C MODPLAY GAMECFG
+APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP CRC32 MEM INPUT I2C MODPLAY GAMECFG SDRECV
 APP_DIAG_NAMES = VERADUMP VERACOMP VERAFX BENCH SIEVE
 APP_GAME_NAMES = GAME TEXTDEMO SFXDEMO BRICKRUN RAYCAST
 APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_DIAG_NAMES) $(APP_GAME_NAMES)
@@ -79,10 +79,10 @@ APP_UTILS_COMS = $(addsuffix .COM,$(APP_UTILS_NAMES))
 APP_DIAG_COMS = $(addsuffix .COM,$(APP_DIAG_NAMES))
 APP_GAME_COMS = $(addsuffix .COM,$(APP_GAME_NAMES))
 APP_FAT_TIMESTAMP_SRCS = src/drivers/fat_timestamp.c
-APP_FAT_TIMESTAMP_APPS = LABEL TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB
+APP_FAT_TIMESTAMP_APPS = LABEL TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB SDRECV
 # These commands use OS read/iterator services, not private FAT readers. Keep
 # COPY/MOVE's live copy buffer and LABEL's boot-label fallback independent.
-APP_FAT_MUTATION_APPS = TOUCH DEL REN ECHO MKDIR RMDIR ATTRIB
+APP_FAT_MUTATION_APPS = TOUCH DEL REN ECHO MKDIR RMDIR ATTRIB SDRECV
 $(foreach app,$(APP_FAT_MUTATION_APPS),$(eval APP_DEFS_$(app) += -DFAT_MUTATION_ONLY))
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_6502_SRCS_$(app) += src/platform/6502/app/rtc_timestamp_6502.s))
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_Z80_SRCS_$(app) += src/platform/z80/app/rtc_timestamp_z80.asm))
@@ -128,6 +128,8 @@ APP_SRCS_DATE = src/apps/os/date.c src/apps/common/app_platform_i2c.c \
 APP_SRCS_I2C = src/apps/utils/i2cdiag.c src/apps/common/app_platform_i2c.c src/drivers/i2c.c
 APP_SRCS_HEXDUMP = src/apps/utils/hexdump.c src/apps/common/app_status.c src/apps/common/app_dump.c
 APP_SRCS_CRC32 = src/apps/utils/crc32.c src/apps/common/app_status.c
+APP_SRCS_SDRECV = src/apps/utils/sdrecv.c src/apps/common/app_fat_prepare.c src/apps/common/app_platform_uart.c src/drivers/driver_16550.c $(APP_FAT_IO_SRCS) src/drivers/fat_file_entry.c src/drivers/fat_file_write.c
+APP_DEFS_SDRECV = -DFAT_FILE_STREAM -DFAT_FILE_STREAM_NEW -DFAT_MUTATION_ONLY -DAPP_UART_NONBLOCKING
 APP_SRCS_VERADUMP = src/apps/diag/veradump.c src/apps/common/app_platform_vera.c src/apps/common/app_platform_uart.c src/drivers/driver_16550.c
 APP_SRCS_VERACOMP = src/apps/diag/veracomp.c src/apps/diag/app_vera_probe.c src/apps/common/app_platform_vera.c
 APP_SRCS_VERAFX = src/apps/diag/verafx.c src/apps/common/app_platform_vera.c
@@ -605,12 +607,12 @@ APP_SRCS_TEXTDEMO = src/apps/games/textdemo.c src/apps/common/app_bitmap_text.c 
 APP_CONTROL_APPS = INPUT GAME TEXTDEMO BANK VERA BENCH COPY MOVE TYPE HEXDUMP CRC32
 $(foreach app,$(APP_CONTROL_APPS),$(eval APP_SRCS_$(app) += src/apps/common/app_control.c))
 
-APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
-APP_Z80_FAST_SD_WRITE_APPS = ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB
+APP_Z80_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH SDRECV
+APP_Z80_FAST_SD_WRITE_APPS = ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB SDRECV
 $(foreach app,$(APP_Z80_FAST_SD_READ_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_READ_SRC)))
 $(foreach app,$(APP_Z80_FAST_SD_WRITE_APPS),$(eval APP_Z80_SRCS_$(app) += $(Z80_VERA_SD_FAST_WRITE_SRC)))
-APP_6502_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH
-APP_6502_FAST_SD_WRITE_APPS = ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB
+APP_6502_FAST_SD_READ_APPS = SD ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB BENCH SDRECV
+APP_6502_FAST_SD_WRITE_APPS = ECHO LABEL TOUCH DEL REN MKDIR RMDIR COPY MOVE ATTRIB SDRECV
 $(foreach app,$(APP_6502_FAST_SD_READ_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_READ_SRC)))
 $(foreach app,$(APP_6502_FAST_SD_WRITE_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_WRITE_SRC)))
 
@@ -669,6 +671,7 @@ test_tools:
 	$(PS_SCRIPT) tests/tools/test_emulator_sd.ps1
 	$(PS_SCRIPT) tests/tools/test_output_layout.ps1
 	$(PS_SCRIPT) tests/tools/test_source_headers.ps1
+	$(PS_SCRIPT) scripts/test_sd_upload.ps1 -HostOnly
 
 ifeq ($(OS),Windows_NT)
 emulator:
@@ -1130,3 +1133,7 @@ game_settings_assets:
 	$(PS_SCRIPT) scripts/generate_game_settings.ps1 -OutDir $(OUTDIR)
 
 app_6502_SFXDEMO app_z80_SFXDEMO app_6502_GAMECFG app_z80_GAMECFG: game_settings_assets
+
+.PHONY: test_sd_upload
+test_sd_upload:
+	$(PS_SCRIPT) scripts/test_sd_upload.ps1

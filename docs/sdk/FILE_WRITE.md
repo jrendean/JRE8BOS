@@ -50,3 +50,8 @@ both FAT copies, sector-boundary cancellations, replacement failures, self-copy,
 write-at preservation/extension/bounds and handle cleanup on both compilers.
 `scripts/test_file_control.ps1` independently checks COPY/MOVE frontend ordering.
 The default FAT test includes these service cases at final full-suite acceptance.
+
+The SD receiver additionally selects `FAT_FILE_STREAM_NEW` for the optional
+`fat_write_file_new_source_path` create-only counterpart. It rejects an
+existing destination before allocating/receiving its chain. Existing stream
+consumers keep their original linked code. [Upload contract](../tools/SD_UPLOAD.md).

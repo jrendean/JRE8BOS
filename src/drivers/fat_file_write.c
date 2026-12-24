@@ -106,6 +106,17 @@ fat_status_t fat_write_file_replace_source_path(const char* path,fat_file_source
     source_read=0; source_context=0;
     return status;
 }
+#if defined(FAT_FILE_STREAM_NEW)
+fat_status_t fat_write_file_new_source_path(const char* path,fat_file_source_fn read,
+    void* context,unsigned int length) {
+    fat_status_t status; unsigned char marker=0;
+    if(!read) return FAT_ERR_NOTFOUND;
+    source_read=read; source_context=context;
+    status=fat_write_file_new_path(path,&marker,length);
+    source_read=0; source_context=0;
+    return status;
+}
+#endif
 #endif
 
 static fat_status_t fat_write_file_new_in_location(unsigned char parent_is_root,

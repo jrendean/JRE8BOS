@@ -114,6 +114,15 @@ no bulk headers were inserted. Some constrained regions retain small margins, so
 still need measured size/stack gates.
 Renderer, wheel and filename acceptance remain closed.
 
+The selected serial-upload milestone is implemented as normal UTILS/SDRECV.COM
+on both CPUs and scripts/sd_upload.ps1. It supports 0..65535-byte binary files,
+CRC/retry, explicit replacement and cancellation before FAT publication. Forty
+real-COM integration cases, PC fixtures, all 32 host tests and the full final
+root suite pass. Physical acceptance remains pending in the
+[validation record](tools/SD_UPLOAD_VALIDATION_20261224.md). Both SD folders and
+the combined update bundle are staged. CPU ROM font programming/visual review
+is separate; the uploader does not program ROM or VERA flash.
+
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.
 The known Z80 VERA read behavior remains documented and modeled; resolving

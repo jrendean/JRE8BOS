@@ -289,12 +289,18 @@ busy polling with another active input consumer. Return only after releasing
 owned resources and restoring display/audio state. The current helpers do not
 cancel blocked I/O or interrupt FAT mutations.
 
-COPY/MOVE check cancellation at file boundaries and while scanning wildcard
-entries. A request during a file waits for that operation to finish, including
-overwrite deletion/retry and MOVE's source deletion. Completed files remain;
-unstarted files are untouched. Even a single-file command may complete its file
-and then print `COPY: aborted` or `MOVE: aborted` and exit nonzero. There is no
-mid-file cancellation or rollback. Wildcard enumeration closes on cancellation.
+COPY/MOVE also check before each 512-byte source read and before directory
+publication. Cancellation frees the unpublished chain and preserves any existing
+destination and source. `/Y` constructs a replacement before updating the old
+directory entry; it never deletes the old destination to make room. Self-copy
+is rejected by directory-slot identity, including case/path aliases. After
+publication, cleanup and MOVE's source deletion finish before another poll.
+Completed files remain committed. Wildcard enumeration and source handles close
+on cancellation. FAT is unjournaled: this is not power-loss atomicity, and a
+cleanup I/O failure can leave allocated orphan clusters.
+
+The app-linked write contracts and optional write-at service are described in
+[file-write services](sdk/FILE_WRITE.md); these require no new resident ABI.
 
 ## Banked Resources
 

@@ -18,8 +18,19 @@ only HELP changes, to describe DIAG lookup. ROM and stage0 remain byte-identical
 SYSTEM grows 79 bytes on 6502 and 67 bytes on Z80. Managed staging preserves
 unrelated card files and removes only obsolete aliases of the staged app.
 Targeted staging and diagnostic guest/capture checks cover this migration.
-The selected next work is cancellation and shared file-write services, then
-remaining provenance facts, then editor interaction and DOS-style presentation.
+The filesystem/shell batch now provides sector-boundary COPY/MOVE cancellation,
+replacement without deleting the existing destination first, directory-slot
+self-copy rejection and an optional shared write-at service. Existing write and
+append services retain their contracts. [API, cleanup and limits](sdk/FILE_WRITE.md).
+Twenty new disk-backed cases and COPY/MOVE frontend checks pass on both compilers;
+nine relevant existing FAT cases also pass. Linked utility and nested mutation
+round trips pass on both emulated CPUs, including `/Y` and self-copy protection.
+COPY/MOVE/ECHO sizes are 19113/19150/18589 bytes on 6502 and
+16514/16556/16224 on Z80. The tightest 6502 stack reservation is MOVE's 697 bytes
+(185 above the required minimum); both platforms pass memory gates. New range
+code is optional and is not linked into these commands. Hardware confirmation
+and the final full suite follow the remaining selected work: provenance facts,
+then editor interaction and DOS-style presentation.
 
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.

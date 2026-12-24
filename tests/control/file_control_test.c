@@ -41,8 +41,7 @@ void app_print_fat_error(const char* command, const char* path, fat_status_t sta
     errors++; last_error = status;
 }
 static unsigned char poll(os_input_event_t* event) {
-    /* In particular, never poll between overwrite deletion and retry or between
-     * MOVE's successful copy and its source deletion. */
+    /* Never poll between MOVE's committed copy and its source deletion. */
     assert(phase == 0);
     if (mode == 9 && !wrong_sent) {
         wrong_sent = 1;
@@ -110,13 +109,14 @@ static unsigned char file_index(const char* path) {
     index = (unsigned char)(path[4] - 'A'); assert(index < 3);
     return index;
 }
-fat_status_t app_fat_copy_file_new(const char* src, const char* dst) {
+fat_status_t app_fat_copy_file(const char* src, const char* dst, unsigned char replace, fat_cancel_fn cancel) {
     unsigned char i = file_index(src);
     assert(file_index(dst) == i && source[i]);
     if (batch()) assert(directory == 2);
     copies++;
-    if (overwrite() && destination[i]) { assert(phase == 0); phase = 1; return FAT_ERR_EXISTS; }
-    assert(!destination[i] && (phase == 0 || phase == 2));
+    assert(replace == overwrite() && phase == 0);
+    if (mode == 6) pending = 1;
+    if (cancel()) return FAT_ERR_CANCELLED;
     if (mode == 7 || mode == 12 || (mode == 8 && !IS_MOVE)) {
         if (mode == 7) pending = 1;
         phase = 0;
@@ -129,16 +129,11 @@ fat_status_t app_fat_copy_file_new(const char* src, const char* dst) {
 }
 fat_status_t app_fat_delete_file_zero(const char* path) {
     unsigned char i = file_index(path);
-    if (strncmp(path, "dst/", 4) == 0) {
-        assert(phase == 1 && destination[i]);
-        destination[i] = 0; deleted_dest++; phase = 2;
-        if (mode == 6) pending = 1;
-    } else {
-        assert(IS_MOVE && phase == 3 && source[i] && destination[i]);
-        phase = 0;
-        if (mode == 8) return FAT_ERR_READ;
-        source[i] = 0; deleted++;
-    }
+    assert(strncmp(path, "src/", 4) == 0);
+    assert(IS_MOVE && phase == 3 && source[i] && destination[i]);
+    phase = 0;
+    if (mode == 8) return FAT_ERR_READ;
+    source[i] = 0; deleted++;
     return FAT_OK;
 }
 static void run(void) {
@@ -160,14 +155,14 @@ static void run(void) {
     assert(ctrl_reads == cancelled && messages == cancelled && app_control_aborted() == cancelled);
     assert(directory == 0 && phase == 0);
     assert(dir_closes == (batch() ? 2 : 0));
-    expected = mode == 0 || mode == 5 || mode == 7 || mode == 10 || mode == 12 || (mode == 8 && !IS_MOVE) ? 0 : mode == 3 ? 3 : 1;
+    expected = mode == 0 || mode == 5 || mode == 6 || mode == 7 || mode == 10 || mode == 12 || (mode == 8 && !IS_MOVE) ? 0 : mode == 3 ? 3 : 1;
     assert(committed == expected);
     assert(deleted == (IS_MOVE && mode != 8 ? expected : 0));
-    if (overwrite()) assert(copies == 2 && deleted_dest == 1 && contents[0] == 10);
+    if (overwrite()) assert(copies == 1 && deleted_dest == 0 && contents[0] == (mode == 6 ? 99 : 10));
     assert(errors == (mode == 7 || mode == 8 || mode == 12 ? 1 : 0));
     if (errors) assert(last_error == (mode == 12 ? FAT_ERR_DENIED : FAT_ERR_READ));
     for (i = 0; i < 3; i++) {
-        assert(destination[i] == (i < expected));
+        assert(destination[i] == (i < expected || (mode == 6 && i == 0)));
         if (i < expected) assert(contents[i] == 10 + i);
         assert(source[i] == !(IS_MOVE && mode != 8 && i < expected));
     }

@@ -7,11 +7,11 @@
 #include "app_status.h"
 #include "app_control.h"
 
-/* Poll only outside a complete file/overwrite/move operation. */
+/* Report the latched cancellation once, outside FAT mutation. */
 static unsigned char transfer_check_abort(void) {
-    if (app_control_aborted()) return 1;
+    static unsigned char reported;
     if (!app_control_poll_abort()) return 0;
-    app_puts(APP_TRANSFER_NAME ": aborted\n");
+    if (!reported) { app_puts(APP_TRANSFER_NAME ": aborted\n"); reported = 1; }
     return 1;
 }
 
@@ -34,36 +34,6 @@ static unsigned char transfer_is_y_arg(const char* arg) {
     }
 
     return (unsigned char)(arg[2] == '\0');
-}
-
-static char transfer_upper_char(char c) {
-    if (c >= 'a' && c <= 'z') {
-        return (char)(c - ('a' - 'A'));
-    }
-
-    return c;
-}
-
-static unsigned char transfer_same_arg(const char* a, const char* b) {
-    while (*a != '\0' && *b != '\0') {
-        if (transfer_upper_char(*a) != transfer_upper_char(*b)) {
-            return 0;
-        }
-        a++;
-        b++;
-    }
-
-    return (unsigned char)(*a == '\0' && *b == '\0');
-}
-
-static unsigned char transfer_delete_dest_for_overwrite(const char* path) {
-    fat_status_t status = app_fat_delete_file_zero(path);
-    if (status == FAT_OK || status == FAT_ERR_NOTFOUND) {
-        return 1;
-    }
-
-    app_print_fat_error(APP_TRANSFER_NAME, path, status);
-    return 0;
 }
 
 static const char* transfer_source_leaf(const char* path) {
@@ -110,17 +80,8 @@ static unsigned char transfer_file_to_path(const char* src_path,
                                         unsigned char overwrite) {
     fat_status_t status;
 
-    status = app_fat_copy_file_new(src_path, dst_path);
-    if (status == FAT_ERR_EXISTS && overwrite) {
-        if (transfer_same_arg(src_path, dst_path)) {
-            app_print_fat_error(APP_TRANSFER_NAME, dst_path, FAT_ERR_EXISTS);
-            return 0;
-        }
-        if (!transfer_delete_dest_for_overwrite(dst_path)) {
-            return 0;
-        }
-        status = app_fat_copy_file_new(src_path, dst_path);
-    }
+    status = app_fat_copy_file(src_path, dst_path, overwrite, app_control_poll_abort);
+    if (status == FAT_ERR_CANCELLED) { transfer_check_abort(); return 0; }
     if (status != FAT_OK) {
         app_print_fat_error(APP_TRANSFER_NAME, status == FAT_ERR_NOTFOUND ? src_path : dst_path, status);
         return 0;
@@ -271,7 +232,7 @@ void transient_main(void) {
     } else {
         success = transfer_one_file(src_arg, dst_arg, overwrite);
     }
-    /* A queued Ctrl-C waits for the current file's overwrite/cleanup and, for
+    /* After publication a queued Ctrl-C waits for cleanup and, for
      * MOVE, source deletion. Completed files remain committed. */
     if (transfer_check_abort()) success = 0;
     app_exit(success ? 0 : 1);

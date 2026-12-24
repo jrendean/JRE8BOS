@@ -60,7 +60,8 @@ typedef enum {
     FAT_ERR_READ,
     FAT_ERR_DENIED,
     FAT_ERR_EXISTS,
-    FAT_ERR_NOTEMPTY
+    FAT_ERR_NOTEMPTY,
+    FAT_ERR_CANCELLED
 } fat_status_t;
 
 #if defined(DEBUGOUTPUT)
@@ -109,6 +110,12 @@ typedef fat_status_t (*fat_file_source_fn)(void*,unsigned int,unsigned char*,uns
 fat_status_t fat_write_file_replace_source_path(const char*,fat_file_source_fn,void*,unsigned int);
 fat_status_t fat_append_file_path(const char* path, const unsigned char* data, unsigned int length);
 fat_status_t fat_copy_stream_new_path(const char* dst_path, unsigned char handle);
+/* App-linked synchronous copy. Cancellation is polled before each read and
+ * before directory publication. Callback must not reenter FAT. Replacement
+ * keeps the original chain until publication; src_path identifies aliases. */
+typedef unsigned char (*fat_cancel_fn)(void);
+fat_status_t fat_copy_stream_path(const char* src_path, const char* dst_path,
+    unsigned char handle, unsigned char replace, fat_cancel_fn cancel);
 fat_status_t fat_delete_file_zero_path(const char* path);
 fat_status_t fat_rename_path(const char* old_path, const char* new_filename);
 fat_status_t fat_set_attributes_path(const char* path, unsigned char set_mask, unsigned char clear_mask);

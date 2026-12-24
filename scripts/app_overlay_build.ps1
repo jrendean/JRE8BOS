@@ -103,6 +103,6 @@ function Build-SharedFileWriter {
     $writerIo=if($Machine -eq 'z80'){@('src/platform/z80/common/io_z80.asm')}else{@()}
     Build 'FWRITE' (@('src/apps/common/app_file_overlay.c','src/apps/common/app_fat_prepare.c','src/apps/common/app_fat_file_write.c','src/apps/common/app_platform_block.c',
         'src/drivers/driver_vera_sd.c','src/drivers/driver_vera_sd_write.c','src/drivers/block_device.c','src/drivers/block_device_write.c',
-        'src/drivers/fat_read.c','src/drivers/fat_write_common.c','src/drivers/fat_timestamp.c','src/drivers/fat_file_write.c',
+        'src/drivers/fat_read.c','src/drivers/fat_write_common.c','src/drivers/fat_timestamp.c','src/drivers/fat_file_entry.c','src/drivers/fat_file_write.c',
         $rtc,$read,$write)+$writerIo) @('-DFAT_MUTATION_ONLY','-DFAT_FILE_STREAM') $false
 }

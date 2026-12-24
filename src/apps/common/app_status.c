@@ -19,6 +19,8 @@ const char* app_fat_status_text(fat_status_t status) {
             return "exists";
         case FAT_ERR_NOTEMPTY:
             return "notempty";
+        case FAT_ERR_CANCELLED:
+            return "aborted";
     }
 
     return "unknown";

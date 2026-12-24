@@ -235,6 +235,10 @@ int main(int argc,char **argv)
          * The harness provides a private disposable FAT image for each run. */
         offset=command("ECHO AUDIT OK >AUDIT.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"ECHO:"));
         offset=command("COPY AUDIT.TXT AUDITCP.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"COPY:"));
+        command("ECHO OLD >AUDITCP.TXT\r","A:\\>");
+        offset=command("COPY /Y AUDIT.TXT AUDITCP.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"COPY:"));
+        offset=command("TYPE AUDITCP.TXT\r","A:\\>"); CHECK(strstr(serial+offset,"AUDIT OK"));
+        offset=command("COPY /Y AUDIT.TXT audit.txt\r","A:\\>"); CHECK(strstr(serial+offset,"exists"));
         offset=command("MOVE AUDITCP.TXT AUDITMV.TXT\r","A:\\>"); CHECK(!strstr(serial+offset,"MOVE:"));
         offset=command("TYPE AUDITMV.TXT\r","A:\\>"); CHECK(strstr(serial+offset,"AUDIT OK"));
         offset=command("DIR AUDIT*.TXT\r","A:\\>");

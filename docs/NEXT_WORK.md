@@ -29,7 +29,7 @@ a selected feature that needs an unsupported capability.
    with shared app-linked code in COMMON. Move recent VERA diagnostics and
    benchmarks to DIAG on both source and staged cards; update build, lookup,
    staging and maintenance references and preserve app binary behavior.
-2. Filesystem/shell (original item **4**): implement safe cancellation and
+2. Implemented and targeted checks passed: filesystem/shell (original item **4**), safe cancellation and
    shared write/append/random-write services first. The user explicitly keeps
    batch files and pipes deferred for this work.
 3. Provenance facts (original item **9**): pursue available source/import and

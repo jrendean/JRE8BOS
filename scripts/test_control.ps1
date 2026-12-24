@@ -159,52 +159,6 @@ foreach ($scenario in 0..27) {
     Write-Host "Z80 game scenario $scenario passed"
 }
 
-foreach ($command in @('copy', 'move')) {
-    $definitions = @(if ($command -eq 'move') { '-DTEST_MOVE' })
-    $sources = @('tests/control/file_control_test.c', "src/apps/os/$command.c", 'src/apps/common/app_control.c')
-    $objects = @()
-    foreach ($source in $sources) {
-        $object = Join-Path $testOutput ($command + '_' + [IO.Path]::GetFileNameWithoutExtension($source) + '.o')
-        & $compiler -t sim65c02 -Os @definitions -Isrc/include -Isrc/apps/common -c -o $object $source
-        if ($LASTEXITCODE -ne 0) { throw "File control compilation failed: $source" }
-        $objects += $object
-    }
-    $binary = Join-Path $testOutput ($command + '_control')
-    & $compiler -t sim65c02 -o $binary @objects
-    if ($LASTEXITCODE -ne 0) { throw "File control link failed: $command" }
-    foreach ($scenario in 0..12) {
-        Write-Host "6502 $command boundary scenario $scenario"
-        & $simulator $binary "$scenario"
-        if ($LASTEXITCODE -ne 0) { throw "6502 $command scenario $scenario failed" }
-    }
-    $z80Binary = (Join-Path $testOutput ($command + '_control_z80.bin')).Replace('\', '/')
-    & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DFILE_Z80_TEST @definitions `
-        -Isrc/include -Isrc/apps/common src/platform/z80/app/transient_memory.asm `
-        src/platform/z80/sys/system_image_start.asm @sources -o $z80Binary -m
-    if ($LASTEXITCODE -ne 0) { throw "Z80 $command compilation failed" }
-    $z80Map = Get-Content (Join-Path $testOutput ($command + '_control_z80.map')) -Raw
-    $stopAddress = (Get-Z80TestAddress '_file_test_stop').ToString('X')
-    $failureAddress = Get-Z80TestAddress '_file_test_failure'
-    $finishedAddress = Get-Z80TestAddress '_file_test_finished'
-    if ((Get-Z80TestAddress '__BSS_UNINITIALIZED_head') -gt 0x7F00) { throw 'File control test BSS overlaps stack' }
-    $program = [IO.File]::ReadAllBytes($z80Binary)
-    if ($program.Length -gt (0x7800 - 0x2D00)) { throw 'File control test code overlaps BSS' }
-    foreach ($scenario in 0..12) {
-        $memory = New-Object byte[] 65536
-        [Array]::Copy($program, 0, $memory, 0x2D00, $program.Length)
-        $memory[0xF000] = [byte]$scenario
-        $inputMemory = Join-Path $testOutput ($command + '_input.bin')
-        $outputMemory = Join-Path $testOutput ($command + '_output.bin')
-        [IO.File]::WriteAllBytes($inputMemory, $memory)
-        & $z80Simulator -pc 2d00 -end $stopAddress -counter 20000000 -output $outputMemory $inputMemory | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Z80 $command simulation failed" }
-        $resultMemory = [IO.File]::ReadAllBytes($outputMemory)
-        $failureLine = [BitConverter]::ToUInt16($resultMemory, $failureAddress)
-        if ($failureLine -ne 0 -or $resultMemory[$finishedAddress] -ne 1) {
-            throw "Z80 $command scenario $scenario failed at line $failureLine (or timed out)"
-        }
-        Write-Host "Z80 $command boundary scenario $scenario passed"
-    }
-}
+& (Join-Path $PSScriptRoot 'test_file_control.ps1') -ToolRoot $ToolRoot
 
 & (Join-Path $PSScriptRoot 'test_z80_startup.ps1') -ToolRoot $ToolRoot

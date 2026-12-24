@@ -1,9 +1,12 @@
 param(
     [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { '' }),
-    [ValidateRange(0,50)][int[]]$Cases=@(0..50)
+    [ValidateRange(0,70)][int[]]$Cases=@(),
+    [switch]$Services
 )
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
+if (!$Cases.Count) { $Cases = if ($Services) { @(51..70) } else { @(0..50) } }
+$serviceDefine = @(if ($Services) { '-DFAT_SERVICE_TEST' })
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $testOutput = Join-Path $repoRoot 'output/tests/fat'
 New-Item -ItemType Directory -Force -Path $testOutput | Out-Null
@@ -11,13 +14,14 @@ $compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65
 $sources = @('tests/fat/memory_test.c', 'src/drivers/fat_read.c',
     'src/drivers/fat_legacy_lookup.c',
-    'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c', 'src/drivers/fat_file_write.c', 'src/drivers/fat_file_append.c',
+    'src/drivers/fat_write_common.c', 'src/drivers/fat_copy.c', 'src/drivers/fat_file_entry.c','src/drivers/fat_file_write.c', 'src/drivers/fat_file_append.c',
     'src/drivers/fat_delete.c', 'src/drivers/fat_rename.c', 'src/drivers/fat_rmdir.c',
     'src/drivers/fat_entry_reload.c', 'src/apps/common/app_fat_copy.c', 'src/apps/common/app_fat_del.c', 'src/apps/common/app_fat_prepare.c')
+if ($Services) { $sources += 'src/apps/common/app_fat_file_range.c' }
 $objects = @()
 foreach ($source in $sources) {
     $object = Join-Path $testOutput ([IO.Path]::GetFileNameWithoutExtension($source) + '.o')
-    & $compiler -t sim65c02 -Os -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers -c -o $object $source
+    & $compiler -t sim65c02 -Os @serviceDefine -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers -c -o $object $source
     if ($LASTEXITCODE -ne 0) { throw "FAT test compilation failed: $source" }
     $objects += $object
 }
@@ -34,6 +38,10 @@ $scenarios = @('multi-cluster', 'empty', 'partial', 'nested', 'partition',
     'append-publish-retry', 'append-new-cluster', 'append-truncated', 'append-empty-chain', 'volume-bound', 'bpb-overflow', 'cluster-power',
     'partition-fallback', 'cluster-range', 'lookup-cycle', 'iterator-cycle', 'insert-cycle', 'rmdir-cycle',
     'bad-cluster', 'truncated-read', 'wide-volume-bound', 'free-cluster-link', 'append-missing-chain', 'reject-fat12-partition')
+$scenarios += @('cancel-before-read','cancel-after-sector','cancel-after-three','cancel-before-publish',
+    'copy-replace','replace-cancel','replace-data-failure','replace-publish-failure','replace-self-alias','replace-readonly',
+    'range-cross-sector','range-extend','range-at-eof','range-hole','range-overflow','range-cancel','range-read-failure',
+    'range-write-failure','range-empty','range-readonly')
 foreach ($mode in $Cases) {
     Write-Host "6502 FAT scenario: $($scenarios[$mode])"
     & $simulator $binary "$mode"
@@ -44,7 +52,7 @@ $z80Compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zc
 $z80Simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks
 $z80Binary = (Join-Path $testOutput 'fat_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DFAT_Z80_TEST `
-    -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers `
+    @serviceDefine -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers `
     src/platform/z80/sys/system_image_memory.asm src/platform/z80/sys/system_image_start.asm `
     @sources -o $z80Binary -m
 if ($LASTEXITCODE -ne 0) { throw 'Z80 FAT test compilation failed' }
@@ -78,4 +86,6 @@ foreach ($mode in $Cases) {
     Write-Host "Z80 FAT scenario passed: $($scenarios[$mode])"
 }
 
+if ($Services) { return }
+if (!$PSBoundParameters.ContainsKey('Cases')) { & $PSCommandPath -ToolRoot $ToolRoot -Services }
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-fat-label -Sources @('tests/fat/label_test.c','src/drivers/fat_read.c','src/drivers/fat_legacy_lookup.c','src/drivers/fat_write_common.c','src/drivers/fat_media.c','src/drivers/fat_label.c') -SymbolPrefix label_test -Z80Define FAT_LABEL_Z80_TEST -ToolRoot $ToolRoot

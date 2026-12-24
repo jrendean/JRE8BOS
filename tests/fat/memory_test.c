@@ -168,6 +168,7 @@ static void verify_file(const char* path, unsigned int size) {
     }
     assert(fat_read_file_bytes(&found, offset, check_buffer, 512, &count) == FAT_OK && count == 0);
 }
+#ifndef FAT_SERVICE_TEST
 static unsigned int source_calls;
 static fat_status_t stream_source(void* context,unsigned int offset,unsigned char* data,unsigned int length) {
     unsigned int i;
@@ -338,7 +339,7 @@ static void run(void) {
     assert(opened == 1 && closed == 1);
     if (mode == FULL || mode == READ_FAILURE || mode == WRITE_FAILURE ||
         mode == REMOUNT_FAILURE || mode == DIRECTORY_FULL) {
-        assert(status != FAT_OK && invalidated == 0);
+        assert(status != FAT_OK && invalidated != 0);
         if (mode == READ_FAILURE || mode == WRITE_FAILURE || mode == REMOUNT_FAILURE) assert(status == FAT_ERR_READ);
         assert(memcmp(initial_fat, disk[volume + 1], 512) == 0);
         assert(memcmp(disk[volume + 1], disk[volume + 2], 512) == 0);
@@ -346,7 +347,7 @@ static void run(void) {
         assert(fat_find_path(dst, &found) == FAT_ERR_NOTFOUND);
     } else {
         if (mode == OVERWRITE) {
-            assert(status == FAT_ERR_EXISTS && invalidated == 0);
+            assert(status == FAT_ERR_EXISTS && invalidated != 0);
             assert(memcmp(disk[data_lba(11)], "old", 3) == 0);
             assert(memcmp(initial_fat, disk[volume + 1], 512) == 0);
             assert(app_fat_delete_file_zero(dst) == FAT_OK);
@@ -370,6 +371,9 @@ static void run(void) {
     }
     verify_file(src, source_size);
 }
+#else
+#include "services.inc"
+#endif
 #ifdef FAT_Z80_TEST
 void system_main(void) {
     mode = *((volatile unsigned char*)0xF000);
@@ -382,7 +386,7 @@ int main(int argc, char** argv) {
     assert(argc == 2);
     mode = (unsigned char)(argv[1][0] - '0');
     if (argv[1][1]) mode = (unsigned char)(mode*10+(argv[1][1]-'0'));
-    assert(mode <= 50);
+    assert(mode <= 70);
     run();
     puts("FAT mount/copy/lookup checks passed");
     return 0;

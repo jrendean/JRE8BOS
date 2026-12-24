@@ -149,7 +149,7 @@ void transient_main(void) {
         control[0]=(unsigned char)status;
         for(i=0;i<4;++i) control[i+1]=(unsigned char)(file_crc[i]^255);
         send(DONE,received,5);
-        if(receive() && ((kind==CLOSE && !length) || stopped)) break;
+        if(receive() && kind==CLOSE && !length) break;
     }
     app_uart_restore();
     app_puts(status==FAT_OK?"SDRECV: saved\n":"SDRECV: failed/cancelled\n");

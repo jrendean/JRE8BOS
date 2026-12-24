@@ -56,7 +56,7 @@ static void verify_file(const char *name,bool nested,const unsigned char *expect
     CHECK(!length||cluster>=0xfff8);
 }
 static void mirrors(void){unsigned char a[512],b[512];read_sector(0,a);unsigned start=get16(a+14),spf=get16(a+22);for(unsigned i=0;i<spf;++i){read_sector(start+i,a);read_sector(start+spf+i,b);CHECK(!memcmp(a,b,512));}}
-enum {CREATE,REPLACE,REFUSE,EMPTY,DAMAGE,SEQUENCE,DUPLICATE,ABORT_DATA,FILE_CRC,ABORT_COMMIT,LOST_DONE,TOO_LARGE,TIMEOUT,NESTED,READONLY,DISK_ERROR,MAXIMUM,BOUNDARY,START_DAMAGE,COMMIT_CRC};
+enum {CREATE,REPLACE,REFUSE,EMPTY,DAMAGE,SEQUENCE,DUPLICATE,ABORT_DATA,FILE_CRC,ABORT_COMMIT,LOST_DONE,TOO_LARGE,TIMEOUT,NESTED,READONLY,DISK_ERROR,MAXIMUM,BOUNDARY,START_DAMAGE,COMMIT_CRC,CANCEL_DONE};
 static void scenario(unsigned kind,const char *label){
     CHECK(emu_snapshot_load(&r,&input,"shell.state")==EMU_OK);used=at=0;
     bool old=kind==REPLACE||kind==REFUSE||kind==ABORT_DATA||kind==FILE_CRC||kind==ABORT_COMMIT||kind==TIMEOUT||kind==DISK_ERROR||kind==COMMIT_CRC;
@@ -80,11 +80,12 @@ static void scenario(unsigned kind,const char *label){
         }else if(type==51){CHECK(n==4&&offset==length&&get32(frame+11)==checksum);if(kind==COMMIT_CRC)frame[11]^=1;send(kind==ABORT_COMMIT?56:52,kind==ABORT_COMMIT?0:length,kind==ABORT_COMMIT?NULL:frame+11,kind==ABORT_COMMIT?0:4,false);
         }else {CHECK(type==53&&n==5);success=frame[11]==0;if(success)CHECK(offset==length&&get32(frame+12)==checksum);
             if(kind==LOST_DONE){uint64_t writes=m->vera.card.writes;unsigned char value[4];put32(value,checksum);send(52,length,value,4,false);CHECK(packet(frame)==5&&frame[4]==53&&frame[11]==0);CHECK(writes==m->vera.card.writes);}
+            if(kind==CANCEL_DONE){uint64_t writes=m->vera.card.writes;send(56,0,NULL,0,false);cycles(2000000);CHECK(!contains(0,"A:\\>"));CHECK(packet(frame)==5&&frame[4]==53&&frame[11]==0);CHECK(writes==m->vera.card.writes);}
             send(55,0,NULL,0,false);break;
         }
     }
     wait_text(0,"A:\\>");m->vera.card.write_protected=false;
-    bool expected_success=kind==CREATE||kind==REPLACE||kind==EMPTY||kind==DAMAGE||kind==SEQUENCE||kind==DUPLICATE||kind==LOST_DONE||kind==NESTED||kind==MAXIMUM||kind==BOUNDARY||kind==START_DAMAGE;
+    bool expected_success=kind==CREATE||kind==REPLACE||kind==EMPTY||kind==DAMAGE||kind==SEQUENCE||kind==DUPLICATE||kind==LOST_DONE||kind==NESTED||kind==MAXIMUM||kind==BOUNDARY||kind==START_DAMAGE||kind==CANCEL_DONE;
     CHECK(success==expected_success);CHECK(!m->uart.overrun);CHECK(m->uart.dll==3&&!m->uart.dlm&&m->uart.lcr==3);
     if(kind==READONLY)verify_file("LOCK    BIN",false,(const unsigned char*)"locked",6,true);
     else if(success)verify_file(old?"OLD     BIN":"NEW     BIN",nested,data,length,true);
@@ -96,7 +97,7 @@ static void scenario(unsigned kind,const char *label){
 int main(int argc,char **argv){
     CHECK(argc==4||argc==5);for(unsigned i=0;i<sizeof data;++i)data[i]=(unsigned char)((i*37)^(i>>8)^0xa5);
     m=malloc(sizeof *m);CHECK(m);emu_machine_init(m,emu_board_find(argv[1]));CHECK(emu_rom_load(m,argv[2])==EMU_OK&&emu_sd_open(&m->vera.card,argv[3])==EMU_OK);m->uart.output=output;CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);wait_text(0,"A:\\>");while(m->uart.tx_busy||m->uart.tx_count)cycles(1000);CHECK(emu_snapshot_save(&r,&input,"shell.state")==EMU_OK);
-    const char *names[]={"create","replace","refuse-overwrite","empty","damaged-frame","wrong-sequence","duplicate-data","abort-data","whole-file-crc","abort-commit","lost-done","oversized-file","host-disconnected","nested-path","readonly","disk-error","65535-bytes","sector-boundary","damaged-start","wrong-commit-crc"};
-    for(unsigned i=0;i<sizeof names/sizeof names[0];++i)if(argc==4||atoi(argv[4])<0||(unsigned)atoi(argv[4])==i)scenario(i,names[i]);
+    const char *names[]={"create","replace","refuse-overwrite","empty","damaged-frame","wrong-sequence","duplicate-data","abort-data","whole-file-crc","abort-commit","lost-done","oversized-file","host-disconnected","nested-path","readonly","disk-error","65535-bytes","sector-boundary","damaged-start","wrong-commit-crc","cancel-after-done"};
+    for(unsigned i=0;i<sizeof names/sizeof names[0];++i)if(argc==4||atoi(argv[4])==-1||(unsigned)atoi(argv[4])==i||(atoi(argv[4])==-2&&(i==ABORT_DATA||i==ABORT_COMMIT||i==LOST_DONE||i==CANCEL_DONE)))scenario(i,names[i]);
     CHECK(!remove("shell.state"));emu_runner_destroy(&r);emu_machine_destroy(m);free(m);return 0;
 }

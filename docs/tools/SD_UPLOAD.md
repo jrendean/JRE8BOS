@@ -1,4 +1,4 @@
-﻿# PC-to-SD serial upload
+# PC-to-SD serial upload
 
 `SDRECV.COM` is a normal utility for both CPUs, staged in `UTILS/`. It writes
 binary files through the existing FAT16 services. The PC companion needs Windows
@@ -83,7 +83,9 @@ Only the payload length/sequence appropriate to the current phase is accepted.
 
 The PC replays its last frame on timeout/damaged responses within its retry
 limit. Data duplicates elicit the current REQUEST; COMMIT duplicates elicit
-DONE. The receiver holds the result for CLOSE within bounded retries. A new
+DONE. ABORT during the result phase also replays DONE and waits for CLOSE; it
+does not release binary control frames into the shell. The receiver holds the
+result for CLOSE within bounded retries. A new
 transfer starts a new app; no unverified partial file is published.
 
 ## Validation and physical handoff

@@ -1,4 +1,4 @@
-param([ValidateSet('6502','z80','all')][string]$Cpu='all',[switch]$SkipBuild,[switch]$HostOnly,[ValidateRange(-1,19)][int]$Case=-1)
+param([ValidateSet('6502','z80','all')][string]$Cpu='all',[switch]$SkipBuild,[switch]$HostOnly,[ValidateRange(-2,20)][int]$Case=-1)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'toolchain.ps1')

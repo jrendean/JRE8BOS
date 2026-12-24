@@ -1,6 +1,20 @@
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-Add-Type -Path @((Join-Path $repo 'scripts/vera_flash_transport.cs'),(Join-Path $repo 'scripts/sd_upload_transport.cs'),(Join-Path $PSScriptRoot 'client_fixture.cs'))
+# Exercise the real companion after another tool cached the shared frame types.
+Add-Type -Path (Join-Path $repo 'scripts/vera_flash_transport.cs')
+$rejected=$false
+try {
+    & (Join-Path $repo 'scripts/sd_upload.ps1') -Port INVALID -InFile (Join-Path $repo 'LICENSE') -Destination A:/TYPE.BIN
+} catch {
+    if($_.FullyQualifiedErrorId -like 'TYPE_ALREADY_EXISTS,*' -or !('Jre8Bos.SdUpload.Client' -as [type])){throw}
+    $rejected=$true
+}
+if(!$rejected){throw 'Invalid port unexpectedly opened'}
+try {
+    Add-Type -Path @((Join-Path $repo 'scripts/vera_flash_transport.cs'),(Join-Path $repo 'scripts/sd_upload_transport.cs'),(Join-Path $PSScriptRoot 'client_fixture.cs')) -ErrorAction Stop
+} catch {
+    if($_.FullyQualifiedErrorId -notlike 'TYPE_ALREADY_EXISTS,*' -or !('Jre8Bos.SdUpload.Tests.Receiver' -as [type])){throw}
+}
 if([Jre8Bos.VeraFlash.Wire]::Crc([Text.Encoding]::ASCII.GetBytes('123456789'),9) -ne 0xCBF43926L){throw 'CRC check value differs'}
 foreach($length in @(0,1,255,256,257,511,512,513,65535)) {
     $data=New-Object byte[] $length

@@ -22,7 +22,13 @@ if(!$Cancel) {
     if($Destination.Length -gt 31){throw 'Destination path is too long'}
 }
 if(!('Jre8Bos.SdUpload.Client' -as [type])) {
-    Add-Type -Path @((Join-Path $PSScriptRoot 'vera_flash_transport.cs'),(Join-Path $PSScriptRoot 'sd_upload_transport.cs'))
+    try {
+        Add-Type -Path @((Join-Path $PSScriptRoot 'vera_flash_transport.cs'),(Join-Path $PSScriptRoot 'sd_upload_transport.cs')) -ErrorAction Stop
+    } catch {
+        # Add-Type loads the complete assembly before reporting a previously
+        # cached framing type. Only tolerate that exact case with Client loaded.
+        if($_.FullyQualifiedErrorId -notlike 'TYPE_ALREADY_EXISTS,*' -or !('Jre8Bos.SdUpload.Client' -as [type])){throw}
+    }
 }
 $connection=$null; $client=$null; $activeReceiver=$false
 try {
@@ -33,7 +39,7 @@ try {
     $connection.Open(); $connection.BaseStream.ReadTimeout=10000
     $client=[Jre8Bos.SdUpload.Client]::new($connection.BaseStream,$MaxRetries,5)
     if($Cancel) {
-        $client.Cancel(); Write-Output 'Receiver cancellation confirmed.'; return
+        $client.Cancel(); Write-Output 'Receiver closed. A transfer that already committed remains saved.'; return
     }
     $command='SDRECV '+$Destination+$(if($Replace){' /Y'}else{''})+"`r"
     $connection.DiscardInBuffer()

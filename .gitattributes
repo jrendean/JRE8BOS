@@ -1,2 +1,4 @@
 # Retain the physical observation's exact bytes for its recorded SHA-256.
 emulator/tests/vera/*.txt text eol=lf
+# Preserve the canonical GNU license text's line endings.
+LICENSE text eol=lf

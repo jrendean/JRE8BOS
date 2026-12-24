@@ -100,10 +100,18 @@ boards are at root prompts with serial ports released. The selected application
 sequence is complete. The user now selects capacity/duplication recovery (9),
 then provenance (2), then licensing/headers (1); serial upload (8) is tentative
 afterward. Hardware work stays deferred, with new CPU preparation expected soon.
-Fresh both-CPU full baselines and memory gates pass; the resident trial saves
-270/108 image bytes (6502/Z80) without new persistent state. Editor capacity and
-duplication dispositions remain in progress. The
-[capacity record](performance/CAPACITY_RECOVERY_20261224.md) owns results.
+The current capacity code/duplication pass is committed and both full native
+builds/memory gates pass. The [capacity record](performance/CAPACITY_RECOVERY_20261224.md)
+owns the 128-image before/after inventory, 24 changed image identities, verified
+22-file SD handoff and two separate ROM images. Full final software acceptance
+passes, including the root suite, additional models/tools, 56 system/editor/
+browser workflows, CRC32 groups, 32 host checks and frozen artifact identities.
+Physical acceptance is pending. The [provenance handoff](audit/PROVENANCE_PENDING.md)
+now resolves the palette through byte-identical MIT VERA data; five other files
+retain explicit exceptions. The owner-approved [GPLv3-only policy](audit/LICENSING_PROPOSAL_20261224.md)
+is applied through root LICENSE/COPYRIGHT and retained subfolder notices;
+no bulk headers were inserted. Some constrained regions retain small margins, so new features
+still need measured size/stack gates.
 Renderer, wheel and filename acceptance remain closed.
 
 The emulator phase is **done for now**, accepted by user direction on

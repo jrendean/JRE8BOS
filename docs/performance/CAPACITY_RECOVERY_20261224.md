@@ -225,17 +225,33 @@ It reuses the established CRC32 helper; it does not hexdump or deploy files.
 The ordinary CPU-specific `output/sd` folders contain the verified new files.
 Keep each CPU's EDIT.COM, VI.COM and ELIB.OVL together.
 
-All 32 emulator host tests pass. Final root/model/tool checks, 12 system guest
-workflows, 38 editor workflows, six browser workflows and both CRC32 guest
-groups are running against the frozen new artifacts. Compiler jobs are serial;
-the CPU guest groups have private executables/images and run independently.
-Per-step receipts and logs live under `output/logs/capacity-20261224/`.
-Do not count pending groups or physical checks as passing.
+Software acceptance is complete: the full `make test` sequence, additional
+compiler-path/SIEVE/VERADUMP/VERA-compatibility/surface gates, both editor/picker
+models, all 32 emulator host checks, 12 system guest workflows, 38 editor
+workflows, six browser workflows and both CRC32 guest groups pass. CRC32 covers
+the published check value, a 70000-byte file, empty files and missing-file errors.
+Compiler jobs stayed serial; independent CPU guest groups used private
+executables/images. All 128 image hashes and 22 staged SD copies remain fixed.
+Receipts/counts/freeze result: `output/logs/capacity-20261224/final-acceptance.json`.
 
-After software acceptance, the hardware handoff is CRC validation of the 11
+The source-header tool's dry-run/stale-input/BOM/comment/license-expression
+checks pass separately and are now included in `test_tools` for future runs.
+The only later production C edit updates the palette attribution comment; its
+comment-stripped source is identical. Fresh pinned VERA data establishes an
+MIT source for all 512 existing palette bytes, with the exact notice retained;
+asset/provenance checks pass. No firmware/display bytes change and no unrelated
+suite is restarted for comments/notices. [Palette evidence](../audit/PALETTE_PROVENANCE_20261224.md).
+
+The verified local bundle is `output/tools/capacity-recovery-20261224.zip`, with
+separate CPU card folders and CPU ROM programmer images. It is a hardware
+handoff, not a new public distribution or blanket licensing-clearance claim.
+
+The remaining hardware handoff is CRC validation of the 11
 changed card files per board, boot/shell utility checks and two-buffer load/
 save/switch checks in EDIT/VI. Existing mouse/redraw/inversion acceptance stays
 closed; preserve wheel preferences. The new ROMs separately need programming
 and a scoped boot/read check to claim their physical acceptance. Updating SD
 files alone does not replace a board's ROM. No VERA firmware/jumper change is
-involved. Physical acceptance and the owner's license selection remain pending.
+involved. Physical acceptance remains pending. The owner-approved GPLv3-only
+root/subfolder policy is applied; third-party terms and five unresolved-file
+exceptions remain explicit in [COPYRIGHT](../../COPYRIGHT.md).

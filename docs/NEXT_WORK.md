@@ -6,7 +6,7 @@ owns long-term direction. Domain plans describe scope, not competing queues.
 
 ## Current selection
 
-User selection, 2026-12-24: **9 → 2 → 1**, with **8 tentative afterward**.
+User selection, 2026-12-24: **9 -> 2 -> 1**, with **8 tentative afterward**.
 Start with measured memory/code-size recovery and duplication review across both
 current systems, then revisit provenance facts before choosing licensing and
 headers. Native assembly is authorized for measured performance/memory needs in
@@ -22,6 +22,15 @@ existing memory boundaries and independent test references. The active
 and candidate dispositions. Provenance facts cannot be replaced by another hash
 audit; licensing/header application follows those findings and a recorded policy.
 
+The capacity code batches, both full native builds and final software acceptance
+are complete; the verified SD/ROM handoff awaits scoped physical checks.
+Provenance follow-up resolves the palette through byte-identical licensed VERA
+data, with five other files still in explicit exceptions. Item 1 is complete:
+the owner-approved GPLv3-only policy is applied through root/subfolder notices
+in [LICENSE](../LICENSE) and [COPYRIGHT](../COPYRIGHT.md), preserving third-party
+terms without bulk headers. The same Agfa exception covers its C and binary
+copies. Item 8 remains tentative; hardware/port implementation is not selected.
+
 The selected application sequence is complete: source/DIAG organization,
 cancellable filesystem operations and shared write services, available-source
 provenance investigation, DOS-style EDIT, keyboard-only VI, clipped redraw,
@@ -34,15 +43,15 @@ Missing external provenance facts remain open separately.
 
 | # | Area | Remaining scope | Kind / dependency |
 | --- | --- | --- | --- |
-| 1 | Copyright, licensing and headers | Inventory ownership and existing notices; choose and record the project policy, then apply appropriate headers. Preserve third-party/generated-file terms. | Repository work plus an explicit policy choice; do not assign unsupported rights. |
-| 2 | Remaining provenance facts | Establish Agfa font/palette terms, LCD table origin, legacy LCD busy-check source, VERA SD adaptation history and cc65 example import metadata. | External facts/import notes or separately approved replacements. [Closure conditions](audit/PROVENANCE_PENDING.md). No author contact is authorized. |
+| 1 | Copyright, licensing and notices | Complete: GPLv3-only for project-authored portions, copyright 2026 JR Endean, through root/subfolder notices. Third-party terms and five unresolved-file exceptions remain explicit. | Owner-approved policy applied; bulk headers omitted. [Decision](audit/LICENSING_PROPOSAL_20261224.md). |
+| 2 | Remaining provenance facts | Palette source/notice is resolved without byte changes. Font terms, LCD table origin, legacy LCD busy-check permission, VERA SD adaptation history and cc65 historical import metadata remain. | Available-source work complete; remaining facts need external evidence or separately reviewed replacements. [Closure conditions](audit/PROVENANCE_PENDING.md). No author contact is authorized. |
 | 3 | RAYCAST campaign acceptance | Complete the physical three-zone playthrough, controls/readability/difficulty review and applicable heard-audio feedback. | Mostly manual acceptance; software, lifecycle and selected optimization work already pass. [Campaign](games/RAYCAST_CAMPAIGN.md). |
 | 4 | BRICKRUN release readiness | Select a stricter worst-case pacing target, address scheduling/render cost if needed, review serve angles/lives/difficulty and all five layouts, and record release evidence. | Bounded software work plus physical play review. [Open boundary](games/BRICKRUN.md#still-open-before-the-complete-game-milestone-closes). |
 | 5 | Shell and filesystem extensions | Batch files, pipes, richer history/completion and any process/stream abstraction. Current COPY/MOVE cancellation and shared write/append/range services are delivered. | Optional software designs; batch files/pipes remain deferred until selected. [Write contract](sdk/FILE_WRITE.md). |
 | 6 | BASIC extensions | Choose a bounded slice: write/append channels, real math, multidimensional arrays, structured execution/source, richer text/sprite/asset bindings or LCD/RTC bindings. | Language semantics, memory budgets and change-specific fixtures. Existing integer milestone is complete. [Detailed choices](basic/BASIC_NEXT_WORK.md). |
 | 7 | MODPLAY/media extensions | Playlists, browsing while playing, additional effects/formats, larger-file streaming, tracker editing or background game audio. | Separate playback/ownership/CPU budgets; current standalone player and controls are accepted. [Current limits](audio/MODPLAY.md). |
 | 8 | PC-to-SD serial upload | A reusable normal app and PC script for binary uploads, CRC checking, retry/cancel and safe file replacement, reducing card swaps. | Previously suggested tooling candidate, not yet selected or implemented. Existing DEBUG loads RAM; it is not a general SD file-upload workflow. |
-| 9 | Space/performance capacity | Reclaim measured code/data/copy costs or revise overlay placement where a selected feature needs room; retain stack, banks and service contracts. | Enabling work as needed, not another all-code audit. 6502 SYSTEM has 3 bytes of image headroom, EDIT frontend 5 bytes and ELIB 4 bytes in their current regions. |
+| 9 | Space/performance capacity | Current recovery/duplication pass is committed, rebuilt and software-accepted; scoped physical handoff remains. Further placement changes belong to a selected feature. | 6502 SYSTEM image headroom is now 305 bytes, EDIT frontend 16 and ELIB 706, within unchanged regions. Both CPUs also reclaim utility and ROM workspace. [Measurements and hardware handoff](performance/CAPACITY_RECOVERY_20261224.md). |
 | 10 | New CPU boards and backplane | 6809 first in the existing plan, then 8088; 8086/68000 follow chosen toolchain/ABI/addressing gates. Deliver wiring/PLD, startup/linker, ROM/system/syscalls, drivers and representative apps. | Large staged hardware/software projects; include emulator parity or an explicit linked follow-up. [Port direction](ROADMAP.md#additional-processor-ports). |
 | 11 | Interrupt-driven I/O | Agree wiring and vectors, dispatch/acknowledgment, bounded handlers and buffering; start with a forced diagnostic source, then UART/input. | Hardware plus resident-space/reentrancy design. Current boards remain polled. Not a commitment to preemptive multitasking. [Plan](hardware/INTERRUPT_ARCHITECTURE.md). |
 | 12 | ATtiny in-system programming | Resolve reset control and pin routing, exclusive GPIO ownership, image validation, diagnostics and external recovery before erase/program support. | Hardware prerequisites before implementation. Existing CPLD JTAG remains the update route; on-board GAL programming is excluded. [Requirements](hardware/IN_SYSTEM_PROGRAMMING.md). |

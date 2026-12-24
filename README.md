@@ -118,6 +118,19 @@ output/              generated binaries and staged SD-card trees
 - [Boot smoke test](docs/BOOT_SMOKE_TEST.md): hardware boot validation.
 - [Wiring notes](docs/wiring/README.md): active plans and completed hardware documentation.
 
+## License
+
+Copyright (c) 2026 JR Endean, for project-authored portions.
+
+Project-authored code and documentation are licensed under the GNU General
+Public License **version 3 only** (`GPL-3.0-only`); see [LICENSE](LICENSE) and
+[copyright/license scope](COPYRIGHT.md). Existing third-party notices and
+subfolder licenses remain applicable. Five unresolved-source files are explicitly
+outside a blanket project grant; see [THIRD_PARTY](THIRD_PARTY.md).
+
+Individual file headers are optional; this repository uses root/subfolder
+notices and preserves original attribution and file bytes.
+
 ## Platform Status
 
 - 65C02: manufactured-PCB system operational; VERA, SD, banking, input adapter,

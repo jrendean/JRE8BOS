@@ -1,8 +1,9 @@
 # External sources and attribution
 
 This index distinguishes copied/adapted material, conceptual references and
-unresolved provenance. It does not assign a new license to project-authored
-code. The repository-wide audit is complete with the explicit open facts below;
+unresolved provenance. Project-authored portions use GPLv3-only under the root
+[LICENSE](LICENSE) and [scope statement](COPYRIGHT.md); imported material retains
+its applicable terms. The repository-wide audit is complete with the explicit open facts below;
 see [audit coverage/findings](docs/audit/CODE_AUDIT_FINDINGS.md).
 
 Follow-up reviewed 2026-12-11: [source comparisons, local history, remaining

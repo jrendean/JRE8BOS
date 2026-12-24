@@ -150,6 +150,37 @@ runs pass with identical GAME frames. Logs: `emulator-z80-reads-*`,
 Final complete suites/package verification are repeated after this newly
 measured board-mode change; unchanged CPU corpora/RTL traces are reused.
 
+## Final installed-profile verification, 2026-12-23
+
+The committed runtime at `5f4d665` passes the complete final suites:
+MSVC **29/29**, GCC **31/31**, Clang **31/31**. Both installed-profile
+VERA/PSG/GAME runs pass with identical GAME frames. Both extracted desktop
+profiles pass SD boot, serial DIR, adapter keyboard DIR and nonuniform VGA
+presentation. The extracted static-runtime package passes payload/notices,
+both-CPU CLI continuation, overlay and input-file protection checks.
+
+The actual Actions package entry, invoked through a fresh PowerShell script
+file with the workflow's exit-code propagation, exits **0**. The earlier
+expected-rejection exit-code leak is fixed. A local wrapper quoting mistake
+was corrected before accepting that process-exit proof; it did not change
+the runtime or passing test results. GitHub confirmation awaits a push;
+these commits have not been pushed.
+
+Current evidence is `output/logs/emulator-final-actions-entry.log`,
+`emulator-r48-final-{gcc,clang}-tests.log` and
+`output/emulator/desktop-smoke/ceaa5b612a0745e99426f03614773da6/`.
+The ZIP is `output/emulator/packages/jre8emu-0.1.0-windows-x64.zip`; its
+refreshed `verification.json` sidecar records the clean runtime revision,
+current archive checksum, validations, reused evidence and remaining limits.
+No full checks are repeated for this documentation-only acceptance record.
+
+No further SD update or board action is needed for this completed VGA-profile
+batch. VERAFX2 is staged for a future normal-app update; the serial RAM check
+already covers the Z80 follow-up. Composite/RGB15k/interlace presentation,
+exact original FPGA source identity and electrical/analog verification remain
+outside the accepted software contract. The Z80 FX-read electrical cause and
+physical SPI Auto-TX read-event behavior remain explicitly unverified.
+
 The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
 and staged for both CPUs. The shared C observer passes the production rev4
 fixture and an independent synthetic banked fixture, including active-FX skip,

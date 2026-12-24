@@ -248,8 +248,10 @@ inferring it from software tests.
 10. Actions follow-up: the Windows job passed tests/package acceptance but
     inherited exit code 1 from an expected rejection. The script now returns
     success explicitly and the Actions-style wrapper regression passes.
-    Final full suites and extracted-package verification follow the completed
-    software batches; no repeated full runs are needed for documentation.
+    Final MSVC 29/29 and GCC/Clang 31/31 suites, extracted CLI/desktop package
+    acceptance and the actual Actions-style package entry now pass. Commits
+    are local; the next push will allow GitHub confirmation. No repeated full
+    runs or card update are needed for this documentation-only acceptance.
 
 Firmware-identification follow-up: [VERADUMP and its PC receiver](hardware/VERA_FLASH_BACKUP.md)
 are built and staged for both CPUs. Software tests cover read-only SPI,

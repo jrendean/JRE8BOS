@@ -6,7 +6,12 @@ Its final expected manifest-overwrite rejection left LASTEXITCODE=1;
 Actions' PowerShell wrapper propagated that stale result after the script
 printed success. `smoke_state.ps1` now explicitly exits zero after all checks,
 while unexpected results still throw. A fresh PowerShell process using the
-Actions-style exit-code wrapper passes the focused regression.
+Actions-style exit-code wrapper passes the focused regression. The final actual
+`package.ps1` entry also passes in a fresh PowerShell script-file process with
+exit code 0, complete MSVC tests and extracted CLI acceptance. Both extracted
+desktop profiles pass separately. Evidence: `output/logs/emulator-final-actions-entry.log`
+and [current acceptance](WORK_STATUS.md#final-installed-profile-verification-2026-12-23).
+The fix is committed locally; a GitHub rerun awaits a push.
 
 Build the Windows x64 ZIP from a normal PowerShell session:
 

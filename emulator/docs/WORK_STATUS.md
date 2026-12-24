@@ -107,6 +107,16 @@ that per board. The existing RTC power state represents the disconnected
 endpoint and already persists in snapshots; no wire-format change is needed.
 Targeted settings and GCC CLI defaults/override/snapshot checks pass.
 
+The normal VERAFX workload and strict CRC-first PC capture are now validated
+using both actual guests, repeated cached launches, all 29 result bytes,
+patterned scratch restoration, subsequent DIR and unchanged base images.
+The PC entry replays those real reports through an external-I/O fixture;
+malformed/changed results, wrong on-card CRC and port cleanup are checked.
+Both CPU-specific apps are staged in `output/sd/<cpu>/UTILS/VERAFX.COM`.
+[Physical handoff, file CRCs and exact scope](../../docs/hardware/VERA_FX_COMPATIBILITY.md).
+New cards are needed for that physical workload and the staged SDK SPI-mask
+boot check; no flash dump, new ROM or JP1 operation is needed.
+
 The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
 and staged for both CPUs. The shared C observer passes the production rev4
 fixture and an independent synthetic banked fixture, including active-FX skip,

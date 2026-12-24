@@ -28,3 +28,7 @@ VGA output is covered. Composite/RGB15k output and interlace presentation,
 physical FX workloads, CDC/electrical timing and analog output remain outside
 the evidence above. The 6502 has no audio amplifier. No new flash dump or
 timing instrument is required to continue software integration.
+
+The normal [VERAFX app and PC capture](../../docs/hardware/VERA_FX_COMPATIBILITY.md)
+are built, staged and validated with both actual guests. Physical cache,
+transparency, nibble and signed MAC observations await the updated cards.

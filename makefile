@@ -69,7 +69,7 @@ DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
 APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI EDIT
-APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP CRC32 VERADUMP VERACOMP MEM BENCH SIEVE INPUT I2C MODPLAY GAMECFG
+APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP CRC32 VERADUMP VERACOMP VERAFX MEM BENCH SIEVE INPUT I2C MODPLAY GAMECFG
 APP_GAME_NAMES = GAME TEXTDEMO SFXDEMO BRICKRUN RAYCAST
 APP_NAMES = $(APP_OS_NAMES) $(APP_UTILS_NAMES) $(APP_GAME_NAMES)
 APP_COMS = $(addsuffix .COM,$(APP_NAMES))
@@ -145,6 +145,7 @@ APP_SRCS_HEXDUMP = src/apps/hexdump.c src/apps/app_status.c src/apps/app_dump.c
 APP_SRCS_CRC32 = src/apps/crc32.c src/apps/app_status.c
 APP_SRCS_VERADUMP = src/apps/veradump.c src/apps/app_platform_vera.c src/apps/app_platform_uart.c src/drivers/driver_16550.c
 APP_SRCS_VERACOMP = src/apps/veracomp.c src/apps/app_vera_probe.c src/apps/app_platform_vera.c
+APP_SRCS_VERAFX = src/apps/verafx.c src/apps/app_platform_vera.c
 APP_SRCS_TOUCH = src/apps/touch.c src/apps/app_status.c $(APP_FAT_TOUCH_SRCS)
 APP_SRCS_DEL = src/apps/del.c src/apps/app_status.c $(APP_FAT_DEL_SRCS)
 APP_SRCS_REN = src/apps/ren.c src/apps/app_status.c $(APP_FAT_REN_SRCS)

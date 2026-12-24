@@ -12,6 +12,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot 'build_numbers.ps1')
+. (Join-Path $PSScriptRoot 'build_maps.ps1')
 
 function File-Length($path) {
     if (Test-Path -LiteralPath $path) {
@@ -54,10 +55,9 @@ function Report-6502-App-Reserve($dir) {
         $mapPath = Join-Path $dir ($file.BaseName + '.map')
         if (-not (Test-Path -LiteralPath $mapPath)) { continue }
         $imageEnd = 0
-        foreach ($line in Get-Content -LiteralPath $mapPath) {
-            if ($line -match '^(STARTUP|CODE|RODATA|DATA|BSS)\s+[0-9A-Fa-f]{6}\s+([0-9A-Fa-f]{6})\s+') {
-                $imageEnd = [Math]::Max($imageEnd, [Convert]::ToInt32($matches[2], 16))
-            }
+        $segments=Read-Segments $mapPath
+        foreach ($name in @('STARTUP','CODE','RODATA','DATA','BSS')) {
+            if ($segments.ContainsKey($name)) { $imageEnd=[Math]::Max($imageEnd,$segments[$name].End) }
         }
         if ($imageEnd -ne 0) {
             $rows += [PSCustomObject]@{ Name = $file.Name; Reserve = 0x7F00 - $imageEnd - 1 }

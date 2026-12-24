@@ -187,6 +187,10 @@ policies, historical benchmark readers, CPU-specific hardware setup and linker
 lifetimes. Those textual matches do not justify adding hot-path callbacks or
 unused commands to constrained images. This review also found and consolidated
 the shorter semantic duplicates described above, which the window scan misses.
+The final frozen-source rescan still has the same 24 file groups (line numbers
+move after the changes); no new clone group is left undisposed. The shared map
+decoders pass the complete baseline memory validation for both CPUs and all
+43 COMs per CPU, including overlay CRC and placement gates.
 
 BASIC/RAYCAST/BRICKRUN/media kernels, firmware protocols and vendor emulator
 internals retain their preceding accepted optimization/audit evidence; the new

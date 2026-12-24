@@ -12,6 +12,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot 'build_numbers.ps1')
+. (Join-Path $PSScriptRoot 'build_maps.ps1')
 
 function Assert-Ok($condition, $message) {
     if (-not $condition) {
@@ -23,32 +24,6 @@ function Assert-Ok($condition, $message) {
 function File-Length($path) {
     Assert-Ok (Test-Path -LiteralPath $path) "Missing required artifact: $path"
     return (Get-Item -LiteralPath $path).Length
-}
-
-function Read-Segments($mapPath) {
-    Assert-Ok (Test-Path -LiteralPath $mapPath) "Missing map file: $mapPath"
-    $segments = @{}
-    foreach ($line in Get-Content -LiteralPath $mapPath) {
-        if ($line -match '^\s*([A-Z0-9_]+)\s+([0-9A-Fa-f]{6})\s+([0-9A-Fa-f]{6})\s+([0-9A-Fa-f]{6})\s+') {
-            $segments[$matches[1]] = @{
-                Start = [Convert]::ToInt32($matches[2], 16)
-                End = [Convert]::ToInt32($matches[3], 16)
-                Size = [Convert]::ToInt32($matches[4], 16)
-            }
-        }
-    }
-    return $segments
-}
-
-function Read-Symbols($mapPath) {
-    Assert-Ok (Test-Path -LiteralPath $mapPath) "Missing map file: $mapPath"
-    $symbols = @{}
-    foreach ($line in Get-Content -LiteralPath $mapPath) {
-        if ($line -match '^\s*([A-Za-z0-9_]+)\s*=\s*\$([0-9A-Fa-f]{4})\s*;') {
-            $symbols[$matches[1]] = [Convert]::ToInt32($matches[2], 16)
-        }
-    }
-    return $symbols
 }
 
 function Require-Segment($segments, $name, $mapPath) {

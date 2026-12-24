@@ -12,7 +12,7 @@ install(FILES package/README.md DESTINATION .)
 install(FILES package/run.ps1 DESTINATION .)
 install(FILES package/settings.example.ini DESTINATION emulator)
 install(FILES ../scripts/create_sd_image.ps1 DESTINATION scripts)
-install(FILES ../THIRD_PARTY.md DESTINATION .)
+install(FILES ../THIRD_PARTY.md ../LICENSE ../COPYRIGHT.md DESTINATION .)
 install(FILES README.md DESTINATION emulator)
 install(FILES docs/ACCURACY.md docs/DEVICE_REFERENCES.md docs/WORK_STATUS.md docs/DELIVERY.md
     docs/CPU_SELECTION.md docs/CPU_CONFORMANCE.md docs/TERMINAL.md docs/INPUT_BINDINGS.md
@@ -22,6 +22,9 @@ install(FILES third_party/chips/LICENSE third_party/chips/README.md
     third_party/chips/w65c02.h third_party/chips/z80.h DESTINATION emulator/third_party/chips)
 install(FILES third_party/vera-reference/LICENSE third_party/vera-reference/README.md
     DESTINATION emulator/third_party/vera-reference)
+
+install(FILES third_party/adafruit-font/LICENSE third_party/adafruit-font/README.md
+    third_party/adafruit-font/glcdfont.c DESTINATION emulator/third_party/adafruit-font)
 
 set(CPACK_GENERATOR ZIP)
 set(CPACK_PACKAGE_NAME jre8emu)

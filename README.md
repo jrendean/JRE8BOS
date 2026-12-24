@@ -125,8 +125,8 @@ Copyright (c) 2026 JR Endean, for project-authored portions.
 Project-authored code and documentation are licensed under the GNU General
 Public License **version 3 only** (`GPL-3.0-only`); see [LICENSE](LICENSE) and
 [copyright/license scope](COPYRIGHT.md). Existing third-party notices and
-subfolder licenses remain applicable. Five unresolved-source files are explicitly
-outside a blanket project grant; see [THIRD_PARTY](THIRD_PARTY.md).
+subfolder licenses remain applicable; see [THIRD_PARTY](THIRD_PARTY.md) for retained
+terms and the completed provenance dispositions.
 
 Individual file headers are optional; this repository uses root/subfolder
 notices and preserves original attribution and file bytes.

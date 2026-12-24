@@ -33,9 +33,9 @@ overwrite, self-copy refusal, append and prepublication cancellation checks now
 pass on both boards, with source/destination CRC verification.
 
 The selected provenance follow-up has completed available-source and offline
-integrity checks. Missing author/import/permission facts remain externally
-pending, with [specific closure conditions](audit/PROVENANCE_PENDING.md).
-No asset, license disposition or upstream contact changes are included.
+integrity checks. Its former current-source exceptions are now closed through authorized licensed
+replacements/retirement and explicit reference sourcing; [closure evidence](audit/PROVENANCE_CLOSURE_20261224.md)
+preserves historical limitations. No upstream contacts were made.
 
 The format-16 editor package is implemented and targeted checks pass on both
 CPUs. EDIT has an 80-by-25 DOS-style frame, centered filename, one cyan footer,
@@ -98,7 +98,7 @@ are updated: all six CRCs and nonroot EDIT/VI load/save checks pass. Original
 files and wheel settings are preserved; scratch files are removed and both
 boards are at root prompts with serial ports released. The selected application
 sequence is complete. The user now selects capacity/duplication recovery (9),
-then provenance (2), then licensing/headers (1); serial upload (8) is tentative
+then provenance (2), then licensing/headers (1); serial upload (8) is now selected
 afterward. Hardware work stays deferred, with new CPU preparation expected soon.
 The current capacity code/duplication pass is committed and both full native
 builds/memory gates pass. The [capacity record](performance/CAPACITY_RECOVERY_20261224.md)
@@ -107,8 +107,8 @@ owns the 128-image before/after inventory, 24 changed image identities, verified
 passes, including the root suite, additional models/tools, 56 system/editor/
 browser workflows, CRC32 groups, 32 host checks and frozen artifact identities.
 Physical acceptance is pending. The [provenance handoff](audit/PROVENANCE_PENDING.md)
-now resolves the palette through byte-identical MIT VERA data; five other files
-retain explicit exceptions. The owner-approved [GPLv3-only policy](audit/LICENSING_PROPOSAL_20261224.md)
+now records licensed replacement fonts, retirement of the unused LCD experiment
+and explicit SD reference sourcing, closing the five current-source exceptions. The owner-approved [GPLv3-only policy](audit/LICENSING_PROPOSAL_20261224.md)
 is applied through root LICENSE/COPYRIGHT and retained subfolder notices;
 no bulk headers were inserted. Some constrained regions retain small margins, so new features
 still need measured size/stack gates.

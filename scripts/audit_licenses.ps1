@@ -1,18 +1,16 @@
 param([string]$OutCsv='output/experiments/licensing/inventory.csv')
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
-$paths=@(& git -C $repo ls-files --cached --others --exclude-standard | Sort-Object -Unique)
+$paths=@(& git -C $repo ls-files --cached --others --exclude-standard | Where-Object {Test-Path -LiteralPath (Join-Path $repo $_) -PathType Leaf} | Sort-Object -Unique)
 if($LASTEXITCODE){throw 'Cannot enumerate licensing inventory'}
-$pending=@('src/drivers/agfa_font_code437.c',
-    'src/drivers/driver_vera_sd.c','src/load/lcdtest.asm','emulator/src/devices/lcd.c',
-    'src/drivers/font_code437_8x8.bin')
+$pending=@()
 $rows=foreach($path in $paths) {
     $full=Join-Path $repo $path
     if(!(Test-Path -LiteralPath $full -PathType Leaf)){throw "Missing tracked file: $path"}
     $extension=[IO.Path]::GetExtension($path).ToLowerInvariant()
     $name=[IO.Path]::GetFileName($path)
     $class='Project candidate';$action='Metadata';$style=''
-    if($path -match '^emulator/third_party/|^emulator/tests/vectors/|^src/platform/6502/rom/runtime/' -or $path -in @('assets/vera/default_palette.bin','assets/vera/LICENSE.vera')) {
+    if($path -match '^emulator/third_party/|^emulator/tests/vectors/|^src/platform/6502/rom/runtime/|^assets/fonts/|^assets/licenses/' -or $path -in @('assets/vera/default_palette.bin','assets/vera/LICENSE.vera','src/drivers/font_cp437.c','emulator/src/devices/lcd_font.h','src/drivers/driver_vera_sd.c')) {
         $class='Existing third-party record';$action='Preserve existing bytes/notices'
     } elseif($path -in $pending) {
         $class='Provenance pending';$action='Explicit exception; no blanket grant'

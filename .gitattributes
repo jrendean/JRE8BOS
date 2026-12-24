@@ -2,3 +2,11 @@
 emulator/tests/vera/*.txt text eol=lf
 # Preserve the canonical GNU license text's line endings.
 LICENSE text eol=lf
+
+# Pinned font sources/notices and deterministic generated tables.
+assets/fonts/alexfru/* -text
+assets/licenses/X16-* -text
+emulator/third_party/adafruit-font/glcdfont.c -text
+emulator/third_party/adafruit-font/LICENSE -text
+src/drivers/font_cp437.c text eol=lf
+emulator/src/devices/lcd_font.h text eol=lf

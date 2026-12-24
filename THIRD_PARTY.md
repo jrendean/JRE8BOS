@@ -24,7 +24,7 @@ not assign an outbound project license.
 | Emulator device and persistence behavior | Microchip AVR Instruction Set Manual DS40002198B (2021), Atmel ATtiny861A 8197C (2011); Hitachi HD44780U ADE-207-272(Z) Rev. 0.0; Microchip MCP7940N DS20005010J; SD Association Physical Layer Simplified Specifications 7.10 and 3.01; Microsoft Win32 profile API documentation; NIST FIPS 180-4 (August 2015). Independently written LCD/RTC/SD, settings and SHA-256 implementations; no implementation or vendor ROM data imported. Authors, links, local consumers and limitations: [device references](emulator/docs/DEVICE_REFERENCES.md). Publication terms are not assigned to project-authored implementations. |
 | Emulator W65C02S/Z80 cores | Andre Weissflog's [floooh/chips](https://github.com/floooh/chips), pinned at `f2b6715cbfe80bb796f38f96b6f5c248e5c85558`. Vendored headers, embedded/transitive credits and zlib notices are retained. Exact hashes and limits: [provenance](emulator/third_party/chips/README.md), [license](emulator/third_party/chips/LICENSE). |
 | Emulator translated VERA rules/tables | Frank van den Hoef's VERA RTL, copyright 2022, MIT; pinned rev4-clean `65bd5378df14f63354c74bbf189820299debd834` and R48 address/FX, audio and layer rules at `9e05b13db19a6ffa143d12c4458c8ce7c531bfeb` (FX author `mooinglemur`). [Reference/translation record](emulator/third_party/vera-reference/README.md), [license](emulator/third_party/vera-reference/LICENSE), [R48 oracle and hashes](emulator/docs/FX_RTL.md). Keep both VERA and CPU notices with distributed emulator packages. |
-| `src/drivers/agfa_font_code437.c` | The user identified [Adrian Black's Agfa project](https://github.com/misterblack1/agfa_compugraphics_9000ps); its `agfa-monitor/vera/font_code437_8x8.bin` at `c99f9e17acc412d7bef01c86533682d946224125` matches all 2048 glyph bytes. Byte SHA256: `5F7E004A6C52D55A6B5BF7FDFFDA22F6858A5F2B3EB1BB42CA3C6C3AEA0712EC`. This confirms the immediate source, not the font's original author/license. The upstream README describes educational/preservation purposes without an explicit font license; that question remains open. Do not label it public domain or MIT by inference. |
+| CP437 ROM font | Alexey Frunze 512_8 bold, Unlicense, pinned `fb7ac0e226b5a285aa10cdd60e32e81133859cab`; mapped to CP437 with documented project additions. Replaces both former Agfa payloads. [Source/recipe](assets/fonts/README.md), [license](assets/fonts/alexfru/LICENSE). |
 | ROM palette in `driver_vera_text.c` and `assets/vera/default_palette.bin` | Now explicitly sourced from Frank van den Hoef's MIT-licensed VERA `palette_ram.mem` at `9e05b13db19a6ffa143d12c4458c8ce7c531bfeb`, freshly compared on 2026-12-24: all 512 bytes match the existing array/reference. [Exact source/notice evidence](docs/audit/PALETTE_PROVENANCE_20261224.md), [retained MIT notice](assets/vera/LICENSE.vera). The previous Agfa source comparison remains historical; colors and ROM bytes are unchanged. This resolves the palette source/notice record and does not resolve the separate Agfa font terms. |
 | Legacy 6502 ROM runtime examples | Bruce Reidenbach's [Defining a Custom cc65 Target](https://cc65.github.io/doc/customizing.html). Instructions in `crt0.s`, `interupt.s`, `vectors.s`, `wait.s` match its source at `1380f3b1ca380a0467b297453e9a9df731eb0f12`, ignoring whitespace/comments. [Local record](src/platform/6502/rom/runtime/README.md), [retained cc65 notice](src/platform/6502/rom/runtime/LICENSE.cc65). The original example import revision remains unknown. Archive composition is now verified: cc65 `supervision.lib` at `cc3c40c54e51b2d9a22b63c85c418a2b11763377` with only `crt0.o` customized; the source rebuild produces the exact accepted ROM. [Evidence and recipe](docs/completed/audit/RUNTIME_6502_PROVENANCE.md). |
 | MOD tracker behavior | [ProTracker replayer reference](https://github.com/8bitbubsy/pt2-clone/blob/master/src/pt2_replayer.c) is the documented behavior reference for bounded effect semantics. [Local contract](docs/audio/MODPLAY.md). Referencing semantics is not a claim that this upstream implementation was imported or its license applies to unrelated project code. |
@@ -32,39 +32,24 @@ not assign an outbound project license.
 | PS/2 keyboard protocol and input recovery | Digilent and Semtech scan-code tables and Linux `atkbd` status handling are protocol references for the independently written firmware. [Reference links, implementation scope and tests](docs/completed/audit/ATTINY_INPUT_RECOVERY.md#protocol-references). No Linux driver code was imported. |
 | SIEVE | [PlummersSoftwareLLC/Primes](https://github.com/PlummersSoftwareLLC/Primes) is conceptual inspiration; the local C/native implementations are independently written. [Differences and source map](docs/performance/SIEVE.md#attribution-and-human-source-map). |
 
-Additional unresolved source records found during the remaining audit:
+Current-source closure, 2026-12-24, under the owner's replacement authorization:
 
-- `src/drivers/font_code437_8x8.bin` is the same 2048-byte Agfa font payload
-  identified above (same SHA256). It is source/reference data, not an additional
-  linked ROM font. Its original-author/terms exception is identical to the C
-  initializer's; neither copy receives a project-authored license by inference.
+- The emulator LCD printable table is extracted from pinned Adafruit classic
+  font data, retaining its BSD-2-Clause notice. [Source/record](emulator/third_party/adafruit-font/README.md).
+- The unused `src/load/lcdtest.asm` and `z80_load` target were retired. Normal
+  LCD support remains the existing shared HD44780 driver. No license is invented
+  for the removed historical busy-check adaptation.
+- The VERA SD driver explicitly retains Frank van den Hoef's 2020 credit and
+  the BSD-2-Clause component policy of its current pinned X16 behavioral
+  reference. Original consulted revision remains unknown; current sourcing and
+  retained notices close that current-source disposition.
+- cc65 example source/terms and runtime reconstruction remain verified. The
+  original download date is unrecovered historical metadata.
 
-- `emulator/src/devices/lcd.c` contains a conventional printable 5x7 glyph
-  table without a recorded immediate source, author or license. Similarity to
-  other classic display fonts is insufficient evidence to assign their terms.
-  A full comparison with pinned Adafruit GFX differs in 41 of 95 glyphs and
-  does not identify the source. The representative font is also not a claim
-  of the installed LCD CGROM.
-- `src/drivers/driver_vera_sd.c` comments identify X16 ROM behavior as a
-  reference for response sampling, negotiation and speed switching. The exact
-  consulted file/revision and whether any original material was adapted were
-  not recorded; no copied-code origin or new license is inferred here.
-  The follow-up pins `X16Community/x16-rom` `fat32/sdcard.s` at
-  `fbe32a60704f555c0515fe8d3cb76857eb56d670` as a behavioral comparison
-  (Frank van den Hoef, 2020; upstream BSD-2-Clause component policy).
-  This is not a recovered original import revision or a license assignment
-  to the local driver. The five references already exist in its first commit.
-- `src/load/lcdtest.asm`, the optional legacy `z80_load` bring-up target,
-  credits **Dincer Aydin** for `bfcheck`. The published
-  [v_scroll.asm listing](http://www.dinceraydin.com/files/v_scroll_asm.htm)
-  corroborates the sequence; the local nibble busy test is adapted. The exact
-  originally consulted version and license remain unknown. Preserve that
-  credit; do not infer permission from its
-  presence. Normal ROM/OS/apps use the shared HD44780 driver instead.
-
-These records do not resolve the provenance questions. Keep the gaps visible in any
-redistribution review; source inspection cannot reconstruct missing history.
-
+[Closure details and hashes](docs/audit/PROVENANCE_CLOSURE_20261224.md) replace the
+five initial current-source exceptions. Earlier unknown rights/import facts
+remain in historical audit records and Git history; this does not grant rights
+to retired versions. Existing external runtime/component obligations remain.
 Generated GAL/CPLD fitter reports carry tool-vendor notices. They are build
 artifacts beside the maintained PLD inputs, not evidence that the logic was
 authored by the tool vendor. The source audit inventories them separately.

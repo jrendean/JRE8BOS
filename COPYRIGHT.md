@@ -12,7 +12,7 @@ versions. The owner selected GPLv3 and approved root/subfolder notices on
 This grant covers project-authored parts, including maintained platform/firmware
 source and original examples/test inputs. It does not claim ownership of imported
 material or replace its terms. Existing copyright notices and component licenses
-remain in force; see [THIRD_PARTY](THIRD_PARTY.md) and the exceptions below.
+remain in force; see [THIRD_PARTY](THIRD_PARTY.md) and the closure record below.
 File copies distributed separately should retain an appropriate copyright/license
 notice or travel with this scope statement and the applicable license texts.
 
@@ -32,22 +32,19 @@ relabeled as wholly project-authored. Preserve their vendor notices and recorded
 source/fixture terms. A source-code license does not assign ownership to a tool's
 generated text or to an upstream implementation used as a reference.
 
-## Unresolved-source exceptions
+## Current-source provenance closure
 
-No blanket project GPL grant is asserted for the following unresolved files:
+The five initial unresolved-file exceptions were closed through authorized
+replacement, retirement or explicit current reference sourcing. See the
+[closure record](docs/audit/PROVENANCE_CLOSURE_20261224.md). The former unknown
+font/table and unused LCD experiment are removed from current source. This does
+not grant permission to retired payloads still present in repository history.
 
-- `src/drivers/agfa_font_code437.c`
-- `src/drivers/font_code437_8x8.bin`
-- `emulator/src/devices/lcd.c`
-- `src/load/lcdtest.asm`
-- `src/drivers/driver_vera_sd.c`
-
-Their existing credits/provenance comments remain. The precise unresolved
-portions and closure conditions are in [PROVENANCE_PENDING](docs/audit/PROVENANCE_PENDING.md).
-The root license supplies no missing third-party permission. These exceptions
-must be resolved or appropriately excluded before claiming a fully cleared
-redistribution package. A GPL label alone does not clear every combined binary.
-
+The CP437 font retains Alexey Frunze's Unlicense in `assets/fonts/alexfru/`;
+project mappings/additions are GPL-3.0-only. The emulator LCD font retains
+Adafruit Industries' BSD-2-Clause notice in `emulator/third_party/adafruit-font/`.
+The VERA SD reference retains Frank van den Hoef's credit and BSD-2-Clause policy
+in `assets/licenses/`. These supplement the third-party terms listed above.
 When conveying covered source or binaries, retain the applicable notices and
 meet GPLv3's corresponding-source and other applicable distribution requirements.
 Nothing here grants rights to unrelated trademarks or replaces upstream terms.

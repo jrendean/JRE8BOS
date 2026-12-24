@@ -20,20 +20,11 @@ if((Get-FileHash -LiteralPath $paletteNotice -Algorithm SHA256).Hash -ne '85EB36
 }
 Write-Output 'PASS: retained MIT VERA palette notice (512-byte payload checked above)'
 
-# The representative LCD table still has a separate unresolved origin.
-$source = Get-Content -LiteralPath (Join-Path $repo 'emulator/src/devices/lcd.c') -Raw
-$match = [regex]::Match($source, '(?s)ascii\[95\]\[5\]\s*=\s*\{(.*?)\};')
-if (!$match.Success) { throw 'LCD glyph initializer not found; review its provenance record' }
-$initializer = [regex]::Replace($match.Groups[1].Value, '(?s)/\*.*?\*/|//[^\r\n]*', '')
-$bytes = [byte[]]@([regex]::Matches($initializer, '0x[0-9a-fA-F]+|\b[0-9]+\b') | ForEach-Object {
-    if ($_.Value.StartsWith('0x')) { [Convert]::ToByte($_.Value.Substring(2), 16) }
-    else { [byte]$_.Value }
-})
-if ($bytes.Length -ne 475) { throw "LCD glyph payload: expected 475 bytes, got $($bytes.Length)" }
-$sha = [Security.Cryptography.SHA256]::Create()
-try { $hash = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '') }
-finally { $sha.Dispose() }
-if ($hash -ne '64958AFFCAC90004721ECBDAFD969A910691D425987CBA64F781E143D79D12D0') {
-    throw 'LCD glyph payload changed; review source identity and intended appearance'
+# Current sourced fonts and retained notices; original investigation remains historical.
+& (Join-Path $PSScriptRoot 'generate_fonts.ps1') -VerifyOnly
+foreach($record in (Import-Csv (Join-Path $repo 'docs/audit/PROVENANCE_CLOSURE_FILES_20261224.csv'))) {
+    if((Get-FileHash -LiteralPath (Join-Path $repo $record.Path)).Hash -ne $record.SHA256) {
+        throw "Current provenance identity changed: $($record.Path)"
+    }
 }
-Write-Output 'PASS: LCD printable payload identity (origin/license remains unresolved)'
+Write-Output 'PASS: current sourced fonts and retained upstream terms'

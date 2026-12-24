@@ -253,5 +253,7 @@ closed; preserve wheel preferences. The new ROMs separately need programming
 and a scoped boot/read check to claim their physical acceptance. Updating SD
 files alone does not replace a board's ROM. No VERA firmware/jumper change is
 involved. Physical acceptance remains pending. The owner-approved GPLv3-only
-root/subfolder policy is applied; third-party terms and five unresolved-file
-exceptions remain explicit in [COPYRIGHT](../../COPYRIGHT.md).
+root/subfolder policy is applied, retaining component terms in [COPYRIGHT](../../COPYRIGHT.md).
+The subsequent [provenance closure](../audit/PROVENANCE_CLOSURE_20261224.md) replaces
+the ROM font without increasing its footprint; its new ROM identities supersede
+the ROM entries in this earlier capacity snapshot. SD artifacts are unaffected.

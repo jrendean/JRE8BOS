@@ -623,7 +623,6 @@ ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
     CLEAN_STRAY_6502_OBJECTS := $(PS) -Command "Get-ChildItem -Path 'src' -Recurse -Filter '*.o' -File -ErrorAction SilentlyContinue | Remove-Item -Force"
     CLEAN_OUT_Z80 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)','$(ROMZ80)'; New-Item -ItemType Directory -Force -Path '$(OUTZ80)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROMZ80)' | Out-Null"
     CLEAN_ALL := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTDIR)'; New-Item -ItemType Directory -Force -Path '$(OUTDIR)' | Out-Null"
-    REMOVE_Z80_LOAD := $(PS) -Command "Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUTZ80)\testload__.ihx'"
 else
     CL65_6502 := $(CL65)
     CL65_ROM_6502 := $(CL65)
@@ -633,7 +632,6 @@ else
     CLEAN_STRAY_6502_OBJECTS := find src -name '*.o' -type f -delete
     CLEAN_OUT_Z80 := rm -rf $(OUTZ80) $(ROMZ80) && mkdir -p $(OUTZ80) $(ROMZ80)
     CLEAN_ALL := rm -rf $(OUTDIR) && mkdir -p $(OUTDIR)
-    REMOVE_Z80_LOAD := rm -f $(OUTZ80)/testload__.ihx
 endif
 
 APP_STAGE_FLAGS = -OsApps "$(APP_OS_COMS)" -UtilsApps "$(APP_UTILS_COMS)" -GameApps "$(APP_GAME_COMS)" -DiagApps "$(APP_DIAG_COMS)" -SkipImageUpdate
@@ -755,7 +753,7 @@ validate_6502:
 validate_z80:
 	$(PS_SCRIPT) scripts/validate_memory.ps1 -Platform z80 -OutDir $(OUTDIR) -StageLoadZ80 $(SYS_LOAD_ADDR_Z80) -SystemOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
-.PHONY: all system 6502 z80 6502_build z80_build size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 attiny_input_adapter attiny_input_adapter_program z80_load install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
+.PHONY: all system 6502 z80 6502_build z80_build size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 attiny_input_adapter attiny_input_adapter_program install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
 .PHONY: organize_output
 organize_output:
@@ -817,7 +815,7 @@ rom_6502: directories
 		-I src/include \
 		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
 		src/drivers/driver_16550.c \
-		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
+		src/drivers/driver_vera_text.c src/drivers/font_cp437.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c src/drivers/fat_legacy_lookup.c \
 		src/platform/6502/common/platform_6502.c \
 		$(MOS6502_VERA_SD_FAST_READ_SRC) \
@@ -935,7 +933,7 @@ rom_z80: directories
 		src/platform/z80/rom/memory_z80.asm \
 		src/rom/main.c src/console.c src/rom/commands.c src/sys/sys_parse.c \
 		src/drivers/driver_16550.c \
-		src/drivers/driver_vera_text.c src/drivers/agfa_font_code437.c \
+		src/drivers/driver_vera_text.c src/drivers/font_cp437.c \
 		src/drivers/driver_vera_sd.c src/drivers/block_device.c src/drivers/fat_read.c src/drivers/fat_legacy_lookup.c \
 		src/platform/z80/rom/boot_services_vectors.asm \
 		src/platform/z80/common/platform_z80.c \
@@ -1057,11 +1055,6 @@ attiny_input_adapter: directories
 attiny_input_adapter_program: attiny_input_adapter
 	$(AVRDUDE) -p $(ATTINY_AVRDUDE_PART) -c $(ATTINY_AVRDUDE_PROGRAMMER) \
 		-U flash:w:$(OUTATTINY)/$(ATTINY_IMAGE).hex:i
-
-z80_load: directories
-	$(REMOVE_Z80_LOAD)
-	$(Z88DK) +z80 --no-crt src/load/lcdtest.asm -m -o $(OUTZ80)\testload
-	$(dir $(Z88DK))z88dk-appmake +glue -b $(OUTZ80)\testload --ihex
 
 install:
 	$(MINIPRO) -p AT28C256 -w ./$(ROMZ80)/rom_burn.bin

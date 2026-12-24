@@ -39,7 +39,7 @@
 #define VERA_MAP_ROW_STRIDE_BYTES (VERA_MAP_COLUMNS * 2U)
 
 #if VERA_TEXT_WITH_ASSETS
-extern const unsigned char agfa_font_code437_8x8[2048];
+extern const unsigned char font_cp437_8x8[2048];
 
 /* Default palette from VERA palette_ram.mem at
  * 9e05b13db19a6ffa143d12c4458c8ce7c531bfeb, MIT (c) 2022 Frank van den Hoef.
@@ -219,7 +219,7 @@ static void vera_text_upload_font(vera_text_driver_t* driver) {
 
     vera_text_set_address(driver, VERA_VRAM_FONT_ADDR);
     for (i = 0; i < 2048; i++) {
-        driver->write_register(driver->context, VERA_REG_DATA0, agfa_font_code437_8x8[i]);
+        driver->write_register(driver->context, VERA_REG_DATA0, font_cp437_8x8[i]);
     }
 }
 #endif

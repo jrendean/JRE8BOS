@@ -167,7 +167,7 @@ static void test_lcd(void)
     emu_gpio g,before; uint8_t dots[8]; unsigned i;
     emu_gpio_init(&g); g.lcd_function=8; g.lcd_display=4; g.lcd_ddram[0]='A';
     before=g; emu_lcd_cell(&g,0,0,dots);
-    CHECK(dots[0]==14 && dots[1]==17 && dots[4]==31 && dots[7]==0);
+    CHECK(dots[0]==4 && dots[1]==10 && dots[4]==31 && dots[7]==0);
     CHECK(!memcmp(&g,&before,sizeof g));
     g.lcd_ddram[0x54+19]=9; g.lcd_cgram[8]=17; g.lcd_cgram[15]=4;
     emu_lcd_cell(&g,19,3,dots); CHECK(dots[0]==17 && dots[7]==4);
@@ -187,9 +187,9 @@ static void test_lcd(void)
     for(i=0;i<8;++i) CHECK(dots[i]==0);
     emu_lcd_cell(&g,0,4,dots); for(i=0;i<8;++i) CHECK(dots[i]==0);
     g.lcd_shift=1; g.lcd_ddram[1]='A';
-    emu_lcd_cell(&g,0,0,dots); CHECK(dots[0]==14 && dots[4]==31);
+    emu_lcd_cell(&g,0,0,dots); CHECK(dots[0]==4 && dots[4]==31);
     g.lcd_shift=39; g.lcd_ddram[39]='A';
-    emu_lcd_cell(&g,0,0,dots); CHECK(dots[0]==14);
+    emu_lcd_cell(&g,0,0,dots); CHECK(dots[0]==4);
     {
         uint8_t full[11];
         g.lcd_shift=0; g.lcd_function=4; g.lcd_display=6;

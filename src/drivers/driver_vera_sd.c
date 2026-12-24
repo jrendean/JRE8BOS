@@ -1,8 +1,11 @@
-/* X16 comparison comments below were present in the first local driver commit.
- * A pinned behavioral reference and its author/terms are recorded in
- * docs/completed/audit/PROVENANCE_REVIEW.md. The original consulted revision and any
- * adaptation history are unknown; these comments do not assert exact identity
- * with current X16 code or establish installed VERA firmware compatibility. */
+/* SD SPI/VERA implementation with behavioral comparison to Frank van den Hoef's
+ * X16 fat32/sdcard.s (Copyright (C) 2020), explicitly retained at
+ * fbe32a60704f555c0515fe8d3cb76857eb56d670 under its BSD-2-Clause component policy.
+ * Upstream notice/policy: assets/licenses/X16-{BSD2.txt,LICENSE.md}.
+ * Project C/platform adaptations use GPL-3.0-only and retain upstream terms.
+ * The original consulted revision is not recovered; this is the current
+ * documented reference, not an assertion of a verbatim import or firmware ID.
+ * Complete review/scope: docs/audit/PROVENANCE_CLOSURE_20261224.md. */
 #include "driver_vera_sd.h"
 #include "driver_vera_sd_internal.h"
 

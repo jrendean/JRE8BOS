@@ -354,7 +354,7 @@ explicit user direction; no new captures are available.
 
 The user authorized completing the remaining existing-system software work,
 with a commit after each validated batch. Ordered work is in
-[NEXT_WORK](../../docs/NEXT_WORK.md#emulator-completion-sequence).
+[NEXT_WORK](../../docs/NEXT_WORK.md#emulator-phase-closed).
 
 ## Serial terminal acceptance, 2026-12-22
 

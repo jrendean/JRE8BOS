@@ -97,8 +97,10 @@ listed in the [six-file update manifest](apps/APP_WORK_UPDATE.csv). Both cards
 are updated: all six CRCs and nonroot EDIT/VI load/save checks pass. Original
 files and wheel settings are preserved; scratch files are removed and both
 boards are at root prompts with serial ports released. The selected application
-sequence is complete. The next implementation item is copyright/licensing policy
-and appropriate source headers in NEXT_WORK. Renderer and wheel acceptance remain closed.
+sequence is complete. The user is reviewing all remaining choices before
+selecting the next implementation; copyright/licensing is one option, not an
+automatic next step. The reconciled menu is in NEXT_WORK. Renderer and wheel
+acceptance remain closed.
 
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.

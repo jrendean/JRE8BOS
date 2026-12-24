@@ -89,7 +89,7 @@ clock, binaries, storage layout and inputs for each comparison. An optimization
 or emulated cycle count alone does not raise a component's accuracy status.
 Keep previous workloads as regressions and record model discrepancies explicitly.
 Feature development remains paused; see [PAUSED.md](PAUSED.md) and the guest
-[performance workstream](../../docs/NEXT_WORK.md#standing-performance-memory-and-code-size-workstream).
+[standing delivery rules](../../docs/NEXT_WORK.md#standing-delivery-rules).
 Board-source revisions below are file-header revisions; upstream CPU hashes
 are recorded separately.
 The pinned W65C02S and Z80 cores are recorded in [third-party provenance](../third_party/chips/README.md).

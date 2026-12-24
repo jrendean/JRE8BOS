@@ -1,6 +1,6 @@
 # Long-term roadmap
 
-Updated 2026-12-06. This page owns **architectural direction and large deferred
+Updated 2026-12-24. This page owns **architectural direction and large deferred
 milestones**, not current tasks, progress logs or repeating acceptance checklists.
 [NEXT_WORK](NEXT_WORK.md) is the ordered backlog; [WORK_STATUS](WORK_STATUS.md)
 is the current acceptance record. Older design/budget snapshots and superseded
@@ -26,7 +26,8 @@ transports. [Architecture](ARCHITECTURE.md), [ABI](ABI.md), [SDK](SDK.md).
   cleanup rules and [declarative game-defined settings](games/GAME_SETTINGS.md).
   Richer strings, mappings and graphical settings screens need separate contracts.
 - Build on the accepted [MODPLAY controls](completed/audio/MODPLAY_CONTROLS.md).
-  The shared picker now serves EDIT, VI and MODPLAY. Additional formats/effects, a tracker, playlists,
+  The shared picker now serves EDIT and MODPLAY; VI remains keyboard-only.
+  Additional formats/effects, a tracker, playlists,
   streaming and background game audio remain independent milestones. Background
   music needs a worst-case audio/game CPU budget and shared input/ownership policy.
   Current standalone rates do not prove adequate spare game time.
@@ -51,15 +52,17 @@ code/mutable-prefix contract; it is not a generic mapper feature.
 Preserve polled UART/adapter operation, bounded input retention and loss recovery.
 Standalone serial Escape now uses accepted bounded raster-clock lookahead;
 [ownership and timing](sdk/SERIAL_INPUT.md) remain explicit. More shell history/completion, batch
-files, pipes and process/stream abstractions are later designs. File writes and
-mid-file cancellation need safe publication/cleanup contracts; existing
-file-boundary cancellation is already delivered.
+files, pipes and process/stream abstractions are later designs. Sector-boundary
+COPY/MOVE cancellation and shared write/append/range services are delivered,
+with [publication/cleanup contracts](sdk/FILE_WRITE.md). BASIC write channels
+remain a separate language slice.
 
 ## VERA Hardware Commands
 
-Maintain tested text/bitmap/sprite/PSG/PCM services. Exact installed firmware and
-SPI/Auto-TX questions remain a [separate investigation](hardware/VERA_SPI_REVIEW.md),
-not a blanket claim of missing features. Expand VRAM allocation, tiles and asset
+Maintain tested text/bitmap/sprite/PSG/PCM services. The installed R48.156.1
+binary and SPI behavior are identified; source-revision and physical accuracy
+limits remain [recorded boundaries](hardware/VERA_SPI_REVIEW.md), not an active
+completion task or blanket claim of missing features. Expand VRAM allocation, tiles and asset
 formats only with explicit ownership, bounds and cleanup budgets.
 
 ## Game Controller Input

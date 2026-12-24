@@ -1,8 +1,10 @@
-param([string]$OutDir='output', [Parameter(Mandatory=$true)][string]$CsvPath)
+param([string]$OutDir='output', [Parameter(Mandatory=$true)][string]$CsvPath,
+      [string]$AppComs='')
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'build_maps.ps1')
 $repo=Split-Path $PSScriptRoot -Parent
 $root=if([IO.Path]::IsPathRooted($OutDir)){$OutDir}else{Join-Path $repo $OutDir}
+$expected=@($AppComs -split '\s+' | Where-Object {$_})
 function Map-Range($path,$cpu) {
     if($cpu -eq '6502') {
         $s=Read-Segments $path
@@ -33,7 +35,8 @@ function Map-Range($path,$cpu) {
 }
 $rows=@(foreach($cpu in @('6502','z80')) {
     $dir=Join-Path $root $cpu
-    foreach($file in Get-ChildItem -LiteralPath $dir -File | Where-Object {$_.Extension -in @('.COM','.OVL') -or $_.Name -in @('system.bin','stage0.bin')} | Sort-Object Name) {
+    foreach($name in $expected){if(!(Test-Path -LiteralPath (Join-Path $dir $name))){throw "Missing selected COM: $cpu/$name"}}
+    foreach($file in Get-ChildItem -LiteralPath $dir -File | Where-Object {($_.Extension -eq '.COM' -and (!$expected.Count -or $_.Name -in $expected)) -or $_.Extension -eq '.OVL' -or $_.Name -in @('system.bin','stage0.bin')} | Sort-Object Name) {
         $imageBytes=$file.Length;$bssStart=0;$bssBytes=0;$highBss=0
         if($file.Extension -eq '.OVL') {
             $data=[IO.File]::ReadAllBytes($file.FullName)

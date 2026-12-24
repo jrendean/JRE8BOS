@@ -57,7 +57,9 @@ the installed cc65/z88dk flags unchanged. System images reproduce the accepted
 The [baseline CSV](CAPACITY_BASELINE_20261224.csv) inventories all 128 current
 COMs, overlays, resident/stage images and ROMs. Reproduce it with
 `scripts/report_capacity.ps1 -OutDir <build-root> -CsvPath <report.csv>` after
-the normal strict memory gate. The reporter and validator share read-only map
+the normal strict memory gate. For a reused output tree, pass `-AppComs` with
+the declared whitespace-separated COM list to exclude old optional probes;
+the report fails if a selected COM is missing. The reporter and validator share read-only map
 decoders in `scripts/build_maps.ps1`; a missing map remains an error. The
 existing human size report uses the same cc65 segment reader.
 
@@ -201,3 +203,39 @@ Some BASIC/game/UI regions still have small margins: new features must use the
 same size/stack gates and earn any further placement change. No capacity is
 claimed by dropping functionality, reducing document/history limits, moving a
 guard, merging an independent reference or recounting already reserved banks.
+
+## Final build and staged handoff
+
+The production `make 6502_build` and `make z80_build` both pass, including all
+normal memory/CRC/ABI gates. Program-source changes are committed through
+`41896d6`; later reporting/provenance preparation changes no guest instructions.
+The [final 128-image inventory](CAPACITY_FINAL_20261224.csv) and
+[delta](CAPACITY_DELTA_20261224.csv) identify 24 changed images, 12 per CPU;
+the other 104 are byte-identical to the fresh baseline. Old optional RAYBENCH
+probes in the reused output tree are excluded from this default-build comparison.
+Stage0, BASIC, games, media, writer, UI/dialog and picker binaries remain
+unchanged. Z80 editor COM sizes are unchanged but their exact ELIB metadata is
+updated, so deploy them with the new library.
+
+The [update manifest](CAPACITY_UPDATE_20261224.csv) records byte counts, CRC32
+and SHA256 for 22 changed SD files (11 per CPU) and two separate ROM programmer
+images. `scripts/report_capacity_update.ps1` regenerates it from the baseline/
+final inventories and refuses a changed build or mismatching staged SD copy.
+It reuses the established CRC32 helper; it does not hexdump or deploy files.
+The ordinary CPU-specific `output/sd` folders contain the verified new files.
+Keep each CPU's EDIT.COM, VI.COM and ELIB.OVL together.
+
+All 32 emulator host tests pass. Final root/model/tool checks, 12 system guest
+workflows, 38 editor workflows, six browser workflows and both CRC32 guest
+groups are running against the frozen new artifacts. Compiler jobs are serial;
+the CPU guest groups have private executables/images and run independently.
+Per-step receipts and logs live under `output/logs/capacity-20261224/`.
+Do not count pending groups or physical checks as passing.
+
+After software acceptance, the hardware handoff is CRC validation of the 11
+changed card files per board, boot/shell utility checks and two-buffer load/
+save/switch checks in EDIT/VI. Existing mouse/redraw/inversion acceptance stays
+closed; preserve wheel preferences. The new ROMs separately need programming
+and a scoped boot/read check to claim their physical acceptance. Updating SD
+files alone does not replace a board's ROM. No VERA firmware/jumper change is
+involved. Physical acceptance and the owner's license selection remain pending.

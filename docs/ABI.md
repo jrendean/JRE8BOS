@@ -721,6 +721,11 @@ The current file-oriented apps are:
   Its PC receiver handles binary packets and prompts for JP1 selection/restoration.
   It makes no filesystem call while flash is selected and will not return to
   the shell until JP1-open confirmation. [Usage and recovery](hardware/VERA_FLASH_BACKUP.md).
+- `VERACOMP.COM` samples VERA register banks, address flags/increments and SPI
+  control readback, restores sampled registers before console output and emits
+  a CRC-protected report. It uses existing SDK/platform interfaces; no OS ABI
+  vector is added. Run from an idle shell with JP1 open throughout.
+  [Scope and PC comparison](hardware/VERA_COMPATIBILITY.md).
 - `DEBUG.COM run <addr>` runs code at an explicit address as a diagnostic
   operation. This is app-local and not a resident shell built-in or OS ABI vector.
 - `VERA.COM` is the app-local VERA diagnostic/demo surface. Current commands

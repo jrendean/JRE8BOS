@@ -225,6 +225,14 @@ inferring it from software tests.
    extracted-package checks pass. No guest/card update is required. Future
    compatibility work needs an identified target; physical measurements remain
    pending as previously agreed. [Completion record](../emulator/docs/WORK_STATUS.md#existing-profile-software-completion-2026-12-23).
+8. Installed-target compatibility: the full R48.156.1 image is identified and
+   shared between boards by user-directed assumption. The [VERACOMP app and
+   PC observation](hardware/VERA_COMPATIBILITY.md) are built/staged and pass
+   targeted native, both-guest and PC checks. Two matching physical observations
+   on 6502 now confirm DCSEL mask 7E, additional address flags, version 48.156.1
+   and SPI masks 02/04; normal DIR still passes. Implement the installed-target
+   banked-register/FX contract and resolve the confirmed guest SPI-mask gap with
+   targeted explicit/Auto-TX checks. No further flash dump or speed work is required.
 
 Firmware-identification follow-up: [VERADUMP and its PC receiver](hardware/VERA_FLASH_BACKUP.md)
 are built and staged for both CPUs. Software tests cover read-only SPI,

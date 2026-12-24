@@ -45,6 +45,42 @@ a bounded register/address/SPI compatibility probe on the installed target,
 compared with the same probe against the emulator. Physical electrical timing
 remains pending as previously agreed. No speed investigation is required.
 
+The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
+and staged for both CPUs. The shared C observer passes the production rev4
+fixture and an independent synthetic banked fixture, including active-FX skip,
+address wrapping, register restoration and no-write failure guards. Both actual
+guest COMs pass two cached launches followed by DIR with unchanged base images.
+The strict PC parser/capture checks pass using those real guest reports; only
+the external serial object is replaced for PC entry tests. Logs and precise
+scope are retained in the observer guide. No production VERA behavior or
+snapshot contract is changed by this diagnostic batch.
+
+The 6502 hardware observation now passes: installed file CRC32 `2A9F9EA6`,
+two matching observations, register restoration and subsequent DIR. Its report
+CRC32 is `1625FAD9`; retained evidence is
+`tests/vera/installed-48.156.1.{txt,json}` and the observer guide above.
+Observed DCSEL mask is 7E, address-high flags include 02/04, version is
+48.156.1, and SPI slow/Auto-TX are 02/04. Guest 10/20 flags are ignored.
+The older emulator differs in bank/flag behavior, not ordinary byte increments
+or SPI masks. Installed-target compatibility implementation can now proceed;
+another full dump, speed test or timing instrument is not needed.
+
+The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
+and staged for both CPUs. The shared C observer passes the production rev4
+fixture and an independent synthetic banked fixture, including active-FX skip,
+address wrapping, register restoration and no-write failure guards. Both actual
+guest COMs pass two cached launches followed by DIR with unchanged base images.
+The strict PC parser/capture checks pass using those real guest reports; only
+the external serial object is replaced for PC entry tests. Logs and precise
+scope are retained in the observer guide. No production VERA behavior or
+snapshot contract is changed by this diagnostic batch.
+
+Next required hardware action is to copy the CPU-specific
+`output/sd/<cpu>/UTILS/VERACOMP.COM` onto one board's card, leave JP1 open and
+return to its shell. The PC script can then collect the short observation
+over serial. This is the prerequisite for installed-firmware compatibility
+changes; another full dump, speed test or timing instrument is not needed.
+
 ## Installed VERA target follow-up, 2026-12-23
 
 The installed 6502 image is now identified by two independent matching full

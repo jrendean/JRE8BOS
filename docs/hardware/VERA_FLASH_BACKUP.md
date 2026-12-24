@@ -1,5 +1,11 @@
 # Read-only VERA flash backup
 
+Current emulator direction: use the verified full 6502 image for both boards,
+as explicitly directed by the user; the Z80 prefix matches. A full Z80 dump is
+optional evidence, not a prerequisite. Speed work has ended. Next work uses
+the [short installed-target compatibility observation](VERA_COMPATIBILITY.md),
+with JP1 open throughout, rather than another flash transfer.
+
 `VERADUMP.COM` is a normal resident transient app for either existing CPU.
 `scripts/vera_flash_backup.ps1` receives its binary output on a Windows PC.
 It needs Windows PowerShell 5.1 or compatible Windows PowerShell with .NET

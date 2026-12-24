@@ -1,0 +1,30 @@
+param([string]$AppRoot='output')
+$ErrorActionPreference='Stop'
+$repo=Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
+Push-Location $repo
+try {
+    $root=Join-Path $repo ('output/tests/vera-compat/'+[guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force $root | Out-Null
+    $exe=Build-HostGuestHarness -Source tests/veracomp/guest.c -Destination (Join-Path $root 'guest.exe')
+    foreach($board in @('6502','z80')) {
+        $run=Join-Path $root $board; $sd=Join-Path $run 'sd'
+        New-Item -ItemType Directory -Force $sd | Out-Null
+        Copy-Item "output/sd/$board/*" $sd -Recurse
+        Copy-Item "$AppRoot/$board/VERACOMP.COM" (Join-Path $sd 'UTILS')
+        $image=Join-Path $run 'sd.img'
+        & ./scripts/create_sd_image.ps1 -Source $sd -Destination $image | Out-Null
+        $before=(Get-FileHash -LiteralPath $image).Hash
+        & $exe $board (Join-Path $repo "output/rom/$board/rom_burn.bin") $image $run
+        if($LASTEXITCODE) { throw "$board VERACOMP guest test failed." }
+        if((Get-FileHash -LiteralPath $image).Hash -ne $before) { throw 'Observer modified the base image.' }
+    }
+    & ./tests/veracomp/report.ps1 -FixtureRoot $root
+    & ./tests/veracomp/capture.ps1 -FixtureRoot $root
+    $references=Join-Path $repo 'output/logs/vera-compat'
+    New-Item -ItemType Directory -Force $references | Out-Null
+    foreach($board in @('6502','z80')) {
+        Copy-Item -LiteralPath (Join-Path $root "$board/reference.json") -Destination (Join-Path $references "$board-reference.json") -Force
+    }
+    Write-Output "VERA compatibility evidence: $root"
+} finally { Pop-Location }

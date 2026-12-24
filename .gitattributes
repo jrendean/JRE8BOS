@@ -1,0 +1,2 @@
+# Retain the physical observation's exact bytes for its recorded SHA-256.
+emulator/tests/vera/*.txt text eol=lf

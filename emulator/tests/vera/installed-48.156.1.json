@@ -1,0 +1,21 @@
+﻿{
+    "firmware":  "48.156.1",
+    "flash_bytes":  2097152,
+    "flash_sha256":  "9AF2DFC437A68E3EFAA1DC71A1EAE8302D00401C353D8FAB2C9AE855E891275F",
+    "flash_crc32":  "6788F51F",
+    "header_build_date":  "Jun 15 2025 14:07:",
+    "device":  "iCE40UP5K-SG48",
+    "physical_cpu":  "W65C02S",
+    "cpu_hz":  10000000,
+    "port":  "COM3",
+    "uart_baud":  38400,
+    "probe_bytes":  3262,
+    "probe_crc32":  "2A9F9EA6",
+    "probe_sha256":  "F82F218E25652728B437F52A7D935DF0C22017E5D44516D7D019C7BACD0252F6",
+    "observation_crc32":  "1625FAD9",
+    "observation_sha256":  "9B734EC3EF5AE965BB9D8F67659DBD96048BFFE1981A4019C3059D68BABB7238",
+    "repeated_observation_matches":  true,
+    "post_probe_directory_passed":  true,
+    "z80_image":  "assumed same by user; independently captured first 4096 bytes match",
+    "source_revision":  "unidentified; public r47_p1 is behavioral candidate"
+}

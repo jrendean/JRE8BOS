@@ -34,11 +34,13 @@ See `emulator/README.md` for input, audio, replay and debugger commands, and
 compatibility and full CPU conformance are not physically verified. Shipped
 profiles use polling and leave CPU interrupts disconnected.
 
-`THIRD_PARTY.md` preserves source attribution and unresolved provenance. CPU
-headers with embedded credits and zlib notices are under
-`emulator/third_party/chips/`; VERA reference notices are under
-`emulator/third_party/vera-reference/`. The representative LCD font's source
-and license remain unidentified; this local package is not a licensing clearance
-or a published release. Repository-only links in the records require the source
-checkout. Do not infer licensing terms for project-authored code from dependency
-licenses.
+Project-authored portions use GPL-3.0-only under `LICENSE` and `COPYRIGHT.md`.
+Corresponding source is maintained at https://github.com/jrendean/JRE8BOS;
+`build-info.txt` identifies this package's revision and working-tree state.
+`THIRD_PARTY.md` preserves component terms and historical provenance limits.
+CPU headers with embedded credits/zlib notices are under
+`emulator/third_party/chips/`; VERA MIT notices are under
+`emulator/third_party/vera-reference/`; the sourced representative LCD font and
+Adafruit BSD-2-Clause notice are under `emulator/third_party/adafruit-font/`.
+Repository-only links in these records require the source checkout. Guest ROMs
+and their separate font/runtime obligations are not bundled in this package.

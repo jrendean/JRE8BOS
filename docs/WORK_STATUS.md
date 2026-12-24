@@ -123,6 +123,13 @@ root suite pass. Physical acceptance remains pending in the
 the combined update bundle are staged. CPU ROM font programming/visual review
 is separate; the uploader does not program ROM or VERA flash.
 
+The requested Actions run failed in Windows packaging after the provenance
+change: five valid license/font files were absent from the exact package
+allowlist. The list and notice checks are corrected, with the strict payload
+count retained. Static-runtime tests and extracted-package/CLI checks pass
+locally; [reproduction and scope](audit/CI_PACKAGE_FAILURE_20261224.md).
+A new remote Actions result is pending the fix reaching GitHub.
+
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.
 The known Z80 VERA read behavior remains documented and modeled; resolving

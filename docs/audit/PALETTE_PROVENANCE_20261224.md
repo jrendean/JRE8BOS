@@ -33,7 +33,9 @@ The earlier Agfa palette comparison remains valid historical evidence. The
 licensed VERA source supplies the same complete payload; selecting it is an
 explicit source change, not a new attribution inferred for the Agfa repository.
 Keep Frank van den Hoef's 2022 copyright and MIT notice with these palette bytes.
-The Agfa CP437 font remains separately unresolved in both C and binary copies.
+At this palette comparison, the Agfa font terms were separately unresolved.
+The subsequent authorized [font replacement](PROVENANCE_CLOSURE_20261224.md)
+removes both former copies from current source and retains this historical finding.
 
 Local retrievals: `output/experiments/provenance-20261224/`. The receipt
 `output/logs/capacity-20261224/palette-provenance.json` records the three hashes,

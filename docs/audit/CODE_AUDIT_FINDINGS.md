@@ -1,5 +1,10 @@
 # Source audit coverage and findings
 
+Current-source provenance follow-up, 2026-12-24: the five initial exceptions
+are closed through authorized sourced replacements/retirement and explicit
+reference sourcing. [Closure evidence](PROVENANCE_CLOSURE_20261224.md) supersedes
+the historical open-rights findings below without reconstructing import dates.
+
 **Current boundary, 2026-12-06:** the [all-area source audit and automatic checks](CODE_AUDIT_FINAL.md)
 are complete. Final ROM/SD physical acceptance passed on both systems by user report, 2026-12-06 (`807f773`). Earlier remaining-work
 sections below are historical; use the final coverage ledger and handoff.

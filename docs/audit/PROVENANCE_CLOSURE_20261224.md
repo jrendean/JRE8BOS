@@ -1,4 +1,4 @@
-﻿# Remaining provenance closure, 2026-12-24
+# Remaining provenance closure, 2026-12-24
 
 The owner authorized documented licensed replacements and retirement of unused
 legacy code. The five current-source exceptions in the initial GPL scope are
@@ -8,7 +8,7 @@ No authors were contacted and no historical license was invented.
 
 | Material | Current disposition |
 | --- | --- |
-| Agfa font C/binary | Removed both copies from the current tree. Replaced with Alexey Frunze's explicitly Unlicensed 512_8 bold at `fb7ac0e226b5a285aa10cdd60e32e81133859cab`, remapped through its Unicode table to all 256 CP437 slots. Five absent symbols use documented transforms/original drawings; NUL stays blank. [Source, exact license and recipe](../../assets/fonts/README.md). |
+| Agfa font C/binary | Removed both copies from the current tree. Replaced with Alexey Frunze's 512_8 bold, released under the Unlicense, at `fb7ac0e226b5a285aa10cdd60e32e81133859cab`, remapped through its Unicode table to all 256 CP437 slots. Five absent symbols use documented transforms/original drawings; NUL stays blank. [Source, exact license and recipe](../../assets/fonts/README.md). |
 | Emulator printable LCD table | Removed the unknown-origin table. The replacement extracts ASCII 32..126 from Adafruit's classic font at `2f0b8dfb1ac8f1d8efefe6eca3d9b04dd8df4cf3`, retaining its copyright/BSD-2-Clause notice and exact source. [Record](../../emulator/third_party/adafruit-font/README.md). Still representative, not the installed LCD CGROM. |
 | Legacy `src/load/lcdtest.asm` | Removed the unused experiment and `z80_load` Make target, including its cleanup variables. Normal OS/ROM/apps use the existing shared HD44780 driver. The unlicensed busy-check adaptation is not retained in current source or a new archive; prior attribution/comparison stays in historical audit records. |
 | VERA SD reference | Explicitly adopts the known, pinned `X16Community/x16-rom` `fat32/sdcard.s` at `fbe32a60704f555c0515fe8d3cb76857eb56d670` as the current behavioral reference, retaining its 2020 Frank van den Hoef credit and upstream BSD-2-Clause component policy. This is prospective sourcing/attribution of the existing C implementation, not recovery of its original import revision. No executable instructions change. |

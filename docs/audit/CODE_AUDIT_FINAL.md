@@ -1,5 +1,10 @@
 # Repository audit closeout
 
+Current-source provenance follow-up, 2026-12-24: the five initial exceptions
+are closed through authorized sourced replacements/retirement and explicit
+reference sourcing. [Closure evidence](PROVENANCE_CLOSURE_20261224.md) supersedes
+the historical open-rights findings below without reconstructing import dates.
+
 2026-12-05, baseline `21e2c7f`. **Source review and automatic validation complete;
 physical acceptance passed by user report, 2026-12-06 (`807f773`).** The requested audit covers every
 maintained area. This is a bounded review, not proof that every defect or possible

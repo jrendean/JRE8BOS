@@ -10,7 +10,7 @@ $roots=@(Get-ChildItem -LiteralPath $extract -Directory)
 if($roots.Count -ne 1) { throw 'Expected one package root.' }
 $packageRoot=$roots[0].FullName
 $required=@('jre8emu.exe','jre8emu-desktop.exe','README.md','run.ps1','build-info.txt',
-    'scripts/create_sd_image.ps1','emulator/settings.example.ini','THIRD_PARTY.md',
+    'scripts/create_sd_image.ps1','emulator/settings.example.ini','THIRD_PARTY.md','LICENSE','COPYRIGHT.md',
     'emulator/README.md','emulator/docs/ACCURACY.md','emulator/docs/DEVICE_REFERENCES.md',
     'emulator/docs/WORK_STATUS.md','emulator/docs/DELIVERY.md',
     'emulator/docs/CPU_SELECTION.md','emulator/docs/CPU_CONFORMANCE.md','emulator/docs/TERMINAL.md',
@@ -19,14 +19,17 @@ $required=@('jre8emu.exe','jre8emu-desktop.exe','README.md','run.ps1','build-inf
     'emulator/docs/FX_RTL.md','emulator/docs/R48_PROFILE.md','emulator/docs/Z80_VERA_READS.md','emulator/third_party/chips/LICENSE',
     'emulator/third_party/chips/README.md','emulator/third_party/chips/w65c02.h',
     'emulator/third_party/chips/z80.h','emulator/third_party/vera-reference/LICENSE',
-    'emulator/third_party/vera-reference/README.md')
+    'emulator/third_party/vera-reference/README.md',
+    'emulator/third_party/adafruit-font/LICENSE','emulator/third_party/adafruit-font/README.md',
+    'emulator/third_party/adafruit-font/glcdfont.c')
 foreach($relative in $required) {
     if(!(Test-Path -LiteralPath (Join-Path $packageRoot $relative) -PathType Leaf)) { throw "Missing package file: $relative" }
 }
 if(@(Get-ChildItem -LiteralPath $packageRoot -Recurse -File).Count -ne $required.Count) {
     throw 'Unexpected payload: packages must not contain guest images, settings or build products.'
 }
-foreach($relative in @('THIRD_PARTY.md','emulator/third_party/chips/LICENSE',
+foreach($relative in @('THIRD_PARTY.md','LICENSE','COPYRIGHT.md','emulator/third_party/adafruit-font/LICENSE',
+    'emulator/third_party/adafruit-font/glcdfont.c','emulator/third_party/chips/LICENSE',
     'emulator/third_party/chips/w65c02.h','emulator/third_party/chips/z80.h',
     'emulator/third_party/vera-reference/LICENSE')) {
     if((Get-FileHash -LiteralPath (Join-Path $packageRoot $relative)).Hash -ne

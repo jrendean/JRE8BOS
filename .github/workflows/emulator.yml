@@ -8,6 +8,8 @@ on:
       - 'src/include/**'
       - 'scripts/create_sd_image.ps1'
       - 'THIRD_PARTY.md'
+      - 'LICENSE'
+      - 'COPYRIGHT.md'
       - '.github/workflows/emulator.yml'
   pull_request:
     paths:
@@ -16,6 +18,8 @@ on:
       - 'src/include/**'
       - 'scripts/create_sd_image.ps1'
       - 'THIRD_PARTY.md'
+      - 'LICENSE'
+      - 'COPYRIGHT.md'
       - '.github/workflows/emulator.yml'
   workflow_dispatch:
 

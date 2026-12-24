@@ -68,3 +68,8 @@ Actions. Links: https://github.com/actions/checkout and
 https://github.com/actions/upload-artifact. The package layout and runtime
 selection use CMake's documented install/CPack and MSVC_RUNTIME_LIBRARY
 contracts; no external packaging implementation is copied.
+
+Package validation follow-up, 2026-12-24: the explicit payload allowlist now
+includes root GPL scope and the retained Adafruit font source/notice. This fixes
+the Windows-only packaging failure after provenance closure while retaining
+the exact-file-count guard. [Cause, reproduction and checks](../../docs/audit/CI_PACKAGE_FAILURE_20261224.md).

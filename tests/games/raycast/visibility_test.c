@@ -1,4 +1,4 @@
-#include "games/raycast/model.h"
+#include "../../../src/apps/games/raycast/model.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

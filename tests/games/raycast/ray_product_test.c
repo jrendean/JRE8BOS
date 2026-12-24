@@ -9,7 +9,7 @@ int16_t rc_ray_cos,rc_ray_sine;
 uint8_t ray_product_probe(const product_work*) __z88dk_fastcall;
 #endif
 #if defined(RC_PRODUCT_6502_TEST) && !defined(_Z80)
-#include "games/raycast/model.h"
+#include "../../../src/apps/games/raycast/model.h"
 uint8_t ray_product_probe(const product_work*);
 /* Link-only references from the unused ray entry; the fixture calls only
  * its production product leaf through the pointer adapter above. */

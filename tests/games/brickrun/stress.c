@@ -1,6 +1,6 @@
 /* Long gameplay exploration with both production compiler backends; edge fixtures
  * remain independent gates. Uses real movement bounds, never deletes bricks. */
-#include "games/brickrun/model.h"
+#include "../../../src/apps/games/brickrun/model.h"
 #include <assert.h>
 #include <stdio.h>
 #ifdef STRESS_Z80_TEST

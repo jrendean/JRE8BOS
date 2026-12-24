@@ -1,6 +1,6 @@
 /* Real sampler/consumer and input decoder; only hardware event/clock IO is
  * substituted. Check observable command order and edge ownership. */
-#include "games/raycast/control.h"
+#include "../../../src/apps/games/raycast/control.h"
 #include "app_control.h"
 #include "app_platform_vera.h"
 #include <assert.h>

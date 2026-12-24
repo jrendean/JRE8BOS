@@ -1,4 +1,4 @@
-#include "games/raycast/wall.h"
+#include "../../../src/apps/games/raycast/wall.h"
 static unsigned char pixels[144];
 static rc_wall w;
 volatile unsigned char native_finished;

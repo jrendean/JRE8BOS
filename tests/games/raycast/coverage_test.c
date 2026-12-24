@@ -1,5 +1,5 @@
-#include "games/raycast/foreground.h"
-#include "games/raycast/wall.h"
+#include "../../../src/apps/games/raycast/foreground.h"
+#include "../../../src/apps/games/raycast/wall.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

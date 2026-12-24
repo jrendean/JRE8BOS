@@ -1,4 +1,4 @@
-#include "games/raycast/arithmetic.h"
+#include "../../../src/apps/games/raycast/arithmetic.h"
 volatile unsigned char native_finished;
 volatile unsigned int native_checksum;
 void transient_main(void) {

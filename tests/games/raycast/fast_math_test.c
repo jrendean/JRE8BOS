@@ -1,4 +1,4 @@
-#include "games/raycast/rays.h"
+#include "../../../src/apps/games/raycast/rays.h"
 #include <assert.h>
 #include <stdio.h>
 rc_ray_entry* rc_ray_cached;

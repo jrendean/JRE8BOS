@@ -1,4 +1,4 @@
-#include "games/raycast/rays.h"
+#include "../../../src/apps/games/raycast/rays.h"
 #include <assert.h>
 #include <stdio.h>
 #ifdef FRACTION_Z80_TEST

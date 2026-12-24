@@ -40,6 +40,13 @@ a selected feature that needs an unsupported capability.
 4. Implemented; final suite and physical checks pending: editor extensions (original item **3**), mouse wheel, dragging and clickable
    dialog buttons, plus extended-character EDIT presentation closer to DOS
    EDIT. Preserve shared VI/EDIT behavior, text-file bytes and input recovery.
+5. After the current test pass, refine EDIT's DOS appearance from the supplied
+   [main window](https://www.chaoscontrol.org/static/images/dos-vm-running-autoexecbat.png),
+   [Open dialog](https://chortle.ccsu.edu/QBasic/AppendixB/020Bopen.gif) and
+   [Save dialog](https://i.ytimg.com/vi/G6eI6q4ZUmw/maxresdefault.jpg): framed blue
+   document, filename title, one bottom status bar and larger gray dialogs.
+   Keep VI plain, lightweight and driven by VI keyboard controls; remove its
+   newly added wheel behavior. Commit this visual refinement separately.
 
 Commit each validated batch and continue in this order. Use targeted checks
 during implementation and the full suite at final acceptance. Existing emulator

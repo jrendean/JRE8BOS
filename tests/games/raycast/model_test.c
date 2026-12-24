@@ -1,5 +1,5 @@
-#include "games/raycast/model.h"
-#include "games/raycast/rays.h"
+#include "../../../src/apps/games/raycast/model.h"
+#include "../../../src/apps/games/raycast/rays.h"
 #include <assert.h>
 #include <stdio.h>
 static rc_player p;

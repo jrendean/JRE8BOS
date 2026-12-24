@@ -1,5 +1,5 @@
 /* Frozen pre-optimization Q8 oracle; keep independent of optimized kernels. */
-#include "games/raycast/model.h"
+#include "../../../src/apps/games/raycast/model.h"
 static const int16_t rc_sine[64]={
  0,25,50,74,98,121,142,162,181,198,213,226,237,245,251,255,
  256,255,251,245,237,226,213,198,181,162,142,121,98,74,50,25,

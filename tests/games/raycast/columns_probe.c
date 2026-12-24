@@ -1,4 +1,4 @@
-#include "games/raycast/columns.h"
+#include "../../../src/apps/games/raycast/columns.h"
 #include "app_platform_vera.h"
 uint8_t native_bytes[512];
 volatile uint8_t native_finished;

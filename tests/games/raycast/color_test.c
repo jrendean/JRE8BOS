@@ -1,4 +1,4 @@
-#include "games/raycast/wall.h"
+#include "../../../src/apps/games/raycast/wall.h"
 #include <assert.h>
 #include <stdio.h>
 #ifdef COLOR_Z80_TEST

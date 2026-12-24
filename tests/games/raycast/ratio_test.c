@@ -1,4 +1,4 @@
-#include "games/raycast/model.h"
+#include "../../../src/apps/games/raycast/model.h"
 #include <assert.h>
 #include <stdio.h>
 int8_t rc_ratio_reference(int16_t,uint16_t);

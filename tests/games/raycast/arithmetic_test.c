@@ -1,4 +1,4 @@
-#include "games/raycast/arithmetic.h"
+#include "../../../src/apps/games/raycast/arithmetic.h"
 #include <assert.h>
 #include <stdio.h>
 #ifdef ARITH_Z80_TEST

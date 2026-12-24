@@ -1,4 +1,4 @@
-#include "games/raycast/model.h"
+#include "../../../src/apps/games/raycast/model.h"
 /* Frozen pre-byte-cell traversal: keep this full-width oracle independent. */
 uint8_t rc_visible_reference(const rc_player* p,int16_t x,int16_t y) {
     int16_t mx=p->x>>8,my=p->y>>8,tx=x>>8,ty=y>>8;

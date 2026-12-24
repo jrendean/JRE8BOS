@@ -1,4 +1,4 @@
-#include "games/brickrun/model.h"
+#include "../../../src/apps/games/brickrun/model.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

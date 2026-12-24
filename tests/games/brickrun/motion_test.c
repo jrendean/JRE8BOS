@@ -1,4 +1,4 @@
-#include "games/brickrun/motion.h"
+#include "../../../src/apps/games/brickrun/motion.h"
 #include <assert.h>
 #include <stdio.h>
 static br_mouse_axis axis;

@@ -1,5 +1,13 @@
 # Emulator delivery and CI
 
+The failed Windows job in [run 51489066334](https://github.com/jrendean/JRE8BOS/actions/runs/51489066334)
+passed all 29 tests, archive generation and extracted-runtime acceptance.
+Its final expected manifest-overwrite rejection left LASTEXITCODE=1;
+Actions' PowerShell wrapper propagated that stale result after the script
+printed success. `smoke_state.ps1` now explicitly exits zero after all checks,
+while unexpected results still throw. A fresh PowerShell process using the
+Actions-style exit-code wrapper passes the focused regression.
+
 Build the Windows x64 ZIP from a normal PowerShell session:
 
 ```powershell

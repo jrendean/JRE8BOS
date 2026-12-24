@@ -66,3 +66,6 @@ foreach($board in @('6502','z80')) {
     Write-Output "PASS: $board CLI snapshot continuation, overlay reopen, debugger and input-file protection"
 }
 Write-Output "State smoke artifacts: $runRoot"
+# Expected negative cases deliberately return nonzero. Publish this script's
+# own successful result so Actions' pwsh wrapper does not reuse that exit code.
+exit 0

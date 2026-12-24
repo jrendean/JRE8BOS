@@ -9,7 +9,7 @@
 #define APP_EDITOR_SLOT_BYTES 1024U
 #endif
 #define APP_EDITOR_WORK_BYTES ((APP_EDITOR_REGISTERS+2)*APP_EDITOR_SLOT_BYTES)
-/* EDIT's 24x78 character shadow follows history in the same object.
+/* EDIT's 25x80 character shadow follows history in the same object.
  * It is private UI storage; library/history operations never touch it. */
 #define APP_EDITOR_SCREEN_BYTES 2000U
 enum { APP_EDITOR_EDIT=0,APP_EDITOR_SAVE=1,APP_EDITOR_QUIT=2,APP_EDITOR_OPEN=3,

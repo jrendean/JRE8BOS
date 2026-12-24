@@ -59,8 +59,10 @@ void system_main(void) {
     os_init();
     sys_input_init();
     system_media_init();
+    sys_input_preferences_invalidate();
     console_puts("JRE8BOS\n");
     while (1) {
+        sys_input_preferences_reload();
         system_print_prompt();
         console_getline_shell(buffer, SYS_INPUT_BUFFER);
         commands_execute(buffer);

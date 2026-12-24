@@ -269,6 +269,10 @@ The protocol definitions live in
 - SNES ports use devices `1` through `4` and `INPUT_ADAPTER_MSG_SNES_STATE`;
 - mouse uses device `5`.
 
+The resident OS applies the persistent [wheel direction preference](sdk/INPUT_PREFERENCES.md)
+to normalized mouse wheel events. Applications should use that shared policy
+rather than adding another inversion. Raw adapter diagnostics retain raw bytes.
+
 Treat input messages as state or events according to their type. Do not clock
 the ATtiny protocol or PS/2/SNES hardware from an app. This keeps a game portable
 between the accepted Z80 and 6502 backends.

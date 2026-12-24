@@ -9,7 +9,7 @@ and [development conventions](DEVELOPMENT.md). Use [next work](NEXT_WORK.md) for
 | BASIC | [Reference, compatibility and current evidence](basic/README.md) |
 | Native games | [Development rules](games/GAME_DEVELOPMENT.md), [BRICKRUN](games/BRICKRUN.md), [BOS BREACH / RAYCAST](games/RAYCAST.md), [shared settings](games/GAME_SETTINGS.md), [delivery plan](games/GAME_PLAN.md) |
 | Audio | [MODPLAY](audio/MODPLAY.md), [LM324 hookup](audio/VERA_AUDIO_QUICKSTART.md) |
-| Utilities | [VI editor](apps/VI.md), [EDIT editor](apps/EDIT.md), [shared file picker](sdk/FILE_PICKER.md) |
+| Utilities | [VI editor](apps/VI.md), [EDIT editor](apps/EDIT.md), [shared file picker](sdk/FILE_PICKER.md), [wheel direction](sdk/INPUT_PREFERENCES.md) |
 | Hardware | [Wiring](wiring/README.md), [in-system programming](hardware/IN_SYSTEM_PROGRAMMING.md), [interrupt design](hardware/INTERRUPT_ARCHITECTURE.md), [VERA revision/SPI questions](hardware/VERA_SPI_REVIEW.md), [read-only VERA flash backup](hardware/VERA_FLASH_BACKUP.md), [installed VERA compatibility](hardware/VERA_COMPATIBILITY.md) |
 | Tools and measurements | [Build output layout](BUILD_OUTPUT.md), [AVR tools](toolchains/AVR_TOOLCHAIN_WINDOWS.md), [future CPU toolchains](toolchains/PLANNED_CPU_TOOLCHAINS.md), [BENCH](performance/BENCH.md), [SIEVE](performance/SIEVE.md), [boot checks](BOOT_SMOKE_TEST.md) |
 | Code audit | [Scope and progress](audit/CODE_AUDIT.md), [findings](audit/CODE_AUDIT_FINDINGS.md), [current review](audit/CODE_AUDIT_FINAL.md), [technology decisions](audit/CODE_AUDIT_TECHNOLOGY.md) |

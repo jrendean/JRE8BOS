@@ -247,6 +247,7 @@ static unsigned char os_path_split_dir_pattern(const char* arg,
 
 static void os_fat_invalidate_media_cache(void) {
     fat_invalidate_media_info_cache();
+    sys_input_preferences_invalidate();
 }
 
 static unsigned char os_file_handle_is_valid(unsigned char handle) {

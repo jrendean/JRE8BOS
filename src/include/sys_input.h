@@ -24,5 +24,9 @@ void sys_input_init(void);
 unsigned char sys_input_get_event_nonblocking(sys_input_event_t* event);
 void sys_input_get_event(sys_input_event_t* event);
 unsigned char sys_input_poll_event(input_adapter_message_t* event);
+/* Resident policy; the public event/vector ABI remains unchanged. */
+void sys_input_set_wheel_inverted(unsigned char inverted);
+void sys_input_preferences_invalidate(void);
+void sys_input_preferences_reload(void);
 
 #endif

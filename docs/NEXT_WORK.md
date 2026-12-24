@@ -51,8 +51,8 @@ a selected feature that needs an unsupported capability.
    behavior and GUI picker binding have been removed. The visual refinement
    forms one related code/documentation/deployment batch. User feedback selected
    faster Open-dialog/list redraws and a persistent system-wide wheel-direction
-   preference. Redraw changes pass focused checks on both CPUs; finish global
-   preference integration, final validation and the combined card handoff before
+   preference. Redraw and global preference changes pass focused checks on both
+   CPUs; finish final validation and the combined card handoff before
    closing these follow-ups. [Redraw evidence](apps/EDIT_DIALOG_PERF.md).
 6. Determine the copyright ownership and licensing policy for project code,
    then add appropriate headers across source files. Inventory original,

@@ -278,6 +278,36 @@ int main(int argc,char** argv) {
         dialog_metric(argv[1],"filename",started,bytes);
         if(budget) {CHECK(runner.cycles-started<UINT64_C(600000) && used-bytes<96);dialog_writes(bytes,4,4,24,65);}
         editkeys("\033");command("\021","DGPERF>");command("CD \\\r","A:\\>");
+    } else if(!strcmp(argv[4],"edit-system-wheel")) {
+        unsigned int mode;
+        /* First launch reads a persisted INVERT file at boot; later launches
+         * exercise real writer invalidation and resident reload, not mocks. */
+        for(mode=0;mode<4;++mode) {
+            printf("WHEEL %s: document mode %u\n",argv[1],mode);fflush(stdout);
+            if(mode==1) command("ECHO NORMAL > A:/OS/WHEEL.CFG\r","A:\\>");
+            if(mode==2) command("ECHO INVERT > A:/OS/WHEEL.CFG\r","A:\\>");
+            if(mode==2) command("MEDIA REFRESH\r","A:\\>");
+            if(mode==3) command("ECHO INVERTXX > A:/OS/WHEEL.CFG\r","A:\\>");
+            command("EDIT LONG.TXT\r","\033[?25h");
+            mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,(mode&1)?-1:1,0);cell(524,'1');
+            mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,(mode&1)?1:-1,0);cell(524,'0');
+            command("\021","A:\\>");
+        }
+        command("CD DGPERF\r","DGPERF>");
+        printf("WHEEL %s: dialogs from subdirectory\n",argv[1]);fflush(stdout);
+        command("ECHO INVERT > A:/OS/WHEEL.CFG\r","DGPERF>");
+        command("EDIT\r","\033[?25h");editkeys("\017\t");cell(8*256+26,'>');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,1,0);cell(9*256+26,'>');cell(8*256+26,' ');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,-1,0);cell(8*256+26,'>');
+        editkeys("\033");picker_open("\014");cell(6*256+24,'>');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,1,0);cell(7*256+24,'>');cell(6*256+24,' ');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,-1,0);cell(6*256+24,'>');
+        editkeys("\033");command("\021","DGPERF>");
+        command("DEL A:/OS/WHEEL.CFG\r","DGPERF>");command("CD \\\r","A:\\>");
+        printf("WHEEL %s: deleted preference fallback\n",argv[1]);fflush(stdout);
+        command("EDIT LONG.TXT\r","\033[?25h");
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,-1,0);cell(524,'1');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,1,0);cell(524,'0');command("\021","A:\\>");
     } else if(!strcmp(argv[4],"edit-dialog-navigation")) {
         command("EDIT\r","\033[?25h");editkeys("Z\023");footer("Save as: ");
         dialog_os();editkeys("SCOPE.TXT");mouse_at(20,21);click();footer("Written");

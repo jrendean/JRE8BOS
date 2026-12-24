@@ -6,7 +6,7 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $repoRoot=Split-Path $PSScriptRoot -Parent
 $nativeRoot=if([IO.Path]::IsPathRooted($AppRoot)){$AppRoot}else{Join-Path $repoRoot $AppRoot}
-if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing','vi-keyboard')}else{@('edit-normal','edit-save-failure','edit-mouse','edit-controls','edit-visual','edit-dialog-perf','edit-dialog-navigation','edit-dialog-missing','edit-dialog-corrupt')}}
+if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing','vi-keyboard')}else{@('edit-system-wheel','edit-normal','edit-save-failure','edit-mouse','edit-controls','edit-visual','edit-dialog-perf','edit-dialog-navigation','edit-dialog-missing','edit-dialog-corrupt')}}
 $testRoot=Join-Path $repoRoot ('output/tests/'+$Editor.ToLower())
 $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
 if(!(Test-Path -LiteralPath $library)) { throw 'Editor guest checks need the existing emulator core library (make emulator)' }
@@ -39,9 +39,15 @@ foreach($board in $Machine) {
                 $bytes[$bytes.Length-1]=$bytes[$bytes.Length-1] -bxor 1;[IO.File]::WriteAllBytes($gain,$bytes)
             }
         }
-        if($case -in @('edit-dialog-perf','edit-dialog-baseline')) {
+        if($case -in @('edit-dialog-perf','edit-dialog-baseline','edit-system-wheel')) {
             New-Item -ItemType Directory -Force -Path "$staged/DGPERF" | Out-Null
             for($i=0;$i -lt 24;$i++) {[IO.File]::WriteAllText(("$staged/DGPERF/F{0:D2}.TXT" -f $i),'FILE',[Text.Encoding]::ASCII)}
+        }
+        # Isolated boot fixture: never change a user's staged preference.
+        if($case -eq 'edit-system-wheel') {
+            [IO.File]::WriteAllText("$staged/OS/WHEEL.CFG","INVERT`r`n",[Text.Encoding]::ASCII)
+        } else {
+            Remove-Item -LiteralPath "$staged/OS/WHEEL.CFG" -ErrorAction SilentlyContinue
         }
         [IO.File]::WriteAllText("$staged/EDIT.TXT","ONE`r`nTWO`r`n",[Text.Encoding]::ASCII)
         [IO.File]::WriteAllText("$staged/LONG.TXT",((0..39 | ForEach-Object { 'LINE{0:D2} abcdefghijklmnop' -f $_ }) -join "`n"),[Text.Encoding]::ASCII)

@@ -6,6 +6,7 @@
 #include "platform.h"
 #include "transient.h"
 #include "sys_util.h"
+#include "sys_input.h"
 #include "os.h"
 
 #define INPUT_BUFFER 96
@@ -341,6 +342,7 @@ static void command_media(int argc, char* argv[]) {
     }
 
     fat_invalidate_media_info_cache();
+    sys_input_preferences_invalidate();
     cache->valid = 0;
     (void)os_chdir("");
     if (!block_device_set_backend(BLOCK_DEVICE_BACKEND_VERA_SD)) {

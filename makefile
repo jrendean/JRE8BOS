@@ -744,7 +744,11 @@ test_vi:
 test_media:
 	$(PS_SCRIPT) scripts/test_media.ps1 -ToolRoot "$(TOOLROOT)"
 
-test_input:
+.PHONY: test_input_preferences
+test_input_preferences:
+	$(PS_SCRIPT) scripts/test_input_preferences.ps1 -ToolRoot "$(TOOLROOT)"
+
+test_input: test_input_preferences
 	$(PS_SCRIPT) scripts/test_input.ps1 -ToolRoot "$(TOOLROOT)"
 
 test_basic:
@@ -860,7 +864,7 @@ system_6502: directories
 		src/platform/6502/sys/system_image_start.s \
 		src/platform/6502/sys/os_call_entry.s \
 		src/platform/6502/sys/memory_bank_6502.s \
-		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c \
+		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/sys_input_preferences.c src/sys/memory_control.c \
 		src/sys/sys_string.c src/sys/sys_path.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \
 		src/drivers/driver_input_adapter.c \
@@ -972,7 +976,7 @@ system_z80: directories
 		src/platform/z80/sys/system_image_start.asm \
 		src/platform/z80/sys/memory_bank_copy_z80.asm \
 		src/platform/z80/sys/os_call_entry.asm \
-		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_path.c src/sys/sys_parse.c src/sys/commands.c \
+		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/sys_input_preferences.c src/sys/memory_control.c src/sys/sys_string.c src/sys/sys_path.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \
 		src/drivers/driver_input_adapter.c \
 		src/drivers/driver_vera_text.c src/drivers/driver_vera_sd.c \

@@ -11,6 +11,27 @@ The user also confirms physical wheel, drag and dialog-button controls on both.
 The next update addresses [dialog redraw performance](EDIT_DIALOG_PERF.md) and a
 system-wide wheel-direction preference. Its physical checks remain pending.
 
+## Redraw and wheel follow-up handoff
+
+After the next update, only the changed-file CRCs and new behavior below need
+checking; the preceding package's functional acceptance remains closed.
+
+- Copy the matching `output/sd/6502` and `output/sd/z80` contents to their cards,
+  preserving user files, then reboot with JP1 open and leave the root prompts.
+  SYSTEM.BIN, HELP.COM and EDIT's matching COM/OVL/dialog modules are the changed
+  package. Copy the whole matching OS folder to avoid mixing editor modules.
+- Automated serial checks will verify changed file CRCs and small disposable
+  editor/file workflows. Physical mouse motion itself needs the user.
+- In EDIT, open the Open/Save dialog and move selection, scroll and page through
+  a directory with multiple pages. Confirm the frame/buttons remain steady and
+  list navigation feels faster. No new performance claim is made before this check.
+- Quit EDIT, run `ECHO INVERT > A:/OS/WHEEL.CFG`, then reopen EDIT and check the
+  document, Open/Save lists and Ctrl-L shared picker. All should reverse wheel
+  direction. Reboot and check that the preference persists. Restore with
+  `ECHO NORMAL > A:/OS/WHEEL.CFG` if desired. [Preference details](../sdk/INPUT_PREFERENCES.md).
+
+No ROM, font, VERA flash or input-adapter firmware update is required.
+
 ## Card update
 
 Copy each CPU's matching `output/sd/<cpu>` contents to its own card. Keep JP1

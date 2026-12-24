@@ -1,6 +1,6 @@
 #ifndef APP_TERMINAL_H
 #define APP_TERMINAL_H
-/* 78x24 text viewport, mirrored to an ANSI serial terminal and VERA. */
+/* VI's 78x24 and EDIT's 80x25 surfaces mirror to ANSI serial and VERA. */
 void app_terminal_serial(char);
 void app_terminal_begin(void);
 void app_terminal_end(void);

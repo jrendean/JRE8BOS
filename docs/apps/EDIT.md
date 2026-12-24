@@ -118,6 +118,8 @@ unchanged filename and bottom-frame rows to avoid bank calls while typing.
 Panel updates compare only their clipped rectangle and preserve outside shadow
 cells. Frame, list, path and hint have separate invalidation flags; selection
 touches only old/new rows and paging leaves unchanged dialog chrome intact.
+Wheel direction follows the [system input preference](../sdk/INPUT_PREFERENCES.md)
+for the document, Open/Save dialog and shared picker; there is no EDIT-only flag.
 Colored output streams through the existing shared VERA
 transport, with resident goto synchronizing the console cursor. Palette and
 resident driver color state remain unchanged. Cursor hiding restores the cell's

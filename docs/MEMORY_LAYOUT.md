@@ -4,6 +4,11 @@ This document describes the current runtime memory layout by platform. It is the
 place to check before moving linker origins, stacks, transient app space, OS
 vectors, or hardware decode.
 
+2026-12-24 wheel preference: resident SYSTEM.BIN is 31,997 bytes on 6502
+(three bytes below its $8100-$FDFF limit) and 26,949 bytes on Z80. No memory
+windows or public vectors change. Further 6502 resident features need reclaimed
+space. [Storage, static-local scope and checks](sdk/INPUT_PREFERENCES.md).
+
 2026-12-06 shared picker: current 6502/Z80 apps may exclusively use the reserved
 post-boot **$1000–$25FF auxiliary window**. Its boot contents are retired after
 SYSTEM starts; live resident workspace below $1000 and at/above $2600 remains

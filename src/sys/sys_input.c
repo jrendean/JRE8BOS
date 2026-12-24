@@ -35,6 +35,9 @@ static unsigned char sys_input_prefer_adapter;
 #if defined(_6502) && defined(JRE8BOS_SYSTEM)
 #pragma bss-name(pop)
 #endif
+/* The existing high workspace is full. New preference state stays in the
+ * ordinary low BSS, which is preserved across application/overlay calls. */
+static unsigned char sys_input_wheel_inverted;
 
 void sys_input_init(void) {
     sys_input_event_head = 0;
@@ -43,7 +46,12 @@ void sys_input_init(void) {
     sys_input_loss_pending = 0;
     sys_input_uart_state = SYS_INPUT_UART_IDLE;
     sys_input_prefer_adapter = 0;
+    sys_input_wheel_inverted = 0;
     platform_input_adapter_init();
+}
+
+void sys_input_set_wheel_inverted(unsigned char inverted) {
+    sys_input_wheel_inverted=inverted;
 }
 
 static unsigned char sys_input_queue_pop(sys_input_event_t* event) {
@@ -108,9 +116,18 @@ static unsigned char sys_input_poll_adapter_event(input_adapter_message_t* event
     }
 
     sys_input_adapter_bad_count = 0;
+    if(sys_input_wheel_inverted && event->type==INPUT_ADAPTER_MSG_MOUSE_WHEEL &&
+       event->device==INPUT_ADAPTER_DEV_MOUSE && !event->value_hi) {
+        /* Negating -128 would retain its sign in a signed byte. Saturate that
+         * one endpoint; every ordinary wheel delta retains its magnitude. */
+        event->value_lo=event->value_lo==128?127:(unsigned char)(0-event->value_lo);
+    }
     return 1;
 }
 
+#ifdef __CC65__
+#pragma static-locals(on)
+#endif
 static void sys_input_drain_adapter(void) {
     input_adapter_message_t message;
     unsigned char polls = 16;
@@ -137,7 +154,15 @@ static void sys_input_drain_adapter(void) {
         }
     }
 }
+#ifdef __CC65__
+#pragma static-locals(off)
+#endif
 
+#ifdef __CC65__
+/* This entry owns shared stream state and is nonreentrant. Its small pending
+ * console event can use resident storage instead of repeated stack indexing. */
+#pragma static-locals(on)
+#endif
 unsigned char sys_input_poll_event(input_adapter_message_t* event) {
     sys_input_event_t queued;
 
@@ -164,6 +189,9 @@ unsigned char sys_input_poll_event(input_adapter_message_t* event) {
     }
     return 1;
 }
+#ifdef __CC65__
+#pragma static-locals(off)
+#endif
 
 static unsigned char sys_input_decode_uart_char(char character,
                                                 sys_input_event_t* event) {

@@ -73,8 +73,11 @@ The user's follow-up reports slow Open-dialog and file-list redraws and selects
 a persistent system-wide wheel-direction preference. The clipped renderer and
 separate frame/list/path/hint invalidation pass focused checks on both CPUs:
 opening emits 1,982 rather than 10,740 serial bytes; paging emits 384 rather than
-11,059. [Measured scope and bounds](apps/EDIT_DIALOG_PERF.md). Wheel-preference
-integration and the combined final suite/card update remain active. Physical
+11,059. [Measured scope and bounds](apps/EDIT_DIALOG_PERF.md). The persistent
+[global wheel preference](sdk/INPUT_PREFERENCES.md) passes both compiler fixtures
+and both real guest integrations: boot configuration, ECHO changes, media
+refresh, invalid-file/deletion fallback and document/dialog/shared-picker use.
+Both system memory checks pass. The combined final suite/card update remain active. Physical
 acceptance of the preceding package does not establish these new changes.
 
 The emulator phase is **done for now**, accepted by user direction on

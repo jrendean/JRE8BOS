@@ -21,5 +21,7 @@ void transient_main(void) {
     app_puts("i2c [/mfp high|low]\n");
     app_puts("path: current; os; diag; utils\n");
     app_puts("aliases: ls=dir cat=type\n");
+    app_puts("wheel: ECHO INVERT > A:/OS/WHEEL.CFG\n");
+    app_puts("       ECHO NORMAL > A:/OS/WHEEL.CFG\n");
     app_exit_success();
 }

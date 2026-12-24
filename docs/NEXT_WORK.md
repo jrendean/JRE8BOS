@@ -54,9 +54,10 @@ a selected feature that needs an unsupported capability.
    preference. Both follow-ups are accepted on both boards: changed-file CRCs,
    clipped serial redraws and user speed/inversion/reboot-persistence feedback.
    [Redraw evidence](completed/apps/EDIT_DIALOG_PERF_20261224.md).
-   That physical run exposed a separate nonroot VI/EDIT filename bug. Finish
-   [its correction](apps/EDITOR_CWD_PATHS.md), six-file deployment and scoped
-   nonroot save check before moving to the next implementation item.
+   That physical run exposed a separate nonroot VI/EDIT filename bug.
+   [Its correction](apps/EDITOR_CWD_PATHS.md) passes final editor/browser/model
+   checks and is staged. Finish the six-file card update and scoped nonroot
+   save check before moving to the next implementation item.
 6. Determine the copyright ownership and licensing policy for project code,
    then add appropriate headers across source files. Inventory original,
    generated and third-party files first; preserve existing notices and terms,

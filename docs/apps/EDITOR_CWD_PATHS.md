@@ -51,9 +51,11 @@ contents. It uses private card images. Run either CPU with:
 powershell -ExecutionPolicy Bypass -File scripts/test_editor_guest.ps1 -Editor EDIT -OnlyCase edit-cwd-paths -Machine 6502
 ```
 
-Both full CPU path cases and both compiler model/lifecycle checks pass, as do
-both complete memory validators. The remaining editor/browser matrix is running
-under `output/logs/editor-cwd-paths/final/`. Independent CPU/case jobs have
+Code package `3957384` passes both full CPU path cases, both compiler
+model/lifecycle suites and both complete memory validators. All 38 editor and
+six browser workflows pass under `output/logs/editor-cwd-paths/final/`.
+`acceptance.json` aggregates the seven successful final group receipts and
+checks unchanged shared production/core hashes. Independent CPU/case jobs have
 isolated executables, objects, images and screenshot names. The preceding full
 root and 32-host acceptance remains applicable: this change touches only the
 shared editor frontend, loader and command preparation.
@@ -62,7 +64,9 @@ insertion; its initial cursor-position assumption was corrected and only that
 path case rerun. Successful `paths-*.json` receipts retain that distinction from
 the first fixture run. No product-code change was needed for the fixture fix.
 
-The corrected package is not yet staged or deployed. After software validation,
-update the matching three OS files on each card and perform only changed-file
+The corrected package is staged in both SD folders and emulator images; all 44
+staged/raw identities match. [Six-file delta](APP_WORK_UPDATE.csv). It has not
+yet been installed on the boards. Update the matching three OS files on each
+card and perform only changed-file
 CRCs and the previously failing nonroot edit/save check. Renderer and wheel
 acceptance remain separate from this filename fix.

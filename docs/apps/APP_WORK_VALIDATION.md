@@ -66,7 +66,10 @@ their raw builds. The [full deployment manifest](APP_WORK_FILES.csv)
 records 22 files per CPU. The update changes SYSTEM.BIN, OS/HELP.COM, OS/EDIT.COM,
 OS/EDIT.OVL and OS/EDIALOG.OVL on each CPU; remaining package files stay identical
 to the physically verified package. Existing OS/WHEEL.CFG files are preserved.
-The [ten-file update manifest](APP_WORK_UPDATE.csv) contains previous/current
-CRC32 values and current SHA-256 identities for the scoped physical file check.
-The [handoff](APP_WORK_ACCEPTANCE.md#redraw-and-wheel-follow-up-handoff) owns the
-small remaining physical check; no ROM or adapter firmware update is needed.
+The ten-file delta was recorded at `c21790a`; its on-board CRC observations are
+retained in the [physical follow-up](APP_WORK_FOLLOWUP_PHYSICAL_20261224.csv).
+The active [update manifest](APP_WORK_UPDATE.csv) now describes only the six
+files changed by the subsequent filename correction, whose 38 editor and six
+browser checks pass. [Current code/deployment evidence](EDITOR_CWD_PATHS.md).
+The [handoff](APP_WORK_ACCEPTANCE.md#filename-correction-handoff) owns the small
+remaining physical check; no ROM or adapter firmware update is needed.

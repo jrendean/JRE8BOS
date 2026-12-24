@@ -6,6 +6,12 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] EDIT dialog redraw and persistent system-wide wheel direction accepted
+  on both boards, 2026-12-24: changed-file CRCs, clipped serial output and user
+  speed/inversion/reboot-persistence feedback pass. [Redraw evidence](completed/apps/EDIT_DIALOG_PERF_20261224.md)
+  and [physical observations](apps/APP_WORK_FOLLOWUP_PHYSICAL.md). The separately
+  found nonroot filename correction retains its own deployment/save check.
+
 - [x] Application source/DIAG layout, cancellable filesystem commands and
   format-16 DOS EDIT/keyboard-only VI accepted on both boards, 2026-12-24.
   [CRC, serial and user mouse/display evidence](completed/apps/APP_WORK_PHYSICAL_20261224.md).

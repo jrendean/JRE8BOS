@@ -14,11 +14,13 @@ wheel follow-ups are now accepted on both boards too.
 
 ## Filename correction handoff
 
-The [shared nonroot path correction](EDITOR_CWD_PATHS.md) is being validated;
-its files are not yet staged. It changes only OS/VI.COM, OS/EDIT.COM and
-OS/ELIB.OVL on each CPU. After they are ready, update those matching files and
-check their CRCs plus an edit/save launched from a subdirectory with an absolute
-file path. No repeat of the accepted mouse/redraw/preference checks is needed.
+The [shared nonroot path correction](EDITOR_CWD_PATHS.md), code `3957384`, passes
+final validation and is staged. Copy OS/VI.COM, OS/EDIT.COM and OS/ELIB.OVL from
+each matching `output/sd/<cpu>` folder to that board's card, preserving its
+WHEEL.CFG and user files. Reboot with JP1 open and leave the root shell prompt.
+[Six changed-file CRCs](APP_WORK_UPDATE.csv) and a disposable nonroot load/save
+check remain. No SYSTEM/ROM update or repeat of accepted mouse/redraw/preference
+checks is needed.
 
 ## Redraw and wheel follow-up handoff
 

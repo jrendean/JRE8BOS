@@ -53,6 +53,7 @@ void desktop_settings_load(desktop_settings *s,const char *root,const char *file
         if(!desktop_speed_valid(p->mhz)) p->mhz=10;
         p->vera_profile=GetPrivateProfileIntA(section,"VeraProfile",1,s->file);
         if(p->vera_profile>1) p->vera_profile=1;
+        p->rtc_present=GetPrivateProfileIntA(section,"RTCPresent",i==1,s->file)!=0;
         p->serial=GetPrivateProfileIntA(section,"ShowSerial",0,s->file)!=0;
         p->show_info=GetPrivateProfileIntA(section,"ShowInformation",1,s->file)!=0;
         p->turbo=GetPrivateProfileIntA(section,"Turbo",0,s->file)!=0;
@@ -108,6 +109,7 @@ bool desktop_settings_save(const desktop_settings *s)
         ok=put_number(temp,section,"MHz",p->mhz)&&ok;
         if(p->vera_profile>1) { ok=false; break; }
         ok=put_number(temp,section,"VeraProfile",p->vera_profile)&&ok;
+        ok=put_number(temp,section,"RTCPresent",p->rtc_present)&&ok;
         ok=put_number(temp,section,"ShowSerial",p->serial)&&ok;
         ok=put_number(temp,section,"ShowInformation",p->show_info)&&ok;
         ok=put_number(temp,section,"Turbo",p->turbo)&&ok;
@@ -164,7 +166,7 @@ bool desktop_build_image(HWND owner,const desktop_settings *s,const desktop_prof
 enum { FIELD_ROM=200,FIELD_IMAGE,FIELD_STAGE0,FIELD_SYSTEM,FIELD_STAGED,BROWSE_BASE=300,BUILD_IMAGE=400 };
 typedef struct {
     const desktop_settings *settings; unsigned cpu; desktop_profile draft;
-    HWND fields[6],speed,serial,vera; bool done,applied,built;
+    HWND fields[6],speed,serial,vera,rtc; bool done,applied,built;
     desktop_profile built_profile;
 } settings_dialog;
 static bool pick_file(HWND owner,char *path,bool save)
@@ -194,6 +196,7 @@ static bool read_fields(settings_dialog *d)
     d->draft.serial=SendMessageA(d->serial,BM_GETCHECK,0,0)==BST_CHECKED;
     i=(unsigned)SendMessageA(d->vera,CB_GETCURSEL,0,0);
     d->draft.vera_profile=i==0?0:1;
+    d->draft.rtc_present=SendMessageA(d->rtc,BM_GETCHECK,0,0)==BST_CHECKED;
     return true;
 }
 static LRESULT CALLBACK settings_proc(HWND window,UINT message,WPARAM wp,LPARAM lp)
@@ -268,7 +271,9 @@ bool desktop_settings_dialog(HWND owner,const desktop_settings *s,unsigned cpu,d
     SendMessageA(d.vera,CB_ADDSTRING,0,(LPARAM)"VERA rev4 (legacy)");
     SendMessageA(d.vera,CB_ADDSTRING,0,(LPARAM)"VERA R48.156.1");
     SendMessageA(d.vera,CB_SETCURSEL,draft->vera_profile,0);
-    CreateWindowA("STATIC","STAGE0/SYSTEM boot from SD. Build a new image after changing these files.",WS_VISIBLE|WS_CHILD,14,432,710,22,window,NULL,cls.hInstance,NULL);
+    d.rtc=CreateWindowA("BUTTON","RTC connected",WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_AUTOCHECKBOX,14,430,170,26,window,NULL,cls.hInstance,NULL);
+    SendMessageA(d.rtc,BM_SETCHECK,draft->rtc_present?BST_CHECKED:BST_UNCHECKED,0);
+    CreateWindowA("STATIC","STAGE0/SYSTEM boot from SD. Rebuild after changes.",WS_VISIBLE|WS_CHILD,195,432,525,22,window,NULL,cls.hInstance,NULL);
     CreateWindowA("BUTTON","Build new SD image...",WS_VISIBLE|WS_CHILD|WS_TABSTOP,14,474,200,30,window,(HMENU)(INT_PTR)BUILD_IMAGE,cls.hInstance,NULL);
     CreateWindowA("BUTTON","Apply and restart",WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_DEFPUSHBUTTON,430,474,170,30,window,(HMENU)(INT_PTR)IDOK,cls.hInstance,NULL);
     CreateWindowA("BUTTON","Cancel",WS_VISIBLE|WS_CHILD|WS_TABSTOP,614,474,108,30,window,(HMENU)(INT_PTR)IDCANCEL,cls.hInstance,NULL);

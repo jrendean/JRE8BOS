@@ -293,6 +293,7 @@ static bool start_profile(unsigned cpu,const desktop_profile *p,char *error,size
     emu_machine_init(machine,board);
     result=emu_vera_set_profile(&machine->vera,(uint8_t)p->vera_profile);
     if(result!=EMU_OK) { snprintf(error,capacity,"Invalid VERA profile."); goto failed; }
+    if(!p->rtc_present) emu_rtc_power(&machine->gpio.rtc,false,false);
     if(p->firmware[0]) {
         result=emu_adapter_load(&machine->gpio.adapter,p->firmware,0);
         if(result!=EMU_OK) { snprintf(error,capacity,"Cannot load ATtiny firmware '%s': %s",p->firmware,emu_result_name(result)); goto failed; }

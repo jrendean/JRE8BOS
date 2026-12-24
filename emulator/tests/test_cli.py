@@ -51,12 +51,15 @@ def test(exe, root, board):
     fields = dict(line.split("=", 1) for line in manifest.read_text().splitlines())
     assert fields["format"] == "J8RUN1" and fields["cpu_hz"] == "10000000"
     assert fields["vera_profile"] == "r48.156.1"
+    assert fields["rtc_present"] == ("0" if board == "6502" else "1")
     legacy = root / f"{board}-rev4.state"
-    run(exe, common + ["--cycles", 17, "--vera-profile", "rev4", "--snapshot-out", legacy])
+    run(exe, common + ["--cycles", 17, "--vera-profile", "rev4", "--rtc", "present" if board == "6502" else "absent", "--snapshot-out", legacy])
     legacy_manifest = root / f"{board}-rev4.run"
     run(exe, common + ["--cycles", 1, "--snapshot-in", legacy, "--digest-out", legacy_manifest])
     assert "vera_profile=rev4\n" in legacy_manifest.read_text()
+    assert f"rtc_present={'1' if board == '6502' else '0'}\n" in legacy_manifest.read_text()
     run(exe, common + ["--cycles", 1, "--vera-profile", "invalid"], 2)
+    run(exe, common + ["--cycles", 1, "--rtc", "invalid"], 2)
     assert fields["state_sha256"] == expected.read_bytes()[-32:].hex()
     assert fields["rom_sha256"] == hashlib.sha256(data).hexdigest()
     assert fields["sd_base_sha256"] == hashlib.sha256(base).hexdigest()

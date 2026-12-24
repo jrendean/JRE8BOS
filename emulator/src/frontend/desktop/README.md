@@ -13,7 +13,10 @@ stays at its heap address because scheduler callbacks refer to it. Failed loads
 retain the current machine. Frequency changes reschedule the next CPU edge
 without resetting registers/RAM or moving virtual time backwards. Each profile
 also stores turbo, mute, keyboard SNES port, ROM/SD image/STAGE0/SYSTEM/staging
-paths. Switching CPUs discards the old volatile SD overlay; Reset preserves it.
+paths. Settings also select VERA R48.156.1 (default) or legacy rev4, and RTC
+presence. Defaults match the user's boards: no RTC on 6502, connected on Z80.
+Snapshots restore their saved VERA profile and RTC power/connection state.
+Switching CPUs discards the old volatile SD overlay; Reset preserves it.
 
 The stage-file pickers feed the deterministic FAT builder through Windows
 PowerShell `-File` with hidden console and literal path arguments. Build new

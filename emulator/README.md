@@ -167,6 +167,11 @@ priority follows that RTL: higher Z wins, then lower index at equal Z. The
 Composite/interlaced mode writes stop as unimplemented; FPGA fetch arbitration,
 sprite render-time limits, sub-line effects and installed-module parity remain open.
 
+The RTC defaults to absent on 6502 and present on Z80, matching the user's
+boards. Override with `--rtc present|absent` or the desktop's **RTC connected**
+setting. The existing powered-off RTC endpoint releases I2C without responding;
+its saved power state retains the selection across snapshots and reset.
+
 After building, run unchanged guest VERA diagnostics and the existing game:
 
 ```powershell

@@ -24,6 +24,7 @@ static void usage(void)
          "         --sd-overlay-in FILE --sd-overlay-out FILE (omit output to discard writes)\n"
          "State: --snapshot-in FILE --snapshot-out FILE --replay FILE\n"
          "Input: --adapter-firmware FILE (ATtiny861A raw flash; optional)\n"
+         "RTC: --rtc present|absent (default absent on 6502, present on z80)\n"
          "Debug: --debug-script FILE (regs, peek, break, watch, run, step, clear)\n"
          "Evidence: --digest-out FILE (new manifest: identities, final state/frame, run audio)\n"
          "CPU runs stop on unimplemented/unmapped devices. Clocks/timing remain unverified.");
@@ -83,6 +84,7 @@ static emu_result write_manifest(const char *path,emu_runner *runner,emu_host_in
         runner->clock.denominator,runner->cycles,runner->machine->now,emu_result_name(run_result),(unsigned)runner->faulted);
     print_digest(file,"rom_sha256",rom);
     fprintf(file,"vera_profile=%s\n",emu_vera_profile_name(runner->machine->vera.profile));
+    fprintf(file,"rtc_present=%u\n",(unsigned)runner->machine->gpio.rtc.main_power);
     if(runner->machine->gpio.adapter.enabled) {
         uint8_t flash[32]; emu_sha256_init(&hash);
         emu_sha256_update(&hash,runner->machine->gpio.adapter.avr.flash,8192); emu_sha256_finish(&hash,flash);
@@ -142,7 +144,7 @@ int main(int argc, char **argv)
     const char *sd_image = NULL;
     const char *overlay_in=NULL,*overlay_out=NULL,*sd_mode=NULL;
     const char *snapshot_in=NULL,*snapshot_out=NULL,*debug_path=NULL,*replay_path=NULL;
-    const char *digest_out=NULL,*firmware=NULL,*vera_profile=NULL;
+    const char *digest_out=NULL,*firmware=NULL,*vera_profile=NULL,*rtc=NULL;
     audio_digest audio;
     emu_host_input input={0};
     uint64_t hz = 0, cycles = 0;
@@ -173,6 +175,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--digest-out") == 0 && !digest_out) digest_out=argv[i+1];
         else if (strcmp(argv[i], "--adapter-firmware") == 0 && !firmware) firmware=argv[i+1];
         else if (strcmp(argv[i], "--vera-profile") == 0 && !vera_profile) vera_profile=argv[i+1];
+        else if (strcmp(argv[i], "--rtc") == 0 && !rtc) rtc=argv[i+1];
         else if (strcmp(argv[i], "--uart-hz") == 0 && !uart_hz) {
             if (!number(argv[i+1], &uart_hz) || uart_hz > EMU_TICKS_PER_SECOND) { usage(); return 2; }
         } else if (strcmp(argv[i], "--serial-start-ms") == 0 && !serial_ms) {
@@ -191,7 +194,8 @@ int main(int argc, char **argv)
         ((snapshot_in || snapshot_out || debug_path || replay_path || digest_out || firmware) && !rom) || (replay_path && (debug_path || serial_in)) ||
         (snapshot_in && overlay_in) ||
         (sd_mode && strcmp(sd_mode,"sdsc") && strcmp(sd_mode,"sdhc")) ||
-        (vera_profile && strcmp(vera_profile,"rev4") && strcmp(vera_profile,"r48.156.1"))) { usage(); return 2; }
+        (vera_profile && strcmp(vera_profile,"rev4") && strcmp(vera_profile,"r48.156.1")) ||
+        (rtc && strcmp(rtc,"present") && strcmp(rtc,"absent"))) { usage(); return 2; }
     if (rom && trace_path && strcmp(rom, trace_path) == 0) {
         fputs("ROM and trace paths must differ.\n", stderr); return 2;
     }
@@ -212,6 +216,7 @@ int main(int argc, char **argv)
     if (!machine) return 1;
     emu_machine_init(machine, board);
     (void)emu_vera_set_profile(&machine->vera,vera_profile && !strcmp(vera_profile,"rev4")?EMU_VERA_REV4:EMU_VERA_R48);
+    if(rtc?!strcmp(rtc,"absent"):board->id==EMU_6502) emu_rtc_power(&machine->gpio.rtc,false,false);
     if(firmware) {
         result=emu_adapter_load(&machine->gpio.adapter,firmware,0);
         if(result!=EMU_OK) { fprintf(stderr,"Adapter firmware load failed: %s\n",emu_result_name(result)); free_machine(machine); return 1; }

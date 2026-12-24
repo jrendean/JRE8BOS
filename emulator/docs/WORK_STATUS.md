@@ -101,6 +101,12 @@ and desktop artifacts `output/emulator/desktop-smoke/9b726dacff02443d872112d2733
 These are targeted gates; the final full suite remains deferred until all
 planned software edits are complete, as the user requested.
 
+Frontend RTC defaults now match the supplied topology: absent on 6502,
+present on Z80. CLI `--rtc` and the desktop connection checkbox override
+that per board. The existing RTC power state represents the disconnected
+endpoint and already persists in snapshots; no wire-format change is needed.
+Targeted settings and GCC CLI defaults/override/snapshot checks pass.
+
 The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
 and staged for both CPUs. The shared C observer passes the production rev4
 fixture and an independent synthetic banked fixture, including active-FX skip,

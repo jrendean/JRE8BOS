@@ -23,6 +23,7 @@ int main(int argc,char **argv)
     desktop_settings_load(&a,root,file);
     CHECK(a.selected==0 && a.cpu[0].mhz==10 && a.cpu[1].mhz==10);
     CHECK(a.cpu[0].vera_profile==1 && a.cpu[1].vera_profile==1);
+    CHECK(!a.cpu[0].rtc_present && a.cpu[1].rtc_present);
     CHECK(!a.cpu[0].serial && !a.cpu[1].serial);
     CHECK(a.cpu[0].show_info && a.cpu[1].show_info);
     for(i=0;i<DESKTOP_CPU_COUNT;++i) {
@@ -59,6 +60,7 @@ int main(int argc,char **argv)
     a.cpu[0].turbo=true; a.cpu[1].muted=true; a.cpu[1].keyboard_port=4;
     a.cpu[1].show_info=false;
     a.cpu[0].vera_profile=0;
+    a.cpu[0].rtc_present=true;a.cpu[1].rtc_present=false;
     a.cpu[0].bindings.keys[0]='F'; a.cpu[0].bindings.buttons[0]=2; a.cpu[0].bindings.buttons[1]=1;
     a.cpu[1].bindings.keys[0]='G';
     snprintf(a.cpu[0].rom,sizeof a.cpu[0].rom,"%s\\custom rom.bin",root);
@@ -69,6 +71,7 @@ int main(int argc,char **argv)
     CHECK(b.cpu[0].serial && !b.cpu[1].serial && b.cpu[0].turbo && b.cpu[1].muted && b.cpu[1].keyboard_port==4);
     CHECK(b.cpu[0].show_info && !b.cpu[1].show_info);
     CHECK(b.cpu[0].vera_profile==0 && b.cpu[1].vera_profile==1);
+    CHECK(b.cpu[0].rtc_present && !b.cpu[1].rtc_present);
     CHECK(b.cpu[0].bindings.keys[0]=='F' && b.cpu[0].bindings.buttons[0]==2 && b.cpu[0].bindings.buttons[1]==1);
     CHECK(b.cpu[1].bindings.keys[0]=='G');
     {

@@ -41,7 +41,8 @@ function RunCase([string]$name,[string]$command,[string[]]$patterns) {
 RunCase 'shell' '' @('JRE8BOS','Loading SYSTEM.BIN','A:\\>')
 $rootEntries = @(Get-ChildItem -LiteralPath $source).Count
 RunCase 'directory' 'DIR' @('STAGE0.BIN','SYSTEM.BIN','GAMES',"\b$rootEntries entries\b")
-RunCase 'rtc' 'DATE' @('Current date is Sat 01-01-2000','Current time is 00:00:')
+if($board -eq '6502') { RunCase 'rtc' 'DATE' @('RTC not found') }
+else { RunCase 'rtc' 'DATE' @('Current date is Sat 01-01-2000','Current time is 00:00:') }
 RunCase 'banking' 'BANK VERIFY' @('b08 PASS','b1F PASS')
 if((Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash -ne $before) { throw 'Read-only base image was modified.' }
 Write-Output "PASS: deterministic image generation and base-image preservation; artifacts: $runRoot"

@@ -11,7 +11,7 @@ extern const char *const desktop_cpu_names[DESKTOP_CPU_COUNT];
 typedef struct {
     unsigned mhz,keyboard_port,vera_profile;
     emu_pad_bindings bindings;
-    bool serial,turbo,muted,show_info;
+    bool serial,turbo,muted,show_info,rtc_present;
     char rom[DESKTOP_PATH_CAPACITY],image[DESKTOP_PATH_CAPACITY];
     char stage0[DESKTOP_PATH_CAPACITY],system[DESKTOP_PATH_CAPACITY],staged[DESKTOP_PATH_CAPACITY];
     char firmware[DESKTOP_PATH_CAPACITY];

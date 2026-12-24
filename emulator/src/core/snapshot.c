@@ -200,11 +200,11 @@ static void vera_r48_state(emu_state_stream *s,emu_vera *v)
         EMU_BOOL(emu_fx_inputs,read),EMU_BOOL(emu_fx_inputs,write),EMU_BOOL(emu_fx_inputs,reset)};
     EMU_FIELDS(s,v,fields);emu_fx_state(&v->fx,s);EMU_FIELDS(s,&v->fx_pending,inputs);
     if(!s->reading) return;
-    v->audio.r48=v->profile==EMU_VERA_R48;
-    if(v->profile>EMU_VERA_R48 || v->fx_pending.reg>31 || v->fx_pending.dcsel>63 || v->fx_pending.addrsel>1 ||
+    v->audio.r48=v->profile!=EMU_VERA_REV4;
+    if(v->profile>EMU_VERA_R48_Z80 || v->fx_pending.reg>31 || v->fx_pending.dcsel>63 || v->fx_pending.addrsel>1 ||
        v->fx_pending.reset || (v->fx_pending.read && v->fx_pending.write) ||
-       (v->ctrl&~(v->profile==EMU_VERA_R48?127u:3u))) s->failed=true;
-    if(v->profile==EMU_VERA_R48) {
+       (v->ctrl&~(v->profile!=EMU_VERA_REV4?127u:3u))) s->failed=true;
+    if(v->profile!=EMU_VERA_REV4) {
         for(unsigned i=0;i<2;++i) if(v->address[i]!=v->fx.address[i] ||
             v->address_high[i]!=(v->fx.flags[i]|(v->fx.address[i]>>16)) || v->bus.cache[i]!=v->fx.data[i]) s->failed=true;
         for(unsigned i=1;i<512;i+=2) if(v->palette[i]>15) s->failed=true;

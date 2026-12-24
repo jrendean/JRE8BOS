@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Executable,[ValidateSet('6502','z80','all')][string]$Machine='all',[ValidateSet('rev4','r48.156.1')][string]$VeraProfile='r48.156.1')
+param([string]$Executable,[ValidateSet('6502','z80','all')][string]$Machine='all',[ValidateSet('rev4','r48.156.1','installed')][string]$VeraProfile='installed')
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if(!$Executable) { $Executable=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_app_tests.exe' }

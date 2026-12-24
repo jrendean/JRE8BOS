@@ -117,6 +117,39 @@ Both CPU-specific apps are staged in `output/sd/<cpu>/UTILS/VERAFX.COM`.
 New cards are needed for that physical workload and the staged SDK SPI-mask
 boot check; no flash dump, new ROM or JP1 operation is needed.
 
+## Installed-board acceptance follow-up, 2026-12-23
+
+Both cards have now been updated. Five on-card CRC32 identities per board
+match the staged STAGE0, SYSTEM, SD, VERACOMP and DEBUG files. SD reads work;
+6502 reports the expected absent RTC and Z80 responds to its RTC. Results
+are retained in `tests/vera/installed-sdk-files.json`. No file hexdumps were
+used. The boards remain usable at their root prompts with JP1 open.
+
+The 6502 FX workload matches twice. The Z80 observation exposed missing FX
+read events: DATA address increments, cache filling and accumulator commands
+do not fire, while ordinary returned values and the tested write paths work.
+VERAFX2 now explicitly addresses every scratch save/verification byte and
+reports read-step capability separately; its normal apps are staged and pass
+both real guests. An emulator-tested 1812-byte C RAM variant, sent through the
+existing CRC-verified DEBUG Intel HEX loader, confirms two matching physical
+Z80 observations with complete scratch restoration and subsequent DIR. No
+new assembly, SD write, ROM update or additional card update is required.
+
+The named `r48.156.1-z80` mode reproduces those measured FX events and is the
+default for new Z80 frontend sessions. Both 154-row physical observations now
+match their running profiles; all three modes retain snapshot continuity.
+The independent R48/reference and legacy rev4 modes remain selectable. The
+electrical cause and unmeasured SPI Auto-TX read events are not inferred.
+[Measurements, fixtures and precise boundaries](Z80_VERA_READS.md).
+
+Targeted native runtime/settings, GCC CLI profile/state, both actual VERACOMP
+and both VERAFX2 guest/PC checks pass. Both full installed-profile VERA/PSG/GAME
+runs pass with identical GAME frames. Logs: `emulator-z80-reads-*`,
+`emulator-installed-board-guests.log`, `verafx2-board-guests.log`,
+`verafx2-ram-physical.log`, `verafx2-ram-verified.log`, `emulator-installed-apps.log` under `output/logs/`.
+Final complete suites/package verification are repeated after this newly
+measured board-mode change; unchanged CPU corpora/RTL traces are reused.
+
 The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
 and staged for both CPUs. The shared C observer passes the production rev4
 fixture and an independent synthetic banked fixture, including active-FX skip,

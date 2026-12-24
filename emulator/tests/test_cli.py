@@ -50,8 +50,12 @@ def test(exe, root, board):
     run(exe, common + ["--cycles", 731, "--snapshot-in", first, "--digest-out", manifest])
     fields = dict(line.split("=", 1) for line in manifest.read_text().splitlines())
     assert fields["format"] == "J8RUN1" and fields["cpu_hz"] == "10000000"
-    assert fields["vera_profile"] == "r48.156.1"
+    assert fields["vera_profile"] == ("r48.156.1" if board == "6502" else "r48.156.1-z80")
     assert fields["rtc_present"] == ("0" if board == "6502" else "1")
+    if board == "z80":
+        reference = root / "z80-reference.run"
+        run(exe, common + ["--cycles", 1, "--vera-profile", "r48.156.1", "--digest-out", reference])
+        assert "vera_profile=r48.156.1\n" in reference.read_text()
     legacy = root / f"{board}-rev4.state"
     run(exe, common + ["--cycles", 17, "--vera-profile", "rev4", "--rtc", "present" if board == "6502" else "absent", "--snapshot-out", legacy])
     legacy_manifest = root / f"{board}-rev4.run"

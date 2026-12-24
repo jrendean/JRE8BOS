@@ -9,7 +9,7 @@ void emu_vera_reset(emu_vera *v)
     emu_audio_output output=v->audio.output;
     void *context=v->audio.output_context;
     emu_audio_init(&v->audio,v->now);
-    v->audio.r48=v->profile==EMU_VERA_R48;
+    v->audio.r48=v->profile!=EMU_VERA_REV4;
     v->audio.output=output; v->audio.output_context=context;
     memset(v->address,0,sizeof v->address);
     memset(v->address_high,0,sizeof v->address_high);
@@ -36,7 +36,7 @@ void emu_vera_init(emu_vera *v)
     memset(v,0,sizeof *v); emu_sd_init(&v->card); emu_vera_reset(v);
 }
 const char *emu_vera_profile_name(uint8_t profile)
-{ return profile==EMU_VERA_REV4?"rev4":profile==EMU_VERA_R48?"r48.156.1":NULL; }
+{ return profile==EMU_VERA_REV4?"rev4":profile==EMU_VERA_R48?"r48.156.1":profile==EMU_VERA_R48_Z80?"r48.156.1-z80":NULL; }
 emu_result emu_vera_set_profile(emu_vera *v,uint8_t profile)
 {
     if(!emu_vera_profile_name(profile)) return EMU_INVALID;
@@ -129,13 +129,13 @@ emu_result emu_vera_peek(const emu_vera *v,uint8_t reg,uint8_t *data)
     unsigned dc=v->ctrl>>1;
     reg&=31;
     switch(reg) {
-    case 0: *data=(uint8_t)(v->profile==EMU_VERA_R48?v->fx.address[port]:v->address[port]); break;
-    case 1: *data=(uint8_t)((v->profile==EMU_VERA_R48?v->fx.address[port]:v->address[port])>>8); break;
+    case 0: *data=(uint8_t)(v->profile!=EMU_VERA_REV4?v->fx.address[port]:v->address[port]); break;
+    case 1: *data=(uint8_t)((v->profile!=EMU_VERA_REV4?v->fx.address[port]:v->address[port])>>8); break;
     case 2:
-        *data=v->profile==EMU_VERA_R48?(uint8_t)(v->fx.flags[port]|(v->fx.address[port]>>16)):
+        *data=v->profile!=EMU_VERA_REV4?(uint8_t)(v->fx.flags[port]|(v->fx.address[port]>>16)):
             (uint8_t)((v->address_high[port]&0xf8u)|((v->address[port]>>16)&1u)); break;
     case 3: case 4:
-        *data=v->profile==EMU_VERA_R48?v->fx.data[reg-3]:v->bus.cache[reg-3]; break;
+        *data=v->profile!=EMU_VERA_REV4?v->fx.data[reg-3]:v->bus.cache[reg-3]; break;
     case 5: *data=v->ctrl; break;
     case 6: case 8: {
         unsigned scan=(v->composer_previous&512)?511:(v->composer_line&511);
@@ -144,7 +144,7 @@ emu_result emu_vera_peek(const emu_vera *v,uint8_t reg,uint8_t *data)
     }
     case 7: *data=(uint8_t)((v->regs[7]&7)|(v->audio.count<1024?8:0)|(v->collisions<<4)); break;
     case 9: case 10: case 11: case 12:
-        if(v->profile==EMU_VERA_R48 && dc>=2) {
+        if(v->profile!=EMU_VERA_REV4 && dc>=2) {
             static const uint8_t version[]={0x56,48,156,1};
             if(dc==2 && reg==9) *data=v->fx.control;
             else if(dc==5 && reg==11) *data=emu_fx_fill_low(&v->fx);
@@ -173,13 +173,13 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
     if(direction==EMU_READ) {
         result=emu_vera_peek(v,reg,data);
         if(result!=EMU_OK) return result;
-        if(v->profile==EMU_VERA_R48) {
-            if(reg==3 || reg==4 || (reg>=9 && reg<=12 && (v->ctrl>>1)>=2)) fx_access(v,reg,direction,*data);
+        if(v->profile!=EMU_VERA_REV4) {
+            if(v->profile!=EMU_VERA_R48_Z80 && (reg==3 || reg==4 || (reg>=9 && reg<=12 && (v->ctrl>>1)>=2))) fx_access(v,reg,direction,*data);
         } else if(reg==3 || reg==4) { increment(v,reg-3); prefetch(v,reg-3,false,0,0); }
         if(reg==0x1e && (v->spi_ctrl&5)==5) return spi_start(v,0xff);
         return EMU_OK;
     }
-    if(v->profile==EMU_VERA_R48 && (reg<=4 || (reg>=9 && reg<=12 && (v->ctrl>>1)>=2))) {
+    if(v->profile!=EMU_VERA_REV4 && (reg<=4 || (reg>=9 && reg<=12 && (v->ctrl>>1)>=2))) {
         fx_access(v,reg,direction,*data); return EMU_OK;
     }
     switch(reg) {
@@ -194,7 +194,7 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
         break;
     case 5:
         if(*data&0x80) emu_vera_reset(v);
-        else v->ctrl=*data&(v->profile==EMU_VERA_R48?127:3);
+        else v->ctrl=*data&(v->profile!=EMU_VERA_REV4?127:3);
         break;
     case 6:
         v->regs[reg]=*data&0x8f; break;
@@ -204,7 +204,7 @@ emu_result emu_vera_access(emu_vera *v,uint8_t reg,emu_direction direction,uint8
     case 9: case 10: case 11: case 12:
         if(reg==9 && !(v->ctrl&2)) {
             if((*data&3)>1) return EMU_UNIMPLEMENTED; /* Composite/interlace clocks are not VGA. */
-            v->composer[0][0]=*data&(v->profile==EMU_VERA_R48?0x7f:0x77);
+            v->composer[0][0]=*data&(v->profile!=EMU_VERA_REV4?0x7f:0x77);
         } else v->composer[(v->ctrl>>1)&1u][reg-9]=*data;
         break;
     case 0x1b: emu_audio_control(&v->audio,*data); break;

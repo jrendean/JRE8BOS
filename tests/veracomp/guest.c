@@ -33,8 +33,9 @@ int main(int argc,char **argv) {
     char path[2048]; CHECK(argc==5 || argc==6);
     m=malloc(sizeof *m); CHECK(m); emu_machine_init(m,emu_board_find(argv[1]));
     if(argc==6) {
-        CHECK(!strcmp(argv[5],"rev4") || !strcmp(argv[5],"r48.156.1"));
-        CHECK(emu_vera_set_profile(&m->vera,!strcmp(argv[5],"rev4")?EMU_VERA_REV4:EMU_VERA_R48)==EMU_OK);
+        CHECK(!strcmp(argv[5],"rev4") || !strcmp(argv[5],"r48.156.1") || !strcmp(argv[5],"installed"));
+        CHECK(emu_vera_set_profile(&m->vera,!strcmp(argv[5],"rev4")?EMU_VERA_REV4:
+            !strcmp(argv[5],"installed") && m->board->id==EMU_Z80?EMU_VERA_R48_Z80:EMU_VERA_R48)==EMU_OK);
     }
     CHECK(emu_rom_load(m,argv[2])==EMU_OK && emu_sd_open(&m->vera.card,argv[3])==EMU_OK);
     m->uart.output=output; CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);

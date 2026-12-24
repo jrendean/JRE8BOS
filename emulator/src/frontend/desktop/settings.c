@@ -51,8 +51,8 @@ void desktop_settings_load(desktop_settings *s,const char *root,const char *file
         if(!emu_pad_bindings_valid(&p->bindings)) emu_pad_bindings_default(&p->bindings);
         p->mhz=GetPrivateProfileIntA(section,"MHz",10,s->file);
         if(!desktop_speed_valid(p->mhz)) p->mhz=10;
-        p->vera_profile=GetPrivateProfileIntA(section,"VeraProfile",1,s->file);
-        if(p->vera_profile>1) p->vera_profile=1;
+        p->vera_profile=GetPrivateProfileIntA(section,"VeraProfile",i==1?2:1,s->file);
+        if(p->vera_profile>2) p->vera_profile=i==1?2:1;
         p->rtc_present=GetPrivateProfileIntA(section,"RTCPresent",i==1,s->file)!=0;
         p->serial=GetPrivateProfileIntA(section,"ShowSerial",0,s->file)!=0;
         p->show_info=GetPrivateProfileIntA(section,"ShowInformation",1,s->file)!=0;
@@ -107,7 +107,7 @@ bool desktop_settings_save(const desktop_settings *s)
             ok=put_number(temp,section,key,p->bindings.buttons[binding])&&ok;
         }
         ok=put_number(temp,section,"MHz",p->mhz)&&ok;
-        if(p->vera_profile>1) { ok=false; break; }
+        if(p->vera_profile>2) { ok=false; break; }
         ok=put_number(temp,section,"VeraProfile",p->vera_profile)&&ok;
         ok=put_number(temp,section,"RTCPresent",p->rtc_present)&&ok;
         ok=put_number(temp,section,"ShowSerial",p->serial)&&ok;
@@ -195,7 +195,7 @@ static bool read_fields(settings_dialog *d)
     d->draft.mhz=i<DESKTOP_SPEED_COUNT?desktop_speeds[i]:10;
     d->draft.serial=SendMessageA(d->serial,BM_GETCHECK,0,0)==BST_CHECKED;
     i=(unsigned)SendMessageA(d->vera,CB_GETCURSEL,0,0);
-    d->draft.vera_profile=i==0?0:1;
+    d->draft.vera_profile=i<=2?i:d->cpu==1?2:1;
     d->draft.rtc_present=SendMessageA(d->rtc,BM_GETCHECK,0,0)==BST_CHECKED;
     return true;
 }
@@ -270,6 +270,7 @@ bool desktop_settings_dialog(HWND owner,const desktop_settings *s,unsigned cpu,d
     d.vera=CreateWindowA("COMBOBOX","",WS_VISIBLE|WS_CHILD|WS_TABSTOP|CBS_DROPDOWNLIST,400,392,300,100,window,NULL,cls.hInstance,NULL);
     SendMessageA(d.vera,CB_ADDSTRING,0,(LPARAM)"VERA rev4 (legacy)");
     SendMessageA(d.vera,CB_ADDSTRING,0,(LPARAM)"VERA R48.156.1");
+    SendMessageA(d.vera,CB_ADDSTRING,0,(LPARAM)"VERA R48.156.1 - Z80 board reads");
     SendMessageA(d.vera,CB_SETCURSEL,draft->vera_profile,0);
     d.rtc=CreateWindowA("BUTTON","RTC connected",WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_AUTOCHECKBOX,14,430,170,26,window,NULL,cls.hInstance,NULL);
     SendMessageA(d.rtc,BM_SETCHECK,draft->rtc_present?BST_CHECKED:BST_UNCHECKED,0);

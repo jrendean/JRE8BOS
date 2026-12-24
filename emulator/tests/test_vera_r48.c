@@ -23,8 +23,8 @@ static void address(unsigned port,uint32_t at,uint8_t flags) {
 }
 static void fx(unsigned page,unsigned reg,unsigned value) { wr(5,page*2);wr(reg,value);wr(5,0); }
 static void settled(void) { advance(); }
-static void physical_observation(const char *path) {
-    app_vera_probe sample;CHECK(emu_vera_set_profile(v,EMU_VERA_R48)==EMU_OK);
+static void physical_observation(const char *path,uint8_t profile) {
+    app_vera_probe sample;CHECK(emu_vera_set_profile(v,profile)==EMU_OK);
     v->composer[0][0]=0x51;v->composer[0][2]=64;v->scanout.field=true;
     CHECK(app_vera_probe_capture(&sample)==1 && sample.increments);
     CHECK(sample.ctrl_after==sample.ctrl_before && sample.spi_after==sample.spi_before &&
@@ -50,7 +50,7 @@ static void physical_observation(const char *path) {
         }
     }
     CHECK(!ferror(file) && !fclose(file) && checked==154);
-    puts("PASS: all 154 controlled installed-module observation rows match the running R48 profile");
+    printf("PASS: all 154 controlled installed-module observation rows match %s\n",emu_vera_profile_name(profile));
 }
 static void runtime_bus(void) {
     CHECK(emu_vera_set_profile(v,EMU_VERA_R48)==EMU_OK);
@@ -78,9 +78,9 @@ static void runtime_bus(void) {
     (void)app_platform_vera_read_reg(9);settled();CHECK(!v->fx.accumulator && emu_fx_output(&v->fx)==6);
     puts("PASS: clocked writes/prefetch, per-port cache, dedicated RAM views, cache masks/transparency, nibbles and MAC peek/access semantics");
 }
-static void continuations(const char *name) {
+static void continuations(const char *name,uint8_t profile) {
     emu_machine *m=malloc(sizeof *m);CHECK(m);emu_machine_init(m,emu_board_find(name));
-    v=&m->vera;CHECK(emu_vera_set_profile(v,EMU_VERA_R48)==EMU_OK);
+    v=&m->vera;CHECK(emu_vera_set_profile(v,profile)==EMU_OK);
     m->rom[0]=m->board->id==EMU_Z80?0xc3:0x4c;m->rom[1]=0;m->rom[2]=m->board->id==EMU_Z80?0:0x80;
     m->rom[0x7ffc]=0;m->rom[0x7ffd]=0x80;
     emu_runner r;emu_host_input input={0};CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);runner=&r;
@@ -96,16 +96,16 @@ static void continuations(const char *name) {
         emu_audio_control(&v->audio,0x3f);v->audio.rate=128;emu_audio_write(&v->audio,(uint8_t)i);
         CHECK(emu_snapshot_save(&r,&input,"r48-active.state")==EMU_OK);
         CHECK(emu_runner_cycles(&r,73)==EMU_OK && emu_snapshot_digest(&r,&input,expected)==EMU_OK);
-        CHECK(emu_snapshot_load(&r,&input,"r48-active.state")==EMU_OK && v->profile==EMU_VERA_R48 && v->audio.r48);
+        CHECK(emu_snapshot_load(&r,&input,"r48-active.state")==EMU_OK && v->profile==profile && v->audio.r48);
         CHECK(emu_runner_cycles(&r,73)==EMU_OK && emu_snapshot_digest(&r,&input,actual)==EMU_OK && !memcmp(expected,actual,32));
         CHECK(emu_snapshot_load(&r,&input,"r48-active.state")==EMU_OK);
         CHECK(emu_runner_cycles(&r,1)==EMU_OK);
     }
     CHECK(!remove("r48-active.state"));runner=NULL;emu_runner_destroy(&r);emu_machine_destroy(m);free(m);
-    printf("PASS: %s 64 complete-machine active FX/graphics/audio snapshot continuations\n",name);
+    printf("PASS: %s %s 64 complete-machine active FX/graphics/audio snapshot continuations\n",name,emu_vera_profile_name(profile));
 }
 int main(int argc,char **argv) {
-    CHECK(argc==2);v=malloc(sizeof *v);CHECK(v);emu_vera_init(v);
-    physical_observation(argv[1]);runtime_bus();free(v);
-    continuations("6502");continuations("z80");return 0;
+    CHECK(argc==3);v=malloc(sizeof *v);CHECK(v);emu_vera_init(v);
+    physical_observation(argv[1],EMU_VERA_R48);physical_observation(argv[2],EMU_VERA_R48_Z80);runtime_bus();free(v);
+    continuations("6502",EMU_VERA_R48);continuations("z80",EMU_VERA_R48);continuations("z80",EMU_VERA_R48_Z80);return 0;
 }

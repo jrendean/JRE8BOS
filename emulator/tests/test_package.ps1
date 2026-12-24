@@ -16,7 +16,7 @@ $required=@('jre8emu.exe','jre8emu-desktop.exe','README.md','run.ps1','build-inf
     'emulator/docs/CPU_SELECTION.md','emulator/docs/CPU_CONFORMANCE.md','emulator/docs/TERMINAL.md',
     'emulator/docs/INPUT_BINDINGS.md','emulator/docs/VECTOR_TESTS.md',
     'emulator/docs/ADAPTER_FIRMWARE.md','emulator/docs/AUDIO_RTL.md','emulator/docs/GRAPHICS_RTL.md',
-    'emulator/docs/FX_RTL.md','emulator/docs/R48_PROFILE.md','emulator/third_party/chips/LICENSE',
+    'emulator/docs/FX_RTL.md','emulator/docs/R48_PROFILE.md','emulator/docs/Z80_VERA_READS.md','emulator/third_party/chips/LICENSE',
     'emulator/third_party/chips/README.md','emulator/third_party/chips/w65c02.h',
     'emulator/third_party/chips/z80.h','emulator/third_party/vera-reference/LICENSE',
     'emulator/third_party/vera-reference/README.md')

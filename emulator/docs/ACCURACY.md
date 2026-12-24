@@ -8,7 +8,9 @@ on Z80, whose captured prefix matches. The new R48 compatibility profile
 matches all 154 controlled installed-module observations and independent
 candidate-RTL FX, audio and graphics traces. Both real guests and desktop
 sessions pass the scoped checks. Exact original source identity, physical FX
-workloads and electrical timing remain separate. [Profile and evidence](R48_PROFILE.md).
+workloads beyond the bounded comparison and electrical timing remain separate.
+The observed Z80 lack of FX read events has its own named default board profile;
+the independent R48 reference stays selectable. [Profile and evidence](R48_PROFILE.md).
 
 ## Existing-system acceptance, 2026-12-22
 

@@ -22,7 +22,7 @@ int main(int argc,char **argv)
     CHECK(DeleteFileA(base)); snprintf(file,sizeof file,"%s settings.ini",base);
     desktop_settings_load(&a,root,file);
     CHECK(a.selected==0 && a.cpu[0].mhz==10 && a.cpu[1].mhz==10);
-    CHECK(a.cpu[0].vera_profile==1 && a.cpu[1].vera_profile==1);
+    CHECK(a.cpu[0].vera_profile==1 && a.cpu[1].vera_profile==2);
     CHECK(!a.cpu[0].rtc_present && a.cpu[1].rtc_present);
     CHECK(!a.cpu[0].serial && !a.cpu[1].serial);
     CHECK(a.cpu[0].show_info && a.cpu[1].show_info);
@@ -70,7 +70,7 @@ int main(int argc,char **argv)
     CHECK(b.selected==1 && b.cpu[0].mhz==8 && b.cpu[1].mhz==20);
     CHECK(b.cpu[0].serial && !b.cpu[1].serial && b.cpu[0].turbo && b.cpu[1].muted && b.cpu[1].keyboard_port==4);
     CHECK(b.cpu[0].show_info && !b.cpu[1].show_info);
-    CHECK(b.cpu[0].vera_profile==0 && b.cpu[1].vera_profile==1);
+    CHECK(b.cpu[0].vera_profile==0 && b.cpu[1].vera_profile==2);
     CHECK(b.cpu[0].rtc_present && !b.cpu[1].rtc_present);
     CHECK(b.cpu[0].bindings.keys[0]=='F' && b.cpu[0].bindings.buttons[0]==2 && b.cpu[0].bindings.buttons[1]==1);
     CHECK(b.cpu[1].bindings.keys[0]=='G');
@@ -93,7 +93,7 @@ int main(int argc,char **argv)
     CHECK(WritePrivateProfileStringA("6502","PadKeyB","256",file));
     desktop_settings_load(&a,root,file);
     CHECK(a.cpu[0].mhz==10 && a.cpu[1].mhz==10 && a.cpu[1].keyboard_port==0);
-    CHECK(a.cpu[0].vera_profile==1 && a.cpu[1].vera_profile==1);
+    CHECK(a.cpu[0].vera_profile==1 && a.cpu[1].vera_profile==2);
     CHECK(a.cpu[0].bindings.keys[0]=='Z' && a.cpu[1].bindings.keys[0]=='G');
     snprintf(base,sizeof base,"%s\\relative rom.bin",root); CHECK(!strcmp(a.cpu[0].rom,base));
     CHECK(DeleteFileA(file));

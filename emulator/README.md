@@ -156,9 +156,12 @@ the default profiles leave UART and VERA CPU IRQ inputs disconnected. Apps poll
 the flags normally. CPU interrupt-delivery fixtures explicitly connect a test
 wire and do not alter the profiles.
 
-The CLI and desktop default to the R48.156.1 compatibility profile established
+The CLI and desktop default to the R48.156.1 compatibility profiles established
 from the installed module's register capture and independently checked R48
-candidate RTL. Use `--vera-profile rev4` for the older reference contract;
+candidate RTL: `r48.156.1` on 6502 and `r48.156.1-z80` on Z80. The latter retains
+the installed Z80 board's measured lack of FX read events. Select
+`--vera-profile r48.156.1` for the independent R48 reference on either CPU,
+or `--vera-profile rev4` for the older contract;
 the desktop Settings dialog offers both profiles separately for each CPU.
 The rev4 profile ignores reserved CTRL bits and reports newer version probes
 unavailable. [R48 coverage and remaining boundaries](docs/R48_PROFILE.md). Sprite

@@ -236,11 +236,15 @@ inferring it from software tests.
    older snapshots restore it. RTC defaults match the installed boards.
    The guest SPI-mask fix passes production-driver explicit/Auto-TX and both
    guest boot checks. No further flash dump or speed work is required.
-9. Physical follow-up: [VERAFX and CRC-first PC capture](hardware/VERA_FX_COMPATIBILITY.md)
-   are built, staged and validated for both CPUs. Updated SD cards are needed
-   for those bounded FX observations and the new STAGE0/SYSTEM/SD.COM boot
-   check. Existing ROMs work; JP1 remains OPEN. Electrical/analog measurements
-   and composite/interlace presentation remain separate boundaries.
+9. Physical follow-up: both updated SDK/card identities match by CRC32 and
+   the 6502 FX comparison passes. The Z80 explicit-address C workload was sent
+   through the existing DEBUG serial RAM loader, avoiding another card update.
+   It confirms working write paths but absent FX read events; the named default
+   Z80 board profile now matches those observations and both real guests.
+   [Evidence and read-interface boundary](../emulator/docs/Z80_VERA_READS.md).
+   VERAFX2 is staged for future normal-app use. Existing ROMs work; JP1 stays
+   OPEN. Electrical/analog measurements and composite/interlace presentation
+   remain separate boundaries; no further card update is needed for this check.
 10. Actions follow-up: the Windows job passed tests/package acceptance but
     inherited exit code 1 from an expected rejection. The script now returns
     success explicitly and the Actions-style wrapper regression passes.

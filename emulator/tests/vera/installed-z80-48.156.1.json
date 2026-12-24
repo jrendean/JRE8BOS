@@ -1,0 +1,31 @@
+{
+    "firmware":  "48.156.1",
+    "cpu":  "Z84C0010PEG",
+    "cpu_hz":  10000000,
+    "port":  "COM4",
+    "uart_baud":  38400,
+    "probe_crc32":  "7E914EEA",
+    "observation_crc32":  "07F1A38E",
+    "observation_sha256":  "E3BCF8604DE8C11D2DB2F7465C7F74F1E5A04AF5BA2A841F1D5EF26F11A67EBA",
+    "repeat_matches":  true,
+    "post_probe_directory_passed":  true,
+    "full_image":  "same as 6502 by explicit user assumption; captured first 4096 bytes match",
+    "source_revision":  "unidentified; public r47_p1 is behavioral candidate",
+    "data_read_address_steps":  [
+                                    0,
+                                    0
+                                ],
+    "fx_cache_fill_on_read":  false,
+    "fx_accumulate_on_read":  false,
+    "spi_autotx_read_event":  "not physically established by this workload",
+    "electrical_cause":  "unidentified",
+    "ram_workload":  {
+                         "bytes":  1812,
+                         "base":  "6000",
+                         "entry":  "6155",
+                         "sha256":  "00041D4B22E5B83E4526F245F7A5409192F7310C458FE88BED5E703483D0F29E",
+                         "transport":  "existing DEBUG LOADHEX/RUN; per-record Intel HEX checksums; no SD write",
+                         "scratch":  "64 bytes at 1F000 explicitly addressed, restored and verified",
+                         "repeat_matches":  true
+                     }
+}

@@ -1,5 +1,15 @@
 # Installed VERA compatibility observation
 
+The Z80 capture is now retained independently as
+`emulator/tests/vera/installed-z80-48.156.1.txt` (CRC32 `07F1A38E`). It matches
+the banks/flags but not DATA read increments: 136 byte differences from the
+reference are confined to increment results. The named Z80 board mode matches
+all 154 controlled rows. An explicit-address RAM workload confirms absent
+FX read events with working cache/nibble/transparency/multiply writes.
+[Measurements, serial loader and limits](../../emulator/docs/Z80_VERA_READS.md).
+Both installed SDK updates are now verified through on-card CRC32, not file
+hexdumps; the user-directed same-image assumption remains unchanged.
+
 The complete installed image is identified as R48.156.1 by matching 6502 flash
 backups. The Z80 uses the same image as a user-directed working assumption;
 its independently captured first 4 KiB match. Another full Z80 dump is not a

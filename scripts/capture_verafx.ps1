@@ -32,9 +32,11 @@ try {
     $directory=Read-Console -Milliseconds 30000 -Prompt;$text+=$directory
     if($directory -notmatch ' entries' -or $directory -notmatch '(?m)A:\\>\s*$') { throw 'DIR did not complete after VERAFX.' }
     $record=[ordered]@{machine=$Machine;port=$PortName;utc=[DateTime]::UtcNow.ToString('o');file_crc32=$crc;
-        reports=$reports;repeat_matches=($reports[0].data -ceq $reports[1].data);directory_passed=$true}
+        expected_profile=$(if($Machine -eq 'z80'){'r48.156.1-z80'}else{'r48.156.1'});
+        reports=$reports;repeat_matches=($reports[0].data -ceq $reports[1].data -and $reports[0].read_steps -ceq $reports[1].read_steps);directory_passed=$true}
     $record | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $target -Encoding UTF8
-    if(!$record.repeat_matches -or !$reports[0].matches -or !$reports[1].matches) { throw "FX compatibility differs; results retained at $target" }
+    $matched=if($Machine -eq 'z80'){$reports[0].z80_matches -and $reports[1].z80_matches}else{$reports[0].matches -and $reports[1].matches}
+    if(!$record.repeat_matches -or !$matched) { throw "FX compatibility differs; results retained at $target" }
     Write-Output "PASS: $Machine on-card CRC32 $crc; both 29-byte FX observations match, scratch restored and DIR passed. Saved $target"
 } finally {
     try { if($text) { [IO.File]::WriteAllText($log,$text) } }

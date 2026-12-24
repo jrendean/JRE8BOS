@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[ValidateSet('rev4','r48.156.1')][string]$VeraProfile='rev4')
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[ValidateSet('rev4','r48.156.1','installed')][string]$VeraProfile='rev4')
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $repo 'scripts/vera_compat_report.ps1')
@@ -40,7 +40,8 @@ foreach($board in @('6502','z80')) {
         Check ($a.dcsel_mask -eq 2 -and !$a.version) 'Legacy emulator was relabeled as installed hardware.'
     } else {
         Check ($a.dcsel_mask -eq 126 -and $a.version -eq '48.156.1') 'R48 guest did not see the selected profile.'
-        $physical=ConvertFrom-VeraCompatReport (Get-Content -LiteralPath (Join-Path $repo 'emulator/tests/vera/installed-48.156.1.txt') -Raw)
+        $fixture=if($VeraProfile -eq 'installed' -and $board -eq 'z80'){'emulator/tests/vera/installed-z80-48.156.1.txt'}else{'emulator/tests/vera/installed-48.156.1.txt'}
+        $physical=ConvertFrom-VeraCompatReport (Get-Content -LiteralPath (Join-Path $repo $fixture) -Raw)
         Check (@(Compare-VeraCompatReport $physical $a).Count -eq 0) 'Actual guest observations differ from installed hardware.'
     }
     Check (@(Compare-VeraCompatReport $a $b).Count -eq 0) 'Repeated guest observations differ.'

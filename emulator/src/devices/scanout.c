@@ -59,7 +59,7 @@ void emu_scanout_tick(emu_vera *v)
     }
     p->coord_x[1]=p->coord_x[0]; p->coord_y[1]=p->coord_y[0];
     p->coord_x[0]=(uint16_t)x; p->coord_y[0]=(uint16_t)y;
-    const uint8_t *palette=v->profile==EMU_VERA_R48?v->palette:v->vram+0x1fa00;
+    const uint8_t *palette=v->profile!=EMU_VERA_REV4?v->palette:v->vram+0x1fa00;
     p->palette=(uint16_t)(palette[color*2]|((palette[color*2+1]&15)<<8));
     /* All RAM ports read before writes. At a bank switch the output mux
      * selects the other bank's registered read from this same edge. */
@@ -68,13 +68,13 @@ void emu_scanout_tick(emu_vera *v)
     uint16_t switched_dest=p->sprites[next_bank][idx&1023];
     emu_graphics_inputs in={0};
     in.regs[0]=v->regs+13; in.regs[1]=v->regs+20;
-    in.vram=v->vram; in.attrs=v->profile==EMU_VERA_R48?v->sprite_attrs:v->vram+0x1fc00;
-    in.r48=v->profile==EMU_VERA_R48;
+    in.vram=v->vram; in.attrs=v->profile!=EMU_VERA_REV4?v->sprite_attrs:v->vram+0x1fc00;
+    in.r48=v->profile!=EMU_VERA_REV4;
     in.layers[0]=p->layers[0][bank]; in.layers[1]=p->layers[1][bank]; in.sprites=p->sprites[bank];
     in.line=p->scaled_y>>7; in.enabled[0]=(video&16)!=0; in.enabled[1]=(video&32)!=0;
     in.start=p->start; in.frame_done=x==799 && y==479;
-    in.cpu=v->profile==EMU_VERA_R48?v->fx.ib_access:(p->cpu_slots&1)!=0;
-    in.cpu_addr=v->profile==EMU_VERA_R48?v->fx.ib_address>>2:(v->bus.delay==3 && v->bus.write?v->bus.address:v->bus.fetch_address)>>2;
+    in.cpu=v->profile!=EMU_VERA_REV4?v->fx.ib_access:(p->cpu_slots&1)!=0;
+    in.cpu_addr=v->profile!=EMU_VERA_REV4?v->fx.ib_address>>2:(v->bus.delay==3 && v->bus.write?v->bus.address:v->bus.fetch_address)>>2;
     p->cpu_slots>>=1;
     for(unsigned i=0;i<2;++i) {
         emu_layer_engine *l=&p->engine.layer[i];
@@ -100,7 +100,7 @@ void emu_scanout_tick(emu_vera *v)
     if(x==799) p->scaled_x=0;
     p->bank=next_bank!=0; p->x=(uint16_t)(x==799?0:x+1);
     v->render_started=p->vertical; v->render_y=p->scaled_y;
-    if(v->profile==EMU_VERA_R48) { r48_bus_tick(v); return; }
+    if(v->profile!=EMU_VERA_REV4) { r48_bus_tick(v); return; }
     /* The CPU register stage is followed by IB write, prefetch read and
      * result-latch edges. Dedicated palette/attribute RAM is read-before-write. */
     emu_vera_bus *b=&v->bus;

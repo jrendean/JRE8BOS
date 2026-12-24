@@ -5,7 +5,9 @@
 #include "audio.h"
 #include "graphics.h"
 #include "fx.h"
-enum { EMU_VERA_REV4=0,EMU_VERA_R48=1 };
+/* Z80 board observations retain DATA/cache/MAC reads without FX events.
+ * This is a measured host-cycle compatibility mode, not a different bitstream. */
+enum { EMU_VERA_REV4=0,EMU_VERA_R48=1,EMU_VERA_R48_Z80=2 };
 #define EMU_VERA_R48_STATE_BYTES 1605
 typedef struct {
     uint32_t address,fetch_address;

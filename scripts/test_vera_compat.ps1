@@ -1,4 +1,4 @@
-param([string]$AppRoot='output',[string]$RomRoot='output/rom',[ValidateSet('rev4','r48.156.1')][string]$VeraProfile='rev4')
+param([string]$AppRoot='output',[string]$RomRoot='output/rom',[ValidateSet('rev4','r48.156.1','installed')][string]$VeraProfile='installed')
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'toolchain.ps1')

@@ -126,8 +126,9 @@ int main(int argc,char **argv)
     board=emu_board_find(argv[1]); if(!board) return 2;
     prefix=argv[5]; machine=malloc(sizeof *machine); if(!machine) return 1;
     emu_machine_init(machine,board);
-    CHECK(argc==6 || !strcmp(argv[6],"rev4") || !strcmp(argv[6],"r48.156.1"));
-    CHECK(emu_vera_set_profile(&machine->vera,argc==7 && !strcmp(argv[6],"rev4")?EMU_VERA_REV4:EMU_VERA_R48)==EMU_OK);
+    CHECK(argc==6 || !strcmp(argv[6],"rev4") || !strcmp(argv[6],"r48.156.1") || !strcmp(argv[6],"installed"));
+    CHECK(emu_vera_set_profile(&machine->vera,argc==7 && !strcmp(argv[6],"rev4")?EMU_VERA_REV4:
+        (argc==6 || !strcmp(argv[6],"installed")) && board->id==EMU_Z80?EMU_VERA_R48_Z80:EMU_VERA_R48)==EMU_OK);
     CHECK(emu_rom_load(machine,argv[2])==EMU_OK && emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
     CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK);
     snprintf(path,sizeof path,"%s.serial",prefix); capture=fopen(path,"wbx"); CHECK(capture);
@@ -147,7 +148,7 @@ int main(int argc,char **argv)
     }
     offset=command("VERA STATUS"); CHECK(strstr(serial+offset,"VERA DC_VIDEO=$"));
     offset=command("VERA PSG STATUS");
-    CHECK(machine->vera.profile==EMU_VERA_R48?strstr(serial+offset,"56 30 9C 01")!=NULL:strstr(serial+offset,"version register unavailable")!=NULL);
+    CHECK(machine->vera.profile!=EMU_VERA_REV4?strstr(serial+offset,"56 30 9C 01")!=NULL:strstr(serial+offset,"version register unavailable")!=NULL);
     frames_before=machine->vera.frames; audio_begin("psg-pulse-both");
     offset=command("VERA PSG TEST PULSE BOTH"); audio_end();
     CHECK(strstr(serial+offset,"PSG test: mirror OK") && machine->vera.frames-frames_before>=120);

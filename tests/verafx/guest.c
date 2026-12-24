@@ -21,14 +21,22 @@ static unsigned command(const char *text) {
     wait_prompt(start);return start;
 }
 int main(int argc,char **argv) {
-    CHECK(argc==5);m=malloc(sizeof *m);CHECK(m);emu_machine_init(m,emu_board_find(argv[1]));
-    CHECK(emu_vera_set_profile(&m->vera,EMU_VERA_R48)==EMU_OK);
+    CHECK(argc==5 || argc==7);m=malloc(sizeof *m);CHECK(m);emu_machine_init(m,emu_board_find(argv[1]));
+    CHECK(emu_vera_set_profile(&m->vera,m->board->id==EMU_Z80?EMU_VERA_R48_Z80:EMU_VERA_R48)==EMU_OK);
     CHECK(emu_rom_load(m,argv[2])==EMU_OK && emu_sd_open(&m->vera.card,argv[3])==EMU_OK);
     m->uart.output=output;CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);wait_prompt(0);
+    if(argc==7) {
+        uint8_t bytes[0x1800];FILE *binary=fopen(argv[5],"rb");CHECK(binary && m->board->id==EMU_Z80);
+        size_t count=fread(bytes,1,sizeof bytes,binary);CHECK(count && count<sizeof bytes && fgetc(binary)==EOF && !fclose(binary));
+        for(unsigned i=0;i<count;++i) { emu_bus_access access={m->now,0x6000+i,EMU_MEMORY,EMU_WRITE,bytes[i]};CHECK(emu_machine_access(m,&access)==EMU_OK); }
+    }
     for(unsigned i=0;i<64;++i) m->vera.vram[0x1f000+i]=(uint8_t)(i*37+13);
     for(unsigned attempt=0;attempt<2;++attempt) {
-        unsigned start=command("VERAFX\r");
-        CHECK(strstr(serial+start,"VERAFX1 30 9C 01 12 34 56 78 1E 3E 5E 7E EE 20 EE 04 A7 FA FF FF FF F4 FF FF FF FA FF FF FF A1 A2 A3 A4 RESTORED"));
+        char launch[64];snprintf(launch,sizeof launch,argc==7?"DEBUG RUN $%s\r":"VERAFX\r",argc==7?argv[6]:"");
+        unsigned start=command(launch);
+        CHECK(strstr(serial+start,m->board->id==EMU_Z80?
+            "VERAFX2 30 9C 01 12 34 56 78 1E 3E 5E 7E EE 20 EE 04 A7 FA FF FF FF FA FF FF FF FA FF FF FF FE FF 03 00 READ 00 00 RESTORED":
+            "VERAFX2 30 9C 01 12 34 56 78 1E 3E 5E 7E EE 20 EE 04 A7 FA FF FF FF F4 FF FF FF FA FF FF FF A1 A2 A3 A4 READ 01 01 RESTORED"));
         for(unsigned i=0;i<64;++i) CHECK(m->vera.vram[0x1f000+i]==(uint8_t)(i*37+13));
         CHECK(!m->vera.fx.control && !m->vera.fx.cache && !m->vera.fx.accumulator);
     }

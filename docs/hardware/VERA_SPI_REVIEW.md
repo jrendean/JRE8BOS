@@ -9,6 +9,13 @@ This resolves the earlier register-mask question. The shared guest driver now
 uses `02/04`, matching both the observed module and the existing emulator.
 No emulator workaround for the old guest constants is added.
 
+Both cards have since been updated and booted. On-card CRC32 now matches the
+staged STAGE0.BIN, SYSTEM.BIN and SD.COM on each CPU, and repeated utility file
+reads/DIR work. Retained identities: `emulator/tests/vera/installed-sdk-files.json`.
+The separate Z80 FX read-event observation does not establish SPI Auto-TX
+read-event timing; that physical behavior remains unmeasured. The shipped
+SDK continues to use explicit SPI payload transfers.
+
 The real portable guest driver is tested against the production VERA/card
 model for SDHC slow initialization, explicit and Auto-TX reads, overlay writes
 and unchanged base bytes. Established SDSC byte-addressed framing is checked

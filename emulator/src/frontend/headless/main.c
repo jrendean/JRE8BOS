@@ -20,7 +20,7 @@ static void usage(void)
          "Clock frequency must be explicit (1..1000000000 Hz).\n"
          "Serial: --uart-hz HZ --serial-in FILE --serial-start-ms MS --serial-out FILE\n"
          "Storage: --sd-image FILE (read-only base), --sd-mode sdhc|sdsc\n"
-         "Video: --vera-profile r48.156.1|rev4 (default r48.156.1; snapshot restores its profile)\n"
+         "Video: --vera-profile r48.156.1|r48.156.1-z80|rev4 (board default; snapshot restores its profile)\n"
          "         --sd-overlay-in FILE --sd-overlay-out FILE (omit output to discard writes)\n"
          "State: --snapshot-in FILE --snapshot-out FILE --replay FILE\n"
          "Input: --adapter-firmware FILE (ATtiny861A raw flash; optional)\n"
@@ -194,7 +194,7 @@ int main(int argc, char **argv)
         ((snapshot_in || snapshot_out || debug_path || replay_path || digest_out || firmware) && !rom) || (replay_path && (debug_path || serial_in)) ||
         (snapshot_in && overlay_in) ||
         (sd_mode && strcmp(sd_mode,"sdsc") && strcmp(sd_mode,"sdhc")) ||
-        (vera_profile && strcmp(vera_profile,"rev4") && strcmp(vera_profile,"r48.156.1")) ||
+        (vera_profile && strcmp(vera_profile,"rev4") && strcmp(vera_profile,"r48.156.1") && strcmp(vera_profile,"r48.156.1-z80")) ||
         (rtc && strcmp(rtc,"present") && strcmp(rtc,"absent"))) { usage(); return 2; }
     if (rom && trace_path && strcmp(rom, trace_path) == 0) {
         fputs("ROM and trace paths must differ.\n", stderr); return 2;
@@ -215,7 +215,11 @@ int main(int argc, char **argv)
     machine = malloc(sizeof *machine);
     if (!machine) return 1;
     emu_machine_init(machine, board);
-    (void)emu_vera_set_profile(&machine->vera,vera_profile && !strcmp(vera_profile,"rev4")?EMU_VERA_REV4:EMU_VERA_R48);
+    {
+        uint8_t profile=board->id==EMU_Z80?EMU_VERA_R48_Z80:EMU_VERA_R48;
+        if(vera_profile) profile=!strcmp(vera_profile,"rev4")?EMU_VERA_REV4:!strcmp(vera_profile,"r48.156.1")?EMU_VERA_R48:EMU_VERA_R48_Z80;
+        (void)emu_vera_set_profile(&machine->vera,profile);
+    }
     if(rtc?!strcmp(rtc,"absent"):board->id==EMU_6502) emu_rtc_power(&machine->gpio.rtc,false,false);
     if(firmware) {
         result=emu_adapter_load(&machine->gpio.adapter,firmware,0);

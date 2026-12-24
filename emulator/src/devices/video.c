@@ -6,7 +6,7 @@
 static unsigned byte(const emu_vera *v,unsigned address)
 { return v->vram[address&0x1ffffu]; }
 static unsigned sprite_byte(const emu_vera *v,unsigned index)
-{ return v->profile==EMU_VERA_R48?v->sprite_attrs[index]:byte(v,0x1fc00+index); }
+{ return v->profile!=EMU_VERA_REV4?v->sprite_attrs[index]:byte(v,0x1fc00+index); }
 static unsigned packed(const emu_vera *v,unsigned base,unsigned pixel,unsigned bpp)
 {
     unsigned bit=pixel*bpp;
@@ -39,7 +39,7 @@ static unsigned layer(const emu_vera *v,unsigned index,unsigned x,unsigned y)
     if(attr&4) tx=w-1-tx;
     if(attr&8) ty=h-1-ty;
     color=packed(v,base+tile*w*h*bpp/8,ty*w+tx,bpp);
-    return palette_offset(color,(attr>>4)|((v->profile==EMU_VERA_R48 && (config&8))?8:0));
+    return palette_offset(color,(attr>>4)|((v->profile!=EMU_VERA_REV4 && (config&8))?8:0));
 }
 uint8_t emu_vera_sprite_line(const emu_vera *v,unsigned y,uint16_t *line)
 {
@@ -95,8 +95,8 @@ void emu_vera_render(const emu_vera *v,uint32_t *pixels)
     unsigned left=v->composer[1][0]*4,right=v->composer[1][1]*4;
     unsigned top=v->composer[1][2]*2,bottom=v->composer[1][3]*2;
     for(i=0;i<256;++i) {
-        unsigned gb=v->profile==EMU_VERA_R48?v->palette[i*2]:byte(v,0x1fa00+i*2);
-        unsigned r=(v->profile==EMU_VERA_R48?v->palette[i*2+1]:byte(v,0x1fa01+i*2))&15;
+        unsigned gb=v->profile!=EMU_VERA_REV4?v->palette[i*2]:byte(v,0x1fa00+i*2);
+        unsigned r=(v->profile!=EMU_VERA_REV4?v->palette[i*2+1]:byte(v,0x1fa01+i*2))&15;
         palette[i]=(r*17<<16)|((gb>>4)*17<<8)|(gb&15)*17;
     }
     for(y=0;y<EMU_VIDEO_HEIGHT;++y) {

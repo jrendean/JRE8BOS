@@ -11,6 +11,11 @@ All 154 controlled BANK/HIGH/INC/SPI observations in the retained installed
 treated as a controlled value. This establishes the observed register map;
 it does not identify the exact source of the captured bitstream.
 
+The separate `r48.156.1-z80` profile additionally reproduces the installed Z80
+board's observed lack of FX read events. It matches that board's independent
+154-row observation and explicit-address RAM workload. It is the Z80 frontend
+default; the 6502 uses the reference R48 profile. [Measurements and exact scope](Z80_VERA_READS.md).
+
 Runtime checks exercise registered writes and prefetch, independent port
 caches, byte/nibble increments, cache write masks/transparency, dedicated
 palette/sprite views and MAC peek versus access side effects. CPU DATA reads
@@ -25,10 +30,12 @@ restore the older rev4 profile automatically. The frontend must select the
 profile before boot; changing it resets the VERA device.
 
 VGA output is covered. Composite/RGB15k output and interlace presentation,
-physical FX workloads, CDC/electrical timing and analog output remain outside
+additional physical FX modes, CDC/electrical timing and analog output remain outside
 the evidence above. The 6502 has no audio amplifier. No new flash dump or
 timing instrument is required to continue software integration.
 
 The normal [VERAFX app and PC capture](../../docs/hardware/VERA_FX_COMPATIBILITY.md)
 are built, staged and validated with both actual guests. Physical cache,
-transparency, nibble and signed MAC observations await the updated cards.
+transparency, nibble and signed multiply observations now pass; the captured
+Z80 read-event limitations are retained explicitly rather than treated as
+reference-module parity. Both updated SDK/card file identities pass CRC32.

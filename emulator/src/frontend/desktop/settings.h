@@ -9,7 +9,7 @@ enum { DESKTOP_CPU_COUNT=2,DESKTOP_SPEED_COUNT=8 };
 extern const unsigned desktop_speeds[DESKTOP_SPEED_COUNT];
 extern const char *const desktop_cpu_names[DESKTOP_CPU_COUNT];
 typedef struct {
-    unsigned mhz,keyboard_port;
+    unsigned mhz,keyboard_port,vera_profile;
     emu_pad_bindings bindings;
     bool serial,turbo,muted,show_info;
     char rom[DESKTOP_PATH_CAPACITY],image[DESKTOP_PATH_CAPACITY];

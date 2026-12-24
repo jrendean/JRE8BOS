@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$FixtureRoot)
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[ValidateSet('rev4','r48.156.1')][string]$VeraProfile='rev4')
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $repo 'scripts/vera_compat_report.ps1')
@@ -36,7 +36,13 @@ foreach($board in @('6502','z80')) {
     $a=ConvertFrom-VeraCompatReport $text
     $b=ConvertFrom-VeraCompatReport (Get-Content -LiteralPath (Join-Path $FixtureRoot "$board/report-2.txt") -Raw)
     Check ($a.restored -and $b.restored -and $a.increments -and $b.increments) 'Guest observer failed restoration or increment capture.'
-    Check ($a.dcsel_mask -eq 2 -and !$a.version) 'Legacy emulator was relabeled as installed hardware.'
+    if($VeraProfile -eq 'rev4') {
+        Check ($a.dcsel_mask -eq 2 -and !$a.version) 'Legacy emulator was relabeled as installed hardware.'
+    } else {
+        Check ($a.dcsel_mask -eq 126 -and $a.version -eq '48.156.1') 'R48 guest did not see the selected profile.'
+        $physical=ConvertFrom-VeraCompatReport (Get-Content -LiteralPath (Join-Path $repo 'emulator/tests/vera/installed-48.156.1.txt') -Raw)
+        Check (@(Compare-VeraCompatReport $physical $a).Count -eq 0) 'Actual guest observations differ from installed hardware.'
+    }
     Check (@(Compare-VeraCompatReport $a $b).Count -eq 0) 'Repeated guest observations differ.'
     $a | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $FixtureRoot "$board/reference.json")
     Reject { ConvertFrom-VeraCompatReport ($text.Replace('VERACOMP1 END','VERACOMP1 MISSING')) }

@@ -50,6 +50,13 @@ def test(exe, root, board):
     run(exe, common + ["--cycles", 731, "--snapshot-in", first, "--digest-out", manifest])
     fields = dict(line.split("=", 1) for line in manifest.read_text().splitlines())
     assert fields["format"] == "J8RUN1" and fields["cpu_hz"] == "10000000"
+    assert fields["vera_profile"] == "r48.156.1"
+    legacy = root / f"{board}-rev4.state"
+    run(exe, common + ["--cycles", 17, "--vera-profile", "rev4", "--snapshot-out", legacy])
+    legacy_manifest = root / f"{board}-rev4.run"
+    run(exe, common + ["--cycles", 1, "--snapshot-in", legacy, "--digest-out", legacy_manifest])
+    assert "vera_profile=rev4\n" in legacy_manifest.read_text()
+    run(exe, common + ["--cycles", 1, "--vera-profile", "invalid"], 2)
     assert fields["state_sha256"] == expected.read_bytes()[-32:].hex()
     assert fields["rom_sha256"] == hashlib.sha256(data).hexdigest()
     assert fields["sd_base_sha256"] == hashlib.sha256(base).hexdigest()
@@ -106,9 +113,9 @@ def test_legacy_snapshots(exe, root):
         if version == 5:
             args += ["--adapter-firmware", firmware]
         run(exe, args + ["--cycles", 64, "--snapshot-in", state, "--snapshot-out", converted])
-        assert converted.read_bytes()[:8] == b"J8STATE\x09"
+        assert converted.read_bytes()[:8] == b"J8STATE\x0a"
         run(exe, args + ["--cycles", 64, "--snapshot-in", converted])
-    print("PASS: archived snapshot formats 1-5 migrate and resume in format 9")
+    print("PASS: archived snapshot formats 1-5 migrate and resume in format 10")
 
 
 if __name__ == "__main__":

@@ -122,10 +122,12 @@ int main(int argc,char **argv)
     char path[2048]; unsigned offset,i,before_x,before_y; uint64_t frames_before,start;
     const emu_board *board;
     setvbuf(stdout,NULL,_IONBF,0);
-    if(argc!=6) { fputs("Usage: app-tests CPU ROM SDIMAGE STAGED_FOLDER OUTPUT_PREFIX\n",stderr); return 2; }
+    if(argc!=6 && argc!=7) { fputs("Usage: app-tests CPU ROM SDIMAGE STAGED_FOLDER OUTPUT_PREFIX [rev4|r48.156.1]\n",stderr); return 2; }
     board=emu_board_find(argv[1]); if(!board) return 2;
     prefix=argv[5]; machine=malloc(sizeof *machine); if(!machine) return 1;
     emu_machine_init(machine,board);
+    CHECK(argc==6 || !strcmp(argv[6],"rev4") || !strcmp(argv[6],"r48.156.1"));
+    CHECK(emu_vera_set_profile(&machine->vera,argc==7 && !strcmp(argv[6],"rev4")?EMU_VERA_REV4:EMU_VERA_R48)==EMU_OK);
     CHECK(emu_rom_load(machine,argv[2])==EMU_OK && emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
     CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK);
     snprintf(path,sizeof path,"%s.serial",prefix); capture=fopen(path,"wbx"); CHECK(capture);
@@ -144,7 +146,8 @@ int main(int argc,char **argv)
         puts("PASS: unchanged LCD app initializes HD44780 and wraps through all four 20-character rows");
     }
     offset=command("VERA STATUS"); CHECK(strstr(serial+offset,"VERA DC_VIDEO=$"));
-    offset=command("VERA PSG STATUS"); CHECK(strstr(serial+offset,"version register unavailable"));
+    offset=command("VERA PSG STATUS");
+    CHECK(machine->vera.profile==EMU_VERA_R48?strstr(serial+offset,"56 30 9C 01")!=NULL:strstr(serial+offset,"version register unavailable")!=NULL);
     frames_before=machine->vera.frames; audio_begin("psg-pulse-both");
     offset=command("VERA PSG TEST PULSE BOTH"); audio_end();
     CHECK(strstr(serial+offset,"PSG test: mirror OK") && machine->vera.frames-frames_before>=120);

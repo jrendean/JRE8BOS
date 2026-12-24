@@ -86,7 +86,20 @@ FX/graphics/audio snapshot continuations. The independent R48 audio and
 graphics traces pass MSVC/GCC, preserving the older fixtures. Snapshot format
 10 retains the profile and pending pipeline; old formats restore rev4.
 [Coverage and remaining boundaries](R48_PROFILE.md). Frontend selection and
-real guest acceptance are the next batch. No physical FX claim is added.
+real guest acceptance now pass: CLI and desktop default to R48.156.1, with
+explicit rev4 selection and per-CPU desktop persistence. Both actual VERACOMP
+guests run twice and match the installed hardware observations, then complete
+DIR. Both full VERA/PSG/GAME runs pass with identical initial GAME frames;
+both desktop packet-input smoke checks pass. CLI continuation, archived
+formats 1-5, overlay/replay and profile restoration pass under GCC. Runtime,
+FX, snapshots and bus checks also pass GCC. No physical FX claim is added.
+
+Evidence: `output/logs/emulator-r48-{guests,apps,desktop,settings}.log`,
+`emulator-r48-cli-gcc-tests.log`, `emulator-r48-runtime-gcc-tests.log`;
+actual app artifacts `output/emulator/vera-apps/a255943eb4124e6b9209958c9241eccc/`
+and desktop artifacts `output/emulator/desktop-smoke/9b726dacff02443d872112d27335f733/`.
+These are targeted gates; the final full suite remains deferred until all
+planned software edits are complete, as the user requested.
 
 The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
 and staged for both CPUs. The shared C observer passes the production rev4

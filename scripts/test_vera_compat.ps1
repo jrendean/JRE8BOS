@@ -1,4 +1,4 @@
-param([string]$AppRoot='output',[string]$RomRoot='output/rom')
+param([string]$AppRoot='output',[string]$RomRoot='output/rom',[ValidateSet('rev4','r48.156.1')][string]$VeraProfile='rev4')
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
@@ -17,13 +17,13 @@ try {
         $before=(Get-FileHash -LiteralPath $image).Hash
         $rom=Join-Path $RomRoot "$board/rom_burn.bin"
         if(![IO.Path]::IsPathRooted($rom)) { $rom=Join-Path $repo $rom }
-        & $exe $board $rom $image $run
+        & $exe $board $rom $image $run $VeraProfile
         if($LASTEXITCODE) { throw "$board VERACOMP guest test failed." }
         if((Get-FileHash -LiteralPath $image).Hash -ne $before) { throw 'Observer modified the base image.' }
     }
-    & ./tests/veracomp/report.ps1 -FixtureRoot $root
+    & ./tests/veracomp/report.ps1 -FixtureRoot $root -VeraProfile $VeraProfile
     & ./tests/veracomp/capture.ps1 -FixtureRoot $root
-    $references=Join-Path $repo 'output/logs/vera-compat'
+    $references=Join-Path $repo "output/logs/vera-compat/$VeraProfile"
     New-Item -ItemType Directory -Force $references | Out-Null
     foreach($board in @('6502','z80')) {
         Copy-Item -LiteralPath (Join-Path $root "$board/reference.json") -Destination (Join-Path $references "$board-reference.json") -Force

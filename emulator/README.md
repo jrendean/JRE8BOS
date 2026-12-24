@@ -156,8 +156,12 @@ the default profiles leave UART and VERA CPU IRQ inputs disconnected. Apps poll
 the flags normally. CPU interrupt-delivery fixtures explicitly connect a test
 wire and do not alter the profiles.
 
-The selected rev4 source ignores reserved CTRL bits, so newer-core version
-probes report unavailable rather than inventing a firmware version. Sprite
+The CLI and desktop default to the R48.156.1 compatibility profile established
+from the installed module's register capture and independently checked R48
+candidate RTL. Use `--vera-profile rev4` for the older reference contract;
+the desktop Settings dialog offers both profiles separately for each CPU.
+The rev4 profile ignores reserved CTRL bits and reports newer version probes
+unavailable. [R48 coverage and remaining boundaries](docs/R48_PROFILE.md). Sprite
 priority follows that RTL: higher Z wins, then lower index at equal Z. The
 4 KiB audio FIFO has 4095 usable bytes because its ring reserves one slot.
 Composite/interlaced mode writes stop as unimplemented; FPGA fetch arbitration,
@@ -333,10 +337,12 @@ Small development images do not represent a commercially conforming SDHC capacit
 transactions, host input and SD overlay. Resume using `--snapshot-in FILE`
 with the same `--machine`, ROM and base image. Supply `--cpu-hz` as usual;
 the snapshot restores its saved frequency and `--cycles` runs additional cycles.
-Snapshots use format 9 with explicit little-endian fields and a checksum,
-including clocked audio/video/bus pipelines, CSD and optional AVR/wire state.
-Formats 1-8
+Snapshots use format 10 with explicit little-endian fields and a checksum,
+including the VERA profile, active FX, clocked audio/video/bus pipelines,
+dedicated display memories, CSD and optional AVR/wire state. Formats 1-9
 remain loadable; previously absent internal state is initialized deterministically.
+Those older formats select rev4 automatically; format 10 restores its saved
+profile regardless of the startup setting. Run manifests include `vera_profile`.
 Firmware snapshots require the same external flash image. The stored state is
 not a native struct dump. It supports the built-in CPU scheduler and excludes
 custom scheduled events and interrupt-acknowledge callbacks. Host terminal

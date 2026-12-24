@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Executable,[ValidateSet('6502','z80','all')][string]$Machine='all')
+param([string]$Executable,[ValidateSet('6502','z80','all')][string]$Machine='all',[ValidateSet('rev4','r48.156.1')][string]$VeraProfile='r48.156.1')
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if(!$Executable) { $Executable=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_app_tests.exe' }
@@ -13,7 +13,7 @@ foreach($board in $boards) {
     & (Join-Path $repoRoot 'scripts/create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
     $before=(Get-FileHash -LiteralPath $image).Hash
     $rom=Join-Path $repoRoot "output/rom/$board/rom_burn.bin"
-    & $Executable $board $rom $image $staged (Join-Path $runRoot $board)
+    & $Executable $board $rom $image $staged (Join-Path $runRoot $board) $VeraProfile
     if($LASTEXITCODE -ne 0) { throw "VERA apps failed for $board; artifacts: $runRoot" }
     if((Get-FileHash -LiteralPath $image).Hash -ne $before) { throw 'Guest changed the read-only base image.' }
     Get-FileHash -Algorithm SHA256 -LiteralPath $rom,(Join-Path $staged 'STAGE0.BIN'),(Join-Path $staged 'SYSTEM.BIN'),(Join-Path $staged 'UTILS/VERA.COM'),(Join-Path $staged 'GAMES/GAME.COM') |

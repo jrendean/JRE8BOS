@@ -6,7 +6,9 @@ is 38400 baud, 8N1, without flow control. No ROM or adapter update was needed.
 
 The [physical observations](APP_WORK_PHYSICAL_20261224.csv) contain 44 matching
 file CRC32 results and 24 passing workflow observations. Expected file identities
-are in the [deployment manifest](APP_WORK_FILES.csv). File contents were checked
+were recorded in the deployment manifest at that source revision (the active
+[deployment manifest](../../apps/APP_WORK_FILES.csv) advances with later packages).
+File contents were checked
 by CRC32, without hexdumps. Raw serial transcripts are under
 `output/logs/app-physical-20261224/`.
 
@@ -40,7 +42,9 @@ by CRC32, without hexdumps. Raw serial transcripts are under
 The user watched both VERA displays during these runs and accepted EDIT and VI's
 appearance on both systems on 2026-12-24.
 
-Physical wheel scrolling, drag selection and mouse-operated dialog buttons
-still await the user's confirmation. Their automated guest workflows pass;
-serial keyboard operation does not establish physical mouse behavior.
+The user confirmed wheel scrolling, drag selection and mouse-operated dialog
+buttons work on both systems. This closes functional acceptance of this package.
+The user also reported slow Open-dialog/list redraws and requested a persistent,
+system-wide wheel-direction preference. Those are separate follow-ups in
+[NEXT_WORK](../../NEXT_WORK.md); this record does not claim their acceptance.
 Both boards were left at their root shell prompts, with serial ports released.

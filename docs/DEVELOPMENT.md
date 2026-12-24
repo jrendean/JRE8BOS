@@ -21,6 +21,12 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - Games must follow [GAME_DEVELOPMENT.md](games/GAME_DEVELOPMENT.md): affected-area
   redraws, bounded input, sustained-input timing checks, visible settings,
   nonblocking audio and complete resource restoration apply from the first build.
+- User direction (2026-12-24): always redraw only what needs to change, across
+  all applications and dialogs. Update changed cells/regions and the old/new
+  selection instead of rebuilding an unchanged screen, frame, labels or buttons.
+  File-list scrolling/paging must preserve dialog chrome. Use a full repaint
+  only when opening/replacing the whole view or recovering invalid display
+  state; verify redraw costs with affected-region and output/timing checks.
 
 - Before implementation, search for existing OS/SDK/platform/build/test helpers.
   Reuse or extend them when contracts agree. Put genuinely shared behavior in
@@ -438,11 +444,11 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 
 ## SD App Layout
 
-- Keep source files under `src/apps/`; their source placement does not need to
-  mirror the SD-card tree.
-- Generated SD roots keep normal shell commands under `OS/`. Stable diagnostics
-  and hardware utilities are placed under `UTILS/`: `HELLO`, `LED`, `LCD`, `VERA`,
-  `DEBUG`, `SD`, `BANK`, `HEXDUMP`, `MEM`, `BENCH`, and `INPUT`.
+- Keep source files under `src/apps/os`, `utils`, `games` and `diag` to mirror
+  their output categories; shared app-linked code belongs in `common`.
+- Generated SD roots keep normal shell commands under `OS/`, hardware utilities
+  under `UTILS/`, games under `GAMES/` and recent VERA diagnostics/benchmarks under
+  `DIAG/`. [Source and staging layout](../src/apps/README.md) owns the grouping.
 - The fixed shell search path makes both OS commands and utilities available by
   bare name; explicit forms such as `OS\DIR` and `UTILS\INPUT api 20` also work.
 

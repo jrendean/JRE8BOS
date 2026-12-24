@@ -34,6 +34,17 @@ static void wait(unsigned int offset,const char* text) {
     while(machine->uart.tx_busy || machine->uart.tx_count) cycles(1000);
 }
 static void send(const char* text) {
+    /* A terminal sends a complete CSI frame on the wire without waiting for
+     * the guest to consume each byte. Keep deliberately split ESC tests below
+     * separate; the producer must not add dispatch-dependent inter-byte gaps. */
+    if(text[0]==27 && text[1]=='[' && text[2] && !text[3]) {
+        uint64_t start=runner.cycles;
+        CHECK(emu_uart_queue_input(&machine->uart,(const uint8_t*)text,3,machine->now)==EMU_OK);
+        while(machine->uart.input_count || machine->uart.rx_busy || machine->uart.rx_count) {
+            CHECK(runner.cycles-start<UINT64_C(100000000));cycles(1000);
+        }
+        return;
+    }
     for(;*text;++text) {
         uint64_t start=runner.cycles;
         uint8_t c=(uint8_t)*text;
@@ -48,6 +59,35 @@ static unsigned int command(const char* text,const char* prompt) {
 }
 static void editkeys(const char* text) {
     for(;*text;++text) { char key[2]={*text,0}; command(key,"\033[?25h"); }
+}
+static void dialog_metric(const char* board,const char* phase,uint64_t started,unsigned int bytes) {
+    printf("DIALOG %s %s: %llu cycles, %u serial bytes\n",board,phase,
+           (unsigned long long)(runner.cycles-started),used-bytes);fflush(stdout);
+}
+static void dialog_nav(unsigned char direction) {
+    unsigned int offset=used;
+    CHECK(emu_gpio_queue_input(&machine->gpio,INPUT_ADAPTER_MSG_KEY_NAV|
+        ((uint32_t)INPUT_ADAPTER_DEV_KEYBOARD<<8)|((uint32_t)direction<<16))==EMU_OK);
+    wait(offset,"\033[?25h");
+}
+static void dialog_writes(unsigned int offset,unsigned int top,unsigned int bottom,unsigned int left,unsigned int right) {
+    unsigned int i=offset,x=65535,y=65535,a,b;unsigned char second,c;
+    /* Independent ANSI observer: unchanged dialog chrome must receive no text
+     * writes during list navigation. Cursor/style sequences are permitted. */
+    while(i<used) {
+        c=(unsigned char)serial[i++];
+        if(c==27 && i<used && serial[i]=='[') {
+            ++i;a=b=0;second=0;
+            while(i<used) {
+                c=(unsigned char)serial[i++];
+                if(c>='@' && c<='~') break;
+                if(c==';') second=1;
+                else if(c>='0' && c<='9') {if(second) b=b*10+c-'0';else a=a*10+c-'0';}
+            }
+            CHECK(c!='J' && c!='K');
+            if(c=='H') {y=a-1;x=b-1;}
+        } else if(c>=32) {CHECK(y>=top && y<=bottom && x>=left && x<=right);++x;}
+    }
 }
 static void preserved(unsigned int offset) {
     CHECK(!strstr(serial+offset,"\033[?1049l"));
@@ -211,6 +251,33 @@ int main(int argc,char** argv) {
         editkeys("\021");footer("Discard all? Y/N: ");command("y","A:\\>");
         printf("ESCAPE %s %u Hz: first response %llu us; arrows, VI mode and EDIT dialog OK\n",
                argv[1],clock_hz,(unsigned long long)elapsed);
+    } else if(!strcmp(argv[4],"edit-dialog-perf") || !strcmp(argv[4],"edit-dialog-baseline")) {
+        uint64_t started;unsigned int bytes,i;unsigned char budget=(unsigned char)!strcmp(argv[4],"edit-dialog-perf");
+        deadline=UINT64_C(200000000);
+        command("CD DGPERF\r","DGPERF>");command("EDIT\r","\033[?25h");
+        started=runner.cycles;bytes=used;editkeys("\017");
+        dialog_metric(argv[1],"open",started,bytes);footer("Open: ");
+        if(budget) CHECK(runner.cycles-started<UINT64_C(20000000) && used-bytes<3000);
+        editkeys("\t");cell(8*256+13*2,'>');
+        started=runner.cycles;bytes=used;dialog_nav(INPUT_ADAPTER_KEY_DOWN);
+        dialog_metric(argv[1],"selection",started,bytes);cell(9*256+13*2,'>');cell(8*256+13*2,' ');
+        if(budget) {CHECK(runner.cycles-started<UINT64_C(800000) && used-bytes<160);dialog_writes(bytes,8,9,12,42);}
+        started=runner.cycles;bytes=used;offset=used;
+        CHECK(emu_gpio_queue_input(&machine->gpio,INPUT_ADAPTER_MSG_MOUSE_WHEEL|((uint32_t)INPUT_ADAPTER_DEV_MOUSE<<8)|((uint32_t)255<<16))==EMU_OK);
+        wait(offset,"\033[?25h");dialog_metric(argv[1],"wheel",started,bytes);cell(10*256+13*2,'>');
+        if(budget) {CHECK(runner.cycles-started<UINT64_C(800000) && used-bytes<160);dialog_writes(bytes,9,10,12,42);}
+        started=runner.cycles;bytes=used;dialog_nav(INPUT_ADAPTER_KEY_RIGHT);
+        dialog_metric(argv[1],"page",started,bytes);cell(8*256+15*2,'1');cell(8*256+16*2,'1');cell(8*256+48*2,' ');
+        if(budget) {CHECK(runner.cycles-started<UINT64_C(8000000) && used-bytes<600);dialog_writes(bytes,8,19,9,70);}
+        started=runner.cycles;bytes=used;dialog_nav(INPUT_ADAPTER_KEY_RIGHT);
+        dialog_metric(argv[1],"last-page",started,bytes);cell(8*256+15*2,'2');cell(8*256+16*2,'3');
+        if(budget) {CHECK(runner.cycles-started<UINT64_C(8000000) && used-bytes<600);dialog_writes(bytes,8,19,9,70);}
+        for(i=9;i<20;++i) cell(i*256+14*2,' ');
+        cell(2*256+9*2,218);cell(22*256+9*2,192);
+        editkeys("A");started=runner.cycles;bytes=used;editkeys("A");
+        dialog_metric(argv[1],"filename",started,bytes);
+        if(budget) {CHECK(runner.cycles-started<UINT64_C(600000) && used-bytes<96);dialog_writes(bytes,4,4,24,65);}
+        editkeys("\033");command("\021","DGPERF>");command("CD \\\r","A:\\>");
     } else if(!strcmp(argv[4],"edit-dialog-navigation")) {
         command("EDIT\r","\033[?25h");editkeys("Z\023");footer("Save as: ");
         dialog_os();editkeys("SCOPE.TXT");mouse_at(20,21);click();footer("Written");

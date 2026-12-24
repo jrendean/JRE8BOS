@@ -733,7 +733,10 @@ test_file_picker:
 
 test_compiler_paths:
 	$(PS_SCRIPT) scripts/test_compiler_paths.ps1 -ToolRoot "$(TOOLROOT)"
-test_edit:
+.PHONY: test_editor_surface
+test_editor_surface:
+	$(PS_SCRIPT) scripts/test_portable_fixture.ps1 -Name editor-surface -Sources tests/editor/surface_test.c -SymbolPrefix surface_test -Z80Define SURFACE_Z80_TEST -Z80LoadAddress 512 -MaxCycles 10000000 -MaxCycles6502 10000000
+test_edit: test_editor_surface
 	$(PS_SCRIPT) scripts/test_edit_guest.ps1
 
 test_vi:

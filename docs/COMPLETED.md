@@ -6,6 +6,11 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Application source/DIAG layout, cancellable filesystem commands and
+  format-16 DOS EDIT/keyboard-only VI accepted on both boards, 2026-12-24.
+  [CRC, serial and user mouse/display evidence](completed/apps/APP_WORK_PHYSICAL_20261224.md).
+  Follow-up dialog performance and global wheel preferences remain active.
+
 - [x] Current 6502/Z80 VGA emulator phase accepted as good enough by user
   direction, 2026-12-23. Final MSVC 29/29 and GCC/Clang 31/31 suites,
   installed-board comparisons and extracted package checks pass.

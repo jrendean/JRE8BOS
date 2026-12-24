@@ -6,8 +6,10 @@ closed; the new behavior below needs confirmation on the updated cards.
 
 2026-12-24 result: both cards' 44 file identities and the serial filesystem/editor
 workflows pass, and the user accepts EDIT/VI appearance on both VERA displays.
-Only physical mouse interaction awaits confirmation.
-[Observations and evidence](APP_WORK_PHYSICAL.md).
+The user also confirms physical wheel, drag and dialog-button controls on both.
+[Observations and evidence](../completed/apps/APP_WORK_PHYSICAL_20261224.md).
+The next update addresses [dialog redraw performance](EDIT_DIALOG_PERF.md) and a
+system-wide wheel-direction preference. Its physical checks remain pending.
 
 ## Card update
 
@@ -67,5 +69,6 @@ ASCII and saves normalize line endings to LF.
 
 In VI, verify an ordinary keyboard edit/save/quit; mouse reports should be ignored.
 The shared buffer transitions still need to preserve the other open document.
-The new controls and presentation require physical feedback; no repeat of the
-historical full editor acceptance or emulator accuracy investigation is needed.
+The controls and presentation above are accepted. The follow-up needs only
+redraw-speed and global wheel-preference feedback; no repeat of the historical
+full editor acceptance or emulator accuracy investigation is needed.

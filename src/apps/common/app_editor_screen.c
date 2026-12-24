@@ -20,7 +20,7 @@ static unsigned char old_x,old_y,cursor_visible;
 #ifdef APP_EDITOR_MODELESS
 app_editor_state* app_editor_display;
 #define display app_editor_display
-static unsigned char panel_left,panel_right,panel_color;
+static unsigned char panel_left,panel_right,panel_color,panel_span;
 #ifdef _Z80
 static char title_path[OS_PATH_MAX];
 static unsigned char title_dirty;
@@ -56,18 +56,27 @@ static void restore_feedback(void) {memcpy(display->message,feedback_backup,WIDT
 void app_editor_screen_row(unsigned char y,const char* text) {
     unsigned char x=0,writing=0;char c;
 #ifdef APP_EDITOR_MODELESS
-    unsigned char read_ok,changed=0,style,style_changed,attribute;
+    unsigned char read_ok,changed=0,style,style_changed,attribute,limit=WIDTH;
+    if(panel_span) {x=panel_left;limit=panel_right;text+=x;}
 #ifdef _Z80
-    char* shown=display->message;
+    char* shown=display->message+x;
 #define SHADOW_CELL (*shown)
 #else
 #define SHADOW_CELL (display->message[x])
 #endif
     read_ok=read_row(y);if(!valid[y]) read_ok=0;
     style=panel_right?panel_left+2+(panel_color==0x61?80:0):1;
-    style_changed=(unsigned char)((valid[y]!=style)|panel_right);
+    /* Panel spans have a fixed color until their style tag changes. Document
+     * selection can change its right edge without changing the left tag. */
+    style_changed=(unsigned char)((valid[y]!=style)|(panel_right && !panel_span));
 #endif
-    while(x<WIDTH) {
+    while(x<
+#ifdef APP_EDITOR_MODELESS
+          limit
+#else
+          WIDTH
+#endif
+         ) {
         c=*text?*text++:' ';
 #ifdef APP_EDITOR_MODELESS
         if(!read_ok || style_changed || SHADOW_CELL!=c) {
@@ -99,8 +108,9 @@ void app_editor_screen_row(unsigned char y,const char* text) {
 #endif
     }
 #ifdef APP_EDITOR_MODELESS
-    valid[y]=(!changed || display->work(display->work_context,display->work_base+APP_EDITOR_WORK_BYTES+(unsigned int)y*WIDTH,
-        (unsigned char*)display->message,WIDTH,1))?style:0;
+    /* A failed partial read cannot publish unknown cells outside its span. */
+    valid[y]=(!changed || ((!panel_span || read_ok) && display->work(display->work_context,display->work_base+APP_EDITOR_WORK_BYTES+(unsigned int)y*WIDTH,
+        (unsigned char*)display->message,WIDTH,1)))?style:0;
     restore_feedback();
 #else
     valid[y]=1;
@@ -113,15 +123,17 @@ void app_editor_screen_panel(unsigned char y,unsigned char left,unsigned char wi
     static const unsigned char left_edge[]={179,218,192,0,195},right_edge[]={179,191,217,0,180};
     unsigned char i,end=left+width-1;
     if(y>=25 || !width || (unsigned int)left+width>WIDTH) return;
-    if(read_row(y)) memcpy(line,display->message,WIDTH);else memset(line,' ',WIDTH);
-    restore_feedback();
-    if(edge==3) {for(i=left;i<=end;++i) line[i]=(char)219;line[WIDTH]=0;app_editor_screen_row(y,line);return;}
-    for(i=left;i<=end;++i) line[i]=edge?(char)196:' ';
-    line[left]=(char)left_edge[edge];line[end]=(char)right_edge[edge];
-    if(selected) line[left+1]='>';
-    for(i=left+2;*text && i<end-1;++i) line[i]=*text++;
+    /* Only this rectangle is consumed. The row renderer reads the shadow once
+     * and preserves untouched cells; composing a panel needs no bank read. */
+    if(edge==3) {for(i=left;i<=end;++i) line[i]=(char)219;}
+    else {
+        for(i=left;i<=end;++i) line[i]=edge?(char)196:' ';
+        line[left]=(char)left_edge[edge];line[end]=(char)right_edge[edge];
+        if(selected) line[left+1]='>';
+        for(i=left+2;*text && i<end-1;++i) line[i]=*text++;
+    }
     line[WIDTH]=0;panel_left=left;panel_right=end+1;panel_color=selected?0x61:0xC0;
-    app_editor_screen_row(y,line);panel_right=0;
+    panel_span=1;app_editor_screen_row(y,line);panel_span=panel_right=0;
 }
 #endif
 static void dec(char* out,unsigned int value) {

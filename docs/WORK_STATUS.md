@@ -64,10 +64,18 @@ Physical follow-up on 2026-12-24 verifies all 44 deployed file CRCs on COM3/6502
 and COM4/Z80. Filesystem checks, VI two-buffer saves and EDIT's keyboard-driven
 Save-as/Open/Find/discard dialogs pass on both boards; all disposable files were
 removed and root prompts restored. The user accepts EDIT/VI appearance on both
-VERA displays. Only physical mouse wheel/drag/dialog-button feedback remains.
-[Physical observations](apps/APP_WORK_PHYSICAL.md) and
+VERA displays and confirms physical wheel/drag/dialog-button controls on both.
+[Physical observations](completed/apps/APP_WORK_PHYSICAL_20261224.md) and
 [scoped handoff](apps/APP_WORK_ACCEPTANCE.md). No new ROM, font/palette asset or
 adapter firmware is required.
+
+The user's follow-up reports slow Open-dialog and file-list redraws and selects
+a persistent system-wide wheel-direction preference. The clipped renderer and
+separate frame/list/path/hint invalidation pass focused checks on both CPUs:
+opening emits 1,982 rather than 10,740 serial bytes; paging emits 384 rather than
+11,059. [Measured scope and bounds](apps/EDIT_DIALOG_PERF.md). Wheel-preference
+integration and the combined final suite/card update remain active. Physical
+acceptance of the preceding package does not establish these new changes.
 
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.

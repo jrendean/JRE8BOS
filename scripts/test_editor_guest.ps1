@@ -1,10 +1,12 @@
 param([ValidateSet('VI','EDIT')][string]$Editor='VI',[string[]]$OnlyCase=@(),
       [ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),
+      [string]$AppRoot='output',
       [ValidateRange(1000000,50000000)][int[]]$ClockHz=@(10000000))
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $repoRoot=Split-Path $PSScriptRoot -Parent
-if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing','vi-keyboard')}else{@('edit-normal','edit-save-failure','edit-mouse','edit-controls','edit-visual','edit-dialog-navigation','edit-dialog-missing','edit-dialog-corrupt')}}
+$nativeRoot=if([IO.Path]::IsPathRooted($AppRoot)){$AppRoot}else{Join-Path $repoRoot $AppRoot}
+if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing','vi-keyboard')}else{@('edit-normal','edit-save-failure','edit-mouse','edit-controls','edit-visual','edit-dialog-perf','edit-dialog-navigation','edit-dialog-missing','edit-dialog-corrupt')}}
 $testRoot=Join-Path $repoRoot ('output/tests/'+$Editor.ToLower())
 $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
 if(!(Test-Path -LiteralPath $library)) { throw 'Editor guest checks need the existing emulator core library (make emulator)' }
@@ -20,12 +22,12 @@ foreach($board in $Machine) {
         $staged=Join-Path $runRoot "$board-$case"
         New-Item -ItemType Directory -Force -Path $staged | Out-Null
         Copy-Item -Path "$repoRoot/output/sd/$board/*" -Destination $staged -Recurse
-        Copy-Item -LiteralPath "$repoRoot/output/$board/system.bin" -Destination "$staged/SYSTEM.BIN" -Force
+        Copy-Item -LiteralPath "$nativeRoot/$board/system.bin" -Destination "$staged/SYSTEM.BIN" -Force
         foreach($artifact in @('EDIT.COM','EDIT.OVL','VI.COM','VI.OVL','ELIB.OVL','FWRITE.OVL','FPICK.OVL','PCMGAIN.OVL','EDIALOG.OVL','EPROMPT.OVL')) {
-            Copy-Item -LiteralPath "$repoRoot/output/$board/$artifact" -Destination "$staged/OS" -Force
+            Copy-Item -LiteralPath "$nativeRoot/$board/$artifact" -Destination "$staged/OS" -Force
         }
         if($case -like 'picker*') {
-            Copy-Item -LiteralPath "$repoRoot/output/$board/MODPLAY.COM" -Destination "$staged/UTILS/MODPLAY.COM" -Force
+            Copy-Item -LiteralPath "$nativeRoot/$board/MODPLAY.COM" -Destination "$staged/UTILS/MODPLAY.COM" -Force
             New-Item -ItemType Directory -Force -Path "$staged/PICKTEST" | Out-Null
             [IO.File]::WriteAllText("$staged/PICKTEST/A.TXT","CHOSEN`r`n",[Text.Encoding]::ASCII)
             Copy-Item -LiteralPath "$staged/MODS/PROBE.MOD" -Destination "$staged/PICKTEST/B.MOD" -Force
@@ -36,6 +38,10 @@ foreach($board in $Machine) {
                 $gain="$staged/OS/PCMGAIN.OVL";$bytes=[IO.File]::ReadAllBytes($gain)
                 $bytes[$bytes.Length-1]=$bytes[$bytes.Length-1] -bxor 1;[IO.File]::WriteAllBytes($gain,$bytes)
             }
+        }
+        if($case -in @('edit-dialog-perf','edit-dialog-baseline')) {
+            New-Item -ItemType Directory -Force -Path "$staged/DGPERF" | Out-Null
+            for($i=0;$i -lt 24;$i++) {[IO.File]::WriteAllText(("$staged/DGPERF/F{0:D2}.TXT" -f $i),'FILE',[Text.Encoding]::ASCII)}
         }
         [IO.File]::WriteAllText("$staged/EDIT.TXT","ONE`r`nTWO`r`n",[Text.Encoding]::ASCII)
         [IO.File]::WriteAllText("$staged/LONG.TXT",((0..39 | ForEach-Object { 'LINE{0:D2} abcdefghijklmnop' -f $_ }) -join "`n"),[Text.Encoding]::ASCII)

@@ -115,6 +115,9 @@ bank object. Fixed low scratch carries each bank call; the UI builds row text
 before rendering. One style tag per row handles fixed popup geometry. Moving or
 resizing a popup first restores its underlying document. Z80 additionally skips
 unchanged filename and bottom-frame rows to avoid bank calls while typing.
+Panel updates compare only their clipped rectangle and preserve outside shadow
+cells. Frame, list, path and hint have separate invalidation flags; selection
+touches only old/new rows and paging leaves unchanged dialog chrome intact.
 Colored output streams through the existing shared VERA
 transport, with resident goto synchronizing the console cursor. Palette and
 resident driver color state remain unchanged. Cursor hiding restores the cell's
@@ -137,15 +140,18 @@ Rendering borrows the fixed 80-byte feedback field for bank transfers, saving
 its contents in flat scratch $4100-$414F. Dialog text/path work uses $4080-$40DF;
 buffer switching uses $4060 in the separate ELIB phase. These operations do not
 nest; bank transfers never use a bounce buffer in the mapped overlay window.
+Only EDIALOG's shared picker model borrows temporary flat file-info/path work
+from $4150, above the feedback backup and bounded below $4200. Its persistent
+page remains below $2600; other picker consumers keep their allocated workspace.
 
 | CPU | COM / fixed BSS / fixed end | EDIT payload / BSS / end |
 | --- | --- | --- |
-| 6502 | 4225 / 615 / $3FE8 | 14957 / 138 / $7CF7 |
-| Z80 | 3076 / 615 / $3B6B | 12903 / 84 / $74BB |
+| 6502 | 4225 / 615 / $3FE8 | 14951 / 140 / $7CF3 |
+| Z80 | 3076 / 615 / $3B6B | 12825 / 85 / $746E |
 
 6502 UI code is at its region boundary: further features require reclaiming
 space. Shared library budgets are in [VI](VI.md). The 16-character typing fixture
-at simulated 10 MHz measures 7276000/7703000 cycles (6502/Z80), versus the preceding
+at simulated 10 MHz measures 7280000/7753000 cycles (6502/Z80), versus the preceding
 format-15 batch's 6129000/7249000. Styled output uses 938 serial bytes. Both
 retain the original 8-million-cycle and 4096-byte gates. These are emulator
 measurements; first insertion after keyboard relocation also exchanges modules.
@@ -170,7 +176,9 @@ The user accepted the two scoped hardware workflows on 2026-12-06: new EDIT
 presentation/mouse interaction and shared VI relocation/file transitions.
 [Acceptance and historical steps](../completed/apps/EDITOR_GUI.md). No hardware
 repeat is required for that historical batch. The 2026-12-23 interaction and
-format-16 visual changes still need a scoped physical check after both cards are updated.
+format-16 visual changes were accepted on both boards on 2026-12-24, including
+physical mouse controls. Follow-up [redraw optimization](EDIT_DIALOG_PERF.md)
+passes focused checks; its physical performance check follows the next card update.
 
 ## Visual references
 

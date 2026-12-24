@@ -5,8 +5,22 @@
 /* One page in filesystem order, not an unbounded directory allocation. A scan
  * is reopened and closed for each page, so no OS iterator is held during UI
  * input or after return. The synthetic parent is the first eligible entry. */
+#ifdef APP_PICKER_FLAT_WORK
+#include "app_overlay.h"
+/* EDIT's model runs below $2600 while its UI owns the overlay window. Directory
+ * scans/entry resolution do not nest with rendering. Keep temporary path/info
+ * work above the UI's $4000..$414F render spans; the page itself stays resident.
+ * FPICK/MODPLAY retain their original allocated workspace. */
+typedef struct {os_file_info_t info;char absolute[OS_PATH_MAX],joined[OS_PATH_MAX];} picker_work;
+typedef char picker_work_fits[(sizeof(picker_work)<=APP_OVERLAY_SCRATCH_BYTES-336)?1:-1];
+#define work (*(picker_work*)(APP_OVERLAY_SCRATCH+336))
+#define info work.info
+#define absolute work.absolute
+#define joined work.joined
+#else
 static os_file_info_t info;
 static char absolute[OS_PATH_MAX],joined[OS_PATH_MAX];
+#endif
 static unsigned char rooted(const char* path,char* out) {
     if(strlen(path)+1>=OS_PATH_MAX) return 0;
     out[0]='/';strcpy(out+1,path);return 1;

@@ -40,4 +40,4 @@ Build-SharedFileWriter
 
 & (Join-Path $PSScriptRoot 'build_file_picker.ps1') -Machine $Machine -OutDir $OutDir -ToolRoot $ToolRoot
 
-if($Frontend -eq 'EDIT'){ Build 'EDIALOG' @('src/apps/os/edit/edit_dialog.c','src/apps/common/app_picker_model.c') @() $false; Build 'EPROMPT' @('src/apps/os/edit/edit_prompt.c') @() $false }
+if($Frontend -eq 'EDIT'){ Build 'EDIALOG' @('src/apps/os/edit/edit_dialog.c','src/apps/common/app_picker_model.c') @('-DAPP_PICKER_FLAT_WORK') $false; Build 'EPROMPT' @('src/apps/os/edit/edit_prompt.c') @() $false }

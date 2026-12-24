@@ -230,9 +230,22 @@ inferring it from software tests.
    PC observation](hardware/VERA_COMPATIBILITY.md) are built/staged and pass
    targeted native, both-guest and PC checks. Two matching physical observations
    on 6502 now confirm DCSEL mask 7E, additional address flags, version 48.156.1
-   and SPI masks 02/04; normal DIR still passes. Implement the installed-target
-   banked-register/FX contract and resolve the confirmed guest SPI-mask gap with
-   targeted explicit/Auto-TX checks. No further flash dump or speed work is required.
+   and SPI masks 02/04; normal DIR still passes. The R48 bank/FX/audio/graphics
+   contract and format-10 state migration now pass independent RTL and both
+   actual guests. CLI/desktop use R48 by default; rev4 stays selectable and
+   older snapshots restore it. RTC defaults match the installed boards.
+   The guest SPI-mask fix passes production-driver explicit/Auto-TX and both
+   guest boot checks. No further flash dump or speed work is required.
+9. Physical follow-up: [VERAFX and CRC-first PC capture](hardware/VERA_FX_COMPATIBILITY.md)
+   are built, staged and validated for both CPUs. Updated SD cards are needed
+   for those bounded FX observations and the new STAGE0/SYSTEM/SD.COM boot
+   check. Existing ROMs work; JP1 remains OPEN. Electrical/analog measurements
+   and composite/interlace presentation remain separate boundaries.
+10. Actions follow-up: the Windows job passed tests/package acceptance but
+    inherited exit code 1 from an expected rejection. The script now returns
+    success explicitly and the Actions-style wrapper regression passes.
+    Final full suites and extracted-package verification follow the completed
+    software batches; no repeated full runs are needed for documentation.
 
 Firmware-identification follow-up: [VERADUMP and its PC receiver](hardware/VERA_FLASH_BACKUP.md)
 are built and staged for both CPUs. Software tests cover read-only SPI,

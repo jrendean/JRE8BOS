@@ -16,7 +16,8 @@ install(FILES ../THIRD_PARTY.md DESTINATION .)
 install(FILES README.md DESTINATION emulator)
 install(FILES docs/ACCURACY.md docs/DEVICE_REFERENCES.md docs/WORK_STATUS.md docs/DELIVERY.md
     docs/CPU_SELECTION.md docs/CPU_CONFORMANCE.md docs/TERMINAL.md docs/INPUT_BINDINGS.md
-    docs/VECTOR_TESTS.md docs/ADAPTER_FIRMWARE.md docs/AUDIO_RTL.md docs/GRAPHICS_RTL.md DESTINATION emulator/docs)
+    docs/VECTOR_TESTS.md docs/ADAPTER_FIRMWARE.md docs/AUDIO_RTL.md docs/GRAPHICS_RTL.md
+    docs/FX_RTL.md docs/R48_PROFILE.md DESTINATION emulator/docs)
 install(FILES third_party/chips/LICENSE third_party/chips/README.md
     third_party/chips/w65c02.h third_party/chips/z80.h DESTINATION emulator/third_party/chips)
 install(FILES third_party/vera-reference/LICENSE third_party/vera-reference/README.md

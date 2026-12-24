@@ -2,17 +2,13 @@
 
 Initial checkpoint: 2026-11-23. No component has verified bus-cycle timing.
 
-Installed-target update, 2026-12-23: matching complete 6502 flash captures now
-identify the R48.156.1 binary; the user directs us to assume the same image on
-Z80, whose captured prefix matches. The old rev4 model is not thereby verified
-against that image. Exact source revision, banked registers/FX and physical
-timing remain separate. [Target, assumption and next comparison](WORK_STATUS.md#installed-vera-target-follow-up-2026-12-23).
-
-Installed-target update, 2026-12-23: matching complete 6502 flash captures now
-identify the R48.156.1 binary; the user directs us to assume the same image on
-Z80, whose captured prefix matches. The old rev4 model is not thereby verified
-against that image. Exact source revision, banked registers/FX and physical
-timing remain separate. [Target, assumption and next comparison](WORK_STATUS.md#installed-vera-target-follow-up-2026-12-23).
+Installed-target update, 2026-12-23: matching complete 6502 flash captures
+identify the R48.156.1 binary; the user directs us to assume the same image
+on Z80, whose captured prefix matches. The new R48 compatibility profile
+matches all 154 controlled installed-module observations and independent
+candidate-RTL FX, audio and graphics traces. Both real guests and desktop
+sessions pass the scoped checks. Exact original source identity, physical FX
+workloads and electrical timing remain separate. [Profile and evidence](R48_PROFILE.md).
 
 ## Existing-system acceptance, 2026-12-22
 
@@ -28,7 +24,7 @@ and the LCD is LCM2004E, 20x4 HD44780-compatible.
 | LCD | Display/entry shifting, DDRAM/CGRAM address wrap, latched data reads with stepping, 5x10 custom glyph presentation; bus and pixel fixtures | Representative ASCII only; installed CGROM, oscillator, electrical reset and invalid-command/busy edge cases lack physical validation |
 | MCP7940N | Register masks, coherent burst reads, alarm matching/MFP, signed fine/coarse trim, explicit battery/main-power transitions and power-fail timestamps | Nominal integer-ns model; no oscillator startup/analog model, trimmed MFP phase validation or separate RTC persistence file; MFP is not connected to CPU IRQ |
 | SD | Persistent overlays, atomic save and retained state on failed load, CMD18/CMD12, SDSC addressing, initialized register reads, CMD27 CSD programming/protection, CMD32/33/38 erase, power-loss and rejected-command fixtures | Synthetic small-card capacity; no password/native-SD/UHS/SDIO/vendor modes; nominal busy; card registers require snapshots for persistence across reopening |
-| VERA | Pinned rev4 clocked layer/sprite/VRAM arbitration and double-buffered VGA composition checked against 22,400 RTL clocks; retained DATA prefetch and delayed writes; PSG/PCM/BRAM/FIFO/DAC checked against 4096 RTL clocks | Board CDC phase, composite/interlace, FX, physical I2S/analog timing and installed bitstream identity remain open |
+| VERA | Separate rev4/R48 profiles; clocked VGA composition, layer/sprite arbitration and retained DATA prefetch; R48 FX checked against 3653 RTL clocks, graphics against 12,800 clocks, audio against 4096 clocks and all volume coefficients; 154 installed register observations match | Exact original source identity, physical FX workloads, board CDC phase, composite/interlace presentation and physical I2S/analog timing remain open |
 | Input adapter | Default packet model plus optional scheduled ATtiny861A firmware with digital PS/2/SNES/PPI; both backends have guest fixtures | Additional MCU peripherals, physical firmware identity and electrical timing remain open |
 | State/debug/replay | Versioned explicit little-endian CPU/device/host-input/SD snapshots, pending transactions, inspectable faults, side-effect-free peeks, break/watch/step scripts, virtual-tick input recording/replay with initial-state identity; final state/frame and run-window audio manifests | Built-in CPU scheduler only; external events/interrupt-ack callbacks unsupported; terminal/settings/speaker queue excluded; no full independent CPU conformance |
 | Desktop | Correct INI flush handling; dynamic DIR smoke checks; storage save/load/discard, snapshots/step/recording, audio reconnect, terminal/scrollback and configurable controller bindings | Physical gamepad/speaker and device recovery validation remain open |

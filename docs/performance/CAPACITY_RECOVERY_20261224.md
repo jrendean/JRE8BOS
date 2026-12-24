@@ -89,10 +89,40 @@ repeated-call stack cleanup and retained copy/wildcard behavior. Recipes are in
 `scripts/test_control.ps1`; baseline runs omit `JRE8BOS_NATIVE_STRINGS` and the
 native source. Receipts/logs are under `output/logs/capacity-20261224/`.
 
-### Editor capacity candidates
+### Editor capacity
 
-In progress: contiguous per-buffer state copies with checked layouts, reuse of
-inactive flat scratch for sector-sized ELIB reads, and a bounded nonreentrant
-6502 restore adapter. A forward/decrement restore-loop trial grew Z80 EDIT.COM
-by 13 bytes and was rejected. Final measurements and guest acceptance pending;
-the initial source scan alone does not establish a safe merge or saving.
+Copy the three adjacent position fields and four adjacent flags through already
+linked memcpy, with compile-time checks on both layouts. Gap/fault, path, undo,
+slot and cache lifetimes remain explicit; no private structure/API change.
+ELIB LOAD reuses the existing `$4000-$41FF` flat scratch while row painting,
+dialogs and the completed overlay loader are inactive. Input checkpoints only
+queue events. Its full 512-byte sector read stays separate from the frontend's
+64-byte bank-transfer scratch; no extra reads or smaller buffers are introduced.
+Portable linked tests retain an actual array to avoid their image address range.
+
+The 6502 synchronous restore adapter uses six bytes of static counters instead
+of C-stack indexing. It cannot reenter through OS bank reads. A forward/decrement
+loop trial grew Z80 EDIT.COM by 13 bytes and was rejected; its original loop and
+automatic counters remain. No window or stack/bank ownership limit changes.
+
+| Image | Before image/BSS | After image/BSS | Net space reclaimed |
+| --- | ---: | ---: | ---: |
+| 6502 ELIB | 14428 / 672 | 14238 / 160 | 702 |
+| Z80 ELIB | 11963 / 512 | 11715 / 0 | 760 |
+| 6502 EDIT.COM | 4233 / 626 | 4216 / 632 | 11 |
+| 6502 VI.COM | 3953 / 626 | 3936 / 632 | 11 |
+| Z80 EDIT.COM | 3096 / 615 | 3096 / 615 | 0 |
+| Z80 VI.COM | 2734 / 615 | 2734 / 615 | 0 |
+
+6502 EDIT frontend headroom grows 5 to 16 bytes; ELIB grows 4 to 706.
+UI/VI/dialog/picker/writer payloads stay byte-identical. ELIB code-cache demand
+falls 190/248 bytes (6502/Z80), but allocated bank counts remain unchanged.
+Reusing reserved flat scratch does not count as another 512 bytes of new memory.
+
+Both-compiler VI model/lifecycle checks pass, including strengthened round trips
+of positions, object IDs, all copied flags, fault and path. Ten isolated native
+guest workflows pass, five per CPU: VI normal/catalog/extended and EDIT normal/
+cwd-paths. They cover capacity/error handling, cached library/UI swaps, two
+buffers, nonroot load/save, long canonical paths and restored shell ownership.
+Changed code has no redraw, UI-control or input policy change. Full final
+acceptance and the scoped deployment handoff follow the remaining capacity batch.

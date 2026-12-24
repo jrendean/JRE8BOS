@@ -59,9 +59,16 @@ static void test(void) {
     keys(":saveas OTHER.TXT\r");CHECK(!strcmp(state.requested,"OTHER.TXT") && !state.quit_after_save);
     keys(":e TWO.TXT\r");CHECK(!strcmp(state.requested,"TWO.TXT"));
     state.object=2;strcpy(state.path,"ONE.TXT");state.cursor=3;state.dirty=1;
+    state.top=17;state.left=22;state.loaded=1;state.load_error=2;state.text.fault=1;
     app_editor_adopt(&state,3,"TWO.TXT");CHECK(state.slot==1 && state.other.cursor==3 && !state.dirty);
+    CHECK(state.other.top==17 && state.other.left==22 && state.other.loaded==1 && state.other.load_error==2 && state.other.fault==1);
+    CHECK(!state.top && !state.left && !state.loaded && !state.load_error && !state.text.fault);
+    state.top=91;state.left=92;state.loaded=3;state.load_error=4;state.text.fault=1;
     state.cursor=2;state.dirty=1;CHECK(app_editor_switch(&state));
     CHECK(state.slot==0 && state.cursor==3 && state.dirty && state.other.cursor==2);
+    CHECK(state.top==17 && state.left==22 && state.loaded==1 && state.load_error==2 && state.text.fault==1);
+    CHECK(state.object==2 && !strcmp(state.path,"ONE.TXT") && state.other.object==3 && !strcmp(state.other.path,"TWO.TXT"));
+    CHECK(state.other.top==91 && state.other.left==92 && state.other.loaded==3 && state.other.load_error==4 && state.other.fault==1);
     CHECK(keys(":q\r")==VI_EDIT);state.dirty=state.other.dirty=0;CHECK(keys(":q\r")==VI_QUIT);
     app_editor_close(&state);CHECK(state.object==3 && state.other.object==255);
     reset();for(i=0;i<APP_EDITOR_SLOT_BYTES+1;++i) CHECK(app_editor_insert(&state,'X'));

@@ -49,6 +49,10 @@ static unsigned char create(unsigned int capacity,unsigned char* id) {
 #ifdef __CC65__
 #pragma static-locals(off)
 #endif
+#ifdef __CC65__
+/* Restore is synchronous and cannot reenter the fixed frontend. */
+#pragma static-locals(on)
+#endif
 static unsigned char restore_image(unsigned int offset,unsigned int length,unsigned int bss,unsigned int bss_bytes) {
     unsigned int at=0,n,done;
     while(at<length) {
@@ -59,6 +63,9 @@ static unsigned char restore_image(unsigned int offset,unsigned int length,unsig
     if(bss_bytes) memset((void*)bss,0,bss_bytes);
     return 1;
 }
+#ifdef __CC65__
+#pragma static-locals(off)
+#endif
 void transient_main(void) {
     char arguments[APP_INPUT_BUFFER];char* argv[3];
     

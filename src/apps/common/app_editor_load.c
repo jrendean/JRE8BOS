@@ -1,8 +1,16 @@
 #include "app_editor.h"
 #include "app_common.h"
+#include "app_overlay.h"
 #include <string.h>
-static unsigned char input_buffer[512];
-typedef char absolute_read_name_fits[(sizeof input_buffer>OS_PATH_MAX)?1:-1];
+#ifdef APP_EDITOR_PORTABLE_SCRATCH
+static unsigned char input_buffer[APP_OVERLAY_SCRATCH_BYTES];
+#else
+/* LOAD owns the flat scratch while ELIB runs. UI row/dialog temporaries and
+ * the completed overlay loader are inactive; checkpoints only queue input.
+ * Keep the full sector read and the frontend's bank-transfer scratch separate. */
+#define input_buffer ((unsigned char*)APP_OVERLAY_SCRATCH)
+#endif
+typedef char absolute_read_name_fits[(APP_OVERLAY_SCRATCH_BYTES>OS_PATH_MAX)?1:-1];
 unsigned char app_editor_load(app_editor_state* v) {
     unsigned char handle,previous_cr=0,c,staged=0;
     unsigned int got,i;fat_status_t status;
@@ -15,7 +23,7 @@ unsigned char app_editor_load(app_editor_state* v) {
     if(status==FAT_ERR_NOTFOUND) {strcpy(v->message,"New file");return 1;}
     if(status!=FAT_OK) return 0;
     do {
-        status=app_file_read(handle,input_buffer,sizeof input_buffer,&got);if(status!=FAT_OK) break;
+        status=app_file_read(handle,input_buffer,APP_OVERLAY_SCRATCH_BYTES,&got);if(status!=FAT_OK) break;
         for(i=0;i<got;++i) {
             c=input_buffer[i];if(c=='\n' && previous_cr){previous_cr=0;continue;}
             previous_cr=(unsigned char)(c=='\r');if(c=='\r') c='\n';

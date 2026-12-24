@@ -1,15 +1,22 @@
 #include "app_editor.h"
 #include "app_overlay.h"
 #include <string.h>
+#include <stddef.h>
+/* Copy only the three shared runs, never pointers/cache/slot state. Keep the
+ * private layouts unchanged and check both ends of each run on every port. */
+typedef char editor_position_run[(offsetof(app_editor_state,left)-offsetof(app_editor_state,cursor)==2*sizeof(unsigned int) && offsetof(app_editor_buffer,left)-offsetof(app_editor_buffer,cursor)==2*sizeof(unsigned int))?1:-1];
+typedef char editor_flag_run[(offsetof(app_editor_state,load_error)-offsetof(app_editor_state,object)==3 && offsetof(app_editor_buffer,load_error)-offsetof(app_editor_buffer,object)==3)?1:-1];
 static void capture(app_editor_state* s,app_editor_buffer* b) {
     b->gap_start=s->text.gap_start;b->gap_end=s->text.gap_end;b->fault=s->text.fault;
-    b->cursor=s->cursor;b->top=s->top;b->left=s->left;b->object=s->object;
-    b->dirty=s->dirty;b->loaded=s->loaded;b->load_error=s->load_error;b->undo=s->undo;strcpy(b->path,s->path);
+    memcpy(&b->cursor,&s->cursor,3*sizeof s->cursor);
+    memcpy(&b->object,&s->object,4);
+    b->undo=s->undo;strcpy(b->path,s->path);
 }
 static void activate(app_editor_state* s,const app_editor_buffer* b) {
     s->text.gap_start=b->gap_start;s->text.gap_end=b->gap_end;s->text.fault=b->fault;s->text.cache_size=0;
-    s->cursor=b->cursor;s->top=b->top;s->left=b->left;s->object=b->object;
-    s->dirty=b->dirty;s->loaded=b->loaded;s->load_error=b->load_error;s->undo=b->undo;strcpy(s->path,b->path);
+    memcpy(&s->cursor,&b->cursor,3*sizeof s->cursor);
+    memcpy(&s->object,&b->object,4);
+    s->undo=b->undo;strcpy(s->path,b->path);
     s->group=s->marked=0;s->repaint=1;s->slot^=1;
 }
 unsigned char app_editor_switch(app_editor_state* s) {

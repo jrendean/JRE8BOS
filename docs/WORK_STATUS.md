@@ -32,6 +32,11 @@ code is optional and is not linked into these commands. Hardware confirmation
 and the final full suite follow the remaining selected work: provenance facts,
 then editor interaction and DOS-style presentation.
 
+The selected provenance follow-up has completed available-source and offline
+integrity checks. Missing author/import/permission facts remain externally
+pending, with [specific closure conditions](audit/PROVENANCE_PENDING.md).
+No asset, license disposition or upstream contact changes. Editor work proceeds.
+
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.
 The known Z80 VERA read behavior remains documented and modeled; resolving

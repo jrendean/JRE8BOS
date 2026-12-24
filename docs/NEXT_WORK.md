@@ -32,10 +32,11 @@ a selected feature that needs an unsupported capability.
 2. Implemented and targeted checks passed: filesystem/shell (original item **4**), safe cancellation and
    shared write/append/random-write services first. The user explicitly keeps
    batch files and pipes deferred for this work.
-3. Provenance facts (original item **9**): pursue available source/import and
+3. Available-source follow-up complete; external facts pending: provenance (original item **9**), source/import and
    permission evidence; retain concrete external blockers without inventing
    rights or repeating the completed general audit. No upstream messages are
    authorized by this selection.
+   [Follow-up and exact closure conditions](audit/PROVENANCE_PENDING.md).
 4. Editor extensions (original item **3**): mouse wheel, dragging and clickable
    dialog buttons, plus extended-character EDIT presentation closer to DOS
    EDIT. Preserve shared VI/EDIT behavior, text-file bytes and input recovery.

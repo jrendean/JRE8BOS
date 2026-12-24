@@ -4,6 +4,8 @@ param(
 
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name console-history -Sources @('tests/control/console_history_test.c','src/console.c','src/sys/sys_string.c') -Sources6502 'src/platform/6502/sys/sys_string_6502.s' -SymbolPrefix console_test -Z80Define CONSOLE_Z80_TEST -Definitions @('JRE8BOS_SYSTEM','JRE8BOS_NATIVE_STRINGS') -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name sys-strings -Sources @('tests/control/string_capacity_test.c','src/sys/sys_string.c') -Sources6502 'src/platform/6502/sys/sys_string_6502.s' -SymbolPrefix strings_test -Z80Define STRINGS_Z80_TEST -Definitions JRE8BOS_NATIVE_STRINGS -MaxCycles 1500000000 -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name serial-escape -Sources @('tests/control/serial_escape_test.c','src/sys/sys_input.c') -SymbolPrefix escape_test -Z80Define ESCAPE_Z80_TEST -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_resource.ps1') -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name bench-wide -Sources @('tests/control/bench_test.c','src/apps/common/app_decimal.c') -SymbolPrefix bench_test -Z80Define BENCH_Z80_TEST -ToolRoot $ToolRoot

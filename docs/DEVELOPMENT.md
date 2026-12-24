@@ -172,6 +172,12 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   arithmetic that compilers expand poorly. Always implement and measure the C
   version first. Before recommending, introducing, or replacing code with
   assembly, explain the measured reason and ask the user for approval.
+- User direction (2026-12-24): measured native assembly for performance or memory
+  savings is approved within the selected capacity/duplication pass (NEXT_WORK
+  item 9). Further per-routine approval is not required for that scope. Still
+  record the portable C baseline, linked code/data/stack costs, affected timing,
+  public C boundary, provenance and regression evidence; retain portable
+  reference behavior and reject unmeasured/regressing substitutions.
 - User direction (2026-11-29): investigate small per-CPU optimizations as needed,
   retaining one portable C BASIC implementation rather than assembly rewrites
   for every supported CPU. Prioritize measured shared OS/platform hot paths;

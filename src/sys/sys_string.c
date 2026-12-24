@@ -1,5 +1,6 @@
 #include "sys_util.h"
 
+#if !defined(JRE8BOS_NATIVE_STRINGS) || !defined(__CC65__)
 int sys_strcmp(const char* a, const char* b) {
     while (*a != '\0' && *a == *b) {
         a++;
@@ -25,6 +26,7 @@ unsigned int sys_strlen(const char* s) {
     }
     return len;
 }
+#endif
 
 char* sys_strncpy(char* dst, const char* src, unsigned int max_len) {
     char* out = dst;

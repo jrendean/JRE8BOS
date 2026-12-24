@@ -857,6 +857,7 @@ system_6502: directories
 		-D _6502 \
 		$(DEBUG_DEFS) \
 		-D JRE8BOS_SYSTEM \
+		-D JRE8BOS_NATIVE_STRINGS \
 		-D MEMORY_FULL_RAM_CONTROL_ADDR=$(MEMORY_FULL_RAM_CONTROL_ADDR_6502) \
 		-D MEMORY_HIGH_BSS_ADDR=$(MEMORY_HIGH_BSS_ADDR_SYS_6502) \
 		-D MEMORY_HIGH_BSS_SIZE=$(MEMORY_HIGH_BSS_SIZE_SYS_6502) \
@@ -864,6 +865,7 @@ system_6502: directories
 		src/platform/6502/sys/system_image_start.s \
 		src/platform/6502/sys/os_call_entry.s \
 		src/platform/6502/sys/memory_bank_6502.s \
+		src/platform/6502/sys/sys_string_6502.s \
 		src/sys/system_main.c src/sys/os_services.c src/console.c src/sys/sys_input.c src/sys/sys_input_preferences.c src/sys/memory_control.c \
 		src/sys/sys_string.c src/sys/sys_path.c src/sys/sys_parse.c src/sys/commands.c \
 		src/drivers/driver_16550.c \

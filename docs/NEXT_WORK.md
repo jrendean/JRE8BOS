@@ -6,9 +6,21 @@ owns long-term direction. Domain plans describe scope, not competing queues.
 
 ## Current selection
 
-**No next implementation is selected.** The user requested a review of all
-remaining work before choosing; copyright/licensing is an option, not an
-automatic next action. The numbering below identifies choices, not priority.
+User selection, 2026-12-24: **9 → 2 → 1**, with **8 tentative afterward**.
+Start with measured memory/code-size recovery and duplication review across both
+current systems, then revisit provenance facts before choosing licensing and
+headers. Native assembly is authorized for measured performance/memory needs in
+this capacity pass. Hardware items 11/12/13 stay deferred; the user owns optional
+board construction and expects CPU/backplane work (10) soon, without selecting
+port implementation yet. Menu numbers below remain stable identifiers.
+
+Capacity work covers fresh ROM/stage/resident/app/overlay baselines on both CPUs,
+code/data/stack/bank costs, source/link duplication, dead or unnecessarily linked
+work and measured native/C alternatives. Preserve behavior, private/public ABIs,
+existing memory boundaries and independent test references. The active
+[capacity record](performance/CAPACITY_RECOVERY_20261224.md) owns measurements
+and candidate dispositions. Provenance facts cannot be replaced by another hash
+audit; licensing/header application follows those findings and a recorded policy.
 
 The selected application sequence is complete: source/DIAG organization,
 cancellable filesystem operations and shared write services, available-source
@@ -78,8 +90,9 @@ corresponding emulator support or an explicit linked follow-up.
   an optimization or expanding a constrained component.
 - Reuse shared OS/SDK/platform helpers where contracts match. Preserve independent
   test oracles, CPU-specific bus behavior and required third-party notices.
-- C is the default. Explain the measured case and ask before introducing or
-  replacing code with assembly, as required by [DEVELOPMENT](DEVELOPMENT.md).
+- C is the default. This selected capacity pass has explicit user authorization
+  for measured native assembly; document its C baseline, benefit, ABI and tests.
+  Other assembly work retains the approval rule in [DEVELOPMENT](DEVELOPMENT.md).
 - Keep physical checks scoped to changed behavior/artifact CRCs; do not reopen
   accepted editor, game, emulator or audit suites because an old snapshot lists them.
 

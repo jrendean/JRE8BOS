@@ -2,6 +2,8 @@
 #include "boot_services.h"
 #if defined(JRE8BOS_SYSTEM)
 #include "sys_input.h"
+#include "sys_util.h"
+#include <string.h>
 #endif
 
 void console_init(void) {
@@ -111,50 +113,24 @@ static char console_history_draft[CONSOLE_HISTORY_MAX];
 static unsigned char console_history_count;
 static unsigned char console_history_next;
 static unsigned char console_vera_cursor_ready;
-static const unsigned char console_vera_cursor_image[32] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00
-};
-
 static void console_editor_copy(char* dst, const char* src, int length) {
-    int i;
-
-    for (i = 0; i < length; i++) {
-        dst[i] = src[i];
-    }
+    memcpy(dst, src, (unsigned int)length);
     dst[length] = '\0';
 }
 
-static int console_editor_strlen(const char* s) {
-    int length = 0;
-
-    while (s[length] != '\0') {
-        length++;
-    }
-    return length;
-}
-
-static unsigned char console_history_matches(const char* line, int length) {
+static unsigned char console_history_matches(const char* line) {
     const char* previous;
-    int i;
 
     if (console_history_count == 0) {
         return 0;
     }
     previous = console_history[(console_history_next + CONSOLE_HISTORY_COUNT - 1) %
                                CONSOLE_HISTORY_COUNT];
-    for (i = 0; i < length; i++) {
-        if (previous[i] != line[i]) {
-            return 0;
-        }
-    }
-    return (unsigned char)(previous[length] == '\0');
+    return (unsigned char)(sys_strcmp(previous, line) == 0);
 }
 
 static void console_history_add(const char* line, int length) {
-    if (length == 0 || console_history_matches(line, length)) {
+    if (length == 0 || console_history_matches(line)) {
         return;
     }
 
@@ -208,8 +184,10 @@ static void console_vera_init_cursor(void) {
         return;
     }
     console_vera_set_address(CONSOLE_VERA_CURSOR_IMAGE_ADDR);
-    for (i = 0; i < sizeof(console_vera_cursor_image); i++) {
-        boot_vera_write_reg(CONSOLE_VERA_REG_DATA0, console_vera_cursor_image[i]);
+    for (i = 0; i < 32; i++) {
+        /* Four solid bytes on the underline row of the 8x8, 4bpp sprite. */
+        boot_vera_write_reg(CONSOLE_VERA_REG_DATA0,
+                            (unsigned char)((i & 0xFC) == 24 ? 0xFF : 0));
     }
     boot_vera_write_reg(CONSOLE_VERA_REG_CTRL, 0x00);
     boot_vera_write_reg(CONSOLE_VERA_REG_DC_VIDEO,
@@ -377,7 +355,7 @@ static void console_getline_editor(char* buffer, int maxlen, unsigned char histo
             index = (unsigned char)((console_history_next + CONSOLE_HISTORY_COUNT - 1 -
                                      history_offset) % CONSOLE_HISTORY_COUNT);
             console_editor_replace(buffer, &i, &cursor, console_history[index],
-                                   console_editor_strlen(console_history[index]), maxlen);
+                                   (int)sys_strlen(console_history[index]), maxlen);
             console_editor_draw_vera_cursor();
             continue;
         }
@@ -390,7 +368,7 @@ static void console_getline_editor(char* buffer, int maxlen, unsigned char histo
                 index = (unsigned char)((console_history_next + CONSOLE_HISTORY_COUNT - 1 -
                                          history_offset) % CONSOLE_HISTORY_COUNT);
                 console_editor_replace(buffer, &i, &cursor, console_history[index],
-                                       console_editor_strlen(console_history[index]), maxlen);
+                                       (int)sys_strlen(console_history[index]), maxlen);
             } else {
                 console_editor_replace(buffer, &i, &cursor, console_history_draft,
                                        draft_length, maxlen);

@@ -444,15 +444,17 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
 - VERA SPI follow-up: original rev4 RTL uses Slow Clock `$02` and Auto-TX `$04`;
   the user-identified module repository `jburks/vera-module` agrees at pinned
   `rev4-clean` commit `65bd5378df14f63354c74bbf189820299debd834`. Use that
-  module-specific behavioral baseline until installed-register compatibility is established;
-  current guest driver defines `$10` and `$20`. This is a suspected guest bug
-  or undocumented FPGA-version difference, not proof of a distinct hardware
-  contract. Do not make the emulator reproduce a possible driver bug silently.
+  module-specific behavioral baseline for this register. The installed R48.156.1
+  observation now confirms `$02/$04`; old guest `$10/$20` flags are ignored.
+  The shared driver is corrected. Do not make the emulator reproduce the old
+  guest constants silently.
   The full installed R48.156.1 binary is now identified, with the same image
   assumed on Z80 by user direction; its original source revision remains unknown.
   See [VERA_SPI_REVIEW.md](hardware/VERA_SPI_REVIEW.md) and the
   [compatibility observation](hardware/VERA_COMPATIBILITY.md). Establish actual
-  SPI-bit semantics and validate explicit/Auto-TX SD access before guest changes.
+  remaining behavior from retained observations and validate explicit/Auto-TX
+  SD access. Both guest boots and the driver/card bridge pass; physical boot
+  acceptance of the staged STAGE0/SYSTEM/SD updates is still pending.
 
 - Whenever new functionality is added to the system, account for it in the
   emulator in the same change or a linked, explicit emulator backlog item.

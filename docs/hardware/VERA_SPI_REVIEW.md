@@ -1,5 +1,29 @@
 # VERA SPI register and emulator review
 
+## Installed-mask resolution, 2026-12-23
+
+Two CRC-verified observations on the installed R48.156.1 module confirm slow
+clock bit `02` and Auto-TX bit `04`; requests `10` and `20` read back zero.
+[Retained hardware fixture and method](VERA_COMPATIBILITY.md#installed-target-acceptance-2026-12-23).
+This resolves the earlier register-mask question. The shared guest driver now
+uses `02/04`, matching both the observed module and the existing emulator.
+No emulator workaround for the old guest constants is added.
+
+The real portable guest driver is tested against the production VERA/card
+model for SDHC slow initialization, explicit and Auto-TX reads, overlay writes
+and unchanged base bytes. Established SDSC byte-addressed framing is checked
+separately; the existing guest policy still rejects an SDv2 OCR without CCS.
+The error/timeout fixture also passes. Both actual CPU guests boot the updated
+STAGE0/SYSTEM using their pre-change ROMs, run the compatibility app twice and
+complete DIR with unchanged base images. New 6502/Z80 STAGE0, SYSTEM and SD.COM
+are staged under `output/sd/`; physical boot acceptance of those files remains
+pending. No assembly or OS ABI change is introduced.
+
+Targeted logs: `output/logs/emulator-sd-mask-{bridge,errors}.log`,
+`output/logs/vera-sd-mask-guests.log`, and portable compiler logs named
+`output/logs/vera-sd-mask-gcc-*`. The native driver/card fixture is CTest
+`sd_driver_bridge`; timeout checks are `sd_driver_errors`.
+
 ## Firmware identity investigation, 2026-12-23
 
 All 32 public branch tips of `jburks/vera-module` were fetched into an ignored

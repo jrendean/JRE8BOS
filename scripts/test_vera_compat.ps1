@@ -1,4 +1,4 @@
-param([string]$AppRoot='output')
+param([string]$AppRoot='output',[string]$RomRoot='output/rom')
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
@@ -15,7 +15,9 @@ try {
         $image=Join-Path $run 'sd.img'
         & ./scripts/create_sd_image.ps1 -Source $sd -Destination $image | Out-Null
         $before=(Get-FileHash -LiteralPath $image).Hash
-        & $exe $board (Join-Path $repo "output/rom/$board/rom_burn.bin") $image $run
+        $rom=Join-Path $RomRoot "$board/rom_burn.bin"
+        if(![IO.Path]::IsPathRooted($rom)) { $rom=Join-Path $repo $rom }
+        & $exe $board $rom $image $run
         if($LASTEXITCODE) { throw "$board VERACOMP guest test failed." }
         if((Get-FileHash -LiteralPath $image).Hash -ne $before) { throw 'Observer modified the base image.' }
     }

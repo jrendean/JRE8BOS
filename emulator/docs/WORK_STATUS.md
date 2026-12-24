@@ -65,6 +65,16 @@ The older emulator differs in bank/flag behavior, not ordinary byte increments
 or SPI masks. Installed-target compatibility implementation can now proceed;
 another full dump, speed test or timing instrument is not needed.
 
+The shared guest SPI-mask correction now uses slow 02 / Auto-TX 04. Focused
+driver/card and timeout fixtures pass. Both CPU guests boot the new staged
+STAGE0/SYSTEM through their pre-change ROMs, run cached observations twice and
+complete DIR without changing base images. The bridge additionally checks
+Auto-TX payload reads and overlay write/read; SDSC established framing is
+separate from the existing SDv2/CCS initialization restriction. No CPU/VERA
+workaround or new assembly is introduced. Physical boot of the staged guest
+updates remains pending; continue independent installed-target model work
+before the next hardware handoff. [Resolution and logs](../../docs/hardware/VERA_SPI_REVIEW.md#installed-mask-resolution-2026-12-23).
+
 The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
 and staged for both CPUs. The shared C observer passes the production rev4
 fixture and an independent synthetic banked fixture, including active-FX skip,

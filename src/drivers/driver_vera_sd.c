@@ -9,8 +9,10 @@
 #define VERA_SPI_DATA_REG 0x1E
 #define VERA_SPI_CTRL_REG 0x1F
 #define VERA_SPI_CTRL_BUSY 0x80
-#define VERA_SPI_CTRL_AUTOTX 0x20
-#define VERA_SPI_CTRL_SLOW 0x10
+/* Confirmed on installed R48.156.1 by the retained VERACOMP observation;
+ * also the pinned rev4/R48 RTL mapping. See VERA_COMPATIBILITY.md. */
+#define VERA_SPI_CTRL_AUTOTX 0x04
+#define VERA_SPI_CTRL_SLOW 0x02
 #define VERA_SPI_CTRL_SELECT 0x01
 
 #if defined(_Z80)

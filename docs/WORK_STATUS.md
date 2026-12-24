@@ -118,8 +118,14 @@ The selected serial-upload milestone is implemented as normal UTILS/SDRECV.COM
 on both CPUs and scripts/sd_upload.ps1. It supports 0..65535-byte binary files,
 CRC/retry, explicit replacement and cancellation before FAT publication. Forty
 real-COM integration cases, PC fixtures, all 32 host tests and the full final
-root suite pass. Physical acceptance remains pending in the
-[validation record](tools/SD_UPLOAD_VALIDATION_20261224.md). Both SD folders and
+root suite pass. The [physical follow-up](tools/SD_UPLOAD_PHYSICAL_20261224.md)
+verifies the copied files and records a corrected Z80 multi-sector-cluster
+writer defect. Both boards already have the corrected SDRECV, ECHO and FWRITE
+files, installed and CRC-checked over serial. Forty-two upload guest scenarios
+and both editor save workflows pass with the cards' four-sector geometry.
+The 6502 completes the full physical upload sequence; Z80 maximum-file I/O
+and the scoped editor hardware checks are still under investigation.
+Both SD folders and
 the combined update bundle are staged. CPU ROM font programming/visual review
 is separate; the uploader does not program ROM or VERA flash.
 

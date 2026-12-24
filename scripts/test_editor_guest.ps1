@@ -1,6 +1,7 @@
 param([ValidateSet('VI','EDIT')][string]$Editor='VI',[string[]]$OnlyCase=@(),
       [ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),
       [string]$AppRoot='output',
+      [ValidateSet(1,2,4)][int]$SectorsPerCluster=1,
       [ValidateRange(1000000,50000000)][int[]]$ClockHz=@(10000000))
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
@@ -72,7 +73,7 @@ foreach($board in $Machine) {
             [IO.File]::WriteAllBytes($path,$bytes)
         }
         $image=Join-Path $runRoot "$board-$case.img"
-        & (Join-Path $PSScriptRoot 'create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
+        & (Join-Path $PSScriptRoot 'create_sd_image.ps1') -Source $staged -Destination $image -SectorsPerCluster $SectorsPerCluster | Out-Null
         foreach($clock in $ClockHz) {
             $nativePreference=$ErrorActionPreference
             try {

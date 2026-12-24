@@ -34,6 +34,12 @@ foreach($fault in @(3,4,5,7)) {
     try{$client.Upload($data) | Out-Null}catch{$failed=$true}
     if(!$failed -or !$receiver.Closed -or ($fault -ne 7 -and $receiver.Committed)){throw "Failure safety case $fault"}
 }
+$receiver=[Jre8Bos.SdUpload.Tests.Receiver]::new((New-Object byte[] 513),8)
+$client=[Jre8Bos.SdUpload.Client]::new($receiver,3,0)
+$message=''
+try{$client.Upload((New-Object byte[] 513)) | Out-Null}catch{$message=$_.Exception.Message}
+if($message -notmatch 'SD read/write error.*256 of 513 bytes; CRC32 [0-9A-F]{8}' -or
+   !$receiver.Closed -or $receiver.Committed){throw 'Mid-transfer disk failure lost its offset/CRC or was published'}
 $receiver=[Jre8Bos.SdUpload.Tests.Receiver]::new([byte[]]@(),0)
 $client=[Jre8Bos.SdUpload.Client]::new($receiver,3,0)
 $failed=$false

@@ -23,6 +23,7 @@ namespace Jre8Bos.SdUpload.Tests {
             else Queue(saved);
         }
         void Next() {
+            if(fault==8 && contents.Count>=256) {Done(4);return;}
             if(contents.Count==expected.Length) {
                 byte[] crc=new byte[4];Wire.Put32(crc,0,fault==5?checksum^1:checksum);Response(51,(uint)expected.Length,crc);
             } else {

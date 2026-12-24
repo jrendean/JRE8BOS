@@ -100,6 +100,8 @@ namespace Jre8Bos.SdUpload {
                             throw new InvalidDataException("Unverified success response");
                         Send(55,0,new byte[0]); closed=true;
                         if(frame.Payload[0]!=0) throw new IOException(Failure(frame.Payload[0])+
+                            String.Format(". Receiver received {0} of {1} bytes; CRC32 {2:X8}",
+                                frame.Sequence,data.Length,Wire.Get32(frame.Payload,1))+
                             ". If disk cleanup failed after publication, the destination may have changed; verify before retrying.");
                         return checksum;
                     } else if(++stale>retries) throw new InvalidDataException("Unexpected receiver response");

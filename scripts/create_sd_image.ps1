@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Source,
     [Parameter(Mandatory=$true)][string]$Destination,
     [string]$Stage0,
-    [string]$System
+    [string]$System,
+    [ValidateSet(1,2,4)][int]$SectorsPerCluster=1
 )
 # Deterministic 16 MiB FAT16 superfloppy. Guest traverses the real on-disk FAT.
 $ErrorActionPreference='Stop'
@@ -11,7 +12,7 @@ $sourceRoot=(Resolve-Path -LiteralPath $Source).Path
 $destinationPath=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 $rootSector=257
 $dataSector=289
-$clusterLimit=32768-$dataSector
+$clusterLimit=[int][Math]::Floor((32768-$dataSector)/$SectorsPerCluster)
 $image=New-Object byte[] (32768*512)
 function Put16([int]$at,[int]$value) {
     $image[$at]=[byte]($value -band 255); $image[$at+1]=[byte](($value -shr 8) -band 255)
@@ -68,14 +69,14 @@ foreach($child in $root.Children) {
 }
 $nextCluster=2
 foreach($node in $nodes) {
-    if($node.Size -gt $clusterLimit*512) { throw "Staged file/directory is too large: $($node.Path)" }
-    $node.Clusters=[int][Math]::Ceiling($node.Size/512.0)
+    if($node.Size -gt $clusterLimit*512*$SectorsPerCluster) { throw "Staged file/directory is too large: $($node.Path)" }
+    $node.Clusters=[int][Math]::Ceiling($node.Size/(512.0*$SectorsPerCluster))
     if($node.Clusters) { $node.Cluster=$nextCluster; $nextCluster+=$node.Clusters }
 }
 if($nextCluster-2 -gt $clusterLimit) { throw 'Staged tree exceeds the 16 MiB image.' }
 $image[0]=0xeb; $image[1]=0x3c; $image[2]=0x90
 [Array]::Copy([Text.Encoding]::ASCII.GetBytes('JRE8EMU '),0,$image,3,8)
-Put16 11 512; $image[13]=1; Put16 14 1; $image[16]=2; Put16 17 512
+Put16 11 512; $image[13]=$SectorsPerCluster; Put16 14 1; $image[16]=2; Put16 17 512
 Put16 19 32768; $image[21]=0xf8; Put16 22 128; Put16 24 32; Put16 26 64
 $image[36]=0x80; $image[38]=0x29; Put32 39 0x4a524538
 [Array]::Copy([Text.Encoding]::ASCII.GetBytes('JRE8BOS EMU'),0,$image,43,11)
@@ -107,7 +108,7 @@ WriteEntry ($rootSector*512) 'JRE8BOS EMU' 8 0 0
 WriteChildren $root ($rootSector*512+32)
 foreach($node in $nodes) {
     if(!$node.Clusters) { continue }
-    $at=($dataSector+$node.Cluster-2)*512
+    $at=($dataSector+($node.Cluster-2)*$SectorsPerCluster)*512
     if($node.Directory) {
         WriteEntry $at (ShortName '.') 0x10 $node.Cluster 0
         WriteEntry ($at+32) (ShortName '..') 0x10 $node.Parent.Cluster 0

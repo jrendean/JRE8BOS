@@ -12,8 +12,8 @@ receiver-driven requests, bounded retry/idle waits and prepublication cancellati
   on both CPUs and remains byte-identical; the new nonblocking UART helper is
   selected only by SDRECV. The optional create-only stream writer likewise adds
   no instructions to existing consumers without `FAT_FILE_STREAM_NEW`.
-- Memory gates pass. Receiver image/BSS are 17725/876 bytes on 6502 and
-  15364/880 on Z80. Remaining state-window space is 1879/1168 bytes, respectively,
+- Memory gates pass. Receiver image/BSS are 17727/876 bytes on 6502 and
+  15369/880 on Z80. Remaining state-window space is 1877/1168 bytes, respectively,
   within unchanged transient/stack regions. No resident code, syscall ABI or
   bank allocation is added.
 - Forty real-COM guest scenarios pass, 20 per CPU, through UART/VERA/FAT. They
@@ -68,6 +68,13 @@ again, including this case. Other root-suite groups exercise unchanged code.
 Final file identities supersede the first receiver build in the deployment CSV.
 
 ## Physical handoff
+
+The subsequent [physical follow-up](SD_UPLOAD_PHYSICAL_20261224.md) supersedes
+the initial pending state and receiver sizes below. It records a reproduced and
+corrected Z80 multi-sector-cluster writer defect, updated files installed over
+serial on both boards, 42 passing guest scenarios with physical-card cluster
+geometry, complete 6502 upload acceptance and the still-open Z80 maximum-file
+SD I/O observation/retry. The deployment CSV now includes both corrected FWRITE overlays.
 
 Both ordinary `output/sd/<cpu>` folders are staged, preserving user content.
 The combined local bundle is `output/tools/sd-upload-20261224.zip`; each card

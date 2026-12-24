@@ -87,7 +87,10 @@ fat_status_t fat_write_data_to_new_chain(const unsigned char* data,
             }
 
             data_idx += copy_count;
-            if (data_idx >= length) {
+            /* copy_count is bounded by length-data_idx, so equality is exact.
+             * Avoid the z88dk -SO3 peephole's lost high-byte reload in the
+             * add/unsigned->= sequence (see physical upload regression). */
+            if (data_idx == length) {
                 break;
             }
         }

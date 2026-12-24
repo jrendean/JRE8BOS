@@ -1,4 +1,4 @@
-param([ValidateSet('6502','z80','all')][string]$Cpu='all',[switch]$SkipBuild,[switch]$HostOnly,[ValidateRange(-2,20)][int]$Case=-1)
+param([ValidateSet('6502','z80','all')][string]$Cpu='all',[switch]$SkipBuild,[switch]$HostOnly,[ValidateRange(-2,20)][int]$Case=-1,[ValidateSet(1,2,4)][int]$SectorsPerCluster=4)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
@@ -28,7 +28,7 @@ try {
         [IO.File]::WriteAllBytes("$sd/OLD.BIN",[Text.Encoding]::ASCII.GetBytes('original'))
         [IO.File]::WriteAllBytes("$sd/LOCK.BIN",[Text.Encoding]::ASCII.GetBytes('locked'))
         $image=Join-Path $run 'sd.img'
-        & ./scripts/create_sd_image.ps1 -Source $sd -Destination $image | Out-Null
+        & ./scripts/create_sd_image.ps1 -Source $sd -Destination $image -SectorsPerCluster $SectorsPerCluster | Out-Null
         $bytes=[IO.File]::ReadAllBytes($image)
         $rootOffset=([BitConverter]::ToUInt16($bytes,14)+$bytes[16]*[BitConverter]::ToUInt16($bytes,22))*512
         $found=$false

@@ -30,7 +30,10 @@ experiment and explicit SD reference sourcing. [Evidence](audit/PROVENANCE_CLOSU
 GPLv3-only root/subfolder notices are applied; retained component terms remain.
 Serial upload to SD (8) is software-accepted, including the final full root suite;
 its scoped physical handoff is tracked in
-[its validation record](tools/SD_UPLOAD_VALIDATION_20261224.md). Hardware/port implementation stays deferred.
+[its physical follow-up](tools/SD_UPLOAD_PHYSICAL_20261224.md): corrected files
+are installed and CRC-checked on both boards, 6502 uploads pass, and Z80
+maximum-file I/O plus the scoped editor checks remain open.
+Hardware/port implementation stays deferred.
 
 The selected application sequence is complete: source/DIAG organization,
 cancellable filesystem operations and shared write services, available-source

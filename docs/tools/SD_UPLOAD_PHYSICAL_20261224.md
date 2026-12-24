@@ -1,0 +1,90 @@
+# Serial SD upload physical follow-up, 2026-12-24
+
+The updated cards booted at root prompts: COM3 is the 6502 and COM4 is the
+Z80, both at 38400 baud with JP1 open. All 13 handoff file CRCs on each card
+initially matched the preceding manifest. File validation uses CRC32.COM;
+file contents are not hexdumped. CPU ROM programming and the replacement
+font's visual acceptance are separate and have not been performed.
+
+## Multi-sector cluster correction
+
+The 6502 passed the complete physical upload sequence. The Z80 initially
+reported the correct incoming CRC for a 769-byte file but its stored CRC
+differed. Files through 512 bytes matched; a 513-byte file reproduced the
+boundary failure. Both physical cards report FAT16 with 2048-byte clusters.
+The earlier guest fixture used 512-byte clusters.
+
+A four-sector-cluster guest image reproduces the stored-data defect. The
+z88dk `-SO3` output for the writer's `data_idx += copy_count; if (data_idx >=
+length)` sequence omits the accumulator high-byte reload before `sbc`.
+It prematurely ends the current cluster's sector loop. The corresponding
+`-SO0` output retains that reload. Since each copy is bounded by the remaining
+length, testing exact equality preserves the intended algorithm and avoids
+the faulty optimization without disabling optimization for the whole writer.
+
+The deterministic image builder now accepts one, two or four sectors per
+cluster; its one-sector default produces a byte-identical image for the same
+input. SD-upload guest tests default to four sectors, matching the cards.
+All 21 scenarios pass on each CPU with this geometry, including maximum size,
+independent stored-byte comparison, cancellation, retries and result replay.
+The FAT write-service tests also pass on both compilers.
+
+SDRECV, ECHO and the dynamically loaded FWRITE overlay are rebuilt for both
+CPUs. Memory gates pass with unchanged boundaries and ABI. The 6502 FWRITE
+image/BSS are 14505/559 bytes, ending at `$7CD8`, 40 bytes below its limit;
+the Z80 figures are 12602/563, ending at `$756D`. All six corrected files have
+already been installed over serial and independently verified by on-card CRC.
+Their identities, including the newly listed FWRITE overlays, supersede the
+earlier [deployment manifest](SD_UPLOAD_FILES_20261224.csv).
+
+The Z80 bootstrap used a cluster-aligned temporary copy of the corrected
+receiver, checked by CRC before execution. It then installed the normal
+receiver. No ROM or VERA flash operation was involved.
+
+## Current physical result
+
+The corrected 6502 receiver passes all 21 recorded physical checks: create,
+overwrite refusal, explicit replacement, empty file, damaged-frame and duplicate
+recovery, repeated commit/DONE and late cancellation, cancellation during data
+and before publication, wrong whole-file CRC, PC reconnect/cancel, and a
+65535-byte stored-file CRC. Its upload scratch directory is removed and the
+root shell is restored.
+
+The corrected Z80 passes the same smaller-file and error/retry/cancellation
+checks, retaining the existing destination where required. Its first 65535-byte
+test returns FAT status 4 (SD I/O error), followed by silent serial shell probes.
+After the user power-cycles both boards, a diagnostic retry reaches all 65535
+bytes, reports success and returns to the shell. CRC32.COM independently reads
+the expected `A113DDF0` from that file. A second full transfer using the production
+PC script also passes, with the same independent stored CRC (162.7 seconds).
+Final editor checks and a repeat following the cancellation sequence remain in
+progress. The first SD error is retained as an observed, currently unexplained
+failure; successful retries do not erase it.
+
+Both emulator VI save workflows pass with four-sector clusters and the corrected
+writer. The physical 6502 VI and EDIT checks also pass: each loads two multi-sector
+text files, saves both, switches buffers, exits and matches independent stored
+CRCs. The successful checks pace typing and wait for overlay load/save completion;
+an earlier observer sent commands before those operations had finished. A
+subsequent one-save probe records `Written` before the user's power cycle.
+The accepted editor run removes its scratch directory. Existing visual, mouse,
+redraw and wheel-preference acceptance is not reopened.
+
+All 14 final deployment-file CRCs match on the 6502, including the corrected
+writer overlay. Its scoped capacity utility checks also pass: MKDIR, TOUCH,
+ATTRIB set/clear, REN, DEL, RMDIR, STATUS and updated HELP, with empty-file CRC
+checks before/after rename and cleanup of the private directory. Earlier
+interrupted editor-test directories are removed; the root listing is clean.
+
+The PC companion now includes received byte count and running CRC in a failed
+DONE result, so a future media error can be diagnosed without a memory dump.
+A simulated mid-transfer SD failure verifies this diagnostic, no publication
+and a closing handshake; the complete affected PC-client fixtures pass.
+The final software acceptance lane is still running.
+
+Evidence: `output/logs/sd-upload-physical-20261224/`, including initial file
+CRC tables, `cluster4-baseline.log`, both `guest-*-cluster4.log` files,
+`fat-services.log`, memory reports, per-CPU upload events and installation
+CRC logs. The 6502 `accepted.json` identifies the final corrected receiver run.
+Compiler listings and the default-image identity comparison are retained under
+`output/experiments/sd-upload-physical-20261224/`.

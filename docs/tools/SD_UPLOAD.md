@@ -100,6 +100,11 @@ fixtures separately cover retries, malformed responses, size/path preflight and
 uncertain completion. `-Case` selects one guest scenario while fixing a failure;
 `-HostOnly` runs the PC tests without guest builds.
 
+Guest images default to four sectors per cluster, matching the physical cards;
+`-SectorsPerCluster 1` or `2` selects another supported fixture geometry.
+The [physical follow-up](SD_UPLOAD_PHYSICAL_20261224.md) records current board
+results and remaining failures separately from software acceptance.
+
 Physical acceptance remains a separate check after copying the receiver: upload
 a binary on each board, verify its CRC with CRC32.COM, verify default refusal and
 explicit replacement, and cancel a transfer while preserving an existing file.

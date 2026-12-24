@@ -2,6 +2,18 @@
 
 Initial checkpoint: 2026-11-23. No component has verified bus-cycle timing.
 
+Installed-target update, 2026-12-23: matching complete 6502 flash captures now
+identify the R48.156.1 binary; the user directs us to assume the same image on
+Z80, whose captured prefix matches. The old rev4 model is not thereby verified
+against that image. Exact source revision, banked registers/FX and physical
+timing remain separate. [Target, assumption and next comparison](WORK_STATUS.md#installed-vera-target-follow-up-2026-12-23).
+
+Installed-target update, 2026-12-23: matching complete 6502 flash captures now
+identify the R48.156.1 binary; the user directs us to assume the same image on
+Z80, whose captured prefix matches. The old rev4 model is not thereby verified
+against that image. Exact source revision, banked registers/FX and physical
+timing remain separate. [Target, assumption and next comparison](WORK_STATUS.md#installed-vera-target-follow-up-2026-12-23).
+
 ## Existing-system acceptance, 2026-12-22
 
 Feature work resumed by explicit user instruction on 2026-12-11. This section

@@ -17,6 +17,62 @@ real guest boot/I/O, polling-only shipped profiles and independent test oracles.
   observation; no repeat version request is required to acknowledge it. These
   bytes alone do not identify the flashed bitstream or resolve the SPI-bit gap.
 
+## Installed VERA target follow-up, 2026-12-23
+
+The installed 6502 image is now identified by two independent matching full
+2 MiB flash captures: SHA-256
+`9AF2DFC437A68E3EFAA1DC71A1EAE8302D00401C353D8FAB2C9AE855E891275F`,
+CRC32 `6788F51F`. Its header says **VERA R48.156.1**, iCE40UP5K-SG48,
+June 15, 2025. [Capture evidence](../../docs/hardware/VERA_FLASH_BACKUP.md).
+The user directs us to assume the Z80 has the same complete firmware; its
+independently captured first 4 KiB match. This is an explicit working assumption,
+not an independently verified full Z80 image. Another Z80 dump is not required.
+
+This identifies a binary target, not its original Verilog revision. All 32
+public jburks branch tips were reviewed. The public X16Community v48.0.1
+release asset additionally has SHA-256
+`614F729A5E20454A6ADF1E58B9047C9ADE058DD2E2FF3F19C6654D999D36763A`,
+a January 6, 2025 header and different version text; it is not the captured
+image. Seven historical FPGA binaries in the jburks branch trees date from
+2019/2020 and also do not identify this build. Research files stay ignored under
+`output/experiments/vera-identity/`; no downloaded firmware is redistributed.
+
+The emulator still implements the older pinned rev4 contract. In particular,
+it masks CTRL to two bits and has no banked version/FX implementation, whereas
+the newer public R48 source has six DCSEL bits and banked registers. Changing
+only the version bytes would hide missing behavior. The next prerequisite is
+a bounded register/address/SPI compatibility probe on the installed target,
+compared with the same probe against the emulator. Physical electrical timing
+remains pending as previously agreed. No speed investigation is required.
+
+## Installed VERA target follow-up, 2026-12-23
+
+The installed 6502 image is now identified by two independent matching full
+2 MiB flash captures: SHA-256
+`9AF2DFC437A68E3EFAA1DC71A1EAE8302D00401C353D8FAB2C9AE855E891275F`,
+CRC32 `6788F51F`. Its header says **VERA R48.156.1**, iCE40UP5K-SG48,
+June 15, 2025. [Capture evidence](../../docs/hardware/VERA_FLASH_BACKUP.md).
+The user directs us to assume the Z80 has the same complete firmware; its
+independently captured first 4 KiB match. This is an explicit working assumption,
+not an independently verified full Z80 image. Another Z80 dump is not required.
+
+This identifies a binary target, not its original Verilog revision. All 32
+public jburks branch tips were reviewed. The public X16Community v48.0.1
+release asset additionally has SHA-256
+`614F729A5E20454A6ADF1E58B9047C9ADE058DD2E2FF3F19C6654D999D36763A`,
+a January 6, 2025 header and different version text; it is not the captured
+image. Seven historical FPGA binaries in the jburks branch trees date from
+2019/2020 and also do not identify this build. Research files stay ignored under
+`output/experiments/vera-identity/`; no downloaded firmware is redistributed.
+
+The emulator still implements the older pinned rev4 contract. In particular,
+it masks CTRL to two bits and has no banked version/FX implementation, whereas
+the newer public R48 source has six DCSEL bits and banked registers. Changing
+only the version bytes would hide missing behavior. The next prerequisite is
+a bounded register/address/SPI compatibility probe on the installed target,
+compared with the same probe against the emulator. Physical electrical timing
+remains pending as previously agreed. No speed investigation is required.
+
 ## Accepted batch, 2026-12-22
 
 | Area | Current work / acceptance boundary |

@@ -235,8 +235,9 @@ Two independent 4 KiB reads match, including the host comparison check.
 The full 2 MiB COM3 backup also passed file checksum and short-read prefix
 checks, establishing 6502 physical acceptance. A second full capture at
 115200 also passed comparison and independently checked SHA-256 against the
-first; transfer-only time was 1910.876 seconds. Full Z80 readback remains
-pending and requires the user's JP1 steps.
+first; transfer-only time was 1910.876 seconds. The user now directs us to
+assume the same full image on Z80; its captured first 4 KiB match. Do not
+request another full Z80 dump as a prerequisite for emulator work.
 No ROM/SYSTEM change is needed. Exact source-revision identification remains
 open despite the confirmed image header and complete saved firmware.
 The follow-up app/receiver can temporarily negotiate 57600/115200 and restore
@@ -245,9 +246,12 @@ at 115200 on COM4 in 3.974 seconds, excluding the jumper wait; its independent
 checksums match both 6502 short reads. A matching 38400 Z80 read completed in
 4.036 seconds and passed comparison with the fast capture. The roughly 1.5%
 timing difference from this single paired sample does not establish meaningful
-acceleration; profile before choosing further speed work. The user reported
+acceleration. The user has ended speed work. The user reported
 a possible stop during a full Z80 run; its cause remains unidentified and no
-failed full-run artifact is present locally. Full Z80 readback remains pending.
+failed full-run artifact is present locally; it does not block the agreed
+shared-image assumption. Resume installed-target compatibility work using
+the identified binary and a bounded hardware/emulator register probe. See
+[current execution](../emulator/docs/WORK_STATUS.md#installed-vera-target-follow-up-2026-12-23).
 Fresh COM files must be installed
 before using the new speed option. Transfer timing now excludes the unattended
 JP1-restoration wait.

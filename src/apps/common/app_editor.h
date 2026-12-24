@@ -11,7 +11,7 @@
 #define APP_EDITOR_WORK_BYTES ((APP_EDITOR_REGISTERS+2)*APP_EDITOR_SLOT_BYTES)
 /* EDIT's 24x78 character shadow follows history in the same object.
  * It is private UI storage; library/history operations never touch it. */
-#define APP_EDITOR_SCREEN_BYTES 1872U
+#define APP_EDITOR_SCREEN_BYTES 2000U
 enum { APP_EDITOR_EDIT=0,APP_EDITOR_SAVE=1,APP_EDITOR_QUIT=2,APP_EDITOR_OPEN=3,
        APP_EDITOR_CLOSE=4,APP_EDITOR_LOAD_FAILED=5,APP_EDITOR_ACTION=6 };
 enum { APP_EDITOR_DELETE=1,APP_EDITOR_COPY,APP_EDITOR_PASTE,APP_EDITOR_UNDO,APP_EDITOR_FIND,APP_EDITOR_LOAD,APP_EDITOR_COMMAND,APP_EDITOR_POINT,APP_EDITOR_INSERT,APP_EDITOR_ADOPT,APP_EDITOR_DROP };
@@ -32,7 +32,7 @@ struct app_editor_state {
     app_text_buffer text;
     unsigned int cursor,top,left;
     unsigned char object,dirty,loaded,load_error,slot;
-    char path[OS_PATH_MAX],requested[OS_PATH_MAX],message[78];
+    char path[OS_PATH_MAX],requested[OS_PATH_MAX],message[80];
     app_editor_buffer other;app_editor_undo undo;
     app_text_transfer work;void* work_context;unsigned int work_base;
     unsigned int reg_length[APP_EDITOR_REGISTERS];
@@ -50,6 +50,8 @@ struct app_editor_state {
     unsigned int action_at,action_n,action_repeat;
     char action_pattern[32];
     unsigned char (*pick)(char*,const char*,unsigned char);
+    void* (*dialog)(const char*,unsigned char,unsigned int,const unsigned int*);
+    const char* dialog_paths[2];
 };
 typedef struct {
     app_overlay_cache_api cache;
@@ -78,7 +80,8 @@ extern app_editor_state* app_editor_display;
 int app_editor_input(void);
 unsigned char app_editor_checkpoint(app_editor_state*);
 void app_editor_screen_row(unsigned char,const char*);
-/* Panel edge: 0 body, 1 top, 2 bottom; internal callers use fixed geometries. */
+/* Panel edge: 0 body, 1 top, 2 bottom, 3 shadow, 4 separator.
+ * Internal callers use fixed geometries. */
 void app_editor_screen_panel(unsigned char,unsigned char,unsigned char,const char*,unsigned char,unsigned char);
 void app_editor_screen_cursor(unsigned char,unsigned char);
 const char* app_editor_prompt_label(unsigned char);

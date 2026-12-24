@@ -40,13 +40,15 @@ a selected feature that needs an unsupported capability.
 4. Implemented; baseline software validation passed, physical checks pending: editor extensions (original item **3**), mouse wheel, dragging and clickable
    dialog buttons, plus extended-character EDIT presentation closer to DOS
    EDIT. Preserve shared VI/EDIT behavior, text-file bytes and input recovery.
-5. After the current test pass, refine EDIT's DOS appearance from the supplied
+5. Software complete; full final suite passed, physical feedback pending:
+   EDIT's DOS appearance from the supplied
    [main window](https://www.chaoscontrol.org/static/images/dos-vm-running-autoexecbat.png),
    [Open dialog](https://chortle.ccsu.edu/QBasic/AppendixB/020Bopen.gif) and
    [Save dialog](https://i.ytimg.com/vi/G6eI6q4ZUmw/maxresdefault.jpg): framed blue
    document, filename title, one bottom status bar and larger gray dialogs.
-   Keep VI plain, lightweight and driven by VI keyboard controls; remove its
-   newly added wheel behavior. Commit this visual refinement separately.
+   VI remains plain, lightweight and driven by VI keyboard controls; its wheel
+   behavior and GUI picker binding have been removed. The visual refinement
+   forms one related code/documentation/deployment batch.
 6. Determine the copyright ownership and licensing policy for project code,
    then add appropriate headers across source files. Inventory original,
    generated and third-party files first; preserve existing notices and terms,
@@ -71,11 +73,12 @@ deferred feature or reopen already accepted work.
 2. **BRICKRUN release readiness:** choose the next bounded pacing target, then
    address remaining scheduling/render work if needed; finish difficulty,
    serve-angle, lives and all-layout play review.
-3. **Editor interaction extensions:** optional mouse wheel, dragging and
-   mouse-operated dialog buttons; existing EDIT/VI workflows stay accepted.
-4. **Filesystem and shell:** separately scope safe mid-file cancellation,
-   write/append and random/in-place writes. Larger shell features, batch files
-   and pipes remain deferred; shared write contracts precede BASIC bindings.
+3. **Editor physical acceptance:** verify the implemented EDIT presentation,
+   wheel, dragging and dialog controls on updated cards; VI stays keyboard-only.
+   Existing historical EDIT/VI acceptance remains closed.
+4. **Filesystem and shell extensions:** cancellable copies and shared
+   write/append/range-write services are implemented. Batch files, pipes and
+   BASIC file-write bindings remain deferred; finish the scoped physical checks.
 5. **BASIC extensions:** choose a bounded language slice from the domain plan:
    file writes, richer graphics/formatting, arrays, real math, structured
    execution or LCD/RTC bindings. The integer milestone is already accepted.

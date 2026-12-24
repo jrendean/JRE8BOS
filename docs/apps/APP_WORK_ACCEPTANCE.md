@@ -8,8 +8,9 @@ closed; the new behavior below needs confirmation on the updated cards.
 
 Copy each CPU's matching `output/sd/<cpu>` contents to its own card. Keep JP1
 open and reboot to load the matching SYSTEM.BIN. Deploy all editor files under
-OS together: EDIT.COM, EDIT.OVL, VI.COM, VI.OVL, ELIB.OVL, FWRITE.OVL and FPICK.OVL.
-The editor package is version 15; FWRITE and FPICK retain version 12. ROM and
+OS together: EDIT.COM, EDIT.OVL, VI.COM, VI.OVL, ELIB.OVL, FWRITE.OVL, FPICK.OVL,
+EDIALOG.OVL and EPROMPT.OVL.
+The editor package is version 16; FWRITE and FPICK retain version 12. ROM and
 input-adapter firmware updates are not required.
 
 Remove old root/OS/UTILS copies of BENCH.COM, SIEVE.COM, VERADUMP.COM,
@@ -18,8 +19,8 @@ deletions. The canonical copies now live in DIAG. Preserve unrelated user files.
 [Source layout and lookup](../../src/apps/README.md).
 
 Use CRC32.COM for on-board file identity checks, including SYSTEM.BIN and the
-changed OS files. The final local staging manifest under
-`output/logs/app-work-final` records expected CRC32 values. No hexdumps are
+changed OS files. The [deployment manifest](APP_WORK_FILES.csv) records expected
+CRC32 values for 22 files per CPU. No hexdumps are
 needed. Bare VERACOMP/VERAFX and qualified `DIAG/VERACOMP` launches should still
 return to a working shell. Existing capture scripts verify their files by CRC.
 
@@ -47,6 +48,11 @@ part of a line. The selected characters should highlight. Ctrl-C/Ctrl-X use
 the selection, Ctrl-V can replace a selection, and Ctrl-Z restores a cut. With
 no selection, copy/cut retain their whole-line behavior.
 
+Check the centered filename frame and single cyan footer. In Open/Save as,
+verify the filename field, actual directory, Files/Dirs panes and Tab/arrow
+navigation. A short wildcard pattern should filter the files; browsing must
+preserve the shell's working directory.
+
 Save an untitled buffer by typing a name and clicking OK. Open the Open dialog
 and click Cancel; the document must remain. Modify a saved buffer, Ctrl-Q,
 click No to keep editing, then Ctrl-Q and Yes to discard. Check that box corners
@@ -54,7 +60,7 @@ join correctly and the blue document/gray chrome remain legible. Serial ANSI
 uses ASCII borders; the VERA display uses existing CP437 glyphs. File text stays
 ASCII and saves normalize line endings to LF.
 
-In VI, verify wheel movement and an ordinary edit/save/quit after scrolling.
+In VI, verify an ordinary keyboard edit/save/quit; mouse reports should be ignored.
 The shared buffer transitions still need to preserve the other open document.
 The new controls and presentation require physical feedback; no repeat of the
 historical full editor acceptance or emulator accuracy investigation is needed.

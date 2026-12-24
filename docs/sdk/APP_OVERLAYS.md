@@ -2,13 +2,17 @@
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI is 0x002F;
 module format 17 is private to this app; shared FWRITE remains version 12; VI,
-EDIT and ELIB use private version 15. CPU interrupts remain disconnected.
+EDIT and ELIB use private version 16. CPU interrupts remain disconnected.
 
 The [file picker](FILE_PICKER.md) has a separate checked auxiliary window at
 $1000–$25FF, using retired boot scratch after SYSTEM starts. FPICK and MODPLAY's
 immutable PCMGAIN data use this window in successive exclusive phases. They
+share it with EDIT's format-16 kind-17 EDIALOG and kind-18 EPROMPT images,
+which call the active UI's renderer and reuse the directory model. VI excludes
+the GUI loader. The auxiliary limit remains $2600, below resident workspace.
+These modules
 do not replace the BASIC/editor overlay or add a BASIC dependency. The editor's
-private lifecycle/action contract requires its complete matching version-15 package.
+private lifecycle/action contract requires its complete matching version-16 package.
 The UI API contains cache/store and run callbacks; buffer adoption/closure run
 in ELIB through actions, keeping that code out of each UI image.
 
@@ -192,7 +196,7 @@ The 20-byte header uses explicit little-endian unsigned words.
 The loader checks all identity/range fields, API size/address, exact read/EOF
 and CRC before publishing an API pointer. Cached modules additionally match the
 frontend's expected layout tuple. Older versions and wrong-CPU modules are
-rejected. Format 17 establishes the engine mutable-DATA prefix/immutable-suffix layout for bounded prefix restores; the frontend tracks page-rounded overwrite extents through every module and fully invalidates after the unpinned writer. Format 16 added the BASIC random seed; format 15 added two EOF flags and owned read handles to the private context; format 14 added the fixed transfer-capture callback and uses 64/96-byte
+rejected. Format 17 establishes the engine mutable-DATA prefix/immutable-suffix layout for bounded prefix restores; the frontend tracks page-rounded overwrite extents through every module and fully invalidates after the unpinned writer. Format 16 added the BASIC random seed; format 16 added two EOF flags and owned read handles to the private context; format 14 added the fixed transfer-capture callback and uses 64/96-byte
 source/value and snapshot transfers on 6502/Z80. Z80 restores use a separate
 256-byte buffer without changing the format. FWRITE retains its version-12 ABI for VI compatibility; all
 nine matching BASIC files must be deployed together.

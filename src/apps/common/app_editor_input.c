@@ -10,8 +10,8 @@ static int mouse(const os_input_event_t* event) {
     app_editor_state* s=app_editor_display;unsigned char before=s->register_pending;
     if(event->device!=INPUT_ADAPTER_DEV_MOUSE) return -1;
     if(event->type==INPUT_ADAPTER_MSG_MOUSE_MOVE) {
-        s->count=app_pointer_axis(s->count,(int)(signed char)event->value_lo,623);
-        s->operator_count=app_pointer_axis(s->operator_count,-(int)(signed char)event->value_hi,383);
+        s->count=app_pointer_axis(s->count,(int)(signed char)event->value_lo,639);
+        s->operator_count=app_pointer_axis(s->operator_count,-(int)(signed char)event->value_hi,399);
         s->register_pending|=128;
         return (before&3)==3?APP_EDITOR_DRAG:APP_EDITOR_POINTER;
     }
@@ -30,8 +30,10 @@ int app_editor_input(void) {
      * otherwise a lost release could make later motion continue dragging. */
     if(event.type==INPUT_ADAPTER_MSG_MOUSE_BTN || event.type==INPUT_ADAPTER_MSG_STATUS) return APP_EDITOR_POINTER;
 #endif
+#ifdef APP_EDITOR_MODELESS
     if(event.device==INPUT_ADAPTER_DEV_MOUSE && event.type==INPUT_ADAPTER_MSG_MOUSE_WHEEL && !event.value_hi && event.value_lo)
         return (signed char)event.value_lo>0?APP_EDITOR_SCROLL_UP:APP_EDITOR_SCROLL_DOWN;
+#endif
 #ifdef APP_EDITOR_MODELESS
     if(event.type==INPUT_ADAPTER_MSG_STATUS) {
         app_editor_display->register_pending=0;return -1;
@@ -54,6 +56,7 @@ int app_editor_input(void) {
     }
     return -1;
 }
+#ifndef APP_EDITOR_DEFER
 unsigned char app_editor_checkpoint(app_editor_state* v) {
     int key;
     if(v->key_count==8) return 0; /* Do not consume a key we cannot retain. */
@@ -64,3 +67,4 @@ unsigned char app_editor_checkpoint(app_editor_state* v) {
     if(key>=0) {v->keys[(v->key_head+v->key_count)&7]=(unsigned int)key;++v->key_count;}
     return 0;
 }
+#endif

@@ -12,9 +12,10 @@ static void execute(app_editor_state* s) {
     case APP_EDITOR_ADOPT: app_editor_adopt(s,s->action_reg,s->requested);break;
     case APP_EDITOR_DROP: app_editor_close(s);break;
     case APP_EDITOR_POINT:
-        at=s->top;rows=s->operator_count>>4;
+        /* The predecrement loop maps physical row 2 to the first text line. */
+        at=s->top;rows=(s->operator_count>>4)-1;
         while(--rows) {end=app_editor_line_end(s,at);if(end==app_text_length(&s->text)){at=end;break;}at=end+1;}
-        end=app_editor_line_end(s,at);rows=(s->count>>3)+s->left;
+        end=app_editor_line_end(s,at);rows=(s->count>>3)-1+s->left;
         s->cursor=at+(rows>end-at?end-at:rows);
         if(!s->action_flag) s->mark=s->cursor;
         s->marked=(unsigned char)(s->action_flag && s->cursor!=s->mark);

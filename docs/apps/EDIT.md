@@ -1,15 +1,16 @@
 # EDIT.COM
 
 Modeless ASCII/ANSI editor for 6502 and Z80, with a DOS-style blue document,
-gray menu/status bars, boxed menus and dialogs, highlighted choices and a text
+gray menu and dialogs, one cyan status bar, highlighted choices and a text
 mouse pointer. Unused document rows are blank. The layout is project code
 inspired by DOS text editors; font provenance is recorded in THIRD_PARTY.md.
 
 ## Install and start
 
-Deploy the matching version-15 editor package from `output/sd/<cpu>/OS`:
+Deploy the matching version-16 editor package from `output/sd/<cpu>/OS`:
 `EDIT.COM`, `EDIT.OVL`, `VI.COM`, `VI.OVL`, `ELIB.OVL`, `FWRITE.OVL`, and
-`FPICK.OVL` for browsing. FWRITE remains version 12.
+`FPICK.OVL` for browsing, plus `EDIALOG.OVL` and `EPROMPT.OVL` for EDIT dialogs.
+FWRITE and FPICK remain version 12.
 The shared library also handles buffer adoption/closure and mouse placement;
 VI needs its matching frontend even when only EDIT's appearance is being tested.
 No ROM or ATtiny update is needed. Standalone serial Escape requires the current
@@ -17,7 +18,8 @@ SYSTEM.BIN; see [serial input](../sdk/SERIAL_INPUT.md).
 
 Run `EDIT` for an untitled file or `EDIT FILE.TXT`. A missing path starts an
 empty document. First save of an untitled file asks for a path in a dialog.
-The view has 78 columns, a menu row, 21 document rows and two status/help rows.
+The 80-by-25 view has a menu row, a filename frame, 21 document rows of
+78 characters, a bottom frame and one combined status/help row.
 VERA uses CP437 line and corner glyphs from the already installed font; serial
 ANSI uses readable ASCII borders in the same layout. Text-file bytes and the
 existing font/palette assets are unchanged. Disable terminal local echo and XON/XOFF
@@ -25,8 +27,12 @@ software flow control so Ctrl-S/Ctrl-Q reach the editor.
 
 ## Menus, dialogs and shortcuts
 
-Ctrl-L opens the [shared file browser](../sdk/FILE_PICKER.md). Ctrl-O still
-accepts a typed path; Tab in that Open dialog switches to the browser. Escape
+Ctrl-L opens the [shared file browser](../sdk/FILE_PICKER.md). Ctrl-O and Save as
+use larger gray file dialogs with a filename field, current directory, Files
+and Dirs/Drives panes, and OK/Cancel/Help buttons. Tab moves between the filename
+and the two panes; arrows choose entries, Left/Right pages and Backspace in a
+pane goes to the parent. Enter opens a directory or accepts a file. Typing a
+short wildcard pattern in the filename field applies a filter. Escape
 cancels without changing the document. Picking a file follows the existing
 two-buffer rules; Ctrl-B switches back to the previous buffer.
 
@@ -49,7 +55,7 @@ and current display. Wait for disk completion before further commands.
 | Ctrl-U / Ctrl-E | Current line start/end |
 | Enter / Tab / Backspace | New line, tab, delete preceding character |
 | Ctrl-S / Ctrl-O | Save / open a file |
-| Ctrl-L / Tab in Open | Shared file browser |
+| Ctrl-L | Shared file browser |
 | Ctrl-Z | Undo the last editing transaction once |
 | Ctrl-C / Ctrl-X / Ctrl-V | Copy/cut the current whole line; paste before the current line |
 | Ctrl-F | Literal, case-sensitive find with wrap; Enter accepts |
@@ -72,7 +78,8 @@ menus or dialog controls. Status/input-loss events cancel a held gesture.
 
 Wheel reports move the caret and view one line in the reported direction,
 bounded by the document; menus/dialogs retain focus and ignore document wheel
-navigation. This also works in VI. Pointer sensitivity remains fixed.
+navigation. File-dialog wheel reports move its selection instead. VI keeps
+keyboard-only navigation. Pointer sensitivity remains fixed.
 
 Click the displayed OK/Cancel or Yes/No buttons to accept/cancel the same
 operations as the keyboard. The entry field still accepts typed text; no mouse
@@ -103,12 +110,12 @@ nonlocal insertion, save preparation and mouse placement run in ELIB after the
 UI returns. VI's O command preserves its above-line insertion/undo behavior.
 The full portable text buffer remains the library and fixture reference.
 
-EDIT keeps its 1872-byte character shadow after the history area in the existing
+EDIT keeps its 2000-byte character shadow after the history area in the existing
 bank object. Fixed low scratch carries each bank call; the UI builds row text
 before rendering. One style tag per row handles fixed popup geometry. Moving or
-resizing a popup first restores its underlying document. Z80 additionally caches
-proven blank row tails to avoid costly small bank calls. Static menu/help bars
-skip repeated reads. Colored output streams through the existing shared VERA
+resizing a popup first restores its underlying document. Z80 additionally skips
+unchanged filename and bottom-frame rows to avoid bank calls while typing.
+Colored output streams through the existing shared VERA
 transport, with resident goto synchronizing the console cursor. Palette and
 resident driver color state remain unchanged. Cursor hiding restores the cell's
 actual attribute. Screen/cache state survives library and writer transitions.
@@ -117,17 +124,29 @@ Initially six RAM banks and two catalog slots are owned; a second file adds two
 banks and one slot. The shadow adds no banks or slots. All owned resources are
 released on exit. Frontend/transfer buffers remain below $4000 and the 512-byte
 stack reserve is retained. The cache-size check promotes arithmetic before
-checking the four-bank object limit. VI/EDIT/ELIB private format is 15; FWRITE is 12.
+checking the four-bank object limit. VI/EDIT/ELIB private format is 16; FWRITE is 12.
+
+EDIT's kind-17 EDIALOG and kind-18 EPROMPT images use $1000-$25FF in exclusive
+phases with FPICK. They never extend into resident workspace at $2600. Their
+small API paints through the UI's renderer and translates dialog input; directory
+enumeration reuses `app_picker_model`, and file operations still use ELIB/FWRITE.
+Missing or invalid dialog images fall back to typed prompts. VI does not link
+the dialog/picker frontend or load these images.
+
+Rendering borrows the fixed 80-byte feedback field for bank transfers, saving
+its contents in flat scratch $4100-$414F. Dialog text/path work uses $4080-$40DF;
+buffer switching uses $4060 in the separate ELIB phase. These operations do not
+nest; bank transfers never use a bounce buffer in the mapped overlay window.
 
 | CPU | COM / fixed BSS / fixed end | EDIT payload / BSS / end |
 | --- | --- | --- |
-| 6502 | 4169 / 607 / $3FA8 | 14951 / 145 / $7CF8 |
-| Z80 | 3051 / 607 / $3B4A | 12547 / 49 / $7334 |
+| 6502 | 4225 / 615 / $3FE8 | 14957 / 138 / $7CF7 |
+| Z80 | 3076 / 615 / $3B6B | 12903 / 84 / $74BB |
 
 6502 UI code is at its region boundary: further features require reclaiming
 space. Shared library budgets are in [VI](VI.md). The 16-character typing fixture
-at simulated 10 MHz measures 6129000/7249000 cycles (6502/Z80), versus the initial
-EDIT's 6878000/7146000. Styled output uses 935 serial bytes rather than 679. Both
+at simulated 10 MHz measures 7276000/7703000 cycles (6502/Z80), versus the preceding
+format-15 batch's 6129000/7249000. Styled output uses 938 serial bytes. Both
 retain the original 8-million-cycle and 4096-byte gates. These are emulator
 measurements; first insertion after keyboard relocation also exchanges modules.
 
@@ -150,5 +169,23 @@ Accepted hashes are in [the archived manifest](../completed/apps/EDITOR_GUI_EDIT
 The user accepted the two scoped hardware workflows on 2026-12-06: new EDIT
 presentation/mouse interaction and shared VI relocation/file transitions.
 [Acceptance and historical steps](../completed/apps/EDITOR_GUI.md). No hardware
-repeat is required for that historical batch. The 2026-12-23 format-15 interaction
-extensions still need a scoped physical check after both cards are updated.
+repeat is required for that historical batch. The 2026-12-23 interaction and
+format-16 visual changes still need a scoped physical check after both cards are updated.
+
+## Visual references
+
+The 2026-12-23 refinement uses the user-supplied DOS EDIT
+[main window](https://www.chaoscontrol.org/static/images/dos-vm-running-autoexecbat.png),
+[Open dialog](https://chortle.ccsu.edu/QBasic/AppendixB/020Bopen.gif) and
+[Save dialog](https://i.ytimg.com/vi/G6eI6q4ZUmw/maxresdefault.jpg) as visual
+references for the frame, single footer and gray file dialogs. Screenshot
+creators and reuse terms are unspecified; no image, font or source code was
+imported. Changes are project C code in `app_editor_screen`, `app_terminal`
+and `os/edit/edit_model`, `edit_dialog`, `edit_prompt`.
+The inspected image SHA-256 values (main/Open/Save, in that order) are:
+
+```
+12314213A93C92A90E4ADC081F7C49314DC5C41022ACE5750E4521D1F09428C5
+7FC4102F116938EDA64EB32C06E5B48A313A2DC2AB645957FB497EBDB854DDB6
+94CD61F173372288668670FB723851C65993A5ADC98E0D2F42ABF0E68278285B
+```

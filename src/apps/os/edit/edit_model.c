@@ -1,5 +1,7 @@
 #include "edit.h"
 #include <string.h>
+#include "app_overlay.h"
+static const edit_dialog_api* dialog;
 /* The UI translates shortcuts/menu selections into shared transactions and
  * file commands. It owns neither a second filesystem nor a text-buffer copy. */
 enum {OPEN=0,SAVE,SAVE_AS,CLOSE,QUIT,UNDO,COPY,CUT,PASTE,FIND,NEXT,BUFFER,LIST,HELP};
@@ -50,16 +52,20 @@ static unsigned char action(app_editor_state* s,unsigned char which) {
     return APP_EDITOR_EDIT;
 }
 void edit_paint(app_editor_state* s) {
-    static unsigned char bar_visible;unsigned char i,left;const char* text;
+    static unsigned char bar_visible;unsigned char i,left;
     if(!bar_visible) {app_editor_screen_row(0,"File    Edit    Search    Buffers    Help");bar_visible=1;}
     if(s->command_mode) {
-        app_editor_screen_panel(7,14,50,app_editor_prompt_label(s->command_mode),0,1);
-        text=(s->command_mode=='Q' || s->command_mode=='D')?"[ Yes ]       [ No ]":"[ OK ]        [ Cancel ]";
-        app_editor_screen_panel(8,14,50,text,0,0);
-        app_editor_screen_panel(9,14,50,s->command,1,0);
-        app_editor_screen_panel(10,14,50,"",0,2);
-        app_editor_screen_cursor(16+s->command_length,9);goto pointer;
+        if(!dialog) {i=(unsigned char)(s->command_mode<'a');dialog=(const edit_dialog_api*)s->dialog(s->dialog_paths[i],APP_OVERLAY_EDIALOG+i,sizeof *dialog,0);}
+        if(dialog) dialog->paint(s,app_editor_screen_panel,app_editor_screen_cursor);
+        else {
+            /* A missing optional GUI keeps the existing typed prompts usable. */
+            char* prompt=(char*)(APP_OVERLAY_SCRATCH+128);
+            strcpy(prompt,app_editor_prompt_label(s->command_mode));strcat(prompt,s->command);
+            app_editor_screen_row(24,prompt);app_editor_screen_cursor((unsigned char)strlen(prompt),24);
+        }
+        goto pointer;
     }
+    dialog=0;
     if(!s->menu) goto pointer;
     left=anchors[s->menu-1];
     app_editor_screen_panel(1,left,28,"",0,1);
@@ -74,19 +80,15 @@ pointer:
 unsigned char edit_key(app_editor_state* s,int key) {
     unsigned int length=app_text_length(&s->text);unsigned char mode=s->command_mode,which;
     s->message[0]=0;
+    if(mode && dialog) {key=dialog->key(s,key);if(key<0) return APP_EDITOR_EDIT;}
     if(key==APP_EDITOR_DRAG) {
         which=(unsigned char)(s->operator_count>>4);
-        if(!mode && !s->menu && which && which<=21) point(s,1);
+        if(!mode && !s->menu && which>=2 && which<=22 && (s->count>>3)>0 && (s->count>>3)<79) point(s,1);
         return APP_EDITOR_EDIT;
     }
     if(key==APP_EDITOR_CLICK) {
-        if(mode) {
-            which=(unsigned char)(s->count>>3);
-            if((s->operator_count>>4)!=8) return APP_EDITOR_EDIT;
-            if(which>=16 && which<=22) key=(mode=='Q' || mode=='D')?'y':'\r';
-            else if(which>=30 && which<=39) key=27;
-            else return APP_EDITOR_EDIT;
-        } else {
+        if(mode) return APP_EDITOR_EDIT;
+        {
         mode=(unsigned char)(s->operator_count>>4);which=(unsigned char)(s->count>>3);
         if(!mode) {
             if(which>40) {s->menu=0;s->repaint=1;return APP_EDITOR_EDIT;}
@@ -98,7 +100,7 @@ unsigned char edit_key(app_editor_state* s,int key) {
                 which=first[s->menu-1]+mode-2;s->menu=0;return action(s,which);
             }
             s->menu=0;
-        } else if(mode<=21) point(s,0);
+        } else if(mode>=2 && mode<=22 && which>0 && which<79) point(s,0);
         return APP_EDITOR_EDIT;
         }
     }
@@ -110,7 +112,6 @@ unsigned char edit_key(app_editor_state* s,int key) {
             if(key=='y' || key=='Y') {if(mode=='Q') return APP_EDITOR_QUIT;return command(s,"bd!");}
             return APP_EDITOR_EDIT;
         }
-        if(mode=='e' && key=='\t') {s->command_mode=0;return command(s,"browse");}
         if(key=='\r' || key=='\n') {
             s->command_mode=0;s->repaint=1;
             if(mode=='/') app_editor_find(s,s->command,0);

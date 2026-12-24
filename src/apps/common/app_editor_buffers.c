@@ -17,8 +17,8 @@ unsigned char app_editor_switch(app_editor_state* s) {
     /* Portable linked images may occupy the hardware's fixed scratch address. */
     app_editor_buffer previous;
 #else
-    /* Nonreentrant, no I/O: share flat scratch above the 79-byte render line. */
-#define previous (*(app_editor_buffer*)(APP_OVERLAY_SCRATCH+80))
+    /* Nonreentrant, no I/O: share flat scratch above the 81-byte render line. */
+#define previous (*(app_editor_buffer*)(APP_OVERLAY_SCRATCH+96))
 #endif
     if(s->other.object==255) {strcpy(s->message,"Only one buffer");return 0;}
     capture(s,&previous);activate(s,&s->other);s->other=previous;return 1;

@@ -72,8 +72,12 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
     basic_input_capture();
 #endif
 #ifdef APP_OVERLAY_PICKER_SUPPORT
+#ifdef APP_OVERLAY_DIALOG_SUPPORT
+    load_base=kind>=13?0x1000U:APP_OVERLAY_BASE;
+#else
     load_base=kind==13?0x1000U:APP_OVERLAY_BASE;
-    load_limit=kind==13?0x2600U:APP_OVERLAY_LIMIT;
+#endif
+    load_limit=load_base==0x1000U?0x2600U:APP_OVERLAY_LIMIT;
 #endif
     if(app_file_open_read(path,&handle)!=FAT_OK) return 0;
 #if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)

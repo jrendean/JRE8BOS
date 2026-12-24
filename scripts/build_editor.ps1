@@ -30,10 +30,14 @@ $bytes=([IO.File]::ReadAllBytes((Join-Path $work "$Frontend.bin"))).Length
 $entry=Address $map '_app_overlay_api'
 $bss=Address $map $(if($Machine -eq '6502'){'__BSS_RUN__'}else{'__BSS_head'})
 $bssBytes=if($Machine -eq '6502'){Address $map '__BSS_SIZE__'}else{(Address $map '__BSS_UNINITIALIZED_head')-$bss}
-$frontendDefines=@();if($Frontend -eq 'EDIT'){$frontendDefines+='-DAPP_EDITOR_MODELESS'}
-Build 'stub' @($startup,$syscall,($ui+'/'+$Frontend.ToLower()+'_app.c'),'src/apps/common/app_overlay.c','src/apps/common/app_file_picker.c') ($frontendDefines+@(
-    "-DELIB_CODE_BYTES=$libraryBytes","-DELIB_CODE_ENTRY=$libraryEntry","-DELIB_CODE_BSS=$libraryBss","-DELIB_CODE_BSS_BYTES=$libraryBssBytes",'-DAPP_OVERLAY_NO_INPUT_CAPTURE','-DAPP_OVERLAY_NATIVE_HEADER','-DAPP_OVERLAY_PICKER_SUPPORT','-DAPP_OVERLAY_VERSION=15',"-D${Frontend}_CODE_BYTES=$bytes","-D${Frontend}_CODE_ENTRY=$entry",
+$frontendDefines=@();if($Frontend -eq 'EDIT'){$frontendDefines+=@('-DAPP_EDITOR_MODELESS','-DAPP_OVERLAY_PICKER_SUPPORT','-DAPP_OVERLAY_DIALOG_SUPPORT')}
+$stubSources=@($startup,$syscall,($ui+'/'+$Frontend.ToLower()+'_app.c'),'src/apps/common/app_overlay.c')
+if($Frontend -eq 'EDIT'){$stubSources+='src/apps/common/app_file_picker.c'}
+Build 'stub' $stubSources ($frontendDefines+@(
+    "-DELIB_CODE_BYTES=$libraryBytes","-DELIB_CODE_ENTRY=$libraryEntry","-DELIB_CODE_BSS=$libraryBss","-DELIB_CODE_BSS_BYTES=$libraryBssBytes",'-DAPP_OVERLAY_NO_INPUT_CAPTURE','-DAPP_OVERLAY_NATIVE_HEADER','-DAPP_OVERLAY_VERSION=16',"-D${Frontend}_CODE_BYTES=$bytes","-D${Frontend}_CODE_ENTRY=$entry",
     "-D${Frontend}_CODE_BSS=$bss","-D${Frontend}_CODE_BSS_BYTES=$bssBytes")) $true $Frontend
 Build-SharedFileWriter
 
 & (Join-Path $PSScriptRoot 'build_file_picker.ps1') -Machine $Machine -OutDir $OutDir -ToolRoot $ToolRoot
+
+if($Frontend -eq 'EDIT'){ Build 'EDIALOG' @('src/apps/os/edit/edit_dialog.c','src/apps/common/app_picker_model.c') @() $false; Build 'EPROMPT' @('src/apps/os/edit/edit_prompt.c') @() $false }

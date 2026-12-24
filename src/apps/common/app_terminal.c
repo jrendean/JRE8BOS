@@ -6,7 +6,7 @@ static void serial(const char*);
 static unsigned char color=0x0F,cursor_color;
 void app_terminal_style(unsigned char value) {
     if(value==color) return;
-    color=value;serial(value==0x61?"\033[37;44m":"\033[30;47m");
+    color=value;serial(value==0x30?"\033[30;46m":value==0xC6?"\033[34;47m":value==0x61 || value==0x6C?"\033[37;44m":"\033[30;47m");
 }
 #endif
 static void serial(const char* p) { while(*p) app_terminal_serial(*p++); }
@@ -31,7 +31,7 @@ void app_terminal_putc(char c) {
 #ifdef APP_EDITOR_MODELESS
     /* CP437 chrome uses the installed VERA font. Keep serial ANSI readable
      * without requiring a host terminal to select that legacy code page. */
-    app_terminal_serial((unsigned char)c==196?'-':(unsigned char)c==179?'|':(unsigned char)c>=128?'+':c);
+    app_terminal_serial((unsigned char)c==196?'-':(unsigned char)c==179?'|':(unsigned char)c==219?' ':(unsigned char)c>=128?'+':c);
 #else
     app_terminal_serial(c);
 #endif
@@ -55,7 +55,7 @@ void app_terminal_cursor(unsigned char x,unsigned char y,unsigned char visible) 
     app_platform_vera_write_reg(2,0);
 #ifdef APP_EDITOR_MODELESS
     if(visible) cursor_color=app_platform_vera_read_reg(3);
-    app_platform_vera_write_reg(3,visible?0x16:cursor_color);
+    app_platform_vera_write_reg(3,visible?(unsigned char)((cursor_color<<4)|(cursor_color>>4)):cursor_color);
 #else
     app_platform_vera_write_reg(3,visible?0xF0:0x0F);
 #endif

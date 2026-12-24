@@ -1,16 +1,16 @@
 # Shared file picker
 
-The app-side picker serves EDIT, VI and MODPLAY on both CPUs. It uses existing
+The app-side picker serves EDIT and MODPLAY on both CPUs. It uses existing
 OS directory, path, wildcard and input services. It has no filesystem driver,
 resident ABI addition, bank allocation, write operation or CWD change.
 The UI and paging logic are original project code.
 
 ## Use
 
-- **EDIT:** Ctrl-L opens the browser. Ctrl-O still accepts a typed filename;
-  Tab in that Open dialog opens the browser instead. Saving keeps its existing
-  typed path dialog. Picking another file uses the existing two-buffer rules.
-- **VI:** `:browse` opens the same browser; `:e path` remains available.
+- **EDIT:** Ctrl-L opens this browser. Ctrl-O and Save as use EDIT's own
+  DOS-style dialogs, reusing the bounded directory model. Picking another file
+  uses the existing two-buffer rules.
+- **VI:** uses the plain `:e path` command; GUI browsing is excluded.
 - **MODPLAY:** `MODPLAY` opens the browser with `*.MOD`; `MODPLAY path` loads
   directly. Browsing finishes before PCM starts. Existing playback controls and
   rates remain unchanged. Playlists and browsing during playback are deferred.

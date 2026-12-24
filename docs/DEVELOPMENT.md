@@ -76,6 +76,13 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   song corpora and stress/profile runs are explicit gates, not a default loop.
   Prefer executable `.BAS` checks and a few short commands on physical boards;
   keep each hardware handoff specific to the changed behavior and binary hashes.
+- Parallelize independent guest CPU/case groups when their executables, host
+  objects, SD images and result files are isolated. Keep compiler groups that
+  can leave temporary files beside sources sequential, and finish guest linkers
+  before rebuilding their shared emulator library. Freeze production app files
+  during guest runs and verify their hashes afterward. Emulated-cycle gates
+  retain their meaning under host scheduling; measure wall-clock benchmarks
+  separately from concurrent test workloads.
 
 - Every BASIC feature, keyword, syntax or semantic change must update
   `docs/basic/BASIC_REFERENCE.md`, `docs/basic/BASIC_COMPATIBILITY.md` and relevant examples

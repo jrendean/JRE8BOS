@@ -52,7 +52,12 @@ void transient_main(void) {
     unsigned char operation,failed=0,new_object;
     int argc;
     state.object=state.other.object=cache_object=255;
-    state.pick=app_file_picker;
+#ifdef APP_EDITOR_MODELESS
+    state.pick=app_file_picker;state.dialog=app_overlay_load;
+    state.dialog_paths[0]="/OS/EDIALOG.OVL";state.dialog_paths[1]="/OS/EPROMPT.OVL";
+#else
+    state.pick=0;state.dialog=0;
+#endif
     argc=app_get_args(arguments,argv,3);
 #ifdef APP_EDITOR_MODELESS
     if(argc==1) {state.path[0]=0;state.loaded=state.insert=1;}

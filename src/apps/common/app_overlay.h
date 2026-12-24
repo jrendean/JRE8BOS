@@ -12,7 +12,7 @@
 #define APP_OVERLAY_LIMIT 0x7D00U
 #endif
 #ifndef APP_OVERLAY_VERSION
-/* Generic consumers default to 12; VI/EDIT explicitly use 15; BASIC's private format uses 17. FWRITE stays 12. */
+/* Generic consumers default to 12; VI/EDIT explicitly use 16; BASIC's private format uses 17. FWRITE stays 12. */
 #define APP_OVERLAY_VERSION 12
 #endif
 #define APP_OVERLAY_BASIC 1
@@ -27,6 +27,8 @@
 #define APP_OVERLAY_GAMECFG 10
 #define APP_OVERLAY_EDIT 11
 #define APP_OVERLAY_ELIB 12
+#define APP_OVERLAY_EDIALOG 17
+#define APP_OVERLAY_EPROMPT 18
 /* exact, when supplied, is {payload bytes, API address, BSS address, BSS bytes}. */
 void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size,const unsigned int* exact);
 #endif

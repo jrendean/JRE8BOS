@@ -4,7 +4,7 @@ param([ValidateSet('VI','EDIT')][string]$Editor='VI',[string[]]$OnlyCase=@(),
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $repoRoot=Split-Path $PSScriptRoot -Parent
-if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing','vi-wheel')}else{@('edit-normal','edit-save-failure','edit-mouse','edit-controls')}}
+if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing','vi-keyboard')}else{@('edit-normal','edit-save-failure','edit-mouse','edit-controls','edit-visual','edit-dialog-navigation','edit-dialog-missing','edit-dialog-corrupt')}}
 $testRoot=Join-Path $repoRoot ('output/tests/'+$Editor.ToLower())
 $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
 if(!(Test-Path -LiteralPath $library)) { throw 'Editor guest checks need the existing emulator core library (make emulator)' }
@@ -21,7 +21,7 @@ foreach($board in $Machine) {
         New-Item -ItemType Directory -Force -Path $staged | Out-Null
         Copy-Item -Path "$repoRoot/output/sd/$board/*" -Destination $staged -Recurse
         Copy-Item -LiteralPath "$repoRoot/output/$board/system.bin" -Destination "$staged/SYSTEM.BIN" -Force
-        foreach($artifact in @('EDIT.COM','EDIT.OVL','VI.COM','VI.OVL','ELIB.OVL','FWRITE.OVL','FPICK.OVL','PCMGAIN.OVL')) {
+        foreach($artifact in @('EDIT.COM','EDIT.OVL','VI.COM','VI.OVL','ELIB.OVL','FWRITE.OVL','FPICK.OVL','PCMGAIN.OVL','EDIALOG.OVL','EPROMPT.OVL')) {
             Copy-Item -LiteralPath "$repoRoot/output/$board/$artifact" -Destination "$staged/OS" -Force
         }
         if($case -like 'picker*') {
@@ -42,6 +42,13 @@ foreach($board in $Machine) {
         [IO.File]::WriteAllText("$staged/OVERMAX.TXT",('X'*32768),[Text.Encoding]::ASCII)
         [IO.File]::WriteAllBytes("$staged/BINARY.DAT",[byte[]](65,0,66))
         if($case -eq 'library-missing') { Remove-Item -LiteralPath "$staged/OS/ELIB.OVL" }
+        if($case -eq 'edit-dialog-missing') {
+            Remove-Item -LiteralPath "$staged/OS/EDIALOG.OVL","$staged/OS/EPROMPT.OVL"
+        }
+        if($case -eq 'edit-dialog-corrupt') {
+            $path="$staged/OS/EDIALOG.OVL";$bytes=[IO.File]::ReadAllBytes($path)
+            $bytes[$bytes.Length-1]=$bytes[$bytes.Length-1] -bxor 1;[IO.File]::WriteAllBytes($path,$bytes)
+        }
         if($case -in @('writer-missing','edit-save-failure')) { Remove-Item -LiteralPath "$staged/OS/FWRITE.OVL" }
         if($case -eq 'ui-corrupt') {
             $path="$staged/OS/VI.OVL"; $bytes=[IO.File]::ReadAllBytes($path); $bytes[$bytes.Length-1]=$bytes[$bytes.Length-1] -bxor 1

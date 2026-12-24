@@ -24,7 +24,7 @@ unsigned char app_editor_command(app_editor_state* v) {
         v->requested[0]=0;if(argument) strcpy(v->requested,argument);
         v->quit_after_save=(unsigned char)!strcmp(v->command,"wq");return APP_EDITOR_SAVE;
     }
-    if(!strcmp(v->command,"browse")) {
+    if(v->pick && !strcmp(v->command,"browse")) {
         unsigned char picked;
         v->requested[0]=0;
         /* Colon commands run in VI normal mode; EDIT stays modeless/insert. */

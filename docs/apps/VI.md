@@ -7,8 +7,8 @@ below have separate, scoped hardware checks.
 
 ## Install and start
 
-Deploy matching version-15 `VI.COM`, `VI.OVL` and `ELIB.OVL`, plus version-12
-`FWRITE.OVL` and `FPICK.OVL` under `OS`.
+Deploy matching version-16 `VI.COM`, `VI.OVL` and `ELIB.OVL`, plus version-12
+`FWRITE.OVL` under `OS`. VI does not load the graphical file picker or EDIT dialogs.
 Run `VI TEST.BAS`. A missing file starts an empty document. The editor needs no
 ROM or ATtiny update. Standalone serial Escape requires the current SYSTEM.BIN;
 see [serial input](../sdk/SERIAL_INPUT.md). The viewport has 78 columns, 22 document
@@ -16,14 +16,9 @@ rows and two status/prompt rows, mirrored to an ANSI terminal with local echo of
 
 ## Keys and commands
 
-`:browse` opens the [shared file browser](../sdk/FILE_PICKER.md). Choose with
-arrows/Enter or the mouse; Escape cancels. Existing `:e path`, two-buffer limits
-and file-content validation still apply.
-
-Wheel reports move the caret and viewport one line in the reported direction,
-bounded by the document. An active command/search prompt retains focus and
-ignores document wheel navigation. This format-15 extension shares EDIT's
-screen/input code and requires the matching package.
+VI uses keyboard editing and colon commands. Use `:e path` to open a file;
+mouse movement, buttons and wheel reports do not navigate or edit the document.
+It retains its plain text display without menus or graphical dialogs.
 
 | Context | Keys | Action |
 | --- | --- | --- |
@@ -41,7 +36,6 @@ screen/input code and requires the matching package.
 | Normal | :w [path], :saveas path | Save; adopt a new path only after success |
 | Normal | :wq [path] | Save and quit if the other buffer is also clean |
 | Normal | :e path | Open another file, retaining the current buffer |
-| Normal | :browse | Pick a file with the shared browser |
 | Normal | :bn, :bnext, :b1, :b2 | Switch buffers |
 | Normal | :buffers, :ls | List paths and dirty indicators |
 | Normal | :bd, :bd! | Close current buffer; ! explicitly discards changes |
@@ -100,7 +94,7 @@ space. Saves use LF.
 
 The fixed frontend and bank-transfer buffers remain below $4000. UI/library/
 writer overlays alternate at $4200-$7CFF, retaining the 512-byte stack gate.
-VI/ELIB use private format 15; shared FWRITE remains format 12. Headers, CPU,
+VI/ELIB use private format 16; shared FWRITE remains format 12. Headers, CPU,
 CRC and exact expected module layouts are checked. The build rejects code/history
 storage exceeding a four-bank object. cc65 static locals are scoped to editor
 modules, which do not recursively reenter their own routines; fixed frontend
@@ -108,11 +102,11 @@ uses its original automatic-local convention.
 
 | CPU | COM / BSS / fixed end | UI payload / BSS / end | ELIB payload / BSS / end |
 | --- | --- | --- | --- |
-| 6502 | 4152 / 607 / $3F97 | 11434 / 1992 / $7672 | 14416 / 674 / $7CF2 |
-| Z80 | 2988 / 607 / $3B0B | 9243 / 1913 / $6D94 | 12068 / 512 / $7324 |
+| 6502 | 3958 / 615 / $3EDD | 10795 / 1988 / $73EF | 14404 / 674 / $7CE6 |
+| Z80 | 2716 / 615 / $3A03 | 8756 / 1913 / $6BAD | 12049 / 512 / $7311 |
 
-The previously accepted focused 16-character typing check at simulated 10 MHz measured 6429000
-cycles on 6502 and 6653000 on Z80, with 679 serial bytes each. These are emulator
+The format-16 focused 16-character typing check at simulated 10 MHz measured 6429000
+cycles on 6502 and 6659000 on Z80, with 679 serial bytes each. These are emulator
 measurements, not physical timings or promises for long lines/large gap moves.
 History/search operations exchange larger modules and can take longer than
 ordinary typing; they do not clear the terminal for each operation.

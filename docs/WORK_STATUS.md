@@ -29,37 +29,37 @@ COPY/MOVE/ECHO sizes are 19113/19150/18589 bytes on 6502 and
 16514/16556/16224 on Z80. The tightest 6502 stack reservation is MOVE's 697 bytes
 (185 above the required minimum); both platforms pass memory gates. New range
 code is optional and is not linked into these commands. Hardware confirmation
-and the final full suite follow the remaining selected work: provenance facts,
-then editor interaction and DOS-style presentation.
+remains in the scoped handoff below.
 
 The selected provenance follow-up has completed available-source and offline
 integrity checks. Missing author/import/permission facts remain externally
 pending, with [specific closure conditions](audit/PROVENANCE_PENDING.md).
-No asset, license disposition or upstream contact changes. Editor work proceeds.
+No asset, license disposition or upstream contact changes are included.
 
-The format-15 editor batch implements wheel movement in VI/EDIT, highlighted
-character dragging and selection-aware clipboard operations in EDIT, clickable
-OK/Cancel/Yes/No dialogs and CP437 box borders on VERA with ASCII serial fallback.
-Buffer adoption/closure now run in ELIB, recovering UI space while contiguous
-typing stays in the UI. Both CPUs pass sixteen targeted guest workflows across
-EDIT and VI, including existing saves/buffer transitions and new controls.
-Both compiler model/lifecycle checks also pass. The portable model selects
-allocated buffer-switch scratch instead of the hardware address, which overlaps
-its linked code image; its 6502 runner now has an explicit cycle bound. Fixture
-private-header/native include paths follow the reorganized source folders.
-EDIT's 16-character typing measurements are 6129000/7249000 cycles at simulated
-10 MHz, retaining the 8-million-cycle and 4096-byte gates. Both memory gates pass;
-the 6502 UI still has eight bytes free in its region above the required 512-byte
-stack reserve. [Current package and bounds](apps/EDIT.md).
-The complete baseline validation sequence passed: both app builds and memory
-gates, every root test component (including the repaired relocated game-test
-includes), VI/EDIT, picker, compiler paths, SIEVE, VERADUMP, VERA compatibility
-and emulator host checks. The initial root invocation stopped on fixture include
-paths; the repaired components passed in the recovery sequence. Evidence is in
-`output/logs/app-work-final-recovery.log` and `output/logs/app-work-final/`.
-The later screenshot-based EDIT refinement and VI keyboard-only cleanup remain
-in an isolated prototype and are not yet staged. The [scoped physical handoff](apps/APP_WORK_ACCEPTANCE.md)
-follows the final package; no new ROM, font/palette asset or adapter firmware is required.
+The format-16 editor package is implemented and targeted checks pass on both
+CPUs. EDIT has an 80-by-25 DOS-style frame, centered filename, one cyan footer,
+larger gray Open/Save dialogs, wheel navigation, drag selection and clickable
+buttons. VI retains its plain keyboard-driven text editor; GUI browsing and
+wheel navigation are excluded. EDIALOG/EPROMPT share the bounded auxiliary
+window with FPICK, and reuse the existing directory model and UI renderer.
+[Package, memory budgets and timing](apps/EDIT.md); [VI controls](apps/VI.md).
+
+Both portable compiler model/lifecycle checks, all affected guest editor
+workflows, directory/filter navigation, missing/corrupt-dialog fallback and
+shared browser/MODPLAY integration pass. Fresh main builds match all twenty
+prototype package artifacts byte for byte, and complete memory/overlay
+validation passes. Both staged SD folders and emulator images contain the
+matching package. The [44-file deployment manifest](apps/APP_WORK_FILES.csv)
+records CRC32/SHA-256 identities; it does not replace physical file checks.
+
+The full final sequence passed: the sequential root suite is recorded under
+`output/logs/editor-dos-final`, then isolated CPU guest groups and a serialized
+compiler/tools lane under `output/logs/editor-dos-parallel`. All 32 editor guest
+workflows pass. The emulator core rebuild ran after all guest readers/linkers
+finished, and all 32 host checks pass. Shared production binaries and the core
+archive remained byte-identical throughout the parallel groups. Hardware feedback remains in the
+[scoped handoff](apps/APP_WORK_ACCEPTANCE.md); no new ROM, font/palette asset or
+adapter firmware is required.
 
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.

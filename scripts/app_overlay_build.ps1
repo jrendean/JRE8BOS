@@ -11,7 +11,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         $chunk=if($Machine -eq 'z80'){96}else{64}
         $defines+=@("-DBASIC_IO_BYTES=$chunk","-DAPP_OVERLAY_CACHE_BYTES=$chunk",'-DBASIC_CACHE_INPUT')
     }
-    $auxiliary=$name -in @('FPICK','PCMGAIN','RAYENG','RAYMENU')
+    $auxiliary=$name -in @('FPICK','PCMGAIN','RAYENG','RAYMENU','EDIALOG','EPROMPT')
     $binary=Join-Path $work "$name.bin"; $map=Join-Path $work "$name.map"
     if($Machine -eq '6502') {
         $config=Join-Path $work "$name.cfg"
@@ -32,7 +32,7 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
         }
         [IO.File]::WriteAllText($config,$layout,[Text.Encoding]::ASCII)
         $arguments=@('--cpu','65C02','-t','none','-Os','-D_6502','-DJRE8BOS_APP','-Isrc/include','-Isrc/apps/common')+$defines+$sources+@('-C',$config,'-m',$map,'-vm','-o',$binary)
-        if(($fixedImage -and $frontend -eq 'BASIC') -or $name -in @('VI','EDIT','ELIB','FPICK','RAYENG','RAYMENU')) { $arguments=@('--static-locals')+$arguments }
+        if(($fixedImage -and $frontend -eq 'BASIC') -or $name -in @('VI','EDIT','ELIB','FPICK','RAYENG','RAYMENU','EDIALOG','EPROMPT')) { $arguments=@('--static-locals')+$arguments }
         $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
         if((Invoke-Cc65Build -Compiler $compiler -CompilerArguments $arguments -BaseDirectory $repoRoot) -ne 0) {
             throw "App module build failed: $name"
@@ -76,8 +76,8 @@ function Build([string]$name,[string[]]$sources,[string[]]$defines,[bool]$fixedI
     } else {
         $entry=Address $text '_app_overlay_api'
         if($entry -lt $base -or $entry -ge $base+$bytes.Length) { throw 'Overlay API outside image' }
-        $kind=if($name -eq 'BASIC'){1}elseif($name -eq 'BASICIO'){3}elseif($name -eq 'BASICSTR'){4}elseif($name -eq 'BASICMEM'){5}elseif($name -eq 'BASICCTL'){6}elseif($name -eq 'BASICDEV'){7}elseif($name -eq 'VI'){8}elseif($name -eq 'BASICFIL'){9}elseif($name -eq 'GAMECFG'){10}elseif($name -eq 'EDIT'){11}elseif($name -eq 'ELIB'){12}elseif($name -eq 'PCMGAIN'){14}elseif($name -eq 'RAYENG'){15}elseif($name -eq 'RAYMENU'){16}elseif($auxiliary){13}else{2}; $cpu=if($Machine -eq '6502'){1}else{2}
-        $version=if($name -like 'BASIC*'){17}elseif($name -in @('VI','EDIT','ELIB')){15}else{12}
+        $kind=if($name -eq 'BASIC'){1}elseif($name -eq 'BASICIO'){3}elseif($name -eq 'BASICSTR'){4}elseif($name -eq 'BASICMEM'){5}elseif($name -eq 'BASICCTL'){6}elseif($name -eq 'BASICDEV'){7}elseif($name -eq 'VI'){8}elseif($name -eq 'BASICFIL'){9}elseif($name -eq 'GAMECFG'){10}elseif($name -eq 'EDIT'){11}elseif($name -eq 'ELIB'){12}elseif($name -eq 'EDIALOG'){17}elseif($name -eq 'EPROMPT'){18}elseif($name -eq 'PCMGAIN'){14}elseif($name -eq 'RAYENG'){15}elseif($name -eq 'RAYMENU'){16}elseif($auxiliary){13}else{2}; $cpu=if($Machine -eq '6502'){1}else{2}
+        $version=if($name -like 'BASIC*'){17}elseif($name -in @('VI','EDIT','ELIB','EDIALOG','EPROMPT')){16}else{12}
         $header=[byte[]](74,56,79,86,$version,$cpu,$kind,0,0,0,0,0,0,0,0,0,0,0,0,0)
         $fields=@($base,$bytes.Length,$entry,$bss,$bssSize)
         for($i=0;$i -lt $fields.Count;$i++) { $header[8+$i*2]=[byte]($fields[$i] -band 255); $header[9+$i*2]=[byte](($fields[$i] -shr 8) -band 255) }

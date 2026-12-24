@@ -1,12 +1,16 @@
 param(
     [string]$ToolRoot = $(if ($env:JRE8BOS_TOOLROOT) { $env:JRE8BOS_TOOLROOT } else { '' }),
-    [ValidateRange(0,70)][int[]]$Cases=@(),
-    [switch]$Services
+    [ValidateRange(0,71)][int[]]$Cases=@(),
+    [switch]$Services,
+    [ValidateSet('default','resident','rom')][string]$MountProfile='default'
 )
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference = 'Stop'
-if (!$Cases.Count) { $Cases = if ($Services) { @(51..70) } else { @(0..50) } }
+if (!$Cases.Count) { $Cases = if ($MountProfile -ne 'default') { @(71) } elseif ($Services) { @(51..70) } else { @(0..50) } }
+if($MountProfile -ne 'default' -and ($Services -or @($Cases | Where-Object {$_ -ne 71}).Count)) {throw 'Mount profiles use read-only scenario 71; app-copy/label profiles require independent storage'}
+if($MountProfile -eq 'default' -and 71 -in $Cases) {throw 'Scenario 71 requires a resident or ROM mount profile'}
 $serviceDefine = @(if ($Services) { '-DFAT_SERVICE_TEST' })
+$mountDefine = @(if ($MountProfile -eq 'resident') { '-DJRE8BOS_SYSTEM' } elseif ($MountProfile -eq 'rom') { '-DJRE8BOS_ROM' })
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $testOutput = Join-Path $repoRoot 'output/tests/fat'
 New-Item -ItemType Directory -Force -Path $testOutput | Out-Null
@@ -18,10 +22,11 @@ $sources = @('tests/fat/memory_test.c', 'src/drivers/fat_read.c',
     'src/drivers/fat_delete.c', 'src/drivers/fat_rename.c', 'src/drivers/fat_rmdir.c',
     'src/drivers/fat_entry_reload.c', 'src/apps/common/app_fat_copy.c', 'src/apps/common/app_fat_del.c', 'src/apps/common/app_fat_prepare.c')
 if ($Services) { $sources += 'src/apps/common/app_fat_file_range.c' }
+if ($MountProfile -eq 'resident') { $sources += 'src/sys/sys_string.c' }
 $objects = @()
 foreach ($source in $sources) {
     $object = Join-Path $testOutput ([IO.Path]::GetFileNameWithoutExtension($source) + '.o')
-    & $compiler -t sim65c02 -Os @serviceDefine -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers -c -o $object $source
+    & $compiler -t sim65c02 -Os @serviceDefine @mountDefine -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers -c -o $object $source
     if ($LASTEXITCODE -ne 0) { throw "FAT test compilation failed: $source" }
     $objects += $object
 }
@@ -42,6 +47,7 @@ $scenarios += @('cancel-before-read','cancel-after-sector','cancel-after-three',
     'copy-replace','replace-cancel','replace-data-failure','replace-publish-failure','replace-self-alias','replace-readonly',
     'range-cross-sector','range-extend','range-at-eof','range-hole','range-overflow','range-cancel','range-read-failure',
     'range-write-failure','range-empty','range-readonly')
+$scenarios += 'mount-workspace'
 foreach ($mode in $Cases) {
     Write-Host "6502 FAT scenario: $($scenarios[$mode])"
     & $simulator $binary "$mode"
@@ -52,7 +58,7 @@ $z80Compiler = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command zc
 $z80Simulator = Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool z88dk -Command z88dk-ticks
 $z80Binary = (Join-Path $testOutput 'fat_z80.bin').Replace('\', '/')
 & $z80Compiler +z80 --no-crt -SO3 --opt-code-size -D_Z80 -DFAT_Z80_TEST `
-    @serviceDefine -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers `
+    @serviceDefine @mountDefine -DFAT_FILE_STREAM -DFAT_READ_CURSOR -Isrc/include -Isrc/apps/common -Isrc/drivers `
     src/platform/z80/sys/system_image_memory.asm src/platform/z80/sys/system_image_start.asm `
     @sources -o $z80Binary -m
 if ($LASTEXITCODE -ne 0) { throw 'Z80 FAT test compilation failed' }
@@ -86,6 +92,13 @@ foreach ($mode in $Cases) {
     Write-Host "Z80 FAT scenario passed: $($scenarios[$mode])"
 }
 
-if ($Services) { return }
+if ($Services -or $MountProfile -ne 'default') { return }
 if (!$PSBoundParameters.ContainsKey('Cases')) { & $PSCommandPath -ToolRoot $ToolRoot -Services }
+if (!$PSBoundParameters.ContainsKey('Cases') -and $MountProfile -eq 'default') {
+    # Both mount consumers reuse their BPB sector only after decoding. Cover
+    # directory/file reads, partition fallback, remount/error and volume bounds.
+    foreach ($profile in @('resident','rom')) {
+        & $PSCommandPath -ToolRoot $ToolRoot -MountProfile $profile
+    }
+}
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name audit-fat-label -Sources @('tests/fat/label_test.c','src/drivers/fat_read.c','src/drivers/fat_legacy_lookup.c','src/drivers/fat_write_common.c','src/drivers/fat_media.c','src/drivers/fat_label.c') -SymbolPrefix label_test -Z80Define FAT_LABEL_Z80_TEST -ToolRoot $ToolRoot

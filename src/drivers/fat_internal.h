@@ -5,12 +5,12 @@
 #include "block_device.h"
 #include "fat_timestamp.h"
 
-#if defined(FAT_MUTATION_ONLY)
-/* Mount has finished before mutation data becomes live; this profile has no
- * file reader/iterator retaining a second work sector across the mount. */
+#if defined(FAT_MUTATION_ONLY) || defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_ROM)
+/* Mount finishes decoding the BPB before any FAT/directory/file I/O. These
+ * profiles do not link fat_media's later boot-label fallback, so the sector
+ * has no retained contents. Ordinary media/label utilities keep their copy.
+ * Reuse the low work sector rather than a second allocation or mapped RAM. */
 #define boot_sector fat_buffer
-#elif defined(JRE8BOS_SYSTEM) && defined(_Z80)
-#define boot_sector ((unsigned char*)0x4000)
 #else
 extern unsigned char boot_sector[512];
 #endif
@@ -25,7 +25,14 @@ unsigned long read_u32_le(const unsigned char* buf);
 unsigned char is_lfn_entry(unsigned char attr);
 unsigned char is_valid_dirent(unsigned char attr);
 unsigned char is_deleted(unsigned char first_char);
+#if defined(JRE8BOS_SYSTEM)
+#include "sys_util.h"
+/* The resident already exports the identical ASCII-only mapping. ROM and
+ * standalone FAT apps keep their optional local implementation. */
+#define fat_upper_char sys_ascii_upper_char
+#else
 char fat_upper_char(char c);
+#endif
 unsigned char fat_is_valid_name_char(char c);
 void fat_fill_dirent(const unsigned char* dir_entry_ptr, fat_dirent_t* entry);
 void fat_8_3_to_str(const unsigned char* entry, char* name);

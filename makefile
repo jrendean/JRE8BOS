@@ -80,56 +80,33 @@ APP_DIAG_COMS = $(addsuffix .COM,$(APP_DIAG_NAMES))
 APP_GAME_COMS = $(addsuffix .COM,$(APP_GAME_NAMES))
 APP_FAT_TIMESTAMP_SRCS = src/drivers/fat_timestamp.c
 APP_FAT_TIMESTAMP_APPS = LABEL TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB
+# These commands use OS read/iterator services, not private FAT readers. Keep
+# COPY/MOVE's live copy buffer and LABEL's boot-label fallback independent.
+APP_FAT_MUTATION_APPS = TOUCH DEL REN ECHO MKDIR RMDIR ATTRIB
+$(foreach app,$(APP_FAT_MUTATION_APPS),$(eval APP_DEFS_$(app) += -DFAT_MUTATION_ONLY))
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_6502_SRCS_$(app) += src/platform/6502/app/rtc_timestamp_6502.s))
 $(foreach app,$(APP_FAT_TIMESTAMP_APPS),$(eval APP_Z80_SRCS_$(app) += src/platform/z80/app/rtc_timestamp_z80.asm))
-APP_FAT_WRITE_FILE_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_file_write.c src/apps/common/app_fat_file_append.c src/apps/common/app_platform_block.c \
+APP_FAT_IO_SRCS = src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
 	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) \
+	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS)
+APP_FAT_WRITE_FILE_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_file_write.c src/apps/common/app_fat_file_append.c $(APP_FAT_IO_SRCS) \
 	src/drivers/fat_file_entry.c src/drivers/fat_file_write.c src/drivers/fat_file_append.c
 # Optional write-at clients use FAT_FILE_STREAM and avoid pulling in append or
 # the unused buffer/source adapter. This adds no code to existing commands.
 APP_FAT_RANGE_SRCS = src/apps/common/app_fat_file_range.c $(filter-out src/apps/common/app_fat_file_write.c src/apps/common/app_fat_file_append.c src/drivers/fat_file_append.c,$(APP_FAT_WRITE_FILE_SRCS))
-# Optional write-at clients use FAT_FILE_STREAM and avoid pulling in append or
-# the unused buffer/source adapter. This adds no code to existing commands.
-APP_FAT_RANGE_SRCS = src/apps/common/app_fat_file_range.c $(filter-out src/apps/common/app_fat_file_write.c src/apps/common/app_fat_file_append.c src/drivers/fat_file_append.c,$(APP_FAT_WRITE_FILE_SRCS))
 APP_FAT_INFO_SRCS = src/apps/common/app_fat_info.c
-APP_FAT_COPY_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_copy.c src/apps/common/app_fat_del.c src/apps/common/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_file_entry.c src/drivers/fat_copy.c src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
-APP_FAT_MOVE_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_copy.c src/apps/common/app_fat_del.c src/apps/common/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_file_entry.c src/drivers/fat_copy.c src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
-APP_FAT_TOUCH_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_touch.c src/apps/common/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_touch.c
-APP_FAT_DEL_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_del.c src/apps/common/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
-APP_FAT_REN_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_ren.c src/apps/common/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rename.c src/drivers/fat_entry_reload.c
-APP_FAT_MKDIR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_mkdir.c src/apps/common/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_mkdir.c
-APP_FAT_RMDIR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_rmdir.c src/apps/common/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_rmdir.c src/drivers/fat_entry_reload.c
-APP_FAT_LABEL_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_label.c src/apps/common/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_media.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_label.c
-APP_FAT_ATTR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_attr.c src/apps/common/app_platform_block.c \
-	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \
-	src/drivers/block_device.c src/drivers/block_device_write.c \
-	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) src/drivers/fat_attr.c
+APP_FAT_COPY_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_copy.c src/apps/common/app_fat_del.c $(APP_FAT_IO_SRCS) src/drivers/fat_file_entry.c src/drivers/fat_copy.c src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
+APP_FAT_MOVE_SRCS = $(APP_FAT_COPY_SRCS)
+APP_FAT_TOUCH_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_touch.c $(APP_FAT_IO_SRCS) src/drivers/fat_touch.c
+APP_FAT_DEL_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_del.c $(APP_FAT_IO_SRCS) src/drivers/fat_delete.c src/drivers/fat_entry_reload.c
+APP_FAT_REN_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_ren.c $(APP_FAT_IO_SRCS) src/drivers/fat_rename.c src/drivers/fat_entry_reload.c
+APP_FAT_MKDIR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_mkdir.c $(APP_FAT_IO_SRCS) src/drivers/fat_mkdir.c
+APP_FAT_RMDIR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_rmdir.c $(APP_FAT_IO_SRCS) src/drivers/fat_rmdir.c src/drivers/fat_entry_reload.c
+# LABEL deliberately inserts its media reader before write_common, preserving
+# source/link order and its independent boot-sector lifetime.
+APP_FAT_LABEL_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_label.c $(subst src/drivers/fat_write_common.c,src/drivers/fat_media.c src/drivers/fat_write_common.c,$(APP_FAT_IO_SRCS)) src/drivers/fat_label.c
+APP_FAT_ATTR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_attr.c $(APP_FAT_IO_SRCS) src/drivers/fat_attr.c
 
 APP_SRCS_HELP = src/apps/os/help.c
 APP_SRCS_HELLO = src/apps/utils/hello.c

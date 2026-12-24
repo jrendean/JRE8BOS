@@ -7,7 +7,7 @@
 #pragma bss-name(push, "HIGHBSS")
 #endif
 
-#if !defined(FAT_MUTATION_ONLY) && (!defined(JRE8BOS_SYSTEM) || !defined(_Z80))
+#if !defined(FAT_MUTATION_ONLY) && !defined(JRE8BOS_SYSTEM) && !defined(JRE8BOS_ROM)
 unsigned char boot_sector[512];
 #endif
 unsigned char fat_buffer[512];
@@ -116,6 +116,7 @@ void fat_8_3_to_str(const unsigned char* entry, char* name) {
     name[j] = '\0';
 }
 
+#if !defined(JRE8BOS_SYSTEM)
 char fat_upper_char(char c) {
     if (c >= 'a' && c <= 'z') {
         return (char)(c - ('a' - 'A'));
@@ -123,6 +124,7 @@ char fat_upper_char(char c) {
 
     return c;
 }
+#endif
 
 unsigned char fat_is_valid_name_char(char c) {
     if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {

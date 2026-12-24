@@ -296,12 +296,44 @@ static void run_cursor(void) {
 #include "mutation.inc"
 #include "append.inc"
 #include "format.inc"
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_ROM)
+/* These profiles never link the app-local copy/label consumers that retain
+ * boot_sector as independent storage. Exercise their real read/mount lifetime. */
+static void run_mount_profile(void) {
+    fat_dirent_t file;unsigned char found;unsigned int count;
+#ifdef JRE8BOS_ROM
+    unsigned int sectors[4];
+#endif
+    fixture();assert(fat_init()==FAT_OK);verify_file("SOURCE.BIN",1537);
+    assert(fat_find_path("DIR/NEST.BIN",&file)==FAT_OK && file.file_size==1537);
+    assert(fat_dir_open("")==FAT_OK);
+    assert(fat_dir_read_next(&file,&found)==FAT_OK && found);
+    assert(fat_read_file_bytes(&file,0,check_buffer,63,&count)==FAT_OK && count==63);
+    assert(fat_init()==FAT_OK);verify_file("SOURCE.BIN",1537);
+#ifdef JRE8BOS_ROM
+    assert(fat_find_file("SOURCE.BIN",&file)==FAT_OK);
+    assert(fat_build_sector_list(&file,sectors,4,&count)==FAT_OK && count==4);
+    assert(sectors[0]==data_lba(3) && sectors[3]==data_lba(9));
+    assert(fat_build_sector_list(&file,sectors,3,&count)==FAT_ERR_DENIED && count==0);
+#endif
+    memset(disk,0,sizeof disk);mode=PARTITION;fixture();
+    /* Invalid first candidate, valid second: mount must restore the MBR. */
+    fat_write_u32_le(disk[0]+454,23);disk[0][466]=0x06;
+    fat_write_u32_le(disk[0]+470,1);
+    assert(fat_init()==FAT_OK && fat_volume_lba==1);
+    verify_file("SOURCE.BIN",1537);
+    disk[0][510]=0;assert(fat_init()==FAT_ERR_FORMAT && !fat_params.valid);
+}
+#endif
 static void run(void) {
     fat_status_t status;
     fat_dirent_t found;
     unsigned int cluster, next, i;
     const char* src = mode == NESTED ? "DIR/NEST.BIN" : "SOURCE.BIN";
     const char* dst = mode == NESTED ? "DIR/DEST.BIN" : "DEST.BIN";
+#if defined(JRE8BOS_SYSTEM) || defined(JRE8BOS_ROM)
+    if(mode==71) {run_mount_profile();return;}
+#endif
     if(mode>=36) { run_format(); return; }
     if(mode>=30) { run_append(); return; }
     if(mode>=27) { run_mutation(); return; }
@@ -386,7 +418,7 @@ int main(int argc, char** argv) {
     assert(argc == 2);
     mode = (unsigned char)(argv[1][0] - '0');
     if (argv[1][1]) mode = (unsigned char)(mode*10+(argv[1][1]-'0'));
-    assert(mode <= 70);
+    assert(mode <= 71);
     run();
     puts("FAT mount/copy/lookup checks passed");
     return 0;

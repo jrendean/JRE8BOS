@@ -54,6 +54,25 @@ Both fresh full builds and their memory validation passed at `6c42c78` with
 the installed cc65/z88dk flags unchanged. System images reproduce the accepted
 31997/26949-byte sizes (6502/Z80).
 
+The [baseline CSV](CAPACITY_BASELINE_20261224.csv) inventories all 128 current
+COMs, overlays, resident/stage images and ROMs. Reproduce it with
+`scripts/report_capacity.ps1 -OutDir <build-root> -CsvPath <report.csv>` after
+the normal strict memory gate. The reporter and validator share read-only map
+decoders in `scripts/build_maps.ps1`; a missing map remains an error. The
+existing human size report uses the same cc65 segment reader.
+
+CSV overlay image sizes exclude their 20-byte file headers. Code/RO/data fields
+are linker section categories, not disassembly: e.g. Z80 code_font contains font
+bytes. Payload also includes alignment, special sections and ROM padding. BSS
+and image limits are separate; high BSS is not added to resident image room.
+RAYENG's aligned RC_COLUMN is included in its contiguous cleared BSS span.
+Ordinary Z80 apps have code before `$7800`, BSS before `$8000`; 6502 apps retain
+the minimum 512-byte stack margin below `$7F00` by ending before `$7D00`.
+Editor/BASIC/settings frontends stay below `$4000`, main overlays below `$7D00`,
+auxiliary overlays below `$2600`. Stage handoff lists, OS pages and bank-control
+ownership retain the existing strict gates. ROM burn files are padded 32768-byte
+devices; zero image headroom in this CSV is not a claim that ROM code fills them.
+
 ### Resident console and string primitives
 
 Keep the four 96-byte history slots, 96-byte draft, input/event contracts and
@@ -126,3 +145,55 @@ cwd-paths. They cover capacity/error handling, cached library/UI swaps, two
 buffers, nonroot load/save, long canonical paths and restored shell ownership.
 Changed code has no redraw, UI-control or input policy change. Full final
 acceptance and the scoped deployment handoff follow the remaining capacity batch.
+
+### FAT lifetime and link-profile recovery
+
+ROM and resident builds decode the BPB completely before using FAT/directory/
+file work. They do not link `fat_media` or `fat_copy`, whose boot-sector contents
+have a longer lifetime. Alias their mount sector to the existing FAT work sector.
+This removes 512 bytes from 6502 resident HIGHBSS (1536 to 1024), leaving 512
+bytes in its unchanged `$2600-$2BFF` region, and removes 512 BSS bytes from each
+ROM (1670 to 1158). Z80 resident had no second allocation; its old `$4000` mount
+scratch becomes an ordinary low workspace use instead. No extra I/O is needed.
+The identical resident-only ASCII uppercase function now shares the exported
+`sys_ascii_upper_char`; independent ROM/app implementations remain link-local.
+Combined SYSTEM image sizes are 31695/26824 (6502/Z80): 302/125 bytes reclaimed
+from baseline, image headroom 305/2872; Z80 rounded reserve stays 2560 bytes.
+
+Both-compiler resident and ROM mount-profile fixtures pass superfloppy mount,
+file/partial reads, iteration, remount, invalid-first/valid-second MBR fallback,
+invalid signature and ROM sector-list bounds. They use a dedicated read-only
+scenario: the existing COPY fixture keeps its separate live transfer buffer and
+cannot represent a ROM/resident link profile. The original app-copy/label tests
+remain separate and run at final acceptance.
+
+Seven utilities (TOUCH, DEL, REN, ECHO, MKDIR, RMDIR, ATTRIB) call resident file/
+iterator services and only need their private FAT mutations. Select the existing
+`FAT_MUTATION_ONLY` profile, already used by FWRITE. Fresh trials remove 1872
+image bytes per utility on 6502 and 1635 on Z80, plus 524 BSS bytes on each CPU.
+Final byte identities are recorded by the final inventory. COPY/MOVE and LABEL
+retain independent storage and readers. Share the identical Make I/O source
+list while preserving order and optional operations; MOVE reuses COPY's source
+list. Remove the duplicate APP_FAT_RANGE_SRCS definition. No global flags or
+unrelated app features change. Native utility guest checks and final full native
+build/acceptance are in progress.
+
+### Duplication dispositions and retained boundaries
+
+The [24 candidate dispositions](CAPACITY_DUPLICATION_20261224.csv) cover every
+group in this pass's normalized ten-line scan. Retain independent test oracles,
+root-vs-cluster traversal, optional read/write link units, publication/error
+policies, historical benchmark readers, CPU-specific hardware setup and linker
+lifetimes. Those textual matches do not justify adding hot-path callbacks or
+unused commands to constrained images. This review also found and consolidated
+the shorter semantic duplicates described above, which the window scan misses.
+
+BASIC/RAYCAST/BRICKRUN/media kernels, firmware protocols and vendor emulator
+internals retain their preceding accepted optimization/audit evidence; the new
+inventory records their current linked costs. Their already-optimized native
+kernels and optional units remain. This is a bounded current-system capacity
+pass, not a claim of a fresh instruction-by-instruction audit of every dependency.
+Some BASIC/game/UI regions still have small margins: new features must use the
+same size/stack gates and earn any further placement change. No capacity is
+claimed by dropping functionality, reducing document/history limits, moving a
+guard, merging an independent reference or recounting already reserved banks.

@@ -38,8 +38,15 @@ reload/publication failures, metadata and neighboring-entry preservation, and
 both FAT copies. They pass against both the original and refactored mutation
 implementations. See [the bounded reuse report](../../docs/completed/audit/FAT_MUTATION_REUSE.md).
 
-The current runner has 51 scenarios (0 through 50), plus a separate root/label
-fixture, on both compilers. `append.inc` covers retained-tail reuse and failed
+The current runner has 51 base scenarios (0 through 50), 20 write/cancellation
+service scenarios (51 through 70), a separate root/label fixture, and read-only
+mount scenario 71 compiled for both resident and ROM profiles on both compilers.
+Run the latter alone with `scripts/test_fat.ps1 -MountProfile resident` or
+`-MountProfile rom`. Those builds reuse the decoded BPB sector as FAT workspace;
+they do not include app-copy/label buffer lifetimes in their active scenario.
+Mount checks cover reads/iteration, remount, partition fallback, bad signatures
+and ROM boot sector-list limits. Ordinary COPY and LABEL keep independent
+storage. `append.inc` covers retained-tail reuse and failed
 publication/retry. `format.inc` covers corrupt BPBs, geometry/chain bounds,
 partition fallback and rejection of a FAT12 partition: this driver uses FAT16
 links. Read/write faults are controlled injections, not power-loss atomicity.

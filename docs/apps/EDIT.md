@@ -148,8 +148,8 @@ page remains below $2600; other picker consumers keep their allocated workspace.
 
 | CPU | COM / fixed BSS / fixed end | EDIT payload / BSS / end |
 | --- | --- | --- |
-| 6502 | 4225 / 615 / $3FE8 | 14951 / 140 / $7CF3 |
-| Z80 | 3076 / 615 / $3B6B | 12825 / 85 / $746E |
+| 6502 | 4233 / 626 / $3FFB | 14951 / 140 / $7CF3 |
+| Z80 | 3096 / 615 / $3B7F | 12825 / 85 / $746E |
 
 6502 UI code is at its region boundary: further features require reclaiming
 space. Shared library budgets are in [VI](VI.md). The 16-character typing fixture
@@ -179,8 +179,10 @@ presentation/mouse interaction and shared VI relocation/file transitions.
 [Acceptance and historical steps](../completed/apps/EDITOR_GUI.md). No hardware
 repeat is required for that historical batch. The 2026-12-23 interaction and
 format-16 visual changes were accepted on both boards on 2026-12-24, including
-physical mouse controls. Follow-up [redraw optimization](EDIT_DIALOG_PERF.md)
-passes focused checks; its physical performance check follows the next card update.
+physical mouse controls. Follow-up [redraw optimization](../completed/apps/EDIT_DIALOG_PERF_20261224.md)
+and the global wheel preference are accepted on both boards, 2026-12-24.
+The separate [nonroot filename correction](EDITOR_CWD_PATHS.md) is being validated
+and still needs deployment and its scoped save check.
 
 ## Visual references
 

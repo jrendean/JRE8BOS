@@ -5,6 +5,7 @@
 #include "app_file_picker.h"
 #include <string.h>
 static app_editor_state state;
+typedef char absolute_name_fits[(sizeof state.command>OS_PATH_MAX)?1:-1];
 static unsigned char cache_object;
 #define EDITOR_RESIDENT (EDITOR_CODE_BSS+EDITOR_CODE_BSS_BYTES-APP_OVERLAY_BASE)
 #define LIBRARY_OFFSET EDITOR_RESIDENT
@@ -17,12 +18,22 @@ static unsigned char cache_object;
 typedef char editor_cache_fits[(CACHE_BYTES<=65535UL)?1:-1];
 static const unsigned int library_exact[4]={ELIB_CODE_BYTES,ELIB_CODE_ENTRY,ELIB_CODE_BSS,ELIB_CODE_BSS_BYTES};
 static const unsigned int editor_exact[4]={EDITOR_CODE_BYTES,EDITOR_CODE_ENTRY,EDITOR_CODE_BSS,EDITOR_CODE_BSS_BYTES};
+#ifdef __CC65__
+/* Synchronous OS bank copies cannot reenter this adapter. */
+#pragma static-locals(on)
+#endif
 static unsigned char transfer(void* context,unsigned int at,unsigned char* data,unsigned int n,unsigned char write) {
     unsigned int done;
     unsigned char id=*(unsigned char*)context;
     if(write) return app_mem_bank_object_write(id,at,data,n,&done)==MEMORY_BANK_OK && done==n;
     return app_mem_bank_object_read(id,at,data,n,&done)==MEMORY_BANK_OK && done==n;
 }
+#ifdef __CC65__
+#pragma static-locals(off)
+/* Allocation is serialized during launch/buffer creation. Reuse its bounded
+ * counters to reduce 6502 stack-indexing code without widening app memory. */
+#pragma static-locals(on)
+#endif
 static unsigned char create(unsigned int capacity,unsigned char* id) {
     unsigned char banks[MEMORY_BANK_OBJECT_MAX_BANKS],count=0,object;
     unsigned int remaining=capacity;
@@ -35,6 +46,9 @@ static unsigned char create(unsigned int capacity,unsigned char* id) {
     }
     while(count) app_mem_bank_free(banks[--count]); return 0;
 }
+#ifdef __CC65__
+#pragma static-locals(off)
+#endif
 static unsigned char restore_image(unsigned int offset,unsigned int length,unsigned int bss,unsigned int bss_bytes) {
     unsigned int at=0,n,done;
     while(at<length) {
@@ -107,7 +121,11 @@ void transient_main(void) {
                 continue;
             }
             writer=(const app_file_overlay_api*)app_overlay_load("A:/OS/FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *writer,0);
-            if(writer && writer->replace_object(state.requested,state.object,(state.text.capacity-(state.text.gap_end-state.text.gap_start)),state.text.scratch)==FAT_OK) {
+            /* Canonical names must not be rebased by FWRITE. The consumed
+             * command buffer has room for '/' plus the full canonical path
+             * and stays separate from the bank-transfer source scratch. */
+            state.command[0]='/';strcpy(state.command+1,state.requested);
+            if(writer && writer->replace_object(state.command,state.object,(state.text.capacity-(state.text.gap_end-state.text.gap_start)),state.text.scratch)==FAT_OK) {
                 state.dirty=0;state.undo.dirty=1;strcpy(state.path,state.requested);
                 strcpy(state.message,"Written");
                 if(state.quit_after_save) {

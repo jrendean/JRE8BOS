@@ -8,15 +8,25 @@ closed; the new behavior below needs confirmation on the updated cards.
 workflows pass, and the user accepts EDIT/VI appearance on both VERA displays.
 The user also confirms physical wheel, drag and dialog-button controls on both.
 [Observations and evidence](../completed/apps/APP_WORK_PHYSICAL_20261224.md).
-The next update addresses [dialog redraw performance](EDIT_DIALOG_PERF.md) and a
-system-wide wheel-direction preference. Its physical checks remain pending.
+The [dialog redraw](../completed/apps/EDIT_DIALOG_PERF_20261224.md) and system-wide
+wheel follow-ups are now accepted on both boards too.
+[Physical observations and the separately found path bug](APP_WORK_FOLLOWUP_PHYSICAL.md).
+
+## Filename correction handoff
+
+The [shared nonroot path correction](EDITOR_CWD_PATHS.md) is being validated;
+its files are not yet staged. It changes only OS/VI.COM, OS/EDIT.COM and
+OS/ELIB.OVL on each CPU. After they are ready, update those matching files and
+check their CRCs plus an edit/save launched from a subdirectory with an absolute
+file path. No repeat of the accepted mouse/redraw/preference checks is needed.
 
 ## Redraw and wheel follow-up handoff
 
 The final software suite passes and both SD folders/emulator images are staged.
 [Validation and limits](APP_WORK_VALIDATION.md); [ten changed-file CRCs](APP_WORK_UPDATE.csv).
-After this update, only the changed-file CRCs and new behavior below need
-checking; the preceding package's functional acceptance remains closed.
+This update's ten changed-file CRCs, clipped redraw output and user speed,
+inversion and reboot-persistence checks pass on both boards. The steps below
+record that accepted scope; only the filename correction above remains active.
 
 - Copy the matching `output/sd/6502` and `output/sd/z80` contents to their cards,
   preserving user files, then reboot with JP1 open and leave the root prompts.

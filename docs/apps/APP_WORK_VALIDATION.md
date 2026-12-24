@@ -3,7 +3,11 @@
 Code package: `b4ec2bc` (global wheel preference), including `26402e6` (EDIT
 redraw optimization). Earlier hardware acceptance is scoped to `3238b51` in
 the [archived physical record](../completed/apps/APP_WORK_PHYSICAL_20261224.md).
-The new package still needs physical redraw-speed and wheel-preference feedback.
+The user accepts physical redraw speed, wheel inversion and reboot persistence
+on both boards. [Follow-up evidence](APP_WORK_FOLLOWUP_PHYSICAL.md). That run
+found the separate [nonroot filename bug](EDITOR_CWD_PATHS.md); its correction
+has its own validation/deployment scope. This report records the preceding
+`b4ec2bc` acceptance, while the active manifests advance with subsequent updates.
 
 ## Software acceptance
 
@@ -53,7 +57,7 @@ receipts and `output/experiments/edit-dialog-perf/finish-tools.log`.
 
 Both full memory validators pass: SYSTEM.BIN is 31,997 bytes on 6502 and 26,949
 on Z80. Existing auxiliary/transient boundaries and OS ABI $002F are retained.
-Measured redraw comparisons remain in [their own report](EDIT_DIALOG_PERF.md).
+Measured redraw comparisons remain in [their own report](../completed/apps/EDIT_DIALOG_PERF_20261224.md).
 
 ## Deployment
 

@@ -54,10 +54,14 @@ unsigned char app_editor_command(app_editor_state* v) {
 /* Resolve paths while the library is mapped, before the frontend can allocate
  * a buffer or replace a file. A failed save never adopts its requested name. */
 void app_editor_prepare(app_editor_state* s) {
-    char resolved[OS_PATH_MAX];const char* path;
+    char resolved[OS_PATH_MAX];
     if(s->operation!=APP_EDITOR_OPEN && s->operation!=APP_EDITOR_SAVE) return;
-    path=s->requested[0]?s->requested:s->path;
-    if(!path[0] || !app_path_resolve(path,resolved,sizeof resolved,1)) {
+    /* Stored buffer names are already canonical root-relative paths. Only
+     * newly typed names are resolved against the current shell directory. */
+    if(s->requested[0]) {
+        if(!app_path_resolve(s->requested,resolved,sizeof resolved,1)) resolved[0]=0;
+    } else strcpy(resolved,s->path);
+    if(!resolved[0]) {
         strcpy(s->message,"Invalid path");s->operation=0;return;
     }
     if(s->operation==APP_EDITOR_OPEN) {

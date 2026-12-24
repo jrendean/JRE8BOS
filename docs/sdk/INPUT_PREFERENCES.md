@@ -59,4 +59,5 @@ and handle cleanup. Existing serial Escape coverage remains applicable.
 both real guest systems with a stored INVERT setting, changes it through ECHO,
 checks invalid-file fallback and deletion, and observes document/dialog/shared
 picker behavior. Its private card images never modify staged user settings.
-Physical preference and redraw-speed acceptance follow the combined card update.
+The user confirms physical wheel inversion and persistence across reboot on both
+boards, 2026-12-24. [On-board storage/reload checks and acceptance](../apps/APP_WORK_FOLLOWUP_PHYSICAL.md).

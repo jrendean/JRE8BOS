@@ -2,11 +2,16 @@
 #include "app_common.h"
 #include <string.h>
 static unsigned char input_buffer[512];
+typedef char absolute_read_name_fits[(sizeof input_buffer>OS_PATH_MAX)?1:-1];
 unsigned char app_editor_load(app_editor_state* v) {
     unsigned char handle,previous_cr=0,c,staged=0;
     unsigned int got,i;fat_status_t status;
     if(!v->path[0]) return 1;
-    status=app_file_open_read(v->path,&handle);
+    /* OS read services accept user paths, while buffer names are canonical.
+     * Borrow the read buffer until open completes; preserve the full 31-byte
+     * canonical limit without adding another persistent path allocation. */
+    input_buffer[0]='/';strcpy((char*)input_buffer+1,v->path);
+    status=app_file_open_read((char*)input_buffer,&handle);
     if(status==FAT_ERR_NOTFOUND) {strcpy(v->message,"New file");return 1;}
     if(status!=FAT_OK) return 0;
     do {

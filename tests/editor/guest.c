@@ -9,6 +9,7 @@ static emu_runner runner;
 static char serial[262144];
 static unsigned int used;
 static unsigned char edit_case;
+static const char* screenshot_case;
 static unsigned int held_cell;
 static unsigned char held_char,hold_screen;
 static unsigned int audible;
@@ -17,7 +18,7 @@ static uint64_t deadline=UINT64_C(1200000000);
 #include "../common/guest_video.h"
 static void cycles(uint64_t);
 static void screenshot(const char* board,const char* view) {
-    char path[128];cycles(5000000);snprintf(path,sizeof path,"output/tests/edit/%s-%s.bmp",board,view);guest_frame(&machine->vera,path);
+    char path[160];cycles(5000000);snprintf(path,sizeof path,"output/tests/edit/%s-%s-%s.bmp",board,screenshot_case,view);guest_frame(&machine->vera,path);
 }
 static void output(void* context,emu_tick tick,uint8_t data) {
     (void)context; (void)tick; CHECK(used+1<sizeof serial); serial[used++]=(char)data;
@@ -190,6 +191,7 @@ int main(int argc,char** argv) {
     unsigned int offset,cancel_offset;
     unsigned int clock_hz;
     CHECK(argc==5 || argc==6);clock_hz=argc==6?(unsigned int)strtoul(argv[5],0,10):10000000;
+    screenshot_case=argv[4];
     edit_case=(unsigned char)!strncmp(argv[4],"edit-",5); machine=malloc(sizeof *machine); CHECK(machine);
     CHECK(emu_board_find(argv[1])); emu_machine_init(machine,emu_board_find(argv[1]));
     CHECK(emu_rom_load(machine,argv[2])==EMU_OK); CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);
@@ -278,6 +280,36 @@ int main(int argc,char** argv) {
         dialog_metric(argv[1],"filename",started,bytes);
         if(budget) {CHECK(runner.cycles-started<UINT64_C(600000) && used-bytes<96);dialog_writes(bytes,4,4,24,65);}
         editkeys("\033");command("\021","DGPERF>");command("CD \\\r","A:\\>");
+    } else if(!strcmp(argv[4],"edit-cwd-paths")) {
+        deadline=UINT64_C(100000000);
+        printf("PATH %s: absolute EDIT load/save and decoy protection\n",argv[1]);fflush(stdout);
+        command("CD OS\r","OS>");command("EDIT /EDIT.TXT\r","\033[?25h");
+        cell(514,'O');cell(3*256+2,'T');
+        editkeys("X\023");footer("Written");command("\021","OS>");
+        offset=command("TYPE /EDIT.TXT\r","OS>");CHECK(strstr(serial+offset,"XONE\r\nTWO\r\n"));
+        offset=command("TYPE EDIT.TXT\r","OS>");CHECK(strstr(serial+offset,"DECOY\r\n"));
+        printf("PATH %s: absolute VI load/save\n",argv[1]);fflush(stdout);
+        edit_case=0;command("VI /EDIT.TXT\r","\033[?25h");cell(0,'X');
+        editkeys("iY\003");command(":wq\r","OS>");
+        offset=command("TYPE /EDIT.TXT\r","OS>");CHECK(strstr(serial+offset,"YXONE\r\nTWO\r\n"));
+        offset=command("TYPE EDIT.TXT\r","OS>");CHECK(strstr(serial+offset,"DECOY\r\n"));
+        printf("PATH %s: parent-relative path and two-buffer return\n",argv[1]);fflush(stdout);
+        edit_case=1;command("EDIT ../EDIT.TXT\r","\033[?25h");cell(514,'Y');
+        editkeys("Z\017/LONG.TXT\r");cell(514,'L');editkeys("\002");cell(514,'Z');
+        editkeys("\023");footer("Written");command("\021","OS>");
+        offset=command("TYPE /EDIT.TXT\r","OS>");CHECK(strstr(serial+offset,"ZYXONE\r\nTWO\r\n"));
+        printf("PATH %s: full 31-byte canonical path\n",argv[1]);fflush(stdout);
+        command("EDIT /A/BCDEFGH/IJKLMNOP/QRSTUVWX.TXT\r","\033[?25h");cell(514,'B');
+        editkeys("Q\023");footer("Written");command("\021","OS>");
+        offset=command("TYPE /A/BCDEFGH/IJKLMNOP/QRSTUVWX.TXT\r","OS>");CHECK(strstr(serial+offset,"QBOUNDARY\r\n"));
+        printf("PATH %s: relative VI open, Save as and subsequent save\n",argv[1]);fflush(stdout);
+        edit_case=0;command("VI EDIT.TXT\r","\033[?25h");cell(0,'D');
+        editkeys("iR\003:saveas COPY.TXT\r");footer("Written");
+        editkeys("0iS\003");command(":wq\r","OS>");
+        offset=command("TYPE COPY.TXT\r","OS>");CHECK(strstr(serial+offset,"SRDECOY\r\n"));
+        offset=command("TYPE EDIT.TXT\r","OS>");CHECK(strstr(serial+offset,"DECOY\r\n"));
+        offset=command("TYPE /EDIT.TXT\r","OS>");CHECK(strstr(serial+offset,"ZYXONE\r\nTWO\r\n"));
+        command("CD \\\r","A:\\>");
     } else if(!strcmp(argv[4],"edit-system-wheel")) {
         unsigned int mode;
         /* First launch reads a persisted INVERT file at boot; later launches

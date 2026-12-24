@@ -6,7 +6,7 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $repoRoot=Split-Path $PSScriptRoot -Parent
 $nativeRoot=if([IO.Path]::IsPathRooted($AppRoot)){$AppRoot}else{Join-Path $repoRoot $AppRoot}
-if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing','vi-keyboard')}else{@('edit-system-wheel','edit-normal','edit-save-failure','edit-mouse','edit-controls','edit-visual','edit-dialog-perf','edit-dialog-navigation','edit-dialog-missing','edit-dialog-corrupt')}}
+if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing','vi-keyboard')}else{@('edit-cwd-paths','edit-system-wheel','edit-normal','edit-save-failure','edit-mouse','edit-controls','edit-visual','edit-dialog-perf','edit-dialog-navigation','edit-dialog-missing','edit-dialog-corrupt')}}
 $testRoot=Join-Path $repoRoot ('output/tests/'+$Editor.ToLower())
 $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
 if(!(Test-Path -LiteralPath $library)) { throw 'Editor guest checks need the existing emulator core library (make emulator)' }
@@ -50,6 +50,11 @@ foreach($board in $Machine) {
             Remove-Item -LiteralPath "$staged/OS/WHEEL.CFG" -ErrorAction SilentlyContinue
         }
         [IO.File]::WriteAllText("$staged/EDIT.TXT","ONE`r`nTWO`r`n",[Text.Encoding]::ASCII)
+        if($case -eq 'edit-cwd-paths') {
+            [IO.File]::WriteAllText("$staged/OS/EDIT.TXT","DECOY`n",[Text.Encoding]::ASCII)
+            New-Item -ItemType Directory -Force "$staged/A/BCDEFGH/IJKLMNOP" | Out-Null
+            [IO.File]::WriteAllText("$staged/A/BCDEFGH/IJKLMNOP/QRSTUVWX.TXT","BOUNDARY`n",[Text.Encoding]::ASCII)
+        }
         [IO.File]::WriteAllText("$staged/LONG.TXT",((0..39 | ForEach-Object { 'LINE{0:D2} abcdefghijklmnop' -f $_ }) -join "`n"),[Text.Encoding]::ASCII)
         [IO.File]::WriteAllText("$staged/OVERMAX.TXT",('X'*32768),[Text.Encoding]::ASCII)
         [IO.File]::WriteAllBytes("$staged/BINARY.DAT",[byte[]](65,0,66))

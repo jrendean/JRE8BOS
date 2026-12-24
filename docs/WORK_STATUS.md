@@ -52,7 +52,7 @@ passes. Both staged SD folders and emulator images contain the
 matching package. The [44-file deployment manifest](apps/APP_WORK_FILES.csv)
 records CRC32/SHA-256 identities; it does not replace physical file checks.
 
-The current final sequence passes: the root suite, all 36 editor guest workflows,
+The preceding `b4ec2bc` final sequence passes: the root suite, all 36 editor guest workflows,
 six shared-browser integrations, both compiler model/surface fixtures and all
 32 host checks. Independent CPU guests run in isolation; compiler/tool fixtures
 stay serialized. The emulator rebuild ran after guest readers/linkers, and
@@ -73,16 +73,26 @@ The user's follow-up reports slow Open-dialog and file-list redraws and selects
 a persistent system-wide wheel-direction preference. The clipped renderer and
 separate frame/list/path/hint invalidation pass focused checks on both CPUs:
 opening emits 1,982 rather than 10,740 serial bytes; paging emits 384 rather than
-11,059. [Measured scope and bounds](apps/EDIT_DIALOG_PERF.md). The persistent
+11,059. [Measured scope and bounds](completed/apps/EDIT_DIALOG_PERF_20261224.md). The persistent
 [global wheel preference](sdk/INPUT_PREFERENCES.md) passes both compiler fixtures
 and both real guest integrations: boot configuration, ECHO changes, media
 refresh, invalid-file/deletion fallback and document/dialog/shared-picker use.
 Both system memory checks and the combined final suite pass. The SD folders
 and emulator images are updated; all 44 staged files match raw artifacts.
 Only ten files differ from physical acceptance, listed in the
-[update CRC manifest](apps/APP_WORK_UPDATE.csv). Await copying both cards,
-changed-file serial CRC checks and physical redraw/preference feedback.
-Acceptance of the preceding package does not establish these new changes.
+[update CRC manifest](apps/APP_WORK_UPDATE.csv). Both cards were updated and all
+ten changed-file CRCs match. Serial observers confirm clipped selection/page
+updates, and the user accepts speed, inversion and reboot persistence on both
+boards. [Physical follow-up](apps/APP_WORK_FOLLOWUP_PHYSICAL.md).
+
+That run exposed an existing shared VI/EDIT filename bug outside the root
+directory. Canonical names were passed back through current-directory resolution,
+allowing wrong-file loads or failed saves. Both emulators reproduce it. The
+[correction](apps/EDITOR_CWD_PATHS.md) passes full both-CPU path and compiler
+model/lifecycle checks and memory validation; the remaining editor/browser matrix is running. It is not
+yet staged or deployed. Afterward, only VI.COM, EDIT.COM and ELIB.OVL per CPU
+need updating and a scoped nonroot load/save check. The accepted renderer and
+wheel work remain closed.
 
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.

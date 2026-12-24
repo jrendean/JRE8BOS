@@ -102,8 +102,8 @@ uses its original automatic-local convention.
 
 | CPU | COM / BSS / fixed end | UI payload / BSS / end | ELIB payload / BSS / end |
 | --- | --- | --- | --- |
-| 6502 | 3958 / 615 / $3EDD | 10795 / 1988 / $73EF | 14404 / 674 / $7CE6 |
-| Z80 | 2716 / 615 / $3A03 | 8756 / 1913 / $6BAD | 12049 / 512 / $7311 |
+| 6502 | 3953 / 626 / $3EE3 | 10795 / 1988 / $73EF | 14428 / 672 / $7CFC |
+| Z80 | 2734 / 615 / $3A15 | 8756 / 1913 / $6BAD | 11963 / 512 / $72BB |
 
 The format-16 focused 16-character typing check at simulated 10 MHz measured 6429000
 cycles on 6502 and 6659000 on Z80, with 679 serial bytes each. These are emulator

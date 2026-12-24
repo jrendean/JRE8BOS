@@ -51,10 +51,12 @@ a selected feature that needs an unsupported capability.
    behavior and GUI picker binding have been removed. The visual refinement
    forms one related code/documentation/deployment batch. User feedback selected
    faster Open-dialog/list redraws and a persistent system-wide wheel-direction
-   preference. Redraw and global preference changes pass final validation on both
-   CPUs and are staged. Finish the combined card update, changed-file CRC check
-   and scoped physical speed/preference feedback before
-   closing these follow-ups. [Redraw evidence](apps/EDIT_DIALOG_PERF.md).
+   preference. Both follow-ups are accepted on both boards: changed-file CRCs,
+   clipped serial redraws and user speed/inversion/reboot-persistence feedback.
+   [Redraw evidence](completed/apps/EDIT_DIALOG_PERF_20261224.md).
+   That physical run exposed a separate nonroot VI/EDIT filename bug. Finish
+   [its correction](apps/EDITOR_CWD_PATHS.md), six-file deployment and scoped
+   nonroot save check before moving to the next implementation item.
 6. Determine the copyright ownership and licensing policy for project code,
    then add appropriate headers across source files. Inventory original,
    generated and third-party files first; preserve existing notices and terms,
@@ -79,9 +81,9 @@ deferred feature or reopen already accepted work.
 2. **BRICKRUN release readiness:** choose the next bounded pacing target, then
    address remaining scheduling/render work if needed; finish difficulty,
    serve-angle, lives and all-layout play review.
-3. **Editor follow-up acceptance:** original wheel, dragging, dialog buttons,
-   serial workflows and VERA appearance pass on both boards. After the next
-   update, check dialog redraw speed and the system-wide wheel preference.
+3. **Editor filename correction:** original controls/appearance and the redraw/
+   global-wheel follow-ups are accepted on both boards. Finish only the newly
+   discovered nonroot filename correction and its scoped deployment/save check.
    VI stays keyboard-only. Existing historical acceptance remains closed.
 4. **Filesystem and shell extensions:** cancellable copies and shared
    write/append/range-write services are implemented. Batch files, pipes and

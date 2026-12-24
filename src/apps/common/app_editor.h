@@ -32,6 +32,8 @@ struct app_editor_state {
     app_text_buffer text;
     unsigned int cursor,top,left;
     unsigned char object,dirty,loaded,load_error,slot;
+    /* Stored paths are canonical/root-relative; requested is user input until
+     * prepare resolves it. Add root qualification only at user-path services. */
     char path[OS_PATH_MAX],requested[OS_PATH_MAX],message[80];
     app_editor_buffer other;app_editor_undo undo;
     app_text_transfer work;void* work_context;unsigned int work_base;

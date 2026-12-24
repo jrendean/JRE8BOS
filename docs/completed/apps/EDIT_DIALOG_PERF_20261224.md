@@ -2,7 +2,7 @@
 
 The user accepted the physical mouse controls on both boards, but reported slow
 Open-dialog drawing and whole-dialog repainting while navigating file lists.
-The [measured results](EDIT_DIALOG_PERF.csv) compare fresh builds of baseline
+The [measured results](EDIT_DIALOG_PERF_20261224.csv) compare fresh builds of baseline
 `7ce1a7b` with this renderer change, using the same cc65/z88dk options, installed
 VERA profile, 10 MHz emulated CPU clocks and 38400-baud UART. Both measurements
 use the original SYSTEM.BIN; the system-wide wheel preference is separate work.
@@ -53,6 +53,10 @@ powershell -ExecutionPolicy Bypass -File scripts/test_editor_guest.ps1 -Editor E
 `-AppRoot` selects previously built app artifacts for controlled comparisons;
 `edit-dialog-baseline` records the same measurements without the new budgets.
 Raw evidence and build-size logs are under `output/experiments/edit-dialog-perf/`.
-Fresh physical performance feedback follows the combined card update after the
-system-wide wheel preference is implemented; the previous package's functional
-[physical acceptance](../completed/apps/APP_WORK_PHYSICAL_20261224.md) remains recorded.
+On both physical boards the OS-directory dialog emits 2,096 bytes, selection
+119 and paging 436; serial observers verify writes stay inside changed list
+regions. The user accepts redraw speed on both boards, 2026-12-24.
+[Follow-up observations](../../apps/APP_WORK_FOLLOWUP_PHYSICAL.md) also record
+the separately discovered filename bug; it does not reopen this redraw scope.
+The preceding package's [functional acceptance](APP_WORK_PHYSICAL_20261224.md)
+remains recorded.

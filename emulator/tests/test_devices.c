@@ -31,7 +31,8 @@ static void test_vera(void)
     vera_write(v,0,0x10); CHECK(emu_vera_peek(v,4,&data)==EMU_OK && data==0x55 && v->address[1]==0x10);
     CHECK(vera_read(v,4)==0x55 && v->address[1]==0x11);
     vera_write(v,5,0); vera_write(v,0,1); vera_write(v,1,0xfa); vera_write(v,2,1);
-    vera_write(v,3,0xff); CHECK(v->vram[0x1fa01]==15);
+    /* CPU reads see raw SPRAM; the palette display port masks its high byte. */
+    vera_write(v,3,0xff); CHECK(v->vram[0x1fa01]==255);
     vera_write(v,0x1f,1); vera_write(v,0x1e,0xaa);
     CHECK(vera_read(v,0x1f)&0x80);
     emu_tick deadline=v->spi_deadline;

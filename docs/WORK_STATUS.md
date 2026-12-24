@@ -47,20 +47,20 @@ window with FPICK, and reuse the existing directory model and UI renderer.
 
 Both portable compiler model/lifecycle checks, all affected guest editor
 workflows, directory/filter navigation, missing/corrupt-dialog fallback and
-shared browser/MODPLAY integration pass. Fresh main builds match all twenty
-prototype package artifacts byte for byte, and complete memory/overlay
-validation passes. Both staged SD folders and emulator images contain the
+shared browser/MODPLAY integration pass. Complete memory/overlay validation
+passes. Both staged SD folders and emulator images contain the
 matching package. The [44-file deployment manifest](apps/APP_WORK_FILES.csv)
 records CRC32/SHA-256 identities; it does not replace physical file checks.
 
-The full final sequence passed: the sequential root suite is recorded under
-`output/logs/editor-dos-final`, then isolated CPU guest groups and a serialized
-compiler/tools lane under `output/logs/editor-dos-parallel`. All 32 editor guest
-workflows pass. The emulator core rebuild ran after all guest readers/linkers
-finished, and all 32 host checks pass. Shared production binaries and the core
-archive remained byte-identical throughout the parallel groups.
+The current final sequence passes: the root suite, all 36 editor guest workflows,
+six shared-browser integrations, both compiler model/surface fixtures and all
+32 host checks. Independent CPU guests run in isolation; compiler/tool fixtures
+stay serialized. The emulator rebuild ran after guest readers/linkers, and
+production/core hashes stayed stable across the resumed groups.
+[Exact coverage, interruption recovery and evidence](apps/APP_WORK_VALIDATION.md).
 
-Physical follow-up on 2026-12-24 verifies all 44 deployed file CRCs on COM3/6502
+Physical follow-up for the preceding `3238b51` package on 2026-12-24 verifies all
+44 deployed file CRCs on COM3/6502
 and COM4/Z80. Filesystem checks, VI two-buffer saves and EDIT's keyboard-driven
 Save-as/Open/Find/discard dialogs pass on both boards; all disposable files were
 removed and root prompts restored. The user accepts EDIT/VI appearance on both
@@ -77,8 +77,12 @@ opening emits 1,982 rather than 10,740 serial bytes; paging emits 384 rather tha
 [global wheel preference](sdk/INPUT_PREFERENCES.md) passes both compiler fixtures
 and both real guest integrations: boot configuration, ECHO changes, media
 refresh, invalid-file/deletion fallback and document/dialog/shared-picker use.
-Both system memory checks pass. The combined final suite/card update remain active. Physical
-acceptance of the preceding package does not establish these new changes.
+Both system memory checks and the combined final suite pass. The SD folders
+and emulator images are updated; all 44 staged files match raw artifacts.
+Only ten files differ from physical acceptance, listed in the
+[update CRC manifest](apps/APP_WORK_UPDATE.csv). Await copying both cards,
+changed-file serial CRC checks and physical redraw/preference feedback.
+Acceptance of the preceding package does not establish these new changes.
 
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.

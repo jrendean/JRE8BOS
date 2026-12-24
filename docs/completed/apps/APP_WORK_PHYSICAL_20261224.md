@@ -4,6 +4,11 @@ Source package: `3238b51d33f3491a0eb5fe90e5e350ce6b657550`. The user updated
 both cards and powered both boards. COM3 is 6502; COM4 is Z80; shell transport
 is 38400 baud, 8N1, without flow control. No ROM or adapter update was needed.
 
+That package passed the full root suite, 32 editor guest workflows and 32 host
+checks before deployment. Fresh main builds matched all twenty prototype editor
+artifacts byte for byte. Logs are under `output/logs/editor-dos-final/` and
+`output/logs/editor-dos-parallel/`; these are historical package results.
+
 The [physical observations](APP_WORK_PHYSICAL_20261224.csv) contain 44 matching
 file CRC32 results and 24 passing workflow observations. Expected file identities
 were recorded in the deployment manifest at that source revision (the active

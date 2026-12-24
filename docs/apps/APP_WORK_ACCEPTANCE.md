@@ -13,7 +13,9 @@ system-wide wheel-direction preference. Its physical checks remain pending.
 
 ## Redraw and wheel follow-up handoff
 
-After the next update, only the changed-file CRCs and new behavior below need
+The final software suite passes and both SD folders/emulator images are staged.
+[Validation and limits](APP_WORK_VALIDATION.md); [ten changed-file CRCs](APP_WORK_UPDATE.csv).
+After this update, only the changed-file CRCs and new behavior below need
 checking; the preceding package's functional acceptance remains closed.
 
 - Copy the matching `output/sd/6502` and `output/sd/z80` contents to their cards,

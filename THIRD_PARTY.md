@@ -9,8 +9,11 @@ Follow-up reviewed 2026-12-11: [source comparisons, local history, remaining
 closure conditions and verification](docs/completed/audit/PROVENANCE_REVIEW.md).
 Run `powershell -File scripts/verify_provenance.ps1` for offline payload and
 retained-notice integrity checks. These checks do not establish missing rights.
-The [2026-12-23 pending-facts record](docs/audit/PROVENANCE_PENDING.md) records
-the selected follow-up, retrieval limits and concrete evidence needed next.
+The [2026-12-24 provenance/licensing handoff](docs/audit/PROVENANCE_PENDING.md)
+records the selected follow-up, retrieval limits and concrete evidence needed
+next. The [linked toolchain notice inventory](docs/audit/TOOLCHAIN_RUNTIME_NOTICES_20261224.md)
+distinguishes external runtime material from project-authored source; it does
+not assign an outbound project license.
 
 | Local material | Source and disposition |
 | --- | --- |

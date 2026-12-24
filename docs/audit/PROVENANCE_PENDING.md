@@ -1,6 +1,7 @@
 # Remaining provenance facts
 
-Follow-up 2026-12-23 for selected work item 9. The
+Follow-up 2026-12-24 for selected work item **2**, after the current-system
+capacity changes. This page retains the 2026-12-23 retrieval findings below. The
 [completed investigation](../completed/audit/PROVENANCE_REVIEW.md) remains the
 evidence owner. This pass identifies the next concrete evidence needed; it
 does not reopen that audit or assign new terms to existing material.
@@ -34,7 +35,45 @@ then update THIRD_PARTY and the bounded evidence record. Requests to authors
 would ask these specific questions; none have been sent. Changing existing
 fonts, palettes or optional legacy assembly requires its own reviewed scope.
 
-Item 9 is externally pending on these facts. Available autonomous investigation
-and integrity checks are complete for this pass. Editor work can proceed using
-the already installed glyph encoding without importing another font or changing
-the existing provenance disposition.
+## Licensing handoff, 2026-12-24
+
+Fresh public-source review still finds the Agfa README's educational/preservation
+description and Adrian Black firmware credit, without explicit font/palette
+terms. The current [VERA directory listing](https://github.com/misterblack1/agfa_compugraphics_9000ps/tree/main/agfa-monitor/vera)
+does not supply a separate grant in the retrieved material. Attempts to retrieve
+the asset README/palette and pinned X16 license through the browser failed;
+those failures establish no new permission or source facts. Existing pinned
+comparisons remain the evidence, not a newly inferred import revision.
+
+The [published cc65 customization guide](https://cc65.github.io/doc/customizing.html)
+still identifies Bruce Reidenbach and the matching custom-target examples.
+Its missing original download date/revision is historical metadata, distinct
+from the retained cc65 license and verified runtime composition. That missing
+date does not prevent retaining/applying the established third-party notice.
+
+The indexed [Dincer v_scroll listing](https://www.dinceraydin.com/files/v_scroll_asm.htm)
+still identifies the credited source family. Site searches surfaced different
+terms for different tools; none establishes a grant for this LCD routine.
+Do not transfer the PIC assembler's statement or a character calculator's terms
+to v_scroll. Direct listing/home/disclaimer retrieval remained unavailable in
+this browser pass. No author contact was made.
+
+Searching a distinctive LCD glyph tuple finds other conventional 5x7 tables,
+including [Newhaven's library discussion](https://support.newhavendisplay.com/hc/en-us/community/posts/10072287179287-NHD-2-23-12832UCB3-C-Library).
+A tuple match is not a 475-byte identity check, original import evidence or a
+license chain. No replacement font/table or new upstream implementation was
+imported, and the existing unknown-origin disposition remains.
+
+Local history still places the LCD table at its first introduction and the
+five X16 behavioral comments in the SD driver's first commit. There is no newly
+supplied import record that resolves either. Available-source work for item 2
+is complete with these explicit external gaps; it is not a claim that the
+missing permissions have been obtained.
+
+For item 1, choose a policy for **project-authored portions**, preserve existing
+zlib/MIT/BSD/cc65 notices, and keep unresolved font/palette/LCD/legacy-SD records
+outside any blanket grant. A project license cannot supply someone else's
+missing permission. Unknown-source portions need explicit terms, a separately
+reviewed sourced replacement or exclusion before claiming a fully cleared
+redistribution package. No outbound license or ownership is assigned by this
+provenance follow-up.

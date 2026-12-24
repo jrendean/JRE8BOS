@@ -37,7 +37,7 @@ image. Seven historical FPGA binaries in the jburks branch trees date from
 2019/2020 and also do not identify this build. Research files stay ignored under
 `output/experiments/vera-identity/`; no downloaded firmware is redistributed.
 
-The emulator still implements the older pinned rev4 contract. In particular,
+At the start of this follow-up the emulator implemented the older pinned rev4 contract. In particular,
 it masks CTRL to two bits and has no banked version/FX implementation, whereas
 the newer public R48 source has six DCSEL bits and banked registers. Changing
 only the version bytes would hide missing behavior. The next prerequisite is
@@ -80,8 +80,13 @@ all 45 recorded state/memory outputs and 215 active serialization continuations
 under MSVC/GCC. It includes nibble/cache/transparency, line/polygon/affine modes
 and signed multiply/accumulate. [Source pin, fixture and limits](FX_RTL.md).
 Runtime/profile/audio/graphics integration and complete-machine snapshot
-migration remain in progress; the default running VERA is still the older
-rev4 contract until those gates are complete. No physical FX claim is added.
+migration now pass the focused MSVC checks. All 154 controlled physical
+observation rows match the running R48 profile; both CPUs pass 64 active
+FX/graphics/audio snapshot continuations. The independent R48 audio and
+graphics traces pass MSVC/GCC, preserving the older fixtures. Snapshot format
+10 retains the profile and pending pipeline; old formats restore rev4.
+[Coverage and remaining boundaries](R48_PROFILE.md). Frontend selection and
+real guest acceptance are the next batch. No physical FX claim is added.
 
 The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
 and staged for both CPUs. The shared C observer passes the production rev4

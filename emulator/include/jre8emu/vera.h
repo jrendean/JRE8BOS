@@ -4,6 +4,9 @@
 #include "sd.h"
 #include "audio.h"
 #include "graphics.h"
+#include "fx.h"
+enum { EMU_VERA_REV4=0,EMU_VERA_R48=1 };
+#define EMU_VERA_R48_STATE_BYTES 1605
 typedef struct {
     uint32_t address,fetch_address;
     uint8_t delay,port,value,latch,cache[2];
@@ -26,10 +29,18 @@ typedef struct emu_vera_tag {
     emu_audio audio;
     emu_scanout scanout;
     emu_vera_bus bus;
+    uint8_t profile,fx_read;
+    emu_fx fx;
+    emu_fx_inputs fx_pending;
+    /* Dedicated display RAMs retain their masked views. CPU/graphics main-RAM
+     * reads still see the unmasked writes mirrored into SPRAM. */
+    uint8_t palette[512],sprite_attrs[1024];
 } emu_vera;
 
 void emu_vera_init(emu_vera *vera);
 void emu_vera_reset(emu_vera *vera);
+emu_result emu_vera_set_profile(emu_vera *vera,uint8_t profile);
+const char *emu_vera_profile_name(uint8_t profile);
 emu_result emu_vera_advance(emu_vera *vera, emu_tick until);
 emu_result emu_vera_access(emu_vera *vera, uint8_t reg, emu_direction direction, uint8_t *data);
 emu_result emu_vera_peek(const emu_vera *vera, uint8_t reg, uint8_t *data);

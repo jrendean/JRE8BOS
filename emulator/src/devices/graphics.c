@@ -12,7 +12,7 @@ static unsigned pixel(uint32_t data,unsigned x,unsigned depth)
 }
 static unsigned color(unsigned value,unsigned offset)
 { return value && value<16?value+(offset&15)*16:value; }
-static void layer_tick(emu_layer_engine *p,const uint8_t *r,unsigned line,bool start,bool ack,uint32_t bus)
+static void layer_tick(emu_layer_engine *p,const uint8_t *r,unsigned line,bool start,bool ack,uint32_t bus,bool r48)
 {
     unsigned depth=r[0]&3,bitmap=r[0]&4,tw=r[2]&1,th=(r[2]>>1)&1,bpp=1u<<depth;
     unsigned hscroll=r[3]+((r[4]&15u)<<8),sy=(line+r[5]+((r[6]&15u)<<8))&4095;
@@ -31,9 +31,10 @@ static void layer_tick(emu_layer_engine *p,const uint8_t *r,unsigned line,bool s
         if(p->render_start) { xnext=1; busy=true; }
         unsigned x=depth && (p->render_map&4)?(~p->xcnt&15):p->xcnt;
         x&=depth==0?31:depth==1?15:depth==2?7:3;
+        if(r48 && depth==1 && !bitmap && !tw) x&=7;
         unsigned value=pixel(p->render_data,x,depth);
         if(!depth && !bitmap) value=(r[0]&8)?(value?p->render_map:0):(value?(p->render_map&15):(p->render_map>>4));
-        else if(depth) value=color(value,p->render_map>>4);
+        else if(depth) value=color(value,(p->render_map>>4)|((r48 && (r[0]&8))?8:0));
         wi=p->lb_index; wd=value; write=true; lbnext=(p->lb_index+1)&1023;
     }
     if(start) { xnext=0; busy=false; lbnext=bitmap?0:(0-(hscroll&(width-1)))&1023; }
@@ -132,7 +133,7 @@ void emu_graphics_tick(emu_graphics_engine *g,const emu_graphics_inputs *in)
     g->sprite.dest=dest;
     for(unsigned i=0;i<2;++i) {
         emu_layer_engine *p=&g->layer[i]; if(p->write) in->layers[i][p->write_index]=p->write_data;
-        layer_tick(p,in->regs[i],in->line,in->start,g->ack[i],g->ram_data);
+        layer_tick(p,in->regs[i],in->line,in->start,g->ack[i],g->ram_data,in->r48);
         g->ack[i]=grant==i+1;
     }
     g->ack[2]=grant==3; g->ram_data=word(in->vram,address*4);

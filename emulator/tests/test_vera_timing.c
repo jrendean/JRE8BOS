@@ -77,10 +77,10 @@ static void test_prefetch(void)
     CHECK(emu_vera_advance(v,400)==EMU_OK && v->vram[0x11]==0x3c && rd(v,4)==0);
     CHECK(emu_vera_advance(v,480)==EMU_OK && rd(v,4)==0x3c && rd(v,3)==0xc3);
     wr(v,0,0x11); CHECK(emu_vera_advance(v,640)==EMU_OK && rd(v,3)==0x3c);
-    /* Dedicated palette RAM masks high bits at the delayed write edge. */
+    /* CPU reads retain the raw SPRAM shadow; display lookup masks its high byte. */
     v->address[1]=0x1fa01; value=0xff;
     CHECK(emu_vera_access(v,4,EMU_WRITE,&value)==EMU_OK);
-    CHECK(emu_vera_advance(v,720)==EMU_OK && v->vram[0x1fa01]==15);
+    CHECK(emu_vera_advance(v,720)==EMU_OK && v->vram[0x1fa01]==255);
     CHECK(emu_vera_advance(v,800)==EMU_OK);
     /* DATA1 grants use the pending port, independently of CTRL.ADDRSEL. */
     v->address[1]=0x20; v->vram[0x20]=0x69;

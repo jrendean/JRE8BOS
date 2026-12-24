@@ -18,6 +18,23 @@ rules in `addr_data.v`, `mult_accum.v` and `vram_if.v` from `r47_p1` commit
 `9e05b13db19a6ffa143d12c4458c8ce7c531bfeb`. The same MIT copyright/notice
 applies; the address/FX module's upstream author is `mooinglemur`.
 [Exact files, hashes, changes and independent oracle](../../docs/FX_RTL.md).
+
+The R48 audio and layer-renderer adaptations use that same revision and MIT
+notice. Their independent reproduction scripts verify these upstream SHA-256
+values before executing the retained benches:
+
+| R48 file | SHA-256 |
+| --- | --- |
+| `audio/audio.v` | `39c86fa6bf6531455a42880cc1d36a316518908003af6c7e9ff39704d3ef77df` |
+| `audio/psg.v` | `f5c07182bb5c3f1af2c952c8a709f203d911bf8bc82897ed1dac66a0427b7110` |
+| `audio/pcm.v` | `46046683491b8b264e63ad069c85c30157f3de1ec773a9af3a51393c2af43b29` |
+| `graphics/layer_renderer.v` | `e3d94da689a6a5ed0ac0085208dd86c0c1023ab8e07c7f66a8187e88204e8325` |
+| `main_ram.v` | `13038c4c500ab6d9d12b1229241f661c86e56403da615f256e5af0d0d83401bb` |
+
+Shared FIFO, DAC interface, DPRAM and sprite modules retain their hashes below.
+See [audio](../../docs/AUDIO_RTL.md) and [graphics](../../docs/GRAPHICS_RTL.md)
+for adaptation details and fixture coverage. Runtime integration also adapts
+the upstream address controller's registered memory bus and masked writes.
 The HDL and Yosys primitive used by the fixture remain external test inputs;
 only local C, the test bench and generated observations are retained.
 

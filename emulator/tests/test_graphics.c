@@ -29,9 +29,9 @@ static void setup(unsigned c,emu_graphics_inputs *in)
 int main(int argc,char **argv)
 {
     FILE *trace,*buffers; long long row[51]; unsigned rows=0;
-    CHECK(argc==3); trace=fopen(argv[1],"r"); buffers=fopen(argv[2],"rb"); CHECK(trace&&buffers);
+    CHECK(argc==3 || (argc==4 && !strcmp(argv[3],"r48"))); trace=fopen(argv[1],"r"); buffers=fopen(argv[2],"rb"); CHECK(trace&&buffers);
     for(unsigned c=0;c<16;++c) {
-        emu_graphics_engine g={0}; emu_graphics_inputs in; setup(c,&in);
+        emu_graphics_engine g={0}; emu_graphics_inputs in; setup(c,&in); in.r48=argc==4;
         for(unsigned clock=0;clock<800;++clock) {
             for(unsigned i=0;i<51;++i) CHECK(fscanf(trace,"%lld",&row[i])==1);
             CHECK(row[0]==c && row[1]==clock); in.cpu=row[2]!=0; in.cpu_addr=(unsigned)row[3];

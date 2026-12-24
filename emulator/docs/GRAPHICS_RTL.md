@@ -1,5 +1,18 @@
 # Clocked VERA graphics reference
 
+## R48 compatibility profile
+
+`bash emulator/tests/graphics/run_r48.sh /path/to/fpga/source` repeats the
+independent renderer fixture against candidate revision
+`9e05b13db19a6ffa143d12c4458c8ce7c531bfeb`, with upstream hash checks.
+The retained `r48-graphics.csv` and `r48-graphics.bin` check 12,800 clocks and
+every line-buffer byte. The C adaptation includes the corrected eight-pixel
+flipped 2bpp tile offset and attribute-mode palette bit. MSVC and GCC pass
+`graphics_pipeline_r48`; the older profile continues to match its own trace.
+Runtime R48 rendering uses separate palette and sprite attribute RAM views;
+CPU DATA reads retain the unmasked main-RAM shadow, matching the RTL wiring.
+Installed-module FX/rendering equivalence still requires workload comparisons.
+
 The layer and sprite engines in `src/devices/graphics.c` implement the registered
 25 MHz renderers and shared VRAM arbiter from Frank van den Hoef's MIT-licensed
 [VERA rev4 RTL, revision 65bd5378df14f63354c74bbf189820299debd834](https://github.com/jburks/vera-module/tree/65bd5378df14f63354c74bbf189820299debd834).

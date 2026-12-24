@@ -12,6 +12,30 @@ void emu_scanout_init(emu_vera *v)
 }
 static unsigned layer_index(unsigned x)
 { return x<512?x:512+(x&255); }
+static void r48_bus_tick(emu_vera *v)
+{
+    emu_fx_memory memory={0}; bool access=v->fx.ib_access;
+    uint32_t address=v->fx.ib_address;
+    uint8_t read=access?v->vram[address]:v->fx_read;
+    if(access) emu_fx_memory_output(&v->fx,&memory);
+    v->fx_pending.vram=v->fx_read;
+    emu_fx_tick(&v->fx,&v->fx_pending);
+    v->fx_pending.read=false; v->fx_pending.write=false; v->fx_read=read;
+    if(access && memory.write) {
+        unsigned base=memory.word*4;
+        for(unsigned i=0;i<8;++i) if(memory.nibbles&(1u<<i)) {
+            unsigned byte=base+i/2,shift=(i&1)*4;
+            v->vram[byte]=(uint8_t)((v->vram[byte]&~(15u<<shift))|(((memory.data>>(i*4))&15)<<shift));
+        }
+        if(address>=0x1fc00) v->sprite_attrs[address-0x1fc00]=v->vram[address];
+        else if(address>=0x1fa00) v->palette[address-0x1fa00]=v->vram[address]&((address&1)?15:255);
+        else if(address>=0x1f9c0) emu_audio_attr(&v->audio,address-0x1f9c0,v->vram[address]);
+    }
+    for(unsigned i=0;i<2;++i) {
+        v->address[i]=v->fx.address[i];v->address_high[i]=(uint8_t)(v->fx.flags[i]|(v->fx.address[i]>>16));
+        v->bus.cache[i]=v->fx.data[i];
+    }
+}
 void emu_scanout_tick(emu_vera *v)
 {
     emu_scanout *p=&v->scanout;
@@ -35,7 +59,8 @@ void emu_scanout_tick(emu_vera *v)
     }
     p->coord_x[1]=p->coord_x[0]; p->coord_y[1]=p->coord_y[0];
     p->coord_x[0]=(uint16_t)x; p->coord_y[0]=(uint16_t)y;
-    p->palette=(uint16_t)(v->vram[0x1fa00+color*2]|((v->vram[0x1fa01+color*2]&15)<<8));
+    const uint8_t *palette=v->profile==EMU_VERA_R48?v->palette:v->vram+0x1fa00;
+    p->palette=(uint16_t)(palette[color*2]|((palette[color*2+1]&15)<<8));
     /* All RAM ports read before writes. At a bank switch the output mux
      * selects the other bank's registered read from this same edge. */
     for(unsigned i=0;i<2;++i) p->layer_read[i]=p->layers[i][idx&512?display_bank:!next_bank][layer_index(idx&1023)];
@@ -43,12 +68,13 @@ void emu_scanout_tick(emu_vera *v)
     uint16_t switched_dest=p->sprites[next_bank][idx&1023];
     emu_graphics_inputs in={0};
     in.regs[0]=v->regs+13; in.regs[1]=v->regs+20;
-    in.vram=v->vram; in.attrs=v->vram+0x1fc00;
+    in.vram=v->vram; in.attrs=v->profile==EMU_VERA_R48?v->sprite_attrs:v->vram+0x1fc00;
+    in.r48=v->profile==EMU_VERA_R48;
     in.layers[0]=p->layers[0][bank]; in.layers[1]=p->layers[1][bank]; in.sprites=p->sprites[bank];
     in.line=p->scaled_y>>7; in.enabled[0]=(video&16)!=0; in.enabled[1]=(video&32)!=0;
     in.start=p->start; in.frame_done=x==799 && y==479;
-    in.cpu=(p->cpu_slots&1)!=0;
-    in.cpu_addr=(v->bus.delay==3 && v->bus.write?v->bus.address:v->bus.fetch_address)>>2;
+    in.cpu=v->profile==EMU_VERA_R48?v->fx.ib_access:(p->cpu_slots&1)!=0;
+    in.cpu_addr=v->profile==EMU_VERA_R48?v->fx.ib_address>>2:(v->bus.delay==3 && v->bus.write?v->bus.address:v->bus.fetch_address)>>2;
     p->cpu_slots>>=1;
     for(unsigned i=0;i<2;++i) {
         emu_layer_engine *l=&p->engine.layer[i];
@@ -74,12 +100,12 @@ void emu_scanout_tick(emu_vera *v)
     if(x==799) p->scaled_x=0;
     p->bank=next_bank!=0; p->x=(uint16_t)(x==799?0:x+1);
     v->render_started=p->vertical; v->render_y=p->scaled_y;
+    if(v->profile==EMU_VERA_R48) { r48_bus_tick(v); return; }
     /* The CPU register stage is followed by IB write, prefetch read and
      * result-latch edges. Dedicated palette/attribute RAM is read-before-write. */
     emu_vera_bus *b=&v->bus;
     if(b->delay==3 && b->write) {
         uint8_t value=b->value;
-        if(b->address>=0x1fa00 && b->address<0x1fc00 && (b->address&1)) value&=15;
         v->vram[b->address]=value;
         if(b->address>=0x1f9c0 && b->address<0x1fa00) emu_audio_attr(&v->audio,b->address-0x1f9c0,value);
     }

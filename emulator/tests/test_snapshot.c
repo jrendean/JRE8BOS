@@ -133,7 +133,7 @@ static void test(const char *name)
         m->vera.card.written_blocks=1;
         CHECK(emu_snapshot_save(&r,&input,"write-status.state")==EMU_OK);
         file=fopen("write-status.state","rb"); CHECK(file);
-        CHECK(fread(header,1,8,file)==8 && header[7]==9 && !fclose(file));
+        CHECK(fread(header,1,8,file)==8 && header[7]==10 && !fclose(file));
         CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
         m->vera.card.written_blocks=0;
         CHECK(emu_snapshot_load(&r,&input,"write-status.state")==EMU_OK);
@@ -163,7 +163,7 @@ static void test(const char *name)
             m->vera.card.status2=0x20;
             CHECK(emu_snapshot_save(&r,&input,"erase.state")==EMU_OK);
             file=fopen("erase.state","rb"); CHECK(file);
-            CHECK(fread(header,1,8,file)==8 && header[7]==9 && !fclose(file));
+            CHECK(fread(header,1,8,file)==8 && header[7]==10 && !fclose(file));
             CHECK(emu_snapshot_digest(&r,&input,before)==EMU_OK);
             m->vera.card.erase_phase=m->vera.card.status2=0;
             m->vera.card.erase_first=m->vera.card.erase_last=0;
@@ -205,7 +205,8 @@ static void test_z80_history(void)
         0x37,0x3f,0x3c,0xdd,0x37,0x3f,0xc3,0x03,0x00};
     emu_machine *m=malloc(sizeof *m); emu_runner r; emu_host_input in={0};
     uint8_t expected[32],actual[32]; unsigned i;
-    CHECK(m); emu_machine_init(m,emu_board_find("z80")); memcpy(m->rom,code,sizeof code);
+    CHECK(m); emu_machine_init(m,emu_board_find("z80"));
+    CHECK(emu_vera_set_profile(&m->vera,EMU_VERA_REV4)==EMU_OK);memcpy(m->rom,code,sizeof code);
     CHECK(emu_runner_init(&r,m,10000000)==EMU_OK);
     for(i=0;i<100;++i) {
         CHECK(emu_snapshot_save(&r,&in,"history.state")==EMU_OK);
@@ -226,7 +227,15 @@ static void test_z80_history(void)
         CHECK(file && !fseek(file,0,SEEK_END)); length=ftell(file); CHECK(length>224);
         CHECK(!fseek(file,0,SEEK_SET)); bytes=malloc((size_t)length); CHECK(bytes);
         CHECK(fread(bytes,1,(size_t)length,file)==(size_t)length && !fclose(file));
-        CHECK(bytes[7]==9);
+        CHECK(bytes[7]==10);
+        length-=EMU_VERA_R48_STATE_BYTES;
+        bytes[7]=9;
+        emu_sha256_init(&hash);emu_sha256_update(&hash,bytes,(size_t)length-32);
+        emu_sha256_finish(&hash,bytes+length-32);
+        file=fopen("legacy9.state","wb");CHECK(file);
+        CHECK(fwrite(bytes,1,(size_t)length,file)==(size_t)length && !fclose(file));
+        CHECK(emu_snapshot_load(&r,&in,"legacy9.state")==EMU_OK && m->vera.profile==EMU_VERA_REV4 && emu_runner_cycles(&r,100)==EMU_OK);
+        CHECK(!remove("legacy9.state"));
         long legacy8=length-2;
         bytes[7]=8;
         emu_sha256_init(&hash); emu_sha256_update(&hash,bytes,(size_t)legacy8-32);

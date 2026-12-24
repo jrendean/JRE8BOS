@@ -24,7 +24,7 @@ typedef struct {
     uint8_t *layers[2];
     uint16_t *sprites;
     unsigned line,cpu_addr;
-    bool enabled[2],start,frame_done,cpu;
+    bool enabled[2],start,frame_done,cpu,r48;
 } emu_graphics_inputs;
 /* One 25 MHz edge. Outputs and RAM use their pre-edge values, with registered
  * arbitration acknowledgements. Inputs provide the active render buffers. */

@@ -77,6 +77,10 @@ void emu_fx_memory_output(const emu_fx *f,emu_fx_memory *out)
 void emu_fx_tick(emu_fx *f,const emu_fx_inputs *in)
 {
     if(in->reset) { emu_fx_reset(f); return; }
+    unsigned idle_mode=f->control&3;
+    if(!in->read && !in->write && !f->fetch && !f->save && !f->ib_access && !f->ib_flags &&
+       !f->reset_sum && !f->add_sum && f->save_port==f->fetch_port && !f->calc_tile &&
+       !(f->calc_position && (idle_mode==2 || idle_mode==3)) && !(f->overflow && idle_mode==1)) return;
     emu_fx n=*f;
     unsigned reg=in->reg,mode=f->control&3,port=in->addrsel&1;
     bool data_access=(in->read||in->write) && (reg==3 || reg==4);

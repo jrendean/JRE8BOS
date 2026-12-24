@@ -1,5 +1,21 @@
 # Pinned PCM RTL fixture
 
+## R48 compatibility profile
+
+The R48 path uses the original audio modules from the R48 candidate
+`9e05b13db19a6ffa143d12c4458c8ce7c531bfeb`. Reproduce with
+`bash emulator/tests/audio/run_r48.sh /path/to/fpga/source/audio`.
+The runner verifies the upstream hashes before compiling. The retained
+`r48-pipeline.csv` checks 4096 clocks, all 64 PSG volumes, six-bit wave/noise
+signals, pulse-width inversion, PCM scaling and DAC quantization. The separate
+`r48-volumes.csv` checks signed boundary samples at all 16 PCM volumes; the
+RTL runner also checks all 36 FIFO boundary cases. MSVC and GCC pass the
+offline `audio_pipeline_r48` gate. The existing rev4 trace remains unchanged.
+
+The C adaptation changes volume tables, signal widths and rounding according
+to that source. It does not establish analog output or prove that this
+candidate source is identical to the captured 48.156.1 bitstream.
+
 `tests/audio/test_pcm.v` drives the actual VERA rev4 PCM state machine through
 36 independent FIFO boundary cases: zero through eight bytes in mono/stereo,
 8/16-bit modes. It checks both scaled channels and remaining bytes. The same

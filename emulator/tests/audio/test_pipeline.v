@@ -1,6 +1,11 @@
 // Independent stimulus and observation for the pinned VERA audio pipeline.
 `timescale 1ns/1ps
 module test_pipeline;
+`ifdef R48_TRACE
+    localparam NOISE_HIGH=22;
+`else
+    localparam NOISE_HIGH=26;
+`endif
     reg clk=0,rst=1,attr_write=0,fifo_write=0,fifo_reset=0;
     reg [5:0] attr_addr=0;
     reg [7:0] attr_data=0,fifo_data=0,rate=128,control=0;
@@ -32,6 +37,24 @@ module test_pipeline;
                 3: av=(channel%4)*64+31;
             endcase
             if(cycle>64) av=(cycle/137)*29;
+`ifdef R48_TRACE
+            // Set each channel's volume to channel*4+phase during the idle
+            // interval preceding the next PSG frame: four frames cover 0..63.
+            aw=0;
+            if(cycle<=64) begin aw=1;attr_addr=cycle-1;end
+            else if(cycle%512>=200 && cycle%512<264) begin aw=1;attr_addr=cycle%512-200;end
+            else if(cycle%137==0) begin
+                aw=1;attr_addr=(cycle/137)%64;
+                if(attr_addr%4==2) attr_addr=attr_addr+1;
+            end
+            channel=attr_addr/4;
+            case(attr_addr%4)
+                0,1: av=255;
+                2: av=(channel%2?128:64)+channel*4+((cycle/512+1)%4);
+                3: av=(channel%4)*64+((cycle/512*7+channel)%64);
+            endcase
+            attr_write=aw;attr_data=av;
+`endif
             attr_write=aw; attr_data=av;
             cw=(cycle==1 || cycle%400==0 || cycle==1001 || cycle==3001);
             cv=control;
@@ -51,11 +74,11 @@ module test_pipeline;
             $fwrite(file,"%0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d ",
                 dut.psg.lfsr_r,dut.psg.noise_value_r,dut.psg.state_r,dut.psg.cur_channel_r,
                 dut.psg.cur_channel_byte_r,dut.psg.cur_channel_attr_r,dut.psg.attr_rddata,
-                dut.psg.cur_working_data[16:0],dut.psg.cur_working_data[26:17],
+                dut.psg.cur_working_data[16:0],dut.psg.cur_working_data[NOISE_HIGH:17],
                 dut.psg.working_data_wren_r,dut.psg.working_data_wridx_r);
             $fwrite(file,"%0d %0d %0d %0d %0d %0d %0d %0d ",
-                dut.psg.working_data_ram.mem[0][16:0],dut.psg.working_data_ram.mem[0][26:17],
-                dut.psg.working_data_ram.mem[15][16:0],dut.psg.working_data_ram.mem[15][26:17],
+                dut.psg.working_data_ram.mem[0][16:0],dut.psg.working_data_ram.mem[0][NOISE_HIGH:17],
+                dut.psg.working_data_ram.mem[15][16:0],dut.psg.working_data_ram.mem[15][NOISE_HIGH:17],
                 dut.psg.left_accum_r,dut.psg.right_accum_r,dut.psg.left_sample_r,dut.psg.right_sample_r);
             $fwrite(file,"%0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d\n",
                 dut.pcm.state_r,dut.pcm.left_sample_r,dut.pcm.right_sample_r,

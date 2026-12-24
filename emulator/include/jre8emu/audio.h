@@ -26,6 +26,7 @@ typedef struct {
     int32_t pcm_left,pcm_right;
     uint64_t samples;
     emu_audio_pipeline pipe;
+    bool r48; /* Selected by the VERA profile, not an independent host option. */
     emu_audio_output output;
     void *output_context;
 } emu_audio;

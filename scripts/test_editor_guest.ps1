@@ -4,7 +4,7 @@ param([ValidateSet('VI','EDIT')][string]$Editor='VI',[string[]]$OnlyCase=@(),
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $repoRoot=Split-Path $PSScriptRoot -Parent
-if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing')}else{@('edit-normal','edit-save-failure','edit-mouse')}}
+if(!$OnlyCase.Count){$OnlyCase=if($Editor -eq 'VI'){@('normal','typing','writer-missing','ui-corrupt','catalog','extended','library-missing','vi-wheel')}else{@('edit-normal','edit-save-failure','edit-mouse','edit-controls')}}
 $testRoot=Join-Path $repoRoot ('output/tests/'+$Editor.ToLower())
 $library=Join-Path $repoRoot 'output/emulator/msvc/jre8emu_core.lib'
 if(!(Test-Path -LiteralPath $library)) { throw 'Editor guest checks need the existing emulator core library (make emulator)' }
@@ -38,6 +38,7 @@ foreach($board in $Machine) {
             }
         }
         [IO.File]::WriteAllText("$staged/EDIT.TXT","ONE`r`nTWO`r`n",[Text.Encoding]::ASCII)
+        [IO.File]::WriteAllText("$staged/LONG.TXT",((0..39 | ForEach-Object { 'LINE{0:D2} abcdefghijklmnop' -f $_ }) -join "`n"),[Text.Encoding]::ASCII)
         [IO.File]::WriteAllText("$staged/OVERMAX.TXT",('X'*32768),[Text.Encoding]::ASCII)
         [IO.File]::WriteAllBytes("$staged/BINARY.DAT",[byte[]](65,0,66))
         if($case -eq 'library-missing') { Remove-Item -LiteralPath "$staged/OS/ELIB.OVL" }

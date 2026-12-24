@@ -83,14 +83,14 @@ function Validate-App-Sizes($dir, $maxBytes) {
 function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor,[switch]$Settings,[switch]$Pcm,[string]$EditorName='VI') {
     $roles=if($Pcm) { @(@('FPICK.OVL',13,2),@('PCMGAIN.OVL',14,2)) }
            elseif($Settings) { @(@('GAMECFG.OVL',10,2),@('FWRITE.OVL',2,4)) }
-           elseif($Editor) { @(@(("$EditorName.OVL"),$(if($EditorName -eq 'VI'){8}else{11}),8),@('ELIB.OVL',12,4),@('FWRITE.OVL',2,4),@('FPICK.OVL',13,2)) }
+           elseif($Editor) { @(@(("$EditorName.OVL"),$(if($EditorName -eq 'VI'){8}else{11}),4),@('ELIB.OVL',12,4),@('FWRITE.OVL',2,4),@('FPICK.OVL',13,2)) }
            else { @(@('BASIC.OVL',1,10),@('BASICIO.OVL',3,4),@('BASICSTR.OVL',4,4),@('BASICMEM.OVL',5,4),@('BASICCTL.OVL',6,4),@('BASICDEV.OVL',7,4),@('BASICFIL.OVL',9,4),@('FWRITE.OVL',2,2)) }
     foreach($role in $roles) {
         $path=Join-Path $dir $role[0]
         Assert-Ok (Test-Path -LiteralPath $path) "Missing app overlay: $path"
         $data=[IO.File]::ReadAllBytes($path)
         Assert-Ok ($data.Length -ge 20) "Truncated overlay header: $path"
-        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($role[1] -eq 2 -or $role[1] -ge 13 -or $Settings){12}elseif($Editor){14}else{17}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
+        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($role[1] -eq 2 -or $role[1] -ge 13 -or $Settings){12}elseif($Editor){15}else{17}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
         $words=@(); foreach($at in @(8,10,12,14,16,18)) { $words+=([int]$data[$at]+256*[int]$data[$at+1]) }
         $base=$words[0]; $size=$words[1]; $api=$words[2]; $bss=$words[3]; $bssSize=$words[4]
         $expectedBase=if($role[1] -ge 13){0x1000}else{0x4200};$limit=if($role[1] -ge 13){0x2600}else{0x7D00}

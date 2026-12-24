@@ -28,7 +28,13 @@ void app_terminal_end(void) {
     serial("\033[0m\033[?25h\033[?1049l"); app_vera_clear();
 }
 void app_terminal_putc(char c) {
+#ifdef APP_EDITOR_MODELESS
+    /* CP437 chrome uses the installed VERA font. Keep serial ANSI readable
+     * without requiring a host terminal to select that legacy code page. */
+    app_terminal_serial((unsigned char)c==196?'-':(unsigned char)c==179?'|':(unsigned char)c>=128?'+':c);
+#else
     app_terminal_serial(c);
+#endif
 #ifdef APP_EDITOR_MODELESS
     /* Goto already selected DATA0 with +1 stepping. Stream colored cells;
      * the next goto/cursor call synchronizes the resident logical cursor.

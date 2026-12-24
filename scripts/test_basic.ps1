@@ -54,24 +54,24 @@ if($Guest) {
 
     Enter-HostCompilerEnvironment
     $filesNative=Join-Path $testRoot 'files-native.exe'
-    & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/include /Isrc/apps tests/basic/files_test.c "/Fo$testRoot/" "/Fe$filesNative"
+    & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/include /Isrc/apps/common tests/basic/files_test.c "/Fo$testRoot/" "/Fe$filesNative"
     if($LASTEXITCODE -ne 0) { throw 'Native BASIC FILES fixture build failed' }
     & $filesNative
     if($LASTEXITCODE -ne 0) { throw 'Native BASIC FILES fixture failed' }
     $randomNative=Join-Path $testRoot 'random-native.exe'
-    & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps src/apps/common/app_random.c tests/basic/random_test.c "/Fo$testRoot/" "/Fe$randomNative"
+    & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/common src/apps/common/app_random.c tests/basic/random_test.c "/Fo$testRoot/" "/Fe$randomNative"
     if($LASTEXITCODE -ne 0) { throw 'Native random fixture build failed' }
     & $randomNative
     if($LASTEXITCODE -ne 0) { throw 'Native random fixture failed' }
     $textNative=Join-Path $testRoot 'text-read-native.exe'
-    & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/include /Isrc/apps tests/basic/text_read_test.c "/Fo$testRoot/" "/Fe$textNative"
+    & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/include /Isrc/apps/common tests/basic/text_read_test.c "/Fo$testRoot/" "/Fe$textNative"
     if($LASTEXITCODE -ne 0) { throw 'Native text reader fixture build failed' }
     & $textNative
     if($LASTEXITCODE -ne 0) { throw 'Native text reader fixture failed' }
     foreach($fixture in @('basic','if','flow','flow-io','data','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
         $defines=@(if($fixture -eq 'devices'){'/DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'/DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'/DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'/DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'/DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'/DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'/DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('/DBASIC_FUNCTION_TESTS','/DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'/DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'if'){'/DBASIC_IF_TESTS'}elseif($fixture -eq 'data'){@('/DBASIC_FLOW_TESTS','/DBASIC_FLOW_IO_TESTS','/DBASIC_DATA_TESTS')}elseif($fixture -eq 'flow-io'){@('/DBASIC_FLOW_TESTS','/DBASIC_FLOW_IO_TESTS')}elseif($fixture -eq 'flow'){'/DBASIC_FLOW_TESTS'})
         $native=Join-Path $testRoot "$fixture-native.exe"
-        & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/os/basic /Isrc/apps @defines src/apps/common/app_random.c src/apps/common/app_capabilities.c src/apps/os/basic/basic.c src/apps/os/basic/basic_line_number.c src/apps/os/basic/basic_report.c src/apps/os/basic/basic_prepare.c src/apps/os/basic/basic_value.c src/apps/os/basic/basic_io.c src/apps/os/basic/basic_string.c src/apps/os/basic/basic_string_store.c src/apps/os/basic/basic_string_target.c src/apps/os/basic/basic_string_mail.c src/apps/os/basic/basic_memory.c src/apps/os/basic/basic_string_commit.c src/apps/os/basic/basic_string_execute.c tests/basic/test_basic.c "/Fo$testRoot/" "/Fe$native"
+        & cl /nologo /MD /W4 /WX /D_CRT_SECURE_NO_WARNINGS /Isrc/apps/os/basic /Isrc/apps/common @defines src/apps/common/app_random.c src/apps/common/app_capabilities.c src/apps/os/basic/basic.c src/apps/os/basic/basic_line_number.c src/apps/os/basic/basic_report.c src/apps/os/basic/basic_prepare.c src/apps/os/basic/basic_value.c src/apps/os/basic/basic_io.c src/apps/os/basic/basic_string.c src/apps/os/basic/basic_string_store.c src/apps/os/basic/basic_string_target.c src/apps/os/basic/basic_string_mail.c src/apps/os/basic/basic_memory.c src/apps/os/basic/basic_string_commit.c src/apps/os/basic/basic_string_execute.c tests/basic/test_basic.c "/Fo$testRoot/" "/Fe$native"
         if($LASTEXITCODE -ne 0) { throw "Native BASIC fixture build failed: $fixture" }
         & $native
         if($LASTEXITCODE -ne 0) { throw "Native BASIC fixtures failed: $fixture" }

@@ -12,7 +12,7 @@
 #define APP_OVERLAY_LIMIT 0x7D00U
 #endif
 #ifndef APP_OVERLAY_VERSION
-/* Generic consumers default to 12; VI/EDIT explicitly use 14; BASIC's private format uses 17. FWRITE stays 12. */
+/* Generic consumers default to 12; VI/EDIT explicitly use 15; BASIC's private format uses 17. FWRITE stays 12. */
 #define APP_OVERLAY_VERSION 12
 #endif
 #define APP_OVERLAY_BASIC 1

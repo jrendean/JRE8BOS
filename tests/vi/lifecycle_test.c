@@ -1,6 +1,6 @@
 /* Exercise the real frontend with an independent catalog/allocator fake.
  * A cached launch clears BSS, but preserves the previous initialized DATA. */
-#include "vi/vi.h"
+#include "../../src/apps/os/vi/vi.h"
 #include "app_common.h"
 #include "app_file_overlay.h"
 #include <stdio.h>
@@ -68,6 +68,10 @@ static unsigned char quit(vi_state* v) { (void)v; return VI_QUIT; }
 static const vi_api editor={{store},quit};
 void* app_overlay_load(const char* path,unsigned char kind,unsigned int n,const unsigned int* exact) {
     (void)path; (void)kind; (void)n; (void)exact; return (void*)&editor;
+}
+unsigned char app_file_picker(char* path,const char* initial,unsigned char flags) {
+    (void)path; (void)initial; (void)flags;
+    vi_lifecycle_failure=__LINE__; return 0; /* Ownership fixture never browses. */
 }
 void bdos_console_puts(const char* text) { (void)text; }
 void bdos_exit(unsigned char code) { exit_code=code; }

@@ -1,6 +1,6 @@
 /* The ordinary BASIC language fixture uses the full value module. This one
  * exercises the reduced production engine evaluator and its device dispatch. */
-#include "basic/basic_value.h"
+#include "../../src/apps/os/basic/basic_value.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

@@ -55,9 +55,9 @@ void app_editor_screen_row(unsigned char y,const char* text) {
      * One style tag per row avoids storing a second attribute byte per cell. */
     style=panel_right?panel_left+2+(panel_color==0x61?80:0):1;
 #ifdef _Z80
-    style_changed=(unsigned char)((valid[y]&127)!=style);
+    style_changed=(unsigned char)(((valid[y]&127)!=style)|panel_right);
 #else
-    style_changed=(unsigned char)(valid[y]!=style);
+    style_changed=(unsigned char)((valid[y]!=style)|panel_right);
 #endif
 #endif
     while(x<WIDTH) {
@@ -123,6 +123,7 @@ void app_editor_screen_row(unsigned char y,const char* text) {
 #ifdef APP_EDITOR_MODELESS
 void app_editor_screen_cursor(unsigned char x,unsigned char y) {old_x=x;old_y=y;}
 void app_editor_screen_panel(unsigned char y,unsigned char left,unsigned char width,const char* text,unsigned char selected,unsigned char edge) {
+    static const unsigned char left_edge[]={179,218,192},right_edge[]={179,191,217};
     unsigned char i,n,x=0,end=left+width-1;
     unsigned int offset=display->work_base+APP_EDITOR_WORK_BYTES+(unsigned int)y*WIDTH;
     if(y>=24 || width<4 || (unsigned int)left+width>WIDTH) return;
@@ -132,8 +133,8 @@ void app_editor_screen_panel(unsigned char y,unsigned char left,unsigned char wi
         if(!display->work(display->work_context,offset,display->text.scratch,n,0)) memset(display->text.scratch,' ',n);
         for(i=0;i<n;++i) line[x++]=(char)display->text.scratch[i];offset+=n;
     }
-    for(i=left;i<=end;++i) line[i]=edge?'-':' ';
-    line[left]=line[end]=edge?'+':'|';
+    for(i=left;i<=end;++i) line[i]=edge?(char)196:' ';
+    line[left]=(char)left_edge[edge];line[end]=(char)right_edge[edge];
     if(selected) line[left+1]='>';
     for(i=left+2;*text && i<end-1;++i) line[i]=*text++;
     line[WIDTH]=0;panel_left=left;panel_right=end+1;panel_color=selected?0x61:0xC0;
@@ -165,6 +166,9 @@ static void draw(app_editor_state* v,unsigned char full) {
         at=full==2?start:v->top;
         for(y=full==2?cy:0;y<ROWS;++y) {
             x=0; skip=v->left;
+#ifdef APP_EDITOR_MODELESS
+            panel_left=panel_right=0;panel_color=0xC0;
+#endif
             if(at>length) {
 #ifndef APP_EDITOR_MODELESS
                 line[x++]='~';
@@ -174,7 +178,17 @@ static void draw(app_editor_state* v,unsigned char full) {
                 while(at<length && (c=app_text_get(&v->text,at))!='\n') {
                     ++at;
                     if(skip) --skip;
-                    else if(x<WIDTH) line[x++]=(char)(c=='\t'?' ':c);
+                    else if(x<WIDTH) {
+#ifdef APP_EDITOR_MODELESS
+                        /* at is one past this glyph: opposite sides of the
+                         * two endpoints select the half-open range. */
+                        if(v->marked && ((at<=v->cursor)!=(at<=v->mark))) {
+                            if(!panel_right) panel_left=x;
+                            panel_right=x+1;
+                        }
+#endif
+                        line[x++]=(char)(c=='\t'?' ':c);
+                    }
                 }
                 ++at;
             }
@@ -182,6 +196,9 @@ static void draw(app_editor_state* v,unsigned char full) {
             if(full==2) break;
         }
     }
+#ifdef APP_EDITOR_MODELESS
+    panel_right=0;
+#endif
 #ifdef APP_EDITOR_MODELESS
     strcpy(line,"EDIT ");
 #else
@@ -215,7 +232,19 @@ static unsigned char finish(app_editor_state* v,unsigned char result) {
     }
     return result;
 }
-unsigned char app_editor_screen_run(app_editor_state* v,app_editor_key_fn handler,const char* name,const char* hints,void (*painter)(app_editor_state*)) {
+/* One line per wheel event; the gap relocates on subsequent typing. */
+static void scroll(app_editor_state* v,unsigned char down) {
+    unsigned int at;
+    app_editor_vertical(v,down);
+    if(down) {at=app_editor_line_end(v,v->top);if(at<app_text_length(&v->text)) v->top=at+1;}
+    else if(v->top) v->top=app_editor_line_start(v,v->top-1);
+    v->group=v->marked=0;v->repaint=1;
+#ifndef APP_EDITOR_MODELESS
+    v->count=v->operator_count=0;
+    v->pending_d=v->register_pending=v->selected_register=0;
+#endif
+}
+unsigned char app_editor_screen_run(app_editor_state* v,app_editor_key_fn handler,const char* hints,void (*painter)(app_editor_state*)) {
     unsigned char result,full=1;static unsigned char previous_cr,slot;
     static unsigned int length,old_start,old_tail;int key;
     help=hints;paint=painter;v->checkpoint=app_editor_checkpoint;
@@ -237,7 +266,6 @@ unsigned char app_editor_screen_run(app_editor_state* v,app_editor_key_fn handle
     if(!v->loaded) {
         v->action=APP_EDITOR_LOAD;return APP_EDITOR_ACTION;
     }
-    (void)name;
     if(v->resume) {
         v->resume=0;
         draw(v,v->repaint==1 || v->repaint==3?1:0);
@@ -247,6 +275,10 @@ unsigned char app_editor_screen_run(app_editor_state* v,app_editor_key_fn handle
         if(v->key_count) {key=v->keys[v->key_head];v->key_head=(v->key_head+1)&7;--v->key_count;}
         else key=app_editor_input();
         if(key<0) continue;
+        if(key==APP_EDITOR_SCROLL_UP || key==APP_EDITOR_SCROLL_DOWN) {
+            if(!v->command_mode && !v->menu) {scroll(v,(unsigned char)(key==APP_EDITOR_SCROLL_DOWN));draw(v,1);}
+            continue;
+        }
 #ifdef APP_EDITOR_MODELESS
         if(key==APP_EDITOR_POINTER) {
             if(old_x==(unsigned char)(v->count>>3) && old_y==(unsigned char)(v->operator_count>>4)) continue;

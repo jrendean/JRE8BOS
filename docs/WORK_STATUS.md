@@ -13,8 +13,8 @@ Application sources now mirror their staged categories: `os`, `utils`, `games`
 and `diag`, with app-linked shared code in `common`. VERADUMP, VERACOMP, VERAFX,
 BENCH and SIEVE ship in DIAG on both CPUs. Shell lookup is current directory,
 OS, DIAG, then UTILS. [Layout and physical-card migration](../src/apps/README.md).
-Both complete app builds pass. Comparisons cover 60 COM/OVL artifacts per CPU:
-only HELP changes, to describe DIAG lookup. ROM and stage0 remain byte-identical;
+Both complete app builds pass. Layout-only comparisons cover 60 COM/OVL artifacts per CPU:
+only HELP changes in that batch, to describe DIAG lookup. ROM and stage0 remain byte-identical;
 SYSTEM grows 79 bytes on 6502 and 67 bytes on Z80. Managed staging preserves
 unrelated card files and removes only obsolete aliases of the staged app.
 Targeted staging and diagnostic guest/capture checks cover this migration.
@@ -36,6 +36,23 @@ The selected provenance follow-up has completed available-source and offline
 integrity checks. Missing author/import/permission facts remain externally
 pending, with [specific closure conditions](audit/PROVENANCE_PENDING.md).
 No asset, license disposition or upstream contact changes. Editor work proceeds.
+
+The format-15 editor batch implements wheel movement in VI/EDIT, highlighted
+character dragging and selection-aware clipboard operations in EDIT, clickable
+OK/Cancel/Yes/No dialogs and CP437 box borders on VERA with ASCII serial fallback.
+Buffer adoption/closure now run in ELIB, recovering UI space while contiguous
+typing stays in the UI. Both CPUs pass sixteen targeted guest workflows across
+EDIT and VI, including existing saves/buffer transitions and new controls.
+Both compiler model/lifecycle checks also pass. The portable model selects
+allocated buffer-switch scratch instead of the hardware address, which overlaps
+its linked code image; its 6502 runner now has an explicit cycle bound. Fixture
+private-header/native include paths follow the reorganized source folders.
+EDIT's 16-character typing measurements are 6129000/7249000 cycles at simulated
+10 MHz, retaining the 8-million-cycle and 4096-byte gates. Both memory gates pass;
+the 6502 UI still has eight bytes free in its region above the required 512-byte
+stack reserve. [Current package and bounds](apps/EDIT.md).
+Final complete-suite verification and the [scoped physical handoff](apps/APP_WORK_ACCEPTANCE.md)
+remain; no new ROM, font/palette asset or adapter firmware is required.
 
 The emulator phase is **done for now**, accepted by user direction on
 2026-12-23 for current 6502/Z80 development and existing VGA workloads.

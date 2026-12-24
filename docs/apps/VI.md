@@ -7,7 +7,7 @@ below have separate, scoped hardware checks.
 
 ## Install and start
 
-Deploy matching version-14 `VI.COM`, `VI.OVL` and `ELIB.OVL`, plus version-12
+Deploy matching version-15 `VI.COM`, `VI.OVL` and `ELIB.OVL`, plus version-12
 `FWRITE.OVL` and `FPICK.OVL` under `OS`.
 Run `VI TEST.BAS`. A missing file starts an empty document. The editor needs no
 ROM or ATtiny update. Standalone serial Escape requires the current SYSTEM.BIN;
@@ -19,6 +19,11 @@ rows and two status/prompt rows, mirrored to an ANSI terminal with local echo of
 `:browse` opens the [shared file browser](../sdk/FILE_PICKER.md). Choose with
 arrows/Enter or the mouse; Escape cancels. Existing `:e path`, two-buffer limits
 and file-content validation still apply.
+
+Wheel reports move the caret and viewport one line in the reported direction,
+bounded by the document. An active command/search prompt retains focus and
+ignores document wheel navigation. This format-15 extension shares EDIT's
+screen/input code and requires the matching package.
 
 | Context | Keys | Action |
 | --- | --- | --- |
@@ -95,7 +100,7 @@ space. Saves use LF.
 
 The fixed frontend and bank-transfer buffers remain below $4000. UI/library/
 writer overlays alternate at $4200-$7CFF, retaining the 512-byte stack gate.
-VI/ELIB use private format 13; shared FWRITE remains format 12. Headers, CPU,
+VI/ELIB use private format 15; shared FWRITE remains format 12. Headers, CPU,
 CRC and exact expected module layouts are checked. The build rejects code/history
 storage exceeding a four-bank object. cc65 static locals are scoped to editor
 modules, which do not recursively reenter their own routines; fixed frontend
@@ -103,10 +108,10 @@ uses its original automatic-local convention.
 
 | CPU | COM / BSS / fixed end | UI payload / BSS / end | ELIB payload / BSS / end |
 | --- | --- | --- | --- |
-| 6502 | 4228 / 605 / $3FE1 | 12081 / 2126 / $797F | 13933 / 734 / $7B4B |
-| Z80 | 2948 / 605 / $3AE1 | 9902 / 1992 / $7076 | 11744 / 512 / $71E0 |
+| 6502 | 4152 / 607 / $3F97 | 11434 / 1992 / $7672 | 14416 / 674 / $7CF2 |
+| Z80 | 2988 / 607 / $3B0B | 9243 / 1913 / $6D94 | 12068 / 512 / $7324 |
 
-The focused 16-character typing check at simulated 10 MHz measures 6429000
+The previously accepted focused 16-character typing check at simulated 10 MHz measured 6429000
 cycles on 6502 and 6653000 on Z80, with 679 serial bytes each. These are emulator
 measurements, not physical timings or promises for long lines/large gap moves.
 History/search operations exchange larger modules and can take longer than
@@ -116,6 +121,11 @@ ordinary typing; they do not clear the terminal for each operation.
 
 Build with `make app_6502_VI app_z80_VI`. `scripts/test_vi.ps1 -Guest` runs the
 both-compiler model/lifecycle tests and focused ROM-to-shell guest cases.
+Portable models select `APP_EDITOR_PORTABLE_SCRATCH`: their linked image can
+occupy the hardware scratch address, so buffer switching uses compiler-allocated
+storage there. Deployed editors retain fixed scratch and their measured bounds.
+Both model CPU runs are cycle-bounded. The independent ownership fixture also
+rejects an unexpected picker invocation instead of requiring the real dialog.
 The user reports these functional workflows pass; [acceptance](../completed/apps/EDITOR_FUNCTIONAL_WORKFLOWS.md). These three workflows
 record the accepted scope, not a new request to repeat it:
 

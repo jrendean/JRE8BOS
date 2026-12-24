@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "basic/basic_channels.h"
+#include "../../src/apps/os/basic/basic_channels.h"
 static os_vector_table_t test_os;
 #undef os
 #define os (&test_os)

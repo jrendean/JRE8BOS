@@ -87,6 +87,12 @@ APP_FAT_WRITE_FILE_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_
 	src/drivers/block_device.c src/drivers/block_device_write.c \
 	src/drivers/fat_read.c src/drivers/fat_write_common.c $(APP_FAT_TIMESTAMP_SRCS) \
 	src/drivers/fat_file_entry.c src/drivers/fat_file_write.c src/drivers/fat_file_append.c
+# Optional write-at clients use FAT_FILE_STREAM and avoid pulling in append or
+# the unused buffer/source adapter. This adds no code to existing commands.
+APP_FAT_RANGE_SRCS = src/apps/common/app_fat_file_range.c $(filter-out src/apps/common/app_fat_file_write.c src/apps/common/app_fat_file_append.c src/drivers/fat_file_append.c,$(APP_FAT_WRITE_FILE_SRCS))
+# Optional write-at clients use FAT_FILE_STREAM and avoid pulling in append or
+# the unused buffer/source adapter. This adds no code to existing commands.
+APP_FAT_RANGE_SRCS = src/apps/common/app_fat_file_range.c $(filter-out src/apps/common/app_fat_file_write.c src/apps/common/app_fat_file_append.c src/drivers/fat_file_append.c,$(APP_FAT_WRITE_FILE_SRCS))
 APP_FAT_INFO_SRCS = src/apps/common/app_fat_info.c
 APP_FAT_COPY_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_copy.c src/apps/common/app_fat_del.c src/apps/common/app_platform_block.c \
 	src/drivers/driver_vera_sd.c src/drivers/driver_vera_sd_write.c \

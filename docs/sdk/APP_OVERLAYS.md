@@ -2,13 +2,15 @@
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI is 0x002F;
 module format 17 is private to this app; shared FWRITE remains version 12; VI,
-EDIT and ELIB use private version 14. CPU interrupts remain disconnected.
+EDIT and ELIB use private version 15. CPU interrupts remain disconnected.
 
 The [file picker](FILE_PICKER.md) has a separate checked auxiliary window at
 $1000–$25FF, using retired boot scratch after SYSTEM starts. FPICK and MODPLAY's
 immutable PCMGAIN data use this window in successive exclusive phases. They
 do not replace the BASIC/editor overlay or add a BASIC dependency. The editor's
-new callback field requires its complete matching version-14 package.
+private lifecycle/action contract requires its complete matching version-15 package.
+The UI API contains cache/store and run callbacks; buffer adoption/closure run
+in ELIB through actions, keeping that code out of each UI image.
 
 VI.COM also uses the checked loader and FWRITE.OVL, with a separate kind-8
 VI.OVL, shared kind-12 ELIB.OVL and fixed editor context. Its code cache and document have their own

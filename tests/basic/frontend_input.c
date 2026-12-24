@@ -3,7 +3,7 @@
 #ifndef _Z80
 #define _6502
 #endif
-#include "basic/basic_runtime.h"
+#include "../../src/apps/os/basic/basic_runtime.h"
 #include "app_overlay.h"
 #include <stdio.h>
 #include <string.h>

@@ -7,10 +7,10 @@ inspired by DOS text editors; font provenance is recorded in THIRD_PARTY.md.
 
 ## Install and start
 
-Deploy the matching version-14 editor package from `output/sd/<cpu>/OS`:
+Deploy the matching version-15 editor package from `output/sd/<cpu>/OS`:
 `EDIT.COM`, `EDIT.OVL`, `VI.COM`, `VI.OVL`, `ELIB.OVL`, `FWRITE.OVL`, and
 `FPICK.OVL` for browsing. FWRITE remains version 12.
-The shared library now also relocates the gap and places the mouse cursor;
+The shared library also handles buffer adoption/closure and mouse placement;
 VI needs its matching frontend even when only EDIT's appearance is being tested.
 No ROM or ATtiny update is needed. Standalone serial Escape requires the current
 SYSTEM.BIN; see [serial input](../sdk/SERIAL_INPUT.md).
@@ -18,7 +18,9 @@ SYSTEM.BIN; see [serial input](../sdk/SERIAL_INPUT.md).
 Run `EDIT` for an untitled file or `EDIT FILE.TXT`. A missing path starts an
 empty document. First save of an untitled file asks for a path in a dialog.
 The view has 78 columns, a menu row, 21 document rows and two status/help rows.
-VERA and ANSI use the same layout. Disable terminal local echo and XON/XOFF
+VERA uses CP437 line and corner glyphs from the already installed font; serial
+ANSI uses readable ASCII borders in the same layout. Text-file bytes and the
+existing font/palette assets are unchanged. Disable terminal local echo and XON/XOFF
 software flow control so Ctrl-S/Ctrl-Q reach the editor.
 
 ## Menus, dialogs and shortcuts
@@ -61,12 +63,23 @@ and current display. Wait for disk completion before further commands.
 Move the mouse to position the inverted text-cell pointer. Left-click a menu
 name, then an item, or click a document position to place the insertion point.
 Clicking outside a menu closes it. Keyboard activity restores the editing caret.
-Dialog entries and Y/N questions currently use the keyboard. Clipboard commands
-remain line based; dragging selections, wheel scrolling and configurable pointer
-sensitivity are future extensions.
+Drag with the left button in the document to highlight a character range.
+Ctrl-C/Ctrl-X copy/cut that range; without a selection they retain whole-line
+behavior. Ctrl-V pastes the character register or replaces a selected range.
+Other keyboard activity clears the selection. Clicking a document position
+starts a new selection anchor. Dragging outside document rows does not activate
+menus or dialog controls. Status/input-loss events cancel a held gesture.
 
-The separate shared browser already supports row selection/clicking and wheel
-movement. Those controls do not add wheel scrolling to the document view.
+Wheel reports move the caret and view one line in the reported direction,
+bounded by the document; menus/dialogs retain focus and ignore document wheel
+navigation. This also works in VI. Pointer sensitivity remains fixed.
+
+Click the displayed OK/Cancel or Yes/No buttons to accept/cancel the same
+operations as the keyboard. The entry field still accepts typed text; no mouse
+text editing or configurable sensitivity is added.
+
+The separate shared browser retains its own row selection/clicking and wheel
+movement.
 
 The pointer is clipped to the view. Eight adapter counts per column and sixteen
 per row match the current 8x16 display cells; positive PS/2 Y moves upward.
@@ -104,16 +117,16 @@ Initially six RAM banks and two catalog slots are owned; a second file adds two
 banks and one slot. The shadow adds no banks or slots. All owned resources are
 released on exit. Frontend/transfer buffers remain below $4000 and the 512-byte
 stack reserve is retained. The cache-size check promotes arithmetic before
-checking the four-bank object limit. VI/EDIT/ELIB private format is 13; FWRITE is 12.
+checking the four-bank object limit. VI/EDIT/ELIB private format is 15; FWRITE is 12.
 
 | CPU | COM / fixed BSS / fixed end | EDIT payload / BSS / end |
 | --- | --- | --- |
-| 6502 | 4249 / 605 / $3FF6 | 14823 / 279 / $7CFE |
-| Z80 | 2995 / 605 / $3B10 | 12652 / 128 / $73EC |
+| 6502 | 4169 / 607 / $3FA8 | 14951 / 145 / $7CF8 |
+| Z80 | 3051 / 607 / $3B4A | 12547 / 49 / $7334 |
 
 6502 UI code is at its region boundary: further features require reclaiming
 space. Shared library budgets are in [VI](VI.md). The 16-character typing fixture
-at simulated 10 MHz measures 6080000/7245000 cycles (6502/Z80), versus the initial
+at simulated 10 MHz measures 6129000/7249000 cycles (6502/Z80), versus the initial
 EDIT's 6878000/7146000. Styled output uses 935 serial bytes rather than 679. Both
 retain the original 8-million-cycle and 4096-byte gates. These are emulator
 measurements; first insertion after keyboard relocation also exchanges modules.
@@ -127,7 +140,8 @@ Windows executable. BASIC/editor BMP captures share one host exporter.
 
 Automatic checks cover typing, long-row/padding boundaries, the rightmost menu,
 box restoration, ANSI/VERA attributes, save/open/undo, failed saves, Y/N recovery,
-mouse bounds/clicks and disk contents. They forbid mid-session clear/terminal
+mouse bounds/clicks, wheel movement, drag selection, dialog buttons, input-loss
+gesture recovery and disk contents. They forbid mid-session clear/terminal
 switch sequences and monitor VERA text during saves. Native VI checks also cover
 nonlocal insertion, O/grouped undo, horizontal scrolling and file operations.
 Accepted original workflows are [archived](../completed/apps/EDITOR_FUNCTIONAL_WORKFLOWS.md).
@@ -136,4 +150,5 @@ Accepted hashes are in [the archived manifest](../completed/apps/EDITOR_GUI_EDIT
 The user accepted the two scoped hardware workflows on 2026-12-06: new EDIT
 presentation/mouse interaction and shared VI relocation/file transitions.
 [Acceptance and historical steps](../completed/apps/EDITOR_GUI.md). No hardware
-check remains pending for this batch; future checks should target their change.
+repeat is required for that historical batch. The 2026-12-23 format-15 interaction
+extensions still need a scoped physical check after both cards are updated.

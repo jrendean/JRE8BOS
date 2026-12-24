@@ -447,7 +447,7 @@ The OS vector table is richer than the BDOS call gate. Current apps go through `
   entries.
 - `ECHO.COM <text> > <file>` writes the supplied text plus newline to a new or
   existing 8.3 file. `ECHO.COM <text> >> <file>` appends the text plus newline,
-  creating the file if needed. Create/replace/append use resident write ABI calls;
+  creating the file if needed. Create/replace/append use the shared app-local FAT services;
   this is still path-based, not a general write-handle API.
 - `COPY.COM [/y] <src> <dst> [/y]` streams a normal file to a destination file.
   `COPY.COM [/y] <pattern> <dir> [/y]` copies matching normal files into an
@@ -813,9 +813,16 @@ files, while refusing directories and read-only/hidden/system files.
 `REN.COM` renames entries in place without moving data clusters. The new name must
 stay in the same directory as the old path. `MOVE.COM` is file-oriented and uses
 copy-then-delete so it can also move files across directories.
+COPY/MOVE poll Ctrl-C before each source-sector read and before publication.
+`/y` retains the previous destination until the new chain is published; cancelled
+unpublished copies preserve both existing files. Self-copy aliases are rejected
+by directory-slot identity. Cleanup and MOVE source deletion finish after
+publication before another cancellation poll. See the app-linked
+[write-service contracts and failure limits](sdk/FILE_WRITE.md).
 
-`ECHO.COM` creates, replaces, or appends to normal 8.3 files through resident
-path-based write ABI calls. It is not a general write-handle API, and shell-level
+`ECHO.COM` creates, replaces, or appends to normal 8.3 files through shared
+app-local FAT adapters. The optional [write-at service](sdk/FILE_WRITE.md) is
+also app-linked. There is no new resident write-handle API, and shell-level
 redirection outside `ECHO.COM` is not implemented yet.
 
 Duplicate create/rename targets report `exists` instead of the lower-level

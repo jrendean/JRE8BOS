@@ -67,6 +67,7 @@ static void footer(const char* text) {
 static void cell(unsigned int at,unsigned char expected) {
     uint64_t start=runner.cycles;
     while(machine->vera.vram[at]!=expected) {
+        if(runner.cycles-start>=deadline) fprintf(stderr,"Cell %u: expected %02X, got %02X; PC=%04X\n",at,expected,machine->vera.vram[at],emu_cpu_inspect(runner.cpu).pc);
         CHECK(runner.cycles-start<deadline);cycles(50000);
     }
 }
@@ -191,12 +192,62 @@ int main(int argc,char** argv) {
         editkeys("\021");footer("Discard all? Y/N: ");command("y","A:\\>");
         printf("ESCAPE %s %u Hz: first response %llu us; arrows, VI mode and EDIT dialog OK\n",
                argv[1],clock_hz,(unsigned long long)elapsed);
+    } else if(!strcmp(argv[4],"vi-wheel")) {
+        command("VI LONG.TXT\r","\033[?25h");
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,-1,0);cell(10,'1');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,1,0);cell(10,'0');
+        command("2","\033[?25h");mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,-1,0);
+        command("jiX\003:wq\r","A:\\>");
+        offset=command("TYPE LONG.TXT\r","A:\\>");CHECK(strstr(serial+offset,"XLINE02"));
+    } else if(!strcmp(argv[4],"edit-controls")) {
+        command("EDIT EDIT.TXT\r","\033[?25h");
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,0,-16);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,1,0);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,0);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,0,0);
+        cell(257,0xC0);cell(259,0xC0); /* Half-open selection: ON. */
+        editkeys("\003");footer("Copied");editkeys("\005\026");cell(256+8,'N');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,8,0);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,1,0);mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,0);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,0,0);editkeys("\030");cell(256+6,' ');
+        editkeys("\032");cell(256+8,'N'); /* Character cut and undo. */
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,-16,0);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,1,0);mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,0);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,0,0);editkeys("\026");cell(256+8,'N');
+        savekeys("\023",256);command("\021","A:\\>");
+        offset=command("TYPE EDIT.TXT\r","A:\\>");CHECK(strstr(serial+offset,"ONEON\r\nTWO\r\n"));
+        printf("CONTROLS %s: highlighted drag selection and saved character paste passed\n",argv[1]);fflush(stdout);
+        command("EDIT\r","\033[?25h");editkeys("Z\023");footer("Save as: ");
+        editkeys("MCLICK.TXT");
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,127,-127);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,-1); /* x17,row8 */
+        screenshot(argv[1],"mouse-dialog");click();footer("Written");
+        printf("CONTROLS %s: clicked Save-as OK passed\n",argv[1]);fflush(stdout);
+        command("\021","A:\\>");
+        command("EDIT MCLICK.TXT\r","\033[?25h");editkeys("X\021");footer("Discard all? Y/N: ");
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,127,-127);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,127,-1); /* x31,row8: No */
+        click();cell(256,'X');editkeys("\021");footer("Discard all? Y/N: ");
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,-112,0);offset=used;click();wait(offset,"A:\\>");
+        command("EDIT\r","\033[?25h");editkeys("\017");footer("Open: ");
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,127,-127);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,127,-1);click();cell(7*256+32,' ');
+        command("\021","A:\\>");
+        command("EDIT LONG.TXT\r","\033[?25h");
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,-1,0);cell(256+10,'1');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_WHEEL,1,0);cell(256+10,'0');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,0,-16);mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,1,0);
+        CHECK(emu_gpio_queue_input(&machine->gpio,INPUT_ADAPTER_MSG_STATUS|
+            ((uint32_t)INPUT_ADAPTER_STATUS_INPUT_LOST<<16))==EMU_OK);cycles(5000000);
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,0);mouse_event(INPUT_ADAPTER_MSG_MOUSE_BTN,0,0);
+        cell(257,0x61); /* Lost release must not turn later motion into a drag. */
+        command("\021","A:\\>");
     } else if(!strcmp(argv[4],"edit-mouse")) {
         command("EDIT EDIT.TXT\r","\033[?25h");offset=used;
         mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,-127,127); /* Clamp at origin. */
         mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,-16);click();editkeys("X");
         cell(256+4,'X');cell(256+6,'E');
-        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,-16,16);click();cell(256,'+');
+        mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,-16,16);click();cell(256,218);
         mouse_event(INPUT_ADAPTER_MSG_MOUSE_MOVE,16,-64);click();footer("Save as: ");
         savekeys("MOUSE.TXT\r",256);preserved(offset);command("\021","A:\\>");
         offset=command("TYPE MOUSE.TXT\r","A:\\>");CHECK(strstr(serial+offset,"ONXE\r\nTWO\r\n"));
@@ -230,7 +281,7 @@ int main(int argc,char** argv) {
         editkeys("SECOND.TXT\r");footer("New file");preserved(offset);
         editkeys("SECOND\002");cell(256,'!');
         editkeys("\021");footer("Discard all? Y/N: ");editkeys("n");
-        offset=used;editkeys("\034");cell(256,'+');screenshot(argv[1],"menu");
+        offset=used;editkeys("\034");cell(256,218);screenshot(argv[1],"menu");
         command("\033[B","\033[?25h");command("\033[B","\033[?25h");
         command("\033[A","\033[?25h");editkeys("\034");cell(256,'!');
         CHECK(!strstr(serial+offset,"\033[2J")); /* Menu navigation never clears. */

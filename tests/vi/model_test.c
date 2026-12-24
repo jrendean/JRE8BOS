@@ -1,4 +1,4 @@
-#include "vi/vi.h"
+#include "../../src/apps/os/vi/vi.h"
 #include <stdio.h>
 #include <string.h>
 static unsigned char history[APP_EDITOR_WORK_BYTES];

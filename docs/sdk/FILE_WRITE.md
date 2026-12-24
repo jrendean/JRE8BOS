@@ -38,8 +38,12 @@ source in that case. No crash-consistency claim is made.
 
 Entry location/update helpers live in `fat_file_entry.c` so copy consumers do
 not acquire the full replacement writer. Existing Make source groups select
-the appropriate optional units; range users additionally select
-`app_fat_file_range.c` and `FAT_FILE_STREAM`.
+the appropriate optional units. Range users select `APP_FAT_RANGE_SRCS` and
+`FAT_FILE_STREAM`; that group excludes append and unused adapters so a range-only
+consumer does not acquire their code. Its budget must be checked with the
+consumer's own frontend, buffers and stack. Register a new consumer with the
+existing FAT timestamp CPU-source selection (`APP_FAT_TIMESTAMP_APPS`) and the
+usual platform/SD backend selections, just as for the current mutation apps.
 
 Targeted verification: `scripts/test_fat.ps1 -Services` exercises real disk bytes,
 both FAT copies, sector-boundary cancellations, replacement failures, self-copy,

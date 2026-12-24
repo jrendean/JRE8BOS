@@ -1,8 +1,8 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "basic/basic_runtime.h"
-#include "basic/basic_value.h"
+#include "../../src/apps/os/basic/basic_runtime.h"
+#include "../../src/apps/os/basic/basic_value.h"
 #include "app_platform_vera.h"
 #include "app_bitmap.h"
 extern const basic_device_api app_overlay_api;

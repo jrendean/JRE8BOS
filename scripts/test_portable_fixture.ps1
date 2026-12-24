@@ -6,6 +6,7 @@ param([Parameter(Mandatory=$true)][string]$Name,[Parameter(Mandatory=$true)][str
       [string[]]$Cc65Options=@('-Os'),
       [ValidateSet('size','speed')][string]$Z80CodeGoal='size',
       [ValidateRange(1,2000000000)][long]$MaxCycles=500000000,
+      [ValidateRange(0,2000000000)][long]$MaxCycles6502=0,
       [string]$ToolRoot=$(if($env:JRE8BOS_TOOLROOT){$env:JRE8BOS_TOOLROOT}else{''}))
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $ErrorActionPreference='Stop'
@@ -21,7 +22,8 @@ try {
     $assembler65=@($AssemblerDefinitions6502 | ForEach-Object {'--asm-define';$_})
     $args65=@('-t','sim65c02','-Isrc/apps/common','-Isrc/include')+$Cc65Options+$extraDefines+$assembler65+$Sources+$Sources6502+@('-o',"$root/model-test")
     if((Invoke-Cc65Build -Compiler $compiler -CompilerArguments $args65 -BaseDirectory $repoRoot)){throw "$Name 6502 fixture build failed"}
-    & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) "$root/model-test"
+    $cycleArgs=@(if($MaxCycles6502){'-x';"$MaxCycles6502"})
+    & (Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command sim65) @cycleArgs "$root/model-test"
     if($LASTEXITCODE){throw "$Name 6502 fixture failed"}
     $startup=Join-Path $root 'start.asm';$layout=Join-Path $root 'memory.asm';$binary=Join-Path $root 'model-z80.bin'
     [IO.File]::WriteAllText($startup,(Get-Content src/platform/z80/sys/system_image_start.asm -Raw).Replace('0x83FF','0xEFFF'))

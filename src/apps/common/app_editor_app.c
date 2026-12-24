@@ -78,7 +78,7 @@ void transient_main(void) {
         if(!editor || !editor->cache.store(cache_object,0,EDITOR_RESIDENT,state.text.scratch)) {
             app_puts(EDITOR_NAME ": cannot load " EDITOR_MODULE_LABEL "\n");failed=1;
         } else for(;;) {
-            operation=editor->run(&state);
+            operation=state.action?APP_EDITOR_ACTION:editor->run(&state);
             if(operation==APP_EDITOR_QUIT) break;
             if(operation==APP_EDITOR_ACTION) {
                 if(!editor->cache.store(cache_object,0,EDITOR_RESIDENT,state.text.scratch) ||
@@ -89,15 +89,15 @@ void transient_main(void) {
             }
             if(operation==APP_EDITOR_LOAD_FAILED) {
                 if(state.other.object==255) {app_puts(EDITOR_NAME ": Cannot load: I/O/type/size\n");failed=1;break;}
-                app_mem_bank_object_release(state.object);editor->close(&state);
+                app_mem_bank_object_release(state.object);state.action=APP_EDITOR_DROP;
                 strcpy(state.message,"Load failed; previous buffer retained");continue;
             }
             if(operation==APP_EDITOR_CLOSE) {
                 if(state.other.object==255) break;
-                app_mem_bank_object_release(state.object);editor->close(&state);continue;
+                app_mem_bank_object_release(state.object);state.action=APP_EDITOR_DROP;continue;
             }
             if(operation==APP_EDITOR_OPEN) {
-                if(create(APP_EDITOR_CAPACITY,&new_object)) editor->adopt(&state,new_object,state.requested);
+                if(create(APP_EDITOR_CAPACITY,&new_object)) {state.action=APP_EDITOR_ADOPT;state.action_reg=new_object;}
                 else strcpy(state.message,"No buffer RAM");
                 continue;
             }

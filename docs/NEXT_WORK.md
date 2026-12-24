@@ -37,7 +37,7 @@ a selected feature that needs an unsupported capability.
    rights or repeating the completed general audit. No upstream messages are
    authorized by this selection.
    [Follow-up and exact closure conditions](audit/PROVENANCE_PENDING.md).
-4. Editor extensions (original item **3**): mouse wheel, dragging and clickable
+4. Implemented; final suite and physical checks pending: editor extensions (original item **3**), mouse wheel, dragging and clickable
    dialog buttons, plus extended-character EDIT presentation closer to DOS
    EDIT. Preserve shared VI/EDIT behavior, text-file bytes and input recovery.
 

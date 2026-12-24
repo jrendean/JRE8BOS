@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "basic/basic_runtime.h"
+#include "../../src/apps/os/basic/basic_runtime.h"
 #undef putc
 
 /* Exercise the production body against an ordinary OS vector table, without

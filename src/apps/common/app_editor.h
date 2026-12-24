@@ -14,9 +14,10 @@
 #define APP_EDITOR_SCREEN_BYTES 1872U
 enum { APP_EDITOR_EDIT=0,APP_EDITOR_SAVE=1,APP_EDITOR_QUIT=2,APP_EDITOR_OPEN=3,
        APP_EDITOR_CLOSE=4,APP_EDITOR_LOAD_FAILED=5,APP_EDITOR_ACTION=6 };
-enum { APP_EDITOR_DELETE=1,APP_EDITOR_COPY,APP_EDITOR_PASTE,APP_EDITOR_UNDO,APP_EDITOR_FIND,APP_EDITOR_LOAD,APP_EDITOR_COMMAND,APP_EDITOR_POINT,APP_EDITOR_INSERT };
+enum { APP_EDITOR_DELETE=1,APP_EDITOR_COPY,APP_EDITOR_PASTE,APP_EDITOR_UNDO,APP_EDITOR_FIND,APP_EDITOR_LOAD,APP_EDITOR_COMMAND,APP_EDITOR_POINT,APP_EDITOR_INSERT,APP_EDITOR_ADOPT,APP_EDITOR_DROP };
 enum { APP_EDITOR_LEFT=256,APP_EDITOR_RIGHT,APP_EDITOR_UP,APP_EDITOR_DOWN,
-       APP_EDITOR_F10,APP_EDITOR_F3,APP_EDITOR_F1,APP_EDITOR_F6,APP_EDITOR_POINTER,APP_EDITOR_CLICK };
+       APP_EDITOR_F10,APP_EDITOR_F3,APP_EDITOR_F1,APP_EDITOR_F6,APP_EDITOR_POINTER,APP_EDITOR_CLICK,
+       APP_EDITOR_DRAG,APP_EDITOR_SCROLL_UP,APP_EDITOR_SCROLL_DOWN };
 typedef struct {unsigned int at,added,removed,cursor;unsigned char dirty,valid;} app_editor_undo;
 typedef struct {
     unsigned int gap_start,gap_end,cursor,top,left;
@@ -53,8 +54,6 @@ struct app_editor_state {
 typedef struct {
     app_overlay_cache_api cache;
     unsigned char (*run)(app_editor_state*);
-    void (*adopt)(app_editor_state*,unsigned char,const char*);
-    void (*close)(app_editor_state*);
 } app_editor_api;
 typedef struct {app_overlay_cache_api cache;void (*execute)(app_editor_state*);} app_editor_library_api;
 unsigned int app_editor_line_start(app_editor_state*,unsigned int);
@@ -79,8 +78,9 @@ extern app_editor_state* app_editor_display;
 int app_editor_input(void);
 unsigned char app_editor_checkpoint(app_editor_state*);
 void app_editor_screen_row(unsigned char,const char*);
+/* Panel edge: 0 body, 1 top, 2 bottom; internal callers use fixed geometries. */
 void app_editor_screen_panel(unsigned char,unsigned char,unsigned char,const char*,unsigned char,unsigned char);
 void app_editor_screen_cursor(unsigned char,unsigned char);
 const char* app_editor_prompt_label(unsigned char);
-unsigned char app_editor_screen_run(app_editor_state*,app_editor_key_fn,const char*,const char*,void (*)(app_editor_state*));
+unsigned char app_editor_screen_run(app_editor_state*,app_editor_key_fn,const char*,void (*)(app_editor_state*));
 #endif

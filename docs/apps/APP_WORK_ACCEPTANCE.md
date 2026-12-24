@@ -1,0 +1,60 @@
+# Application work: deployment and physical checks
+
+This is the scoped hardware handoff for the 2026-12-23 source/DIAG,
+filesystem and editor changes. Previous emulator and app acceptances remain
+closed; the new behavior below needs confirmation on the updated cards.
+
+## Card update
+
+Copy each CPU's matching `output/sd/<cpu>` contents to its own card. Keep JP1
+open and reboot to load the matching SYSTEM.BIN. Deploy all editor files under
+OS together: EDIT.COM, EDIT.OVL, VI.COM, VI.OVL, ELIB.OVL, FWRITE.OVL and FPICK.OVL.
+The editor package is version 15; FWRITE and FPICK retain version 12. ROM and
+input-adapter firmware updates are not required.
+
+Remove old root/OS/UTILS copies of BENCH.COM, SIEVE.COM, VERADUMP.COM,
+VERACOMP.COM and VERAFX.COM if present; ordinary card copying does not propagate
+deletions. The canonical copies now live in DIAG. Preserve unrelated user files.
+[Source layout and lookup](../../src/apps/README.md).
+
+Use CRC32.COM for on-board file identity checks, including SYSTEM.BIN and the
+changed OS files. The final local staging manifest under
+`output/logs/app-work-final` records expected CRC32 values. No hexdumps are
+needed. Bare VERACOMP/VERAFX and qualified `DIAG/VERACOMP` launches should still
+return to a working shell. Existing capture scripts verify their files by CRC.
+
+## Filesystem changes
+
+Use disposable scratch names and CRC checks. Create two distinct files with
+ECHO, record their CRCs, then COPY /Y the source onto the destination. The
+destination must acquire the source CRC; the source must retain its CRC.
+COPY /Y of a file onto its own differently cased path must report `exists` and
+retain the original CRC.
+
+For cancellation, first create a small destination and record its CRC. COPY /Y
+a larger existing file (for example OS/BASIC.OVL) onto that scratch destination,
+then press Ctrl-C while copying. If the command reports `aborted`, the original
+destination CRC and source CRC must remain unchanged. If copying already
+completed, the destination instead matches the source; a late Ctrl-C cannot
+undo a published file. MOVE follows the same pre-publication protection and
+only removes its source after a committed destination. Use disposable sources
+for any MOVE check. No power-loss or torn-write test is requested.
+
+## Editor changes
+
+In EDIT, create a few lines, use the wheel in both directions, then drag over
+part of a line. The selected characters should highlight. Ctrl-C/Ctrl-X use
+the selection, Ctrl-V can replace a selection, and Ctrl-Z restores a cut. With
+no selection, copy/cut retain their whole-line behavior.
+
+Save an untitled buffer by typing a name and clicking OK. Open the Open dialog
+and click Cancel; the document must remain. Modify a saved buffer, Ctrl-Q,
+click No to keep editing, then Ctrl-Q and Yes to discard. Check that box corners
+join correctly and the blue document/gray chrome remain legible. Serial ANSI
+uses ASCII borders; the VERA display uses existing CP437 glyphs. File text stays
+ASCII and saves normalize line endings to LF.
+
+In VI, verify wheel movement and an ordinary edit/save/quit after scrolling.
+The shared buffer transitions still need to preserve the other open document.
+The new controls and presentation require physical feedback; no repeat of the
+historical full editor acceptance or emulator accuracy investigation is needed.

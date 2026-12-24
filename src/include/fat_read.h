@@ -105,7 +105,8 @@ fat_status_t fat_create_file_zero_path(const char* path);
 fat_status_t fat_write_file_new_path(const char* path, const unsigned char* data, unsigned int length);
 fat_status_t fat_write_file_replace_path(const char* path, const unsigned char* data, unsigned int length);
 /* App-linked FAT_FILE_STREAM profile: exact-length, non-reentrant source read.
- * The callback must not call FAT services. Data is requested in <=512 bytes. */
+ * The callback must not reenter this app-local FAT state. An independent
+ * resident reader may supply bytes. Data is requested in <=512 bytes. */
 typedef fat_status_t (*fat_file_source_fn)(void*,unsigned int,unsigned char*,unsigned int);
 fat_status_t fat_write_file_replace_source_path(const char*,fat_file_source_fn,void*,unsigned int);
 fat_status_t fat_append_file_path(const char* path, const unsigned char* data, unsigned int length);

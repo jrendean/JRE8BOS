@@ -13,6 +13,14 @@ Retain [LICENSE](LICENSE), this attribution and the source notice in packaged
 emulator distributions. This is not an X16 emulator import. Normal builds
 use local code and do not download any upstream source.
 
+The R48 address/FX engine in `src/devices/fx.c` additionally adapts the registered
+rules in `addr_data.v`, `mult_accum.v` and `vram_if.v` from `r47_p1` commit
+`9e05b13db19a6ffa143d12c4458c8ce7c531bfeb`. The same MIT copyright/notice
+applies; the address/FX module's upstream author is `mooinglemur`.
+[Exact files, hashes, changes and independent oracle](../../docs/FX_RTL.md).
+The HDL and Yosys primitive used by the fixture remain external test inputs;
+only local C, the test bench and generated observations are retained.
+
 | Referenced file | SHA-256 of upstream bytes |
 | --- | --- |
 | `fpga/source/audio/psg.v` | `dfc97e55dc06d2d5d22fd92451d24bca7e8dcfd1d7eb1aaf02160823a9db4b7c` |

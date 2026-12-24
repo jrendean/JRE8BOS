@@ -75,6 +75,14 @@ workaround or new assembly is introduced. Physical boot of the staged guest
 updates remains pending; continue independent installed-target model work
 before the next hardware handoff. [Resolution and logs](../../docs/hardware/VERA_SPI_REVIEW.md#installed-mask-resolution-2026-12-23).
 
+The standalone R48 address/FX engine now matches 3653 independent RTL clocks,
+all 45 recorded state/memory outputs and 215 active serialization continuations
+under MSVC/GCC. It includes nibble/cache/transparency, line/polygon/affine modes
+and signed multiply/accumulate. [Source pin, fixture and limits](FX_RTL.md).
+Runtime/profile/audio/graphics integration and complete-machine snapshot
+migration remain in progress; the default running VERA is still the older
+rev4 contract until those gates are complete. No physical FX claim is added.
+
 The [VERACOMP observer](../../docs/hardware/VERA_COMPATIBILITY.md) is now built
 and staged for both CPUs. The shared C observer passes the production rev4
 fixture and an independent synthetic banked fixture, including active-FX skip,

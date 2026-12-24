@@ -4,6 +4,11 @@ This is the scoped hardware handoff for the 2026-12-23 source/DIAG,
 filesystem and editor changes. Previous emulator and app acceptances remain
 closed; the new behavior below needs confirmation on the updated cards.
 
+2026-12-24 result: both cards' 44 file identities and the serial filesystem/editor
+workflows pass, and the user accepts EDIT/VI appearance on both VERA displays.
+Only physical mouse interaction awaits confirmation.
+[Observations and evidence](APP_WORK_PHYSICAL.md).
+
 ## Card update
 
 Copy each CPU's matching `output/sd/<cpu>` contents to its own card. Keep JP1

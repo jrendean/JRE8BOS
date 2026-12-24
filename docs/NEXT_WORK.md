@@ -1,6 +1,6 @@
 # Next work
 
-Updated 2026-12-23. This is the **single project-level ordered backlog**.
+Updated 2026-12-24. This is the **single project-level ordered backlog**.
 [WORK_STATUS](WORK_STATUS.md) records accepted behavior and pending checks;
 [ROADMAP](ROADMAP.md) explains longer-term direction. Domain plans specify
 features, not a second competing project queue. Historical progress logs are
@@ -29,7 +29,7 @@ a selected feature that needs an unsupported capability.
    with shared app-linked code in COMMON. Move recent VERA diagnostics and
    benchmarks to DIAG on both source and staged cards; update build, lookup,
    staging and maintenance references and preserve app binary behavior.
-2. Implemented and targeted checks passed: filesystem/shell (original item **4**), safe cancellation and
+2. Software and deployed physical checks passed: filesystem/shell (original item **4**), safe cancellation and
    shared write/append/random-write services first. The user explicitly keeps
    batch files and pipes deferred for this work.
 3. Available-source follow-up complete; external facts pending: provenance (original item **9**), source/import and
@@ -37,10 +37,11 @@ a selected feature that needs an unsupported capability.
    rights or repeating the completed general audit. No upstream messages are
    authorized by this selection.
    [Follow-up and exact closure conditions](audit/PROVENANCE_PENDING.md).
-4. Implemented; baseline software validation passed, physical checks pending: editor extensions (original item **3**), mouse wheel, dragging and clickable
+4. Software checks passed; physical mouse feedback pending: editor extensions (original item **3**), mouse wheel, dragging and clickable
    dialog buttons, plus extended-character EDIT presentation closer to DOS
    EDIT. Preserve shared VI/EDIT behavior, text-file bytes and input recovery.
-5. Software complete; full final suite passed, physical feedback pending:
+5. Software complete; full final suite and physical serial checks passed,
+   VERA appearance accepted on both boards; physical mouse feedback pending:
    EDIT's DOS appearance from the supplied
    [main window](https://www.chaoscontrol.org/static/images/dos-vm-running-autoexecbat.png),
    [Open dialog](https://chortle.ccsu.edu/QBasic/AppendixB/020Bopen.gif) and
@@ -73,12 +74,12 @@ deferred feature or reopen already accepted work.
 2. **BRICKRUN release readiness:** choose the next bounded pacing target, then
    address remaining scheduling/render work if needed; finish difficulty,
    serve-angle, lives and all-layout play review.
-3. **Editor physical acceptance:** verify the implemented EDIT presentation,
-   wheel, dragging and dialog controls on updated cards; VI stays keyboard-only.
-   Existing historical EDIT/VI acceptance remains closed.
+3. **Editor physical acceptance:** finish wheel, dragging and dialog-button
+   feedback. Serial editor workflows and VERA appearance pass on both updated
+   boards; VI stays keyboard-only. Existing historical acceptance remains closed.
 4. **Filesystem and shell extensions:** cancellable copies and shared
    write/append/range-write services are implemented. Batch files, pipes and
-   BASIC file-write bindings remain deferred; finish the scoped physical checks.
+   BASIC file-write bindings remain deferred; deployed filesystem physical checks pass.
 5. **BASIC extensions:** choose a bounded language slice from the domain plan:
    file writes, richer graphics/formatting, arrays, real math, structured
    execution or LCD/RTC bindings. The integer milestone is already accepted.

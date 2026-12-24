@@ -1,6 +1,6 @@
 # Work status
 
-Updated 2026-12-23. This is the **current implementation and acceptance record**.
+Updated 2026-12-24. This is the **current implementation and acceptance record**.
 Priorities live only in [NEXT_WORK](NEXT_WORK.md); architectural direction is in
 [ROADMAP](ROADMAP.md). Detailed measurements/hashes belong to their bounded
 reports, and [COMPLETED](COMPLETED.md) is an index. Earlier chronological status
@@ -28,8 +28,9 @@ round trips pass on both emulated CPUs, including `/Y` and self-copy protection.
 COPY/MOVE/ECHO sizes are 19113/19150/18589 bytes on 6502 and
 16514/16556/16224 on Z80. The tightest 6502 stack reservation is MOVE's 697 bytes
 (185 above the required minimum); both platforms pass memory gates. New range
-code is optional and is not linked into these commands. Hardware confirmation
-remains in the scoped handoff below.
+code is optional and is not linked into these commands. Physical COPY/MOVE
+overwrite, self-copy refusal, append and prepublication cancellation checks now
+pass on both boards, with source/destination CRC verification.
 
 The selected provenance follow-up has completed available-source and offline
 integrity checks. Missing author/import/permission facts remain externally
@@ -57,8 +58,15 @@ The full final sequence passed: the sequential root suite is recorded under
 compiler/tools lane under `output/logs/editor-dos-parallel`. All 32 editor guest
 workflows pass. The emulator core rebuild ran after all guest readers/linkers
 finished, and all 32 host checks pass. Shared production binaries and the core
-archive remained byte-identical throughout the parallel groups. Hardware feedback remains in the
-[scoped handoff](apps/APP_WORK_ACCEPTANCE.md); no new ROM, font/palette asset or
+archive remained byte-identical throughout the parallel groups.
+
+Physical follow-up on 2026-12-24 verifies all 44 deployed file CRCs on COM3/6502
+and COM4/Z80. Filesystem checks, VI two-buffer saves and EDIT's keyboard-driven
+Save-as/Open/Find/discard dialogs pass on both boards; all disposable files were
+removed and root prompts restored. The user accepts EDIT/VI appearance on both
+VERA displays. Only physical mouse wheel/drag/dialog-button feedback remains.
+[Physical observations](apps/APP_WORK_PHYSICAL.md) and
+[scoped handoff](apps/APP_WORK_ACCEPTANCE.md). No new ROM, font/palette asset or
 adapter firmware is required.
 
 The emulator phase is **done for now**, accepted by user direction on

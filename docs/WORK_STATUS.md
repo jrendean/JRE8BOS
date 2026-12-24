@@ -106,7 +106,10 @@ owns the 128-image before/after inventory, 24 changed image identities, verified
 22-file SD handoff and two separate ROM images. Full final software acceptance
 passes, including the root suite, additional models/tools, 56 system/editor/
 browser workflows, CRC32 groups, 32 host checks and frozen artifact identities.
-Physical acceptance is pending. The [provenance handoff](audit/PROVENANCE_PENDING.md)
+The subsequent [physical SD follow-up](tools/SD_UPLOAD_PHYSICAL_20261224.md)
+passes on both boards: all changed card CRCs, scoped utilities and two-buffer
+VI/EDIT saves. CPU ROM/font programming and visual review remain separate.
+The [provenance handoff](audit/PROVENANCE_PENDING.md)
 now records licensed replacement fonts, retirement of the unused LCD experiment
 and explicit SD reference sourcing, closing the five current-source exceptions. The owner-approved [GPLv3-only policy](audit/LICENSING_PROPOSAL_20261224.md)
 is applied through root LICENSE/COPYRIGHT and retained subfolder notices;
@@ -123,8 +126,14 @@ verifies the copied files and records a corrected Z80 multi-sector-cluster
 writer defect. Both boards already have the corrected SDRECV, ECHO and FWRITE
 files, installed and CRC-checked over serial. Forty-two upload guest scenarios
 and both editor save workflows pass with the cards' four-sector geometry.
-The 6502 completes the full physical upload sequence; Z80 maximum-file I/O
-and the scoped editor hardware checks are still under investigation.
+Both boards complete the full physical upload sequence, including maximum
+size and cancellation, and scoped two-buffer VI/EDIT checks. All 28 final card
+CRCs match. An initial Z80 SD I/O error did not recur after power cycling in
+three full-size retries, including the complete cancellation sequence; its cause
+remains unknown and is retained in the record. After the final CRC checks, the
+Z80 stalls again during cleanup command entry, before any deletion. Its console
+recovery/stability and two retained diagnostic directories remain open; serial
+traffic is paused pending the owner's display observation.
 Both SD folders and
 the combined update bundle are staged. CPU ROM font programming/visual review
 is separate; the uploader does not program ROM or VERA flash.

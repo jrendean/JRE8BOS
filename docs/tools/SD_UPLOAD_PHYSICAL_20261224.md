@@ -57,21 +57,35 @@ After the user power-cycles both boards, a diagnostic retry reaches all 65535
 bytes, reports success and returns to the shell. CRC32.COM independently reads
 the expected `A113DDF0` from that file. A second full transfer using the production
 PC script also passes, with the same independent stored CRC (162.7 seconds).
-Final editor checks and a repeat following the cancellation sequence remain in
-progress. The first SD error is retained as an observed, currently unexplained
-failure; successful retries do not erase it.
+The final complete sequence, including cancellation followed by the maximum
+file, also passes all 21 checks and restores the shell. That is three successful
+65535-byte transfers after the power cycle, each independently read back with
+CRC32.COM. The first SD error is retained as an observed, currently unexplained
+failure; it was not reproduced in the repeated sequence. The bounded functional
+cases pass, but the later console stall below keeps a stability follow-up open.
+
+After all 14 final Z80 deployment CRCs pass, cleanup begins with
+`DIR A:/UT440130`. The echo stops at `DIR A:/UT4401`, followed by twelve `C`
+characters and spaces; no prompt follows. Ctrl-C/Enter and a slow STATUS probe
+receive no response. This happens while entering a command, before its Enter
+and before any cleanup deletion, so it is not isolated to a maximum-file write.
+Serial traffic is stopped and the owner is asked what the display shows.
+The initial `UT440130` and `UT07E295` diagnostic directories remain; the final
+accepted upload/editor/utility runs have removed their own scratch directories.
+The cause and current Z80 console recovery remain pending. Do not count this
+as a fully closed hardware stability result or an established SD-only fault.
 
 Both emulator VI save workflows pass with four-sector clusters and the corrected
-writer. The physical 6502 VI and EDIT checks also pass: each loads two multi-sector
+writer. Both physical boards' VI and EDIT checks also pass: each loads two multi-sector
 text files, saves both, switches buffers, exits and matches independent stored
 CRCs. The successful checks pace typing and wait for overlay load/save completion;
 an earlier observer sent commands before those operations had finished. A
 subsequent one-save probe records `Written` before the user's power cycle.
-The accepted editor run removes its scratch directory. Existing visual, mouse,
+Each accepted editor run removes its scratch directory. Existing visual, mouse,
 redraw and wheel-preference acceptance is not reopened.
 
-All 14 final deployment-file CRCs match on the 6502, including the corrected
-writer overlay. Its scoped capacity utility checks also pass: MKDIR, TOUCH,
+All 28 final deployment-file CRCs match on both boards, including the corrected
+writer overlay. Both boards' scoped capacity utility checks also pass: MKDIR, TOUCH,
 ATTRIB set/clear, REN, DEL, RMDIR, STATUS and updated HELP, with empty-file CRC
 checks before/after rename and cleanup of the private directory. Earlier
 interrupted editor-test directories are removed; the root listing is clean.
@@ -80,7 +94,15 @@ The PC companion now includes received byte count and running CRC in a failed
 DONE result, so a future media error can be diagnosed without a memory dump.
 A simulated mid-transfer SD failure verifies this diagnostic, no publication
 and a closing handshake; the complete affected PC-client fixtures pass.
-The final software acceptance lane is still running.
+The final `make test` lane passes all 11 groups with exit status zero, recorded
+by `final-root.pass`. It covers the corrected native writer and image-builder
+changes. The later PC diagnostic addition passes its affected host-client
+fixtures separately; unrelated root groups are not restarted. Both new
+four-sector editor guest checks and all 42 four-sector upload scenarios pass.
+The emulator core itself is unchanged, retaining the preceding 32 passing host
+checks. Both ordinary emulator SD images are refreshed from the corrected SD
+folders, and all 30 deployment-source hashes and 28 staged SD copies are checked
+when refreshing the local combined bundle.
 
 Evidence: `output/logs/sd-upload-physical-20261224/`, including initial file
 CRC tables, `cluster4-baseline.log`, both `guest-*-cluster4.log` files,
@@ -88,3 +110,9 @@ CRC tables, `cluster4-baseline.log`, both `guest-*-cluster4.log` files,
 CRC logs. The 6502 `accepted.json` identifies the final corrected receiver run.
 Compiler listings and the default-image identity comparison are retained under
 `output/experiments/sd-upload-physical-20261224/`.
+
+The code/regression batch is `a8f2309`. The final software lane and scoped
+physical functional cases pass; the intermittent Z80 console stall remains open.
+CPU ROM/font programming and visual review remain separate.
+Neither board needs another card update for this correction:
+all six rebuilt files were installed and verified over serial.

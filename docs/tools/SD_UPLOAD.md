@@ -105,11 +105,17 @@ Guest images default to four sectors per cluster, matching the physical cards;
 The [physical follow-up](SD_UPLOAD_PHYSICAL_20261224.md) records current board
 results and remaining failures separately from software acceptance.
 
-Physical acceptance remains a separate check after copying the receiver: upload
+To validate a new installation after copying the receiver, upload
 a binary on each board, verify its CRC with CRC32.COM, verify default refusal and
 explicit replacement, and cancel a transfer while preserving an existing file.
 The sourced ROM font update separately needs CPU ROM programming/visual review;
 SD upload does not program CPU ROMs or VERA flash.
+
+Both current boards pass the bounded physical upload and editor/shared-writer
+handoff. The physical record retains an initial Z80 SD I/O error that did not
+recur in three maximum-size retries, including the repeated cancellation sequence.
+A later Z80 console stall during command entry keeps a stability investigation
+open; see that record for the exact observation and retained scratch paths.
 
 Current [software evidence and physical handoff](SD_UPLOAD_VALIDATION_20261224.md)
 and [file CRC/size identities](SD_UPLOAD_FILES_20261224.csv) accompany this milestone.

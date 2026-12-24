@@ -16,7 +16,7 @@ receiver-driven requests, bounded retry/idle waits and prepublication cancellati
   15369/880 on Z80. Remaining state-window space is 1877/1168 bytes, respectively,
   within unchanged transient/stack regions. No resident code, syscall ABI or
   bank allocation is added.
-- Forty real-COM guest scenarios pass, 20 per CPU, through UART/VERA/FAT. They
+- The original 40 real-COM guest scenarios pass, 20 per CPU, through UART/VERA/FAT. They
   include 65535-byte transfers, empty/sector boundaries, create/replace/refusal,
   bad frame/START/whole-file/commit CRC, wrong/duplicate data offsets, cancellation
   at data/commit, result replay, host disconnect, nested paths, protected files
@@ -35,7 +35,7 @@ compiler/model writers remain serialized. An early Z80 handshake failure was
 fixed by an explicit byte-width CRC comparison and revalidated with the actual
 current binary; stale diagnostic fixture copies are not counted as passing.
 
-Both new ROMs differ from their preceding capacity images only in the 2048-byte
+At the initial serial-upload freeze, both new ROMs differ from their preceding capacity images only in the 2048-byte
 sourced font region (1310 differing bytes each); ROM instructions/addresses are
 unchanged. Across the existing 128-image inventory, only two font ROMs and two
 HELP images change; 124 existing images stay byte-identical. SDRECV adds two
@@ -44,7 +44,8 @@ source/notice identities; no permission for removed historical versions is infer
 
 Logs/receipts: `output/logs/serial-upload-20261224/`, including guest logs,
 `final-host.log`, `final-root.log`, memory/size reports and `acceptance.json`.
-The new staged artifact freeze covers 28 images and 26 matching SD copies.
+That initial artifact freeze covers 28 images and 26 matching SD copies; the
+physical follow-up below supersedes it with 30 images and 28 SD copies.
 
 ## Cancellation/result follow-up
 
@@ -70,23 +71,27 @@ Final file identities supersede the first receiver build in the deployment CSV.
 ## Physical handoff
 
 The subsequent [physical follow-up](SD_UPLOAD_PHYSICAL_20261224.md) supersedes
-the initial pending state and receiver sizes below. It records a reproduced and
+the initial pending state. It records a reproduced and
 corrected Z80 multi-sector-cluster writer defect, updated files installed over
 serial on both boards, 42 passing guest scenarios with physical-card cluster
-geometry, complete 6502 upload acceptance and the still-open Z80 maximum-file
-SD I/O observation/retry. The deployment CSV now includes both corrected FWRITE overlays.
+geometry, both-board upload/editor acceptance and an initial Z80 SD I/O error
+that did not recur in three maximum-file retries. A later console stall during
+command entry keeps the Z80 stability follow-up open. Its cause remains unknown.
+The deployment CSV now includes both corrected FWRITE overlays.
 
 Both ordinary `output/sd/<cpu>` folders are staged, preserving user content.
 The combined local bundle is `output/tools/sd-upload-20261224.zip`; each card
-folder contains the 11 preceding capacity changes plus HELP and SDRECV, along
+folder contains the 11 preceding capacity changes plus HELP, SDRECV and FWRITE, along
 with PC companion files, checksums and retained notices. Keep each CPU's
-EDIT/VI/ELIB package together. Physical acceptance is pending.
+EDIT/VI/ELIB package together. All 28 on-card deployment CRCs match, and both
+boards pass the 21-check upload sequence, scoped utility checks and VI/EDIT
+two-buffer load/save/switch checks. Those accepted runs remove their scratch
+files and restore their root prompts. Later cleanup stalls on the Z80; two
+earlier diagnostic directories remain. Corrected files were installed over serial; another
+card update is not required.
 
-After copying the cards and rebooting to root prompts with JP1 open, verify
-on-card CRCs, then upload a binary on both boards, check its CRC, refusal and
-explicit replacement, and cancellation while retaining an existing destination.
-The prior capacity boot/shell/editor roundtrip checks remain scoped to their
-new files. Existing mouse/wheel interaction acceptance stays closed.
+Existing mouse/wheel interaction acceptance stays closed. Physical file CRCs
+are retained in the [observed table](SD_UPLOAD_PHYSICAL_FILES_20261224.csv).
 
 The CPU ROM programmer files are separate and not installed by SD copying or
 this uploader. Programming them enables the new CP437 font and needs a physical
@@ -99,4 +104,10 @@ The single final `make test` lane passes all 11 groups: input, media, BASIC,
 control, FAT, PSG, tools (including the PC upload client), BRICKRUN, RAYCAST,
 MODPLAY and game settings. `final-root.pass` records exit status zero. No full
 suite is restarted for subsequent documentation/comment or package-list changes.
-Physical checks remain pending; no pending hardware result is counted as passing.
+Following the writer correction, the final full root lane also passes all 11
+groups under `output/logs/sd-upload-physical-20261224/`. The added PC failure
+diagnostic passes its affected client fixtures separately. The prior 32 host
+results apply to the unchanged emulator core. The final receipt records the
+physical SD checks, 42 four-sector upload guests, two four-sector editor guests,
+30 deployment-source hashes and 28 staged copies. ROM/font programming and
+visual review remain pending separately.

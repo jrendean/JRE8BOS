@@ -1,4 +1,25 @@
-# Emulator resumed work
+# Emulator acceptance and maintenance
+
+## Accepted for current use, 2026-12-23
+
+The user accepts the emulator as good enough for current 6502/Z80 development
+and existing VGA workloads and directs that emulator work be marked done for
+now. This closes the active completion phase. The known Z80 VERA FX-read
+limitation remains represented by its measured board profile; its electrical
+cause does not need to be resolved to accept this phase.
+
+Composite/interlace support, exact original FPGA source identity, tighter
+physical timing and electrical/analog verification remain documented limits,
+not active completion blockers. Existing validation evidence remains valid;
+this status change modifies no code and requires no repeated tests or board
+action. Other project work is ordered in [NEXT_WORK](../../docs/NEXT_WORK.md).
+
+New hardware, CPUs, system/platform changes or firmware protocols must include
+corresponding emulator profiles/models/state/acceptance coverage or an explicit
+linked follow-up. Reopen maintenance for a concrete regression, changed hardware
+behavior or a selected feature that needs a presently unsupported capability.
+Earlier resumed/pending wording below is historical progress, superseded by
+this acceptance where it concerns completing the current phase.
 
 Resumed by user instruction, 2026-12-11, after the provenance/maintenance commit
 `ceb3095`. Scope is the existing 6502 and Z80 systems; new processors/platforms

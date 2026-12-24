@@ -6,7 +6,57 @@ Updated 2026-12-23. This is the **single project-level ordered backlog**.
 features, not a second competing project queue. Historical progress logs are
 [archived](completed/planning/README.md); old pending items do not reopen acceptance.
 
-## Next recommended work
+## Emulator phase closed
+
+Accepted as good enough for current 6502/Z80 development and existing VGA
+workloads by user direction, 2026-12-23. Emulator work is done for now and is
+removed from the active completion queue. The observed Z80 VERA read limitation
+remains documented in its compatibility profile; diagnosing its cause is not
+a prerequisite for this acceptance. Composite/interlace, tighter physical
+timing and other recorded accuracy limits are deferred, not completion blockers.
+[Acceptance and evidence](../emulator/docs/WORK_STATUS.md).
+
+New hardware, CPUs, system/platform changes and firmware protocols must include
+the corresponding emulator support or an explicit linked follow-up. Reopen
+existing emulator work for a concrete regression, changed hardware behavior or
+a selected feature that needs an unsupported capability.
+
+## Remaining work items
+
+These are the remaining choices in project order. Existing acceptance checks
+are distinguished from optional extensions; this list does not authorize every
+deferred feature or reopen already accepted work.
+
+1. **RAYCAST campaign acceptance:** finish the physical three-zone playthrough,
+   control/readability/difficulty review and applicable audio feedback.
+   Software/lifecycle/performance batches are already accepted.
+2. **BRICKRUN release readiness:** choose the next bounded pacing target, then
+   address remaining scheduling/render work if needed; finish difficulty,
+   serve-angle, lives and all-layout play review.
+3. **Editor interaction extensions:** optional mouse wheel, dragging and
+   mouse-operated dialog buttons; existing EDIT/VI workflows stay accepted.
+4. **Filesystem and shell:** separately scope safe mid-file cancellation,
+   write/append and random/in-place writes. Larger shell features, batch files
+   and pipes remain deferred; shared write contracts precede BASIC bindings.
+5. **BASIC extensions:** choose a bounded language slice from the domain plan:
+   file writes, richer graphics/formatting, arrays, real math, structured
+   execution or LCD/RTC bindings. The integer milestone is already accepted.
+6. **MODPLAY/media extensions:** optional playlists, browsing during playback,
+   additional effects or large-file streaming. Tracker/background audio require
+   separate resource and ownership budgets.
+7. **Hardware and processor ports:** stage 6809, then 8088, with later 8086/68000
+   choices; define backplane/interrupt wiring and software gates. Include
+   emulator parity with each selected hardware/platform addition.
+8. **ATtiny in-system programming:** establish reset/routing hardware and a
+   recovery plan before implementation; retain the existing CPLD JTAG route.
+9. **Remaining provenance facts:** obtain missing source/import/permission
+   records. The completed audit is not another implementation or hash-review task.
+
+Details and existing scope links follow. The first item needs human play
+feedback; BRICKRUN is the next software candidate once its pacing/release goal
+is selected.
+
+## Game checkpoints and manual acceptance
 
 User-requested first-person game work (2026-12-07): the bounded
 [BOS BREACH / RAYCAST](games/RAYCAST.md) prototype is implemented and validated
@@ -171,8 +221,9 @@ Shared serial Escape lookahead is complete and accepted on both boards,
   cannot establish those facts.
 - Common command-option helpers only when two consumers establish the same
   contract and linked size/timing demonstrate a benefit.
-- Close specific VERA firmware/SPI investigations with explicit evidence;
-  historical speculation is not proof of a remaining defect. [Open record](hardware/VERA_SPI_REVIEW.md).
+- Revisit specific VERA firmware/SPI questions only for new evidence or a
+  selected hardware/software requirement; they do not reopen the accepted
+  emulator phase. [Recorded boundaries](hardware/VERA_SPI_REVIEW.md).
 
 ## Larger deferred work
 
@@ -184,7 +235,7 @@ Shared serial Escape lookahead is complete and accepted on both boards,
 | Filesystem/shell | Safe mid-file cancellation, random/in-place writes, BASIC write channels and larger shell features remain separate. Batch files/pipes remain deferred. |
 | Hardware/ports | Staged 6809, 8088/8086 and 68000 bring-up, backplane work and interrupts need their own software/wiring gates. Current systems remain polled. |
 | ATtiny programming | Requirements documented; reset/routing hardware and a recovery plan are prerequisites. CPLD uses its existing JTAG header; on-board GAL programming is excluded. |
-| Emulator | Existing 6502/Z80 feature work resumed by explicit user instruction. Persistence/debug/replay, delivery/CI and bounded arithmetic/addressing/word/prefix/rotate conformance batches are accepted; relative/stack/control/bit coverage is accepted; the remaining completion sequence is below. See [current scope/evidence](../emulator/docs/WORK_STATUS.md) and [accuracy gaps](../emulator/docs/ACCURACY.md). New platforms and rewrites remain outside scope. |
+| Emulator | Done for now by user acceptance, 2026-12-23, for current 6502/Z80 VGA workloads. The Z80 read limitation and accuracy gaps are retained as known boundaries, not active completion tasks. New hardware/system/platform work must include emulator parity or a linked follow-up. See [acceptance/evidence](../emulator/docs/WORK_STATUS.md) and [accuracy limits](../emulator/docs/ACCURACY.md). |
 
 ## Standing work alongside delivery
 
@@ -196,13 +247,12 @@ checks. These are ongoing practices, not another unfinished all-code audit.
 Revisit SIEVE on new CPUs, crystals or emulator timing changes; preserve prior
 results. [Development rules](DEVELOPMENT.md), [SIEVE](performance/SIEVE.md).
 
-## Emulator completion sequence
+## Accepted emulator checkpoints (reference only)
 
-User direction, 2026-12-22: complete each existing 6502/Z80 emulator batch,
-validate it and commit before continuing. New processors remain excluded.
-Current acceptance/evidence lives in emulator/docs/WORK_STATUS.md. No additional
-physical captures are available; keep physical verification pending rather than
-inferring it from software tests.
+The following records the preceding implementation sequence, not an active
+queue. User acceptance on 2026-12-23 closes this phase with the known limitations
+above. Current evidence lives in emulator/docs/WORK_STATUS.md; historical
+pending wording below does not create new completion prerequisites.
 
 1. CPU relative branches, stack/control flow and bit operations: accepted.
 2. Desktop serial terminal parsing and bounded scrollback: accepted.

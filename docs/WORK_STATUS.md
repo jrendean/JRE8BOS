@@ -9,6 +9,14 @@ and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
 
+The emulator phase is **done for now**, accepted by user direction on
+2026-12-23 for current 6502/Z80 development and existing VGA workloads.
+The known Z80 VERA read behavior remains documented and modeled; resolving
+its cause is not a completion prerequisite. Other accuracy limits are retained
+as deferred work. New hardware/system/platform changes must include emulator
+parity or an explicit linked follow-up. [Acceptance and evidence](../emulator/docs/WORK_STATUS.md).
+The remaining non-emulator work is enumerated in [NEXT_WORK](NEXT_WORK.md#remaining-work-items).
+
 [BOS BREACH / RAYCAST](games/RAYCAST.md) is an original first-person arena
 prototype, built/staged and emulator-validated on both CPUs, 2026-12-07.
 Textured walls, collision, five sentinels, shooting, health, minimap, exit,
@@ -230,7 +238,7 @@ facts remain explicit; no guest behavior, deployment or hardware retest changes.
 | BENCH | Checked 32-bit totals and block-range preflight pass compiler/native checks on both CPUs; committed as `f1e1ee9`. [Contract](performance/BENCH.md). No manual test required. |
 | SIEVE | Standard-C and native kernels, scoped compiler profiles and one-command comparison accepted on both 10-MHz boards; emulator frame counts match. [Evidence](performance/SIEVE.md). Not full CPU conformance. |
 | Code audit / provenance | Repository-wide review and software/hardware follow-ups are complete with explicit review levels. Known missing origin/license facts remain in [THIRD_PARTY](../THIRD_PARTY.md). [Coverage and limits](audit/CODE_AUDIT.md). Reuse/readability review is now a standing rule, not an open full-audit milestone. |
-| Emulator / output tooling | Resumed existing-CPU software batches include persistence/debug/replay, optional native ATtiny firmware, clocked rev4 VGA/audio/VRAM pipelines, SD CSD programming and extracted Windows delivery. Independent RTL, CPU vectors, MSVC/GCC/Clang and both-guest checks are retained. Installed VERA identity and physical measurements stay pending; alternate output modes/FX are unsupported beyond the pinned VGA profile. [Current evidence](../emulator/docs/WORK_STATUS.md), [accuracy](../emulator/docs/ACCURACY.md), [output layout](BUILD_OUTPUT.md). |
+| Emulator / output tooling | Done for now by user acceptance, 2026-12-23, for existing 6502/Z80 VGA workloads. Includes persistence/debug/replay, optional ATtiny firmware, clocked rev4/R48 graphics/audio/FX, installed-board compatibility and extracted Windows delivery. MSVC 29/29 and GCC/Clang 31/31 final suites pass. Known Z80 VERA read limitations and deferred video/electrical/analog boundaries remain explicit, not completion blockers. New hardware/system/platform work includes emulator parity or a linked follow-up. [Acceptance/evidence](../emulator/docs/WORK_STATUS.md), [accuracy](../emulator/docs/ACCURACY.md), [output layout](BUILD_OUTPUT.md). |
 
 ## Acceptance policy
 

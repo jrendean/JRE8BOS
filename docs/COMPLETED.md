@@ -6,6 +6,14 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Current 6502/Z80 VGA emulator phase accepted as good enough by user
+  direction, 2026-12-23. Final MSVC 29/29 and GCC/Clang 31/31 suites,
+  installed-board comparisons and extracted package checks pass.
+  [Acceptance and evidence](../emulator/docs/WORK_STATUS.md). The documented
+  Z80 VERA read limitation, additional video modes and electrical/analog
+  fidelity are retained boundaries, not blockers to this phase. New hardware,
+  systems and platforms must include emulator parity or an explicit follow-up.
+
 - [x] Provenance investigation and maintenance reconciliation, 2026-12-11:
   [archived evidence](completed/audit/PROVENANCE_REVIEW.md) and offline integrity
   verifier pass. Missing permissions/import records remain explicit external

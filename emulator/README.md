@@ -1,8 +1,12 @@
 # JRE8BOS host emulator
 
-Development resumed by user instruction, 2026-12-11, for the existing 6502/Z80
-systems. [Current execution](docs/WORK_STATUS.md) records scope and evidence;
-the [historical checkpoint](docs/PAUSED.md) retains the earlier pause inventory.
+Accepted as good enough for current 6502/Z80 development and existing VGA
+workloads by user direction, 2026-12-23. Emulator work is done for now, with
+the Z80 VERA read limitation and other accuracy limits explicitly retained.
+[Acceptance and evidence](docs/WORK_STATUS.md) record the scope; the
+[historical checkpoint](docs/PAUSED.md) retains the earlier pause inventory.
+New hardware/system/platform features must include emulator support or a linked
+follow-up; concrete regressions remain maintenance work.
 
 `./emulator/package.ps1` builds and verifies a Windows x64 ZIP with the static
 MSVC runtime, launcher and retained notices. ROMs and SD images are supplied
@@ -17,7 +21,7 @@ unchanged images are skipped. Generation/replacement failures preserve the old
 image. Close any session holding an image open before refreshing it, then launch
 a new session to use the new files. Custom image paths remain separately managed.
 
-This is a C11 emulator under development with headless SD-to-shell boot on both boards. It lives beside
+This is a C11 development emulator with headless SD-to-shell boot on both boards. It lives beside
 `src/`; guest OS, drivers, and firmware stay in their existing paths. Host
 builds do not need cc65, z88dk, SDL, network downloads, or guest source linkage.
 

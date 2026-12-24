@@ -1,9 +1,11 @@
 # Whole-System Emulator Plan
 
-Status: initial 65C02 and Z80 serial/SD-to-shell boot implemented, with functional UART,
-VERA register/SPI/SD, GPIO, LCD/input transport and RTC/I2C models, snapshot
-video, sample-level audio and a native three-window desktop. Full timing,
-installed-module compatibility and remaining device features stay open.
+Status: accepted as good enough for current 6502/Z80 development and existing
+VGA workloads by user direction, 2026-12-23. Emulator work is done for now.
+Implemented scope includes real guest boot, peripherals, clocked VGA/audio/FX,
+installed-board compatibility profiles, snapshots/debug/replay and desktop
+delivery. The known Z80 VERA read limitation and other accuracy boundaries
+remain documented; resolving them is not a prerequisite for this acceptance.
 Both CPUs default to the user-confirmed 10 MHz. Clock/window/input/ROM/SD/stage
 preferences persist per CPU; CPU selection restarts the emulated system and
 serial is hidden unless enabled. See the emulator README for settings controls.
@@ -11,14 +13,14 @@ The goal is an emulator of JRE8BOS hardware, booting unmodified
 guest ROM, `STAGE0.BIN`, `SYSTEM.BIN`, and `.COM` programs from an SD image.
 See [delivery overview](SOFTWARE_DELIVERY_PLAN.md) for sequencing.
 
-Planning update: 2026-12-22. Existing-system feature work resumed by user
-instruction on 2026-12-11. The persistent-overlay, LCD/RTC, snapshot/debug/replay
-batch and remaining boundaries are recorded in
+Planning update: 2026-12-23. The preceding implementation phase is closed;
+accepted behavior, independent checks and deferred boundaries are recorded in
 [emulator work status](../emulator/docs/WORK_STATUS.md).
 See the [emulator guide](../emulator/README.md),
 [ordered implementation steps](../emulator/docs/IMPLEMENTATION.md), and
 [accuracy matrix](../emulator/docs/ACCURACY.md) for concrete status. Full CPU
-conformance, peripheral implementation, and hardware timing acceptance remain open.
+conformance beyond existing evidence, additional capabilities and hardware
+timing acceptance remain longer-term goals, not the active completion queue.
 
 ## Scope And Accuracy Contract
 

@@ -1,5 +1,13 @@
 # BASIC, Complete Games, And Whole-System Emulation
 
+> Current acceptance, 2026-12-23: the 6502/Z80 VGA emulator phase is done for
+> now by user direction. Known Z80 VERA read behavior and other accuracy limits
+> remain documented and do not block this acceptance. New hardware, systems
+> and platforms require corresponding emulator support or a linked follow-up.
+> [Acceptance](../emulator/docs/WORK_STATUS.md) and the remaining non-emulator
+> [work items](NEXT_WORK.md#remaining-work-items) supersede older emulator pause,
+> resume and completion wording below. This design is not an active task queue.
+
 > Status reconciliation, 2026-12-06: this is the broader delivery design, not the active project queue. The selected integer BASIC milestone, initial VI workflow and playable BRICKRUN are delivered; larger language, EDIT, game polish and full emulator accuracy remain separate. Use [NEXT_WORK](NEXT_WORK.md) for priorities and [WORK_STATUS](WORK_STATUS.md) for acceptance. Old prototype checklists below are historical and may be superseded.
 
 2026-12-02: the selected integer BASIC milestone and initial VI are hardware-accepted on both CPUs. Shared timed PSG core, BASIC/native consumers and physical acceptance are complete on both CPUs (2026-12-03). Broader language, EDIT and complete-game targets remain separate. See [NEXT_WORK.md](NEXT_WORK.md) for the current priorities and

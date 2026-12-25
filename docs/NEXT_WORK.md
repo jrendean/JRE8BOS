@@ -6,21 +6,27 @@ owns long-term direction. Domain plans describe scope, not competing queues.
 
 ## Current selection
 
-User selection, 2026-12-24: **9 -> 2 -> 1 -> 8**. Serial upload is now explicitly selected.
-Start with measured memory/code-size recovery and duplication review across both
-current systems, then revisit provenance facts before choosing licensing and
-headers. Native assembly is authorized for measured performance/memory needs in
-this capacity pass. Hardware items 11/12/13 stay deferred; the user owns optional
-board construction and expects CPU/backplane work (10) soon, without selecting
-port implementation yet. Menu numbers below remain stable identifiers.
+The selected sequence **9 -> 2 -> 1 -> 8 is complete**: capacity/duplication
+recovery, current-source provenance closure, GPLv3-only licensing/notices and
+PC-to-SD serial upload. Application and script organization are also complete.
+The owner accepts the Z80 stability follow-up as resolved for now after passing
+UART/input/shell comparisons and a successful keyboard-only report; cause unknown,
+with no production fix claimed. Reopen only on recurrence.
 
-Capacity work covers fresh ROM/stage/resident/app/overlay baselines on both CPUs,
+No next implementation milestone is selected. The recommended next bounded
+software milestone is **4: BRICKRUN pacing and release readiness**. Physical
+RAYCAST campaign review (3) can be done separately. Hardware items 11/12/13 stay
+deferred; the user owns optional board construction and expects CPU/backplane
+work (10) soon, without selecting port implementation yet. Menu numbers below
+remain stable identifiers.
+
+The completed capacity pass covers ROM/stage/resident/app/overlay baselines on both CPUs,
 code/data/stack/bank costs, source/link duplication, dead or unnecessarily linked
 work and measured native/C alternatives. Preserve behavior, private/public ABIs,
 existing memory boundaries and independent test references. The active
 [capacity record](performance/CAPACITY_RECOVERY_20261224.md) owns measurements
-and candidate dispositions. Provenance facts cannot be replaced by another hash
-audit; licensing/header application follows those findings and a recorded policy.
+and candidate dispositions. New dependencies still require provenance review;
+the applied licensing policy preserves retained component terms.
 
 The capacity code batches, both full native builds and final software acceptance
 are complete; the scoped SD handoff passes on both boards. Separate CPU ROM/font
@@ -34,11 +40,10 @@ its scoped physical handoff is tracked in
 [its physical follow-up](tools/SD_UPLOAD_PHYSICAL_20261224.md): corrected files
 are installed and CRC-checked on both boards, both complete upload sequences
 and scoped editor checks pass, and the initial Z80 SD I/O observation is retained
-without a claimed root cause. A later Z80 console stall during command entry
-keeps hardware stability/recovery open. Reset and a continuous 128-command check
-recover/pass, but the next serial connection again gets no response. Another
-reset and serial-control-line information are requested for a persistent-port
-comparison; the cause is not established.
+without a claimed root cause. The later
+[Z80 stability follow-up](hardware/Z80_CONSOLE_STABILITY_20261224.md) is accepted
+as resolved for now by the owner. Historical failures remain recorded; no further
+reset, diagnostic capture or card update is requested for this milestone.
 Hardware/port implementation stays deferred.
 
 The selected application sequence is complete: source/DIAG organization,
@@ -49,7 +54,7 @@ Software and scoped both-board acceptance are recorded in
 [the completed handoff](completed/apps/APP_WORK_ACCEPTANCE_20261224.md).
 Historical import limitations remain documented separately.
 
-## Remaining work items
+## Work-item status (original numbers retained)
 
 | # | Area | Remaining scope | Kind / dependency |
 | --- | --- | --- | --- |
@@ -60,8 +65,8 @@ Historical import limitations remain documented separately.
 | 5 | Shell and filesystem extensions | Batch files, pipes, richer history/completion and any process/stream abstraction. Current COPY/MOVE cancellation and shared write/append/range services are delivered. | Optional software designs; batch files/pipes remain deferred until selected. [Write contract](sdk/FILE_WRITE.md). |
 | 6 | BASIC extensions | Choose a bounded slice: write/append channels, real math, multidimensional arrays, structured execution/source, richer text/sprite/asset bindings or LCD/RTC bindings. | Language semantics, memory budgets and change-specific fixtures. Existing integer milestone is complete. [Detailed choices](basic/BASIC_NEXT_WORK.md). |
 | 7 | MODPLAY/media extensions | Playlists, browsing while playing, additional effects/formats, larger-file streaming, tracker editing or background game audio. | Separate playback/ownership/CPU budgets; current standalone player and controls are accepted. [Current limits](audio/MODPLAY.md). |
-| 8 | PC-to-SD serial upload | Initial 0..65535-byte milestone passes software and both-board functional checks: normal SDRECV app, PC script, CRC/retry/cancel and safe create/replace. The corrected writer passes 42 guests with physical-card cluster geometry. An intermittent Z80 console stall remains under investigation. | [Usage](tools/SD_UPLOAD.md), [physical results and open stability observation](tools/SD_UPLOAD_PHYSICAL_20261224.md). Larger files and reconnect/resume are future slices. |
-| 9 | Space/performance capacity | Current recovery/duplication pass is committed, rebuilt and passes software and scoped both-board SD functional checks. The shared Z80 stability follow-up and separate ROM/font programming remain pending. Further placement changes belong to a selected feature. | 6502 SYSTEM image headroom is now 305 bytes, EDIT frontend 16 and ELIB 706, within unchanged regions. Both CPUs also reclaim utility and ROM workspace. [Measurements and hardware handoff](performance/CAPACITY_RECOVERY_20261224.md). |
+| 8 | PC-to-SD serial upload | Complete for the initial 0..65535-byte milestone: software and both-board functional checks pass, including CRC/retry/cancel and safe create/replace. The Z80 stability follow-up is resolved for now by owner acceptance. | [Usage](tools/SD_UPLOAD.md), [physical results](tools/SD_UPLOAD_PHYSICAL_20261224.md). Larger files and reconnect/resume are optional future slices. |
+| 9 | Space/performance capacity | Current recovery/duplication pass is complete and passes software and scoped both-board SD checks. Separate ROM/font programming remains a hardware follow-up. Further placement changes belong to a selected feature. | 6502 SYSTEM image headroom is now 305 bytes, EDIT frontend 16 and ELIB 706, within unchanged regions. Both CPUs also reclaim utility and ROM workspace. [Measurements and hardware handoff](performance/CAPACITY_RECOVERY_20261224.md). |
 | 10 | New CPU boards and backplane | 6809 first in the existing plan, then 8088; 8086/68000 follow chosen toolchain/ABI/addressing gates. Deliver wiring/PLD, startup/linker, ROM/system/syscalls, drivers and representative apps. | Large staged hardware/software projects; include emulator parity or an explicit linked follow-up. [Port direction](ROADMAP.md#additional-processor-ports). |
 | 11 | Interrupt-driven I/O | Agree wiring and vectors, dispatch/acknowledgment, bounded handlers and buffering; start with a forced diagnostic source, then UART/input. | Hardware plus resident-space/reentrancy design. Current boards remain polled. Not a commitment to preemptive multitasking. [Plan](hardware/INTERRUPT_ARCHITECTURE.md). |
 | 12 | ATtiny in-system programming | Resolve reset control and pin routing, exclusive GPIO ownership, image validation, diagnostics and external recovery before erase/program support. | Hardware prerequisites before implementation. Existing CPLD JTAG remains the update route; on-board GAL programming is excluded. [Requirements](hardware/IN_SYSTEM_PROGRAMMING.md). |

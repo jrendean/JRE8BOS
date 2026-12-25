@@ -6,6 +6,19 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
 
 ## Implemented Baseline
 
+- [x] Selected capacity/provenance/licensing/serial-upload sequence completed,
+  2026-12-24: measured recovery and duplication review, current-source provenance
+  closure, GPLv3-only root/subfolder notices and the 0..65535-byte PC-to-SD uploader.
+  Software and scoped both-board functional checks pass. The subsequent
+  [Z80 stability follow-up](hardware/Z80_CONSOLE_STABILITY_20261224.md) is resolved
+  for now by owner acceptance after successful automated and keyboard-only checks;
+  cause unknown, with no production fix claimed. Separate CPU ROM/font programming
+  remains a hardware follow-up.
+
+- [x] Application sources and repository scripts organized by purpose, including
+  source/SD DIAG placement and updated imports, Make/CI/editor/package paths.
+  [Script layout and final validation](tools/SCRIPT_LAYOUT_20261224.md).
+
 - [x] EDIT dialog redraw and persistent system-wide wheel direction accepted
   on both boards, 2026-12-24: changed-file CRCs, clipped serial output and user
   speed/inversion/reboot-persistence feedback pass. [Redraw evidence](completed/apps/EDIT_DIALOG_PERF_20261224.md)

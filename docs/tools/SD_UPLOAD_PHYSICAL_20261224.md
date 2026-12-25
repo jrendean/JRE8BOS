@@ -1,5 +1,14 @@
 # Serial SD upload physical follow-up, 2026-12-24
 
+Current disposition: the initial serial-upload milestone passes software and
+both-board functional checks. After the later
+[UART/input/shell follow-up](../hardware/Z80_CONSOLE_STABILITY_20261224.md) and
+the owner's successful keyboard-only report, the owner directs that the Z80
+stability issue be considered solved for now. Cause unknown; no production fix
+is claimed. The chronological failures below remain evidence, not pending
+requests to repeat tests. No board update or further stability test is required
+unless the symptom recurs.
+
 The updated cards booted at root prompts: COM3 is the 6502 and COM4 is the
 Z80, both at 38400 baud with JP1 open. All 13 handoff file CRCs on each card
 initially matched the preceding manifest. File validation uses CRC32.COM;
@@ -206,7 +215,8 @@ Compiler listings and the default-image identity comparison are retained under
 `output/experiments/sd-upload-physical-20261224/`.
 
 The code/regression batch is `a8f2309`. The final software lane and scoped
-physical functional cases pass; the intermittent Z80 console stall remains open.
+physical functional cases pass. The later Z80 console-stability investigation
+is resolved for now by owner acceptance, as recorded above.
 CPU ROM/font programming and visual review remain separate.
 Neither board needs another card update for this correction:
 all six rebuilt files were installed and verified over serial.

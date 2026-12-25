@@ -17,17 +17,18 @@ their new paths. [Script guide](../scripts/README.md) and
 Both complete native builds pass and all 173 frozen native images remain
 byte-identical. All eleven final root-suite groups, 29 configured static
 emulator host tests and extracted-package checks pass. No card update is
-required. Z80 console stability remains a separate open issue. The owner
-subsequently powered the Z80 for a
+required. The owner resumed the Z80 console stability investigation in a
 [UART/input isolation follow-up](hardware/Z80_CONSOLE_STABILITY_20261224.md).
 Direct UART and resident-input probes both pass matched 90-second open/closed
 port idle comparisons, return to the shell and retain identical same-boot
 RAM/code/vector CRCs. The ordinary shell also passes one 90-second open and
 two 90-second closed/reopen intervals. The port is closed with the board at
 its root prompt and temporary files removed. These results do not establish
-a cause or close the earlier stalls; a keyboard-only comparison with the
-serial adapter disconnected remains the next owner-assisted check. No
-speculative production change is applied.
+a cause. The owner subsequently reports everything working after the requested
+keyboard-only check and directs that this issue be considered solved. It is
+resolved for now by owner acceptance, with cause unknown and no production fix
+claimed. Reopen only on recurrence; no further board test or update is pending
+for this issue.
 
 Application sources now mirror their staged categories: `os`, `utils`, `games`
 and `diag`, with app-linked shared code in `common`. VERADUMP, VERACOMP, VERAFX,
@@ -152,7 +153,7 @@ CRCs match. An initial Z80 SD I/O error did not recur after power cycling in
 three full-size retries, including the complete cancellation sequence; its cause
 remains unknown and is retained in the record. After the final CRC checks, the
 Z80 stalls again during cleanup command entry, before any deletion. Its console
-stability remains open. The owner confirms the local keyboard is frozen too.
+stability follow-up was opened. The owner confirms the local keyboard is frozen too.
 After reset, old diagnostic directories are removed and both a 128-command
 physical session and an emulator continuous-session prefix pass. The next serial
 connection again gets no response before any file operation. TX/RX/ground-only
@@ -161,7 +162,10 @@ VI/EDIT saves, then short reopen/idle checks pass; a 90-second closed-idle check
 stalls mid-STATUS. OS vectors and the call gate match independent linked-map
 references before failure. No frozen-state snapshot is available; the normally
 working physical reset button needs power cycling in this condition. The
-stability issue and one vector-test scratch folder remain open.
+stability issue and one vector-test scratch folder were pending at that point.
+The later UART/input/shell idle comparisons pass and remove the scratch files;
+the owner then reports the keyboard-only check working and accepts closure for
+now. The cause remains unknown; this is not an identified software fix.
 The [PC companion now verifies stored-file CRC automatically](tools/SD_UPLOAD_PC_READBACK_20261224.md)
 before reporting success and waits for shell recovery before closing. Affected
 PC fixtures and both-board create/replace/empty/refusal checks pass, plus 6502

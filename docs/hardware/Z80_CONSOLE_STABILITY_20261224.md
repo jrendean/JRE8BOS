@@ -1,10 +1,15 @@
 # Z80 console stability follow-up, 2026-12-24
 
-The intermittent blank display/console stall remains open. The earlier
+The owner reports everything working after the requested keyboard-only check
+and directs that the intermittent blank display/console stall be considered
+solved. It is **resolved for now by owner acceptance**. Its cause remains
+unknown; no production fix is claimed. Reopen only if the symptom recurs.
+
+The earlier
 [physical upload record](../tools/SD_UPLOAD_PHYSICAL_20261224.md) preserves the
 failures, the owner's reset-button observations and incomplete diagnostic
-attempts. These passing follow-ups do not supersede those failures or establish
-a software or hardware cause.
+attempts. Acceptance retains that evidence without establishing a software or
+hardware cause.
 
 The owner powered the Z80 for this session. COM4 uses 38400 baud, 8N1 and no
 handshake; the confirmed cable has TX, RX and ground only. Windows identifies
@@ -117,9 +122,11 @@ They do not exonerate those paths under other workloads or establish overall
 stability. No failing-state CPU/RAM/reset/clock observation was captured, and
 no speculative production fix is applied.
 
-The next owner-assisted comparison is a keyboard-only session with the serial
-adapter disconnected from the board before power-up: boot, run STATUS, leave
+The final requested owner-assisted comparison was a keyboard-only session with
+the serial adapter disconnected from the board before power-up: boot, run STATUS, leave
 it at the prompt for 10-15 minutes and run STATUS again from the local keyboard.
-Report any blank display or freeze and leave a failure undisturbed. This tests
-whether a powered/connected PC adapter is necessary for the observed fault;
+This comparison checks whether a powered/connected PC adapter is necessary for the observed fault;
 a passing interval alone would not establish that the adapter causes it.
+The owner's subsequent report is that everything works, with explicit direction
+to close this investigation for now. No further board test or update is pending
+for this issue.

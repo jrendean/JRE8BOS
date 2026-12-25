@@ -35,7 +35,7 @@ Both native guest runs report `2 reps 158 reads 80000 bytes` for a generated
 
 The fixtures reuse the existing runner, formatter, OS parser and marker helpers.
 Run `tests/basic/smoke.ps1 -Case bench-wide` for the native case; the compiler
-fixture's arguments are registered in `scripts/test_control.ps1`. Local logs:
+fixture's arguments are registered in `scripts/test/test_control.ps1`. Local logs:
 `output/logs/bench-wide-{test,guest,build,memory}.log`. Historical tests are not
 repeated. Only BENCH.COM changes; both SD trees and managed images are refreshed.
 No ROM, ABI, SD driver or hardware marker changes; no new manual check is required.

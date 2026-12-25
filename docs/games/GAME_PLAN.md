@@ -54,8 +54,8 @@ src/apps/games/brickrun/render.*   Shared bitmap/sprite/text service consumers
 src/apps/games/brickrun/assets.h   Generated palette and packed sprites
 src/apps/games/brickrun/levels.h   Generated five-level health maps
 assets/games/brickrun/game.json    Editable original palette/art/levels/attribution
-scripts/generate_brickrun_assets.ps1  Validated deterministic conversion
-scripts/test_brickrun.ps1         Both-compiler fixtures and optional guest tests
+scripts/build/generate_brickrun_assets.ps1  Validated deterministic conversion
+scripts/test/test_brickrun.ps1         Both-compiler fixtures and optional guest tests
 tests/games/brickrun/             Physics, rectangle guards and UI/input guest cases
 ```
 

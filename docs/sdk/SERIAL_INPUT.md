@@ -68,13 +68,13 @@ and audio polling budget are unchanged.
 Focused compiler fixture (6502 simulator and Z80 instruction runner):
 
 ```powershell
-scripts/test_portable_fixture.ps1 -Name serial-escape -Sources @('tests/control/serial_escape_test.c','src/sys/sys_input.c') -SymbolPrefix escape_test -Z80Define ESCAPE_Z80_TEST
+scripts/test/test_portable_fixture.ps1 -Name serial-escape -Sources @('tests/control/serial_escape_test.c','src/sys/sys_input.c') -SymbolPrefix escape_test -Z80Define ESCAPE_Z80_TEST
 ```
 
 Native guest check using the existing emulator core and current system binaries:
 
 ```powershell
-scripts/test_editor_guest.ps1 -OnlyCase escape -ClockHz 5000000,10000000,20000000
+scripts/test/test_editor_guest.ps1 -OnlyCase escape -ClockHz 5000000,10000000,20000000
 ```
 
 The guest checks VI insert-mode exit, EDIT dialog cancellation, delayed serial

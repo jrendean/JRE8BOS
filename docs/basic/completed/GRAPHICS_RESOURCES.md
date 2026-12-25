@@ -37,7 +37,7 @@ required; FWRITE remains version 12.
 [Results](GRAPHICS_RESOURCES_RESULTS.csv) identify the scope of each guest run.
 [Package hashes](GRAPHICS_RESOURCES_MANIFEST.csv) identify the deployed candidate.
 Detailed logs remain under ignored `output/`; reproduce with
-`scripts/test_basic.ps1`, `scripts/test_bitmap_scroll.ps1` and
+`scripts/test/test_basic.ps1`, `scripts/test/test_bitmap_scroll.ps1` and
 `tests/basic/smoke.ps1 -Case graphics-resources` after building both targets.
 Current sizes are recorded in [APP_OVERLAYS](../../sdk/APP_OVERLAYS.md).
 The 6502 string overlay has only seven bytes free; future additions still require

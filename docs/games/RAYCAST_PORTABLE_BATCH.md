@@ -189,17 +189,17 @@ Historical comparisons use their frozen inputs and explicit options.
 
 Build with `make -o system_6502 -o system_z80 app_6502_RAYCAST app_6502_RAYBENCH app_z80_RAYCAST app_z80_RAYBENCH`.
 Copy each RAYBENCH.COM into its matching `output/sd/<cpu>/GAMES`, then run
-`scripts/stage_raycast.ps1 -Machine all`. Selected artifacts were promoted from
+`scripts/build/stage_raycast.ps1 -Machine all`. Selected artifacts were promoted from
 the passing `accepted` snapshots. The shared profiler is
-`scripts/profile_raycast_candidate.ps1 -Machine <cpu>`; the older Z80 entrypoint
-is a thin wrapper. `scripts/report_raycast_portable.ps1` checks staged identities
-and captured source hashes. `scripts/test_raycast.ps1` maintains the focused
+`scripts/performance/profile_raycast_candidate.ps1 -Machine <cpu>`; the older Z80 entrypoint
+is a thin wrapper. `scripts/performance/report_raycast_portable.ps1` checks staged identities
+and captured source hashes. `scripts/test/test_raycast.ps1` maintains the focused
 checks; `-GuestOnly -Faults -Machine 6502,z80` exercises production.
 
 ## Completed hardware handoff
 
 The user copied both matching GAMES folders, including RAYCAST.COM and
-RAYBENCH.COM. `scripts/profile_raycast_boards.ps1 -Machine 6502,z80` completed
+RAYBENCH.COM. `scripts/performance/profile_raycast_boards.ps1 -Machine 6502,z80` completed
 and its CSV/UART logs were frozen before further measurements. Generate the
-physical evidence with `scripts/report_raycast_portable.ps1 -IncludePhysical`.
+physical evidence with `scripts/performance/report_raycast_portable.ps1 -IncludePhysical`.
 No ROM/firmware update or ZIP was required. Both boards were left at root.

@@ -11,7 +11,7 @@ $configuration=Join-Path $runRoot 'settings.ini'
 $ini=''; $hashes=@{}
 foreach($board in $boards) {
     $image=Join-Path $runRoot "$board.img"
-    & (Join-Path $repoRoot 'scripts/create_sd_image.ps1') -Source (Join-Path $repoRoot "output/sd/$board") -Destination $image | Out-Null
+    & (Join-Path $repoRoot 'scripts/build/create_sd_image.ps1') -Source (Join-Path $repoRoot "output/sd/$board") -Destination $image | Out-Null
     $before=(Get-FileHash -LiteralPath $image).Hash
     $hashes[$board]=$before
     $rom=Join-Path $repoRoot "output/rom/$board/rom_burn.bin"

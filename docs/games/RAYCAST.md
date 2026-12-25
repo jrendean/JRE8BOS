@@ -163,7 +163,7 @@ expires; no full-screen flash or foreground erase is used.
 `make test_raycast` runs both-compiler model/buffer fixtures and a 6502 MMIO
 code-generation check. `make test_raycast_guest` builds/stages first, then boots
 the existing emulator through ROM, FAT and the shell on both CPUs. For already
-staged builds use `scripts/test_raycast.ps1 -Guest -Faults` directly. No emulator device
+staged builds use `scripts/test/test_raycast.ps1 -Guest -Faults` directly. No emulator device
 changes or host-rendered substitutes are used.
 
 Model checks cover every map cell against the preceding layout, 128 orientations

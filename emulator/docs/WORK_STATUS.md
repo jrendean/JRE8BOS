@@ -274,7 +274,7 @@ Reproduce from the repository root:
 ./emulator/tests/smoke_state.ps1
 ./emulator/tests/smoke_boot.ps1 -Machine all
 ./emulator/tests/smoke_desktop.ps1 -Machine all
-./scripts/verify_provenance.ps1
+./scripts/validation/verify_provenance.ps1
 ```
 
 Evidence under `output/logs/emulator-resume/`:

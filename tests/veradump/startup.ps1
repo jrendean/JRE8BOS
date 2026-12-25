@@ -4,7 +4,7 @@ $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 if(!$TestRoot) { $TestRoot=Join-Path $repo ('output/tests/veradump-startup/'+[guid]::NewGuid().ToString('N')) }
 New-Item -ItemType Directory -Path $TestRoot -Force | Out-Null
 function Check([bool]$Value,[string]$Message) { if(!$Value) { throw $Message } }
-$receiver=Join-Path $repo 'scripts/vera_flash_backup.ps1'
+$receiver=Join-Path $repo 'scripts/utils/vera_flash_backup.ps1'
 # Exercise the actual entry point and -Port alias. This name is deliberately
 # invalid for Windows serial hardware, so Open must fail without touching a board.
 $target=Join-Path $TestRoot 'failed-open.bin'
@@ -56,10 +56,13 @@ $source=[IO.File]::ReadAllText($receiver)
 $constructor='$script:port=[IO.Ports.SerialPort]::new($PortName,$Baud,[IO.Ports.Parity]::None,8,[IO.Ports.StopBits]::One)'
 Check ($source.Contains($constructor)) 'Serial constructor changed; update the external-I/O fixture.'
 $source=$source.Replace($constructor,'$script:port=New-VeraStartupPort $PortName $Baud')
-$entry=Join-Path $sandbox 'vera_flash_backup.ps1'
+$entry=Join-Path $sandbox 'scripts/utils/vera_flash_backup.ps1'
+New-Item -ItemType Directory -Force (Split-Path $entry -Parent) | Out-Null
 [IO.File]::WriteAllText($entry,$source)
-foreach($name in @('vera_flash_transport.cs','raycast_serial.ps1')) {
-    Copy-Item -LiteralPath (Join-Path $repo "scripts/$name") -Destination (Join-Path $sandbox $name)
+foreach($relative in @('utils/vera_flash_transport.cs','common/raycast_serial.ps1')) {
+    $target=Join-Path $sandbox "scripts/$relative"
+    New-Item -ItemType Directory -Force (Split-Path $target -Parent) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repo "scripts/$relative") -Destination $target
 }
 $global:Jre8BosVeraStartupFixture=[pscustomobject]@{Target=(Join-Path $TestRoot 'failed-prompt.bin');Port=$null}
 try {

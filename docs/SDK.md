@@ -64,7 +64,7 @@ The shared cc65 runner writes explicit objects under per-target folders such
 as `output/6502/GAME-objects` or `basic-build/BASIC-objects`, and executes there.
 Failed/interrupted builds therefore leave diagnostic artifacts under output.
 Both native Make wrappers and BASIC/VI overlay builds use this runner; it needs
-no source/output junctions. `scripts/test_compiler_paths.ps1` verifies failure
+no source/output junctions. `scripts/test/test_compiler_paths.ps1` verifies failure
 containment, spaced paths and working-directory restoration. Manual compiler
 commands must also name their output paths; clean_6502 can remove older source
 objects left by legacy commands.
@@ -468,7 +468,7 @@ Q/Escape or SNES Start/Select exit. Ctrl-C from serial
 or the adapter keyboard also exits through cleanup. A user-provided 38,400-byte
 bitmap can still be supplied explicitly. The build supplies a generated
 `GAMES/VBITMAP.BIN`, palette, and sprite through
-`scripts/generate_game_assets.ps1`.
+`scripts/build/generate_game_assets.ps1`.
 
 Demo 4 uses a larger white diamond with a black outline in sprite palette bank 1.
 The image at `$1C100-$1C17F` avoids the shell cursor's reserved `$1C020` image.

@@ -617,8 +617,8 @@ $(foreach app,$(APP_6502_FAST_SD_READ_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS
 $(foreach app,$(APP_6502_FAST_SD_WRITE_APPS),$(eval APP_6502_SRCS_$(app) += $(MOS6502_VERA_SD_FAST_WRITE_SRC)))
 
 ifeq ($(OS),Windows_NT)     # is Windows_NT on XP, 2000, 7, Vista, 10...
-    CL65_6502 := scripts\invoke_cl65_6502.cmd
-    CL65_ROM_6502 := scripts\invoke_cl65_rom_6502.cmd
+    CL65_6502 := scripts\build\invoke_cl65_6502.cmd
+    CL65_ROM_6502 := scripts\build\invoke_cl65_rom_6502.cmd
     MKDIR := $(PS) -Command New-Item -ItemType Directory -Force -Path
     MKDIR_QUIET := > NUL
     CLEAN_OUT_6502 := $(PS) -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath '$(OUT6502)','$(ROM6502)'; New-Item -ItemType Directory -Force -Path '$(OUT6502)' | Out-Null; New-Item -ItemType Directory -Force -Path '$(ROM6502)' | Out-Null"
@@ -637,8 +637,8 @@ else
 endif
 
 APP_STAGE_FLAGS = -OsApps "$(APP_OS_COMS)" -UtilsApps "$(APP_UTILS_COMS)" -GameApps "$(APP_GAME_COMS)" -DiagApps "$(APP_DIAG_COMS)" -SkipImageUpdate
-COPY_SD_6502 = $(PS_SCRIPT) scripts/stage_apps.ps1 -Machine 6502 -OutputRoot "$(OUTDIR)" $(APP_STAGE_FLAGS)
-COPY_SD_Z80 = $(PS_SCRIPT) scripts/stage_apps.ps1 -Machine z80 -OutputRoot "$(OUTDIR)" $(APP_STAGE_FLAGS)
+COPY_SD_6502 = $(PS_SCRIPT) scripts/build/stage_apps.ps1 -Machine 6502 -OutputRoot "$(OUTDIR)" $(APP_STAGE_FLAGS)
+COPY_SD_Z80 = $(PS_SCRIPT) scripts/build/stage_apps.ps1 -Machine z80 -OutputRoot "$(OUTDIR)" $(APP_STAGE_FLAGS)
 
 all: 6502 z80
 
@@ -667,11 +667,12 @@ test:
 	$(MAKE) test_game_settings
 
 test_tools:
+	$(PS_SCRIPT) tests/tools/test_script_layout.ps1
 	$(PS_SCRIPT) tests/tools/test_app_staging.ps1
 	$(PS_SCRIPT) tests/tools/test_emulator_sd.ps1
 	$(PS_SCRIPT) tests/tools/test_output_layout.ps1
 	$(PS_SCRIPT) tests/tools/test_source_headers.ps1
-	$(PS_SCRIPT) scripts/test_sd_upload.ps1 -HostOnly
+	$(PS_SCRIPT) scripts/test/test_sd_upload.ps1 -HostOnly
 
 ifeq ($(OS),Windows_NT)
 emulator:
@@ -708,59 +709,59 @@ validate: validate_6502 validate_z80
 .PHONY: test_control test_basic test_input test_media test_vi test_edit test_compiler_paths
 .PHONY: test_file_picker
 test_file_picker:
-	$(PS_SCRIPT) scripts/test_file_picker.ps1
+	$(PS_SCRIPT) scripts/test/test_file_picker.ps1
 
 test_compiler_paths:
-	$(PS_SCRIPT) scripts/test_compiler_paths.ps1 -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/test/test_compiler_paths.ps1 -ToolRoot "$(TOOLROOT)"
 .PHONY: test_editor_surface
 test_editor_surface:
-	$(PS_SCRIPT) scripts/test_portable_fixture.ps1 -Name editor-surface -Sources tests/editor/surface_test.c -SymbolPrefix surface_test -Z80Define SURFACE_Z80_TEST -Z80LoadAddress 512 -MaxCycles 10000000 -MaxCycles6502 10000000
+	$(PS_SCRIPT) scripts/test/test_portable_fixture.ps1 -Name editor-surface -Sources tests/editor/surface_test.c -SymbolPrefix surface_test -Z80Define SURFACE_Z80_TEST -Z80LoadAddress 512 -MaxCycles 10000000 -MaxCycles6502 10000000
 test_edit: test_editor_surface
-	$(PS_SCRIPT) scripts/test_edit_guest.ps1
+	$(PS_SCRIPT) scripts/test/test_edit_guest.ps1
 
 test_vi:
-	$(PS_SCRIPT) scripts/test_vi.ps1 -ToolRoot "$(TOOLROOT)" -Guest
+	$(PS_SCRIPT) scripts/test/test_vi.ps1 -ToolRoot "$(TOOLROOT)" -Guest
 test_media:
-	$(PS_SCRIPT) scripts/test_media.ps1 -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/test/test_media.ps1 -ToolRoot "$(TOOLROOT)"
 
 .PHONY: test_input_preferences
 test_input_preferences:
-	$(PS_SCRIPT) scripts/test_input_preferences.ps1 -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/test/test_input_preferences.ps1 -ToolRoot "$(TOOLROOT)"
 
 test_input: test_input_preferences
-	$(PS_SCRIPT) scripts/test_input.ps1 -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/test/test_input.ps1 -ToolRoot "$(TOOLROOT)"
 
 test_basic:
-	$(PS_SCRIPT) scripts/test_basic.ps1 -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/test/test_basic.ps1 -ToolRoot "$(TOOLROOT)"
 
 test_control:
-	$(PS_SCRIPT) scripts/test_control.ps1 -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/test/test_control.ps1 -ToolRoot "$(TOOLROOT)"
 
 .PHONY: test_psg
 test_psg:
-	$(PS_SCRIPT) scripts/test_psg.ps1 -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/test/test_psg.ps1 -ToolRoot "$(TOOLROOT)"
 
 .PHONY: test_fat
 test_fat:
-	$(PS_SCRIPT) scripts/test_fat.ps1 -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/test/test_fat.ps1 -ToolRoot "$(TOOLROOT)"
 
 size_6502:
-	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
+	$(PS_SCRIPT) scripts/validation/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 size_z80:
-	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+	$(PS_SCRIPT) scripts/validation/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 validate_6502:
-	$(PS_SCRIPT) scripts/validate_memory.ps1 -Platform 6502 -OutDir $(OUTDIR) -StageLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
+	$(PS_SCRIPT) scripts/validation/validate_memory.ps1 -Platform 6502 -OutDir $(OUTDIR) -StageLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 validate_z80:
-	$(PS_SCRIPT) scripts/validate_memory.ps1 -Platform z80 -OutDir $(OUTDIR) -StageLoadZ80 $(SYS_LOAD_ADDR_Z80) -SystemOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+	$(PS_SCRIPT) scripts/validation/validate_memory.ps1 -Platform z80 -OutDir $(OUTDIR) -StageLoadZ80 $(SYS_LOAD_ADDR_Z80) -SystemOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 .PHONY: all system 6502 z80 6502_build z80_build size size_6502 size_z80 validate validate_6502 validate_z80 directories clean_6502 clean_z80 rom_6502 rom_z80 stage0_6502 stage0_z80 system_6502 system_z80 apps_6502 apps_z80 attiny_input_adapter attiny_input_adapter_program install clean $(addprefix app_6502_,$(APP_NAMES)) $(addprefix app_z80_,$(APP_NAMES))
 
 .PHONY: organize_output
 organize_output:
-	$(PS_SCRIPT) scripts/organize_output.ps1 -OutputRoot "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/utils/organize_output.ps1 -OutputRoot "$(OUTDIR)"
 
 directories: ${OUTDIR} ${OUT6502} ${OUTZ80} ${OUTATTINY} ${ROMDIR} ${ROM6502} ${ROMZ80} ${SDDIR} ${SD6502} ${SDZ80} ${LOGDIR} ${EXPERIMENTDIR}
 
@@ -886,12 +887,12 @@ stage0_6502: directories
 apps_6502: stage0_6502 $(addprefix app_6502_,$(APP_NAMES)) ${SD6502}
 	$(COPY_SD_6502)
 	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/BASIC.OVL','$(OUT6502)/BASICIO.OVL','$(OUT6502)/BASICSTR.OVL','$(OUT6502)/BASICMEM.OVL','$(OUT6502)/BASICCTL.OVL','$(OUT6502)/BASICDEV.OVL','$(OUT6502)/BASICFIL.OVL','$(OUT6502)/FWRITE.OVL','$(OUT6502)/VI.OVL','$(OUT6502)/ELIB.OVL','$(OUT6502)/EDIT.OVL','$(OUT6502)/EDIALOG.OVL','$(OUT6502)/EPROMPT.OVL','$(OUT6502)/FPICK.OVL','$(OUT6502)/PCMGAIN.OVL' -Destination '$(SD6502)/OS'"
-	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
+	$(PS_SCRIPT) scripts/build/generate_game_assets.ps1 -Destination $(SD6502)/GAMES
 	$(PS) -Command "Copy-Item -LiteralPath '$(OUT6502)/RAYENG.OVL','$(OUT6502)/RAYMENU.OVL' -Destination '$(SD6502)/GAMES'"
-	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine 6502 -OutDir $(OUTDIR) -SkipImageUpdate
+	$(PS_SCRIPT) scripts/build/stage_game_settings.ps1 -Machine 6502 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SD6502)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SD6502)/BASIC' -Force"
-	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine 6502 -OutputRoot $(OUTDIR)
-	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
+	$(PS_SCRIPT) scripts/build/update_emulator_sd.ps1 -Machine 6502 -OutputRoot $(OUTDIR)
+	$(PS_SCRIPT) scripts/validation/report_sizes.ps1 -Platform 6502 -OutDir $(OUTDIR) -SysLoad6502 $(SYS_LOAD_ADDR_6502) -ResidentLoad6502 $(RESIDENT_LOAD_ADDR_6502) -AppComs "$(APP_COMS)"
 
 define APP_6502_RULE
 app_6502_$(1): system_6502
@@ -914,13 +915,13 @@ $(foreach app,$(filter-out BASIC VI EDIT GAMECFG,$(APP_NAMES)),$(eval $(call APP
 $(eval $(call APP_6502_RULE,RAYBENCH))
 
 app_6502_EDIT: app_6502_VI
-	$(PS_SCRIPT) scripts/build_editor.ps1 -Frontend EDIT -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_editor.ps1 -Frontend EDIT -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 app_6502_VI: system_6502
-	$(PS_SCRIPT) scripts/build_vi.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_vi.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 app_6502_BASIC: system_6502
-	$(PS_SCRIPT) scripts/build_basic.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_basic.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 rom_z80: directories
 	$(Z88DK) +z80 --no-crt \
@@ -993,12 +994,12 @@ stage0_z80: directories
 apps_z80: stage0_z80 $(addprefix app_z80_,$(APP_NAMES)) ${SDZ80}
 	$(COPY_SD_Z80)
 	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/BASIC.OVL','$(OUTZ80)/BASICIO.OVL','$(OUTZ80)/BASICSTR.OVL','$(OUTZ80)/BASICMEM.OVL','$(OUTZ80)/BASICCTL.OVL','$(OUTZ80)/BASICDEV.OVL','$(OUTZ80)/BASICFIL.OVL','$(OUTZ80)/FWRITE.OVL','$(OUTZ80)/VI.OVL','$(OUTZ80)/ELIB.OVL','$(OUTZ80)/EDIT.OVL','$(OUTZ80)/EDIALOG.OVL','$(OUTZ80)/EPROMPT.OVL','$(OUTZ80)/FPICK.OVL','$(OUTZ80)/PCMGAIN.OVL' -Destination '$(SDZ80)/OS'"
-	$(PS_SCRIPT) scripts/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
+	$(PS_SCRIPT) scripts/build/generate_game_assets.ps1 -Destination $(SDZ80)/GAMES
 	$(PS) -Command "Copy-Item -LiteralPath '$(OUTZ80)/RAYENG.OVL','$(OUTZ80)/RAYMENU.OVL' -Destination '$(SDZ80)/GAMES'"
-	$(PS_SCRIPT) scripts/stage_game_settings.ps1 -Machine z80 -OutDir $(OUTDIR) -SkipImageUpdate
+	$(PS_SCRIPT) scripts/build/stage_game_settings.ps1 -Machine z80 -OutDir $(OUTDIR) -SkipImageUpdate
 	$(PS) -Command "New-Item -ItemType Directory -Force -Path '$(SDZ80)/BASIC' | Out-Null; Copy-Item -Path 'assets/basic/*.BAS','assets/basic/*.TXT','assets/basic/*.SPR' -Destination '$(SDZ80)/BASIC' -Force"
-	$(PS_SCRIPT) scripts/update_emulator_sd.ps1 -Machine z80 -OutputRoot $(OUTDIR)
-	$(PS_SCRIPT) scripts/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
+	$(PS_SCRIPT) scripts/build/update_emulator_sd.ps1 -Machine z80 -OutputRoot $(OUTDIR)
+	$(PS_SCRIPT) scripts/validation/report_sizes.ps1 -Platform z80 -OutDir $(OUTDIR) -SysLoadZ80 $(SYS_LOAD_ADDR_Z80) -SysOrgZ80 $(SYS_LOAD_ORG_Z80) -AppComs "$(APP_COMS)"
 
 define APP_Z80_RULE
 app_z80_$(1): system_z80
@@ -1022,24 +1023,24 @@ $(eval $(call APP_Z80_RULE,RAYBENCH))
 app_6502_MODPLAY: file_picker_6502
 
 file_picker_6502: directories
-	$(PS_SCRIPT) scripts/build_file_picker.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_file_picker.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 file_picker_z80: directories
-	$(PS_SCRIPT) scripts/build_file_picker.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_file_picker.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 .PHONY: file_picker_6502 file_picker_z80
 
 app_z80_MODPLAY: system_z80 file_picker_z80
-	$(PS_SCRIPT) scripts/build_z80_modplay.ps1 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)" -Sources "$(APP_SRCS_MODPLAY)" -NativeSources "$(APP_Z80_SRCS_MODPLAY)" -Definitions "$(APP_DEFS_MODPLAY) $(DEBUG_DEFS)"
+	$(PS_SCRIPT) scripts/build/build_z80_modplay.ps1 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)" -Sources "$(APP_SRCS_MODPLAY)" -NativeSources "$(APP_Z80_SRCS_MODPLAY)" -Definitions "$(APP_DEFS_MODPLAY) $(DEBUG_DEFS)"
 
 app_z80_EDIT: app_z80_VI
-	$(PS_SCRIPT) scripts/build_editor.ps1 -Frontend EDIT -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_editor.ps1 -Frontend EDIT -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 app_z80_VI: system_z80
-	$(PS_SCRIPT) scripts/build_vi.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_vi.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 app_z80_BASIC: system_z80
-	$(PS_SCRIPT) scripts/build_basic.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_basic.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 attiny_input_adapter: directories
 	$(AVR_GCC) -mmcu=$(ATTINY_MCU) $(ATTINY_CFLAGS) -DATTINY_MOUSE_WHEEL=$(ATTINY_MOUSE_WHEEL) \
@@ -1068,9 +1069,9 @@ clean:
 .PHONY: raycast test_raycast test_raycast_guest
 .PHONY: raycast_engine_6502 raycast_engine_z80
 raycast_engine_6502:
-	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine 6502 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)" $(RAYCAST_6502_ENGINE_OPTIONS)
+	$(PS_SCRIPT) scripts/build/build_raycast_engine.ps1 -Machine 6502 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)" $(RAYCAST_6502_ENGINE_OPTIONS)
 raycast_engine_z80:
-	$(PS_SCRIPT) scripts/build_raycast_engine.ps1 -Machine z80 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)" $(RAYCAST_Z80_ENGINE_OPTIONS)
+	$(PS_SCRIPT) scripts/build/build_raycast_engine.ps1 -Machine z80 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)" $(RAYCAST_Z80_ENGINE_OPTIONS)
 app_6502_RAYCAST: raycast_engine_6502
 app_z80_RAYCAST: raycast_engine_z80
 # Diagnostic-only frontend: reuse the selected renderer, ABI and controls.
@@ -1086,54 +1087,54 @@ app_z80_RAYBENCH: raycast_engine_z80
 .PHONY: app_6502_RAYBENCH app_z80_RAYBENCH raybench
 raybench: app_6502_RAYBENCH app_z80_RAYBENCH
 raycast: app_6502_RAYCAST app_z80_RAYCAST
-	$(PS_SCRIPT) scripts/stage_raycast.ps1 -OutputRoot "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/stage_raycast.ps1 -OutputRoot "$(OUTDIR)"
 test_raycast:
-	$(PS_SCRIPT) scripts/test_raycast.ps1
+	$(PS_SCRIPT) scripts/test/test_raycast.ps1
 test_raycast_guest: raycast
-	$(PS_SCRIPT) scripts/test_raycast.ps1 -Guest -Faults
+	$(PS_SCRIPT) scripts/test/test_raycast.ps1 -Guest -Faults
 
 .PHONY: brickrun_assets test_brickrun
 brickrun_assets:
-	$(PS_SCRIPT) scripts/generate_brickrun_assets.ps1
+	$(PS_SCRIPT) scripts/build/generate_brickrun_assets.ps1
 app_6502_BRICKRUN app_z80_BRICKRUN: brickrun_assets game_settings_assets
 test_brickrun:
-	$(PS_SCRIPT) scripts/test_brickrun.ps1 -ToolRoot "$(TOOLROOT)"
+	$(PS_SCRIPT) scripts/test/test_brickrun.ps1 -ToolRoot "$(TOOLROOT)"
 
 .PHONY: test_sieve
 test_sieve:
-	$(PS_SCRIPT) scripts/test_sieve.ps1
+	$(PS_SCRIPT) scripts/test/test_sieve.ps1
 
 .PHONY: veradump test_veradump
 veradump: app_6502_VERADUMP app_z80_VERADUMP
-	$(PS_SCRIPT) scripts/stage_veradump.ps1 -OutputRoot $(OUTDIR)
+	$(PS_SCRIPT) scripts/build/stage_veradump.ps1 -OutputRoot $(OUTDIR)
 test_veradump:
-	$(PS_SCRIPT) scripts/test_veradump.ps1
+	$(PS_SCRIPT) scripts/test/test_veradump.ps1
 
 .PHONY: veracomp test_vera_compat
 veracomp: app_6502_VERACOMP app_z80_VERACOMP
-	$(PS_SCRIPT) scripts/stage_vera_compat.ps1 -OutputRoot $(OUTDIR)
+	$(PS_SCRIPT) scripts/build/stage_vera_compat.ps1 -OutputRoot $(OUTDIR)
 test_vera_compat:
-	$(PS_SCRIPT) scripts/test_vera_compat.ps1
+	$(PS_SCRIPT) scripts/test/test_vera_compat.ps1
 
 .PHONY: test_mod
 test_mod:
-	$(PS_SCRIPT) scripts/test_mod.ps1
+	$(PS_SCRIPT) scripts/test/test_mod.ps1
 
 .PHONY: test_game_settings
 test_game_settings:
-	$(PS_SCRIPT) scripts/test_game_settings.ps1
+	$(PS_SCRIPT) scripts/test/test_game_settings.ps1
 
 app_6502_GAMECFG: system_6502
-	$(PS_SCRIPT) scripts/build_gamecfg.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_gamecfg.ps1 -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 app_z80_GAMECFG: system_z80
-	$(PS_SCRIPT) scripts/build_gamecfg.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
+	$(PS_SCRIPT) scripts/build/build_gamecfg.ps1 -Machine z80 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
 
 .PHONY: game_settings_assets
 game_settings_assets:
-	$(PS_SCRIPT) scripts/generate_game_settings.ps1 -OutDir $(OUTDIR)
+	$(PS_SCRIPT) scripts/build/generate_game_settings.ps1 -OutDir $(OUTDIR)
 
 app_6502_SFXDEMO app_z80_SFXDEMO app_6502_GAMECFG app_z80_GAMECFG: game_settings_assets
 
 .PHONY: test_sd_upload
 test_sd_upload:
-	$(PS_SCRIPT) scripts/test_sd_upload.ps1
+	$(PS_SCRIPT) scripts/test/test_sd_upload.ps1

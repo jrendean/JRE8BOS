@@ -18,7 +18,7 @@
       "args": [
         "-NoExit",
         "-ExecutionPolicy", "Bypass",
-        "-Command", ". '${workspaceFolder}/scripts/activate_toolchain.ps1' -Quiet"
+        "-Command", ". '${workspaceFolder}/scripts/utils/activate_toolchain.ps1' -Quiet"
       ]
     }
   },

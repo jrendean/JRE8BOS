@@ -45,10 +45,10 @@ consumer's own frontend, buffers and stack. Register a new consumer with the
 existing FAT timestamp CPU-source selection (`APP_FAT_TIMESTAMP_APPS`) and the
 usual platform/SD backend selections, just as for the current mutation apps.
 
-Targeted verification: `scripts/test_fat.ps1 -Services` exercises real disk bytes,
+Targeted verification: `scripts/test/test_fat.ps1 -Services` exercises real disk bytes,
 both FAT copies, sector-boundary cancellations, replacement failures, self-copy,
 write-at preservation/extension/bounds and handle cleanup on both compilers.
-`scripts/test_file_control.ps1` independently checks COPY/MOVE frontend ordering.
+`scripts/test/test_file_control.ps1` independently checks COPY/MOVE frontend ordering.
 The default FAT test includes these service cases at final full-suite acceptance.
 
 The SD receiver additionally selects `FAT_FILE_STREAM_NEW` for the optional

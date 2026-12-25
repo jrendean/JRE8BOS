@@ -49,7 +49,7 @@ The [before CSV](BASIC_WARM_PROFILE.csv) and
 Reproduce after building the matching frontend and guest harness:
 
 ```powershell
-.\scripts\profile_basic.ps1 -Machine z80 -Warm -IncludeDevice -Label restore-buffer
+.\scripts\performance\profile_basic.ps1 -Machine z80 -Warm -IncludeDevice -Label restore-buffer
 ```
 
 ## Automated acceptance

@@ -83,7 +83,7 @@ Build the guest harness as described in [the test guide](../../../tests/basic/RE
 then run:
 
 ```powershell
-.\scripts\profile_basic.ps1 -Warm -IncludeDevice -Label warm-current
+.\scripts\performance\profile_basic.ps1 -Warm -IncludeDevice -Label warm-current
 ```
 
 Use `-Executable` for an alternate host harness. A supplied `-BasicRoot` must

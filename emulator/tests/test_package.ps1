@@ -10,7 +10,7 @@ $roots=@(Get-ChildItem -LiteralPath $extract -Directory)
 if($roots.Count -ne 1) { throw 'Expected one package root.' }
 $packageRoot=$roots[0].FullName
 $required=@('jre8emu.exe','jre8emu-desktop.exe','README.md','run.ps1','build-info.txt',
-    'scripts/create_sd_image.ps1','emulator/settings.example.ini','THIRD_PARTY.md','LICENSE','COPYRIGHT.md',
+    'scripts/build/create_sd_image.ps1','emulator/settings.example.ini','THIRD_PARTY.md','LICENSE','COPYRIGHT.md',
     'emulator/README.md','emulator/docs/ACCURACY.md','emulator/docs/DEVICE_REFERENCES.md',
     'emulator/docs/WORK_STATUS.md','emulator/docs/DELIVERY.md',
     'emulator/docs/CPU_SELECTION.md','emulator/docs/CPU_CONFORMANCE.md','emulator/docs/TERMINAL.md',

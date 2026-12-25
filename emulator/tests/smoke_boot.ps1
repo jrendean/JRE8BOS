@@ -15,7 +15,7 @@ $frequency='1000000'; $cycles='80000000'; $start='40000'
 if($board -eq 'z80') { $frequency='4000000'; $cycles='160000000'; $start='20000' }
 $image=Join-Path $runRoot 'sdcard.img'
 $repeat=Join-Path $runRoot 'repeat.img'
-$imageBuilder=Join-Path $repoRoot 'scripts/create_sd_image.ps1'
+$imageBuilder=Join-Path $repoRoot 'scripts/build/create_sd_image.ps1'
 & $imageBuilder -Source $source -Destination $image | Out-Null
 & $imageBuilder -Source $source -Destination $repeat | Out-Null
 $before=(Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash

@@ -114,10 +114,10 @@ comparisons. The quarter shortcut is a rejected experiment, not a build option.
 
 Build with `make -o system_z80 app_z80_RAYCAST app_z80_RAYBENCH`, copy
 RAYBENCH.COM into `output/sd/z80/GAMES`, then run
-`scripts/stage_raycast.ps1 -Machine z80`. The selected frozen artifacts were
-promoted without recompilation. `scripts/report_raycast_z80_setup.ps1` checks
+`scripts/build/stage_raycast.ps1 -Machine z80`. The selected frozen artifacts were
+promoted without recompilation. `scripts/performance/report_raycast_z80_setup.ps1` checks
 selected/staged identities and regenerates this batch's evidence.
-`scripts/test_raycast.ps1` retains reference coverage/composition and adds the
+`scripts/test/test_raycast.ps1` retains reference coverage/composition and adds the
 native coverage, early-return and streaming-cast checks.
 
 That combined Z80 GAMES handoff is complete. Frozen UART/CSV evidence is

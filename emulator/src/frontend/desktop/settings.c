@@ -143,7 +143,7 @@ bool desktop_build_image(HWND owner,const desktop_settings *s,const desktop_prof
      * filenames cannot contain quote characters. No shell command evaluation. */
     /* Append /. to the directory: even a drive root must not leave a trailing
      * backslash escaping its closing command-line quote. */
-    snprintf(command,sizeof command,"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%s/scripts/create_sd_image.ps1\" -Source \"%s/.\" -Destination \"%s\" -Stage0 \"%s\" -System \"%s\"",
+    snprintf(command,sizeof command,"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%s/scripts/build/create_sd_image.ps1\" -Source \"%s/.\" -Destination \"%s\" -Stage0 \"%s\" -System \"%s\"",
         s->root,p->staged,p->image,p->stage0,p->system);
     memset(&startup,0,sizeof startup); memset(&process,0,sizeof process); startup.cb=sizeof startup;
     if(GetFileAttributesA(p->image)!=INVALID_FILE_ATTRIBUTES) {

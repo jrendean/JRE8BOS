@@ -7,7 +7,7 @@ the [short installed-target compatibility observation](VERA_COMPATIBILITY.md),
 with JP1 open throughout, rather than another flash transfer.
 
 `VERADUMP.COM` is a normal resident transient app for either existing CPU.
-`scripts/vera_flash_backup.ps1` receives its binary output on a Windows PC.
+`scripts/utils/vera_flash_backup.ps1` receives its binary output on a Windows PC.
 It needs Windows PowerShell 5.1 or compatible Windows PowerShell with .NET
 serial-port support; no Python or separate serial package is needed.
 The C# transport and `raycast_serial.ps1` must remain alongside the receiver.
@@ -34,7 +34,7 @@ This builds both ordinary COM apps and stages them at:
 The same target creates `output/tools/vera-flash-backup.zip` with both CPU
 binaries, this guide and the three PC-side files. In that bundle, the app paths
 are `6502/VERADUMP.COM` and `z80/VERADUMP.COM`; run the PC commands from the
-unpacked root so `scripts/vera_flash_backup.ps1` and its companions stay together.
+unpacked root so `scripts/utils/vera_flash_backup.ps1` and its companions stay together.
 
 Copy the correct CPU's file to `DIAG/VERADUMP.COM` on that board's card.
 No ROM, STAGE0 or SYSTEM update is needed. Close JP1 only after the app has
@@ -53,7 +53,7 @@ prompt with JP1 open. `-AppCommand` can supply a path when needed.
 For the current 6502 board on COM3:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\vera_flash_backup.ps1 -Port COM3 -OutFile .\output\vera-backups\6502-vera-1.bin
+powershell -ExecutionPolicy Bypass -File .\scripts\utils\vera_flash_backup.ps1 -Port COM3 -OutFile .\output\vera-backups\6502-vera-1.bin
 ```
 
 For the current Z80 board, use COM4 and a different output filename. Defaults
@@ -68,7 +68,7 @@ The updated app and receiver support `-TransferBaud 57600` or
 after installing the updated Z80 `DIAG/VERADUMP.COM`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\vera_flash_backup.ps1 -Port COM4 -OutFile .\output\vera-backups\z80-fast-test.bin -Length 4096 -TransferBaud 115200
+powershell -ExecutionPolicy Bypass -File .\scripts\utils\vera_flash_backup.ps1 -Port COM4 -OutFile .\output\vera-backups\z80-fast-test.bin -Length 4096 -TransferBaud 115200
 ```
 
 The app loads at the console speed, acknowledges switching at that speed,
@@ -122,7 +122,7 @@ is not a complete firmware backup; its range is recorded in the JSON sidecar.
 Run a second independent read into a new file and compare it with the first:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\vera_flash_backup.ps1 -Port COM3 -OutFile .\output\vera-backups\6502-vera-2.bin -CompareWith .\output\vera-backups\6502-vera-1.bin
+powershell -ExecutionPolicy Bypass -File .\scripts\utils\vera_flash_backup.ps1 -Port COM3 -OutFile .\output\vera-backups\6502-vera-2.bin -CompareWith .\output\vera-backups\6502-vera-1.bin
 ```
 
 Use the same range for both reads. Successful captures produce `.bin` and
@@ -143,7 +143,7 @@ does not automatically resume shell/SD activity on timeout or cancellation.
 Reconnect with:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\vera_flash_backup.ps1 -Port COM3 -Finish
+powershell -ExecutionPolicy Bypass -File .\scripts\utils\vera_flash_backup.ps1 -Port COM3 -Finish
 ```
 
 Open JP1 when prompted and confirm. Start a fresh capture into a new filename
@@ -182,7 +182,7 @@ The original divisor is restored only after the complete DONE marker is sent.
 
 ## Verification and provenance
 
-Run `make test_veradump` or `./scripts/test_veradump.ps1`. The existing emulator
+Run `make test_veradump` or `./scripts/test/test_veradump.ps1`. The existing emulator
 boots the real OS and each CPU's actual COM file; a test-only SPI endpoint
 supplies known flash contents and asserts every opcode starts a read transaction.
 Tests cover damaged BEGIN/ACK CRCs, repeated descriptors/data/end, stale ACK,

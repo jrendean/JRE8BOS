@@ -8,7 +8,7 @@ remains accepted. No settings are read or written in the gameplay loop.
 
 ## Installing and upgrading
 
-`scripts/stage_game_settings.ps1 -Machine all` stages the matching utility,
+`scripts/build/stage_game_settings.ps1 -Machine all` stages the matching utility,
 engine, two consumers and schemas, then refreshes managed emulator images.
 Normal app builds use the same helper. It preserves CFG/MOD files and removes
 obsolete GAMECFG.COM copies from the staged root and OS directory.
@@ -78,7 +78,7 @@ The shell searches OS/UTILS automatically; use `GAMES/BRICKRUN` and
    Each custom option supplies stable `id`, `name`, `type`, `default`, `unit`
    and `description`; integer/boolean options also supply `min`/`max`, choices
    supply an ordered `choices` array. Definitions require 1..12 total options.
-2. Run `scripts/generate_game_settings.ps1` (or its Make prerequisite
+2. Run `scripts/build/generate_game_settings.ps1` (or its Make prerequisite
    `game_settings_assets`). It validates definitions, updates the checked-in
    generated `src/apps/common/app_game_profiles.h`, and produces CPU-independent
    `output/generated/settings/*.GSC`. Do not edit generated headers/sidecars.

@@ -3,7 +3,7 @@ $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 # Load only the two console helpers from the real companion, without opening
 # a port or running its parameterized upload body.
 $tokens=$null;$errors=$null
-$ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/sd_upload.ps1'),[ref]$tokens,[ref]$errors)
+$ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/utils/sd_upload.ps1'),[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'Upload script does not parse'}
 foreach($name in @('Wait-SdUploadPrompt','Confirm-SdUploadStoredFile')) {
     $fn=$ast.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name},$true)

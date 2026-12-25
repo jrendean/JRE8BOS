@@ -33,13 +33,16 @@ function New-VeraCompatMockPort([string]$Name,[int]$BaudRate) {
 }
 $sandbox=Join-Path $FixtureRoot 'pc capture with spaces'
 New-Item -ItemType Directory -Force $sandbox | Out-Null
-$source=[IO.File]::ReadAllText((Join-Path $repo 'scripts/capture_vera_compat.ps1'))
+$source=[IO.File]::ReadAllText((Join-Path $repo 'scripts/utils/capture_vera_compat.ps1'))
 $constructor='$script:port=[IO.Ports.SerialPort]::new($PortName,$Baud,[IO.Ports.Parity]::None,8,[IO.Ports.StopBits]::One)'
 Check ($source.Contains($constructor)) 'Capture constructor changed; update the external-I/O fixture.'
-$entry=Join-Path $sandbox 'capture_vera_compat.ps1'
+$entry=Join-Path $sandbox 'scripts/utils/capture_vera_compat.ps1'
+New-Item -ItemType Directory -Force (Split-Path $entry -Parent) | Out-Null
 [IO.File]::WriteAllText($entry,$source.Replace($constructor,'$script:port=New-VeraCompatMockPort $PortName $Baud'))
-foreach($name in @('raycast_serial.ps1','vera_compat_report.ps1','vera_flash_transport.cs')) {
-    Copy-Item -LiteralPath (Join-Path $repo "scripts/$name") -Destination (Join-Path $sandbox $name)
+foreach($relative in @('common/raycast_serial.ps1','utils/vera_compat_report.ps1','utils/vera_flash_transport.cs')) {
+    $target=Join-Path $sandbox "scripts/$relative"
+    New-Item -ItemType Directory -Force (Split-Path $target -Parent) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repo "scripts/$relative") -Destination $target
 }
 $first=[IO.File]::ReadAllText((Join-Path $FixtureRoot '6502/report-1.txt'))
 $second=[IO.File]::ReadAllText((Join-Path $FixtureRoot '6502/report-2.txt'))

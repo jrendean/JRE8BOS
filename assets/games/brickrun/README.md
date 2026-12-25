@@ -5,7 +5,7 @@ sixteen RGB12 colors and three 16x16 palette-index sprites. Index zero is
 transparent for sprites. Original geometric artwork/layout attribution is in
 the source; no downloaded/commercial game assets are required.
 
-Run `scripts/generate_brickrun_assets.ps1` to regenerate the committed C headers
+Run `scripts/build/generate_brickrun_assets.ps1` to regenerate the committed C headers
 under src/apps/games/brickrun. `-Check` validates them without changing files.
 Both game make targets run generation; tests check that source/output agree.
 Resources are embedded in the COM, so no additional SD files need staging.

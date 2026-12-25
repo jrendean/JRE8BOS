@@ -146,18 +146,18 @@ every intermediate automatically. Older CSV evidence is retained.
 Build with
 `make -o system_6502 -o system_z80 app_6502_RAYCAST app_z80_RAYCAST app_z80_RAYBENCH`,
 copy RAYBENCH to the staged Z80 GAMES directory, then run
-`scripts/stage_raycast.ps1`. The user already copied the combined GAMES folder;
+`scripts/build/stage_raycast.ps1`. The user already copied the combined GAMES folder;
 no further update is required for this selection. Handoff uses folders, not ZIPs.
 `RAYCAST_Z80_HEIGHT=reference` restores the old inline calculation; `bounded`
 and `memo` select the portable C variants, and `native` is selected by default.
 
-Use `scripts/profile_raycast_z80_next.ps1` with
+Use `scripts/performance/profile_raycast_z80_next.ps1` with
 `-Root output/tests/raycast-z80-height -LogPrefix raycast-z80-height` and the
 corresponding `-Case`; `-Frozen -Scenarios` runs recorded scene cases. Optional
 `JRE8BOS_RAYCAST_BENCH_LATENCY=1` enables the host presentation trace.
-`scripts/test_raycast.ps1` includes the new exhaustive height and fraction/product
+`scripts/test/test_raycast.ps1` includes the new exhaustive height and fraction/product
 checks; `-GuestOnly -Faults -Machine z80` runs production gameplay/fault checks.
-The board uses `scripts/profile_raycast_boards.ps1 -Machine z80` after installation.
+The board uses `scripts/performance/profile_raycast_boards.ps1 -Machine z80` after installation.
 Frozen physical CSV/transcript are
 `output/tests/raycast-z80-height/selected-physical.{csv,txt}`;
-`scripts/report_raycast_z80_height.ps1 -IncludePhysical` generates the evidence.
+`scripts/performance/report_raycast_z80_height.ps1 -IncludePhysical` generates the evidence.

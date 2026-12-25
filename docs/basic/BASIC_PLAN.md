@@ -267,7 +267,7 @@ statement and long-operation checkpoints. No historical dialect is mandatory.
   numeric preparation. Restore engine code from a validated command-local
   snapshot in inactive source workspace, with SD fallback on transfer failure.
 - [x] Publish before/after measurements and retain five checked workloads in
-  scripts/profile_basic.ps1, including a machine-readable CSV and raw logs.
+  scripts/performance/profile_basic.ps1, including a machine-readable CSV and raw logs.
 - [x] Add checked command-local BASICSTR/BASICIO/BASICMEM and service-module
   caching in the format-12 layout. The four-bank service/cache reservation is
   implemented; see ../APP_OVERLAYS.md for current ownership and offsets.
@@ -356,7 +356,7 @@ Source remains 32,767 bytes, strings 255 bytes and the production stack gate 512
 Current payload/BSS bounds are in APP_OVERLAYS.md.
 
 Reproduction: build both packages, then run
-`scripts/profile_basic.ps1 -BasicRoot <package-root> -Label <label>`.
+`scripts/performance/profile_basic.ps1 -BasicRoot <package-root> -Label <label>`.
 The pre-change package is preserved locally under
 output/tests/basic/performance/before-if; CSV/logs are in that performance
 directory as before-if and after-text. These are exclusive simulated cycle
@@ -414,7 +414,7 @@ executes POLL, then successfully runs another interactive program.
 
 Before/after profiles use the accepted after-text package and after-sprite CSVs
 in output/tests/basic/performance. The before package is also preserved locally
-under before-sprite. Reproduce with scripts/profile_basic.ps1 and the desired
+under before-sprite. Reproduce with scripts/performance/profile_basic.ps1 and the desired
 BasicRoot/Label. These are simulated cycles at 10 MHz, not hardware timing.
 
 | CPU | Workload | Before Mcycles | After Mcycles | Cycle change | SD reads before/after |

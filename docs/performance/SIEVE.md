@@ -104,7 +104,7 @@ full flags and binary hashes along with CPU clocks.
 ```powershell
 make app_6502_SIEVE app_z80_SIEVE
 make app_6502_SIEVE app_z80_SIEVE OUTDIR=output/experiments/sieve-speed SIEVE_PROFILE=speed
-./scripts/test_sieve.ps1 -Guest -Profile speed
+./scripts/test/test_sieve.ps1 -Guest -Profile speed
 
 # Individual overrides get a custom label; keep experiments separate.
 make app_6502_SIEVE OUTDIR=output/sieve-custom SIEVE_CC65_FLAGS="-Oirs --codesize 300"
@@ -156,10 +156,10 @@ with their compiler profiles/hashes. Request only the one command on affected
 physical boards; unchanged boards do not inherit another test obligation.
 
 ```powershell
-./scripts/test_sieve.ps1 -Guest
-./scripts/test_sieve.ps1 -Guest -ClockHz 1000000
-./scripts/test_sieve.ps1 -Guest -ClockHz 20000000
-./scripts/validate_memory.ps1 -Platform all -AppComs SIEVE.COM
+./scripts/test/test_sieve.ps1 -Guest
+./scripts/test/test_sieve.ps1 -Guest -ClockHz 1000000
+./scripts/test/test_sieve.ps1 -Guest -ClockHz 20000000
+./scripts/validation/validate_memory.ps1 -Platform all -AppComs SIEVE.COM
 ```
 
 Host tests run unthrottled; host wall time is not a board measurement.

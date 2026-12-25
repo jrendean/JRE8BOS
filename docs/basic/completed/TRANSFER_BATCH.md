@@ -103,12 +103,12 @@ accepted physical checks. Local logs are under `output/logs/basic-transfer-*`.
 Only affected fixtures and consumers ran; no full BASIC release, long MOD corpus,
 new emulator or repeated hardware checklist. Diagnostics remain test-side.
 
-For reproduction, build BASIC with `scripts/build_basic.ps1` for each CPU;
+For reproduction, build BASIC with `scripts/build/build_basic.ps1` for each CPU;
 shared consumers use existing VI/GAMECFG scripts. Build the host guest harness
-through `Build-HostGuestHarness`, then run `scripts/profile_basic.ps1 -Warm`
+through `Build-HostGuestHarness`, then run `scripts/performance/profile_basic.ps1 -Warm`
 with matching roots. `tests/basic/smoke.ps1 -Case cache-check` selects the combined
-case; `scripts/test_basic.ps1` records focused module-fixture arguments. The CRC
-fixture is registered in `scripts/test_control.ps1`. Run those selected fixtures
+case; `scripts/test/test_basic.ps1` records focused module-fixture arguments. The CRC
+fixture is registered in `scripts/test/test_control.ps1`. Run those selected fixtures
 while iterating rather than using the full suites by default.
 
 ## Accepted hardware round (historical)

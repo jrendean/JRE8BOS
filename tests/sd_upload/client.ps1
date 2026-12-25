@@ -1,17 +1,17 @@
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 # Exercise the real companion after another tool cached the shared frame types.
-Add-Type -Path (Join-Path $repo 'scripts/vera_flash_transport.cs')
+Add-Type -Path (Join-Path $repo 'scripts/utils/vera_flash_transport.cs')
 $rejected=$false
 try {
-    & (Join-Path $repo 'scripts/sd_upload.ps1') -Port INVALID -InFile (Join-Path $repo 'LICENSE') -Destination A:/TYPE.BIN
+    & (Join-Path $repo 'scripts/utils/sd_upload.ps1') -Port INVALID -InFile (Join-Path $repo 'LICENSE') -Destination A:/TYPE.BIN
 } catch {
     if($_.FullyQualifiedErrorId -like 'TYPE_ALREADY_EXISTS,*' -or !('Jre8Bos.SdUpload.Client' -as [type])){throw}
     $rejected=$true
 }
 if(!$rejected){throw 'Invalid port unexpectedly opened'}
 try {
-    Add-Type -Path @((Join-Path $repo 'scripts/vera_flash_transport.cs'),(Join-Path $repo 'scripts/sd_upload_transport.cs'),(Join-Path $PSScriptRoot 'client_fixture.cs')) -ErrorAction Stop
+    Add-Type -Path @((Join-Path $repo 'scripts/utils/vera_flash_transport.cs'),(Join-Path $repo 'scripts/utils/sd_upload_transport.cs'),(Join-Path $PSScriptRoot 'client_fixture.cs')) -ErrorAction Stop
 } catch {
     if($_.FullyQualifiedErrorId -notlike 'TYPE_ALREADY_EXISTS,*' -or !('Jre8Bos.SdUpload.Tests.Receiver' -as [type])){throw}
 }
@@ -53,16 +53,16 @@ $shell=Join-Path $PSHOME 'powershell.exe'
 if(!(Test-Path $shell)){$shell=(Get-Command pwsh).Source}
 foreach($destination in @('A:/OS/../BAD.COM','B:/BAD.COM',"A:/BAD`rDIR",'A:/SPACE NAME.BIN','A:/*.COM')) {
     $ErrorActionPreference='Continue'
-    $output=& $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'scripts/sd_upload.ps1') -Port 'INVALID' -InFile $small -Destination $destination 2>&1
+    $output=& $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'scripts/utils/sd_upload.ps1') -Port 'INVALID' -InFile $small -Destination $destination 2>&1
     $result=$LASTEXITCODE; $ErrorActionPreference='Stop'
     if(!$result -or ($output -join "`n") -notmatch 'Destination must'){throw 'Invalid destination reached serial initialization'}
 }
 $ErrorActionPreference='Continue'
-$output=& $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'scripts/sd_upload.ps1') -Port INVALID -InFile $large -Destination A:/LARGE.BIN 2>&1
+$output=& $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'scripts/utils/sd_upload.ps1') -Port INVALID -InFile $large -Destination A:/LARGE.BIN 2>&1
 $result=$LASTEXITCODE; $ErrorActionPreference='Stop'
 if(!$result -or ($output -join "`n") -notmatch 'up to 65535'){throw 'Oversized file reached serial initialization'}
 foreach($skip in @($false,$true)) {
-    $arguments=@('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $repo 'scripts/sd_upload.ps1'),'-Port','INVALID','-InFile',$small,'-Destination','A:/UTILS/CRC32.COM')
+    $arguments=@('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $repo 'scripts/utils/sd_upload.ps1'),'-Port','INVALID','-InFile',$small,'-Destination','A:/UTILS/CRC32.COM')
     if($skip){$arguments+='-NoReadback'}
     $ErrorActionPreference='Continue';$output=& $shell @arguments 2>&1;$result=$LASTEXITCODE;$ErrorActionPreference='Stop'
     if(!$result){throw 'Invalid port unexpectedly opened'}

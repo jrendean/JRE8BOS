@@ -11,7 +11,7 @@ The exact `512_8_bold.fnt`, Unicode `.tab` and [LICENSE](alexfru/LICENSE) are
 retained under `alexfru/`. Their pinned hashes are in the closure manifest.
 No original glyph data from the retired Agfa font is used.
 
-Run `powershell -File scripts/generate_fonts.ps1` from the repository root;
+Run `powershell -File scripts/build/generate_fonts.ps1` from the repository root;
 `-VerifyOnly` checks reproducibility without writing. It uses the supplied
 Unicode mapping to put glyphs in CP437 order, including all box-drawing codes.
 The upstream first 256 glyphs are CP850-like and cannot be copied directly.

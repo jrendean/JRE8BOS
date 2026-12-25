@@ -18,7 +18,7 @@ in ELIB through actions, keeping that code out of each UI image.
 
 VI.COM also uses the checked loader and FWRITE.OVL, with a separate kind-8
 VI.OVL, shared kind-12 ELIB.OVL and fixed editor context. Its code cache and document have their own
-bank objects; see [VI.md](../apps/VI.md). scripts/app_overlay_build.ps1 supplies shared
+bank objects; see [VI.md](../apps/VI.md). scripts/common/app_overlay_build.ps1 supplies shared
 build/header/CRC checks for both apps. This remains an app-private format.
 
 ## Package and responsibilities

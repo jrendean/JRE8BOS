@@ -48,7 +48,7 @@ To add all existing folders under the tool root to the current PowerShell
 session and report missing tools, dot-source the supplied script:
 
 ```powershell
-. .\scripts\activate_toolchain.ps1
+. .\scripts\utils\activate_toolchain.ps1
 ```
 
 Dot-sourcing is important: it allows the script's `PATH`, `ZCCCFG`, and
@@ -70,7 +70,7 @@ $HOME/.local/jre8bos-tools/
 Source the POSIX activation script when using that layout:
 
 ```sh
-. ./scripts/activate_toolchain.sh
+. ./scripts/utils/activate_toolchain.sh
 ```
 
 Package-manager tools do not need to be copied into this directory. The
@@ -113,10 +113,10 @@ layout, and lists the startup, linker, runtime, and ABI work still required.
 Add optional native tool folders to this terminal with:
 
 ```powershell
-. .\scripts\activate_toolchain.ps1 -IncludePlanned
-.\scripts\check_planned_toolchains.ps1 -Target 808x
+. .\scripts\utils\activate_toolchain.ps1 -IncludePlanned
+.\scripts\validation\check_planned_toolchains.ps1 -Target 808x
 # For CMOC installed inside an existing WSL distribution:
-.\scripts\check_planned_toolchains.ps1 -Target 6809 -WslDistribution Ubuntu
+.\scripts\validation\check_planned_toolchains.ps1 -Target 6809 -WslDistribution Ubuntu
 ```
 
 The opt-in discovery checks do not install tools or validate generated ROMs.
@@ -313,7 +313,7 @@ script handles both for the unified layout.
 Then run:
 
 ```sh
-. ./scripts/activate_toolchain.sh
+. ./scripts/utils/activate_toolchain.sh
 make 6502
 make z80
 make attiny_input_adapter
@@ -343,7 +343,7 @@ build from source.
 Activate and build with the same commands as Linux:
 
 ```sh
-. ./scripts/activate_toolchain.sh
+. ./scripts/utils/activate_toolchain.sh
 make 6502
 make z80
 make attiny_input_adapter
@@ -398,7 +398,7 @@ Hardware programming remains an explicit command; see the programming sections.
 From the repository root:
 
 ```powershell
-. .\scripts\activate_toolchain.ps1
+. .\scripts\utils\activate_toolchain.ps1
 make 6502
 make z80
 make attiny_input_adapter

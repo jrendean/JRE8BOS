@@ -71,7 +71,7 @@ includes a sweep of **every span length 0..255**, with forced source page crossi
 and comparison of all 128 KiB of VRAM. Exactly 32,640 DATA0 writes must occur;
 each destination-page tail remains untouched. The sweep uses ordinary lower
 VRAM, avoiding palette/PSG register masking. Native and C versions pass on both
-CPUs. Reproduce independently with `scripts/test_raycast_native.ps1 -Kernel sweep`
+CPUs. Reproduce independently with `scripts/test/test_raycast_native.ps1 -Kernel sweep`
 and the same command with `-Reference`.
 
 Both production compilers pass the independent 128 x 80 ray oracle, map/collision

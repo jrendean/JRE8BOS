@@ -14,7 +14,7 @@ retrieved and compared on 2026-12-24. The adopted source changes no palette,
 ROM or display bytes. It does not establish the Agfa repository's original
 import history or resolve that project's separate CP437 font terms.
 
-The ROM C initializer is checked by `scripts/test_vera_assets.ps1`; the
+The ROM C initializer is checked by `scripts/test/test_vera_assets.ps1`; the
 `audit-palette` emulator guest case compares the boot upload against this file.
 The former initializer was truncated: 456 explicit bytes in an already allocated
 512-byte array. Restoring the complete table costs no additional ROM data space.

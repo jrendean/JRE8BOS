@@ -66,7 +66,7 @@ The baseline is [MODULE_TRANSITIONS_PROFILE.csv](MODULE_TRANSITIONS_PROFILE.csv)
 Local logs use `array-write-checked` under `output/tests/basic/performance`.
 
 ```powershell
-.\scripts\profile_basic.ps1 -Warm -IncludeDevice -Label array-write
+.\scripts\performance\profile_basic.ps1 -Warm -IncludeDevice -Label array-write
 ```
 
 ## Focused validation

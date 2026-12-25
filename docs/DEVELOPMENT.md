@@ -117,7 +117,7 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   for future consumers such as game music. See MODPLAY_OPTIMIZATION.md.
 
 - Any update to `output/sd/<cpu>` must also refresh its managed emulator image
-  `output/emulator/images/<cpu>/sdcard.img` using `scripts/update_emulator_sd.ps1`.
+  `output/emulator/images/<cpu>/sdcard.img` using `scripts/build/update_emulator_sd.ps1`.
   Normal staging and the PowerShell emulator launcher do this automatically;
   invoke the updater after manual/scripted staging changes too. Preserve the
   previous image if generation or replacement fails; do not stop user sessions.
@@ -508,6 +508,6 @@ and uses that target's object directory as its working directory. Native
 6502 Make/ROM wrappers and BASIC/VI overlay builds use it. Source/include/output
 paths are resolved before changing directories, with compiler switches treated
 case-sensitively (-C configuration differs from -c compile-only). Run
-`scripts/test_compiler_paths.ps1` for the deliberate failure/spaced-path check;
+`scripts/test/test_compiler_paths.ps1` for the deliberate failure/spaced-path check;
 byte-identical app, writer, ROM and kernel comparisons verify the build-only
 change. Apply this containment rule to new toolchain entry points as ports grow.

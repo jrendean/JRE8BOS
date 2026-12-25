@@ -1,6 +1,6 @@
 # BRICK RUN checks
 
-For a rendering/compiler-only follow-up, use `scripts/profile_brickrun.ps1`
+For a rendering/compiler-only follow-up, use `scripts/performance/profile_brickrun.ps1`
 instead of reopening unrelated suites. Its `brickrun-budget` guest runs 52
 controlled phase probes per CPU, exclusive work budgets, model/bitmap hashes,
 read-only stack sampling, and a forced-stall recovery check. Optional
@@ -10,7 +10,7 @@ See [pacing evidence and limits](../../../docs/completed/games/BRICKRUN_PACING.m
 
 Build: `make app_6502_BRICKRUN app_z80_BRICKRUN`.
 Run model/pixel fixtures: `make test_brickrun` (also part of `make test`).
-Run full guest controls/lifecycle: `scripts/test_brickrun.ps1 -Guest` after
+Run full guest controls/lifecycle: `scripts/test/test_brickrun.ps1 -Guest` after
 building the existing emulator core. `-Machine 6502` or `-Machine z80` limits
 guest runs; pure-model and rectangle checks still cover both compilers.
 

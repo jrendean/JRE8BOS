@@ -41,7 +41,7 @@ remains 6; install the three matching game files as one set.
 
 Fresh baseline binaries, maps and SD images are under
 `output/tests/raycast-paired/baseline`, with selected/isolated variants beside
-them. `scripts/profile_raycast_paired.ps1` records walking, an angle change and
+them. `scripts/performance/profile_raycast_paired.ps1` records walking, an angle change and
 walking at the new angle, substituting one fallback at a time before restoring
 and staging the combined selection. Frame timers begin after the requested pose
 change is observed and end at completed rendering, sampled every 1,000 cycles.
@@ -86,14 +86,14 @@ window or stack gate was expanded to make the cache fit.
 
 Build/stage: `make raycast`. On an existing base system, use
 `make -o system_6502 -o system_z80 app_6502_RAYCAST app_z80_RAYCAST`, followed by
-`scripts/stage_raycast.ps1`. Staging refreshes both managed emulator images.
+`scripts/build/stage_raycast.ps1`. Staging refreshes both managed emulator images.
 `make test_raycast_guest` runs models, native probes and full guest/fault checks;
-after separate model/probe runs, `scripts/test_raycast.ps1 -GuestOnly -Faults`
+after separate model/probe runs, `scripts/test/test_raycast.ps1 -GuestOnly -Faults`
 runs just the production guest and memory gates.
 
 Fallbacks: `RAYCAST_CACHE=off`, `RAYCAST_COLUMNS=serial` and
 `RAYCAST_6502_CAST=c` select the corresponding comparisons. The paired C leaf
-is independently tested with `scripts/test_raycast_native.ps1 -Kernel columns
+is independently tested with `scripts/test/test_raycast_native.ps1 -Kernel columns
 -Reference`; omit `-Reference` for native transport. Existing C wall and scalar
 ray fixtures remain independent of the new assembly.
 

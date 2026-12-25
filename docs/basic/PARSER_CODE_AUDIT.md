@@ -95,10 +95,10 @@ language feature or public/private ABI/layout change is introduced. The existing
 both-compiler media, bitmap and overlay-read fixtures are retained.
 
 ```powershell
-scripts/build_basic.ps1 -Machine 6502
-scripts/build_basic.ps1 -Machine z80
-scripts/test_basic.ps1
-. scripts/toolchain.ps1
+scripts/build/build_basic.ps1 -Machine 6502
+scripts/build/build_basic.ps1 -Machine z80
+scripts/test/test_basic.ps1
+. scripts/common/toolchain.ps1
 $null=Build-HostGuestHarness -Destination output/tests/basic/basic-guest.exe
 tests/basic/smoke.ps1 -Case conditionals,flow,io,data-performance
 ```

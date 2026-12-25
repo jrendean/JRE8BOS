@@ -158,7 +158,7 @@ make test_brickrun
 ```
 
 After building the existing emulator core, Windows guest tests can be reproduced
-with `scripts/test_brickrun.ps1 -Guest`. The generic portable-fixture runner is
+with `scripts/test/test_brickrun.ps1 -Guest`. The generic portable-fixture runner is
 also used by the PSG core tests. All object/build products stay under output.
 
 Model fixtures run with cc65/sim65 and production Z80 code in z88dk-ticks. They

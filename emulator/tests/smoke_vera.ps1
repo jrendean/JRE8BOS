@@ -10,7 +10,7 @@ $boards=if($Machine -eq 'all'){@('6502','z80')}else{@($Machine)}
 foreach($board in $boards) {
     $image=Join-Path $runRoot "$board-sdcard.img"
     $staged=Join-Path $repoRoot "output/sd/$board"
-    & (Join-Path $repoRoot 'scripts/create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
+    & (Join-Path $repoRoot 'scripts/build/create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
     $before=(Get-FileHash -LiteralPath $image).Hash
     $rom=Join-Path $repoRoot "output/rom/$board/rom_burn.bin"
     & $Executable $board $rom $image $staged (Join-Path $runRoot $board) $VeraProfile

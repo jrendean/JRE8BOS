@@ -80,7 +80,7 @@ changes require code-space recovery or a measured repartition first.
 Build the host harness through the [test guide](../../../tests/basic/README.md), then:
 
 ```powershell
-.\scripts\profile_basic.ps1 -Warm -IncludeDevice -Label module-transitions
+.\scripts\performance\profile_basic.ps1 -Warm -IncludeDevice -Label module-transitions
 ```
 
 Alongside the existing cycle CSV, the script exports `-transitions.csv` and

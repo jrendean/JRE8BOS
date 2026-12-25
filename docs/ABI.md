@@ -714,7 +714,7 @@ The current file-oriented apps are:
   `src/apps/utils/crc32.c` and the shared `src/apps/common/app_crc32.h` primitive. The table was generated locally from the polynomial.
   No catalogue source code is imported.
   Build both binaries with `make app_6502_CRC32 app_z80_CRC32 OUTDIR=output/experiments/crc32`
-  and run `./scripts/test_crc32.ps1` against the existing emulator and staged
+  and run `./scripts/test/test_crc32.ps1` against the existing emulator and staged
   guest images. The test covers the standard check string, a file larger than
   64 KiB, an empty file, and a missing file.
 - `VERADUMP.COM` is a RAM-resident, read-only VERA firmware flash backup app.

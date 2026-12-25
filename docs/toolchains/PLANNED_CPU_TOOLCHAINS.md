@@ -124,11 +124,11 @@ root directories exist. It does not set a global INCLUDE or change compiler
 memory models. Use explicit project include paths when adding the port.
 
 ```powershell
-. .\scripts\activate_toolchain.ps1 -IncludePlanned
-.\scripts\check_planned_toolchains.ps1 -Target 808x -Strict
-.\scripts\check_planned_toolchains.ps1 -Target 68000 -Strict
+. .\scripts\utils\activate_toolchain.ps1 -IncludePlanned
+.\scripts\validation\check_planned_toolchains.ps1 -Target 808x -Strict
+.\scripts\validation\check_planned_toolchains.ps1 -Target 68000 -Strict
 # Use the actual name reported by wsl --list --quiet:
-.\scripts\check_planned_toolchains.ps1 -Target 6809 -WslDistribution Ubuntu -Strict
+.\scripts\validation\check_planned_toolchains.ps1 -Target 6809 -WslDistribution Ubuntu -Strict
 ```
 
 Without `-Strict`, missing tools are informational. With it, a missing tool
@@ -144,7 +144,7 @@ Inside a POSIX shell, optional directory activation is:
 
 ```sh
 export JRE8BOS_INCLUDE_PLANNED=1
-. ./scripts/activate_toolchain.sh
+. ./scripts/utils/activate_toolchain.sh
 cmoc --version
 lwasm --version
 lwlink --version

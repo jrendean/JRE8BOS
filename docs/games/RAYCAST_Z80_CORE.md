@@ -26,7 +26,7 @@ retain the installed library divider. This targets cold camera-direction cache
 misses without changing cache keys or retaining position/map-dependent results.
 The portable C lookup is implemented and measured before the native lookup.
 Every denominator is tested independently against division. The generated source
-is reproducible with `scripts/generate_raycast_reciprocal.ps1`; it consumes COM
+is reproducible with `scripts/build/generate_raycast_reciprocal.ps1`; it consumes COM
 space, not frontend or engine BSS, and requires no module/API change.
 
 Candidate sources, binaries/maps, SD images, make options and build-input hashes
@@ -104,17 +104,17 @@ isolated comparisons, explicitly turn off the other two knobs. Use the saved
 images for historical timings, since they also record the then-current defaults.
 
 Build with `make -o system_z80 app_z80_RAYCAST app_z80_RAYBENCH`, copy RAYBENCH.COM
-to `output/sd/z80/GAMES`, then run `scripts/stage_raycast.ps1 -Machine z80`.
-`scripts/test_raycast.ps1` includes the selected native paths and exact oracles;
+to `output/sd/z80/GAMES`, then run `scripts/build/stage_raycast.ps1 -Machine z80`.
+`scripts/test/test_raycast.ps1` includes the selected native paths and exact oracles;
 `-GuestOnly -Faults -Machine z80` runs production gameplay and module failures.
 The profile helper takes `-Root output/tests/raycast-z80-core
 -LogPrefix raycast-z80-core`; use `-Frozen -Case combined-active -Scenarios`
 for scene probes, or `-NoCost` for benchmark timing without phase attribution.
-`scripts/report_raycast_z80_core.ps1` verifies selected/staged identities and
+`scripts/performance/report_raycast_z80_core.ps1` verifies selected/staged identities and
 regenerates the evidence CSVs; `-IncludePhysical` is for the later board result.
 
 Copy `output/sd/z80/GAMES` to the Z80 SD card, including RAYCAST.COM and
-RAYBENCH.COM, and leave COM4 at root for `scripts/profile_raycast_boards.ps1
+RAYBENCH.COM, and leave COM4 at root for `scripts/performance/profile_raycast_boards.ps1
 -Machine z80`. Preserve the resulting CSV/transcript under this batch's folder
 before running any subsequent physical profile. No 6502 update or ZIP is needed.
 

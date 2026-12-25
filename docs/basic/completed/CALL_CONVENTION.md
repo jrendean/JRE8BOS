@@ -69,7 +69,7 @@ essentially neutral or improve. Z80 cold cases improve 0.5–2.1%. These are
 sample workloads and emulator cycles, not new hardware timing evidence.
 
 ```powershell
-.\scripts\profile_basic.ps1 -Warm -IncludeDevice -Label call-convention-both
+.\scripts\performance\profile_basic.ps1 -Warm -IncludeDevice -Label call-convention-both
 ```
 
 Local logs use `call-convention-both` under `output/tests/basic/performance`.

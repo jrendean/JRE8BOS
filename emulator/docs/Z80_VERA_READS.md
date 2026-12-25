@@ -44,7 +44,7 @@ separately. Its normal COMs and the PC capture are staged; the RAM loader
 provides the follow-up without another card update:
 
 ```powershell
-./scripts/run_verafx_ram_z80.ps1 -Port COM4 -OutFile output/verafx-z80-ram.json
+./scripts/utils/run_verafx_ram_z80.ps1 -Port COM4 -OutFile output/verafx-z80-ram.json
 ```
 
 This requires the ordinary root shell, JP1 OPEN and the existing project Z80

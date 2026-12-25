@@ -128,11 +128,11 @@ Older reports/CSV identities remain unchanged.
 Build the app-only selection with
 `make -o system_6502 -o system_z80 app_6502_RAYCAST app_z80_RAYCAST app_z80_RAYBENCH`,
 copy `output/z80/RAYBENCH.COM` to `output/sd/z80/GAMES`, then run
-`scripts/stage_raycast.ps1`. Handoff uses the staged GAMES folder, without ZIPs.
+`scripts/build/stage_raycast.ps1`. Handoff uses the staged GAMES folder, without ZIPs.
 `RAYCAST_Z80_ARITHMETIC=c` selects the portable reciprocal for comparison;
 `RAYCAST_FOREGROUND=c` retains the portable painter without coverage allocation.
 
-`scripts/profile_raycast_z80_next.ps1 -Case selected` builds in an isolated output
+`scripts/performance/profile_raycast_z80_next.ps1 -Case selected` builds in an isolated output
 tree and profiles the selected benchmark. `-Case baseline -Frozen` uses the saved
 baseline; `-Scenarios -Frozen` runs the corresponding normal game scene matrix.
 Recorded intermediate cases are `wall`, `coverage` and `adapter`; the selected
@@ -140,10 +140,10 @@ production artifacts match `adapter`. The script cannot reconstruct historical
 intermediates from today's source; their frozen images/maps remain necessary.
 
 Focused logs are `output/logs/raycast-z80-next-{wall-fixture,foreground-fixture,
-arithmetic-fixture,fused,guest}.log`. `scripts/test_raycast.ps1` incorporates the
+arithmetic-fixture,fused,guest}.log`. `scripts/test/test_raycast.ps1` incorporates the
 selected fixtures; `-GuestOnly -Faults -Machine z80` runs the production guest.
-Board validation uses `scripts/profile_raycast_boards.ps1 -Machine z80` after
+Board validation uses `scripts/performance/profile_raycast_boards.ps1 -Machine z80` after
 the user installs the staged folder. Frozen physical CSV/transcript are
 `output/tests/raycast-z80-next/selected-physical.{csv,txt}`.
-`scripts/report_raycast_z80_next.ps1 -IncludePhysical` generates this batch's
+`scripts/performance/report_raycast_z80_next.ps1 -IncludePhysical` generates this batch's
 evidence without overwriting the preceding board report.

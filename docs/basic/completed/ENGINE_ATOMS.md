@@ -76,10 +76,10 @@ dispatch-test,memory}.log`. Profile detail is under
 `output/tests/basic/performance/interpreter-{baseline,atom}*.csv`; private
 before/after packages are under `output/experiments/basic-interpreter`.
 
-Reproduce with the existing `scripts/build_basic.ps1` on each CPU, then
-`scripts/profile_basic.ps1 -Warm -Executable output/tests/basic-interpreter-guest.exe`
+Reproduce with the existing `scripts/build/build_basic.ps1` on each CPU, then
+`scripts/performance/profile_basic.ps1 -Warm -Executable output/tests/basic-interpreter-guest.exe`
 (or rebuild that host harness through `Build-HostGuestHarness`). The focused
-compiler fixture is registered in `scripts/test_basic.ps1`; while iterating, run
+compiler fixture is registered in `scripts/test/test_basic.ps1`; while iterating, run
 `test_portable_fixture.ps1 -Name basic-input-kind` with its recorded source/define
 arguments there instead of repeating the full suite. Native acceptance uses
 `tests/basic/smoke.ps1 -Case atom-check`. No new emulator or assembly is involved.

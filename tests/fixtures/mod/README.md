@@ -8,7 +8,7 @@ music without separate authorization.
 Restore the hardware samples after cleaning/recreating the SD staging trees:
 
 ```powershell
-scripts/stage_mod_samples.ps1 -Machine all -IncludeLocal
+scripts/build/stage_mod_samples.ps1 -Machine all -IncludeLocal
 ```
 
 This creates `output/sd/<cpu>/MODS` and refreshes both managed emulator images.
@@ -18,7 +18,7 @@ fixtures. Normal application builds do not bundle the private music corpus.
 Restore the hardware samples after cleaning/recreating the SD staging trees:
 
 ```powershell
-scripts/stage_mod_samples.ps1 -Machine all -IncludeLocal
+scripts/build/stage_mod_samples.ps1 -Machine all -IncludeLocal
 ```
 
 This creates `output/sd/<cpu>/MODS` and refreshes both managed emulator images.
@@ -37,7 +37,7 @@ fixtures exercise invalid files, exact segment size and capacity failures and
 are kept in private test images, rather than the hardware test folder.
 
 Initial read-only inventory and original hashes are in
-[MOD_ASSESSMENT](../../../docs/completed/audio/MOD_ASSESSMENT.md). Re-run scripts/inspect_mod.ps1
+[MOD_ASSESSMENT](../../../docs/completed/audio/MOD_ASSESSMENT.md). Re-run scripts/utils/inspect_mod.ps1
 after adding files. Useful local notes include expected sound, channel count,
 tracker dialect and unusual effects. Higher quality, broader compatibility and
 tracker editing remain separate measured work.

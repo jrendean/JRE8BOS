@@ -2,7 +2,7 @@ $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $work=Join-Path $repo ('output/tests/output-layout/'+[guid]::NewGuid().ToString('N'))
 $mock=Join-Path $work 'output with spaces'
-$organizer=Join-Path $repo 'scripts/organize_output.ps1'
+$organizer=Join-Path $repo 'scripts/utils/organize_output.ps1'
 function Check([bool]$condition,[string]$message){if(!$condition){throw $message}}
 function Put([string]$path,[string]$data){
     New-Item -ItemType Directory -Force -Path (Split-Path $path -Parent) | Out-Null
@@ -56,7 +56,7 @@ function make {
     Put (Join-Path $resolved "$cpu/system.bin") ('fake '+($requested -join ' '))
     $global:LASTEXITCODE=0
 }
-$sweep=Join-Path $repo 'scripts/sweep_compiler_flags.ps1'
+$sweep=Join-Path $repo 'scripts/performance/sweep_compiler_flags.ps1'
 $sweepWork=Join-Path $work 'sweep'
 New-Item -ItemType Directory -Force -Path $sweepWork | Out-Null
 Push-Location -LiteralPath $sweepWork

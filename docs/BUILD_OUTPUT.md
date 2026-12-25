@@ -33,7 +33,7 @@ output root, not to separate every fixture from its diagnostic output.
 ```powershell
 make directories
 make organize_output
-powershell -File scripts/organize_output.ps1 -WhatIf
+powershell -File scripts/utils/organize_output.ps1 -WhatIf
 ```
 
 The organizer preserves normal build/deployment/test folders.

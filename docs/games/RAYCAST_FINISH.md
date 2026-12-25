@@ -182,7 +182,7 @@ The normal viewport hash remains
 `3D69486E93166C796E7DA240282FA6041B928412D950FFD91918B4B025EF5D1B`
 on both CPUs (BMP offset `54+64*640*4`, length `288*640*4`).
 
-Reproduce builds with `scripts/profile_raycast_candidate.ps1 -Machine <cpu>
+Reproduce builds with `scripts/performance/profile_raycast_candidate.ps1 -Machine <cpu>
 -Case accepted -CaptureSources -Root output/tests/raycast-finish -LogPrefix
 raycast-finish-<cpu>` and run frozen benchmark/scene passes. Separate runner
 executables permit simultaneous frozen benchmark and scene checks. The native
@@ -190,13 +190,13 @@ frame-math fixture checks 61,440 ready casts and 384 ordinary calls per CPU
 across two shards; sine, every reciprocal denominator, zero/half fractions at
 every delta, fraction boundaries, cached painters,
 byte-cell visibility and all menu flags have focused tests. The existing
-`scripts/test_raycast.ps1` includes these checks for future full runs.
+`scripts/test/test_raycast.ps1` includes these checks for future full runs.
 
-Promote with `scripts/stage_raycast.ps1 -Machine all -CandidateRoot
+Promote with `scripts/build/stage_raycast.ps1 -Machine all -CandidateRoot
 output/tests/raycast-finish/accepted`. This copies COMs, matching frontend and
 engine maps, both modules and RAYBENCH before refreshing managed SD images.
-Run `scripts/test_raycast.ps1 -GuestOnly -Faults -Machine 6502,z80` and
-`scripts/report_raycast_finish.ps1`. Logs stay under `output/logs/raycast-finish*`.
+Run `scripts/test/test_raycast.ps1 -GuestOnly -Faults -Machine 6502,z80` and
+`scripts/performance/report_raycast_finish.ps1`. Logs stay under `output/logs/raycast-finish*`.
 
 Both `output/sd/6502/GAMES` and `output/sd/z80/GAMES` are ready. Copy the whole
 matching folder, including the changed engine module and benchmark; no ROM or

@@ -55,7 +55,7 @@ normalizer and loader. Tests cover all 256 deltas in both modes, unrelated
 events/UART Ctrl-C, bounded parsing, missing/read-error cases, cache invalidation
 and handle cleanup. Existing serial Escape coverage remains applicable.
 
-`scripts/test_editor_guest.ps1 -Editor EDIT -OnlyCase edit-system-wheel` boots
+`scripts/test/test_editor_guest.ps1 -Editor EDIT -OnlyCase edit-system-wheel` boots
 both real guest systems with a stored INVERT setting, changes it through ECHO,
 checks invalid-file fallback and deletion, and observes document/dialog/shared
 picker behavior. Its private card images never modify staged user settings.

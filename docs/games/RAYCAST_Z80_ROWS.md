@@ -128,12 +128,12 @@ Both table generators and the reference transport remain in source.
 The tested `selected` artifacts were promoted to root output and staged;
 root/staged hashes match that snapshot. Build with
 `make -o system_z80 app_z80_RAYCAST app_z80_RAYBENCH`, copy RAYBENCH.COM into
-`output/sd/z80/GAMES`, then run `scripts/stage_raycast.ps1 -Machine z80`.
-`scripts/test_raycast.ps1` includes shape and native/reference row fixtures;
+`output/sd/z80/GAMES`, then run `scripts/build/stage_raycast.ps1 -Machine z80`.
+`scripts/test/test_raycast.ps1` includes shape and native/reference row fixtures;
 `-GuestOnly -Faults -Machine z80` runs production checks. Use the profile helper
 with `-Root output/tests/raycast-z80-rows -LogPrefix raycast-z80-rows`; frozen
 `selected` scene/benchmark runs retain the existing read-only column oracle.
-`scripts/report_raycast_z80_rows.ps1` verifies identities and regenerates CSVs.
+`scripts/performance/report_raycast_z80_rows.ps1` verifies identities and regenerates CSVs.
 
 Copy `output/sd/z80/GAMES`, including RAYCAST.COM and RAYBENCH.COM, to the Z80 SD
 card and leave COM4 at root for the automatic physical comparison. No 6502 update
@@ -141,5 +141,5 @@ or ZIP is needed.
 
 That handoff is complete. Frozen physical evidence is
 `output/tests/raycast-z80-rows/selected-physical.{csv,txt}`; regenerate its CSV
-with `scripts/report_raycast_z80_rows.ps1 -IncludePhysical`. No further SD update
+with `scripts/performance/report_raycast_z80_rows.ps1 -IncludePhysical`. No further SD update
 is needed for this selection.

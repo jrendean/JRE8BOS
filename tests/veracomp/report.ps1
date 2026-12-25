@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$FixtureRoot,[ValidateSet('rev4','r48.156.1','installed')][string]$VeraProfile='rev4')
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-. (Join-Path $repo 'scripts/vera_compat_report.ps1')
+. (Join-Path $repo 'scripts/utils/vera_compat_report.ps1')
 function Check([bool]$Value,[string]$Message) { if(!$Value) { throw $Message } }
 function Reject([scriptblock]$Action) {
     $caught=$false
@@ -84,7 +84,7 @@ foreach($board in @('6502','z80')) {
     Check (!$decoded.restored) 'Incomplete restoration was hidden.'
     Write-Output "PASS: $board actual report CRC, strict schema, cached repeat, restoration and controlled comparison"
 }
-$capture=Join-Path $repo 'scripts/capture_vera_compat.ps1'
+$capture=Join-Path $repo 'scripts/utils/capture_vera_compat.ps1'
 $guard=Join-Path $FixtureRoot 'existing.json'
 [IO.File]::WriteAllText($guard,'preserve')
 Reject { & $capture -Port VERA_NO_SUCH_PORT -OutFile $guard }

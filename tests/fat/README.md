@@ -41,7 +41,7 @@ implementations. See [the bounded reuse report](../../docs/completed/audit/FAT_M
 The current runner has 51 base scenarios (0 through 50), 20 write/cancellation
 service scenarios (51 through 70), a separate root/label fixture, and read-only
 mount scenario 71 compiled for both resident and ROM profiles on both compilers.
-Run the latter alone with `scripts/test_fat.ps1 -MountProfile resident` or
+Run the latter alone with `scripts/test/test_fat.ps1 -MountProfile resident` or
 `-MountProfile rom`. Those builds reuse the decoded BPB sector as FAT workspace;
 they do not include app-copy/label buffer lifetimes in their active scenario.
 Mount checks cover reads/iteration, remount, partition fallback, bad signatures

@@ -108,12 +108,12 @@ window; their sums are not the movement timer denominator.
 
 Build/stage with `make raycast`. For existing base systems, the app-only build
 is `make -o system_6502 -o system_z80 app_6502_RAYCAST app_z80_RAYCAST`, followed
-by `scripts/stage_raycast.ps1`. Both managed emulator SD images are refreshed.
+by `scripts/build/stage_raycast.ps1`. Both managed emulator SD images are refreshed.
 `make test_raycast_guest` runs the complete models, native probes, guest/control/
 combat/audio and module-failure checks. After separate model/probe runs,
-`scripts/test_raycast.ps1 -GuestOnly -Faults` runs the production guest and gates.
+`scripts/test/test_raycast.ps1 -GuestOnly -Faults` runs the production guest and gates.
 
-`scripts/profile_raycast_responsive.ps1` measures the frozen baseline, selected
+`scripts/performance/profile_raycast_responsive.ps1` measures the frozen baseline, selected
 80-ray mode, 40R and per-CPU C setup substitutions, then restores/stages the
 selected build even after a failed measurement. The script requires the saved
 baseline above; it does not infer a baseline from stale current output files.

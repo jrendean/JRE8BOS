@@ -989,12 +989,12 @@ static void find_root(char *root)
 {
     char candidate[DESKTOP_PATH_CAPACITY],probe[DESKTOP_PATH_CAPACITY*2]; unsigned i;
     GetCurrentDirectoryA(DESKTOP_PATH_CAPACITY,root);
-    snprintf(probe,sizeof probe,"%s/scripts/create_sd_image.ps1",root);
+    snprintf(probe,sizeof probe,"%s/scripts/build/create_sd_image.ps1",root);
     if(GetFileAttributesA(probe)!=INVALID_FILE_ATTRIBUTES) return;
     GetModuleFileNameA(NULL,candidate,sizeof candidate);
     for(i=0;i<8;++i) {
         char *slash=strrchr(candidate,'\\'); if(!slash) break; *slash=0;
-        snprintf(probe,sizeof probe,"%s/scripts/create_sd_image.ps1",candidate);
+        snprintf(probe,sizeof probe,"%s/scripts/build/create_sd_image.ps1",candidate);
         if(GetFileAttributesA(probe)!=INVALID_FILE_ATTRIBUTES) { snprintf(root,DESKTOP_PATH_CAPACITY,"%s",candidate); return; }
     }
 }

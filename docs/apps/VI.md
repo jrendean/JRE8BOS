@@ -113,7 +113,7 @@ ordinary typing; they do not clear the terminal for each operation.
 
 ## Validation and hardware evidence
 
-Build with `make app_6502_VI app_z80_VI`. `scripts/test_vi.ps1 -Guest` runs the
+Build with `make app_6502_VI app_z80_VI`. `scripts/test/test_vi.ps1 -Guest` runs the
 both-compiler model/lifecycle tests and focused ROM-to-shell guest cases.
 Portable models select `APP_EDITOR_PORTABLE_SCRATCH`: their linked image can
 occupy the hardware scratch address, so buffer switching uses compiler-allocated

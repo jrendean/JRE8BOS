@@ -99,8 +99,8 @@ is nonreentrant and does not nest with the loader. [Memory layout](../MEMORY_LAY
 ```powershell
 make app_6502_EDIT app_6502_MODPLAY
 make app_z80_EDIT app_z80_MODPLAY
-scripts/test_file_picker.ps1 -Guest
-scripts/validate_memory.ps1 -Platform all -AppComs 'EDIT.COM VI.COM MODPLAY.COM'
+scripts/test/test_file_picker.ps1 -Guest
+scripts/validation/validate_memory.ps1 -Platform all -AppComs 'EDIT.COM VI.COM MODPLAY.COM'
 ```
 
 EDIT targets build matching VI/ELIB, and MODPLAY targets build the auxiliary

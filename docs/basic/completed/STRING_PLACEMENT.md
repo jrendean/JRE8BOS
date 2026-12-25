@@ -85,7 +85,7 @@ regression to a 2.5% improvement. These are sample emulator cycles, not new
 physical timing evidence or a promise for every program.
 
 ```powershell
-.\scripts\profile_basic.ps1 -Warm -IncludeDevice -IncludeStrings -Label string-placement
+.\scripts\performance\profile_basic.ps1 -Warm -IncludeDevice -IncludeStrings -Label string-placement
 ```
 
 `-IncludeStrings` is optional and adds a cold/warm LET workload; prior default

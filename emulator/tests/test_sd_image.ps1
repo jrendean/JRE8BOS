@@ -2,7 +2,7 @@ $ErrorActionPreference='Stop'
 $repoRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $runRoot=Join-Path $repoRoot ('output/emulator/image-settings-test/'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $runRoot -Force | Out-Null
-$builder=Join-Path $repoRoot 'scripts/create_sd_image.ps1'
+$builder=Join-Path $repoRoot 'scripts/build/create_sd_image.ps1'
 foreach($board in @('6502','z80')) {
     $staged=Join-Path $repoRoot "output/sd/$board"
     $stage=Join-Path $runRoot "$board selected stage zero.bin"

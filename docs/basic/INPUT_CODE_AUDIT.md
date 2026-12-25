@@ -100,17 +100,17 @@ No mandatory manual retest remains; deliberate overflow/bank fault reproduction
 is automated rather than a request to flood a physical keyboard/mouse queue.
 
 ```powershell
-scripts/test_portable_fixture.ps1 -Name basic-frontend-input -Sources @('tests/basic/frontend_input.c','src/apps/common/app_input_state.c') -SourcesZ80 @('src/apps/os/basic/basic_mouse_queue.c') -SymbolPrefix frontend_input -Z80Define FRONTEND_INPUT_Z80
-scripts/test_basic_mouse_queue.ps1
-scripts/test_basic_media.ps1
+scripts/test/test_portable_fixture.ps1 -Name basic-frontend-input -Sources @('tests/basic/frontend_input.c','src/apps/common/app_input_state.c') -SourcesZ80 @('src/apps/os/basic/basic_mouse_queue.c') -SymbolPrefix frontend_input -Z80Define FRONTEND_INPUT_Z80
+scripts/test/test_basic_mouse_queue.ps1
+scripts/test/test_basic_media.ps1
 # Existing matching module maps are needed for frontend-only builds:
-scripts/build_basic.ps1 -Machine 6502 -FrontendOnly
-scripts/build_basic.ps1 -Machine z80 -FrontendOnly
+scripts/build/build_basic.ps1 -Machine 6502 -FrontendOnly
+scripts/build/build_basic.ps1 -Machine z80 -FrontendOnly
 tests/basic/smoke.ps1 -Case retention-overflow,controls-sustained,batch-script
-scripts/validate_memory.ps1
+scripts/validation/validate_memory.ps1
 ```
 
-The frontend regression is also included in `scripts/test_basic.ps1`. Fresh
+The frontend regression is also included in `scripts/test/test_basic.ps1`. Fresh
 baseline frontend builds are under `output/experiments/basic-input-audit/before`;
 logs use `output/logs/basic-input-audit-*`. No external code is introduced.
 Continue remaining media/resource and app/SDK audit coverage separately.

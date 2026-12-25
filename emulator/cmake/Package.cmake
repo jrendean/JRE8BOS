@@ -11,7 +11,7 @@ install(TARGETS jre8emu jre8emu-desktop RUNTIME DESTINATION .)
 install(FILES package/README.md DESTINATION .)
 install(FILES package/run.ps1 DESTINATION .)
 install(FILES package/settings.example.ini DESTINATION emulator)
-install(FILES ../scripts/create_sd_image.ps1 DESTINATION scripts)
+install(FILES ../scripts/build/create_sd_image.ps1 DESTINATION scripts/build)
 install(FILES ../THIRD_PARTY.md ../LICENSE ../COPYRIGHT.md DESTINATION .)
 install(FILES README.md DESTINATION emulator)
 install(FILES docs/ACCURACY.md docs/DEVICE_REFERENCES.md docs/WORK_STATUS.md docs/DELIVERY.md

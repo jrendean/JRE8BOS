@@ -9,6 +9,17 @@ and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
 
+Repository scripts now use `build`, `test`, `validation`, `performance`,
+`utils` and `common` folders. All 126 formerly flat files have moved; Make,
+CI, editor tasks, imports, current documentation and portable bundles use
+their new paths. [Script guide](../scripts/README.md) and
+[migration/validation record](tools/SCRIPT_LAYOUT_20261224.md).
+Both complete native builds pass and all 173 frozen native images remain
+byte-identical. All eleven final root-suite groups, 29 configured static
+emulator host tests and extracted-package checks pass. No card update is
+required. Boards remain off at the owner's request; Z80 console stability
+remains a separate open issue.
+
 Application sources now mirror their staged categories: `os`, `utils`, `games`
 and `diag`, with app-linked shared code in `common`. VERADUMP, VERACOMP, VERAFX,
 BENCH and SIEVE ship in DIAG on both CPUs. Shell lookup is current directory,
@@ -118,7 +129,7 @@ still need measured size/stack gates.
 Renderer, wheel and filename acceptance remain closed.
 
 The selected serial-upload milestone is implemented as normal UTILS/SDRECV.COM
-on both CPUs and scripts/sd_upload.ps1. It supports 0..65535-byte binary files,
+on both CPUs and scripts/utils/sd_upload.ps1. It supports 0..65535-byte binary files,
 CRC/retry, explicit replacement and cancellation before FAT publication. Forty
 real-COM integration cases, PC fixtures, all 32 host tests and the full final
 root suite pass. The [physical follow-up](tools/SD_UPLOAD_PHYSICAL_20261224.md)

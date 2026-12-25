@@ -31,7 +31,7 @@ The earlier [PCM hardware checks](../completed/audio/MODPLAY_PCM_HARDWARE.md)
 are closed and do not need repeating.
 
 After cleaning SD staging, restore `MODS` with
-`scripts/stage_mod_samples.ps1 -Machine all -IncludeLocal`; copy that folder to
+`scripts/build/stage_mod_samples.ps1 -Machine all -IncludeLocal`; copy that folder to
 the physical cards too. Without `-IncludeLocal`, only generated samples are staged.
 
 ## Current contract
@@ -135,9 +135,9 @@ VERA PCM register behavior follows the
 
 ```text
 make system_6502 system_z80 app_6502_MODPLAY app_z80_MODPLAY
-scripts/test_mod.ps1 -Guest
-scripts/test_fat.ps1
-scripts/validate_memory.ps1 -Platform all -AppComs MODPLAY.COM
+scripts/test/test_mod.ps1 -Guest
+scripts/test/test_fat.ps1
+scripts/validation/validate_memory.ps1 -Platform all -AppComs MODPLAY.COM
 ```
 
 `-Guest -WarmOnly` checks real cached bare PAN/TAKME/PAN launches, without BANK

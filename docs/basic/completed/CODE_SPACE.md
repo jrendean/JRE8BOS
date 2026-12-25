@@ -54,7 +54,7 @@ SD-read counts are unchanged.
 Reproduce after a complete matching build and host-harness build:
 
 ```powershell
-.\scripts\profile_basic.ps1 -Warm -IncludeDevice -Label code-space
+.\scripts\performance\profile_basic.ps1 -Warm -IncludeDevice -Label code-space
 ```
 
 Local profiling logs use `code-space-selected`. The implementation keeps the

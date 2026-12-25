@@ -127,21 +127,21 @@ Raw transcripts and timing rows are frozen at
 `output/tests/raycast-refine/accepted-{6502,z80}-physical.txt` and
 `accepted-physical.csv`. Previous physical rows are preserved under
 `output/tests/raycast-portable/accepted-physical.csv`.
-Use `scripts/report_raycast_refine.ps1 -IncludePhysical` to validate and export
+Use `scripts/performance/report_raycast_refine.ps1 -IncludePhysical` to validate and export
 the [physical measurements](RAYCAST_REFINEMENT_PHYSICAL.csv).
 
 ## Evidence and reproduction
 
 Fresh baseline and selected artifacts, maps, images, exact input hashes and
 captured sources live under `output/tests/raycast-refine/{baseline,accepted}`.
-Use `scripts/profile_raycast_candidate.ps1` with `-CaptureSources`, then
+Use `scripts/performance/profile_raycast_candidate.ps1` with `-CaptureSources`, then
 `-Frozen -Scenarios`, for each CPU; use distinct driver-log names because the
 runner owns its benchmark log. Identical 6502 game/overlay hashes allow reuse
 of the compact4 game and scene checks for the selected default build.
 
 The selected package is staged in `output/sd/6502/GAMES` and
 `output/sd/z80/GAMES`, including RAYBENCH.COM. Managed emulator SD images are
-refreshed. No release ZIP is needed. `scripts/report_raycast_refine.ps1`
+refreshed. No release ZIP is needed. `scripts/performance/report_raycast_refine.ps1`
 checks captured sources and staged hashes and writes the linked evidence:
 
 - [Fixed work, paced pictures and video counts](RAYCAST_REFINEMENT_TIMING.csv)
@@ -155,7 +155,7 @@ held/released fire, reset and bounded overload run on both compilers. Native
 foreground-cache checks compare 4,800 full/sampled columns against the frozen
 independent raster and require every clean result to preserve all RAM bytes.
 The four-row transfer fixture checks all VRAM guards, page crossing and DATA1
-restoration. `scripts/test_raycast.ps1 -GuestOnly -Faults -Machine 6502,z80`
+restoration. `scripts/test/test_raycast.ps1 -GuestOnly -Faults -Machine 6502,z80`
 checks the staged game, cached restart, combat/HUD/audio, input release,
 cancellation, missing menu, corrupt engine and resource restoration.
 

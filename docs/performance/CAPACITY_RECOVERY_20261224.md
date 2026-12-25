@@ -56,11 +56,11 @@ the installed cc65/z88dk flags unchanged. System images reproduce the accepted
 
 The [baseline CSV](CAPACITY_BASELINE_20261224.csv) inventories all 128 current
 COMs, overlays, resident/stage images and ROMs. Reproduce it with
-`scripts/report_capacity.ps1 -OutDir <build-root> -CsvPath <report.csv>` after
+`scripts/validation/report_capacity.ps1 -OutDir <build-root> -CsvPath <report.csv>` after
 the normal strict memory gate. For a reused output tree, pass `-AppComs` with
 the declared whitespace-separated COM list to exclude old optional probes;
 the report fails if a selected COM is missing. The reporter and validator share read-only map
-decoders in `scripts/build_maps.ps1`; a missing map remains an error. The
+decoders in `scripts/common/build_maps.ps1`; a missing map remains an error. The
 existing human size report uses the same cc65 segment reader.
 
 CSV overlay image sizes exclude their 20-byte file headers. Code/RO/data fields
@@ -107,7 +107,7 @@ draft/cursor restoration, truncated recall/canaries and exact one-time sprite
 bytes. Both string versions pass all 65536 byte-pair exact differences,
 page-spanning equal/different/search/length cases, NUL/high-byte search,
 repeated-call stack cleanup and retained copy/wildcard behavior. Recipes are in
-`scripts/test_control.ps1`; baseline runs omit `JRE8BOS_NATIVE_STRINGS` and the
+`scripts/test/test_control.ps1`; baseline runs omit `JRE8BOS_NATIVE_STRINGS` and the
 native source. Receipts/logs are under `output/logs/capacity-20261224/`.
 
 ### Editor capacity
@@ -219,7 +219,7 @@ updated, so deploy them with the new library.
 
 The [update manifest](CAPACITY_UPDATE_20261224.csv) records byte counts, CRC32
 and SHA256 for 22 changed SD files (11 per CPU) and two separate ROM programmer
-images. `scripts/report_capacity_update.ps1` regenerates it from the baseline/
+images. `scripts/validation/report_capacity_update.ps1` regenerates it from the baseline/
 final inventories and refuses a changed build or mismatching staged SD copy.
 It reuses the established CRC32 helper; it does not hexdump or deploy files.
 The ordinary CPU-specific `output/sd` folders contain the verified new files.

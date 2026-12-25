@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$FixtureRoot)
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-if(!('Jre8Bos.VeraFlash.Wire' -as [type])) { Add-Type -Path (Join-Path $repo 'scripts/vera_flash_transport.cs') }
+if(!('Jre8Bos.VeraFlash.Wire' -as [type])) { Add-Type -Path (Join-Path $repo 'scripts/utils/vera_flash_transport.cs') }
 function Check([bool]$Value,[string]$Message) { if(!$Value) { throw $Message } }
 function Decode([byte[]]$Bytes) {
     $s=[IO.MemoryStream]::new($Bytes,$false)
@@ -32,7 +32,7 @@ public sealed class VeraFlashTestPort {
 '@
 }
 $tokens=$null; $parseErrors=$null
-$ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/vera_flash_backup.ps1'),[ref]$tokens,[ref]$parseErrors)
+$ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/utils/vera_flash_backup.ps1'),[ref]$tokens,[ref]$parseErrors)
 Check (!$parseErrors.Count) 'PC receiver script syntax failed.'
 $writer=$ast.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Send-Control'},$true)
 Check ($null -ne $writer) 'Control writer missing.'
@@ -139,7 +139,7 @@ foreach($suffix in @('','.partial','.json')) {
     $existing=$candidate+$suffix
     [IO.File]::WriteAllBytes($existing,[byte[]](1,2,3))
     $before=(Get-FileHash -LiteralPath $existing).Hash; $caught=$false
-    try { & (Join-Path $repo 'scripts/vera_flash_backup.ps1') -Port 'NOT_A_PORT' -OutFile $candidate }
+    try { & (Join-Path $repo 'scripts/utils/vera_flash_backup.ps1') -Port 'NOT_A_PORT' -OutFile $candidate }
     catch { if($_.Exception.Message -notmatch 'Refusing to overwrite') { throw }; $caught=$true }
     Check ($caught -and (Get-FileHash -LiteralPath $existing).Hash -eq $before) 'Existing backup was not protected.'
 }

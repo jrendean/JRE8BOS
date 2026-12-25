@@ -1,8 +1,8 @@
 param([Parameter(Mandatory=$true)][string]$FixtureRoot)
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-. (Join-Path $repo 'scripts/vera_fx_report.ps1')
-if(!('Jre8Bos.VeraFlash.Wire' -as [type])) { Add-Type -Path (Join-Path $repo 'scripts/vera_flash_transport.cs') }
+. (Join-Path $repo 'scripts/utils/vera_fx_report.ps1')
+if(!('Jre8Bos.VeraFlash.Wire' -as [type])) { Add-Type -Path (Join-Path $repo 'scripts/utils/vera_flash_transport.cs') }
 function Check([bool]$Value,[string]$Message) { if(!$Value) { throw $Message } }
 if(!('VeraFxMockPort' -as [type])) {
     Add-Type @'
@@ -26,14 +26,18 @@ function New-FxMockPort {
     return $global:Jre8BosFxFixture.Port
 }
 $sandbox=Join-Path $FixtureRoot 'pc capture with spaces'
-$scripts=Join-Path $sandbox 'scripts'
+$scripts=Join-Path $sandbox 'scripts/utils'
 New-Item -ItemType Directory -Force $scripts | Out-Null
-$source=[IO.File]::ReadAllText((Join-Path $repo 'scripts/capture_verafx.ps1'))
+$source=[IO.File]::ReadAllText((Join-Path $repo 'scripts/utils/capture_verafx.ps1'))
 $constructor='$script:port=[IO.Ports.SerialPort]::new($PortName,38400,[IO.Ports.Parity]::None,8,[IO.Ports.StopBits]::One)'
 Check ($source.Contains($constructor)) 'Port constructor changed; update external I/O fixture.'
 $entry=Join-Path $scripts 'capture_verafx.ps1'
 [IO.File]::WriteAllText($entry,$source.Replace($constructor,'$script:port=New-FxMockPort'))
-foreach($name in @('raycast_serial.ps1','vera_fx_report.ps1','vera_flash_transport.cs')) { Copy-Item (Join-Path $repo "scripts/$name") $scripts }
+foreach($relative in @('common/raycast_serial.ps1','utils/vera_fx_report.ps1','utils/vera_flash_transport.cs')) {
+    $target=Join-Path $sandbox "scripts/$relative"
+    New-Item -ItemType Directory -Force (Split-Path $target -Parent) | Out-Null
+    Copy-Item (Join-Path $repo "scripts/$relative") $target
+}
 $global:Jre8BosFxFixture=[pscustomobject]@{Port=$null;Replies=$null}
 try {
     foreach($board in @('6502','z80')) {

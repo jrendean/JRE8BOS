@@ -32,7 +32,7 @@ Build and stage:
 
 ```powershell
 make app_6502_VERAFX app_z80_VERAFX
-./scripts/stage_verafx.ps1
+./scripts/build/stage_verafx.ps1
 ```
 
 The updated files are actually present in the folders copied to the cards:
@@ -53,13 +53,13 @@ it twice and checks DIR. It retains raw serial and parsed observations even
 when well-formed FX results differ from the candidate model:
 
 ```powershell
-./scripts/capture_verafx.ps1 -Port COM3 -Machine 6502 -OutFile output/verafx-6502.json
-./scripts/capture_verafx.ps1 -Port COM4 -Machine z80 -OutFile output/verafx-z80.json
-./scripts/run_verafx_ram_z80.ps1 -Port COM4 -OutFile output/verafx-z80-ram.json
+./scripts/utils/capture_verafx.ps1 -Port COM3 -Machine 6502 -OutFile output/verafx-6502.json
+./scripts/utils/capture_verafx.ps1 -Port COM4 -Machine z80 -OutFile output/verafx-z80.json
+./scripts/utils/run_verafx_ram_z80.ps1 -Port COM4 -OutFile output/verafx-z80-ram.json
 ```
 
 The capture selects the reference 6502 or measured Z80 board expectations
-explicitly. Existing output files are refused. `scripts/test_verafx.ps1` exercises both
+explicitly. Existing output files are refused. `scripts/test/test_verafx.ps1` exercises both
 guest builds and the PC entry without boards. The physical comparisons
 cover these bounded digital operations, not all FX modes, electrical
 phase, analog audio or exact source-to-bitstream identity.

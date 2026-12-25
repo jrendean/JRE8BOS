@@ -1,6 +1,6 @@
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-if(!('Jre8Bos.VeraFlash.Wire' -as [type])) { Add-Type -Path (Join-Path $repo 'scripts/vera_flash_transport.cs') }
+if(!('Jre8Bos.VeraFlash.Wire' -as [type])) { Add-Type -Path (Join-Path $repo 'scripts/utils/vera_flash_transport.cs') }
 function Check([bool]$Value,[string]$Message) { if(!$Value) { throw $Message } }
 if(!('VeraBaudPort' -as [type])) {
     Add-Type @'
@@ -38,7 +38,7 @@ public sealed class VeraBaudPort {
 '@
 }
 $tokens=$null; $errors=$null
-$ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/vera_flash_backup.ps1'),[ref]$tokens,[ref]$errors)
+$ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/utils/vera_flash_backup.ps1'),[ref]$tokens,[ref]$errors)
 Check (!$errors.Count) 'Receiver syntax failed.'
 foreach($name in @('Send-Control','Switch-TransferBaud','Restore-Sd')) {
     $node=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name},$true)

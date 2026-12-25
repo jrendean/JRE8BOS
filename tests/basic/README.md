@@ -1,7 +1,7 @@
 Hardware-accepted on both systems (2026-12-03): [PSG effects](../../docs/completed/PSG_EFFECTS.md), all four focused commands passed; no further hardware check remains for this batch. Earlier completed BASIC/audio procedures below are historical, not recurring hardware requests.
 
 2026-12-05 [frontend input audit](../../docs/basic/INPUT_CODE_AUDIT.md):
-`scripts/test_basic.ps1` now includes the production frontend loss-ordering/bank
+`scripts/test/test_basic.ps1` now includes the production frontend loss-ordering/bank
 fault regression on both compilers, plus the existing mouse accumulator fixture.
 Locally detected loss must precede fresh retained button states, and a bank read
 fault must report loss in the current sample. These fault checks require no
@@ -39,7 +39,7 @@ lines and `STRING DATA CHECK COMPLETE`. This is the only hardware scenario for
 this change, already passed on both systems. The procedures below are
 feature-specific references, not recurring hardware requests.
 
-`scripts/test_overlay_read.ps1` checks the real loader with both production
+`scripts/test/test_overlay_read.ps1` checks the real loader with both production
 compilers: aligned/exact payload requests around 492/512-byte boundaries,
 payload/BSS guards, fault rejection, close-on-error and capture checkpoints.
 See [overlay-read measurements](../../docs/basic/completed/OVERLAY_READ_PERFORMANCE.md).
@@ -54,11 +54,11 @@ rejected even with valid CRCs. Source stays ordinary ASCII with the same limits.
 Reproduce the measured work after building the candidate:
 
 ```powershell
-./scripts/profile_basic.ps1 -IncludeDevice -Label memory-release
+./scripts/performance/profile_basic.ps1 -IncludeDevice -Label memory-release
 $env:JRE8BOS_BASIC_STACK='1'
 ./tests/basic/smoke.ps1 -Case @('memory-context','device-batch','stack-stress')
 Remove-Item Env:JRE8BOS_BASIC_STACK
-./scripts/measure_basic_compression.ps1
+./scripts/performance/measure_basic_compression.ps1
 ```
 
 Stack output is read-only sampled evidence, not a worst-case proof; the RLE
@@ -123,15 +123,15 @@ From the repository root:
 ```powershell
 make app_6502_BASIC app_z80_BASIC
 make test_basic
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -Full
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -Benchmark
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -ConversionsOnly
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -FunctionsOnly
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -StringsOnly
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -ArraysOnly
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -FlowOnly
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test_basic.ps1 -Guest -IoOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/test_basic.ps1 -Guest
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/test_basic.ps1 -Guest -Full
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/test_basic.ps1 -Guest -Benchmark
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/test_basic.ps1 -Guest -ConversionsOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/test_basic.ps1 -Guest -FunctionsOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/test_basic.ps1 -Guest -StringsOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/test_basic.ps1 -Guest -ArraysOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/test_basic.ps1 -Guest -FlowOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test/test_basic.ps1 -Guest -IoOnly
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/basic/smoke.ps1 -Case devices
 ```
 
@@ -173,7 +173,7 @@ precedence, nesting, type/syntax/range errors and failed-assignment preservation
 After building the guest harness with `-Guest`, `smoke.ps1 -Case devices` checks
 all declared capabilities on both CPU profiles, the CAPS.BAS example and its
 ASCII SAVE/reload. These declarations do not prove peripheral attachment.
-Run `scripts/test_basic.ps1 -Guest -Faults` (or `tests/basic/smoke.ps1 -Faults`
+Run `scripts/test/test_basic.ps1 -Guest -Faults` (or `tests/basic/smoke.ps1 -Faults`
 after building the harness) for missing,
 corrupt, truncated, wrong-CPU and old-version module checks. `-FlowOnly` runs
 the new loop/subroutine guest cases: signed/nested loops, zero-trip bodies,
@@ -296,8 +296,8 @@ least 1,200 cycles at 10 MHz, and checks other GPIO bits remain unchanged.
 This does not model ATtiny ISR timing or replace physical acceptance. See
 [the input/stack measurements](../../docs/basic/completed/INPUT_STACK_PERFORMANCE.md).
 
-For a frozen-candidate release sweep after `scripts/test_basic.ps1 -Guest`, run
-`scripts/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
+For a frozen-candidate release sweep after `scripts/test/test_basic.ps1 -Guest`, run
+`scripts/test/test_basic_release.ps1` (optional `-Machine 6502` or `-Machine z80`).
 It snapshots nine BASIC files, the kernel, GAME and TEXTDEMO; records revision and SHA-256
 manifest, and runs 38 functional cases plus all five header/load faults for
 each of seven modules on both CPUs. Read-only stack tracing is enabled throughout.
@@ -314,11 +314,11 @@ cold-start `controls`. Neither variant weakens the exact-total/no-loss assertion
 Both 6502 variants currently overflow the emulated adapter queue at 80 Hz;
 this is a retained failure, not a passing sustained-rate claim for 6502.
 
-After building the native guest harness with scripts/test_basic.ps1 -Guest:
+After building the native guest harness with scripts/test/test_basic.ps1 -Guest:
 
 ```powershell
-.\scripts\profile_basic.ps1 -Label current
-.\scripts\profile_basic.ps1 -Warm -IncludeDevice -Label warm-current
+.\scripts\performance\profile_basic.ps1 -Label current
+.\scripts\performance\profile_basic.ps1 -Warm -IncludeDevice -Label warm-current
 ```
 
 The five asserted workloads cover scalar arithmetic, numeric array writes,
@@ -367,7 +367,7 @@ the optimized candidate. It is included in the frozen release sweep (64 cases
 per CPU); see [measurements and hardware steps](../../docs/basic/completed/ARRAY_WRITE.md).
 
 For a frontend-only iteration after a complete matching engine build,
-scripts/build_basic.ps1 -Machine 6502 -FrontendOnly rebuilds the fixed image
+scripts/build/build_basic.ps1 -Machine 6502 -FrontendOnly rebuilds the fixed image
 from the existing engine map/payload. Use a complete build after engine changes.
 
 The default suite also runs test_basic_media.ps1 on both CPU compilers. It
@@ -391,7 +391,7 @@ CONTROLS case now starts movement during startup, then checks positive and
 negative streams, wheel and buttons: 600 reports at 80 Hz, exact signed totals,
 nonzero movement samples and zero loss. 125 Hz exceeds the current negotiated
 PS/2 sample rate and remains above measured host throughput; it is not a
-passing sustained-rate claim. `scripts/test_basic_mouse_queue.ps1` separately
+passing sustained-rate claim. `scripts/test/test_basic_mouse_queue.ps1` separately
 checks signed 16-bit overflow, chunking and loss reset using sim65.
 `adapter-recovery` injects four malformed frames into a running BASIC polling
 loop, requires a loss indication, then requires fresh movement without reboot.
@@ -413,7 +413,7 @@ phase without modifying the device model. The release runner includes these
 cases for both CPUs, alongside the original controls and controls-steady cases.
 
 For source-labelled Z80 loss diagnostics, rebuild the fixed frontend with
-`scripts/build_basic.ps1 -Machine z80 -FrontendOnly -InputDiagnostics`, using
+`scripts/build/build_basic.ps1 -Machine z80 -FrontendOnly -InputDiagnostics`, using
 matching existing module build outputs. Set JRE8BOS_BASIC_INPUT_TRACE=1 when
 running the adapter-recovery guest case to require the diagnostic banner,
 invalid-frame label and absence of a false adapter-overflow label. Use the

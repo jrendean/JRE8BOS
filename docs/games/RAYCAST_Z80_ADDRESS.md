@@ -121,11 +121,11 @@ is retained rather than overwritten with new measurements.
 App-only build:
 `make -o system_6502 -o system_z80 app_6502_RAYCAST app_z80_RAYCAST app_z80_RAYBENCH`.
 Copy the new RAYBENCH into the staged Z80 GAMES directory, then run
-`scripts/stage_raycast.ps1`. The user copies that folder to SD; there is no ZIP
+`scripts/build/stage_raycast.ps1`. The user copies that folder to SD; there is no ZIP
 handoff. `RAYCAST_Z80_SETUP=c` restores the preceding per-column setup and
 `RAYCAST_Z80_PACING=wait` restores the preceding wait behavior for comparison.
 
-`scripts/profile_raycast_z80_next.ps1` accepts
+`scripts/performance/profile_raycast_z80_next.ps1` accepts
 `-Root output/tests/raycast-z80-address -LogPrefix raycast-z80-address` to isolate
 this investigation. Frozen cases are `baseline`, `packet` and `queue-ready`;
 `-Scenarios -Frozen` runs their game scene probes where recorded. Use a PowerShell
@@ -134,11 +134,11 @@ array for multiple overrides, for example
 Selected defaults enable both packet setup and ready commands. Historical
 images/maps remain necessary for exact reproduction of saved measurements.
 
-`scripts/test_raycast_native.ps1 -Kernel columns -RegisterBatch` and
+`scripts/test/test_raycast_native.ps1 -Kernel columns -RegisterBatch` and
 `-Kernel half-columns -RegisterBatch`, each also with `-Reference`, run the
-focused transports. `scripts/test_raycast.ps1` incorporates this matrix;
+focused transports. `scripts/test/test_raycast.ps1` incorporates this matrix;
 `-GuestOnly -Faults -Machine z80` runs production gameplay/fault checks.
-Physical measurement uses `scripts/profile_raycast_boards.ps1 -Machine z80`.
+Physical measurement uses `scripts/performance/profile_raycast_boards.ps1 -Machine z80`.
 Frozen physical CSV/transcript are
 `output/tests/raycast-z80-address/selected-physical.{csv,txt}`;
-`scripts/report_raycast_z80_address.ps1 -IncludePhysical` publishes the evidence.
+`scripts/performance/report_raycast_z80_address.ps1 -IncludePhysical` publishes the evidence.

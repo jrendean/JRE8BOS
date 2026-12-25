@@ -17,11 +17,11 @@ follow-up package rather than altering these frozen files.
 ## Reproduction
 
 ```powershell
-scripts/test_basic.ps1 -Guest
-scripts/test_media.ps1
-scripts/test_psg.ps1
-scripts/validate_memory.ps1 -AppComs 'BASIC.COM VI.COM GAME.COM TEXTDEMO.COM'
-scripts/test_basic_release.ps1
+scripts/test/test_basic.ps1 -Guest
+scripts/test/test_media.ps1
+scripts/test/test_psg.ps1
+scripts/validation/validate_memory.ps1 -AppComs 'BASIC.COM VI.COM GAME.COM TEXTDEMO.COM'
+scripts/test/test_basic_release.ps1
 ```
 
 The release runner freezes BASIC, checks its hashes, enables the existing
@@ -149,7 +149,7 @@ establish sustained input throughput, a physical 255-byte boundary test or audio
 [MEMORY_REVIEW.md](../../completed/performance/MEMORY_REVIEW.md) publishes this format-13 candidate's
 before/after cold/warm cycles, module/SD/copy counts, COM/overlay/BSS sizes,
 14-bank/four-slot peak and rejected RLE experiment. Reproduce timing with
-`scripts/profile_basic.ps1 -IncludeDevice`; retain the before-memory snapshot.
+`scripts/performance/profile_basic.ps1 -IncludeDevice`; retain the before-memory snapshot.
 Those simulated cycles are distinct from physical elapsed time.
 
 At the time of this candidate, the [release checklist](BASIC_RELEASE_CHECKLIST.md)

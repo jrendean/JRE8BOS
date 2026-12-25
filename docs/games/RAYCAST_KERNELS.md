@@ -84,11 +84,11 @@ Build/stage with `make raycast`; `make test_raycast_guest` adds independent
 models, native probes, real guest lifecycle/input/combat/audio checks and
 missing/corrupt-module recovery. For unchanged base systems, the app-only build
 is `make -o system_6502 -o system_z80 app_6502_RAYCAST app_z80_RAYCAST`, followed
-by `scripts/stage_raycast.ps1`. Staging refreshes both managed emulator SD images.
-After separate model/native-probe runs, `scripts/test_raycast.ps1 -GuestOnly -Faults`
+by `scripts/build/stage_raycast.ps1`. Staging refreshes both managed emulator SD images.
+After separate model/native-probe runs, `scripts/test/test_raycast.ps1 -GuestOnly -Faults`
 runs just the production guest, memory gates and module-failure checks.
 
-`scripts/profile_raycast_kernels.ps1` rebuilds the combined selection, substitutes
+`scripts/performance/profile_raycast_kernels.ps1` rebuilds the combined selection, substitutes
 one C fallback at a time, records controlled updates, then restores/stages the
 combined build even after a failed measurement. Logs are under
 `output/logs/raycast-kernels-*`; source/artifact identities are retained in
@@ -97,7 +97,7 @@ combined build even after a failed measurement. Logs are under
 Fallback controls: `RAYCAST_FOREGROUND=c` selects the precomputed C compositor;
 `RAYCAST_Z80_CAST=c` selects inline C casting. The older standalone Z80 DDA
 experiment requires both `RAYCAST_Z80_CAST=c RAYCAST_GEOMETRY=native-both`.
-`scripts/build_raycast_engine.ps1 -Machine <cpu> -CProjection` builds the matching
+`scripts/build/build_raycast_engine.ps1 -Machine <cpu> -CProjection` builds the matching
 C projection module; stage it after building the frontend. A normal game build
 restores native projection. Existing wall/ray/transfer fallback controls remain.
 The 65C02 C-compositor benchmark ends at `$7D6B`, exceeding the release stack

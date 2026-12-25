@@ -35,7 +35,7 @@ Build products are written under `output/`. Ready-to-copy SD-card trees are in
 after the initial CPU-specific SDRECV.COM installation.
 After staging, each CPU's emulator `output/images/<cpu>/sdcard.img` is refreshed
 automatically. `emulator/run.ps1` also checks for manual staging edits before
-launching. To refresh directly, run `scripts/update_emulator_sd.ps1`; unchanged
+launching. To refresh directly, run `scripts/build/update_emulator_sd.ps1`; unchanged
 images are skipped. Close sessions using an image before rebuilding it.
 
 Host checks: `make test_control` covers input/cancellation/VERA regressions;

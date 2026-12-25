@@ -97,10 +97,10 @@ must be held fixed when isolating one change.
 
 Build with `make -o system_z80 app_z80_RAYCAST app_z80_RAYBENCH`, copy
 RAYBENCH.COM into `output/sd/z80/GAMES`, and run
-`scripts/stage_raycast.ps1 -Machine z80`. The tested frozen final artifacts
-were promoted without recompilation. `scripts/report_raycast_z80_dispatch.ps1`
+`scripts/build/stage_raycast.ps1 -Machine z80`. The tested frozen final artifacts
+were promoted without recompilation. `scripts/performance/report_raycast_z80_dispatch.ps1`
 checks selected/staged identities and regenerates the evidence CSVs.
-`scripts/test_raycast.ps1` includes both C/native ready-ray shards, ISR
+`scripts/test/test_raycast.ps1` includes both C/native ready-ray shards, ISR
 references and OUTI fixtures; `-GuestOnly -Faults -Machine z80` checks production.
 
 The combined Z80 GAMES handoff is complete. COM4 confirms 158.76/142.34 ms

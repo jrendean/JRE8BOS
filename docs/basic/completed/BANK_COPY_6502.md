@@ -43,7 +43,7 @@ hardware speedups have not been timed. The [baseline](BASIC_WARM_PROFILE.csv)
 and [candidate counters](BANK_COPY_6502_PROFILE.csv) retain full attribution.
 
 ```powershell
-.\scripts\profile_basic.ps1 -Machine 6502 -Warm -IncludeDevice -Label bank-copy
+.\scripts\performance\profile_basic.ps1 -Machine 6502 -Warm -IncludeDevice -Label bank-copy
 ```
 
 The shared bank probe additionally checks lengths 0, 1, 15, 16, 17, 31, 32, 33,

@@ -5,11 +5,11 @@
   checks the generated 6502 buffer stores remain unindexed.
 - `make test_raycast_guest`: build/stage both matching COM/OVL sets and run native acceptance
   through the existing emulator library. Base SD system staging must exist.
-- `scripts/test_raycast.ps1 -Guest -Machine 6502` (or `z80`): use already staged
+- `scripts/test/test_raycast.ps1 -Guest -Machine 6502` (or `z80`): use already staged
   binaries for one board. Portable fixtures still cover both compilers.
-- `scripts/test_raycast.ps1 -GuestOnly -Faults`: run only staged guest lifecycles,
+- `scripts/test/test_raycast.ps1 -GuestOnly -Faults`: run only staged guest lifecycles,
   memory gates and missing/corrupt-module recovery after separate model/probe runs.
-- `scripts/test_raycast_native.ps1 -Kernel columns` / `-Kernel half-columns`:
+- `scripts/test/test_raycast_native.ps1 -Kernel columns` / `-Kernel half-columns`:
   compare all VRAM, page crossing, exact DATA0/DATA1 write counts and restoration;
   add `-Reference` for the C transport.
 

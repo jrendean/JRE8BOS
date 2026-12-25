@@ -115,16 +115,16 @@ Defaults now enable `RAYCAST_Z80_SHAPE_PACK`, `RAYCAST_Z80_PRODUCT_PAIR` and
 `RAYCAST_Z80_FRAME_RAYS`; `off` retains their respective previous paths. The
 frame option requires the native Z80 angle-cache adapter. For new isolated
 experiments, explicitly disable the other new options. Packed table generation
-is in `scripts/generate_raycast_shapes.ps1`; the full table remains its C fallback.
+is in `scripts/build/generate_raycast_shapes.ps1`; the full table remains its C fallback.
 
 Build with `make -o system_z80 app_z80_RAYCAST app_z80_RAYBENCH`, copy RAYBENCH.COM
-into `output/sd/z80/GAMES`, then run `scripts/stage_raycast.ps1 -Machine z80`.
+into `output/sd/z80/GAMES`, then run `scripts/build/stage_raycast.ps1 -Machine z80`.
 The passing `batch` artifacts were promoted and staged without recompilation;
 make defaults were changed to select their explicit options.
-`scripts/test_raycast.ps1` includes packed shapes, camera products and both frame
+`scripts/test/test_raycast.ps1` includes packed shapes, camera products and both frame
 shards; `-GuestOnly -Faults -Machine z80` runs production checks. Profile with
 `-Root output/tests/raycast-z80-tight -LogPrefix raycast-z80-tight`; use frozen
-`batch` for the final comparison. `scripts/report_raycast_z80_tight.ps1` verifies
+`batch` for the final comparison. `scripts/performance/report_raycast_z80_tight.ps1` verifies
 root/staged identities and regenerates the evidence CSVs.
 
 Copy `output/sd/z80/GAMES`, including RAYCAST.COM and RAYBENCH.COM, to Z80 and
@@ -132,5 +132,5 @@ leave COM4 at root for the automatic comparison. No 6502 update or ZIP is needed
 
 That handoff is complete. Frozen physical evidence is
 `output/tests/raycast-z80-tight/selected-physical.{csv,txt}`; regenerate its CSV
-with `scripts/report_raycast_z80_tight.ps1 -IncludePhysical`. No further update
+with `scripts/performance/report_raycast_z80_tight.ps1 -IncludePhysical`. No further update
 is needed for this selection.

@@ -241,13 +241,13 @@ Evidence is under `output`: `input-stack-*.log`, `input-final-*.log`,
 and `val-before-z80.log` / `val-after-z80.log`. Baseline binaries/maps are retained
 under `output/tests/input-performance/before`.
 
-After building the guest harness with `scripts/test_basic.ps1 -Guest`, use
+After building the guest harness with `scripts/test/test_basic.ps1 -Guest`, use
 `tests/basic/smoke.ps1 -Machine 6502 -Case transport`. Optional `-SystemRoot`
 selects a SYSTEM.BIN snapshot organized by CPU; `-BasicRoot` independently
 selects the BASIC package. Use `-Case performance` with
 `JRE8BOS_BASIC_TIMING=1` for the OS comparison. Set `JRE8BOS_BASIC_STACK=1` and
 run `string-depth`, `functions`, `conversions`, `arrays` and `stack-stress` for
-stack observations. Run `scripts/validate_memory.ps1` after builds.
+stack observations. Run `scripts/validation/validate_memory.ps1` after builds.
 
 ## Hardware checks (passed on both CPUs, user report 2026-11-30)
 

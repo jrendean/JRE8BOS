@@ -18,7 +18,7 @@ For headless execution, from this folder:
 ```
 
 ROMs, STAGE0, SYSTEM and applications are not bundled. To build an SD image
-from an existing staged guest folder, use `scripts/create_sd_image.ps1 -Source
+from an existing staged guest folder, use `scripts/build/create_sd_image.ps1 -Source
 C:/JRE8BOS/output/sd/6502 -Destination C:/JRE8BOS/6502/new.img`. The destination
 must be new. The desktop Settings dialog also invokes this image builder.
 Configure the other CPU's ROM/image in Settings before switching profiles.

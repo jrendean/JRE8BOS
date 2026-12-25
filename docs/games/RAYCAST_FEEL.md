@@ -115,7 +115,7 @@ Visual refresh is still much slower than the 10 Hz control sampling.
   restoration, setup cancellation, missing menu and corrupt engine recovery.
 
 Reproduce the shipped suite with `make test_raycast_guest`. Additional focused
-commands are `scripts/test_raycast_native.ps1 -Kernel wall` and the same command
+commands are `scripts/test/test_raycast_native.ps1 -Kernel wall` and the same command
 with `-Reference`. Model/map/wall fixtures are included in `make test_raycast`.
 The six-color native/C and C-only wall fixtures were also run directly after
 their boundary coverage was expanded. Logs live in `output/logs/raycast-feel-*`;

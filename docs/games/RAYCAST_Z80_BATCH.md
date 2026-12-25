@@ -90,18 +90,18 @@ by building today's defaults. Selected root/staged artifacts match `page-fills`.
 
 Reproduce the selected build with
 `make -o system_z80 app_z80_RAYCAST app_z80_RAYBENCH`; copy RAYBENCH.COM into
-`output/sd/z80/GAMES`, then run `scripts/stage_raycast.ps1 -Machine z80`.
-`scripts/test_raycast.ps1` includes the new ratio/fill fixtures;
+`output/sd/z80/GAMES`, then run `scripts/build/stage_raycast.ps1 -Machine z80`.
+`scripts/test/test_raycast.ps1` includes the new ratio/fill fixtures;
 `-GuestOnly -Faults -Machine z80` runs production gameplay and module-fault checks.
-Use `scripts/profile_raycast_z80_next.ps1` with
+Use `scripts/performance/profile_raycast_z80_next.ps1` with
 `-Root output/tests/raycast-z80-batch -LogPrefix raycast-z80-batch`; `-Frozen`
 uses saved binaries, `-Scenarios` probes scenes, and `-NoCost` screens with the
 same cycle/pixel/stack checks without per-instruction phase attribution.
-`scripts/report_raycast_z80_batch.ps1 -IncludePhysical` regenerates these CSVs
+`scripts/performance/report_raycast_z80_batch.ps1 -IncludePhysical` regenerates these CSVs
 after verifying selected/staged identities. The selected physical CSV/transcript
 are frozen as `output/tests/raycast-z80-batch/selected-physical.{csv,txt}`.
 
 Handoff completed: the user copied the whole `output/sd/z80/GAMES` folder,
 including RAYCAST.COM, RAYBENCH.COM and RAYENG.OVL.
-`scripts/profile_raycast_boards.ps1 -Machine z80` passed and left COM4 at root.
+`scripts/performance/profile_raycast_boards.ps1 -Machine z80` passed and left COM4 at root.
 No further SD update is needed for this batch; no ZIP was created.

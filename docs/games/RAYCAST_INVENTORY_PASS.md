@@ -87,7 +87,7 @@ Other scenes, 80 mode, subjective presentation and heard audio remain separate.
 
 ## Validation and memory
 
-`scripts/test_raycast.ps1 -Guest -Faults` passes on both CPUs. It includes
+`scripts/test/test_raycast.ps1 -Guest -Faults` passes on both CPUs. It includes
 independent arithmetic, map, full-angle cached/fused ray, traversal, projection,
 wall/foreground and order fixtures; native/reference full/half transport;
 source-page crossing and untouched VRAM/record guards; complete guest lifecycle,
@@ -116,13 +116,13 @@ do not divide their totals by the pose-to-frame timer.
 ## Reproduction and hardware handoff
 
 Build with `make -o system_6502 -o system_z80 app_6502_RAYCAST app_z80_RAYCAST`,
-then `scripts/stage_raycast.ps1`. `scripts/profile_raycast_inventory.ps1 -Snapshot`
+then `scripts/build/stage_raycast.ps1`. `scripts/performance/profile_raycast_inventory.ps1 -Snapshot`
 captures selected artifacts and compares 80/40/40R with the saved
 `output/tests/raycast-inventory/baseline/<cpu>` snapshots. Add `-Scenarios` for
 scene probes. Baseline images/maps were freshly built from `7dfdd51` before
 editing; they are ignored artifacts, not reconstructed from arbitrary current
-output. `scripts/profile_raycast_compiler.ps1` isolates the rejected per-unit
-experiment; `scripts/report_raycast_inventory.ps1` produces the evidence CSVs.
+output. `scripts/performance/profile_raycast_compiler.ps1` isolates the rejected per-unit
+experiment; `scripts/performance/report_raycast_inventory.ps1` produces the evidence CSVs.
 
 Handoff uses `output/sd/6502/GAMES` and `output/sd/z80/GAMES`, following the
 user's preference to copy the staged GAMES folder to each SD card directly.
@@ -137,5 +137,5 @@ stability, attacked sound, pause/help return and Q cleanup. The user reports
 both staged folders installed; both then passed the checked serial lifecycle
 run and were left at root prompts. Physical timing
 and visual/audio acceptance remain separate from console smoke checks.
-`scripts/test_raycast_serial.ps1` is only a paced UART lifecycle smoke check,
+`scripts/test/test_raycast_serial.ps1` is only a paced UART lifecycle smoke check,
 not a visual/audio/FPS or held-SNES acceptance test.

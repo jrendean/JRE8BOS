@@ -33,7 +33,7 @@ files are `output/sd/<cpu>/DIAG/VERACOMP.COM`; hashes are recorded at
 PC files. Copy the CPU-specific COM onto the corresponding card.
 `make test_vera_compat` generates the emulator reference JSON files under
 `output/logs/vera-compat/`; restage the package with
-`scripts/stage_vera_compat.ps1` afterward to include them in the ZIP. Comparison
+`scripts/build/stage_vera_compat.ps1` afterward to include them in the ZIP. Comparison
 is optional: omit `-CompareWith` if no reference has been generated yet.
 In an unpacked ZIP, use its `scripts/` directory and the included
 `6502/6502-reference.json` or `z80/z80-reference.json` for comparison instead
@@ -59,7 +59,7 @@ With the 6502 board at its root shell prompt on COM3 and other terminal software
 closed, run from the repository root:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\capture_vera_compat.ps1 -Port COM3 -OutFile .\output\vera-compat-6502.json -CompareWith .\output\logs\vera-compat\6502-reference.json
+powershell -ExecutionPolicy Bypass -File .\scripts\utils\capture_vera_compat.ps1 -Port COM3 -OutFile .\output\vera-compat-6502.json -CompareWith .\output\logs\vera-compat\6502-reference.json
 ```
 
 For Z80 use COM4 and the Z80 reference/output filename. There are no jumper
@@ -89,7 +89,7 @@ Malformed, reordered, duplicated and truncated reports are rejected.
 
 `make test_vera_compat` runs the actual COM files through the existing emulator,
 twice per CPU with cached bare-name loading, followed by DIR and base-image
-preservation. `scripts/test_vera_compat.ps1` expects the apps already built.
+preservation. `scripts/test/test_vera_compat.ps1` expects the apps already built.
 The focused CTest `vera_compat_probe` runs the shared sampling C through the
 production rev4 device and an independent synthetic banked-register fixture;
 the synthetic fixture is not an R48 device implementation or hardware oracle.

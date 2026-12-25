@@ -8,7 +8,7 @@ see [audit coverage/findings](docs/audit/CODE_AUDIT_FINDINGS.md).
 
 Follow-up reviewed 2026-12-11: [source comparisons, local history, remaining
 closure conditions and verification](docs/completed/audit/PROVENANCE_REVIEW.md).
-Run `powershell -File scripts/verify_provenance.ps1` for offline payload and
+Run `powershell -File scripts/validation/verify_provenance.ps1` for offline payload and
 retained-notice integrity checks. These checks do not establish missing rights.
 The [2026-12-24 provenance/licensing handoff](docs/audit/PROVENANCE_PENDING.md)
 records the selected follow-up, retrieval limits and concrete evidence needed

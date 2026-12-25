@@ -79,11 +79,11 @@ checks and are not inherited by subsequent loader optimizations.
 
 ## Validation and deployment
 
-- `scripts/test_overlay_read.ps1`: both production compilers, boundary/fault fixture.
-- `scripts/test_basic_release.ps1 -Machine 6502` and `-Machine z80`: frozen
+- `scripts/test/test_overlay_read.ps1`: both production compilers, boundary/fault fixture.
+- `scripts/test/test_basic_release.ps1 -Machine 6502` and `-Machine z80`: frozen
   BASIC/SYSTEM packages, continuous 3000-report input at 80 Hz, overflow/recovery,
   Ctrl-C, SAVE/reload, maximum source, stack and all module-fault cases.
-- `scripts/validate_memory.ps1`: unchanged region/stack limits.
+- `scripts/validation/validate_memory.ps1`: unchanged region/stack limits.
 - Both VI builds are compared byte-for-byte with the accepted packages.
 
 All 126 frozen guest cases pass (63 per CPU), including all 70 module-fault

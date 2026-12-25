@@ -10,7 +10,7 @@ prototype under `src/firmware/Input/`.
 The repository-wide setup now keeps the portable toolchain under
 `C:\JRE8BOS-Tools\avr8-gnu-toolchain` and AVRDUDE under
 `C:\JRE8BOS-Tools\avrdude`. See [../GETTING_STARTED.md](../../GETTING_STARTED.md)
-and dot-source `scripts\activate_toolchain.ps1` from the repository root.
+and dot-source `scripts\utils\activate_toolchain.ps1` from the repository root.
 
 Primary setup reference:
 

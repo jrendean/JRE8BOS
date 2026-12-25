@@ -176,7 +176,7 @@ foreach($board in $Machine) {
 '@
     [IO.File]::WriteAllText((Join-Path $staged 'STRBANK.BAS'),$stringDataPrefix+"`n"+$flowPadding+"30000 DATA `"banked`",7,`"tail`"`n",[Text.Encoding]::ASCII)
     $image=Join-Path $runRoot "$board-$case.img"
-    & (Join-Path $repoRoot 'scripts/create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
+    & (Join-Path $repoRoot 'scripts/build/create_sd_image.ps1') -Source $staged -Destination $image | Out-Null
     $before=(Get-FileHash -LiteralPath $image).Hash
     $clockLabel=if($case -eq 'sieve' -and $env:JRE8BOS_SIEVE_HZ){"$env:JRE8BOS_SIEVE_HZ Hz"}else{'10 MHz'}
     Write-Host "RUN: $board BASIC $case (unthrottled, simulated $clockLabel)"

@@ -43,7 +43,7 @@ not hardware cycle-counter measurements or scanout latency.
 
 ## Evidence and validation
 
-Run `scripts/test_raycast_board_bench.ps1` to build both diagnostics, check memory
+Run `scripts/test/test_raycast_board_bench.ps1` to build both diagnostics, check memory
 gates, copy `RAYBENCH.COM` into each staged GAMES folder, refresh emulator images,
 and test the full sequence. No ordinary system build includes this optional app.
 The 6502 frontend ends at `$7CCB`, preserving the `$7D00` gate; observed software
@@ -125,13 +125,13 @@ SD cards, including `RAYBENCH.COM` and matching `RAYENG.OVL`. Normal RAYCAST rem
 available. There is no release/ZIP, firmware, ROM, SYSTEM or adapter update.
 
 With both boards at root shell prompts and controls untouched, run
-`scripts/profile_raycast_boards.ps1` (COM3=6502, COM4=Z80, 38400 8N1). It checks
+`scripts/performance/profile_raycast_boards.ps1` (COM3=6502, COM4=Z80, 38400 8N1). It checks
 the installed benchmark size, launches `GAMES/RAYBENCH`, validates marker/work
 records, writes UART wall times to `output/logs/raycast-board-physical.csv`, and
 requires completion plus a root prompt. Failure/cancellation is never accepted
 as a completed timing run. Raw transcripts retain the installed directory listing
 and every result. `-Machine 6502` or `-Machine z80` selects one board.
 
-`scripts/report_raycast_boards.ps1 -IncludePhysical` publishes both completed
+`scripts/performance/report_raycast_boards.ps1 -IncludePhysical` publishes both completed
 physical runs and emulator/source/artifact evidence. Heard audio and user
 preference for scanlines are separate from this muted diagnostic.

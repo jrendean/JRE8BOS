@@ -128,7 +128,7 @@ fall back to checked SD loading. Bare and LET-prefixed string/MID$ assignments
 avoid no-op preparation. String commits run in BASICCTL after evaluation has
 unwound; its cache fits the existing gap before the retained-input ring.
 No extra bank/catalog slot is consumed. BASICIO owns LED binding through the
-shared driver. Run scripts/profile_basic.ps1 for asserted before/after workloads.
+shared driver. Run scripts/performance/profile_basic.ps1 for asserted before/after workloads.
 
 Graphical PRINT and LOCATE use the shared 40x30 renderer. PRINT evaluates one
 item into its existing mailbox before yielding to BASICCTL, then resumes in

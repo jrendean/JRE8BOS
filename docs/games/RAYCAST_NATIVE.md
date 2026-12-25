@@ -113,7 +113,7 @@ that reserved window. The 65C02 engine has only 16 bytes of remaining space.
 ```
 make raycast
 make test_raycast_guest
-powershell -NoProfile -File scripts/test_raycast_kernels.ps1
+powershell -NoProfile -File scripts/test/test_raycast_kernels.ps1
 ```
 
 The kernel matrix asserts equal checksums and isolated gains for the accepted

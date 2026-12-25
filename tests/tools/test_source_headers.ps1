@@ -1,8 +1,8 @@
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $work=Join-Path $repo ('output/tests/source-headers/'+[guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Force "$work/scripts" | Out-Null
-Copy-Item -LiteralPath "$repo/scripts/apply_source_headers.ps1" -Destination "$work/scripts/apply_source_headers.ps1"
+New-Item -ItemType Directory -Force "$work/scripts/utils" | Out-Null
+Copy-Item -LiteralPath "$repo/scripts/utils/apply_source_headers.ps1" -Destination "$work/scripts/utils/apply_source_headers.ps1"
 $utf8=New-Object Text.UTF8Encoding($false)
 function Check($condition,$message){if(!$condition){throw $message}}
 $fixtures=@(
@@ -29,7 +29,7 @@ function Inventory {
     $rows+=[pscustomobject]@{Path='vendor.bin';Class='Existing third-party record';ProposedAction='Preserve existing bytes/notices';HeaderStyle='';SHA256=(Get-FileHash "$work/vendor.bin").Hash}
     $rows | Export-Csv $inventory -NoTypeInformation
 }
-function Run-Headers([switch]$Apply,[string]$License='MIT'){& "$work/scripts/apply_source_headers.ps1" -Inventory $inventory -License $License -Holder 'Test Owner' -Apply:$Apply}
+function Run-Headers([switch]$Apply,[string]$License='MIT'){& "$work/scripts/utils/apply_source_headers.ps1" -Inventory $inventory -License $License -Holder 'Test Owner' -Apply:$Apply}
 Inventory
 $before=@($fixtures | ForEach-Object {(Get-FileHash (Join-Path $work $_.path)).Hash})
 Run-Headers | Out-Null

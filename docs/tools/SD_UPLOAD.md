@@ -22,8 +22,8 @@ include the updated HELP and the preceding capacity changes.
 From the repository root on the PC:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\sd_upload.ps1 -Port COM3 -InFile .\myfile.bin -Destination A:/MYFILE.BIN
-powershell -ExecutionPolicy Bypass -File .\scripts\sd_upload.ps1 -Port COM4 -InFile .\output\z80\HELP.COM -Destination A:/OS/HELP.COM -Replace
+powershell -ExecutionPolicy Bypass -File .\scripts\utils\sd_upload.ps1 -Port COM3 -InFile .\myfile.bin -Destination A:/MYFILE.BIN
+powershell -ExecutionPolicy Bypass -File .\scripts\utils\sd_upload.ps1 -Port COM4 -InFile .\output\z80\HELP.COM -Destination A:/OS/HELP.COM -Replace
 ```
 
 The script launches `SDRECV <path>` automatically. Existing files are refused

@@ -29,7 +29,7 @@ current zone and shows the next-zone/final-clear action.
 Frozen candidates are in `output/tests/raycast-campaign/accepted/{6502,z80}`.
 The baseline is a byte-identical copy of the physically validated performance
 selection, with its existing benchmark/scene logs reused. Run
-`scripts/report_raycast_campaign.ps1` to verify promoted identities, source
+`scripts/performance/report_raycast_campaign.ps1` to verify promoted identities, source
 captures, first-zone viewport pixels, benchmark/scene completeness and memory.
 Historical performance reports are preserved separately.
 
@@ -56,7 +56,7 @@ audio, cleanup, cached relaunch and sustained-input checks also apply. The
 module fault suite includes missing/corrupt overlays and a valid-envelope CRC
 with an old private revision, to exercise the game's ABI guard.
 
-The final staged `scripts/test_raycast.ps1 -GuestOnly -Faults` run passes on
+The final staged `scripts/test/test_raycast.ps1 -GuestOnly -Faults` run passes on
 both CPUs with `JRE8BOS_RAYCAST_STREAM_HZ=30` and
 `JRE8BOS_RAYCAST_MIXED_STREAM=1`: all six 80/40/40R stream cases release cleanly,
 drain their queues and report zero drops. Each device sends 30 reports/second.
@@ -74,7 +74,7 @@ Machine-readable evidence: [timing](RAYCAST_CAMPAIGN_TIMING.csv),
 
 ## Physical lifecycle validation
 
-On 2026-12-10, `scripts/test_raycast_serial.ps1 -CheckStaged -LogPrefix
+On 2026-12-10, `scripts/test/test_raycast_serial.ps1 -CheckStaged -LogPrefix
 raycast-campaign` passed on COM3 (6502) and COM4 (Z80), 38400 baud. Installed
 sizes of all four game files and both checked overlay headers match the staged
 selection. Each board completed two launches, help/return, discrete movement,

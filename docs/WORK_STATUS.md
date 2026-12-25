@@ -17,8 +17,17 @@ their new paths. [Script guide](../scripts/README.md) and
 Both complete native builds pass and all 173 frozen native images remain
 byte-identical. All eleven final root-suite groups, 29 configured static
 emulator host tests and extracted-package checks pass. No card update is
-required. Boards remain off at the owner's request; Z80 console stability
-remains a separate open issue.
+required. Z80 console stability remains a separate open issue. The owner
+subsequently powered the Z80 for a
+[UART/input isolation follow-up](hardware/Z80_CONSOLE_STABILITY_20261224.md).
+Direct UART and resident-input probes both pass matched 90-second open/closed
+port idle comparisons, return to the shell and retain identical same-boot
+RAM/code/vector CRCs. The ordinary shell also passes one 90-second open and
+two 90-second closed/reopen intervals. The port is closed with the board at
+its root prompt and temporary files removed. These results do not establish
+a cause or close the earlier stalls; a keyboard-only comparison with the
+serial adapter disconnected remains the next owner-assisted check. No
+speculative production change is applied.
 
 Application sources now mirror their staged categories: `os`, `utils`, `games`
 and `diag`, with app-linked shared code in `common`. VERADUMP, VERACOMP, VERAFX,

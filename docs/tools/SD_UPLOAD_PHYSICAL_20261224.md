@@ -161,6 +161,14 @@ The separate [PC readback change](SD_UPLOAD_PC_READBACK_20261224.md) passes its
 affected fixtures and actual create/replace/empty/refusal workflows on both
 boards, plus maximum-size and cancellation checks on 6502.
 
+A later [UART/input isolation follow-up](../hardware/Z80_CONSOLE_STABILITY_20261224.md)
+establishes valid direct-UART and resident-input heartbeat baselines on the
+powered Z80. Both pass matched 90-second open/closed port intervals, return to
+the shell and preserve same-boot RAM CRCs. Their cleanup removes the retained
+`VC1EE89D` files and new temporary probe files. The low-page `RESET` CRC is a
+per-boot RAM observation, not a cross-boot initialized-vector reference. Earlier
+stalls remain unresolved; these passing runs do not establish their cause.
+
 Both emulator VI save workflows pass with four-sector clusters and the corrected
 writer. Both physical boards' VI and EDIT checks also pass: each loads two multi-sector
 text files, saves both, switches buffers, exits and matches independent stored

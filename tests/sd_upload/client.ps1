@@ -61,4 +61,13 @@ $ErrorActionPreference='Continue'
 $output=& $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'scripts/sd_upload.ps1') -Port INVALID -InFile $large -Destination A:/LARGE.BIN 2>&1
 $result=$LASTEXITCODE; $ErrorActionPreference='Stop'
 if(!$result -or ($output -join "`n") -notmatch 'up to 65535'){throw 'Oversized file reached serial initialization'}
+foreach($skip in @($false,$true)) {
+    $arguments=@('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $repo 'scripts/sd_upload.ps1'),'-Port','INVALID','-InFile',$small,'-Destination','A:/UTILS/CRC32.COM')
+    if($skip){$arguments+='-NoReadback'}
+    $ErrorActionPreference='Continue';$output=& $shell @arguments 2>&1;$result=$LASTEXITCODE;$ErrorActionPreference='Stop'
+    if(!$result){throw 'Invalid port unexpectedly opened'}
+    $guarded=($output -join "`n") -match 'requires -NoReadback'
+    if($guarded -eq $skip){throw 'Verifier bootstrap guard did not reject before serial I/O or accept explicit -NoReadback'}
+}
 Write-Output 'PASS: PC upload client boundary sizes, CRC/retry, failure/cancel/commit safety and preflight guards'
+& (Join-Path $PSScriptRoot 'readback.ps1')

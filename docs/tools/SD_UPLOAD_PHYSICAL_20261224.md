@@ -114,6 +114,53 @@ New evidence: `z80/cleanup-after-reset.log`, `reset-inspection.txt`,
 the empty-response `ram-check-console.txt` under the same log root. The temporary
 probe's emulator evidence is under `output/experiments/sd-upload-physical-20261224/syscrc-guest/`.
 
+### Persistent-port and vector follow-up
+
+The owner confirms TX/RX/ground-only serial wiring and that the physical reset
+button normally works, but power cycling is needed during these stalls. After
+power cycling, the persistent-port probe passes four complete SYSTEM RAM CRCs
+(`C3B93AE1`): before editor use, after VI, after EDIT and after 64 further STATUS
+commands. The editor changes are independently verified on disk, and its scratch
+files are removed. Five quick reopen cycles, another 24 reopen cycles after
+0.5/2/5-second gaps, and open-port idle periods of 5/15/30 seconds all pass.
+
+A matched longer comparison reproduces a failure: STATUS completes after 90
+seconds with the port open, but stops at `sta` after 90 seconds closed/reopened.
+No SD operations occur in that comparison. Port closure is an observed boundary,
+not an established electrical or software cause.
+
+To investigate possible vector corruption, a read-only probe records RESET
+`5DB0B2A8` for `$0000-$00FF`, OSVEC `ACAACC8F` for the 108-byte table at `$FD00`,
+GATE `5FC6310A` for the three-byte jump at `$FD80`, and SYSTEM `C3B93AE1`.
+The OS-vector and gate values independently match a reconstruction from SDK
+field order, `os_init` assignments and the linked SYSTEM map. The probe's four
+CRCs also pass an independent host-RAM oracle in the emulator.
+
+The temporary raw-UART controller initially expects the wrong line ending and
+does not establish a valid heartbeat; recovery gets no serial response, and the
+owner reports a blank VERA display with video signal. This is not a passing raw
+UART comparison or evidence isolating a particular driver. After power cycling,
+the vector/code references still match and the two raw-probe files are removed.
+
+A later ordinary VI save reports Written, but the vector/editor observer then
+times out awaiting the shell. Its prompt parser is stricter than the earlier
+UI observer, so that timeout alone cannot establish a new CPU freeze. Subsequent
+Enter/quit recovery gets only partial `JRE8BOS` text and no working prompt. No
+post-failure RAM/vector snapshot is obtained. The `VC1EE89D` scratch directory
+with VECCHK.COM and ONE.TXT remains pending cleanup after power cycling.
+
+The reset design clears ROM-disable on physical reset; if reset reaches both
+CPU and MMU correctly, overwritten RAM vectors alone should not prevent ROM
+boot. Installed-board reset/clock/MMU behavior at failure has not been captured,
+and corruption at the actual failure is not ruled out. The stability issue stays
+open; speculative production changes are not made. Evidence includes
+`persistent-*`, `idle-*`, `long-idle-*`, `vector-reference.json`, `vectors-*`,
+`raw-*`, `final-probe-cleanup.txt` and `vector-editor-*` under the Z80 log folder.
+
+The separate [PC readback change](SD_UPLOAD_PC_READBACK_20261224.md) passes its
+affected fixtures and actual create/replace/empty/refusal workflows on both
+boards, plus maximum-size and cancellation checks on 6502.
+
 Both emulator VI save workflows pass with four-sector clusters and the corrected
 writer. Both physical boards' VI and EDIT checks also pass: each loads two multi-sector
 text files, saves both, switches buffers, exits and matches independent stored

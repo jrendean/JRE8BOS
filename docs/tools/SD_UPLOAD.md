@@ -15,7 +15,8 @@ archives, resume a transfer after restarting the app or upload larger media file
 
 Copy each CPU's own `output/sd/<cpu>/UTILS/SDRECV.COM` to its SD card once.
 Leave JP1 open, reboot normally and leave the board at its shell prompt. Close
-other programs using its serial port. The complete staged card folders also
+other programs using its serial port. Normal verification also needs the CPU's
+`UTILS/CRC32.COM`, included in the ordinary staged card folder. The complete staged card folders also
 include the updated HELP and the preceding capacity changes.
 
 From the repository root on the PC:
@@ -26,9 +27,17 @@ powershell -ExecutionPolicy Bypass -File .\scripts\sd_upload.ps1 -Port COM4 -InF
 ```
 
 The script launches `SDRECV <path>` automatically. Existing files are refused
-unless `-Replace` sends `/Y`. Success reports byte count, CRC32 and elapsed time.
-Run `CRC32 A:/MYFILE.BIN` at the board for an independent stored-file check;
-there is no need to hexdump it. Uploading an application never executes it.
+unless `-Replace` sends `/Y`. After CLOSE, the PC waits for the shell, invokes
+CRC32.COM on the destination through the same connection, and compares the
+stored-file checksum before reporting `Saved and verified`. Elapsed time includes
+that readback. A mismatch, missing verifier or missing prompt reports failure
+with an explicit already-committed outcome; do not blindly repeat `/Y`.
+There is no need to hexdump files. Uploading an application never launches it.
+
+To bootstrap or replace CRC32.COM itself, use `-NoReadback` and verify it
+separately afterward. This prevents automatically executing the newly uploaded
+verifier. That explicit option reports the transfer CRC and says stored readback
+was skipped; it does not report verified storage. Other uploads use readback by default.
 The receiver remains at the current console baud, **38400**, with small paced
 writes and receiver-driven flow control. It restores the shell UART state.
 

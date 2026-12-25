@@ -135,9 +135,18 @@ Z80 stalls again during cleanup command entry, before any deletion. Its console
 stability remains open. The owner confirms the local keyboard is frozen too.
 After reset, old diagnostic directories are removed and both a 128-command
 physical session and an emulator continuous-session prefix pass. The next serial
-connection again gets no response before any file operation. Another reset and
-serial-control-line information are requested; a persistent-port/RAM-CRC probe
-is prepared. No unproven production fix is applied.
+connection again gets no response before any file operation. TX/RX/ground-only
+wiring is confirmed. A persistent connection passes four SYSTEM RAM CRCs through
+VI/EDIT saves, then short reopen/idle checks pass; a 90-second closed-idle check
+stalls mid-STATUS. OS vectors and the call gate match independent linked-map
+references before failure. No frozen-state snapshot is available; the normally
+working physical reset button needs power cycling in this condition. The
+stability issue and one vector-test scratch folder remain open.
+The [PC companion now verifies stored-file CRC automatically](tools/SD_UPLOAD_PC_READBACK_20261224.md)
+before reporting success and waits for shell recovery before closing. Affected
+PC fixtures and both-board create/replace/empty/refusal checks pass, plus 6502
+cancel, maximum-size readback and explicit verifier bootstrap. No new native
+image or card update is required. No unproven native stability fix is applied.
 Both SD folders and
 the combined update bundle are staged. CPU ROM font programming/visual review
 is separate; the uploader does not program ROM or VERA flash.

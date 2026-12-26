@@ -13,9 +13,9 @@ The owner accepts the Z80 stability follow-up as resolved for now after passing
 UART/input/shell comparisons and a successful keyboard-only report; cause unknown,
 with no production fix claimed. Reopen only on recurrence.
 
-No next implementation milestone is selected. The recommended next bounded
-software milestone is **4: BRICKRUN pacing and release readiness**. Physical
-RAYCAST campaign review (3) can be done separately. Hardware items 11/12/13 stay
+The owner selected **4: BRICKRUN pacing and release readiness**. The measured
+candidate is ready for [both-board play review](games/BRICKRUN_RELEASE.md).
+Physical RAYCAST campaign review (3) can be done separately. Hardware items 11/12/13 stay
 deferred; the user owns optional board construction and expects CPU/backplane
 work (10) soon, without selecting port implementation yet. Menu numbers below
 remain stable identifiers.
@@ -61,7 +61,7 @@ Historical import limitations remain documented separately.
 | 1 | Copyright, licensing and notices | Complete: GPLv3-only for project-authored portions, copyright 2026 JR Endean, through root/subfolder notices. Retain third-party terms. | Owner-approved policy applied; bulk headers omitted. [Decision](audit/LICENSING_PROPOSAL_20261224.md). |
 | 2 | Third-party provenance | Current-source exceptions closed through authorized replacements/retirement and explicit reference sourcing. Original historical import dates remain unrecovered. | [Closure evidence and retained terms](audit/PROVENANCE_CLOSURE_20261224.md). New ROM font needs physical visual acceptance. |
 | 3 | RAYCAST campaign acceptance | Complete the physical three-zone playthrough, controls/readability/difficulty review and applicable heard-audio feedback. | Mostly manual acceptance; software, lifecycle and selected optimization work already pass. [Campaign](games/RAYCAST_CAMPAIGN.md). |
-| 4 | BRICKRUN release readiness | Select a stricter worst-case pacing target, address scheduling/render cost if needed, review serve angles/lives/difficulty and all five layouts, and record release evidence. | Bounded software work plus physical play review. [Open boundary](games/BRICKRUN.md#still-open-before-the-complete-game-milestone-closes). |
+| 4 | BRICKRUN release readiness | Stricter dual-CPU pacing gates and five-layout guest review implemented. Await owner play feedback on pacing, difficulty, controls, lives and end/restart flow. | [Candidate and physical checklist](games/BRICKRUN_RELEASE.md). |
 | 5 | Shell and filesystem extensions | Batch files, pipes, richer history/completion and any process/stream abstraction. Current COPY/MOVE cancellation and shared write/append/range services are delivered. | Optional software designs; batch files/pipes remain deferred until selected. [Write contract](sdk/FILE_WRITE.md). |
 | 6 | BASIC extensions | Choose a bounded slice: write/append channels, real math, multidimensional arrays, structured execution/source, richer text/sprite/asset bindings or LCD/RTC bindings. | Language semantics, memory budgets and change-specific fixtures. Existing integer milestone is complete. [Detailed choices](basic/BASIC_NEXT_WORK.md). |
 | 7 | MODPLAY/media extensions | Playlists, browsing while playing, additional effects/formats, larger-file streaming, tracker editing or background game audio. | Separate playback/ownership/CPU budgets; current standalone player and controls are accepted. [Current limits](audio/MODPLAY.md). |

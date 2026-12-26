@@ -1,3 +1,4 @@
+#include "../../../src/apps/games/brickrun/levels.h"
 /* Host-only attribution of uninstrumented shipping COMs. Reuse prof_symbol /
  * prof_return from the shared guest profiler, including CPU stack conventions.
  * One sample spans frame-wait entry to its next entry. Nested watched calls
@@ -88,11 +89,57 @@ static void br_burst(void) {
 }
 static void br_settle(void) {
     uint64_t limit=runner.cycles+5000000;
-    while(machine->gpio.input_count && runner.cycles<limit) cycles(1000);
-    CHECK(!machine->gpio.input_count);br_at_wait();
+    /* Two balanced reports consumed, two retained. Check the actual queue,
+     * independent of the compiler's cost per transaction. */
+    CHECK(machine->gpio.input_count==2);
+    while((machine->gpio.input_count || machine->gpio.active) && runner.cycles<limit) cycles(1000);
+    CHECK(!machine->gpio.input_count && !machine->gpio.active);br_at_wait();
+}
+/* Check packed rails, gaps and every brick pixel on each freshly served board.
+ * Force only the last contact of each layout here. The independent stress
+ * fixture plays all five via normal paddle movement without state injection. */
+static void br_layouts(const char* cpu) {
+    unsigned int level,x,y,cell,health,color,packed;
+    char path[128];
+    for(level=1;level<=5;++level) {
+        /* The last HUD line may still be in the previous scanout. Keep
+         * the ball on serve for two complete video periods before capture. */
+        cycles(400000);
+        CHECK(BR_VALUE(level)==level && BR_VALUE(mode)==BR_SERVE);
+        for(y=21;y<224;++y) for(x=4;x<316;++x) {
+            if(y>=24 && x>=8 && x<312) continue; /* Playfield checked below. */
+            color=1;
+            if(y<24) {
+                if(x>=8 && x<312) color=3;
+            } else if((x>=5 && x<8) || (x>=312 && x<315)) color=3;
+            packed=machine->vera.vram[0x10000+y*160+x/2];
+            CHECK(((x&1)?packed&15:packed>>4)==color);
+        }
+        for(cell=0;cell<BR_CELLS;++cell) {
+            health=br_levels[level-1][cell];
+            CHECK(br_field((unsigned int)offsetof(br_model,bricks)+cell,0)==health);
+            for(y=0;y<BR_BRICK_H;++y) for(x=0;x<BR_BRICK_W;x+=2) {
+                color=health==3?13:health==2?14:8+cell/BR_COLS;
+                if(!health) color=1;
+                else if(!y) color=15;
+                else if(y==BR_BRICK_H-1) color=2;
+                packed=machine->vera.vram[0x10000+(BR_BRICK_Y+cell/BR_COLS*BR_BRICK_DY+y)*160+
+                                         (BR_BRICK_X+cell%BR_COLS*BR_BRICK_DX+x)/2];
+                CHECK(packed==color*17);
+            }
+        }
+        snprintf(path,sizeof path,"output/tests/brickrun-board-%s-%u.bmp",cpu,level);
+        frame(path);
+        br_hit_setup(0,1,0);
+        br_put((unsigned int)offsetof(br_model,bricks)+20,0,0);
+        BR_PUT(level,level);BR_PUT(remaining,1);
+        br_cost_sample(cpu,NULL);
+    }
+    CHECK(BR_VALUE(mode)==BR_WON);
+    printf("PASS: %s five board layouts, rail edges and final contacts\n",cpu);
 }
 static void br_budget_suite(const char* cpu,const char* map) {
-    char system_map[512],name[32];unsigned int offset,i,frames;uint64_t started;
+    char system_map[512],name[32];unsigned int offset,i,frames;
     emu_cpu_state state=emu_cpu_inspect(runner.cpu);
     const char* resident=getenv("JRE8BOS_BRICKRUN_SYSTEM_MAP");
     if(!resident) {snprintf(system_map,sizeof system_map,"output/%s/%s.map",cpu,
@@ -134,13 +181,12 @@ static void br_budget_suite(const char* cpu,const char* map) {
     br_prime(cpu,990);br_hit_setup(0,2,990);
     br_burst();
     br_cost_sample(cpu,"burst-carry");CHECK(BR_VALUE(score)==1000);
-    CHECK(br_cost[BR_COST_INPUT]>200000);br_settle();
+    br_settle();
     br_prime(cpu,990);br_hit_setup(0,3,990);
     BR_PUT(y,52*16);br_put((unsigned int)offsetof(br_model,bricks)+8,3,0);
     BR_PUT(remaining,3);
     br_burst();
     br_cost_sample(cpu,"burst-gap");
-    CHECK(br_cost[BR_COST_INPUT]>200000);
     CHECK(machine->ram[br_address+offsetof(br_model,dirty)] &&
           machine->ram[br_address+offsetof(br_model,dirty)+1]);
     br_settle();
@@ -148,10 +194,7 @@ static void br_budget_suite(const char* cpu,const char* map) {
     br_prepare(0);
     br_burst();
     br_cost_sample(cpu,"input-burst");
-    CHECK(br_cost[BR_COST_INPUT]>200000);
-    started=runner.cycles;
-    while((machine->gpio.input_count || (machine->gpio.ppi[0].latch[1]&0x10)) && runner.cycles-started<5000000) cycles(1000);
-    CHECK(!machine->gpio.input_count);br_at_wait();
+    br_settle();
     /* Forced CPU stall leaves the real VERA clock running. Its one-bit VSYNC
      * latch retains a single deadline; the game must not run a catch-up storm. */
     br_prepare(0);frames=BR_VALUE(frames);runner.inputs.stall=true;cycles(600000);
@@ -163,10 +206,18 @@ static void br_budget_suite(const char* cpu,const char* map) {
     BR_PUT(remaining,1);br_cost_sample(cpu,"level");CHECK(BR_VALUE(level)==2);
     br_prepare(0);BR_PUT(lives,1);BR_PUT(y,244*16);BR_PUT(dy,52);br_cost_sample(cpu,"game-over");
     CHECK(BR_VALUE(mode)==BR_LOST);
+    CHECK(glyph_matches(12,8,'G',14,1));
     adapter(0x12,0,' ',0);br_wait_board();br_at_wait();
+    CHECK(BR_VALUE(mode)==BR_SERVE && BR_VALUE(level)==1 &&
+          BR_VALUE(lives)==3 && BR_VALUE(score)==0);
     br_hit_setup(0,1,0);br_put((unsigned int)offsetof(br_model,bricks)+20,0,0);
     BR_PUT(level,5);BR_PUT(remaining,1);br_cost_sample(cpu,"victory");
     CHECK(BR_VALUE(mode)==BR_WON);
+    CHECK(glyph_matches(12,8,'F',14,1));
+    adapter(0x12,0,' ',0);br_wait_board();br_at_wait();
+    CHECK(BR_VALUE(mode)==BR_SERVE && BR_VALUE(level)==1 &&
+          BR_VALUE(lives)==3 && BR_VALUE(score)==0);
+    br_layouts(cpu);
     stack_report();stack_enabled=stack_active=0;
     send_byte(3);offset=used;wait(offset,"A:\\>");
     CHECK(!machine->mmu.bank_enabled && !strstr(serial,"video timeout/setup failed"));

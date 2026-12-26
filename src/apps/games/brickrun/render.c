@@ -17,22 +17,53 @@ static void text(unsigned char x,unsigned char y,const char* s,unsigned char col
     app_bitmap_text(&c,(const unsigned char*)s,(unsigned int)strlen(s),check);
 }
 static void digits(char* result,unsigned int value) {
-    unsigned char i=5; result[i]=0;
-    do { result[--i]=(char)('0'+value%10); value/=10; } while(i);
+    static const unsigned int place[4]={10000,1000,100,10};
+    unsigned char i;
+    /* At most nine subtractions per place, with no division runtime calls. */
+    for(i=0;i<4;++i) {
+        unsigned int unit=place[i];
+        char digit='0';
+        while(value>=unit) { value-=unit; ++digit; }
+        result[i]=digit;
+    }
+    result[4]=(char)('0'+value);
+    result[5]=0;
 }
 static void number(unsigned char x,unsigned char y,unsigned int value) {
     char result[6];digits(result,value);text(x,y,result,15);
 }
 static void number_update(unsigned char x,unsigned char y,unsigned int value,unsigned int old) {
-    char one[2];unsigned char i=5,now,before;one[1]=0;
-    /* Stop at the unchanged prefix; a score contact normally changes one digit. */
-    while(value!=old && i) {
-        --i;now=(unsigned char)(value%10);before=(unsigned char)(old%10);
-        if(now!=before) {one[0]=(char)('0'+now);text((unsigned char)(x+i),y,one,15);}
-        value/=10;old/=10;
+    char now[6],before[6];
+    unsigned char i;
+    digits(now,value);
+    digits(before,old);
+    /* Submit adjacent changed digits together, skipping every unchanged cell. */
+    for(i=0;i<5;) {
+        unsigned char start=i;
+        while(i<5 && now[i]!=before[i]) ++i;
+        if(i!=start) {
+            now[i]=0;
+            text((unsigned char)(x+start),y,now+start,15);
+        }
+        ++i;
     }
 }
-static void rect(unsigned int x,unsigned int y,unsigned int w,unsigned int h,unsigned char c) { app_bitmap_rect(x,y,w,h,c,check); }
+/* Fixed board spans own both pixels of each packed byte. Set DATA0 to
+ * bitmap bank 1, increment one, then advance the row address by 160 bytes. */
+#if (BR_BRICK_X | BR_BRICK_W | BR_BRICK_DX) & 1
+#error BRICKRUN brick spans require paired pixels
+#endif
+static void stripe(unsigned int offset,unsigned char bytes,unsigned char rows,unsigned char packed) {
+    app_platform_vera_write_reg(5,0);
+    app_platform_vera_write_reg(2,0x11);
+    while(rows--) {
+        if(check()) return;
+        app_platform_vera_write_reg(0,(unsigned char)offset);
+        app_platform_vera_write_reg(1,(unsigned char)(offset>>8));
+        app_platform_vera_fill_span(packed,bytes);
+        offset+=160;
+    }
+}
 static void hide(void) {
     unsigned char i; for(i=0;i<4;++i) app_vera_sprite_set_format(app_vera_app_sprite_index(i),BR_IMAGE,0,0,0,0x50);
     pointer_visible=0;
@@ -63,10 +94,16 @@ static void sprites(const br_model* m) {
     cached_ball_x=m->x;cached_ball_y=m->y;cached_paddle=m->paddle;
 }
 static void brick(const br_model* m,unsigned char i) {
-    unsigned int x=BR_BRICK_X+(i%BR_COLS)*BR_BRICK_DX,y=BR_BRICK_Y+(i/BR_COLS)*BR_BRICK_DY;
+    unsigned int offset=(BR_BRICK_Y+(i/BR_COLS)*BR_BRICK_DY)*160U+
+                        (BR_BRICK_X+(i%BR_COLS)*BR_BRICK_DX)/2;
     unsigned char health=m->bricks[i],color=health>1?(health==3?13:14):(unsigned char)(8+i/BR_COLS);
-    rect(x,y,BR_BRICK_W,BR_BRICK_H,health?color:1);
-    if(health) { rect(x,y,BR_BRICK_W,1,15); rect(x,y+BR_BRICK_H-1,BR_BRICK_W,1,2); }
+    if(!health) {
+        stripe(offset,BR_BRICK_W/2,BR_BRICK_H,0x11);
+        return;
+    }
+    stripe(offset,BR_BRICK_W/2,1,0xFF);
+    stripe(offset+160,BR_BRICK_W/2,BR_BRICK_H-2,(unsigned char)(color*17));
+    stripe(offset+(BR_BRICK_H-1)*160,BR_BRICK_W/2,1,0x22);
 }
 static void hud(const br_model* m,unsigned char muted) {
     text(1,1,"SCORE",14);number(7,1,m->score);
@@ -79,7 +116,12 @@ static void hud(const br_model* m,unsigned char muted) {
 }
 void br_view_board(const br_model* m,unsigned char muted) {
     unsigned char i; canvas();
-    rect(5,24,3,200,3);rect(312,24,3,200,3);rect(8,21,304,3,3);
+    /* The cleared canvas supplies background at x=4 and x=315. */
+    stripe(24*160+2,1,200,0x13);
+    stripe(24*160+3,1,200,0x33);
+    stripe(24*160+156,1,200,0x33);
+    stripe(24*160+157,1,200,0x31);
+    stripe(21*160+4,152,3,0x33);
     for(i=0;i<BR_CELLS;++i) brick(m,i);
     hud(m,muted);sprites(m);
 }
@@ -122,7 +164,7 @@ void br_view_sensitivity(unsigned char value) {
 }
 void br_view_menu(unsigned char scene,unsigned char selection,unsigned int best,unsigned char muted) {
     unsigned char i; const char* labels[3]; canvas();
-    rect(40,32,240,3,7);text(14,5,"BRICK RUN",15);
+    stripe(32*160+20,120,3,0x77);text(14,5,"BRICK RUN",15);
     if(scene==BR_HELP) {
         text(3,9,"BREAK EVERY BRICK IN FIVE LEVELS",14);
         text(3,11,"A/D OR ARROWS: MOVE   SPACE: SERVE",15);

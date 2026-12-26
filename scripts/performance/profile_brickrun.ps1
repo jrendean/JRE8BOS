@@ -25,9 +25,11 @@ foreach($cpu in $Machine) {
         # worst-case FPS proof. Scene paints have their own, much larger budget.
         $limit=switch -Regex ($row.Scenario) {
             '^flight$' {60000;break}; '^wall$' {80000;break}
-            '^brick-' {220000;break}; '^burst-' {600000;break}
+            '^brick-' {180000;break}; '^burst-' {500000;break}
+            '^input-burst$' {270000;break}
+            '^carry-health$' {220000;break}
             '^defensive-carry$' {330000;break}
-            '^(level|game-over|victory)$' {25000000;break}
+            '^(level|game-over|victory)$' {18000000;break}
             default {300000}
         }
         if(!$RecordBaseline -and $work -gt $limit){throw "$cpu $($row.Scenario) work $work exceeds $limit cycles; see $log"}

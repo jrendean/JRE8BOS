@@ -133,9 +133,9 @@ game over/victory offer play again, title and quit.
   palette and packed-pixel source art. The generator validates five nonempty
   8x5 layouts, sprite dimensions/indices and RGB12 colors, then emits levels.h
   and assets.h. Headers are committed for review and checked for reproducibility.
-- [Shared rectangle fill](../../src/apps/common/app_bitmap_rect.c): checked opaque packed
-  fills with preserved neighboring nibbles and per-row cancellation. Other
-  native apps can link this service directly.
+- [Packed span transport](../../src/apps/common/app_platform_vera_span.c) fills
+  fixed board rows. The renderer supplies the edge nibbles on a freshly cleared
+  canvas and checks cancellation between rows.
 
 Input state/actions, bank-safe VERA access, bitmap clear/text, sprites, frame
 waits, PSG sequencing and graphics restoration use existing SDK services. Short
@@ -195,8 +195,9 @@ establish exhaustive corner-contact and all-layout difficulty coverage.
 
 - [x] Profile frame phases, define bounded missed-frame behavior and gate the
   sampled workloads on both CPUs; see the pacing report.
-- [ ] Meet a stricter worst-case wall-clock target across heavy contacts/input.
-  The heaviest bounded probe still takes 42/58 ms of work at emulated 10 MHz.
+- [x] Enforce tighter sampled pacing gates across heavy contacts/input. The
+  [release measurements](BRICKRUN_RELEASE.md) cover all 40 contacts and the
+  combined input/carry/gap case. Physical pacing needs a play check.
 - [x] Close this batch's physical gameplay/mouse validation on both boards.
 - [x] Extend corner/multiple-contact/max-speed collision stress and replay
   coverage on both production compilers; see the bounded hardening evidence below.
@@ -209,9 +210,9 @@ The [delivery plan](GAME_PLAN.md) retains the larger completion boundary.
 MOD/PCM playback, other games, persistent scores and a level editor remain
 separate projects. Ongoing performance, memory and reuse review applies here too.
 
-Current executable sizes: 19,826 bytes (6502), 18,346 (Z80). Code+BSS gates pass
+Current executable sizes: 19,289 bytes (6502), 17,810 (Z80). Code+BSS gates pass
 with the existing 512-byte C-stack reserve. Frame/scene stack sampling and fresh
-before/after sizes are in the pacing report; startup/cleanup and every possible
+before/after sizes are in the release measurements; startup/cleanup and every possible
 input path are not claimed as an exhaustive runtime stack bound.
 
 These lessons are required for subsequent games in

@@ -116,6 +116,10 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   where profiles point, record rejected tradeoffs, and reserve measured CPU time
   for future consumers such as game music. See MODPLAY_OPTIMIZATION.md.
 
+- For physical card updates, always stage the changed files directly in
+  `output/sd/6502` and/or `output/sd/z80` for the affected CPUs. Verify the
+  staged copies and tell the owner which relative paths to copy. Do not create
+  ZIP files or separate handoff folders for card updates.
 - Any update to `output/sd/<cpu>` must also refresh its managed emulator image
   `output/emulator/images/<cpu>/sdcard.img` using `scripts/build/update_emulator_sd.ps1`.
   Normal staging and the PowerShell emulator launcher do this automatically;

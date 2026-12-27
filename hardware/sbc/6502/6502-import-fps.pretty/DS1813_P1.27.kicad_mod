@@ -1,0 +1,170 @@
+(footprint "DS1813_P1.27"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "DS1813"
+		(at -2.69 -3.151 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "26f4cd2e-96a3-4291-a47f-158d664836eb")
+		(effects
+			(font
+				(size 0.686 0.6285)
+				(thickness 0.1525)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "DS1813"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "74bb9064-801f-4e4e-817f-0626fd270c1d")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "7980bb73-db77-49cd-91d7-5a44b292c9f9")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "71dfeea5-3aa8-4c65-9097-9a3dd06e3c97")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Add into BOM" "yes"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "fb35f88f-c95b-4db5-8020-fdef5ac6a5e6")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Convert to PCB" "yes"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "52a0f2b6-4007-43fd-bdd6-484fb2a5dca7")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Origin Footprint" "TO-92"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ca21f805-7330-4597-8193-3bb2a0403cfa")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "spicePre" "U"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e395779e-0fcf-47a4-9214-8622d3069728")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "spiceSymbolName" "DS1813"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "dca148da-79cd-4046-bd85-18ffcc17506f")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(sheetname "Power, Reset, and Clock")
+	(sheetfile "17_Power, Reset, and Clock.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_rect
+		(start -1.9265 -0.74525)
+		(end 2.01525 0.74525)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "362bf25f-bd05-421f-b66c-b7ff0fe94741")
+	)
+	(fp_line
+		(start -1.9255 1.3485)
+		(end 1.915 1.3485)
+		(stroke
+			(width 0.254)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "65473be7-04ce-4496-9417-e83eb9472750")
+	)
+	(fp_arc
+		(start -1.9355 1.3385)
+		(mid -0.005 -2.897334)
+		(end 1.9255 1.3385)
+		(stroke
+			(width 0.254)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "a8c05bd7-a3d2-41ad-b4da-733fe10abdf9")
+	)
+	(pad "1" thru_hole rect
+		(at -1.27 0)
+		(size 1.08 1.4)
+		(drill 0.75)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "494ea7a5-8a33-4524-b8a0-549689d22367")
+	)
+	(pad "2" thru_hole oval
+		(at 0 0)
+		(size 1.08 1.4)
+		(drill 0.75)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "a57b32a3-0ac7-4154-a59f-9fefb4c16cc2")
+	)
+	(pad "3" thru_hole oval
+		(at 1.27 0)
+		(size 1.08 1.4)
+		(drill 0.75)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "768ef6a7-1bbc-4b73-808e-24c30e124b8c")
+	)
+	(embedded_fonts no)
+)

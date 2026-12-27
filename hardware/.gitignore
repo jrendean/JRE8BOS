@@ -1,0 +1,23 @@
+*.kicad_prl
+*.kicad_lck
+*.lck
+*-backups/
+_autosave-*
+fp-info-cache
+*.kicad_sch-bak
+*.kicad_pcb-bak
+
+# Keep the prototype order and inspection files alongside the board sources.
+!/output/
+/output/*
+!/output/fabrication/
+/output/fabrication/*
+!/output/fabrication/Prototype-order.md
+!/output/fabrication/SBC-*-RevA-prototype.zip
+!/output/fabrication/SHA256SUMS.txt
+!/output/inspection/
+/output/inspection/*
+!/output/inspection/*-front.svg
+!/output/pdf/
+/output/pdf/*
+!/output/pdf/*-fit.pdf

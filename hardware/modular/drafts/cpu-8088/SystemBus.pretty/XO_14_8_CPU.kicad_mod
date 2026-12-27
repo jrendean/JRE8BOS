@@ -1,0 +1,241 @@
+(footprint "XO_14_8_CPU"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "CLOCK_XLT"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "d32154df-5b6a-4325-820a-0c2b4397a538")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Value" "10 MHz XO"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "335029d3-0dcb-4441-8024-eb44e9911d78")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "179190a8-4faa-4535-8919-21623824c2bf")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "93b221c9-a405-4725-abf5-2bab087978af")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Add into BOM" "yes"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "72e01afe-15a9-453e-8fc6-8477a756afd4")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Contributor" "analogguy"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ee0e05cc-ed58-4d93-97a5-47aac223f381")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Convert to PCB" "yes"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "90470666-0ae5-4929-b234-44162f6d9373")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Origin Footprint" "DIP-14_L17.8-W10.2-P2.54-BL"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "43aeb33f-3b60-479c-bbba-067e43698295")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "spicePre" "U"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "91b35bf4-7c7b-4024-9dd9-bb071797e991")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "spiceSymbolName" "Crystal-10Mhz"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e229df01-04e4-4a61-91f2-50d5917eb392")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(sheetname "Power, Reset, and Clock")
+	(sheetfile "17_Power, Reset, and Clock.kicad_sch")
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -10.6 -6.75)
+		(end 10.6 -6.75)
+		(stroke
+			(width 0.14)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "6210e3e1-0ac8-40d8-8934-199977c860fa")
+	)
+	(fp_line
+		(start -10.6 6.75)
+		(end -10.6 -6.75)
+		(stroke
+			(width 0.14)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "9d7fd4f6-4f9b-4519-8771-ebdc5e1d86ba")
+	)
+	(fp_line
+		(start -8.42 5.3)
+		(end -6.82 5.3)
+		(stroke
+			(width 0.4)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "1b47c2bd-9a43-45bc-9a9a-4bff394a121a")
+	)
+	(fp_line
+		(start -2.65 -6.7)
+		(end -2.65 6.7)
+		(stroke
+			(width 0.14)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "a9aa6a93-c168-4964-a146-c2eaf2cb46e9")
+	)
+	(fp_line
+		(start -0.8 5.3)
+		(end 0.8 5.3)
+		(stroke
+			(width 0.4)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "06d77d6e-a57d-4899-b393-2e98eaaf4c9b")
+	)
+	(fp_line
+		(start 10.6 -6.75)
+		(end 10.6 6.75)
+		(stroke
+			(width 0.14)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "76b7816a-cf9f-4edf-ac47-89ee81aee70b")
+	)
+	(fp_line
+		(start 10.6 6.75)
+		(end -10.6 6.75)
+		(stroke
+			(width 0.14)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "d83db36b-c3e4-4a9a-ad77-199393d9114d")
+	)
+	(pad "1" thru_hole rect
+		(at -7.62 3.81)
+		(size 1.7 1.7)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 45)
+		(uuid "3cb5b7c3-3c2f-4471-902c-70dde8ba24f0")
+	)
+	(pad "1" thru_hole rect
+		(at 0 3.81)
+		(size 1.7 1.7)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 45)
+		(uuid "7b25bf47-2821-4c90-b54b-ee3fb6d05949")
+	)
+	(pad "7" thru_hole circle
+		(at 7.62 3.81)
+		(size 1.7 1.7)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "b6290e01-319a-401e-9a53-3d6d75b9f973")
+	)
+	(pad "8" thru_hole circle
+		(at 7.62 -3.81)
+		(size 1.7 1.7)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "f80a937c-aceb-4d1e-b78c-4613465b6e9f")
+	)
+	(pad "14" thru_hole circle
+		(at -7.62 -3.81)
+		(size 1.7 1.7)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "a2d5b0f2-e4fd-48a8-ac33-0643a612246f")
+	)
+	(pad "14" thru_hole circle
+		(at 0 -3.81)
+		(size 1.7 1.7)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "51b2cfbf-02cd-4ddb-bb60-b5a5912a53bd")
+	)
+	(embedded_fonts no)
+)

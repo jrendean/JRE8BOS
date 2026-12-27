@@ -1,0 +1,430 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "a58a7263-831b-4403-b614-6bd3e2a4e961")
+	(paper "A4")
+	(lib_symbols)
+	(sheet
+		(at 20 105)
+		(size 112 13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "6ef8db5a-f63a-4ef5-8be8-be1cfbce7883")
+		(property "Sheetname" "IO"
+			(at 20 104 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "6_IO.kicad_sch"
+			(at 20 119 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Z80"
+				(path "/a58a7263-831b-4403-b614-6bd3e2a4e961"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 20 39)
+		(size 112 13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "a63154da-ef3a-4062-b811-972b8126390c")
+		(property "Sheetname" "CPU"
+			(at 20 38 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "1_CPU.kicad_sch"
+			(at 20 53 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Z80"
+				(path "/a58a7263-831b-4403-b614-6bd3e2a4e961"
+					(page "1")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 20 138)
+		(size 112 13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "b66d7501-3eb2-4700-a546-b9d7b87b03ad")
+		(property "Sheetname" "8255"
+			(at 20 137 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "3_8255.kicad_sch"
+			(at 20 152 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Z80"
+				(path "/a58a7263-831b-4403-b614-6bd3e2a4e961"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 154 138)
+		(size 112 13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "be9abf23-c874-4b26-9d41-86b76cf801ba")
+		(property "Sheetname" "Power, Reset, and Clock"
+			(at 154 137 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "7_Power, Reset, and Clock.kicad_sch"
+			(at 154 152 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Z80"
+				(path "/a58a7263-831b-4403-b614-6bd3e2a4e961"
+					(page "7")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 154 39)
+		(size 112 13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "d0e02cc3-aad6-4cac-85f7-6ab996f9e1c7")
+		(property "Sheetname" "16550"
+			(at 154 38 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "2_16550.kicad_sch"
+			(at 154 53 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Z80"
+				(path "/a58a7263-831b-4403-b614-6bd3e2a4e961"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 20 72)
+		(size 112 13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "e3ce0802-20d1-4427-a70b-521583807f61")
+		(property "Sheetname" "RAM/ROM"
+			(at 20 71 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "5_RAM{slash}ROM.kicad_sch"
+			(at 20 86 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Z80"
+				(path "/a58a7263-831b-4403-b614-6bd3e2a4e961"
+					(page "5")
+				)
+			)
+		)
+	)
+	(embedded_fonts no)
+
+	(sheet
+		(at 154 105)
+		(size 112 13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "507fcf8a-4636-43d6-9023-cbc925713ae7")
+		(property "Sheetname" "Audio"
+			(at 154 104 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "19_Audio.kicad_sch"
+			(at 154 119 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Z80"
+				(path "/a58a7263-831b-4403-b614-6bd3e2a4e961"
+					(page "19")
+				)
+			)
+		)
+	)
+
+	(sheet
+		(at 154 72)
+		(size 112 13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "a363522a-6cc0-4bf1-bf92-12a8ac1f783c")
+		(property "Sheetname" "RTC"
+			(at 154 71 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "18_RTC.kicad_sch"
+			(at 154 86 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Z80"
+				(path "/a58a7263-831b-4403-b614-6bd3e2a4e961"
+					(page "18")
+				)
+			)
+		)
+	)
+	(text "Z80   /   Single-board computer" (at 20 15 0)(effects(font(size 3.4 3.4))(justify left))(uuid "ce33373a-ae0b-456a-b437-c63f9f30365c"))
+	(text "170 x 170 mm     |     Four layers     |     Engineering prototype" (at 20 24 0)(effects(font(size 1.7 1.7))(justify left))(uuid "d843b4f7-0b71-4655-b516-e37554de084f"))
+	(text "Through-hole reset   /   Fit U22 (DS1813) and close JP90. Omit U90 and C90." (at 20 183 0)(effects(font(size 1.4 1.4))(justify left))(uuid "45239b19-7b84-44de-9b25-8f819311ee1f"))
+	(text "Surface-mount reset   /   Fit U90 and C90. Omit U22 (DS1813) and leave JP90 open." (at 20 190 0)(effects(font(size 1.4 1.4))(justify left))(uuid "ae2b6289-9d3f-4269-bca1-501747807153"))
+	(text "Clocks   /   Fit one full-size or half-size module per position." (at 20 197 0)(effects(font(size 1.4 1.4))(justify left))(uuid "d34cdffe-bec4-442c-a95b-47ddaae99020"))
+	(sheet
+		(at 20 162)
+		(size 111 13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "f3718a34-f341-54e1-98d1-0c0bfcefb3ff")
+		(property "Sheetname" "Timing options and interrupt access"
+			(at 20 161 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "20_Bus_Timing.kicad_sch"
+			(at 20 176 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Z80"
+				(path "/a58a7263-831b-4403-b614-6bd3e2a4e961"
+					(page "10")
+				)
+			)
+		)
+	)
+)

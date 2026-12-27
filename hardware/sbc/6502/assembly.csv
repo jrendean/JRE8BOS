@@ -1,0 +1,119 @@
+Reference,Source reference or function,Value,Project footprint,Default,SMD reset option,X mm,Y mm,Rotation deg,Review
+BT1,BT1,CR2032-C1,6502-import-fps:BAT-TH_CR2032-C1,fit,fit,145.85,134.0,0.0,"Verify holder polarity and physical fit Check actual mating side, outline and drill fit"
+C1,C1,100u,6502-import-fps:CAP-D5.0×F2.0,fit,fit,90.0,56.5,0.0,
+C10,C10,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,91.0,62.0,0.0,
+C100,C100,100nF,6502-import-fps:Bypass_5mm,fit,fit,128.0,131.0,0.0,
+C101,C101,100nF,6502-import-fps:Bypass_5mm,fit,fit,151.0,148.0,0.0,
+C102,C102,100nF,6502-import-fps:Bypass_5mm,fit,fit,192.0,92.0,90.0,
+C103,C103,100nF,6502-import-fps:Bypass_5mm,fit,fit,221.0,101.0,90.0,
+C11,C11,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,110.0,114.0,0.0,
+C12,C12,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,222.0,49.5,0.0,
+C13,C13,8.2pF,6502-import-fps:RAD-0.1,fit,fit,162.0,69.0,90.0,
+C14,C14,10pF,6502-import-fps:RAD-0.1,fit,fit,169.5,75.0,90.0,
+C15,C15,2.2uF,6502-import-fps:C_Rect_L7.0mm_W3.5mm_P5.00mm,fit,fit,101.5,49.0,0.0,"Nonpolar through-hole, 5 mm pitch"
+C16,C16,1uF,6502-import-fps:C_Rect_L7.0mm_W3.5mm_P5.00mm,fit,fit,103.5,44.5,0.0,"Nonpolar through-hole, 5 mm pitch"
+C17,C17,2.2uF,6502-import-fps:C_Rect_L7.0mm_W3.5mm_P5.00mm,fit,fit,105.0,58.0,90.0,"Nonpolar through-hole, 5 mm pitch"
+C18,C18,1uF,6502-import-fps:C_Rect_L7.0mm_W3.5mm_P5.00mm,fit,fit,105.0,63.5,0.0,"Nonpolar through-hole, 5 mm pitch"
+C2,C2,10u,6502-import-fps:CAP-D5.0×F2.0,fit,fit,97.0,56.5,0.0,
+C3,C3,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,71.5,152.0,90.0,
+C4,C4,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,201.0,155.0,0.0,
+C5,C5,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,164.0,149.0,90.0,
+C6,C6,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,202.0,51.0,0.0,
+C7,C7,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,131.2,71.0,90.0,
+C8,C8,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,154.8,58.5,90.0,
+C9,C9,0.1u,6502-import-fps:Disc5_P5.08,fit,fit,195.0,85.0,0.0,
+C90,C90,100nF,6502-import-fps:Reset_Bypass,omit,fit,86.0,72.5,90.0,
+C91,C91,100nF,6502-import-fps:Bypass_5mm,fit,fit,143.0,38.3,0.0,
+C92,C92,100nF,6502-import-fps:Bypass_5mm,fit,fit,187.0,122.0,90.0,
+C93,C93,100nF,6502-import-fps:Bypass_5mm,fit,fit,129.5,45.0,90.0,
+C94,C94,10uF,6502-import-fps:Reservoir_P2,fit,fit,137.0,37.0,0.0,
+C95,C95,100nF,6502-import-fps:Bypass_5mm,fit,fit,114.0,63.0,0.0,
+C96,C96,10uF,6502-import-fps:Reservoir_P2,fit,fit,97.5,43.0,0.0,
+C97,C97,100nF,6502-import-fps:Bypass_5mm,fit,fit,166.0,70.5,90.0,
+C98,C98,100nF,6502-import-fps:Bypass_5mm,fit,fit,170.0,94.0,90.0,
+C99,C99,100nF,6502-import-fps:Bypass_5mm,fit,fit,193.5,152.0,180.0,
+CN1,CN1,PJ-307,6502-import-fps:AUDIO-TH_PJ-307G5,fit,fit,90.48,27.112,-90.0,1 sleeve GND / 2 right / 3 left. Pads 4 and 5 isolated. Continuity test with plug inserted
+D10,OUT1_LED,LED-TH-3mm_R,6502-import-fps:LED-TH_BD3.0_RED,fit,fit,78.288,122.362,-90.0,
+D11,OUT2_LED,LED-TH-3mm_R,6502-import-fps:LED-TH_BD3.0_RED,fit,fit,78.161,130.617,-90.0,
+D12,PWR_LED,LED-TH-3mm_R,6502-import-fps:LED-TH_BD3.0_RED,fit,fit,68.89,53.401,-90.0,
+FTDI1,FTDI1,HDR-M-2.54_1x6,6502-import-fps:HDR-M-2.54_1X6,fit,fit,225.1,140.65,-90.0,Adafruit 70. Black at pin 1. Red 5 V at pin 3. Verify supply under peak load
+J1,J1,CON_DC_M-DC_PTH2,6502-import-fps:DC_BARREL_JACK_PTH_2MM_2,omit,omit,72.319,29.652,180.0,Optional for FTDI build. Check mating side and polarity before using barrel supply
+J10,EXP_HDR,HC-PZ254-11.5L-2x16PZ,6502-import-fps:HDR-TH_HC-PZ254-11.5L-2X16PZ,fit,fit,66.604,100.01,-90.0," Check actual mating side, outline and drill fit"
+J11,IO_HDR,PZ2.54-1x7PZZ-L11.5,6502-import-fps:HDR-TH_PZ2.54-1X7PZZ-L11.5,fit,fit,145.979,166.425,0.0,
+J12,8255_1_PORTA,PZ2.54-1X8PZZ-L11.5,6502-import-fps:HDR-TH_8P-P2.54-V-M-2,fit,fit,75.367,166.665,0.0,
+J13,8255_1_PORTB,PZ2.54-1X8PZZ-L11.5,6502-import-fps:HDR-TH_8P-P2.54-V-M-2,fit,fit,98.354,166.665,0.0,
+J14,8255_1_PORTC,PZ2.54-1X8PZZ-L11.5,6502-import-fps:HDR-TH_8P-P2.54-V-M-2,fit,fit,121.214,166.665,0.0,
+J15,8255_2_PORTA,PZ2.54-1X8PZZ-L11.5,6502-import-fps:HDR-TH_8P-P2.54-V-M-2,fit,fit,161.219,184.064,0.0,
+J16,8255_2_PORTB,PZ2.54-1X8PZZ-L11.5,6502-import-fps:HDR-TH_8P-P2.54-V-M-2,fit,fit,183.8115,184.064,0.0,
+J17,8255_2_PORTC,PZ2.54-1X8PZZ-L11.5,6502-import-fps:HDR-TH_8P-P2.54-V-M-2,fit,fit,206.939,184.064,0.0,
+J18,LCD,HDR-F-2.54_1x16,6502-import-fps:HDR-TH_16P-P2.54-V-M-2,fit,fit,107.625,184.211,0.0,
+J19,CPLD_JTAG,HDR-M-2.54_1x6,6502-import-fps:HDR-M-2.54_1X6,fit,fit,224.973,99.502,-90.0,
+J20,KEYBOARD,DS1093-01-PN60,6502-import-fps:CONN-TH_DS1093-01-PN60,fit,fit,213.0,28.001,180.0," Check actual mating side, outline and drill fit"
+J21,MOUSE,DS1093-01-PN60,6502-import-fps:CONN-TH_DS1093-01-PN60,fit,fit,194.0,27.874,180.0," Check actual mating side, outline and drill fit"
+J22,SNES3&4,BH254V-6P,6502-import-fps:IDC-TH_6P-P2.54-V-R2-C3-S2.54,fit,fit,118.293,45.019,0.0,
+J23,VERA,2.54-2*13P母,6502-import-fps:HDR-TH_26P-P2.54-V-F-R2-C13-S2.54-1,fit,fit,203.256,72.705,0.0,VERA pin 1 mates with J23 pin 3. JP101 copper joins pin 16 to CPU IRQ by default
+J24,POWER_SELECT,HDR-M-2.54_1x3,6502-import-fps:HDR-M-2.54_1X3,fit,fit,80.701,45.781,0.0,FTDI build shunt pins 2-3 with power off. Pins 1-2 select the optional regulator
+J25,POWER_SWITCH,HDR-M-2.54_1x2,6502-import-fps:HDR-M-2.54_1X2,fit,fit,79.558,40.066,0.0,
+J26,PWR_HDR,2.54-2*4,6502-import-fps:HDR-TH_8P-P2.54-V-F-R2-C4-S2.54,fit,fit,66.985,134.427,-90.0,
+J27,RESET_BUTTON,HDR-M-2.54_1x2,6502-import-fps:HDR-M-2.54_1X2,fit,fit,80.447,67.117,-90.0,
+J28,HDR_I2C,I2C 1x04,6502-import-fps:HDR-TH_4P-P2.54-V-M,fit,fit,168.712,123.124,0.0,1 +5V / 2 GND / 3 SDA / 4 SCL
+JP101,Interrupt access,VERA IRQ,6502-import-fps:IRQ_Cut,PCB,PCB,204.399,66.99,0.0,Factory copper closed. Cut to disconnect VERA IRQ
+JP102,Timing option,PHI2,6502-import-fps:Timing_Bypass,PCB,PCB,159.314,65.72,0.0,Factory 1-2 copper. Cut 1-2 before selecting 2-3
+JP103,Timing option,MASTER,6502-import-fps:Option_Open,PCB,PCB,157.155,58.227,-90.0,Leave open with Git logic. Bridge only with a validated timing image
+JP104,Timing option,R/W,6502-import-fps:Option_Open,PCB,PCB,172.395,78.293,0.0,Leave open with Git logic. Bridge only with a validated timing image
+JP105,Timing option,WRITE,6502-import-fps:Timing_Bypass,PCB,PCB,186.746,90.993,-90.0,Factory 1-2 copper. Cut 1-2 before selecting 2-3. Isolate the original bank output until U16 is reprogrammed
+JP106,Timing option,READ,6502-import-fps:Timing_Bypass,PCB,PCB,187.254,84.389,-90.0,Factory 1-2 copper. Cut 1-2 before selecting 2-3. Isolate the original bank output until U16 is reprogrammed
+JP90,JP90,DS1813 ONLY,6502-import-fps:Reset_Link,fit,omit,72.5,74.0,0.0,Close only with U22
+R1,R1,1K,6502-import-fps:R_AXIAL-0.4,fit,fit,127.5,63.0,180.0,
+R10,R10,4.7kΩ,6502-import-fps:RES-TH_BD2.4-L6.3-P10.30-D0.6,fit,fit,173.5,100.0,90.0,
+R11,R11,10kΩ,6502-import-fps:RES-TH_BD2.7-L6.2-P10.20-D0.4,fit,fit,162.0,115.0,0.0,
+R110,Pull-up,4.7k,6502-import-fps:Bias_R,fit,fit,194.112,61.275,0.0,Fit 4.7k axial 10.16 mm pitch for IRQ pull-up
+R12,R12,10kΩ,6502-import-fps:RES-TH_BD2.7-L6.2-P10.20-D0.4,fit,fit,161.0,123.5,90.0,
+R13,R13,47K,6502-import-fps:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal,fit,fit,110.0,38.0,0.0,
+R14,R14,100,6502-import-fps:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal,fit,fit,99.0,38.0,90.0,
+R15,R15,47K,6502-import-fps:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal,fit,fit,102.0,30.0,0.0,
+R16,R16,100,6502-import-fps:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal,fit,fit,91.5,46.0,90.0,
+R17,R17,47K,6502-import-fps:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal,fit,fit,130.5,59.0,0.0,
+R18,R18,47K,6502-import-fps:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal,fit,fit,109.0,77.5,90.0,
+R2,R2,1K,6502-import-fps:R_AXIAL-0.4,fit,fit,132.0,91.0,90.0,
+R3,R3,2.2K,6502-import-fps:R_AXIAL-0.4,fit,fit,180.5,153.6,0.0,
+R4,R4,2.2K,6502-import-fps:R_AXIAL-0.4,fit,fit,215.0,153.6,0.0,
+R5,R5,10kΩ,6502-import-fps:RES-TH_BD2.7-L6.2-P10.20-D0.4,fit,fit,173.5,81.0,90.0,
+R6,R6,1k,6502-import-fps:R_AXIAL-0.4,fit,fit,80.193,51.623,180.0,
+R7,R7,4.7kΩ,6502-import-fps:RES-TH_BD2.4-L6.3-P10.30-D0.6,fit,fit,171.5,114.0,90.0,
+R8,R8,1k,6502-import-fps:R_AXIAL-0.4,fit,fit,89.845,122.489,180.0,
+R9,R9,1k,6502-import-fps:R_AXIAL-0.4,fit,fit,89.718,130.617,180.0,
+R90,R90,15k,6502-import-fps:Bias_R,fit,fit,133.0,38.0,-90.0,
+R91,R91,10k,6502-import-fps:Bias_R,fit,fit,105.0,106.0,-90.0,
+RP1,RP1,R_3386P_US,6502-import-fps:Suntan_TSR-3386T,fit,fit,76.51,179.893,0.0,"Confirm resistance, adjustment orientation and 3386 variant. Imported value and package family differ."
+SNES1,SNES1,GBAHD_Shield-rescue_SNES_7PIN-Raizu,6502-import-fps:SamacSys_Parts_SNES_7PIN,fit,fit,161.381,33.492,0.0," Unassigned pads 5,6 Check actual mating side, outline and drill fit"
+SNES2,SNES2,GBAHD_Shield-rescue_SNES_7PIN-Raizu,6502-import-fps:SamacSys_Parts_SNES_7PIN,fit,fit,118.119,34.508,180.0," Unassigned pads 5,6 Check actual mating side, outline and drill fit"
+SW1,RESET,K4-6×6_TH,6502-import-fps:KEY-TH_4P-L6.0-W6.0-P4.50-LS6.5,fit,fit,70.16,67.244,0.0,
+SW2,POWER,XKB8080-W,6502-import-fps:SW-TH_6P-L8.0-W8.0-P2.50,fit,fit,70.16,43.241,-90.0," Check actual mating side, outline and drill fit"
+TP101,Interrupt access,UART,6502-import-fps:IRQ_Access,PCB,PCB,193.985,135.316,0.0,Isolated access to UART_INTR. See interrupt wiring guide
+TP102,Interrupt access,RTC,6502-import-fps:IRQ_Access,PCB,PCB,176.967,81.087,0.0,Isolated access to RTC_MFP. See interrupt wiring guide
+TP103,Interrupt access,P1A,6502-import-fps:IRQ_Access,PCB,PCB,118.547,160.081,0.0,Isolated access to 8255_1_PC3. See interrupt wiring guide (also used by I2C)
+TP104,Interrupt access,P1B,6502-import-fps:IRQ_Access,PCB,PCB,109.403,160.208,0.0,Isolated access to 8255_1_PC0. See interrupt wiring guide (also used by input adapter)
+TP105,Interrupt access,P2A,6502-import-fps:IRQ_Access,PCB,PCB,211.003,162.24,0.0,Isolated access to 8255_2_PC3. See interrupt wiring guide
+TP106,Interrupt access,P2B,6502-import-fps:IRQ_Access,PCB,PCB,203.002,160.716,0.0,Isolated access to 8255_2_PC0. See interrupt wiring guide
+TP107,Interrupt access,IRQ,6502-import-fps:IRQ_Access,PCB,PCB,193.985,68.006,0.0,CPU IRQ bus. Keep separate from raw active-high outputs
+U1,U1,MCP7940N-I/P,6502-import-fps:DIP-8_L9.8-W6.6-P2.54-LS7.6-BL,fit,fit,162.5,83.0,-90.0,
+U10,CPU,W65C02,6502-import-fps:DIP-40_L50.8-W17.8-P2.54-LS15.2-BL_220-1-40,fit,fit,148.55,87.0,-90.0,Confirmed W65C02S -14 DIP40. 10 MHz target with external bus timing review
+U11,16550,PC16550DN,6502-import-fps:DIP-40_L50.8-W17.8-P2.54-LS15.2-BL_220-1-40,fit,fit,193.35,140.904,0.0,Reported PC16550D family. Check host read data delay and bus release at the selected clock
+U12,8255_1,82C55A,6502-import-fps:DIP-40_L50.8-W17.8-P2.54-LS15.2-BL_220-1-40,fit,fit,99.878,149.794,0.0,Confirmed M82C55A-2. Check RD and WR widths plus hold and recovery
+U13,8255_2,82C55A,6502-import-fps:DIP-40_L50.8-W17.8-P2.54-LS15.2-BL_220-1-40,fit,fit,193.477,166.304,0.0,Confirmed M82C55A-2. Check RD and WR widths plus hold and recovery
+U14,8255_MUX,SN74HC138N,6502-import-fps:PDIP-16_L19.7-W6.6-P2.54-LS7.6-BL,fit,fit,146.233,155.128,0.0,Check 5 V timing and input thresholds against actual drivers
+U15,ADDR_GLUE,ATF22V10,6502-import-fps:DIP-24_L30.5-W10.2-P2.54-LS7.62-BL,fit,fit,181.0,99.0,-90.0,Reported GAL22V10D-15LP. Program CPU-specific equations for this GAL and verify pinout and timing
+U16,MEM_GLUE,ATF1504AS-7JX44,6502-import-fps:PLCC-44_L23.5-W23.5-P2.54_SOCKET,fit,fit,206.812,99.502,0.0,Reported ATF1504AS-10 PLCC44. Use original Git MMU with factory links. Pins 27 and 28 drive bank outputs
+U17,RAM,AS6C4008-55PCN,6502-import-fps:DIP-32_L40.6-W17.8-P2.54-LS15.2-BL-D0.7,fit,fit,119.944,86.294,-90.0,Confirmed AS6C4008-55PCN. 55 ns. Verify banked access and write window
+U18,ROM,28C256,6502-import-fps:DIP-28_L35.5-W17.7-P2.54-LS15.2-BL-D1.0,fit,fit,96.957,83.754,-90.0,Reported AT28C256-15. Program externally. 150 ns access exceeds the 10 MHz fetch budget
+U19,ATTiny,ATTINY861A-PU,6502-import-fps:DIP-20_L25.4-W7.1-P2.54-LS8.5-BL,fit,fit,207.066,42.733,0.0,"Confirm DIP row spacing, firmware, fuse settings and socket"
+U2,U2,SN74LS07N,6502-import-fps:DIP-14_L19.0-W7.0-P2.54-LS7.6-BL,fit,fit,163.35,101.0,-90.0,
+U20,7805,7805(TO-220),6502-import-fps:TO-220-3_L10.0-W4.5-P2.54-L,omit,omit,94.163,51.115,0.0,Optional for FTDI build. Reserve board edge for heatsink with barrel supply
+U21,INVERT,SN7414N,6502-import-fps:DIP14,fit,fit,121.468,121.981,0.0,
+U22,DS1813,DS1813,6502-import-fps:DS1813_P1.27,fit,omit,77.526,78.293,0.0,Check flat face and lead order
+U3,U3,LM324AN,6502-import-fps:DIP-14_L19.4-W6.4-P2.54-LS7.6-BL,fit,fit,118.8,55.5,0.0,"Line output. Check swing, distortion and bias on a loaded prototype."
+U90,U90,MCP1319MT-46LE/OT,6502-import-fps:SOT-23-5,omit,fit,83.0,76.0,0.0,Check exact order suffix and threshold
+X1,X1,32.768kHz,6502-import-fps:OSC-TH_BD2.0-P0.70-D0.3,fit,fit,159.0,74.0,180.0,32.768 kHz. Confirm specified load against 10 pF and 8.2 pF plus board capacitance. Check lead spacing and startup on backup
+Y1,CLOCK_XLT,10 MHz XO,6502-import-fps:XO_14_8_CPU,fit,fit,150.149999,47.5,0.0,10 MHz target. Fit one can. Verify duty limits and pin 1 enable behavior against oscillator data
+Y2,16550_XTAL,1.8432 MHz XO,6502-import-fps:XO_14_8_UART,fit,fit,200.0,122.5,0.0,One can only. Verify pin 1 open behavior

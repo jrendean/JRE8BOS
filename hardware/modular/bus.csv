@@ -1,0 +1,97 @@
+Pin,Proposed,Recovered backplane,Recovered Z80,Recovered memory,Disposition
+a1,GND,GND,GND,GND,match
+b1,GND,GND,GND,GND,match
+c1,GND,GND,GND,GND,match
+a2,+5V,+5V,+5V,+5V,match
+b2,+5V,+5V,+5V,+5V,match
+c2,+5V,+5V,+5V,+5V,match
+a3,A0,A0,A0,A0,match
+b3,GND,NC,NC,NC,grounded in Rev A
+c3,D0,D0,D0,D0,match
+a4,A1,A1,A1,A1,match
+b4,GND,NC,NC,NC,grounded in Rev A
+c4,D1,D1,D1,D1,match
+a5,A2,A2,A2,A2,match
+b5,GND,NC,NC,NC,grounded in Rev A
+c5,D2,D2,D2,D2,match
+a6,A3,A3,A3,A3,match
+b6,GND,NC,NC,NC,grounded in Rev A
+c6,D3,D3,D3,D3,match
+a7,A4,A4,A4,A4,match
+b7,GND,NC,NC,NC,grounded in Rev A
+c7,D4,D4,D4,D4,match
+a8,A5,A5,A5,A5,match
+b8,GND,NC,NC,NC,grounded in Rev A
+c8,D5,D5,D5,D5,match
+a9,A6,A6,A6,A6,match
+b9,GND,NC,NC,NC,grounded in Rev A
+c9,D6,D6,D6,D6,match
+a10,A7,A7,A7,A7,match
+b10,GND,NC,NC,NC,grounded in Rev A
+c10,D7,D7,D7,D7,match
+a11,A8,A8,A8,A8,match
+b11,GND,NC,NC,NC,grounded in Rev A
+c11,D8,D8,D8,D8,match
+a12,A9,A9,A9,A9,match
+b12,GND,NC,NC,NC,grounded in Rev A
+c12,D9,D9,D9,D9,match
+a13,A10,A10,A10,A10,match
+b13,GND,NC,NC,NC,grounded in Rev A
+c13,D10,D10,D10,D10,match
+a14,A11,A11,A11,A11,match
+b14,GND,NC,NC,NC,grounded in Rev A
+c14,D11,D11,D11,D11,match
+a15,A12,A12,A12,A12,match
+b15,GND,NC,NC,NC,grounded in Rev A
+c15,D12,D12,D12,D12,match
+a16,A13,A13,A13,A13,match
+b16,GND,NC,NC,NC,grounded in Rev A
+c16,D13,D13,D13,D13,match
+a17,A14,A14,A14,A14,match
+b17,GND,NC,NC,NC,grounded in Rev A
+c17,D14,D14,D14,D14,match
+a18,A15,A15,A15,A15,match
+b18,GND,NC,NC,NC,grounded in Rev A
+c18,D15,D15,D15,D15,match
+a19,A16,A16,A16,A16,match
+b19,GND,NC,NC,NC,grounded in Rev A
+c19,BE0_N,BE0_N,BE0_N,BE0_N,match
+a20,A17,A17,A17,A17,match
+b20,GND,GND,GND,GND,match
+c20,BE1_N,BE1_N,BE1_N,BE1_N,match
+a21,A18,A18,A18,A18,match
+b21,IOSEL0_N,IOSEL0_N,IOSEL0_N,IOSEL0_N,match
+c21,MEMREQ_N,MEMREQ_N,MEMREQ_N,MEMREQ_N,match
+a22,A19,A19,A19,A19,match
+b22,IOSEL1_N,IOSEL1_N,IOSEL1_N,IOSEL1_N,match
+c22,IOREQ_N,IOREQ_N,IOREQ_N,IOREQ_N,match
+a23,A20,A20,A20,A20,match
+b23,IOSEL2_N,IOSEL2_N,IOSEL2_N,IOSEL2_N,match
+c23,RD_N,RD_N,RD_N,RD_N,match
+a24,A21,A21,A21,A21,match
+b24,IOSEL3_N,IOSEL3_N,IOSEL3_N,IOSEL3_N,match
+c24,WR_N,WR_N,WR_N,WR_N,match
+a25,A22,A22,A22,A22,match
+b25,IOSEL4_N,IOSEL4_N,IOSEL4_N,IOSEL4_N,match
+c25,READY_N,READY_N,READY_N,READY_N,match
+a26,A23,A23,A23,A23,match
+b26,IOSEL5_N,IOSEL5_N,IOSEL5_N,IOSEL5_N,match
+c26,BERR_N,BERR_N,BERR_N,BERR_N,match
+a27,RESET_N,RESET_N,RESET_N,RESET_N,match
+b27,IOSEL6_N,IOSEL6_N,IOSEL6_N,IOSEL6_N,match
+c27,IRQ0_N,IRQ0_N,IRQ0_N,IRQ0_N,match
+a28,BUS_CLK,BUS_CLK,BUS_CLK,BUS_CLK,match
+b28,IOSEL7_N,IOSEL7_N,IOSEL7_N,IOSEL7_N,match
+c28,IRQ1_N,IRQ1_N,IRQ1_N,IRQ1_N,match
+a29,INTACK_N,INTACK_N,INTACK_N,INTACK_N,match
+b29,GND,GND,GND,GND,match
+c29,IRQ2_N,IRQ2_N,IRQ2_N,IRQ2_N,match
+a30,BUSREQ_N,BUSREQ_N,BUSREQ_N,BUSREQ_N,match
+b30,GND,NC,NC,NC,grounded in Rev A
+c30,IRQ3_N,IRQ3_N,IRQ3_N,IRQ3_N,match
+a31,BUSACK_N,BUSACK_N,BUSACK_N,BUSACK_N,match
+b31,GND,NC,NC,NC,grounded in Rev A
+c31,NMI_N,NMI_N,NMI_N,NMI_N,match
+a32,GND,GND,GND,GND,match
+b32,GND,GND,GND,GND,match
+c32,GND,GND,GND,GND,match

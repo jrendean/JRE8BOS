@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "Z80-easyedapro") (type "KiCad") (uri "${KIPRJMOD}/Z80-easyedapro.kicad_sym") (options "") (descr ""))
+)

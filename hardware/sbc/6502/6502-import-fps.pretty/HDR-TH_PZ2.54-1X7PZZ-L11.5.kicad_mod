@@ -1,0 +1,425 @@
+(footprint "HDR-TH_PZ2.54-1X7PZZ-L11.5"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "IO_HDR"
+		(at -9.017 -1.524 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "e34833e7-2713-4d42-8f5f-6f354300644c")
+		(effects
+			(font
+				(size 0.686 0.6285)
+				(thickness 0.1525)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "PZ2.54-1x7PZZ-L11.5"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ea96e3f5-4560-4454-b22d-0afde155461c")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" "https://item.szlcsc.com/datasheet/PZ2.54-1x7PZZ-L11.5/58389787.html"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "9d79f69c-d38e-46de-9602-7ccff25a96e5")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "Pin Structure:1x7P Pitch:2.54mm Row Spacing:2.54mm Circluar Pins/Square Pins:Pin Header Mounting Type:Through Hole Number of Rows:1 Number of Pins:7P Current Rating:3A Voltage Rating (Max):250V Length of Mating Pin:6mm Insulation Height:2.5mm Length of En"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ebaf6d58-3326-4dea-98ba-4df9db11ce44")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Manufacturer Part" "PZ2.54-1x7PZZ-L11.5"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "15f7c6ce-b627-44f8-9410-633283e7bfc4")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Manufacturer" "SHOU HAN(首韩)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "632bfd2c-3d1d-4f01-b071-da8c5e629a5d")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Supplier Part" "C54876672"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e97730e3-40e2-4fc0-a8ff-37fcd765b034")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Supplier" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b2dd9ad2-92cf-4770-ac09-e6c6a73e9e52")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "LCSC Part Name" "1x7P 间距:2.54mm 方针 直插"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "4171a235-3dd3-4e69-84ec-73f0b2dadc14")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Circluar Pins/Square Pins" "Pin Header"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8271c6dd-7f80-4172-862a-353325f5aa0b")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Color" "Black"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "401a25a3-ff8d-4c8c-82ea-d7ee77eadd0f")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Contact Material" "Brass"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "fed48a54-0e3d-4496-bc94-b636982e8401")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Contact Plating" "Gold"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "481d9d31-d002-4f55-a125-6e0adfd924b6")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Current Rating" "3A"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "07823981-7c3a-420a-a15e-d87a47600448")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Insulation Height" "2.5mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "98a75636-7167-4644-be31-949664037339")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "JLCPCB Part Class" "Extended Part"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "d182846e-9462-4714-a62e-37039362a688")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Length of End Connection Pin" "3mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "879d960c-d562-4c84-ae57-f523e04fc4ff")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Length of Mating Pin" "6mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "3e7aeca6-07ff-40e4-98a9-2ba1edc217c1")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Mounting Type" "Through Hole"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1c67dbfa-fb73-48e0-8982-417b22e85267")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Number of Pins" "7P"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "d975e7de-48f5-422f-bcf3-fb2930df1000")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Number of Rows" "1"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "2a2761c2-8e3a-42ad-b7db-bd87c223fd16")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Operating Temperature" "-40℃~+105℃"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8dfcefce-50a7-41fa-8ca9-8c4bdfd91f77")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Pin Structure" "1x7P"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "7a6f68b1-00fb-46d7-a18e-cfcf95074a21")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Pitch" "2.54mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e0b80ae4-e496-4e2e-8f93-3f476c6ca084")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Row Spacing" "2.54mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "09be5d29-6b86-4cac-8474-c06f19589a37")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Supplier Footprint" "插件,P=2.54mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "a54a237c-ffd7-46c1-aea6-2ab81f9f53e5")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Voltage Rating (Max)" "250V"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "c282af27-b50c-43d2-a3d1-eacab8ee379e")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(sheetname "CPU")
+	(sheetfile "1_CPU.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_rect
+		(start -8.67 -1.05)
+		(end 8.67 1.05)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "0e6c3426-cab1-4b38-9daa-e08e6db31403")
+	)
+	(fp_line
+		(start -8.89 -1.27)
+		(end -8.89 1.27)
+		(stroke
+			(width 0.254)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "b6f81629-b617-4ae0-9940-a36efac3c5af")
+	)
+	(fp_line
+		(start -8.89 -1.27)
+		(end 8.89 -1.27)
+		(stroke
+			(width 0.254)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "1af4c544-a867-4085-a1ca-06e67ee5f606")
+	)
+	(fp_line
+		(start -8.89 1.27)
+		(end 8.89 1.27)
+		(stroke
+			(width 0.254)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "bf27c364-c416-461a-bddb-0f0b7554d127")
+	)
+	(fp_line
+		(start 8.89 1.27)
+		(end 8.89 -1.27)
+		(stroke
+			(width 0.254)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "7245284c-bc6c-4278-9652-fa1d5401843b")
+	)
+	(pad "1" thru_hole rect
+		(at -7.62 0)
+		(size 1.6 1.6)
+		(drill 1.02)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "1888bdd2-9d60-4a29-a58e-13eeb16924bf")
+	)
+	(pad "2" thru_hole circle
+		(at -5.08 0)
+		(size 1.6 1.6)
+		(drill 1.02)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 90)
+		(uuid "1fb29ede-04cf-4181-b6e4-c13365d59b95")
+	)
+	(pad "3" thru_hole circle
+		(at -2.54 0)
+		(size 1.6 1.6)
+		(drill 1.02)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 90)
+		(uuid "ecba4739-f036-4ecd-abca-dcfa88acce5e")
+	)
+	(pad "4" thru_hole circle
+		(at 0 0)
+		(size 1.6 1.6)
+		(drill 1.02)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 90)
+		(uuid "c43a748c-6bbc-486a-b8bc-91fb9ffc6dc9")
+	)
+	(pad "5" thru_hole circle
+		(at 2.54 0)
+		(size 1.6 1.6)
+		(drill 1.02)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 90)
+		(uuid "6f6c3b12-b1fc-4651-ae24-bd16790c9864")
+	)
+	(pad "6" thru_hole circle
+		(at 5.08 0)
+		(size 1.6 1.6)
+		(drill 1.02)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 90)
+		(uuid "3caa4726-da8d-4f15-bfa5-d50a300fb357")
+	)
+	(pad "7" thru_hole circle
+		(at 7.62 0)
+		(size 1.6 1.6)
+		(drill 1.02)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 90)
+		(uuid "8029dabb-5c34-4e4e-a058-cb8c2d719f69")
+	)
+	(embedded_fonts no)
+)

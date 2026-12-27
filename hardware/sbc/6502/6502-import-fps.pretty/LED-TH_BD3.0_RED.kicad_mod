@@ -1,0 +1,325 @@
+(footprint "LED-TH_BD3.0_RED"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "OUT1_LED"
+		(at -2.667 2.794 90)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "509b8bf0-2b35-4be0-b098-476a89afd12f")
+		(effects
+			(font
+				(size 0.686 0.6285)
+				(thickness 0.1525)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "LED-TH-3mm_R"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "409ab5ec-efb4-4f2c-a72a-8f769038f086")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "a9aae765-793d-445c-9e8a-d1f1b1a0b7d4")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1c590942-9185-4c9d-b27e-997e95e47ed2")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Manufacturer Part" "204-10SDRD/S530-A3-L"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1f6b1852-e1fb-4712-8460-ada3f8d0c194")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Manufacturer" "EVERLIGHT(台湾亿光)"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "dbf15f67-2308-42bb-baee-69d12b5cbade")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Supplier Part" "C84774"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "4d24fb9b-78a1-4ee3-928f-9d41081858e7")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Supplier" "LCSC"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "bd1ace1f-18cb-45fc-b09e-9914847c7783")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Add into BOM" "yes"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "63b526f6-79a9-4da5-844f-c265fd1239e0")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Contributor" "LCEDA_Lib"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ae4b4083-9d5f-46e5-a16d-a866bea59ccf")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Convert to PCB" "yes"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "536843bd-183f-43c6-bc3e-cccd9ca84d9a")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Origin Footprint" "LED-TH_BD3.0_RED"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "a4459229-c4e7-49fd-b394-3d71abd93ef4")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "spicePre" "L"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "a69d020e-ce3d-4725-b890-e891d4b03eb1")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "spiceSymbolName" "LED-TH-3mm_R"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "763a0f97-4679-49df-b5bf-bb98667c9edb")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(sheetname "Power, Reset, and Clock")
+	(sheetfile "17_Power, Reset, and Clock.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_poly
+		(pts
+			(xy 1.476 -0.9425) (xy 1.476 -1.8225) (xy 1.286 -1.8225) (xy 1.286 -0.9425)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "Dwgs.User")
+		(uuid "eddc87ad-972f-4726-a84a-55fbdc6e034a")
+	)
+	(fp_poly
+		(pts
+			(xy 1.476 1.68) (xy 1.476 0.8) (xy 1.286 0.8) (xy 1.286 1.68)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "Dwgs.User")
+		(uuid "76c74a87-5370-4e37-aefe-b41da065039e")
+	)
+	(fp_poly
+		(pts
+			(xy 1.8205 -1.477) (xy 0.9405 -1.477) (xy 0.9405 -1.287) (xy 1.8205 -1.287)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "Dwgs.User")
+		(uuid "bd448d79-4db1-4d9e-a0ac-2f5292305717")
+	)
+	(fp_poly
+		(pts
+			(xy 1.06 1.64) (xy -1.06 1.64) (xy -1.06 1.93) (xy -1.05 1.93) (xy 1.06 1.96)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "Dwgs.User")
+		(uuid "e003bc16-abd2-4011-b8fe-4eb0b45d4646")
+	)
+	(fp_rect
+		(start -2.256933 -2.22)
+		(end 2.227279 2.22)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "190166c7-c530-440d-a884-58af8b99686e")
+	)
+	(fp_line
+		(start -1.27 1.6815)
+		(end 1.278 1.687)
+		(stroke
+			(width 0.254)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "9745904e-6782-4518-b857-2c5b59f7a0ee")
+	)
+	(fp_line
+		(start -1.059 1.7955)
+		(end 1.06 1.795)
+		(stroke
+			(width 0.051)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "acc7f946-03c3-48e0-87d9-e297b88b76cd")
+	)
+	(fp_arc
+		(start -1.2695 1.6815)
+		(mid -0.002 -1.865441)
+		(end 1.2655 1.6815)
+		(stroke
+			(width 0.254)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "4290369a-fb46-46c6-b496-49dcd8115d75")
+	)
+	(fp_arc
+		(start -1.059 1.7955)
+		(mid -0.000556 -1.795779)
+		(end 1.06 1.795)
+		(stroke
+			(width 0.051)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "abbd6e1a-9d93-4d2d-a35c-327e98ace1eb")
+	)
+	(fp_poly
+		(pts
+			(xy -1.896067 -1.818961) (xy -1.928539 -1.851433) (xy -1.974461 -1.851433) (xy -2.006933 -1.818961)
+			(xy -2.006933 -1.773039) (xy -1.974461 -1.740567) (xy -1.928539 -1.740567) (xy -1.896067 -1.773039)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "F.Fab")
+		(uuid "97525fb5-1a6a-47af-8f62-f59188606c15")
+	)
+	(fp_poly
+		(pts
+			(xy 0.15 -1.52) (xy 0.15 -1.02) (xy -0.15 -1.02) (xy -0.15 -1.52)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "User.1")
+		(uuid "12be9b2e-59ae-4e77-847b-cbb54b63c764")
+	)
+	(fp_poly
+		(pts
+			(xy 0.15 1.02) (xy 0.15 1.52) (xy -0.15 1.52) (xy -0.15 1.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "User.1")
+		(uuid "9290ba4b-60e3-4e4e-857a-efbf0db18d97")
+	)
+	(pad "1" thru_hole circle
+		(at 0 -1.27 90)
+		(size 1.4 1.4)
+		(drill 0.9)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 90)
+		(uuid "e32719cc-3c40-47ea-8dd9-9a55c2eae472")
+	)
+	(pad "2" thru_hole circle
+		(at 0 1.27 90)
+		(size 1.4 1.4)
+		(drill 0.9)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 90)
+		(uuid "c750e6bd-6abd-4329-bab7-79aa0083ae73")
+	)
+	(embedded_fonts no)
+)

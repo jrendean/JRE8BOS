@@ -1,0 +1,2 @@
+18da939409ab97a7248bc09267fa8e059bd7b5acbd0965dc655e988eb4cbe5ef  SBC-6502-RevA-prototype.zip
+937eb2c0c9ca452584eea9798eac41bbc8a774429da20252128502ff8a923e41  SBC-Z80-RevA-prototype.zip

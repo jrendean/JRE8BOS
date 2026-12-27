@@ -1,0 +1,225 @@
+(footprint "HDR-M-2.54_1X2"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "RESET_BUTTON"
+		(at -3.302 3.937 90)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "5548dade-1984-4fd5-860d-5de66a405f0f")
+		(effects
+			(font
+				(size 0.686 0.6285)
+				(thickness 0.1525)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "HDR-M-2.54_1x2"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "04e1be4f-6c91-43ea-a098-b10ff612fb23")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "05f78a95-c3dc-4aa3-8e64-c6ff8ba1feaf")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "25bbdfe8-0e1e-420e-832d-c0f851851fed")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Supplier Part" "C124375"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "d16336a8-bb52-4058-9d2b-0208234dc2b1")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Supplier" "LCSC"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1b16674a-0f58-4920-a3b4-69b62275d0c3")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Add into BOM" "yes"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "61c4e9ac-6839-460a-a8fc-8b2281c69745")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Contributor" "LCEDA_Lib"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b981ecf9-25ff-40fd-b939-0f4456c4c66e")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Convert to PCB" "yes"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1123cd71-bb2f-46a8-95c9-1a1a23548e86")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Origin Footprint" "HDR-M-2.54_1X2"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ce1bd569-d859-41d2-ae7c-5ebc8036e378")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "spicePre" "J"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e2632708-9b2d-49b0-8c4f-c68cddefd566")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "spiceSymbolName" "HDR-M-2.54_1x2"
+		(at 0 0 90)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e2b0acbb-36e0-4f2c-b42d-b6cab97f6fac")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(sheetname "Power, Reset, and Clock")
+	(sheetfile "17_Power, Reset, and Clock.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_rect
+		(start -2.37 -1.1)
+		(end 2.37 1.1)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "1f1680fb-7f94-4eea-8c45-9aac367c5ef2")
+	)
+	(fp_line
+		(start -2.54 -1.27)
+		(end -0.635 -1.27)
+		(stroke
+			(width 0.203)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "f69e36d3-7ca6-46d4-834d-c5b8ac368b1e")
+	)
+	(fp_line
+		(start -2.54 1.27)
+		(end -2.54 -1.27)
+		(stroke
+			(width 0.203)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "05d71f49-fdcf-448a-8878-256faee07aa1")
+	)
+	(fp_line
+		(start 2.54 -1.27)
+		(end -0.635 -1.27)
+		(stroke
+			(width 0.203)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "0804f644-5760-49fb-8b7e-956b7eb02d6d")
+	)
+	(fp_line
+		(start 2.54 -1.27)
+		(end 2.54 1.27)
+		(stroke
+			(width 0.203)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "a1847cd8-1cbb-4328-92b7-cc62eb3a977f")
+	)
+	(fp_line
+		(start 2.54 1.27)
+		(end -2.54 1.27)
+		(stroke
+			(width 0.203)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "54964003-92b5-4906-8f98-ec6980badf6b")
+	)
+	(pad "1" thru_hole rect
+		(at -1.27 0)
+		(size 1.7 1.575)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "63a44642-e34a-443e-a859-7eb43544a793")
+	)
+	(pad "2" thru_hole circle
+		(at 1.27 0)
+		(size 1.7 1.7)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 90)
+		(uuid "9dc4507b-f69b-4fb5-a2a9-02235655e6ba")
+	)
+	(embedded_fonts no)
+)

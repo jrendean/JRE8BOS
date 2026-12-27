@@ -1,0 +1,55 @@
+Source,Reference,Pin,PLD signal,Schematic net,Status
+6502Decoder.PLD,U15,1,PHI2,CLK,wired
+6502Decoder.PLD,U15,2,RW,RWB,wired
+6502Decoder.PLD,U15,3,A15,A15,wired
+6502Decoder.PLD,U15,4,A14,A14,wired
+6502Decoder.PLD,U15,5,A13,A13,wired
+6502Decoder.PLD,U15,6,A12,A12,wired
+6502Decoder.PLD,U15,7,A11,A11,wired
+6502Decoder.PLD,U15,8,A10,A10,wired
+6502Decoder.PLD,U15,9,A9,A9,wired
+6502Decoder.PLD,U15,10,A8,A8,wired
+6502Decoder.PLD,U15,11,A7,A7,wired
+6502Decoder.PLD,U15,13,A6,A6,wired
+6502Decoder.PLD,U15,14,A5,A5,wired
+6502Decoder.PLD,U15,15,ROM_DISABLED,ROM_DISABLE,wired
+6502Decoder.PLD,U15,23,OE,GAL_RDB,wired via default JP106 1-2
+6502Decoder.PLD,U15,22,WE,GAL_WRB,wired via default JP105 1-2
+6502Decoder.PLD,U15,21,RAM_SEL,RAM_SELB,wired
+6502Decoder.PLD,U15,20,ROM_SEL,ROM_SELB,wired
+6502Decoder.PLD,U15,19,MEMCTL_CS,IO1_CEB,wired
+6502Decoder.PLD,U15,18,UART_CS,IO2_CEB,wired
+6502Decoder.PLD,U15,17,GPIO_CS,IO3_CEB,wired
+6502Decoder.PLD,U15,16,VERA_CS,IO4_CEB,wired
+JRE8MMU.PLD,U16,37,RESET_N,RESB,wired
+JRE8MMU.PLD,U16,43,MEMCTL_WR_N,WRB,wired
+JRE8MMU.PLD,U16,44,MEMCTL_CS_N,IO1_CEB,wired
+JRE8MMU.PLD,U16,2,RAM_SEL_N,RAM_SELB,wired
+JRE8MMU.PLD,U16,41,ROM_SEL_N,ROM_SELB,wired
+JRE8MMU.PLD,U16,4,A14,A14,wired
+JRE8MMU.PLD,U16,5,A15,A15,wired
+JRE8MMU.PLD,U16,6,D0,D0,wired
+JRE8MMU.PLD,U16,8,D1,D1,wired
+JRE8MMU.PLD,U16,9,D2,D2,wired
+JRE8MMU.PLD,U16,11,D3,D3,wired
+JRE8MMU.PLD,U16,39,D4,D4,wired
+JRE8MMU.PLD,U16,14,D5,D5,wired
+JRE8MMU.PLD,U16,16,D6,D6,wired
+JRE8MMU.PLD,U16,17,ROM_DISABLED,ROM_DISABLE,wired
+JRE8MMU.PLD,U16,18,SRAM_A14,SRAM_14,wired
+JRE8MMU.PLD,U16,19,SRAM_A15,SRAM_15,wired
+JRE8MMU.PLD,U16,20,SRAM_A16,SRAM_16,wired
+JRE8MMU.PLD,U16,21,SRAM_A17,SRAM_17,wired
+JRE8MMU.PLD,U16,24,SRAM_A18,SRAM_18,wired
+JRE8MMU.PLD,U16,25,SRAM_CE_N,RAM_CEB,wired
+JRE8MMU.PLD,U16,26,ROM_CE_N,ROM_CEB,wired
+JRE8MMU.PLD,U16,27,BANK_WINDOW,OPT_WRB,debug output isolated at JP105
+JRE8MMU.PLD,U16,28,BANK_EN,OPT_RDB,debug output isolated at JP106
+JRE8MMU.PLD,U16,29,RAMB0,unconnected-(U16-I{slash}O-Pad29),optional debug NC
+JRE8MMU.PLD,U16,31,RAMB1,unconnected-(U16-I{slash}O-Pad31),optional debug NC
+JRE8MMU.PLD,U16,33,RAMB2,unconnected-(U16-I{slash}O-Pad33),optional debug NC
+JRE8MMU.PLD,U16,40,RAMB3,unconnected-(U16-I{slash}O-Pad40),optional debug NC
+JRE8MMU.PLD,U16,36,RAMB4,unconnected-(U16-I{slash}O-Pad36),optional debug NC
+Board option,U16,1,unassigned,OPT_MASTER,isolated at JP103 with current Git fitter
+Board option,U16,12,unassigned,OPT_PHI2,isolated at JP102 with current Git fitter
+Board option,U16,34,unassigned,OPT_RW,isolated at JP104 with current Git fitter

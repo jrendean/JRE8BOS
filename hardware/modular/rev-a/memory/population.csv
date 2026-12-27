@@ -1,0 +1,31 @@
+Reference,Value,Footprint,Base x8,Wide x16
+C1,47uF 10V,SystemBus:CP_Radial_D8.0mm_P3.50mm,fit,fit
+C10,100nF,SystemBus:Bypass_5mm,fit,fit
+C11,100nF,SystemBus:Bypass_5mm,fit,fit
+C12,100nF,SystemBus:Bypass_5mm,omit,fit
+C13,100nF,SystemBus:Bypass_5mm,omit,fit
+C14,100nF,SystemBus:Bypass_5mm,omit,fit
+C2,100nF,SystemBus:Bypass_5mm,fit,fit
+C3,100nF,SystemBus:Bypass_5mm,fit,fit
+C4,100nF,SystemBus:Bypass_5mm,fit,fit
+C5,100nF,SystemBus:Bypass_5mm,fit,fit
+C6,100nF,SystemBus:Bypass_5mm,fit,fit
+C7,100nF,SystemBus:Bypass_5mm,fit,fit
+C8,100nF,SystemBus:Bypass_5mm,fit,fit
+C9,100nF,SystemBus:Bypass_5mm,fit,fit
+J1,SYSTEM BUS,SystemBus:DIN41612_C_3x32_Male_Horizontal_THT,fit,fit
+JP1,OPEN x8 / CLOSE x16,SystemBus:PinHeader_1x02_P2.54mm_Vertical,open,shunt
+R1,4k7,SystemBus:Bias_R,fit,fit
+U1,ATF22V10C / RANGES,SystemBus:DIP-24_W7.62mm,fit,fit
+U10,74HCT245,SystemBus:DIP-20_W7.62mm,fit,fit
+U11,AS6C4008-55PCN,SystemBus:DIP-32_W15.24mm,omit,fit
+U12,AT28C256,SystemBus:DIP-28_W15.24mm,omit,fit
+U13,74HCT245,SystemBus:DIP-20_W7.62mm,omit,fit
+U2,ATF22V10C / LANES,SystemBus:DIP-24_W7.62mm,fit,fit
+U3,74HCT157,SystemBus:DIP-16_W7.62mm,fit,fit
+U4,74HCT157,SystemBus:DIP-16_W7.62mm,fit,fit
+U5,74HCT157,SystemBus:DIP-16_W7.62mm,fit,fit
+U6,74HCT157,SystemBus:DIP-16_W7.62mm,fit,fit
+U7,74HCT157,SystemBus:DIP-16_W7.62mm,fit,fit
+U8,AS6C4008-55PCN,SystemBus:DIP-32_W15.24mm,fit,fit
+U9,AT28C256,SystemBus:DIP-28_W15.24mm,fit,fit

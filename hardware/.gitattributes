@@ -1,0 +1,5 @@
+# Preserve the exact PCB source hashes recorded in the prototype order notes.
+sbc/*/*.kicad_pcb -text whitespace=cr-at-eol,blank-at-eol,space-before-tab
+*.epro binary
+*.zip binary
+*.pdf binary

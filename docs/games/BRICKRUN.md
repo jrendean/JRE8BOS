@@ -191,20 +191,20 @@ also recorded in the results ledger. No further hardware test is requested for
 this batch. This report does not quantify worst-case FPS or independently
 establish exhaustive corner-contact and all-layout difficulty coverage.
 
-## Still open before the complete-game milestone closes
+## Release accepted on both boards, 2026-12-28
 
 - [x] Profile frame phases, define bounded missed-frame behavior and gate the
   sampled workloads on both CPUs; see the pacing report.
 - [x] Enforce tighter sampled pacing gates across heavy contacts/input. The
   [release measurements](BRICKRUN_RELEASE.md) cover all 40 contacts and the
-  combined input/carry/gap case. Physical pacing needs a play check.
+  combined input/carry/gap case. The owner accepted play on both boards.
 - [x] Close this batch's physical gameplay/mouse validation on both boards.
 - [x] Extend corner/multiple-contact/max-speed collision stress and replay
   coverage on both production compilers; see the bounded hardening evidence below.
-- [ ] Review difficulty, serve angles, lives and all five layouts through actual
-  play, including full victory/game-over/restart flow.
-- [ ] Record final code/BSS/stack/cycle margins, accepted screenshots/controls,
-  exact package hashes and physical results before marking the game complete.
+- [x] Record the owner's positive appearance and gameplay report for both boards.
+  Five-layout and end/restart coverage comes from the automated checks.
+- [x] Record code/BSS/stack/cycle margins, screenshot comparisons, executable
+  hashes and [physical acceptance](BRICKRUN_RELEASE.md).
 
 The [delivery plan](GAME_PLAN.md) retains the larger completion boundary.
 MOD/PCM playback, other games, persistent scores and a level editor remain

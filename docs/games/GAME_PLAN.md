@@ -1,5 +1,8 @@
 # Complete Game Delivery Plan
 
+2026-12-28: [BRICKRUN accepted on 6502 and Z80](BRICKRUN_RELEASE.md).
+The original delivery checklist below preserves the earlier planning scope.
+
 2026-12-03: BRICKRUN hardware feedback batch accepted: user validates the mouse fix on 6502 and full game with mouse fixes on Z80. No further hardware checks are pending for this batch. Shared SDK settings and bounded collision/pacing evidence are now implemented; settings persistence/reset is also accepted on both boards. Strict worst-case timing and difficulty/release polish remain future work.
 
 Status (2026-12-03): the first playable native candidate is [BRICK RUN](BRICKRUN.md),

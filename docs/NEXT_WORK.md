@@ -1,6 +1,6 @@
 # Next work
 
-Updated 2026-12-24. This is the **single project-level backlog and selection menu**.
+Updated 2026-12-28. This is the **single project-level backlog and selection menu**.
 [WORK_STATUS](WORK_STATUS.md) owns accepted behavior; [ROADMAP](ROADMAP.md)
 owns long-term direction. Domain plans describe scope, not competing queues.
 
@@ -13,8 +13,8 @@ The owner accepts the Z80 stability follow-up as resolved for now after passing
 UART/input/shell comparisons and a successful keyboard-only report; cause unknown,
 with no production fix claimed. Reopen only on recurrence.
 
-The owner selected **4: BRICKRUN pacing and release readiness**. The measured
-candidate is ready for [both-board play review](games/BRICKRUN_RELEASE.md).
+**4: BRICKRUN pacing and release readiness** is complete. The owner confirmed
+[both-board gameplay and appearance](games/BRICKRUN_RELEASE.md) on 2026-12-28.
 Physical RAYCAST campaign review (3) can be done separately. Hardware items 11/12/13 stay
 deferred; the user owns optional board construction and expects CPU/backplane
 work (10) soon, without selecting port implementation yet. Menu numbers below
@@ -61,7 +61,7 @@ Historical import limitations remain documented separately.
 | 1 | Copyright, licensing and notices | Complete: GPLv3-only for project-authored portions, copyright 2026 JR Endean, through root/subfolder notices. Retain third-party terms. | Owner-approved policy applied; bulk headers omitted. [Decision](audit/LICENSING_PROPOSAL_20261224.md). |
 | 2 | Third-party provenance | Current-source exceptions closed through authorized replacements/retirement and explicit reference sourcing. Original historical import dates remain unrecovered. | [Closure evidence and retained terms](audit/PROVENANCE_CLOSURE_20261224.md). New ROM font needs physical visual acceptance. |
 | 3 | RAYCAST campaign acceptance | Complete the physical three-zone playthrough, controls/readability/difficulty review and applicable heard-audio feedback. | Mostly manual acceptance; software, lifecycle and selected optimization work already pass. [Campaign](games/RAYCAST_CAMPAIGN.md). |
-| 4 | BRICKRUN release readiness | Stricter dual-CPU pacing gates and five-layout guest review implemented. Await owner play feedback on pacing, difficulty, controls, lives and end/restart flow. | [Candidate and physical checklist](games/BRICKRUN_RELEASE.md). |
+| 4 | BRICKRUN release readiness | Complete. Both CPUs pass stricter sampled pacing gates and five-layout guest checks. The owner accepted the game on both boards. | [Release evidence](games/BRICKRUN_RELEASE.md). |
 | 5 | Shell and filesystem extensions | Batch files, pipes, richer history/completion and any process/stream abstraction. Current COPY/MOVE cancellation and shared write/append/range services are delivered. | Optional software designs; batch files/pipes remain deferred until selected. [Write contract](sdk/FILE_WRITE.md). |
 | 6 | BASIC extensions | Choose a bounded slice: write/append channels, real math, multidimensional arrays, structured execution/source, richer text/sprite/asset bindings or LCD/RTC bindings. | Language semantics, memory budgets and change-specific fixtures. Existing integer milestone is complete. [Detailed choices](basic/BASIC_NEXT_WORK.md). |
 | 7 | MODPLAY/media extensions | Playlists, browsing while playing, additional effects/formats, larger-file streaming, tracker editing or background game audio. | Separate playback/ownership/CPU budgets; current standalone player and controls are accepted. [Current limits](audio/MODPLAY.md). |
@@ -85,9 +85,7 @@ are complete. Remaining acceptance is the full physical campaign and subjective
 review, not another automatic optimization pass. New levels/enemies/save games
 or rendering redesigns are separate possible projects.
 
-BRICKRUN's equivalent-output optimization and bounded hardening are complete.
-Its stricter worst-case pacing and complete-game play/release review remain
-separate. Existing mouse/control acceptance does not need repeating.
+BRICKRUN release review is complete. The pacing limits apply to sampled workloads.
 
 ## Emulator phase closed
 

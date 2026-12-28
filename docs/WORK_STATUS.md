@@ -1,6 +1,6 @@
 # Work status
 
-Updated 2026-12-24. This is the **current implementation and acceptance record**.
+Updated 2026-12-28. This is the **current implementation and acceptance record**.
 Priorities live only in [NEXT_WORK](NEXT_WORK.md); architectural direction is in
 [ROADMAP](ROADMAP.md). Detailed measurements/hashes belong to their bounded
 reports, and [COMPLETED](COMPLETED.md) is an index. Earlier chronological status
@@ -363,12 +363,11 @@ performance selection's physical validation remains complete.
 Visual frame rate and difficulty
 remain limited; this is a bounded original three-zone raycaster, not a Doom port.
 
-BRICKRUN's bounded pacing/rendering pass is emulator-validated on both CPUs,
-2026-12-07: 52 phase probes each, baseline state/pixel equivalence, overload
-recovery, controls/lifecycle, sustained input and memory gates pass. No new
-hardware check is requested for this equivalent-output batch. Heavy sampled work
-still reaches 42/58 ms at 10 MHz; this does not close strict wall-clock pacing or
-subjective difficulty/release acceptance. [Costs, policy and hashes](completed/games/BRICKRUN_PACING.md).
+BRICKRUN release readiness closed on 2026-12-28 with owner confirmation of
+appearance and operation on both physical boards. All 52 probes per CPU match
+baseline model and bitmap hashes. Peak sampled play work at simulated 10 MHz
+is 36.42 ms on 6502 and 49.92 ms on Z80. Automated checks cover all five layouts,
+victory, game over and restart. [Release evidence](games/BRICKRUN_RELEASE.md).
 
 The shared file picker for EDIT, VI and MODPLAY, including the file-open redraw
 follow-up, is accepted by user report, 2026-12-06. Compiler/native, gain-table
@@ -406,7 +405,7 @@ facts remain explicit; no guest behavior, deployment or hardware retest changes.
 | Input adapter | Main ATtiny firmware supports keyboard, mouse/buttons/wheel and SNES; combined loss/framing/modifier/reset recovery passed the supplied checks on both systems, 2026-12-05. [Accepted recovery](completed/audit/ATTINY_INPUT_RECOVERY.md). No reflash pending. |
 | RTC / I2C | RTC functionality recovered after corrected SDA wiring. Final audit DATE check is conditional on a connected RTC; do not claim a second physical RTC installation. Shared I2C stretch handling is covered by compiler and scoped audit evidence. |
 | PSG / amplifier | LM324 stereo and BASIC normal/error/Ctrl-C mute/recovery accepted on both boards; shared timed effects and native consumers accepted, 2026-12-03. [Audio guide](audio/VERA_AUDIO_QUICKSTART.md), [effects](completed/PSG_EFFECTS.md). |
-| BRICKRUN / settings | Native playable game, controls/mouse fixes, audio and saved shared controls accepted on both boards. Generic schemas/options, stable-ID saves, migration and the corrected utility install are accepted on both systems, 2026-12-06; [evidence](completed/games/GAME_SETTINGS_SCHEMA.md). [Game](games/BRICKRUN.md), [settings](games/GAME_SETTINGS.md). Release/difficulty polish is separate. |
+| BRICKRUN / settings | Native playable game, controls/mouse fixes, audio and saved shared controls accepted on both boards. Generic schemas/options, stable-ID saves, migration and the corrected utility install are accepted on both systems, 2026-12-06; [evidence](completed/games/GAME_SETTINGS_SCHEMA.md). [Game](games/BRICKRUN.md), [settings](games/GAME_SETTINGS.md). [Release accepted on both boards](games/BRICKRUN_RELEASE.md), 2026-12-28. |
 | MODPLAY | Sampled stereo playback accepted at 19836/9155 Hz (6502/Z80); bounded effects/live panel, cached launch and resource EOF fixes are delivered. [Current contract](audio/MODPLAY.md). Pause/resume, prepared-song restart, volume, cached defaults and stop passed on both physical boards, 2026-12-06; [controls evidence](completed/audio/MODPLAY_CONTROLS.md). Oversized streaming, tracker and background game music remain future work. |
 | BENCH | Checked 32-bit totals and block-range preflight pass compiler/native checks on both CPUs; committed as `f1e1ee9`. [Contract](performance/BENCH.md). No manual test required. |
 | SIEVE | Standard-C and native kernels, scoped compiler profiles and one-command comparison accepted on both 10-MHz boards; emulator frame counts match. [Evidence](performance/SIEVE.md). Not full CPU conformance. |

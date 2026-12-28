@@ -1,4 +1,10 @@
-# BRICKRUN playtest candidate
+# BRICKRUN release acceptance
+
+On 2026-12-28 the owner reported that BRICKRUN "looks great and works on both
+systems" after the 6502 and Z80 playtest handoff. This closes item 4 for the
+[staged builds](BRICKRUN_MANIFEST.csv). The owner confirmed overall appearance
+and operation. The five layouts and both restart paths have automated coverage.
+The report did not specify individual levels reached or end screens seen.
 
 ## Board check
 
@@ -93,5 +99,4 @@ contacts. It wins in 32,354 steps with 2,460 points, 242 contacts, three lives
 and hash 32403. The shorter replay ends at hash 20327. The host and both guest
 compiler fixtures agree. A bot that tracks the ball does not rate difficulty.
 
-The owner play review is pending. Record physical observations against the
-candidate hashes before closing the release milestone.
+Keep the board checklist for reproducing future gameplay issues.

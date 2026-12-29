@@ -493,9 +493,33 @@ int main(int argc,char **argv)
         offset=command("IF 1 GOTO PRINT 9\r","Ready");CHECK(strstr(serial+offset,"? Syntax error"));
         command("BYE\r","A:\\>"); goto finished;
     }
+    if(!strcmp(test,"gw-real")) {
+        offset=command("? 7/2;-7/2;7\\2;1/3\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 3.5 -3.5  3  .3333333 \r\nReady"));
+        offset=command("A=7/2:B=2*A:? A;B;(A+1)/3\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 3.5  7  1.5 \r\nReady"));
+        offset=command("Rate!=7/2:Qty%=Rate!:? Qty%;Rate!\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 4  3.5 \r\nReady"));
+        offset=command("X%=5/2:Y%=-7/2:? X%;Y%\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 2 -4 \r\nReady"));
+        offset=command("? A>3;A<4;A=7/2;-A<-3;0=-1\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n-1 -1 -1 -1  0 \r\nReady"));
+        offset=command("? 32767*2;(-7/2)\\2;8 MOD (3/2)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 65534 -2  0 \r\nReady"));
+        offset=command("? .5+1.25;1.5*2;-.25;2.5/5\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 1.75  3 -.25  .5 \r\nReady"));
+        offset=command("A=1/0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
+        offset=command("Qty%=32767+1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("? A;Qty%\r","Ready"); CHECK(strstr(serial+offset,"\r\n 3.5  4 \r\nReady"));
+        command("10 Cost=7/2:PRINT Cost:END\r","Ready");
+        command("SAVE \"FRACT.BAS\"\r","Ready");
+        command("NEW\r","Ready"); command("LOAD \"FRACT.BAS\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\n 3.5 \r\nReady"));
+        command("BYE\r","A:\\>"); command("DEL FRACT.BAS\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"gw-baseline")) {
         static const struct {const char *line,*reply;} cases[]={
-            {"10 PRINT 7/2", " 3 "},
+            {"10 PRINT 7/2", " 3.5 "},
             {"10 PRINT -7\\2", "-3 "},
             {"10 PRINT 10 MOD 4", " 2 "},
             {"10 PRINT \"A\",\"B\"", "A             B"},
@@ -1591,7 +1615,7 @@ int main(int argc,char **argv)
     offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5 "));
     CHECK(!strstr(serial,"? Syntax error in"));
 finished:
-    if(!strcmp(test,"gw-baseline")) printf("PASS: %s seven source probes (known gap: 7/2 truncates to 3)\n",argv[1]);
+    if(!strcmp(test,"gw-baseline")) printf("PASS: %s seven GW-BASIC source comparisons\n",argv[1]);
     else if(!strcmp(test,"bench-wide")) printf("PASS: %s BENCH totals beyond 64K and block bounds\n",argv[1]);
     else if(!strcmp(test,"cache-check")) printf("PASS: %s combined BASIC cache check and cached relaunch\n",argv[1]);
     else if(!strcmp(test,"atom-check")) printf("PASS: %s engine atom check file\n",argv[1]);

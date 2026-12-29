@@ -38,8 +38,18 @@ typedef struct basic basic;
 #ifdef JRE8BOS_APP
 /* The fixed arithmetic service calls the current overlay for a primary.
  * A statement cannot yield while this callback is live. */
-typedef int (*basic_atom_fn)(basic*);
-typedef struct { int (*evaluate)(basic*,basic_atom_fn); } basic_math_api;
+#include "basic_real.h"
+typedef basic_single (*basic_atom_fn)(basic*);
+typedef unsigned char (*basic_match_fn)(basic*,const char*);
+typedef struct {
+    basic_single (*evaluate)(basic*,basic_atom_fn,basic_match_fn);
+    basic_single (*number)(int);
+    unsigned char (*integer)(basic_single,int*);
+    unsigned char (*apply)(basic_single*,basic_single,char);
+    basic_single (*literal)(basic*);
+    basic_single* scalars;
+    unsigned char* integer_name;
+} basic_math_api;
 #endif
 /* Stores contain exact byte ranges, without a serialized NUL or native
  * pointers. Read/write callbacks succeed only for the complete request. LOAD
@@ -66,7 +76,9 @@ typedef struct {
 struct basic {
     basic_host host;
     char text[BASIC_LINE_BYTES];
+#ifndef JRE8BOS_APP
     int variables[26];
+#endif
     const char *cursor;
     unsigned int used,line,jump;
     unsigned char active,spare;

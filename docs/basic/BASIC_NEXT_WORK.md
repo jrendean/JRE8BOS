@@ -32,27 +32,15 @@ CLEAR, LOCATE and PRINT. DATE$ and TIME$ read a single clock snapshot.
 
 Start with `BASIC BASIC\GWDEMO.BAS`. The [guest checks](../../tests/basic/README.md)
 cover the example on each emulated CPU. The [language comparison](BASIC_COMPATIBILITY.md)
-tracks manual expectations. Full fractional arithmetic, real variables,
-higher-dimensional arrays and output channels remain open.
+tracks manual expectations. BASICNUM now evaluates fractional expressions in
+single precision. BASICSTR prints up to seven significant digits. The guest
+case gw-real covers both operations, rounding at % assignments, comparison,
+error preservation and a numbered SAVE/LOAD round trip. The standalone
+[arithmetic tests](../../tests/basic/real.c) check bit patterns on both CPUs.
 
-### Space for the next language change
-
-Private format 24 moves the expression parser to BASICNUM ($1000..$25FF).
-Including BSS it uses 2,389 bytes on 6502 and 1,964 on Z80. The first 6502
-engine link after the move ends at $7878, freeing 1,144 bytes compared with
-$7CF0. Preserve the $7D00 overlay ceiling, 512-byte stack reserve, source
+Private format 25 keeps the parser and its scalar storage in BASICNUM
+($1000..$25FF). Keep the $7D00 overlay ceiling, 512-byte stack reserve, source
 capacity, board services and four catalog slots.
-The source service now shares the device image slot. Both CPUs passed
-four warm runs with no SD reads (scalar, array, string and function).
-
-The [single-precision kernel](../../src/apps/os/basic/basic_real.c) passes
-the same bit-exact conversion, arithmetic and limit probes on both CPU simulators.
-It uses 32-bit intermediates and a four-byte value. Linking the kernel with the integer operator parser used 4,590 bytes on
-6502 and 4,002 on Z80, including BSS. This measurement excludes the new
-parser and formatter. Check PRINT 7/2, assignment, comparison, conversions, array
-elements, errors and SAVE/LOAD before enabling real values. Preserve checked
-16-bit integer paths for % targets and hardware arguments. The two numeric
-array layouts are documented under [DIM](BASIC_REFERENCE.md#dim-and-array-references).
 
 ### First compatibility checks
 

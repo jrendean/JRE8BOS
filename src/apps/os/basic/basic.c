@@ -34,9 +34,19 @@ static void next_statement(basic* b) {
     if(frame->variable==BASIC_WHILE_FRAME || frame->call_depth!=b->call_count || (variable!=255 && variable!=frame->variable)) {
         b->error=BASIC_LOOP; return;
     }
-    value=checked(b,(long)b->variables[frame->variable]+frame->step);
+#ifdef JRE8BOS_APP
+    b->error=b->host.math->integer(b->host.math->scalars[frame->variable],&value);
     if(b->error) return;
+    value=checked(b,(long)value+frame->step);
+#else
+    value=checked(b,(long)b->variables[frame->variable]+frame->step);
+#endif
+    if(b->error) return;
+#ifdef JRE8BOS_APP
+    b->host.math->scalars[frame->variable]=b->host.math->number(value);
+#else
     b->variables[frame->variable]=value;
+#endif
     if(frame->step>0?value<=frame->limit:value>=frame->limit) {
         b->pc=frame->resume; b->flow=1;
     } else --b->for_count;
@@ -68,7 +78,11 @@ static unsigned char command(register basic* b) {
 #pragma register-vars (on)
 #endif
 static void clear_variables(basic* b) {
+#ifdef JRE8BOS_APP
+    memset(b->host.math->scalars,0,26*sizeof(basic_single));
+#else
     memset(b->variables,0,sizeof b->variables);
+#endif
     b->for_count=b->call_count=0;
     basic_arrays_clear(b);
 }

@@ -20,6 +20,9 @@ const char* basic_token(const char*,const char*);
 unsigned char BASIC_VALUE_CALL basic_boundary(const char*) BASIC_VALUE_CALL_END;
 int basic_checked(basic*,long);
 int basic_expression(basic*);
+#ifdef JRE8BOS_APP
+basic_single basic_result(basic*);
+#endif
 /* First digit required. Accept magnitudes up to 32768 for signed literals. */
 unsigned int BASIC_VALUE_CALL basic_decimal(basic*) BASIC_VALUE_CALL_END;
 /* Shared unsigned literal line reference: decimal 1..32767, no sign. */

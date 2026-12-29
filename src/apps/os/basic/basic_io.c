@@ -83,7 +83,11 @@ static void for_statement(register basic* b) {
     if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
     for(i=0;i<b->for_count;++i) if(b->loops[i].variable==variable) { b->error=BASIC_LOOP; return; }
     if(b->for_count==BASIC_FOR_DEPTH) { b->error=BASIC_STACK; return; }
+#ifdef JRE8BOS_APP
+    b->host.math->scalars[variable]=b->host.math->number(start);
+#else
     b->variables[variable]=start;
+#endif
     if(step>0?start>limit:start<limit) { b->pending=(unsigned char)(BASIC_PENDING_SKIP+variable); return; }
     frame=&b->loops[b->for_count++];
     frame->resume.row=*b->cursor==':'?b->pc.row:b->next_row;

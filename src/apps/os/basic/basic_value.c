@@ -10,6 +10,7 @@ void BASIC_VALUE_CALL spaces(register basic *b) BASIC_VALUE_CALL_END {
     while(*p==' ' || *p=='\t') ++p;
     b->cursor=p;
 }
+#ifndef BASIC_MATH_MODULE
 /* Use the same ASCII conversion in token matching and filename normalization. */
 /* Pass stable byte expressions: this macro may evaluate its argument again. */
 #define ASCII_UPPER(c) ((unsigned char)((c)-'a')<26?(char)((c)&0xDF):(c))
@@ -33,10 +34,13 @@ unsigned char word(register basic *b,const char *s)
     if(!end) return 0;
     b->cursor=end; return 1;
 }
+#endif
+#if !defined(JRE8BOS_APP) || defined(BASIC_ENGINE)
 int checked(register basic* b,long n) {
     if(n < -32768L || n > 32767L) { b->error=BASIC_RANGE; return 0; }
     return (int)n;
 }
+#endif
 int basic_compare(int order,char op,char second) {
     if(!order) return (op=='=' || second=='=')?-1:0;
     return (order<0?op=='<':(op=='>' || second=='>'))?-1:0;
@@ -124,14 +128,29 @@ static int decode(const char* bytes) {
 }
 int basic_value_get(register basic* b,register const basic_target* target) {
     char bytes[2];
-    if(target->offset==BASIC_SCALAR_OFFSET) return b->variables[target->variable];
+    if(target->offset==BASIC_SCALAR_OFFSET) {
+#ifdef JRE8BOS_APP
+        int n=0;
+        b->error=b->host.math->integer(b->host.math->scalars[target->variable],&n);
+        return n;
+#else
+        return b->variables[target->variable];
+#endif
+    }
     if(!b->host.read(b,b->array_store,target->offset,bytes,2)) { b->error=BASIC_IO; return 0; }
     return decode(bytes);
 }
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_DEVICE_MODULE) && !defined(BASIC_MEMORY_MODULE)
 void basic_value_set(register basic* b,const basic_target* target,int value) {
     unsigned char bytes[2]; unsigned int encoded=(unsigned int)value;
-    if(target->offset==BASIC_SCALAR_OFFSET) { b->variables[target->variable]=value; return; }
+    if(target->offset==BASIC_SCALAR_OFFSET) {
+#ifdef JRE8BOS_APP
+        b->host.math->scalars[target->variable]=b->host.math->number(value);
+#else
+        b->variables[target->variable]=value;
+#endif
+        return;
+    }
     bytes[0]=(unsigned char)encoded; bytes[1]=(unsigned char)(encoded>>8);
     if(!b->host.write(b,b->array_store,target->offset,(const char*)bytes,2)) b->error=BASIC_IO;
 }
@@ -139,7 +158,7 @@ void basic_value_set(register basic* b,const basic_target* target,int value) {
 /* Allocate a reference descriptor only on the reference path, rather than in
  * every recursive numeric/string atom's stack frame. The cc65 build keeps
  * the inline form: its string overlay cannot afford the extra helper code. */
-#ifdef _Z80
+#if defined(_Z80) && !defined(JRE8BOS_APP)
 static int reference(register basic* b) {
     basic_target target;
     return basic_parse_target(b,&target)?basic_value_get(b,&target):0;
@@ -161,10 +180,17 @@ unsigned int BASIC_VALUE_CALL basic_decimal(basic* b) BASIC_VALUE_CALL_END {
     return n;
 }
 
+#ifdef JRE8BOS_APP
+static basic_single atom(register basic *b)
+#else
 static int atom(register basic *b)
+#endif
 {
     int value=0; char c; unsigned char negative=0;
-#ifndef _Z80
+#ifdef JRE8BOS_APP
+    basic_single real=0;
+#endif
+#if !defined(_Z80) || defined(JRE8BOS_APP)
     basic_target target;
 #endif
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
@@ -213,44 +239,100 @@ static int atom(register basic *b)
 #endif
         value=decode(b->cursor+1); b->cursor+=4;
     }
+#ifdef JRE8BOS_APP
+    else if((unsigned char)(c-'0')<10 || c=='.') real=b->host.math->literal(b);
+#else
     else if(c>='0' && c<='9') {
         unsigned int n=basic_decimal(b);
         if(n==32768U && !negative) b->error=BASIC_RANGE;
         value=negative?(int)(-(int)(n-1)-1):(int)n; negative=0;
-    } else if(letter(c)) {
-#ifdef _Z80
+    }
+#endif
+    else if(letter(c)) {
+#ifdef JRE8BOS_APP
+        if(basic_parse_target(b,&target)) {
+            if(target.offset==BASIC_SCALAR_OFFSET) real=b->host.math->scalars[target.variable];
+            else value=basic_value_get(b,&target);
+        }
+#elif defined(_Z80)
         value=reference(b);
 #else
         if(basic_parse_target(b,&target)) value=basic_value_get(b,&target);
 #endif
     } else if(c=='(') {
-        ++b->cursor; value=expression(b); spaces(b);
+        ++b->cursor;
+#ifdef JRE8BOS_APP
+        real=basic_result(b);
+#else
+        value=expression(b);
+#endif
+        spaces(b);
         if(!b->error) { if(*b->cursor!=')') b->error=BASIC_SYNTAX; else ++b->cursor; }
     } else b->error=c=='"'?BASIC_TYPE:BASIC_SYNTAX;
     --b->depth;
+#ifdef JRE8BOS_APP
+    if(!real) real=b->host.math->number(value);
+    return negative && real?real^0x00800000UL:real;
+#else
     if(negative) {
         if(value==(-32767-1)) { b->error=BASIC_RANGE; return 0; }
         return -value;
     }
     return value;
+#endif
 }
 #endif
 
 #if defined(JRE8BOS_APP) && !defined(BASIC_MATH_MODULE)
+basic_single basic_result(register basic* b) {
+    return b->host.math->evaluate(b,atom,basic_word);
+}
 int expression(register basic* b) {
-    return b->host.math->evaluate(b,atom);
+    int n=0;
+    basic_single result=basic_result(b);
+    if(!b->error) b->error=b->host.math->integer(result,&n);
+    return n;
 }
 #else
 #ifdef BASIC_MATH_MODULE
 /* Recursive calls use the same active image. After a yield, the next
  * top-level call binds the replacement image before reading any token. */
 static basic_atom_fn atom;
+static basic_match_fn match;
+static basic_single scalars[26];
+static unsigned char integer_name[26];
+#define arithmetic_value basic_single
+static int integer(basic* b,basic_single v) {
+    int n=0;
+    if(!b->error) b->error=basic_to_int(v,&n);
+    return n;
+}
+static basic_single integer_operation(basic* b,basic_single left,basic_single right,char op) {
+    int a=integer(b,left),v;
+    v=integer(b,right);
+    if(b->error) return 0;
+    if(!v) { b->error=BASIC_DIVZERO; return 0; }
+    if(v==-1) {
+        if(op=='M') return 0;
+        if(a==(-32767-1)) { b->error=BASIC_RANGE; return 0; }
+    }
+    if(op=='M') {
+#ifdef _Z80
+        a=a-(a/v)*v;
+#else
+        a%=v;
+#endif
+    } else a/=v;
+    return basic_from_int(a);
+}
+#else
+#define arithmetic_value int
 #endif
 /* A backslash consumes a full multiplication/division term to its right.
  * Its recursive call disables backslash so chains stay left associative. */
-static int product(register basic *b,unsigned char integer_division)
+static arithmetic_value product(register basic *b,unsigned char integer_division)
 {
-    int a=atom(b),v; char op;
+    arithmetic_value a=atom(b),v; char op;
     for(;;) {
         spaces(b); op=*b->cursor;
         if(b->error) return 0;
@@ -260,54 +342,111 @@ static int product(register basic *b,unsigned char integer_division)
             ++b->cursor; v=atom(b);
         } else return a;
         if(b->error) return 0;
+#ifdef BASIC_MATH_MODULE
+        if(op=='\\') a=integer_operation(b,a,v,op);
+        else b->error=basic_calculate(&a,v,op);
+#else
         if(op=='*') a=checked(b,(long)a*v);
         else if(!v) { b->error=BASIC_DIVZERO; return 0; }
         else if(a==(-32767-1) && v==-1) { b->error=BASIC_RANGE; return 0; }
         else a=a/v;
+#endif
     }
 }
-static int remainder_term(register basic* b) {
-    int a=product(b,1),v;
-    while(!b->error && word(b,"MOD")) {
+static arithmetic_value remainder_term(register basic* b) {
+    arithmetic_value a=product(b,1),v;
+    while(!b->error &&
+#ifdef BASIC_MATH_MODULE
+          match(b,"MOD")
+#else
+          word(b,"MOD")
+#endif
+    ) {
         v=product(b,1);
         if(b->error) return 0;
         if(!v) { b->error=BASIC_DIVZERO; return 0; }
+#ifdef BASIC_MATH_MODULE
+        a=integer_operation(b,a,v,'M');
+#else
         if(v==-1) a=0;
 #ifdef _Z80
         else a=a-(a/v)*v;
 #else
         else a%=v;
 #endif
+#endif
     }
     return a;
 }
-static int sum(register basic *b)
+static arithmetic_value sum(register basic *b)
 {
-    int a=remainder_term(b),v; char op;
+    arithmetic_value a=remainder_term(b),v; char op;
     for(;;) {
         spaces(b); op=*b->cursor;
         if(b->error || (op!='+' && op!='-')) return a;
         ++b->cursor; v=remainder_term(b);
+#ifdef BASIC_MATH_MODULE
+        if(!b->error) b->error=basic_calculate(&a,v,op);
+#else
         if(!b->error) a=checked(b,op=='+'?(long)a+v:(long)a-v);
+#endif
     }
 }
-static int evaluate(register basic *b)
+static arithmetic_value evaluate(register basic *b)
 {
-    int a=sum(b),v; char op,second=0;
+    arithmetic_value a=sum(b),v; char op,second=0;
     spaces(b); op=*b->cursor;
     if(b->error || (op!='=' && op!='<' && op!='>')) return a;
     ++b->cursor;
     if(*b->cursor=='=' || (op=='<' && *b->cursor=='>')) second=*b->cursor++;
     v=sum(b);
+#ifdef BASIC_MATH_MODULE
+    if(a!=v) {
+        if((a^v)&0x00800000UL) second=basic_compare((a&0x00800000UL)?-1:1,op,second);
+        else second=basic_compare((a<v) ^ ((a&0x00800000UL)!=0)?-1:1,op,second);
+    } else second=basic_compare(0,op,second);
+    return second?basic_from_int(-1):0;
+#else
     return basic_compare(a<v?-1:a>v?1:0,op,second);
+#endif
 }
 
 #ifdef BASIC_MATH_MODULE
-static int dispatch(basic* b,basic_atom_fn primary) {
-    atom=primary;
+static basic_single dispatch(basic* b,basic_atom_fn primary,basic_match_fn test_word) {
+    atom=primary; match=test_word;
     return evaluate(b);
 }
-const basic_math_api app_overlay_api={dispatch};
+#ifdef __CC65__
+#pragma static-locals (on)
+#endif
+static basic_single literal(basic* b) {
+    register const char* p=b->cursor;
+    basic_single v=0;
+    unsigned char dot=0,digits=0;
+    int scale=0;
+    unsigned char d;
+    while(*p) {
+        if(*p=='.' && !dot) dot=1;
+        else {
+            d=(unsigned char)(*p-'0');
+            if(d>9) break;
+            ++digits;
+            if(dot) --scale;
+            if(v<1000000UL) v=v*10+d;
+            else ++scale;
+        }
+        ++p;
+    }
+    if(!digits) b->error=BASIC_SYNTAX;
+    b->cursor=p;
+    v=basic_from_magnitude(v);
+    while(scale && !b->error) {
+        b->error=basic_calculate(&v,0x84200000UL,scale<0?'/':'*');
+        if(scale<0) ++scale; else --scale;
+    }
+    return v;
+}
+const basic_math_api app_overlay_api={dispatch,basic_from_int,basic_to_int,basic_calculate,literal,scalars,integer_name};
 #else
 int expression(register basic* b) { return evaluate(b); }
 #endif
@@ -323,9 +462,22 @@ void basic_assignment(register basic* b) {
 }
 void basic_numeric_assign(register basic* b) {
     int value; basic_target target;
+#ifdef JRE8BOS_APP
+    basic_single real;
+#endif
     if(!basic_parse_target(b,&target)) return; spaces(b);
     if(*b->cursor!='=') { b->error=BASIC_SYNTAX; return; }
-    ++b->cursor; value=expression(b);
+    ++b->cursor;
+#ifdef JRE8BOS_APP
+    real=basic_result(b);
+    if(b->error) return;
+    if(target.offset==BASIC_SCALAR_OFFSET && !b->host.math->integer_name[target.variable]) {
+        b->host.math->scalars[target.variable]=real; return;
+    }
+    b->error=b->host.math->integer(real,&value);
+#else
+    value=expression(b);
+#endif
     if(!b->error) basic_value_set(b,&target,value);
 }
 #endif

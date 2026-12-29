@@ -21,13 +21,12 @@ and Z80 guests at 10 MHz. Enter each line in direct mode, use RUN, then NEW
 before the next case. For comparison, start each reference case at column one
 with the same console width. Record exact spaces, signs and line endings.
 Run `tests/basic/smoke.ps1 -Case gw-baseline` with a current guest harness.
-The reference column records the manual expectations. The slash division
-row is the remaining difference in this set. An original GW-BASIC binary has
+The reference column records the manual expectations for these seven cases. An original GW-BASIC binary has
 yet to be run for comparison.
 
 | Numbered source line | Default launch | Reference behavior to verify |
 | --- | --- | --- |
-| `10 PRINT 7/2` | 3 | 3.5 |
+| `10 PRINT 7/2` | 3.5 | 3.5 |
 | `10 PRINT -7\2` | -3 | -3 |
 | `10 PRINT 10 MOD 4` | 2 | 2 using infix MOD |
 | `10 PRINT "A","B"` | B starts at column 15 | B starts at column 15 |
@@ -55,7 +54,7 @@ BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 ## Launch and PRINT
 
 `BASIC [path]` uses one syntax for direct and stored programs. Use a matching
-private format 24 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
+private format 25 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
 to 8077 bytes and BASICSTR from 15087 to 15103. Z80 BASICCTL grew from 5195
@@ -83,7 +82,7 @@ ordinary console still emits directly.
 | Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST [range]`, `NEW`, `CLEAR`, `RUN [line]` |
 | Numbers | Signed 16-bit checked integers; 26 named scalars; initially zero, reset by RUN, CLEAR, NEW and LOAD |
 | Arrays | Explicit numeric `DIM A(upper)` or `DIM A(row,column)`; zero-based inclusive bounds, zero-filled integer values, separate scalar/array names, 30,581-byte shared pool |
-| Expressions | LEN/ASC/VAL in all numeric expression contexts; parentheses, unary sign, `+ - * /`; division truncates toward zero; comparisons `= <> < <= > >=` return -1/0 |
+| Expressions | LEN/ASC/VAL in all numeric expression contexts; parentheses, unary sign, `+ - * /`; / preserves fractions and \ truncates the quotient; comparisons `= <> < <= > >=` return -1/0 |
 | Strings | 26 named strings, initially empty; [LET] assignment, + concatenation, parentheses; 255-byte checked values; one lazy four-bank string pool, no implicit conversion |
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
 | String functions | LEN/ASC/VAL return integers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
@@ -158,15 +157,12 @@ that malformed statements preserve the display. Physical acceptance of
 BASIC evaluates `-7\2` as -3 and `10 MOD 4` as 2. The
 `gw-integer` guest case covers signs, chained operators, mixed precedence,
 integer limits, zero divisors and an assignment using LEN. The default
-launch preserves the baseline program results above. Slash still truncates
-on both CPUs, so expressions involving fractional operands remain open.
+launch preserves the baseline program results above. Slash performs single-precision division. The gw-real case checks fractions and conversion to integer operands.
 
-BASICEXT handles expression preparation in private format 24. BASICSTR remains
+BASICEXT handles expression preparation in private format 25. BASICSTR remains
 responsible for string assignment and PRINT. The new role uses the existing
 file/media and memory cache slot, which can cause more SD reads when a program
-alternates those operations with prepared expressions. On 6502 the private format 24 build has 16 bytes available in BASIC,
-56 bytes in BASICIO and 67 bytes in the fixed frontend, including BSS.
-Both processor builds passed the memory gate. No additional bank is required.
+alternates those operations with prepared expressions. BASICNUM holds the expression evaluator and its scalar table in the auxiliary window.
 
 ## Required later slices
 

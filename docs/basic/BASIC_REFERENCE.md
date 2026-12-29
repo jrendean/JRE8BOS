@@ -1,6 +1,6 @@
 # JRE8BOS BASIC language reference
 
-Reference for the **current integer BASIC milestone**, hardware-accepted on both CPUs (2026-12-02), reviewed against
+Reference for the **current BASIC implementation**, with hardware checks for the earlier integer release (2026-12-02), reviewed against
 the current engine, frontend and private control/device/string/I/O modules,
 reviewed 2026-12-02. The shared
 engine builds for 65C02 and Z80. Future CPU ports must supply the same app
@@ -9,7 +9,7 @@ Microsoft BASIC, QBasic, GW-BASIC, or Commander X16 dialect compatibility.
 
 The [feature matrix](BASIC_COMPATIBILITY.md) separates working, partial and
 planned functionality. The [delivery plan](BASIC_PLAN.md) describes the larger
-language target. In particular, **fractional arithmetic remains open**. The core bitmap/PSG bindings are documented below.
+language target. In particular, **double precision remains open**. The core bitmap/PSG bindings are documented below.
 
 ## Contents
 
@@ -123,15 +123,18 @@ saved for the next prompt. There is no resume/CONT operation.
 
 ## Numbers, variables and expressions
 
-All current numeric values are **signed 16-bit integers**, from -32768 through
-32767. BASIC accepts decimal integer literals. An
-integer can also use a trailing `%`, hexadecimal `&H` or octal `&O` (a bare
+Ordinary numeric scalars and names ending in ! use four-byte single precision.
+A decimal point is optional. PRINT displays up to seven significant digits,
+with a leading space for nonnegative numbers and a trailing space. For example,
+`? 7/2;7\2` prints ` 3.5  3 `. A % variable accepts -32768 through 32767.
+Conversion rounds to the nearest integer with ties to even. Range errors leave
+the previous destination intact. Integer literals can also use a trailing `%`, hexadecimal `&H` or octal `&O` (a bare
 `&` also introduces octal). For example `&HFF` and `&377` are 255. Bit patterns
 32768..65535 represent negative integers. `&H8000` is -32768 and `&HFFFF`
-is -1. Decimal fractions, exponents and binary prefixes remain unsupported.
+is -1. Exponent notation and binary prefixes remain unsupported.
 These source forms apply to code. Quoted text, file input and DATA retain
 their original bytes.
-Use `-32768` to express the minimum value. Positive `32768` is out of range.
+Use `-32768` to express the minimum value. Positive `32768` fits a single but is out of range for a % variable.
 
 ### SWAP
 
@@ -410,10 +413,10 @@ still contributes to latency; see the BASIC execution-speed TODO.
 | Sum | `a+b`, `a-b` | Same precedence, evaluated left to right |
 | Comparison | `=`, `<>`, `<`, `<=`, `>`, `>=` | One comparison per expression level; returns -1 for true, 0 for false |
 
-Division truncates toward zero: `7/2` is 3; `-7/2` is -3. Division by zero is
-an error. Arithmetic overflow is an error rather than wrapping; this includes
-`32767+1`, `-(-32768)` and `-32768/-1`. Intermediate results must fit even if
-the final mathematical result would fit: `30000+30000-30000` fails.
+Slash preserves the fraction. For example, `7/2` gives 3.5. Backslash and
+MOD first round each operand to signed 16-bit, then truncate the quotient
+toward zero. A zero divisor raises Division by zero. For example,
+`A=32767+1` stores 32768, while `A%=32767+1` raises a range error.
 
 Chained comparisons such as `A<B<C` are not supported; use a nested condition
 or explicit parentheses where appropriate. LEN, ASC and VAL are the current
@@ -1367,7 +1370,7 @@ prints -3 and -1. From high to low, precedence is multiplication and slash,
 backslash, MOD, addition and subtraction, then comparison. Same-level chains
 associate to the left. A zero divisor raises Division by zero. The quotient
 of -32768 and -1 raises a range error. Its remainder is zero.
-Existing / continues to truncate integer division toward zero.
+Use / for a fractional quotient.
 
 RANDOMIZE seed accepts a signed 16-bit integer expression and restarts the
 random stream. Seed bits are interpreted as a 16-bit value; zero maps to one.

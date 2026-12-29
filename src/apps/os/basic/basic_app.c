@@ -17,7 +17,11 @@ static unsigned char event(os_input_event_t*);
 /* Initialize the live context directly, rather than retaining a second host
  * callback table. Unspecified interpreter fields start at zero as before. */
 static basic_runtime runtime={
-    {{console_output,cancel,0,0,0,0,0,0,0,key,query,0}},
+    {{console_output,cancel,0,0,0,0,0,0,0,key,query
+#ifdef JRE8BOS_APP
+      ,0 /* math service, bound at startup */
+#endif
+    }},
     0,0,0,0,0, /* phase, file mode, operation, save, module */
     0,0,0,0,BASIC_NO_STORE, /* graphics, audio, service state */
     {0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1},{OS_INVALID_HANDLE,OS_INVALID_HANDLE},event,{0},

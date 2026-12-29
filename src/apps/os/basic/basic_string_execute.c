@@ -11,17 +11,29 @@
  * separator (target.selector) and continuation (count). */
 static void print_item(register basic* b) {
     basic_string_mail* m=&basic_string_message;
-    unsigned char i,length=0;
-    char sep='\n',digits[7];
+    unsigned char length=0;
+    char sep='\n';
+#ifdef JRE8BOS_APP
+    basic_single number;
+#else
     int number;
+    char digits[7];
+    unsigned char i;
+#endif
     m->count=0; m->start=0;
     if(!basic_boundary(b->cursor)) {
         if(basic_string_value(b)==1) length=basic_string_format(b);
         else {
+#ifdef JRE8BOS_APP
+            number=basic_result(b);
+            if(!b->error) {
+                length=basic_real_format(number,basic_string_buffer);
+#else
             number=basic_expression(b);
             if(!b->error) {
                 length=basic_format_number(number,digits);
                 for(i=0;i<length;++i) basic_string_buffer[i]=digits[length-1-i];
+#endif
                 m->start=1;
             }
         }

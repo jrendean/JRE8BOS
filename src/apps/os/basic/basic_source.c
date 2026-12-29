@@ -32,8 +32,8 @@ static unsigned char reserved(const char* name) {
     }
     return 0;
 }
-static unsigned char bind_name(unsigned char type,char* at,const char* end) {
-    unsigned char i;
+static unsigned char bind_name(basic* b,unsigned char type,char* at,const char* end) {
+    unsigned char i,integer=(unsigned char)(end[-1]=='%');
     for(i=0;i<symbols.used[type];++i)
         if(!strcmp(symbols.name[type][i],candidate)) break;
     if(i==26) return BASIC_FULL;
@@ -43,6 +43,7 @@ static unsigned char bind_name(unsigned char type,char* at,const char* end) {
     }
     *at++=(char)('A'+i);
     if(type) *at++='$';
+    else b->host.math->integer_name[i]=integer;
     while(at<end) *at++=' ';
     return 0;
 }
@@ -74,7 +75,7 @@ static unsigned char radix(char** position) {
     while(start<p) *start++=' ';
     return 0;
 }
-static unsigned char lower_line(char* p) {
+static unsigned char lower_line(basic* b,char* p) {
     char* start;
     unsigned char n,type,error;
     while(*p) {
@@ -101,8 +102,9 @@ static unsigned char lower_line(char* p) {
                 unsigned char quoted=0;
                 while(*p && (quoted || *p!=':')) { if(*p=='"') quoted^=1; ++p; }
             } else if(!reserved(candidate)) {
-                if(*p=='!' || *p=='#') return BASIC_UNSUPPORTED;
-                error=bind_name(type,start,p); if(error) return error;
+                if(*p=='#') return BASIC_UNSUPPORTED;
+                if(*p=='!') ++p;
+                error=bind_name(b,type,start,p); if(error) return error;
             }
         } else ++p;
     }
@@ -118,7 +120,7 @@ static unsigned char convert_program(register basic* b) {
         if(!basic_store_read(b,b->active,at,source,n)) return BASIC_IO;
         for(i=0;i<n && source[i]!='\n';++i) {}
         if(i==n) return BASIC_FULL;
-        source[i]=0; error=lower_line(source); if(error) return error;
+        source[i]=0; error=lower_line(b,source); if(error) return error;
         source[i]='\n';
         if(!basic_store_write(b,((basic_runtime*)b)->gw_store,at,source,i+1)) return BASIC_IO;
         at+=i+1;
@@ -156,7 +158,7 @@ static unsigned char command(register basic_runtime* r) {
         memset(symbols.used,0,sizeof symbols.used);
     } else if(!run && !basic_store_read(b,r->gw_store,BASIC_PROGRAM_BYTES,(char*)&symbols,sizeof symbols)) return BASIC_IO;
     if(run || direct(p,"NEW")) memset(symbols.used,0,sizeof symbols.used);
-    error=run?convert_program(b):lower_line(p);
+    error=run?convert_program(b):lower_line(b,p);
     if(error) return error;
     if(!basic_store_write(b,r->gw_store,BASIC_PROGRAM_BYTES,(const char*)&symbols,sizeof symbols)) return BASIC_IO;
     if(run && b->used) exchange(r);

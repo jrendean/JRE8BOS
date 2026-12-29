@@ -25,6 +25,11 @@ static unsigned char pack(basic_single* out,uint32_t mag,int exponent,unsigned c
     *out=((uint32_t)exponent<<24)|((mag>>3)&(HIDDEN-1))|(negative?SIGN:0);
     return BASIC_OK;
 }
+basic_single basic_from_magnitude(uint32_t mag) {
+    basic_single out;
+    (void)pack(&out,mag<<3,BIAS+23,0);
+    return out;
+}
 basic_single basic_from_int(int value) {
     basic_single out;
     uint32_t magnitude=(uint32_t)(value<0?-(long)value:value);

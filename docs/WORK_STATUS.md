@@ -48,6 +48,16 @@ from the current directory, OS, DIAG and UTILS. Tab loads `A:/OS/TAB.COM` on
 demand and replaces the cached program. Missing helpers leave the draft intact.
 Deploy SYSTEM.BIN, OS/HELP.COM and OS/TAB.COM together.
 
+On 2026-12-28 both boards passed 21 paced UART shell checks each. These
+included preservation of the previous command's exit status, nested and relative completion, common prefixes,
+unsupported drives, wildcards, cursor-in-line insertion, prefix search across
+a nonmatch and draft/cursor restoration. Send arrow escape sequences as a unit
+and wait for completion before sending more characters. One unpaced 6502 burst
+needed another Enter. The first 6502 CRC32 SYSTEM.BIN attempt returned the
+boot banner instead of a checksum. Two retries matched staging, including one
+after Tab. Cause unknown. All six staged system, shell and game CRCs matched
+on each card. [Game controls and physical scope](games/RAYCAST_CAMPAIGN.md).
+
 The filesystem/shell batch now provides sector-boundary COPY/MOVE cancellation,
 replacement without deleting the existing destination first, directory-slot
 self-copy rejection and an optional shared write-at service. Existing write and
@@ -363,11 +373,17 @@ The following [three-zone campaign/control update](games/RAYCAST_CAMPAIGN.md)
 is staged for both CPUs. It adds two map variations, retry/advance/final-wrap
 behavior, zone messages, revised help and SNES X door use. Both compiler models
 and actual guest campaign flows pass, with unchanged rendering cost. Private
-revision 9 requires installing all three matching game files. The user reports
+revision 9 required installing all three matching game files. The user reports
 both updated boards running. Both pass staged-size/overlay-header checks and
 two physical serial launch/help/retry/exit cycles, ending at root prompts.
 A full hardware campaign playthrough is outside the serial check; the earlier
 performance selection's physical validation remains complete.
+
+Revision 10 adds Start Game, Help and Quit, moves instructions into the field
+manual and accepts a fresh SNES X at all results. The owner confirmed X and
+reviewed the new menu and Help. Both boards passed repeated launch, serial
+navigation, menu Quit, Q and Ctrl-C cleanup. The physical campaign review
+remains open.
 
 Visual frame rate and difficulty
 remain limited; this is a bounded original three-zone raycaster, not a Doom port.

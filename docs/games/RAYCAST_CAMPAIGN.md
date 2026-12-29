@@ -99,10 +99,21 @@ Frozen transcripts and results are in `output/tests/raycast-campaign/` as
 since installation. This was a lifecycle check; no new physical FPS result is
 claimed.
 
+## Revision 10 board check
+
+On 2026-12-28 the owner confirmed X at the airlock and liked the menu and
+Help. COM3 (6502) and COM4 (Z80) passed the staged serial lifecycle check at
+38400 baud with log prefix `raycast-menu`. CRC32 matched the staged COM and
+both overlays on each board. Each completed two launch/help/control/exit
+cycles plus a third run with S, Space, H, W and Space to exit via Quit.
+Both returned to the root shell. This checks menu behavior through the
+observed exit. The guest covers all three zones with controlled combat setup.
+
 ## Install
 
 Copy each CPU's staged `output/sd/<cpu>/GAMES` folder to its SD card. Install
 RAYCAST.COM, RAYENG.OVL and RAYMENU.OVL together; RAYBENCH.COM is also staged.
-The private game revision is now 9 because the world gains one level byte
-(42 bytes total). The checked overlay envelope remains format 12. No ROM,
-SYSTEM or adapter update is required. Both managed emulator images are refreshed.
+Revision 10 adds the selection callback to the menu interface. Install the
+matching trio even if a previous version already runs. RAYCAST alone requires
+no firmware change. For shell completion, copy SYSTEM.BIN, OS/TAB.COM and
+OS/HELP.COM from the same CPU's staged root and OS directory too.

@@ -1,5 +1,8 @@
 ## GW-BASIC source comparisons
 
+`-Case lcd` checks the emulated HD44780 display memory after string and
+integer writes, row and screen wraps, invalid statements and a final clear.
+
 `-Case gw-integer` checks signed division, MOD precedence, numeric preparation,
 division errors and protection of BASICEXT from SAVE on each CPU.
 

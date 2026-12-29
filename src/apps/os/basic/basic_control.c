@@ -106,7 +106,7 @@ static unsigned char next(basic_runtime* r) {
     if(r->phase==1) {
         if(r->interpreter.error) { basic_report(&r->interpreter); return BASIC_OP_DONE; }
         argc=app_get_args(arguments,argv,APP_MAX_ARGS);
-        r->interpreter.gw=r->print_column=0;
+        r->interpreter.gw=r->print_column=r->lcd_ready=0;
         if(argc>1 && argv[1][0]=='/' && (argv[1][1]|32)=='g' &&
            (argv[1][2]|32)=='w' && !argv[1][3]) { r->interpreter.gw=1; --argc; }
         if(argc>2) { app_puts("Usage: BASIC [/GW] [file.bas]\n"); r->interpreter.error=BASIC_SYNTAX; return BASIC_OP_DONE; }

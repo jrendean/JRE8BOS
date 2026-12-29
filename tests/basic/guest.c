@@ -322,6 +322,25 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"lcd")) {
+        unsigned char* display=machine->gpio.lcd_ddram;
+        command("A$=\"BASIC\":A=2\r","Ready");
+        offset=command("LCD CLEAR:LCD PRINT A$+\"!\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        CHECK(!memcmp(display,"BASIC!",6));
+        offset=command("LCD LOCATE 18,A-1:LCD PRINT -7\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        CHECK(!memcmp(display+0x40+18,"-7",2));
+        command("LCD PRINT \"Go\":PRINT \"CONSOLE\"\r","Ready");
+        CHECK(!memcmp(display+0x14,"Go",2) && !memcmp(display,"BASIC!",6));
+        command("LCD LOCATE 19,3:LCD PRINT \"XY\"\r","Ready");
+        CHECK(display[0x67]=='X' && display[0]=='Y' && display[1]=='A');
+        offset=command("LCD LOCATE 20,0\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("LCD LOCATE 0,-1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("LCD CLEAR extra\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("LCD PRINT 1/0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
+        CHECK(display[0]=='Y' && display[0x67]=='X');
+        command("LCD CLEAR\r","Ready"); CHECK(display[0]==' ' && display[0x67]==' ');
+        command("BYE\r","A:\\>");goto finished;
+    }
     if(!strcmp(test,"gw-integer")) {
         command("BYE\r","A:\\>");
         command("BASIC /GW\r","Ready");

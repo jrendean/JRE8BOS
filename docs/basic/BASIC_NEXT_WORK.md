@@ -21,6 +21,15 @@ audio and input available as system extensions across CPU ports. The
 compatibility work begins with a comparison of observable behavior. The
 older demo-driven deferrals below describe the integer milestone.
 
+### Current implementation
+
+Both emulators accept question-mark PRINT, IF with a direct GOTO target,
+and the optional /GW integer operators and print layout. The shared LCD
+driver now handles CLEAR, LOCATE and PRINT. See the [guest checks](../../tests/basic/README.md)
+and [source comparison](BASIC_COMPATIBILITY.md). Identity with a reference
+interpreter still needs direct verification. Fractional slash, long typed
+names, multiple array bounds and output channels remain open.
+
 ### First compatibility checks
 
 1. Use a verified 3.23 installation for reference runs. The

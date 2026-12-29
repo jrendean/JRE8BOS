@@ -55,7 +55,7 @@ BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 `BASIC /GW [path]` selects numeric sign/trailing spaces and 14-column comma
 zones for PRINT and ?. The original integer language remains the default.
 The slash, name and array gaps above still apply with /GW. Both
-launch forms use the same matching private format 19 package. Read the
+launch forms use the same matching private format 20 package. Read the
 [PRINT rules](BASIC_REFERENCE.md#print) for console and graphical limits.
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
@@ -114,6 +114,14 @@ The ordered non-audio backlog is maintained in
 [BASIC_NEXT_WORK](BASIC_NEXT_WORK.md); completed performance evidence is archived
 separately from active release gates.
 
+## Character display
+
+`LCD CLEAR`, `LCD LOCATE x,y` and `LCD PRINT expression` use the same 20×4
+controller and coordinates on both machines, including under /GW. The
+`lcd` case exercises all four rows through the emulated bus and checks
+that malformed statements preserve the display. Physical acceptance of
+`BASIC BASIC\LCD.BAS` is pending on both boards.
+
 ## GW integer operators
 
 The /GW profile evaluates `-7\2` as -3 and `10 MOD 4` as 2. The
@@ -122,7 +130,7 @@ integer limits, zero divisors and an assignment using LEN. The default
 launch preserves the baseline program results above. Slash still truncates
 in both profiles, so expressions involving fractional operands remain open.
 
-BASICEXT handles expression preparation in private format 19. BASICSTR remains
+BASICEXT handles expression preparation in private format 20. BASICSTR remains
 responsible for string assignment and PRINT. The new role uses the existing
 file/media and memory cache slot, which can cause more SD reads when a program
 alternates those operations with prepared expressions. The 6502 build leaves
@@ -131,7 +139,7 @@ stack reserves. No additional bank is required.
 
 ## Required later slices
 
-The ten-file format-19 package is documented in APP_OVERLAYS.md. Source
+The ten-file format-20 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -158,10 +166,10 @@ use logical offsets and are not saved. Deploy all ten matching package files.
 - Real arithmetic is needed by the trajectory-game goal; this prototype's
   integer division is not the proposed final default `/` behavior.
 - Remaining device extensions: richer graphical layout and further resource formats, richer audio,
-  LCD and RTC bindings. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
+  RTC bindings. LCD CLEAR, LOCATE and PRINT use the shared 20×4 display driver. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-19 caches.
+  Separate historical version-10 measurements from the current format-20 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

@@ -1,7 +1,7 @@
 <!-- Current implementation/acceptance: BASIC_VALIDATION_BATCH.md; future work: BASIC_NEXT_WORK.md. -->
 # Portable General-Purpose BASIC Plan
 
-> Current checkpoint, 2026-12-06: the selected integer milestone and latest CRC/prefix-transfer batch are hardware-accepted on both boards. The current development builds use private-format-19 BASIC packages with shared FWRITE 12. [Current acceptance](../WORK_STATUS.md), [performance evidence](completed/TRANSFER_BATCH.md). This plan retains broader proposals and initial-slice history; those are not missing selected-release features.
+> Current checkpoint, 2026-12-06: the selected integer milestone and latest CRC/prefix-transfer batch are hardware-accepted on both boards. The current development builds use private-format-20 BASIC packages with shared FWRITE 12. [Current acceptance](../WORK_STATUS.md), [performance evidence](completed/TRANSFER_BATCH.md). This plan retains broader proposals and initial-slice history; those are not missing selected-release features.
 
 Current user priorities (2026-12-02): the selected integer milestone is accepted on both systems, including math/random, read channels, scrolling and four sprite resources. Shared timed PSG core, BASIC/native consumers and all four physical checks are accepted on both CPUs (2026-12-03). Write channels, multidimensional arrays and larger language designs remain deferred unless a concrete demo requirement needs them; see [the active backlog](BASIC_NEXT_WORK.md).
 
@@ -195,7 +195,7 @@ Keep familiar core statements recognizable; document extensions separately.
 | --- | --- | --- |
 | Capabilities | `DEVICE(0..6)` implemented; `SYSINFO$(...)` proposed | Shared app-linked board declarations; richer information/probes remain future work |
 | LEDs | `LED index,state` | Existing LED driver/platform adapter; preserve other UART MCR bits |
-| LCD | `LCD CLEAR`, `LCD LOCATE x,y`, `LCD PRINT expr` | Existing HD44780 driver with explicit geometry, bounded busy wait |
+| LCD | `LCD CLEAR`, `LCD LOCATE x,y`, `LCD PRINT expr` | Implemented with the shared HD44780 driver, 20×4 geometry and bounded busy polling |
 | VERA graphics | SCREEN/CLS/COLOR/PSET/LINE/CIRCLE implemented; LOCATE implemented with bounded graphical PRINT | Shared 320x240 bitmap primitives and session cleanup; see language reference |
 | VERA assets | PALETTE, bounded SPRLOAD/SPRITE implemented; BLOAD/TILE and multiple images proposed | Shared app-linked upload/graphics code and explicit VRAM allocation |
 | VERA low level | `VPEEK(address)`, `VPOKE address,value` | Validated VRAM access independent of CPU MMIO/port addressing |

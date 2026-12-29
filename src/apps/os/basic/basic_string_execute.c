@@ -42,6 +42,38 @@ static void print_item(register basic* b) {
     if(sep!=';') b->host.putc(sep==','?' ':'\n');
 }
 
+#ifdef JRE8BOS_APP
+/* Evaluate the entire statement before touching the display. The mailbox
+ * stays live until BASICFIL has consumed the command, including embedded NUL. */
+static void lcd_statement(register basic* b) {
+    basic_string_mail* m=&basic_string_message;
+    int x,y;
+    char digits[7];
+    unsigned char n,i;
+    if(basic_word(b,"CLEAR")) m->mid=BASIC_LCD_CLEAR;
+    else if(basic_word(b,"LOCATE")) {
+        x=basic_expression(b); basic_spaces(b);
+        if(b->error) return;
+        if(*b->cursor!=',') { b->error=BASIC_SYNTAX; return; }
+        ++b->cursor; y=basic_expression(b);
+        if(b->error) return;
+        if((unsigned int)x>=20 || (unsigned int)y>=4) { b->error=BASIC_RANGE; return; }
+        m->start=x; m->count=y; m->mid=BASIC_LCD_LOCATE;
+    } else if(basic_word(b,"PRINT")) {
+        m->mid=BASIC_LCD_PRINT;
+        if(basic_string_value(b)==1) m->length=basic_string_format(b);
+        else {
+            x=basic_expression(b);
+            if(b->error) return;
+            n=basic_format_number(x,digits); m->length=n;
+            for(i=0;i<n;++i) m->value[i]=digits[n-1-i];
+        }
+    } else { b->error=BASIC_SYNTAX; return; }
+    basic_spaces(b);
+    if(!b->error && basic_boundary(b->cursor)) b->request=BASIC_REQUEST_LCD_WRITE;
+    else if(!b->error) b->error=BASIC_SYNTAX;
+}
+#endif
 void basic_string_execute(register basic* b) {
     unsigned char request=b->request; b->request=0;
 #ifndef JRE8BOS_APP
@@ -79,6 +111,9 @@ void basic_string_execute(register basic* b) {
 #endif
         /* The engine routes only string/MID$ targets here; numeric array
          * assignments already have their own engine request. */
+#ifdef JRE8BOS_APP
+        if(request==BASIC_REQUEST_LCD) { lcd_statement(b); return; }
+#endif
         if(request==BASIC_REQUEST_ASSIGN) basic_string_assign(b);
         else b->error=BASIC_UNSUPPORTED;
     }

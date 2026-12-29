@@ -32,6 +32,7 @@ typedef struct {
     char value[256];
 } basic_string_mail;
 /* The same mailbox carries one formatted PRINT item after evaluation unwinds. */
+enum { BASIC_LCD_CLEAR=10,BASIC_LCD_LOCATE,BASIC_LCD_PRINT };
 enum { BASIC_STRING_DISPLAY=2,BASIC_STRING_DISPLAY_READY,BASIC_STRING_READ };
 /* LOAD owns the same 512-byte scratch only when no commit is pending. */
 typedef char basic_string_mail_fits[(sizeof(basic_string_mail)<=BASIC_STRING_WORK_LIMIT)?1:-1];

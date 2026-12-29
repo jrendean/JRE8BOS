@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI is 0x002F;
-module format 19 is private to this app; shared FWRITE remains version 12; VI,
+module format 20 is private to this app; shared FWRITE remains version 12; VI,
 EDIT and ELIB use private version 16. CPU interrupts remain disconnected.
 
 The [file picker](FILE_PICKER.md) has a separate checked auxiliary window at
@@ -36,7 +36,7 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 | BASICSTR.OVL | String evaluation, INKEY$, numeric device queries, PRINT and common console/graphics PRINT formatting |
 | BASICMEM.OVL | DIM, sprite positioning, LOCATE, IF branch scanning, graphics TEXT and file-command parsing/protection |
 | BASICEXT.OVL | Prepare numeric expressions containing strings or functions (kind 19) |
-| BASICFIL.OVL | Two sequential read channels, CIRCLE, bitmap scrolling and sprite image loading using shared native services |
+| BASICFIL.OVL | Checked LCD output, two sequential read channels, CIRCLE, bitmap scrolling and sprite image loading using shared native services |
 | FWRITE.OVL | FAT replacement from a callback or bank object through fixed workspace |
 
 ## Memory and ownership
@@ -176,14 +176,14 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 19
+## Private module format, version 20
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | BASIC role versions 19; shared writer and VI remain 12 |
+| 4 | BASIC role versions 20; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
 | 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices, 8 VI, 9 sequential files |
 | 7 | Reserved zero |

@@ -52,8 +52,16 @@ static void hd44780_bus_init_hw(void* context) {
     ppi_write_hw(PPI_CONTROL, LCD_COMMAND);
 }
 
+#ifdef APP_LCD_CHECKED
+#include "app_lcd.h"
+static unsigned char busy_reads,failed;
+unsigned char app_lcd_ok(void) { return !failed; }
+#endif
 static void hd44780_write_nibble_hw(void* context, unsigned char rs, unsigned char nibble) {
     (void)context;
+#ifdef APP_LCD_CHECKED
+    if(failed) return;
+#endif
     ppi_write_hw(PPI_CONTROL, rs ? LCD_DATA : LCD_COMMAND);
     ppi_write_hw(PPI_CONTROL, LCD_WRITE);
     ppi_write_hw(PPI_PORT_A, (unsigned char)(nibble & 0x0F));
@@ -87,6 +95,14 @@ static unsigned char hd44780_read_status_hw(void* context) {
     ppi_write_hw(PPI_CONTROL, LCD_BUS_OUTPUT);
     ppi_write_hw(PPI_CONTROL, LCD_COMMAND);
 
+#ifdef APP_LCD_CHECKED
+    /* Release both driver polling loops on a disconnected, busy-high bus.
+     * A completed status read always restores the PPI direction first. */
+    if(high_nibble&8) {
+        if(!++busy_reads) failed=1;
+    } else busy_reads=0;
+    if(failed) return 0;
+#endif
     return (unsigned char)(((unsigned char)(high_nibble & 0x0F) << 4) |
                            (unsigned char)(low_nibble & 0x0F));
 }
@@ -109,6 +125,12 @@ static void app_lcd_configure(void) {
     lcd_driver.delay_long = hd44780_delay_long_hw;
 }
 
+#ifdef APP_LCD_CHECKED
+void app_lcd_attach(void) {
+    busy_reads=failed=0;
+    app_lcd_configure();
+}
+#endif
 void lcd_init(void) {
     app_lcd_configure();
     hd44780_init(&lcd_driver);

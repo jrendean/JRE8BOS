@@ -126,6 +126,7 @@ static void execute(register basic *b)
         if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
         if(*b->cursor=='?') { ++b->cursor; b->request=BASIC_REQUEST_PRINT; return; }
         /* Literal paths are parsed by the file service, without preparation. */
+        if(word(b,"LCD")) { b->request=BASIC_REQUEST_LCD; return; }
         if(word(b,"FILES")) { b->request=BASIC_REQUEST_FILES; return; }
         if(word(b,"OPEN")) { b->request=BASIC_REQUEST_OPEN; return; }
         if(basic_needs_prepare(b)) {

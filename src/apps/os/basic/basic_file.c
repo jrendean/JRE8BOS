@@ -1,4 +1,6 @@
 #include "basic_channels.h"
+#include "platform.h"
+#include "app_lcd.h"
 #include "basic_io.h"
 #include "basic_string.h"
 #include "basic_value.h"
@@ -110,11 +112,31 @@ static void line_input(basic* b) {
     if(!b->host.write(b,r->service_store,offset(n),(const char*)&reader,sizeof reader)) { b->error=BASIC_IO; return; }
     basic_string_stage(b,&target,length,1,255,0);
 }
+static void lcd_write(basic* b) {
+    basic_runtime* r=(basic_runtime*)b;
+    basic_string_mail* m=&basic_string_message;
+    unsigned char i;
+    /* Every restore resets driver callbacks. Only the first access resets
+     * the LCD itself, so other statements preserve the cursor and text. */
+    app_lcd_attach();
+    if(!r->lcd_ready) lcd_init();
+    else if(m->mid==BASIC_LCD_CLEAR) lcd_clear();
+    if(m->mid==BASIC_LCD_LOCATE) lcd_goto((unsigned char)m->start,(unsigned char)m->count);
+    if(m->mid==BASIC_LCD_PRINT) {
+        for(i=0;i<m->length && app_lcd_ok();++i) {
+            if(checkpoint()) break;
+            lcd_putc(m->value[i]);
+        }
+    }
+    r->lcd_ready=app_lcd_ok();
+    if(!r->lcd_ready) b->error=BASIC_IO;
+}
 static void execute(basic* b) {
     unsigned char request=b->request; b->request=0; current=b;
     b->host.read=basic_store_read; b->host.write=basic_store_write;
     if(!checkpoint()) {
-        if(request==BASIC_REQUEST_OPEN) open_channel(b);
+        if(request==BASIC_REQUEST_LCD_WRITE) lcd_write(b);
+        else if(request==BASIC_REQUEST_OPEN) open_channel(b);
         else if(request==BASIC_REQUEST_CLOSE) close_channel(b);
         else if(request==BASIC_REQUEST_LINE_INPUT) line_input(b);
         else if(request==BASIC_REQUEST_SPRLOAD) sprite_load(b);

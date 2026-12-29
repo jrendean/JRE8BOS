@@ -55,7 +55,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-19 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-20 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -963,8 +963,31 @@ The existing shared platform driver preserves unrelated UART MCR bits.
 The command has the same meaning on both current CPU boards. If an embedding
 host provides no LED callback, the engine reports Unsupported. LED changes
 persist after NEW, LOAD, RUN, END, STOP and BYE; programs should explicitly set
-their desired final state. LCD, VERA graphics/audio, RTC, SNES, mouse, I2C and
-raw memory/port commands are not available as BASIC extensions yet.
+their desired final state.
+
+### Character LCD
+
+```basic
+10 LCD CLEAR
+20 LCD PRINT "STATUS"
+30 LCD LOCATE 0,1
+40 LCD PRINT -7
+```
+
+The first LCD operation in a BASIC session initializes the 20-column,
+four-row character display. Later statements preserve the cursor and contents
+across overlay changes. `LCD CLEAR` erases all rows and returns the cursor
+to the top left. `LCD LOCATE x,y` accepts zero-based column 0..19 and row
+0..3. Out-of-bounds positions raise Range/depth error.
+
+`LCD PRINT expression` writes one integer in decimal or one string as raw
+display bytes, including zero. The driver wraps to the next logical row
+and from the bottom right to the top left. Use another LCD PRINT to append
+at the current cursor. Console PRINT and bitmap LOCATE have independent
+cursors. Parsing and evaluation complete before any display writes. A busy
+flag stuck high ends the operation with File error. An interruption during
+output can leave a partial message. The next access after a timeout retries
+initialization. Run `BASIC BASIC\LCD.BAS` to check row order and alignment.
 
 ## Files and LOAD format
 
@@ -1307,7 +1330,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-19 package: BASIC.COM,
+services as GAME. Install the complete matching format-20 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input

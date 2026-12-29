@@ -65,13 +65,13 @@ Both physical systems passed READCHK.BAS by user report (2026-12-02). The follow
 
 From `output/sd/<cpu>`, copy all nine matching BASIC package files in OS:
 BASIC.COM, BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL,
-BASICMEM.OVL, BASICFIL.OVL and FWRITE.OVL. Also copy BASIC/READCHK.BAS,
-BASIC/READONE.TXT and BASIC/READTWO.TXT. No ROM, OS or ATtiny update is needed.
+BASICMEM.OVL, BASICFIL.OVL and FWRITE.OVL. Also copy BASIC/TESTS/READCHK.BAS,
+BASIC/TESTS/READONE.TXT and BASIC/TESTS/READTWO.TXT. No ROM, OS or ATtiny update is needed.
 
 Run this twice on each system, returning to the shell between runs:
 
 ```text
-BASIC BASIC/READCHK.BAS
+BASIC BASIC/TESTS/READCHK.BAS
 ```
 
 No interaction is needed. Each run must print:

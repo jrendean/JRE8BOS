@@ -81,11 +81,11 @@ Both physical systems passed FILECHK.BAS by user report (2026-12-02).
 The procedure below records that acceptance; it is not a recurring test request.
 
 Install the matching `output/sd/<cpu>/OS` BASIC package and
-`output/sd/<cpu>/BASIC/FILECHK.BAS`. Keep the normal GAMES directory from staging.
+`output/sd/<cpu>/BASIC/TESTS/FILECHK.BAS`. Keep the normal GAMES directory from staging.
 Run:
 
 ```text
-BASIC BASIC/FILECHK.BAS
+BASIC BASIC/TESTS/FILECHK.BAS
 ```
 
 No interaction is needed. The short GAMES listing should include GAME.COM and

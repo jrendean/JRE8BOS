@@ -84,7 +84,7 @@ src/apps/os/basic/basic_store.*     Flat/banked storage through offsets and obje
 src/apps/os/basic/basic_files.*     ASCII load/save and later channel operations
 src/apps/os/basic/basic_devices.*   JRE8BOS extensions and capability/status handling
 src/apps/os/basic/basic_host.h      Console/files/storage/device callback boundary
-assets/basic/*.BAS               Original language and hardware examples
+assets/basic/*/                 LEARN, DEMOS and TESTS with their data and sprites
 tests/basic/                    Host runner, fixtures, compatibility expectations
 docs/basic/BASIC_COMPATIBILITY.md      Proposed language/extension reference and matrix
 ```

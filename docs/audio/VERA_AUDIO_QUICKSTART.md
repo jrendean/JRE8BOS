@@ -100,10 +100,10 @@ shared amp is sufficient to check systems sequentially.
 The files in output/sd/<cpu>/BASIC provide paste-free checks:
 
 ```text
-BASIC BASIC/AUDIOEND.BAS
-BASIC BASIC/AUDIOERR.BAS
-BASIC BASIC/AUDIOBRK.BAS
-BASIC BASIC/AUDIOEND.BAS
+BASIC BASIC/TESTS/AUDIOEND.BAS
+BASIC BASIC/TESTS/AUDIOERR.BAS
+BASIC BASIC/TESTS/AUDIOBRK.BAS
+BASIC BASIC/TESTS/AUDIOEND.BAS
 ```
 
 AUDIOEND plays a short tone and ends in silence. AUDIOERR intentionally raises

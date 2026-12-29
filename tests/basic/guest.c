@@ -159,7 +159,7 @@ int main(int argc,char **argv)
     if(!strcmp(test,"cache-check")) {
         unsigned run;
         for(run=0;run<2;++run) {
-            offset=command("BASIC BASIC/CACHECHK.BAS\r","A:\\>");
+            offset=command("BASIC BASIC/TESTS/CACHECHK.BAS\r","A:\\>");
             CHECK(strstr(serial+offset,"PASS: LANGUAGE AND FILE CACHE"));
             CHECK(strstr(serial+offset,"PASS: DEVICE AND GRAPHICS CACHE"));
             CHECK(strstr(serial+offset,"CACHE CHECK COMPLETE"));
@@ -169,7 +169,7 @@ int main(int argc,char **argv)
         goto finished;
     }
     if(!strcmp(test,"atom-check")) {
-        offset=command("BASIC BASIC/ATOMCHK.BAS\r","A:\\>");
+        offset=command("BASIC BASIC/TESTS/ATOMCHK.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"PASS: ENGINE ATOMS, ARRAYS AND DEVICE FUNCTIONS"));
         CHECK(!strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
         goto finished;
@@ -329,7 +329,7 @@ int main(int argc,char **argv)
     if(!strcmp(test,"gw-demo")) {
         const unsigned char* display=machine->gpio.lcd_ddram;
         command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\GWDEMO.BAS\r","A:\\>");
+        offset=command("BASIC BASIC\\LEARN\\GWDEMO.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"\r\nANNA WINS!\r\n"));
         CHECK(!memcmp(display,"ANNA",4) && !memcmp(display+0x40,"SCORE 3",7));
         goto finished;
@@ -697,7 +697,7 @@ int main(int argc,char **argv)
         unsigned int burst=!strcmp(test,"controls-sustained")?3000:
             (!strcmp(test,"controls-long") || !strcmp(test,"controls-cold-long"))?600:200;
         char expected[80];
-        command("LOAD \"BASIC\\CONTROLS.BAS\"\r","Ready");
+        command("LOAD \"BASIC\\DEMOS\\CONTROLS.BAS\"\r","Ready");
         adapter_timing_begin(); runner.trace=adapter_trace;
         started=runner.cycles; reads=machine->vera.card.reads;
         offset=command("RUN\r","CONTROLS: MOUSE AND SNES PORT 1");
@@ -782,7 +782,7 @@ int main(int argc,char **argv)
         offset=used; send_byte('R'); send_byte('U'); send_byte('N'); send_byte('\r');
         adapter(0x7f,0,1,0); wait(offset,"Ready"); CHECK(strstr(serial+offset," 0  0  1 \r\n"));
         puts("PASS: BASIC input loss clears held state"); fflush(stdout);
-        offset=command("LOAD \"BASIC\\MEDIA.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("LOAD \"BASIC\\DEMOS\\MEDIA.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         puts("PASS: loaded BASIC media example"); fflush(stdout);
         offset=command("RUN\r","MEDIA: PRESS A KEY TO RETURN"); started=runner.cycles;
         while((machine->vera.regs[13]!=6 || machine->vera.vram[0x195ff]!=0x1c || (machine->vera.vram[0x13250]&0xf0)!=0xe0) &&
@@ -892,7 +892,7 @@ int main(int argc,char **argv)
         command("NEW\r","Ready"); command("10 SCREEN 1:SPRLOAD \"TEST.SPR\"\r","Ready");
         command("20 FOR I=0 TO 7:SPRITE I*16,112:NEXT I\r","Ready");
         command("RUN\r","Ready"); command("RUN\r","Ready");
-        command("LOAD \"BASIC/SPRITE.BAS\"\r","Ready"); offset=command("RUN\r","SPRITE: WAIT"); started=runner.cycles;
+        command("LOAD \"BASIC/DEMOS/SPRITE.BAS\"\r","Ready"); offset=command("RUN\r","SPRITE: WAIT"); started=runner.cycles;
         while((machine->vera.vram[0x1fc06]!=12 || machine->vera.vram[0x1fc07]!=0x50) && runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
         CHECK(machine->vera.vram[0x1fc06]==12 && machine->vera.regs[13]==6);
         snprintf(path,sizeof path,"output/tests/basic/sprite-%s.bmp",argv[1]); frame(path);
@@ -904,7 +904,7 @@ int main(int argc,char **argv)
     if(!strcmp(test,"multi-sprites")) {
         unsigned int i; const unsigned char slots[4]={0,2,3,4};
         memset(machine->vera.vram+0x1fc28,0xa5,8);
-        command("LOAD \"BASIC/SPRITES.BAS\"\r","Ready"); offset=command("RUN\r","SPRITES: WAIT");
+        command("LOAD \"BASIC/DEMOS/SPRITES.BAS\"\r","Ready"); offset=command("RUN\r","SPRITES: WAIT");
         wait_label("Q: RETURN TO THE CONSOLE");
         for(i=0;i<4;++i) {
             CHECK(machine->vera.vram[0x1fc00+slots[i]*8]==0x80 && machine->vera.vram[0x1fc01+slots[i]*8]==14);
@@ -938,7 +938,7 @@ int main(int argc,char **argv)
         offset=command("SCREEN 1:LOCATE 40,0\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error") && machine->vera.regs[13]==0x60);
         offset=command("SCREEN 1:LOCATE -1,0\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error") && machine->vera.regs[13]==0x60);
         offset=command("LOCATE 0,0\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
-        command("LOAD \"BASIC/PRINTGFX.BAS\"\r","Ready"); offset=command("RUN\r","GRAPHICAL PRINT:");
+        command("LOAD \"BASIC/DEMOS/PRINTGFX.BAS\"\r","Ready"); offset=command("RUN\r","GRAPHICAL PRINT:");
         wait_label("Q: RETURN TO THE CONSOLE"); snprintf(path,sizeof path,"output/tests/basic/print-%s.bmp",argv[1]); frame(path);
         adapter(0x12,0,'q',0); wait(offset,"PRINT COMPLETE"); wait(offset,"Ready"); CHECK(machine->vera.regs[13]==0x60);
         forget_label("Q: RETURN TO THE CONSOLE");
@@ -971,7 +971,7 @@ int main(int argc,char **argv)
         offset=command("SCREEN 1:TEXT 0,0,\"A\",15,-1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("SCREEN 1:TEXT 0,0,\"A\",15,16\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("SCREEN 1:TEXT 0,0,\"A\"+\"B\"\r","Ready"); CHECK(strstr(serial+offset,"Syntax error") && machine->vera.regs[13]==0x60);
-        command("LOAD \"BASIC/TEXT.BAS\"\r","Ready"); offset=command("RUN\r","TEXT DEMO:");
+        command("LOAD \"BASIC/DEMOS/TEXT.BAS\"\r","Ready"); offset=command("RUN\r","TEXT DEMO:");
         wait_label("Q: RETURN TO THE CONSOLE"); snprintf(path,sizeof path,"output/tests/basic/text-%s.bmp",argv[1]); frame(path);
         adapter(0x12,0,'q',0); wait(offset,"TEXT COMPLETE"); wait(offset,"Ready"); CHECK(machine->vera.regs[13]==0x60);
         offset=command("RUN\r","TEXT DEMO:"); cycles(200000000); send_byte(3); wait(offset,"Ready");
@@ -984,7 +984,7 @@ int main(int argc,char **argv)
         offset=command("IF 1 THEN PRINT 10 ELSE PRINT 20\r","Ready"); CHECK(strstr(serial+offset," 10 \r\n"));
         offset=command("IF 1 THEN IF 0 THEN PRINT 1 ELSE PRINT 2 ELSE PRINT 3\r","Ready");
         CHECK(strstr(serial+offset," 2 \r\n") && !strstr(serial+offset,"? "));
-        command("LOAD \"BASIC/BRANCH.BAS\"\r","Ready"); offset=command("RUN\r","Ready");
+        command("LOAD \"BASIC/TESTS/BRANCH.BAS\"\r","Ready"); offset=command("RUN\r","Ready");
         CHECK(strstr(serial+offset,"RETURN OK\r\nSKIP OK\r\nNEST OK\r\nSTRING OK\r\nFIRST\r\nSECOND\r\nBRANCH COMPLETE"));
         command("SAVE \"BRANCH.BAS\"\r","Ready");
         command("NEW\r","Ready"); command("LOAD \"BRANCH.BAS\"\r","Ready"); offset=command("RUN\r","Ready");
@@ -1011,7 +1011,7 @@ int main(int argc,char **argv)
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"batch-script")) {
-        command("LOAD \"BASIC/BATCHCHK.BAS\"\r","Ready");
+        command("LOAD \"BASIC/TESTS/BATCHCHK.BAS\"\r","Ready");
         offset=command("RUN\r","? "); CHECK(strstr(serial+offset,"PASS: STRING/MID$/COMPARISON"));
         offset=command("hello\r","Ready");
         CHECK(strstr(serial+offset,"PASS: STRING INPUT/PRINT") && strstr(serial+offset,"BATCH CHECK COMPLETE") && !strstr(serial+offset,"FAIL:"));
@@ -1098,9 +1098,9 @@ int main(int argc,char **argv)
         command("INPUT A\r","? "); offset=command("\003","Ready"); CHECK(strstr(serial+offset,"Break"));
         offset=command("SAVE \"OS\\BASICIO.OVL\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
         command("BYE\r","A:\\>");
-        command("BASIC BASIC\\INPUT.BAS\r","FIRST? "); command("3\r","SECOND? ");
+        command("BASIC BASIC\\LEARN\\INPUT.BAS\r","FIRST? "); command("3\r","SECOND? ");
         offset=command("4\r","A:\\>"); CHECK(strstr(serial+offset,"SUM= 7 "));
-        offset=command("BASIC BASIC\\DATA.BAS\r","A:\\>");
+        offset=command("BASIC BASIC\\LEARN\\DATA.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"DATA SUM= 18 ") && strstr(serial+offset,"FIRST= 3 , SECOND=-2 "));
         offset=command("BASIC IOBANK.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"-32768  32767 ") && !strstr(serial+offset,"? "));
@@ -1110,7 +1110,7 @@ int main(int argc,char **argv)
         unsigned int i,seen=0; uint64_t started; unsigned char volume,wave;
         int native=!strcmp(test,"c-effects");
         command("BYE\r","A:\\>");
-        offset=command(native?"GAMES/SFXDEMO\r":"BASIC BASIC/SFXCHK.BAS\r",native?"SFXDEMO: shared effects":"SHARED EFFECTS:");
+        offset=command(native?"GAMES/SFXDEMO\r":"BASIC BASIC/TESTS/SFXCHK.BAS\r",native?"SFXDEMO: shared effects":"SHARED EFFECTS:");
         started=runner.cycles;
         while(!strstr(serial+offset,"A:\\>") && runner.cycles-started<UINT64_C(1200000000)) {
             cycles(10000); volume=machine->vera.vram[0x1f9c2]; wave=machine->vera.vram[0x1f9c3];
@@ -1122,7 +1122,7 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"A:\\>") && !strstr(serial+offset,"? ") && seen==15);
         CHECK(strstr(serial+offset,native?"SFXDEMO complete":"EFFECT CHECK COMPLETE"));
         for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
-        offset=command(native?"GAMES/SFXDEMO\r":"BASIC BASIC/SFXBRK.BAS\r",native?"SFXDEMO: shared effects":"REPEATED EFFECTS:");
+        offset=command(native?"GAMES/SFXDEMO\r":"BASIC BASIC/TESTS/SFXBRK.BAS\r",native?"SFXDEMO: shared effects":"REPEATED EFFECTS:");
         started=runner.cycles;
         while(!machine->vera.vram[0x1f9c2] && runner.cycles-started<UINT64_C(1200000000)) cycles(10000);
         CHECK(machine->vera.vram[0x1f9c2]); send_byte(3); wait(offset,"A:\\>");
@@ -1146,15 +1146,15 @@ int main(int argc,char **argv)
     if(!strcmp(test,"audio-fixtures")) {
         unsigned int i; uint64_t started;
         command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\AUDIOEND.BAS\r","A:\\>"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("BASIC BASIC\\TESTS\\AUDIOEND.BAS\r","A:\\>"); CHECK(!strstr(serial+offset,"? "));
         for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
-        offset=command("BASIC BASIC\\AUDIOERR.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Division by zero in 30"));
+        offset=command("BASIC BASIC\\TESTS\\AUDIOERR.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Division by zero in 30"));
         for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
-        offset=command("BASIC BASIC\\AUDIOBRK.BAS\r","PRESS CTRL-C DURING THE TONE"); started=runner.cycles;
+        offset=command("BASIC BASIC\\TESTS\\AUDIOBRK.BAS\r","PRESS CTRL-C DURING THE TONE"); started=runner.cycles;
         while(machine->vera.vram[0x1f9c2]!=0xd8 && runner.cycles-started<UINT64_C(1200000000)) cycles(50000);
         CHECK(machine->vera.vram[0x1f9c2]==0xd8); send_byte(3); wait(offset,"A:\\>"); CHECK(strstr(serial+offset,"Break"));
         for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
-        offset=command("BASIC BASIC\\AUDIOEND.BAS\r","A:\\>"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("BASIC BASIC\\TESTS\\AUDIOEND.BAS\r","A:\\>"); CHECK(!strstr(serial+offset,"? "));
         for(i=0;i<64;++i) CHECK(!machine->vera.vram[0x1f9c0+i]);
         goto finished;
     }
@@ -1162,7 +1162,7 @@ int main(int argc,char **argv)
         unsigned int j; unsigned long attribute; unsigned char slot,hardware;
         offset=command("SCREEN 1:SPRITE 1,1,1,0,3\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
         offset=command("SCREEN 1:SPRITE 1,1,1,0,4\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
-        offset=command("SCREEN 1:SPRLOAD \"BASIC/ICON0.SPR\",4\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("SCREEN 1:SPRLOAD \"BASIC/TESTS/ICON0.SPR\",4\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("SCREEN 1:CLS 2:PSET 0,8,3:PSET 319,239,4:SCROLL 1\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         CHECK(machine->vera.vram[0x10000]==0x32);
         for(j=0;j<1280;++j) CHECK(machine->vera.vram[0x10000+37120+j]==0x22);
@@ -1170,10 +1170,10 @@ int main(int argc,char **argv)
         for(j=0;j<38400;++j) CHECK(machine->vera.vram[0x10000+j]==0x11);
         command("10 PRINT \"RESOURCE ACTIVE\"\r","Ready");
         command("20 SCREEN 1\r","Ready");
-        command("30 SPRLOAD \"BASIC/ICON0.SPR\",0\r","Ready");
-        command("40 SPRLOAD \"BASIC/ICON1.SPR\",1\r","Ready");
-        command("50 SPRLOAD \"BASIC/ICON2.SPR\",2\r","Ready");
-        command("60 SPRLOAD \"BASIC/ICON3.SPR\",3\r","Ready");
+        command("30 SPRLOAD \"BASIC/TESTS/ICON0.SPR\",0\r","Ready");
+        command("40 SPRLOAD \"BASIC/TESTS/ICON1.SPR\",1\r","Ready");
+        command("50 SPRLOAD \"BASIC/TESTS/ICON2.SPR\",2\r","Ready");
+        command("60 SPRLOAD \"BASIC/TESTS/ICON3.SPR\",3\r","Ready");
         command("70 FOR I=0 TO 3:SPRITE 10+I*20,50,1,I,3-I:NEXT I\r","Ready");
         command("80 GOTO 80\r","Ready");
         memset(machine->vera.vram+0x1fc28,0xa5,8);
@@ -1191,12 +1191,12 @@ int main(int argc,char **argv)
         for(j=0;j<8;++j) CHECK(machine->vera.vram[0x1fc28+j]==0xa5);
         for(slot=0;slot<4;++slot) {
             char path[64]; unsigned char expected[128]; FILE* file;
-            snprintf(path,sizeof path,"assets/basic/ICON%u.SPR",slot); file=fopen(path,"rb"); CHECK(file);
+            snprintf(path,sizeof path,"assets/basic/TESTS/ICON%u.SPR",slot); file=fopen(path,"rb"); CHECK(file);
             CHECK(fread(expected,1,sizeof expected,file)==sizeof expected); CHECK(fclose(file)==0);
             CHECK(!memcmp(machine->vera.vram+0x1d000+slot*128,expected,sizeof expected));
         }
         send_byte(3); wait(offset,"Ready");
-        command("80 SPRLOAD \"BASIC/ICON2.SPR\",2\r","Ready");
+        command("80 SPRLOAD \"BASIC/TESTS/ICON2.SPR\",2\r","Ready");
         command("90 PSET 10,10,14\r","Ready"); command("100 GOTO 100\r","Ready");
         offset=command("RUN\r","RESOURCE ACTIVE");
         { uint64_t started=runner.cycles;
@@ -1217,7 +1217,7 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"Break") && machine->vera.regs[13]==0x60);
         offset=command("POLL\r","Ready"); CHECK(!strstr(serial+offset,"Break"));
         command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\GFXCHK.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"GRAPHICS CHECK COMPLETE") && !strstr(serial+offset,"? "));
+        offset=command("BASIC BASIC\\TESTS\\GFXCHK.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"GRAPHICS CHECK COMPLETE") && !strstr(serial+offset,"? "));
         goto finished;
     }
     if(!strcmp(test,"math")) {
@@ -1226,7 +1226,7 @@ int main(int argc,char **argv)
         offset=command("PRINT 7 MOD 3;\",\";-7 MOD 3;\",\";7 MOD -3\r","Ready");
         CHECK(strstr(serial+offset," 1 ,-1 , 1 \r\n"));
         command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\MATHCHK.BAS\r","A:\\>");
+        offset=command("BASIC BASIC\\TESTS\\MATHCHK.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"PASS: ABS, SGN AND SIGNED MOD"));
         CHECK(strstr(serial+offset,"PASS: SEEDED RANDOM AND STRING REPARSE"));
         CHECK(strstr(serial+offset,"MATH CHECK COMPLETE") && !strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
@@ -1239,13 +1239,13 @@ int main(int argc,char **argv)
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"channels-break")) {
-        command("10 OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        command("10 OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1\r","Ready");
         command("20 PRINT \"CHANNEL ACTIVE\"\r","Ready");
         command("30 GOTO 30\r","Ready");
         command("RUN\r","CHANNEL ACTIVE");
         offset=command("\003","Ready"); CHECK(strstr(serial+offset,"Break"));
         offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
-        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1:CLOSE\r","Ready");
+        command("OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1:CLOSE\r","Ready");
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"gw-output")) {
@@ -1281,7 +1281,7 @@ int main(int argc,char **argv)
     }
     if(!strcmp(test,"channels")) {
         command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\READCHK.BAS\r","A:\\>");
+        offset=command("BASIC BASIC\\TESTS\\READCHK.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"PASS: TWO CHANNELS, BLANK LINES, ARRAYS AND EOF"));
         CHECK(strstr(serial+offset,"PASS: CLOSE AND REOPEN") && strstr(serial+offset,"FILE READ CHECK COMPLETE"));
         CHECK(!strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
@@ -1312,26 +1312,26 @@ int main(int argc,char **argv)
         command("OPEN \"EMPTY.TXT\" FOR INPUT AS #1\r","Ready");
         offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
         offset=command("LINE INPUT #1,A$\r","Ready"); CHECK(strstr(serial+offset,"File error"));
-        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        command("OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1\r","Ready");
         offset=command("LINE INPUT #1,Z$(0)\r","Ready"); CHECK(strstr(serial+offset,"Array not dimensioned"));
         offset=command("PRINT A$;EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"kept-1 \r\n"));
-        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
-        offset=command("OPEN \"BASIC/READTWO.TXT\" FOR INPUT AS #1\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        command("OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("OPEN \"BASIC/TESTS/READTWO.TXT\" FOR INPUT AS #1\r","Ready"); CHECK(strstr(serial+offset,"File error"));
         offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
-        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        command("OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1\r","Ready");
         offset=command("A=1/0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
         offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
-        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready"); command("NEW\r","Ready");
+        command("OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1\r","Ready"); command("NEW\r","Ready");
         offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
         command("10 PRINT EOF(1):END\r","Ready");
-        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        command("OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
-        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        command("OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1\r","Ready");
         offset=command("LOAD \"MISSING.BAS\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
         offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
-        command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
-        command("OPEN \"BASIC/READTWO.TXT\" FOR INPUT AS #2\r","Ready"); command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\READCHK.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"FILE READ CHECK COMPLETE") && !strstr(serial+offset,"? "));
+        command("OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        command("OPEN \"BASIC/TESTS/READTWO.TXT\" FOR INPUT AS #2\r","Ready"); command("BYE\r","A:\\>");
+        offset=command("BASIC BASIC\\TESTS\\READCHK.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"FILE READ CHECK COMPLETE") && !strstr(serial+offset,"? "));
         goto finished;
     }
     if(!strcmp(test,"dispatch")) {
@@ -1339,7 +1339,7 @@ int main(int argc,char **argv)
         offset=command("PRINT1 1\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
         offset=command("REM2\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
         command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\CMDCHK.BAS\r","A:\\>");
+        offset=command("BASIC BASIC\\TESTS\\CMDCHK.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"PASS: ASSIGNMENTS, LOOPS AND MIXED READ"));
         CHECK(strstr(serial+offset,"PASS: IF, GOTO, GOSUB/RETURN AND RESTORE"));
         CHECK(strstr(serial+offset,"COMMAND CHECK COMPLETE") && !strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
@@ -1361,11 +1361,14 @@ int main(int argc,char **argv)
         offset=command("FILES A$\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
         offset=command("SCREEN 1:FILES \"GAMES\"\r","Ready");
         CHECK(strstr(serial+offset,"Unsupported") && machine->vera.regs[13]==0x60);
-        offset=command("FILES \"BASIC\"\r","ARRAYS.BAS"); send_byte(3); wait(offset,"Ready");
+        offset=command("FILES \"BASIC\"\r","Ready");
+        CHECK(strstr(serial+offset,"LEARN/\r\n") && strstr(serial+offset,"DEMOS/\r\n") &&
+              strstr(serial+offset,"TESTS/\r\n"));
+        offset=command("FILES \"BASIC/LEARN\"\r","ARRAYS.BAS"); send_byte(3); wait(offset,"Ready");
         CHECK(strstr(serial+offset,"Break"));
         offset=command("FILES \"GAMES\"\r","Ready"); CHECK(strstr(serial+offset,"TEXTDEMO.COM\r\n"));
         command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\FILECHK.BAS\r","A:\\>");
+        offset=command("BASIC BASIC\\TESTS\\FILECHK.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"PASS: FILES RETURNED") && strstr(serial+offset,"PASS: GOSUB/RESTORE LINE REFERENCES"));
         CHECK(strstr(serial+offset,"FILE CHECK COMPLETE") && !strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
         goto finished;
@@ -1383,7 +1386,7 @@ int main(int argc,char **argv)
     }
     if(!strcmp(test,"string-data")) {
         command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\STRDATA.BAS\r","A:\\>");
+        offset=command("BASIC BASIC\\TESTS\\STRDATA.BAS\r","A:\\>");
         CHECK(strstr(serial+offset,"PASS: MIXED SCALARS AND ARRAYS"));
         CHECK(strstr(serial+offset,"PASS: RESTORE"));
         CHECK(strstr(serial+offset,"PASS: CAPTURED ARRAY INDEX"));
@@ -1403,7 +1406,7 @@ int main(int argc,char **argv)
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strncmp(test,"fil-",4)) {
-        command("10 OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1\r","Ready");
+        command("10 OPEN \"BASIC/TESTS/READONE.TXT\" FOR INPUT AS #1\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error in 10"));
         offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
         offset=command("A=9:PRINT A\r","Ready"); CHECK(strstr(serial+offset," 9 \r\n"));
@@ -1432,7 +1435,7 @@ int main(int argc,char **argv)
         offset=command("DIM B$(0)\r","Ready"); CHECK(strstr(serial+offset,"Out of memory"));
         offset=command("A$(101)=\"bad\"\r","Ready"); CHECK(strstr(serial+offset,"Subscript out of range"));
         offset=command("SAVE \"OS\\BASICMEM.OVL\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
-        command("NEW\r","Ready"); command("LOAD \"BASIC\\STREXT.BAS\"\r","Ready");
+        command("NEW\r","Ready"); command("LOAD \"BASIC\\TESTS\\STREXT.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"STRINGS COMPLETE") && !strstr(serial+offset,"? "));
         offset=command("SAVE \"EXTCOPY.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         command("NEW\r","Ready"); command("LOAD \"EXTCOPY.BAS\"\r","Ready");
@@ -1449,7 +1452,7 @@ int main(int argc,char **argv)
         offset=command("A=DEVICE(-1)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("PRINT A\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
         offset=command("PRINT DEVICE(7)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
-        command("LOAD \"BASIC\\CAPS.BAS\"\r","Ready");
+        command("LOAD \"BASIC\\DEMOS\\CAPS.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"VERA -1") && strstr(serial+offset,"FRAME -1") && !strstr(serial+offset,"? "));
         command("SAVE \"CAPSCOPY.BAS\"\r","Ready"); command("NEW\r","Ready");
         command("LOAD \"CAPSCOPY.BAS\"\r","Ready");
@@ -1457,7 +1460,7 @@ int main(int argc,char **argv)
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"conversions")) {
-        command("LOAD \"BASIC\\STRALL.BAS\"\r","Ready");
+        command("LOAD \"BASIC\\TESTS\\STRALL.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"LEN= 7 ") && strstr(serial+offset,"ASC= 74 ") && strstr(serial+offset,"CHR=A") &&
             strstr(serial+offset,"STR=-32768") && strstr(serial+offset,"VAL=-123 ") && strstr(serial+offset,"ARRAY= 90 ") && strstr(serial+offset,"SUM= 509 ") && strstr(serial+offset,"FUNCTIONS OK"));
         offset=command("A$=\"-32768\":N=VAL(A$):PRINT N;LEN(A$)\r","Ready"); CHECK(strstr(serial+offset,"-32768  6 \r\n"));
@@ -1502,7 +1505,7 @@ int main(int argc,char **argv)
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"functions")) {
-        command("LOAD \"BASIC\\STRFUNC.BAS\"\r","Ready");
+        command("LOAD \"BASIC\\LEARN\\STRFUNC.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"LEFT=JRE") && strstr(serial+offset,"RIGHT=BOS") &&
             strstr(serial+offset,"MIDDLE=8B") && strstr(serial+offset,"TAIL=8BOS") && strstr(serial+offset,"NESTED=8B") && strstr(serial+offset,"JRE 8BOS"));
         offset=command("PRINT LEFT$(A$,0);RIGHT$(A$,99);MID$(A$,99)\r","Ready"); CHECK(strstr(serial+offset,"JRE8BOS\r\n"));
@@ -1541,12 +1544,12 @@ int main(int argc,char **argv)
         command("INPUT A$:INPUT N:INPUT B$:PRINT A$;N;B$\r","? ");
         offset=command("one\r\n2\r\nthree\n","Ready"); CHECK(strstr(serial+offset,"one 2 three\r\n"));
         command("BYE\r","A:\\>");
-        command("BASIC BASIC\\INPUTSTR.BAS\r","NAME? "); command("Grace\r","CITY? ");
+        command("BASIC BASIC\\LEARN\\INPUTSTR.BAS\r","NAME? "); command("Grace\r","CITY? ");
         offset=command("Zurich\r","A:\\>"); CHECK(strstr(serial+offset,"HELLO, Grace") && strstr(serial+offset,"CITY=Zurich"));
         goto finished;
     }
     if(!strcmp(test,"strings")) {
-        command("LOAD \"BASIC\\STRINGS.BAS\"\r","Ready");
+        command("LOAD \"BASIC\\LEARN\\STRINGS.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!") && strstr(serial+offset,"INDEPENDENT= 7 , 8 ,JRE8BOS"));
         command("A$=A$+\"!\":Z$=\"last\"\r","Ready");
         offset=command("PRINT A$;Z$\r","Ready"); CHECK(strstr(serial+offset,"JRE8BOS!last\r\n"));
@@ -1566,8 +1569,8 @@ int main(int argc,char **argv)
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
         command("BYE\r","A:\\>");
-        offset=command("BASIC BASIC\\STRINGS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
-        offset=command("BASIC BASIC\\STRINGS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
+        offset=command("BASIC BASIC\\LEARN\\STRINGS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
+        offset=command("BASIC BASIC\\LEARN\\STRINGS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"Hello, JRE8BOS!!!"));
         goto finished;
     }
     if(!strcmp(test,"array-write")) {
@@ -1607,7 +1610,7 @@ int main(int argc,char **argv)
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"arrays")) {
-        command("LOAD \"BASIC\\ARRAYS.BAS\"\r","Ready");
+        command("LOAD \"BASIC\\LEARN\\ARRAYS.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"ARRAY SUM= 21 ") &&
             strstr(serial+offset,"ENDS= 1 , 6 ") && strstr(serial+offset,"SCALAR A= 99 ") &&
             strstr(serial+offset,"CORNERS= 3 , 7 "));
@@ -1625,12 +1628,12 @@ int main(int argc,char **argv)
         offset=command("PRINT B%(15288)\r","Ready"); CHECK(strstr(serial+offset,"-123 \r\n"));
         command("BYE\r","A:\\>");
         offset=command("BASIC ARRCOPY.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM= 21 "));
-        offset=command("BASIC BASIC\\ARRAYS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM= 21 "));
-        offset=command("BASIC BASIC\\ARRAYS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM= 21 "));
+        offset=command("BASIC BASIC\\LEARN\\ARRAYS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM= 21 "));
+        offset=command("BASIC BASIC\\LEARN\\ARRAYS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM= 21 "));
         goto finished;
     }
     if(!strncmp(test,"flow",4)) {
-        offset=command("LOAD \"BASIC\\FLOW.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("LOAD \"BASIC\\LEARN\\FLOW.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         offset=command("RUN\r","Ready");
         CHECK(strstr(serial+offset,"TOTAL= 36 ") && strstr(serial+offset,"SUBROUTINE RETURNED") &&
             strstr(serial+offset,"FLOW COMPLETE") && !strstr(serial+offset,"SKIP FAILED"));
@@ -1660,7 +1663,7 @@ int main(int argc,char **argv)
     }
     command("30 PRINT A\r","Ready"); command("10 A=2\r","Ready"); command("20 A=A*7\r","Ready");
     offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset," 14 \r\n"));
-    command("LOAD \"COUNT.BAS\"\r","Ready");
+    command("LOAD \"BASIC/LEARN/COUNT.BAS\"\r","Ready");
     offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"COUNT 1 ") && strstr(serial+offset,"COUNT 5 "));
     command("LOAD \"BAD.BAS\"\r","Ready");
     offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"COUNT 5 "));
@@ -1681,7 +1684,7 @@ int main(int argc,char **argv)
     command("LOAD \"COUNT2.BAS\"\r","Ready"); command("LOAD \"EMPTY.BAS\"\r","Ready");
     offset=command("LIST\r","Ready"); CHECK(!strstr(serial+offset,"10 PRINT"));
     offset=command("SAVE \"COUNT2.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
-    command("LOAD \"COUNT.BAS\"\r","Ready"); command("LOAD \"COUNT2.BAS\"\r","Ready");
+    command("LOAD \"BASIC/LEARN/COUNT.BAS\"\r","Ready"); command("LOAD \"COUNT2.BAS\"\r","Ready");
     offset=command("LIST\r","Ready"); CHECK(!strstr(serial+offset,"COUNT"));
     command("LED 1,1\r","Ready"); CHECK(machine->uart.mcr&4);
     command("LED 1,0\r","Ready"); CHECK(!(machine->uart.mcr&4));
@@ -1720,9 +1723,9 @@ int main(int argc,char **argv)
     command("BYE\r","A:\\>");
     command("ECHO HELLO >ECHO.TXT\r","A:\\>"); command("ECHO WORLD >>ECHO.TXT\r","A:\\>");
     offset=command("TYPE ECHO.TXT\r","A:\\>"); CHECK(strstr(serial+offset,"HELLO\r\nWORLD\r\n"));
-    offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5 "));
-    offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5 "));
-    offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5 "));
+    offset=command("BASIC BASIC/LEARN/COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5 "));
+    offset=command("BASIC BASIC/LEARN/COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5 "));
+    offset=command("BASIC BASIC/LEARN/COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5 "));
     CHECK(!strstr(serial,"? Syntax error in"));
 finished:
     if(!strcmp(test,"gw-baseline")) printf("PASS: %s seven GW-BASIC source comparisons\n",argv[1]);

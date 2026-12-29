@@ -78,11 +78,11 @@ Copy the new `output/sd/z80/OS/BASIC.COM` to `OS` on the Z80 SD card. Existing m
 ROM and ATtiny firmware are unchanged.
 The staged SD tree and managed Z80 emulator image are refreshed.
 
-1. Run `BASIC BASIC\CONTROLS.BAS`, move and scroll, hold/release buttons, and
+1. Run `BASIC BASIC\DEMOS\CONTROLS.BAS`, move and scroll, hold/release buttons, and
    use Space for reports. Expect changing totals and zero input-loss samples.
    Use R to reset and Q to exit. Confirm `INPUT WATCH 20` still receives events;
    Ctrl-C exits the watch if it is still waiting for reports.
-2. Run `BASIC BASIC\ARRAYS.BAS`. In interactive BASIC, LOAD that example,
+2. Run `BASIC BASIC\LEARN\ARRAYS.BAS`. In interactive BASIC, LOAD that example,
    SAVE it under a new filename, NEW, LOAD the saved copy and RUN it again.
    Expect the usual results and no errors.
 3. At an interactive BASIC prompt enter `10 GOTO 10`, RUN, then Ctrl-C.

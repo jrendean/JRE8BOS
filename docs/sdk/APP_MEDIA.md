@@ -95,7 +95,7 @@ and must not be passed again. Returns 1 on success/clipping and 0 for invalid
 arguments or cancellation. An optional checkpoint runs before each character;
 nonzero cancels with any earlier glyphs retained. The caller owns cleanup.
 
-`GAMES\TEXTDEMO` is the C consumer; `BASIC BASIC\TEXT.BAS` uses the same renderer.
+`GAMES\TEXTDEMO` is the C consumer; `BASIC BASIC\DEMOS\TEXT.BAS` uses the same renderer.
 Wait for white/yellow labels on blue. Press Q to return; the C demo also accepts
 Esc, and both accept Ctrl-C. Both-compiler renderer and both-CPU guest checks
 cover glyph bytes, colors, clipping, preserved font/palette and shell cleanup.

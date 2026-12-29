@@ -4,6 +4,14 @@
 
 - [Engine atom fast path](completed/ENGINE_ATOMS.md): measured scalar improvement with explicit code-size costs; ATOMCHK.BAS passed on both systems by user report, 2026-12-06; no checks remain.
 
+## Running the programs
+
+The [SD library and file guide](../../assets/basic/README.md) lists every
+program by purpose. From the card root try
+`BASIC BASIC/LEARN/COUNT.BAS` for a first example,
+`BASIC BASIC/DEMOS/CAPS.BAS` for board features and
+`BASIC BASIC/TESTS/READCHK.BAS` for a two-file check.
+
 ## Current language and release scope
 
 - [Language reference](BASIC_REFERENCE.md): syntax, behavior, limits and examples.

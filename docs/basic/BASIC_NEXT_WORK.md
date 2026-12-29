@@ -30,7 +30,7 @@ infix MOD, integer division and console print zones. Numeric DIM accepts one or 
 arrays, and RUN can take an entry line. The LCD driver supports
 CLEAR, LOCATE and PRINT. DATE$ and TIME$ read a single clock snapshot.
 
-Start with `BASIC BASIC\GWDEMO.BAS`. The [guest checks](../../tests/basic/README.md)
+Start with `BASIC BASIC\LEARN\GWDEMO.BAS`. The [guest checks](../../tests/basic/README.md)
 cover the example on each emulated CPU. The [language comparison](BASIC_COMPATIBILITY.md)
 tracks manual expectations. BASICNUM now evaluates fractional expressions in
 single precision. BASICSTR prints up to seven significant digits. The guest
@@ -50,8 +50,14 @@ slot. Append, random access and formatted records remain open.
 
 ### Board checks, private format 28
 
-Both boards (6502 on COM3 and Z80 on COM4) completed MATHCHK.BAS,
-GWDEMO.BAS, CAPS.BAS and READCHK.BAS. The first 6502 READCHK invocation
+The [physical confirmation](../WORK_STATUS.md#physical-rom-and-basic-confirmation)
+covers both CPU ROMs, the taller console font and BASIC on both systems.
+The checks below predate the SD layout change. Use the
+[current library paths](../../assets/basic/README.md) for repeat runs.
+
+Both boards (6502 on COM3 and Z80 on COM4) ran the programs now at
+`BASIC/TESTS/MATHCHK.BAS`, `BASIC/LEARN/GWDEMO.BAS`, `BASIC/DEMOS/CAPS.BAS`
+and `BASIC/TESTS/READCHK.BAS`. The first 6502 READCHK invocation
 returned to the boot banner after its opening line. Two later runs on that
 board passed with the same card. The cause of the restart is unresolved.
 CRC32 matched the staged SYSTEM.BIN, all twelve BASIC runtime files and
@@ -59,8 +65,8 @@ all three read-check files on both cards. This check used the installed ROMs
 before the JRE8BOS Console font change.
 
 PRINT #2 combined a string variable and literals into one line, then wrote
-a second record containing 1.25 and -2 to a temporary file on each card. After CLOSE, LINE INPUT read back both
-records and EOF returned -1.
+a second record containing 1.25 and -2 to a temporary file on each card.
+After CLOSE, LINE INPUT read back both records and EOF returned -1.
 TYPE also displayed both lines. The serial test removed its temporary file.
 A nested array expression evaluated successfully. After deliberately exceeding
 the expression depth limit, both boards evaluated the next expression normally.

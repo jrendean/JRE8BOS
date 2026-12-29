@@ -43,7 +43,8 @@ Host checks: `make test_control` covers input/cancellation/VERA regressions;
 compilers. `make test_psg` checks audio diagnostic programming and cleanup on
 both compilers. `make size` reports resident room and the tightest 6502 app reserves.
 
-The selected portable integer BASIC milestone is hardware-accepted on both systems (2026-12-02). See its
+The owner confirmed the [updated ROM font and BASIC](docs/WORK_STATUS.md#physical-rom-and-basic-confirmation) on both boards.
+See the [SD program guide](assets/basic/README.md),
 [build/run instructions](src/apps/os/basic/README.md) and
 [implemented/planned language profile](docs/basic/BASIC_COMPATIBILITY.md).
 It includes string/array and shared input, frame, bitmap and PSG bindings;

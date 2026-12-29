@@ -118,7 +118,7 @@ and the new example. The shared-loader VI/GAMECFG frontends are staged too.
 **No ROM or ATtiny flash.** On each board run once:
 
 ```text
-BASIC BASIC/CACHECHK.BAS
+BASIC BASIC/TESTS/CACHECHK.BAS
 ```
 
 No typing, mouse/controller action or audio check is needed. Expect:

@@ -1,6 +1,6 @@
 # Work status
 
-Updated 2026-12-28. This is the **current implementation and acceptance record**.
+Updated 2026-12-29. This is the **current implementation and acceptance record**.
 Priorities live only in [NEXT_WORK](NEXT_WORK.md); architectural direction is in
 [ROADMAP](ROADMAP.md). Detailed measurements/hashes belong to their bounded
 reports, and [COMPLETED](COMPLETED.md) is an index. Earlier chronological status
@@ -8,6 +8,29 @@ records are [archived](completed/planning/README.md), including superseded failu
 and pending checks; they are not cumulative test requests.
 
 ## Current work and remaining checks
+
+### Physical ROM and BASIC confirmation
+
+The owner confirmed that both the 6502 and Z80 boards boot with the updated
+ROMs and that the new [console font](../assets/fonts/README.md) is easier to read.
+The hashes below identify the 32 KiB build images from `0199d62`.
+
+| CPU | ROM image | SHA-256 |
+| --- | --- | --- |
+| 6502 | `output/rom/6502/rom_burn.bin` | `399A552F1340495FBBE4A0ED2E5563DEDB4B1BA8FFBF2C7285A211DB0109F5AE` |
+| Z80 | `output/rom/z80/rom_burn.bin` | `C923A8D06F4C85160B45322C267E73C809280C3FFC8452BF155615F4BDE8DE93` |
+
+The owner also confirmed that BASIC works on both systems. The earlier
+[serial tests](basic/BASIC_NEXT_WORK.md#board-checks-private-format-28)
+covered arithmetic, devices, nested arrays, error recovery and file read/write.
+The first 6502 file-read run restarted once. Two repeats passed, and the cause
+is still unknown. These tests used the cards before the program folders moved.
+
+The [program library](../assets/basic/README.md) now separates 11 language
+examples, 10 board demos and 17 checks with six support files. Both staged SD
+trees use the new paths. Physical board confirmation applies to the previous
+layout. Copy `LEARN`, `DEMOS` and `TESTS` under `BASIC` on each card for the new paths.
+GW-BASIC 3.23 source compatibility work continues.
 
 Repository scripts now use `build`, `test`, `validation`, `performance`,
 `utils` and `common` folders. All 126 formerly flat files have moved; Make,
@@ -148,7 +171,7 @@ passes, including the root suite, additional models/tools, 56 system/editor/
 browser workflows, CRC32 groups, 32 host checks and frozen artifact identities.
 The subsequent [physical SD follow-up](tools/SD_UPLOAD_PHYSICAL_20261224.md)
 passes on both boards: all changed card CRCs, scoped utilities and two-buffer
-VI/EDIT saves. CPU ROM/font programming and visual review remain separate.
+VI/EDIT saves. The owner subsequently confirmed the CPU ROMs and console font on both boards.
 The [provenance handoff](audit/PROVENANCE_PENDING.md)
 now records licensed replacement fonts, retirement of the unused LCD experiment
 and explicit SD reference sourcing, closing the five current-source exceptions. The owner-approved [GPLv3-only policy](audit/LICENSING_PROPOSAL_20261224.md)
@@ -191,8 +214,7 @@ PC fixtures and both-board create/replace/empty/refusal checks pass, plus 6502
 cancel, maximum-size readback and explicit verifier bootstrap. No new native
 image or card update is required. No unproven native stability fix is applied.
 Both SD folders and
-the combined update bundle are staged. CPU ROM font programming/visual review
-is separate; the uploader does not program ROM or VERA flash.
+the combined update bundle are staged. Both CPU ROMs were updated separately. The uploader writes SD files only.
 
 The requested Actions run failed in Windows packaging after the provenance
 change: five valid license/font files were absent from the exact package
@@ -424,7 +446,7 @@ facts remain explicit; no guest behavior, deployment or hardware retest changes.
 | Area | Current boundary and evidence |
 | --- | --- |
 | ROM / OS / FAT / banking | Both boards boot accepted ROM/stage/system packages. Final audit batch `807f773` passed its scoped boot/file/bank/conditional-RTC/cached-game checks by user report, 2026-12-06. [Closeout](audit/CODE_AUDIT_FINAL.md). Existing mutation commands and file-boundary cancellation are delivered; FAT is not journaled. |
-| BASIC | Selected portable integer language is accepted on both boards: math/random, strings and one-dimensional arrays, IF, read channels, graphics text/scrolling, sprites and PSG bindings. Private format **17**, shared writer 12; deploy all nine matching files. [Reference](basic/BASIC_REFERENCE.md), [release scope](basic/completed/BASIC_RELEASE_CHECKLIST.md). |
+| BASIC | Both physical boards run the format-28 interpreter and shared writer 12. Deploy all twelve matching runtime files under OS. The owner confirmed operation after the CPU ROM update. [Board checks](basic/BASIC_NEXT_WORK.md#board-checks-private-format-28), [reference](basic/BASIC_REFERENCE.md), [program library](../assets/basic/README.md). |
 | Latest BASIC performance | `a358a8d` atom guard and `f3c139d` CRC/engine-prefix batch are hardware-accepted on both systems, 2026-12-06. CACHECHK closes the latter; no repeat is pending. [Measured costs/results](basic/completed/TRANSFER_BATCH.md). Optimization remains ongoing, not a general speed guarantee. |
 | VI | Initial editor/save/run workflow and typing improvement accepted by user report; original physical CPU coverage was not specified. Recent shared-loader CRC change passes VI guest checks on both CPUs and belongs to the accepted transfer batch. [Guide](apps/VI.md). Search, bounded undo/counts/registers, save-as and two buffers are accepted by user report. DOS-style EDIT presentation, basic mouse interaction and shared VI relocation/file transitions are also accepted by user report, 2026-12-06; [scoped evidence](completed/apps/EDITOR_GUI.md). |
 | Input adapter | Main ATtiny firmware supports keyboard, mouse/buttons/wheel and SNES; combined loss/framing/modifier/reset recovery passed the supplied checks on both systems, 2026-12-05. [Accepted recovery](completed/audit/ATTINY_INPUT_RECOVERY.md). No reflash pending. |

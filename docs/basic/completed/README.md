@@ -1,5 +1,9 @@
 # Completed BASIC milestones
 
+For current launch commands use the [SD program guide](../../../assets/basic/README.md).
+The examples below use today's paths. Dated deployment CSVs retain their original
+filenames, byte counts and hashes as evidence of what was installed at the time.
+
 [Loading/transfer batch](TRANSFER_BATCH.md): shared table-free CRC and bounded engine prefix reuse improve measured cold RUNs by 7-12% and warm RUNs by 3-9%. CACHECHK.BAS passed on both physical systems by user report, 2026-12-06. Private format 17; no further hardware check remains.
 
 [Engine atom fast path](ENGINE_ATOMS.md): warm scalar loops improve 1.66%/2.08% (6502/Z80), costing 28/14 engine bytes. ATOMCHK.BAS passed on both physical systems by user report, 2026-12-06; automatic profile/stack/bounds evidence is archived alongside.

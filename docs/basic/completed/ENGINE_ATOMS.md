@@ -92,7 +92,7 @@ The following scoped procedure passed on both boards; it is retained as evidence
 ROM and ATtiny images are unchanged. On each board run only:
 
 ```text
-BASIC BASIC/ATOMCHK.BAS
+BASIC BASIC/TESTS/ATOMCHK.BAS
 ```
 
 Expect `PASS: ENGINE ATOMS, ARRAYS AND DEVICE FUNCTIONS`, no FAIL/error, then the

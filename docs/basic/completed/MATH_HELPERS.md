@@ -46,10 +46,10 @@ retain zero SD reads; this feature addition is not a universal speedup claim.
 Both systems passed this scenario by user report (2026-12-02). The procedure is retained for reference, not as a recurring test request.
 
 Update the nine matching BASIC package files in OS from output/sd/<cpu>, plus
-BASIC/MATHCHK.BAS. No ROM, OS or ATtiny update is needed. Run:
+BASIC/TESTS/MATHCHK.BAS. No ROM, OS or ATtiny update is needed. Run:
 
 ```text
-BASIC BASIC/MATHCHK.BAS
+BASIC BASIC/TESTS/MATHCHK.BAS
 ```
 
 No interaction is needed. Expect PASS: ABS, SGN AND SIGNED MOD,

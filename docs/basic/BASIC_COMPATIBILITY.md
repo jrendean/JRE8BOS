@@ -150,7 +150,7 @@ are outside the read-only interface. Device failures report Unsupported.
 controller and coordinates on both machines. The
 `lcd` case exercises all four rows through the emulated bus and checks
 that malformed statements preserve the display. Physical acceptance of
-`BASIC BASIC\LCD.BAS` is pending on both boards.
+`BASIC BASIC\DEMOS\LCD.BAS` is pending on both boards.
 
 ## GW integer operators
 

@@ -117,7 +117,7 @@ results and remaining failures separately from software acceptance.
 To validate a new installation after copying the receiver, upload
 a binary on each board, verify its CRC with CRC32.COM, verify default refusal and
 explicit replacement, and cancel a transfer while preserving an existing file.
-The sourced ROM font update separately needs CPU ROM programming/visual review;
+Both boards now have the [updated ROM font](../WORK_STATUS.md#physical-rom-and-basic-confirmation).
 SD upload does not program CPU ROMs or VERA flash.
 
 Both current boards pass the bounded physical upload and editor/shared-writer

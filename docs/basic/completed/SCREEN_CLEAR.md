@@ -44,8 +44,8 @@ SD packages and managed emulator images contain the new files.
 Update OS/BASIC.COM and OS/BASICDEV.OVL together from the matching CPU's
 `output/sd` directory. Other BASIC files are unchanged from the accepted batch.
 
-1. Run `BASIC BASIC/PRINTGFX.BAS`, wait for the labels, then press Q.
-2. Run `BASIC BASIC/SPRITES.BAS`, wait for four diamonds, then press Q.
+1. Run `BASIC BASIC/DEMOS/PRINTGFX.BAS`, wait for the labels, then press Q.
+2. Run `BASIC BASIC/DEMOS/SPRITES.BAS`, wait for four diamonds, then press Q.
 
 At entry, the old picture/garbage should stay hidden while the framebuffer is
 cleared. Clearing should be faster; a short pause before the picture remains

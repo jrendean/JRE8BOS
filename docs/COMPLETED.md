@@ -12,8 +12,7 @@ validation work stay in [NEXT_WORK.md](NEXT_WORK.md) and [WORK_STATUS.md](WORK_S
   Software and scoped both-board functional checks pass. The subsequent
   [Z80 stability follow-up](hardware/Z80_CONSOLE_STABILITY_20261224.md) is resolved
   for now by owner acceptance after successful automated and keyboard-only checks;
-  cause unknown, with no production fix claimed. Separate CPU ROM/font programming
-  remains a hardware follow-up.
+  cause unknown, with no production fix claimed. Both CPU ROMs and the replacement font have since passed [physical review](WORK_STATUS.md#physical-rom-and-basic-confirmation).
 
 - [x] Application sources and repository scripts organized by purpose, including
   source/SD DIAG placement and updated imports, Make/CI/editor/package paths.

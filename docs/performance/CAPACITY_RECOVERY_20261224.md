@@ -249,8 +249,7 @@ handoff, not a new public distribution or blanket licensing-clearance claim.
 The original hardware handoff requested CRC validation of the 11
 changed card files per board, boot/shell utility checks and two-buffer load/
 save/switch checks in EDIT/VI. Existing mouse/redraw/inversion acceptance stays
-closed; preserve wheel preferences. The new ROMs separately need programming
-and a scoped boot/read check to claim their physical acceptance. Updating SD
+closed; preserve wheel preferences. Both ROMs have since been programmed and the owner confirmed the new font. Updating SD
 files alone does not replace a board's ROM. No VERA firmware/jumper change is
 involved. The subsequent [serial-upload physical follow-up](../tools/SD_UPLOAD_PHYSICAL_20261224.md)
 records passing SD functional checks on both boards: deployment CRCs, scoped utility checks
@@ -258,7 +257,7 @@ and multi-sector two-buffer VI/EDIT saves all pass. It also records the shared
 writer correction and an initial Z80 SD I/O error that did not recur in three
 maximum-size retries, followed by a console stall during cleanup command entry
 that keeps a shared Z80 stability follow-up open. All corrected files were installed over serial. The
-separate CPU ROM programming/visual check remains pending; the original bundle
+CPU ROM follow-up is [complete](../WORK_STATUS.md#physical-rom-and-basic-confirmation). The original bundle
 above is historical and the current bundle is `output/tools/sd-upload-20261224.zip`.
 The owner-approved GPLv3-only
 root/subfolder policy is applied, retaining component terms in [COPYRIGHT](../../COPYRIGHT.md).

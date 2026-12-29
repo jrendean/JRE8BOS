@@ -61,7 +61,7 @@ mutation/error/cancellation combinations remain automated tests.
 Run `BASIC`, and at `Ready` enter:
 
 ```
-LOAD "BASIC/PERSIST.BAS"
+LOAD "BASIC/LEARN/PERSIST.BAS"
 SAVE "AUDSAVE.BAS"
 BYE
 ```

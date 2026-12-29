@@ -84,10 +84,10 @@ Reboot the 6502 so the new resident kernel is loaded.
 The staged SD tree and managed 6502 emulator image are refreshed and match the
 frozen candidate.
 
-1. Run `BASIC BASIC\CONTROLS.BAS`. Move, scroll and hold/release buttons; Space
+1. Run `BASIC BASIC\DEMOS\CONTROLS.BAS`. Move, scroll and hold/release buttons; Space
    reports should change with zero input loss. Use R to reset and Q to leave.
    Run `INPUT WATCH 20` afterward; Ctrl-C exits if it is waiting for more input.
-2. In interactive BASIC, LOAD `BASIC\ARRAYS.BAS`, RUN, SAVE under a new filename,
+2. In interactive BASIC, LOAD `BASIC\LEARN\ARRAYS.BAS`, RUN, SAVE under a new filename,
    NEW, LOAD the saved copy and RUN again. Expect the usual output and no errors.
 3. Enter NEW, `10 GOTO 10`, then RUN. Press Ctrl-C; expect Break and a usable
    prompt. `PRINT 1` should work afterward; BYE returns to the shell.

@@ -1,3 +1,14 @@
+# BASIC tests
+
+## SD library paths
+
+The guest harness and Make use [the same staging script](../../scripts/build/stage_basic.ps1).
+The [program guide](../../assets/basic/README.md) describes LEARN, DEMOS and
+TESTS. The `files` case checks the category listing and interrupts a listing
+inside LEARN. The `channels` and `graphics-resources` cases use the text and
+sprite fixtures under BASIC/TESTS. The `normal` case loads COUNT from
+BASIC/LEARN. Saved copies stay on temporary guest images.
+
 ## Numeric primitives
 
 `make test_basic` runs the same four-byte numeric tests on both CPU simulators.
@@ -88,19 +99,19 @@ object ownership, full-bank preservation and cached game entry state. Existing
 Run the cases relevant to a change; this is not a new recurring hardware suite.
 
 Accepted on both systems (2026-12-02): [command dispatch recovery](../../docs/basic/completed/COMMAND_DISPATCH.md).
-Update OS/BASIC.COM, OS/BASIC.OVL and BASIC/CMDCHK.BAS from the matching CPU's
-staged SD folder, then run `BASIC BASIC/CMDCHK.BAS`. Expect two PASS lines and
+Update OS/BASIC.COM, OS/BASIC.OVL and BASIC/TESTS/CMDCHK.BAS from the matching CPU's
+staged SD folder, then run `BASIC BASIC/TESTS/CMDCHK.BAS`. Expect two PASS lines and
 `COMMAND CHECK COMPLETE`. CMDCHK.BAS has passed on both systems; this procedure
 is retained for reference, not as a recurring hardware request.
 
 Accepted on both systems (2026-12-02): [FILES and shared parser recovery](../../docs/basic/completed/FILE_SERVICES.md).
-Install the matching package and run `BASIC BASIC/FILECHK.BAS` on each CPU.
+Install the matching package and run `BASIC BASIC/TESTS/FILECHK.BAS` on each CPU.
 No input is needed. Check GAME.COM and TEXTDEMO.COM in the short listing, two
 PASS lines and `FILE CHECK COMPLETE`. This scenario has passed on both systems;
 the procedure is retained for reference, not as a recurring hardware request.
 
 Accepted on both systems (2026-12-02): [string DATA/READ](../../docs/basic/completed/STRING_DATA.md).
-On each CPU run `BASIC BASIC/STRDATA.BAS`; no input is needed. Expect four PASS
+On each CPU run `BASIC BASIC/TESTS/STRDATA.BAS`; no input is needed. Expect four PASS
 lines and `STRING DATA CHECK COMPLETE`. This is the only hardware scenario for
 this change, already passed on both systems. The procedures below are
 feature-specific references, not recurring hardware requests.
@@ -149,12 +160,12 @@ Hardware retest on **each board**, after copying the matching SD package:
 
 2. At the shell, run `BASIC MEMTEST.BAS` twice. Each run prints the three words
    and returns to the shell, exercising command-buffer reuse and file-mode startup.
-3. Run `BASIC BASIC\MEDIA.BAS`. Check the drawing, press a key to exit, then
+3. Run `BASIC BASIC\DEMOS\MEDIA.BAS`. Check the drawing, press a key to exit, then
    repeat and exit with Ctrl-C. Audible PSG remains a separate amplifier test.
-4. Run `BASIC BASIC\CONTROLS.BAS`: move/click/scroll; Space reports, R resets
+4. Run `BASIC BASIC\DEMOS\CONTROLS.BAS`: move/click/scroll; Space reports, R resets
    totals, Q exits. Check that input still works after the preceding Ctrl-C.
-5. Run `BASIC BASIC\SPRITE.BAS`: wait for labels/diamond, then Q to exit.
-   To check repeated RUN in one session, enter BASIC, LOAD "BASIC\SPRITE.BAS",
+5. Run `BASIC BASIC\DEMOS\SPRITE.BAS`: wait for labels/diamond, then Q to exit.
+   To check repeated RUN in one session, enter BASIC, LOAD "BASIC\DEMOS\SPRITE.BAS",
    RUN, press Q to return to Ready, RUN again, press Q, then BYE.
    Caches do not survive application exit;
    animation remains a discrete interpreter demonstration.
@@ -173,10 +184,10 @@ make test_media
 These guest cases check branch SAVE/LOAD, actual font-derived bitmap bytes,
 scalar/array labels, clipping, preserved font/palette, errors and Q/Ctrl-C shell
 recovery. Renderer unit tests deliberately stall VERA DATA reads on both compilers.
-On hardware run `BASIC BASIC\BRANCH.BAS` (no interaction), then
-`BASIC BASIC\TEXT.BAS` and `GAMES\TEXTDEMO` (wait for labels, press Q to exit).
-For sprites, update the matching BASIC package, BASIC\SPRITE.BAS and GAME.COM;
-keep GAMES\GAME.SPR from normal staging. Run `BASIC BASIC\SPRITE.BAS`, wait for
+On hardware run `BASIC BASIC\TESTS\BRANCH.BAS` (no interaction), then
+`BASIC BASIC\DEMOS\TEXT.BAS` and `GAMES\TEXTDEMO` (wait for labels, press Q to exit).
+For sprites, update the matching BASIC package, BASIC\DEMOS\SPRITE.BAS and GAME.COM;
+keep GAMES\GAME.SPR from normal staging. Run `BASIC BASIC\DEMOS\SPRITE.BAS`, wait for
 the diamond to move in discrete steps, then press Q. Repeat with Ctrl-C, then
 run it again and exit with Q to check cancellation is not replayed. Finally run
 `GAMES\GAME` and exit with Q; its ordinary sprite load now uses the same helper.
@@ -532,11 +543,11 @@ runs FILECHK.BAS in each emulator.
 
 Engine atom performance checks: `input_kind.c` exercises the production-engine
 evaluator under both compilers; native guest case `atom-check` runs the staged
-`BASIC/ATOMCHK.BAS` without input. The scoped hardware file passed on both systems by user report, 2026-12-06. No repeat check is pending; see
+`BASIC/TESTS/ATOMCHK.BAS` without input. The scoped hardware file passed on both systems by user report, 2026-12-06. No repeat check is pending; see
 [the measured report](../../docs/basic/completed/ENGINE_ATOMS.md).
 
 Combined loading/transfer follow-up: native `cache-check` runs the new
-`BASIC/CACHECHK.BAS` twice and verifies cleanup. The module variant of
+`BASIC/TESTS/CACHECHK.BAS` twice and verifies cleanup. The module variant of
 `frontend_input.c` reuses the actual loader policy with independent overwrite
 extents/failure fakes; `crc.inc` is one retained bit-serial oracle shared by
 core and standalone CRC checks. See [batch scope](../../docs/basic/completed/TRANSFER_BATCH.md).

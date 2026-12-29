@@ -70,8 +70,8 @@ service input between chunks; without this, the 50 Hz burst overflows the
 adapter queue despite the other improvements.
 
 Hardware retest: copy root SYSTEM.BIN, all eight matching OS BASIC/writer files
-and BASIC/CONTROLS.BAS from the corresponding output/sd tree, then reboot.
-Run BASIC BASIC\CONTROLS.BAS. Move slowly in one direction, press Space and
+and BASIC/DEMOS/CONTROLS.BAS from the corresponding output/sd tree, then reboot.
+Run BASIC BASIC\DEMOS\CONTROLS.BAS. Move slowly in one direction, press Space and
 check nonzero movement samples with zero loss. R resets; repeat with a circle,
 wheel or held mouse/SNES button, then Space. A circle may have zero net X/Y.
 Q exits; Ctrl-C should also stop the program. No firmware flashing is required.

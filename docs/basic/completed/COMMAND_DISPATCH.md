@@ -69,12 +69,12 @@ From the matching `output/sd/<cpu>` folder, update:
 
 - `OS/BASIC.COM`
 - `OS/BASIC.OVL`
-- `BASIC/CMDCHK.BAS`
+- `BASIC/TESTS/CMDCHK.BAS`
 
 The other BASIC package files are unchanged from the accepted deployment. Run:
 
 ```text
-BASIC BASIC/CMDCHK.BAS
+BASIC BASIC/TESTS/CMDCHK.BAS
 ```
 
 No interaction is needed. Expect two PASS lines, then

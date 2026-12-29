@@ -48,13 +48,13 @@ measured placement or space recovery.
 From the matching `output/sd/<cpu>` folder, update these files under `OS`:
 `BASIC.COM`, `BASIC.OVL`, `BASICCTL.OVL`, `BASICIO.OVL`, `BASICMEM.OVL`,
 `BASICFIL.OVL`. The other three package files match the accepted math package.
-Add `BASIC/GFXCHK.BAS` and `BASIC/ICON0.SPR` through `ICON3.SPR`.
+Add `BASIC/TESTS/GFXCHK.BAS` and `BASIC/TESTS/ICON0.SPR` through `BASIC/TESTS/ICON3.SPR`.
 No ROM, resident OS or ATtiny update is needed.
 
 Run once on each system:
 
 ```text
-BASIC BASIC/GFXCHK.BAS
+BASIC BASIC/TESTS/GFXCHK.BAS
 ```
 
 No interaction is needed. The initial top line scrolls away, the next line

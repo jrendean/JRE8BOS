@@ -12,8 +12,8 @@ unless the symptom recurs.
 The updated cards booted at root prompts: COM3 is the 6502 and COM4 is the
 Z80, both at 38400 baud with JP1 open. All 13 handoff file CRCs on each card
 initially matched the preceding manifest. File validation uses CRC32.COM;
-file contents are not hexdumped. CPU ROM programming and the replacement
-font's visual acceptance are separate and have not been performed.
+file contents are not hexdumped. CPU ROM programming and visual acceptance followed this SD test.
+See [the board confirmation](../WORK_STATUS.md#physical-rom-and-basic-confirmation).
 
 ## Multi-sector cluster correction
 
@@ -217,6 +217,6 @@ Compiler listings and the default-image identity comparison are retained under
 The code/regression batch is `a8f2309`. The final software lane and scoped
 physical functional cases pass. The later Z80 console-stability investigation
 is resolved for now by owner acceptance, as recorded above.
-CPU ROM/font programming and visual review remain separate.
+Both boards subsequently passed the separate [ROM and font check](../WORK_STATUS.md#physical-rom-and-basic-confirmation).
 Neither board needs another card update for this correction:
 all six rebuilt files were installed and verified over serial.

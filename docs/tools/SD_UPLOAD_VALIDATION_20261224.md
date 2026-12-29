@@ -96,8 +96,8 @@ Existing mouse/wheel interaction acceptance stays closed. Physical file CRCs
 are retained in the [observed table](SD_UPLOAD_PHYSICAL_FILES_20261224.csv).
 
 The CPU ROM programmer files are separate and not installed by SD copying or
-this uploader. Programming them enables the new CP437 font and needs a physical
-visual review. Existing ROMs may be retained for serial-loader validation.
+this uploader. The owner subsequently confirmed the [new CPU ROMs and font](../WORK_STATUS.md#physical-rom-and-basic-confirmation)
+on both boards. The serial checks above used the earlier ROMs.
 No VERA firmware or jumper operation is part of this handoff.
 
 ## Final root-suite status
@@ -111,5 +111,4 @@ groups under `output/logs/sd-upload-physical-20261224/`. The added PC failure
 diagnostic passes its affected client fixtures separately. The prior 32 host
 results apply to the unchanged emulator core. The final receipt records the
 physical SD checks, 42 four-sector upload guests, two four-sector editor guests,
-30 deployment-source hashes and 28 staged copies. ROM/font programming and
-visual review remain pending separately.
+30 deployment-source hashes and 28 staged copies. The [two-board ROM follow-up](../WORK_STATUS.md#physical-rom-and-basic-confirmation) is complete.

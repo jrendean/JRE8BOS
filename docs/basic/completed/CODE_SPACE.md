@@ -98,10 +98,10 @@ Only SD app files need updating.
 
 1. In interactive BASIC enter `   pRiNt ( 2 + 3 ) * 4`; expect 20.
    Enter `a=7:pRiNt a`; expect 7.
-2. Run `BASIC BASIC\ARRAYS.BAS` and `BASIC BASIC\STRINGS.BAS`; expect normal
+2. Run `BASIC BASIC\LEARN\ARRAYS.BAS` and `BASIC BASIC\LEARN\STRINGS.BAS`; expect normal
    example output. Repeat the array SAVE/NEW/LOAD/RUN sequence from
    [the accepted array-write checks](ARRAY_WRITE.md#hardware-checks).
-3. Run `BASIC BASIC\CONTROLS.BAS`. Move/scroll/hold buttons, use Space for
+3. Run `BASIC BASIC\DEMOS\CONTROLS.BAS`. Move/scroll/hold buttons, use Space for
    reports, R to reset and Q to exit; expect changing totals and zero loss.
    Verify the interactive `10 GOTO 10` / RUN / Ctrl-C check still returns a
    usable prompt. Use NEW before entering that loop.

@@ -258,7 +258,7 @@ This milestone changed several paths: raw transport/retention, numeric and strin
    INPUT.COM from UTILS as well. Reboot. No ROM or ATtiny flash is required.
 2. Run `INPUT WATCH 20`, moving the mouse, clicking, scrolling and typing.
    Check for plausible events and exit with Ctrl-C if it waits for more.
-3. Run `BASIC BASIC\CONTROLS.BAS`. Move slowly in one direction, press Space,
+3. Run `BASIC BASIC\DEMOS\CONTROLS.BAS`. Move slowly in one direction, press Space,
    keep moving for 10–15 seconds, then move in the other direction and report again.
    Hold a mouse button while pressing Space; scroll the wheel and report again.
    POLLS should increase and
@@ -282,7 +282,7 @@ This milestone changed several paths: raw transport/retention, numeric and strin
    file argument and enter each command separately:
 
    ```basic
-   LOAD "BASIC\ARRAYS.BAS"
+   LOAD "BASIC\LEARN\ARRAYS.BAS"
    RUN
    SAVE "ARRCHECK.BAS"
    NEW

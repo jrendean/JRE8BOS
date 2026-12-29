@@ -35,7 +35,7 @@ and isolated, copy-on-write SD images.
 Both staged CPU folders and managed emulator images are updated. Use the matching folder:
 
 - Copy all eight BASIC files from `output/sd/<cpu>/OS` to `OS`.
-- Copy BATCHCHK.BAS, PRINTGFX.BAS and SPRITES.BAS from its `BASIC` folder to the SD BASIC folder.
+- Copy `BASIC/TESTS/BATCHCHK.BAS`, `BASIC/DEMOS/PRINTGFX.BAS` and `BASIC/DEMOS/SPRITES.BAS` to the same relative paths on the card.
 - Copy GAME.COM and TEXTDEMO.COM from its `GAMES` folder to GAMES. Existing
   GAME.SPR and VBITMAP.BIN assets are unchanged and must be present.
 
@@ -46,18 +46,18 @@ No ROM, kernel or ATtiny update is needed. Managed emulator images match those s
 Repeat this list once on 6502 and once on Z80. Earlier controls, SAVE/LOAD,
 editor, audio and general release scripts are not additional manual requirements.
 
-1. Run `BASIC BASIC\BATCHCHK.BAS`. It validates strings, MID$, LEN and signed/
+1. Run `BASIC BASIC\TESTS\BATCHCHK.BAS`. It validates strings, MID$, LEN and signed/
    string comparisons automatically; expect `PASS: STRING/MID$/COMPARISON`.
 2. That same file prompts you to type `hello` and press Enter. Expect
    `PASS: STRING INPUT/PRINT`, then `BATCH CHECK COMPLETE` and the shell.
    A FAIL message identifies the check; no inline BASIC commands are needed.
-3. Run `BASIC BASIC\PRINTGFX.BAS`. Wait for white labels/numbers on blue,
+3. Run `BASIC BASIC\DEMOS\PRINTGFX.BAS`. Wait for white labels/numbers on blue,
    including -32768,32767 and the WRAP text crossing the right edge. Press Q;
    expect PRINT COMPLETE and the normal shell display.
 4. Run that same PRINTGFX command again. Wait for its labels, then press Ctrl-C.
    Expect Break and the text shell. The program stays in a loop, so there is
    no need to press Ctrl-C quickly during loading.
-5. Run `BASIC BASIC\SPRITES.BAS`. Wait for four diamonds across the screen and
+5. Run `BASIC BASIC\DEMOS\SPRITES.BAS`. Wait for four diamonds across the screen and
    the Q label. Press Q; expect SPRITES COMPLETE and the normal text shell.
 6. Run `GAMES\GAME GAMES\VBITMAP.BIN`. Wait for the bitmap and diamond, then
    press Q. Expect GAME: returned to text console and the shell. This checks a

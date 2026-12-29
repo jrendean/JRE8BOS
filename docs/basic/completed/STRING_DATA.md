@@ -70,10 +70,10 @@ for this bounded feature.
 ## Accepted hardware check: one command on each CPU
 
 Copy the matching `output/sd/<cpu>/OS` BASIC package and
-`output/sd/<cpu>/BASIC/STRDATA.BAS` to the SD card. Then run:
+`output/sd/<cpu>/BASIC/TESTS/STRDATA.BAS` to the SD card. Then run:
 
 ```text
-BASIC BASIC/STRDATA.BAS
+BASIC BASIC/TESTS/STRDATA.BAS
 ```
 
 Both systems passed this check by user report (2026-12-02). This procedure is

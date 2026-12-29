@@ -10,9 +10,11 @@ physical acceptance passed by user report, 2026-12-06 (`807f773`).** The request
 maintained area. This is a bounded review, not proof that every defect or possible
 optimization has been found. Continuing review remains a development rule.
 
-[Per-file coverage](CODE_AUDIT_COVERAGE.csv) records 596 current identities:
-566 maintained source/build/test files, seven vendor/reference records and 23
-fitter/generated artifacts. There are no unclassified rows. Review levels are
+[Per-file coverage](CODE_AUDIT_COVERAGE.csv) records 596 identities at review time.
+BASIC example paths follow the [current source layout](../../assets/basic/README.md).
+The hashes describe the original review, including programs revised since then.
+It covered 566 maintained source/build/test files, seven vendor/reference
+records and 23 fitter/generated artifacts. There are no unclassified rows. Review levels are
 explicit: implementation review, inherited bounded evidence, test-contract
 review, vendor integration/provenance, or generated-artifact disposition. An
 inventory match or passing test alone never upgrades a review disposition.

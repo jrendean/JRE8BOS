@@ -34,7 +34,7 @@ At the JRE8BOS shell:
 
 ```text
 BASIC
-BASIC BASIC\COUNT.BAS
+BASIC BASIC\LEARN\COUNT.BAS
 ```
 
 `BASIC` enters interactive mode and displays `Ready` before each input line.
@@ -53,8 +53,10 @@ or additional text. It cannot appear in a stored program or colon-separated
 statement sequence. Interactive exit returns status 0 even if an earlier input
 produced an error. `END` and `STOP` end execution, not the interactive session.
 
-The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
-Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
+The build installs the runtime in `OS`. The [program guide](../../assets/basic/README.md)
+covers the three SD directories for examples (`BASIC/LEARN`), hardware demos
+(`BASIC/DEMOS`) and regression checks (`BASIC/TESTS`).
+Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICNUM.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
 `0x002E` or later), with BASIC format-28 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
@@ -525,7 +527,7 @@ target reports Missing line. Errors and Ctrl-C stop execution and return to inte
 ### LOAD
 
 ```basic
-LOAD "BASIC\COUNT.BAS"
+LOAD "BASIC\LEARN\COUNT.BAS"
 ```
 
 Replaces the stored program with an ASCII file read through the OS file API.
@@ -566,7 +568,7 @@ removal, or a failure freeing an old chain may require filesystem recovery.
 An error does not promise that disk contents are unchanged; the in-memory
 program remains available for another SAVE attempt.
 
-Install OS/BASIC.COM, OS/BASIC.OVL, OS/BASICIO.OVL, OS/BASICSTR.OVL, OS/BASICEXT.OVL, OS/BASICRTC.OVL and OS/FWRITE.OVL from the same CPU build.
+Use the [matching runtime package](#starting-and-leaving-basic) for the target CPU.
 The frontend temporarily swaps code modules to fit the app window. A missing,
 incompatible or corrupt writer reports File error and reloads the engine so
 the program can still run. If the engine itself cannot be loaded/reloaded,
@@ -685,7 +687,7 @@ GOTO reports Unsupported; it does not start or resume the stored program.
 60 PRINT Player.Name$;Score% 'The result is 10
 ```
 
-Run `BASIC BASIC\GWDEMO.BAS`. An identifier starts with a letter. Letters,
+Run `BASIC BASIC\LEARN\GWDEMO.BAS`. An identifier starts with a letter. Letters,
 digits and periods may follow. The first 40 characters are significant,
 ignoring case. Use `%` to declare a signed integer or `$` for a string.
 An unsuffixed name still holds an integer, in a different slot from its
@@ -851,7 +853,7 @@ ELSE boundary. FOR/NEXT can appear in arms; DATA declarations are scanned in
 both arms regardless of condition. Multiline IF, END IF and Boolean keyword
 operators remain future work.
 
-Run `BASIC BASIC\BRANCH.BAS`. It prints RETURN OK, SKIP OK, NEST OK, STRING OK,
+Run `BASIC BASIC\TESTS\BRANCH.BAS`. It prints RETURN OK, SKIP OK, NEST OK, STRING OK,
 FIRST, SECOND and BRANCH COMPLETE. No interaction is required.
 
 ### END and STOP
@@ -1059,11 +1061,11 @@ at the current cursor. Console PRINT and bitmap LOCATE have independent
 cursors. Parsing and evaluation complete before any display writes. A busy
 flag stuck high ends the operation with File error. An interruption during
 output can leave a partial message. The next access after a timeout retries
-initialization. Run `BASIC BASIC\LCD.BAS` to check row order and alignment.
+initialization. Run `BASIC BASIC\DEMOS\LCD.BAS` to check row order and alignment.
 
 ### Reading the clock
 
-Run `BASIC BASIC\CLOCK.BAS` on a board with a running RTC and a character LCD.
+Run `BASIC BASIC\DEMOS\CLOCK.BAS` on a board with a running RTC and a character LCD.
 
 ```basic
 10 PRINT DATE$;" ";TIME$
@@ -1088,7 +1090,7 @@ these functions. A missing or incompatible BASICRTC.OVL reports File error.
 ### Sequential files
 
 ```basic
-10 OPEN "BASIC/READONE.TXT" FOR INPUT AS #1
+10 OPEN "BASIC/TESTS/READONE.TXT" FOR INPUT AS #1
 20 IF EOF(1) THEN 50
 30 LINE INPUT #1,A$:PRINT A$
 40 GOTO 20
@@ -1137,8 +1139,8 @@ program and variables. Ordinary direct statements preserve open channels.
 Errors cannot restore file bytes already consumed before a later string commit
 failure. No additional application bank or catalog slot is allocated for readers.
 
-Run BASIC BASIC/READCHK.BAS with READONE.TXT and READTWO.TXT in BASIC/ for the
-self-checking two-channel example; no interaction is needed.
+From the root run `BASIC BASIC/TESTS/READCHK.BAS`. The program reads
+`BASIC/TESTS/READONE.TXT` and `BASIC/TESTS/READTWO.TXT` without keyboard input.
 
 
 Programs are plain ASCII, not tokenized files. The guest loader accepts printable
@@ -1243,10 +1245,10 @@ interactive session.
 
 ### Count using a conditional loop
 
-The staged [COUNT.BAS](../../assets/basic/COUNT.BAS) is:
+The staged [COUNT.BAS](../../assets/basic/LEARN/COUNT.BAS) is:
 
 ```basic
-10 REM Portable integer-profile example
+10 REM Count from one through five
 20 A=1
 30 PRINT "COUNT";A
 40 A=A+1
@@ -1254,8 +1256,8 @@ The staged [COUNT.BAS](../../assets/basic/COUNT.BAS) is:
 60 END
 ```
 
-Run it from the shell with `BASIC BASIC\COUNT.BAS`, or from interactive BASIC
-with `LOAD "BASIC\COUNT.BAS"` followed by RUN. Its output is:
+Run it from the shell with `BASIC BASIC\LEARN\COUNT.BAS`, or from interactive BASIC
+with `LOAD "BASIC\LEARN\COUNT.BAS"` followed by RUN. Its output is:
 
 ```text
 COUNT 1
@@ -1288,7 +1290,7 @@ within the current storage limit.
 
 ### Control board LEDs
 
-The staged [LEDS.BAS](../../assets/basic/LEDS.BAS) sets LED 1 on and LED 2 off,
+The staged [LEDS.BAS](../../assets/basic/DEMOS/LEDS.BAS) sets LED 1 on and LED 2 off,
 then reports those settings. To clear them afterward in interactive mode:
 
 ```basic
@@ -1297,11 +1299,11 @@ LED 1,0:LED 2,0
 
 ### SAVE and reload a program
 
-The staged [PERSIST.BAS](../../assets/basic/PERSIST.BAS) provides a small file
+The staged [PERSIST.BAS](../../assets/basic/LEARN/PERSIST.BAS) provides a small file
 round-trip example. Enter these commands at Ready:
 
 ```basic
-LOAD "BASIC\PERSIST.BAS"
+LOAD "BASIC\LEARN\PERSIST.BAS"
 RUN
 SAVE "BASIC\COPY.BAS"
 NEW
@@ -1317,58 +1319,58 @@ session leaves the saved file available.
 
 ### Larger programs
 
-The staged [TABLE.BAS](../../assets/basic/TABLE.BAS) exceeds the original 511-byte
+The staged [TABLE.BAS](../../assets/basic/LEARN/TABLE.BAS) exceeds the original 511-byte
 limit and prints integers 1..12 with their squares and cubes. Run
-`BASIC BASIC\TABLE.BAS`, or LOAD it at Ready and SAVE a copy to exercise the
+`BASIC BASIC\LEARN\TABLE.BAS`, or LOAD it at Ready and SAVE a copy to exercise the
 banked source store. No new language keywords are needed for larger programs.
 
 ### Nested loops and subroutines
 
-The staged [FLOW.BAS](../../assets/basic/FLOW.BAS) uses nested positive/negative
-loops, GOSUB/RETURN and a zero-iteration loop. Run `BASIC BASIC\FLOW.BAS`.
+The staged [FLOW.BAS](../../assets/basic/LEARN/FLOW.BAS) uses nested positive/negative
+loops, GOSUB/RETURN and a zero-iteration loop. Run `BASIC BASIC\LEARN\FLOW.BAS`.
 It prints `TOTAL= 36 `, `SUBROUTINE RETURNED`, and `FLOW COMPLETE`. It must not
 print `SKIP FAILED`. LOAD/SAVE preserve the ordinary ASCII syntax and do not
 serialize live control stacks.
 
 ### Input and stored data
 
-[INPUT.BAS](../../assets/basic/INPUT.BAS) asks for two integers and prints their
-checked sum. [DATA.BAS](../../assets/basic/DATA.BAS) sums four stored values, then
-uses RESTORE to reread the first two. Run `BASIC BASIC\INPUT.BAS` or
-`BASIC BASIC\DATA.BAS`. The DATA example prints `DATA SUM= 18 ` and
+[INPUT.BAS](../../assets/basic/LEARN/INPUT.BAS) asks for two integers and prints their
+checked sum. [DATA.BAS](../../assets/basic/LEARN/DATA.BAS) sums four stored values, then
+uses RESTORE to reread the first two. Run `BASIC BASIC\LEARN\INPUT.BAS` or
+`BASIC BASIC\LEARN\DATA.BAS`. The DATA example prints `DATA SUM= 18 ` and
 `FIRST= 3 , SECOND=-2 `. Use % variables to check the signed integer range on entry.
 
-[INPUTSTR.BAS](../../assets/basic/INPUTSTR.BAS) asks for a name and city as text.
-Run `BASIC BASIC\INPUTSTR.BAS`; entering `Grace` and `Zurich` prints
+[INPUTSTR.BAS](../../assets/basic/LEARN/INPUTSTR.BAS) asks for a name and city as text.
+Run `BASIC BASIC\LEARN\INPUTSTR.BAS`; entering `Grace` and `Zurich` prints
 `HELLO, Grace` and `CITY=Zurich`. Quotes, commas and leading/trailing spaces
 in either answer are retained as entered.
 
 ### Integer arrays
 
-[ARRAYS.BAS](../../assets/basic/ARRAYS.BAS) fills an array using READ and sums it
-with FOR/NEXT. Run `BASIC BASIC\ARRAYS.BAS`. It prints `ARRAY SUM= 21 `,
+[ARRAYS.BAS](../../assets/basic/LEARN/ARRAYS.BAS) fills an array using READ and sums it
+with FOR/NEXT. Run `BASIC BASIC\LEARN\ARRAYS.BAS`. It prints `ARRAY SUM= 21 `,
 `ENDS= 1 , 6 ` and `SCALAR A= 99 `. SAVE stores source only; live array contents are
 not serialized, and RUN starts with no dimensioned arrays.
 
 ### Strings
 
-[STRINGS.BAS](../../assets/basic/STRINGS.BAS) builds a greeting in a loop and
-shows that A, A(0) and A$ are independent. Run `BASIC BASIC\STRINGS.BAS`.
+[STRINGS.BAS](../../assets/basic/LEARN/STRINGS.BAS) builds a greeting in a loop and
+shows that A, A(0) and A$ are independent. Run `BASIC BASIC\LEARN\STRINGS.BAS`.
 It prints `Hello, JRE8BOS!!!` and `INDEPENDENT=7,8,JRE8BOS`. Repeated RUNs
 produce the same output because string values reset before execution.
 
 ### Substring functions
 
-[STRFUNC.BAS](../../assets/basic/STRFUNC.BAS) demonstrates all three functions,
-including nesting and concatenation. Run `BASIC BASIC\STRFUNC.BAS`. It prints
+[STRFUNC.BAS](../../assets/basic/LEARN/STRFUNC.BAS) demonstrates all three functions,
+including nesting and concatenation. Run `BASIC BASIC\LEARN\STRFUNC.BAS`. It prints
 `LEFT=JRE`, `RIGHT=BOS`, `MIDDLE=8B`, `TAIL=8BOS`, `NESTED=8B` and `JRE 8BOS`.
 The same source supports LOAD/SAVE and repeated execution on both CPUs.
 
 ### All string-related functions
 
-[STRALL.BAS](../../assets/basic/STRALL.BAS) combines the substring and conversion
+[STRALL.BAS](../../assets/basic/TESTS/STRALL.BAS) combines the substring and conversion
 functions, including numeric results in assignments, DIM/array indices, FOR and
-IF. Run `BASIC BASIC\STRALL.BAS`. It prints LEN=7, ASC=74, CHR=A, STR=-32768,
+IF. Run `BASIC BASIC\TESTS\STRALL.BAS`. It prints LEN=7, ASC=74, CHR=A, STR=-32768,
 VAL=-123, ARRAY=90, SUM=509 and FUNCTIONS OK. SAVE/LOAD preserve the function
 calls as ordinary ASCII source.
 
@@ -1407,7 +1409,7 @@ representation in the working line; stored source and saved files stay ASCII.
 30 PRINT ABS(-20);SGN(-20);-7 MOD 3;A;B
 ```
 
-Run BASIC BASIC/MATHCHK.BAS for two PASS lines and MATH CHECK COMPLETE;
+Run BASIC BASIC/TESTS/MATHCHK.BAS for two PASS lines and MATH CHECK COMPLETE;
 no interaction is required. See [math validation](completed/MATH_HELPERS.md).
 
 ## Board capabilities
@@ -1438,7 +1440,7 @@ A=3*DEVICE(0)+2:PRINT A
 ```
 
 The first prints -1 and the second also prints -1 on either current board.
-Run `BASIC BASIC\CAPS.BAS` from the shell for the complete capability example.
+Run `BASIC BASIC\DEMOS\CAPS.BAS` from the shell for the complete capability example.
 LOAD/SAVE preserve the ordinary ASCII function calls. No OS ABI change or
 firmware update is required; deploy the matching generated BASIC modules.
 
@@ -1464,7 +1466,7 @@ for the sample. Queries return that sample until the next POLL.
 Loss detected while capturing a batch is delivered before fresh retained events
 from that batch. A retained-bank read failure also reports loss in the current
 POLL sample, rather than leaving old controls visible until the next POLL.
-In `BASIC BASIC/CONTROLS.BAS`, Space reports the last sampled buttons and the
+In `BASIC BASIC/DEMOS/CONTROLS.BAS`, Space reports the last sampled buttons and the
 loss count; recovery can retain a fresh button state even in a sample reporting
 loss. Lost historical movement/click edges cannot be reconstructed. Deliberate
 overflow and bank faults are automated checks, not required manual demo steps.
@@ -1490,7 +1492,7 @@ Invalid selectors report Range/depth error. Unobserved controllers start at
 zero; this is not a presence probe. Mouse deltas reset on POLL, held state
 persists, and loss resets stale controls. Queues and relative accumulators are
 bounded; polling does not promise a particular rate on either CPU.
-Run `BASIC BASIC\CONTROLS.BAS`. Move slowly, scroll, or hold a mouse or SNES-port-1 button, then press Space for a labelled report. Movement and wheel totals accumulate; movement samples also count nonzero polls, since a circle can have zero net displacement; button fields retain their last nonzero sample. Press R to reset before testing another control, or Q to leave. POLLS counts every sampling pass even without movement, so successive reports should show progress. Input-loss samples should stay zero; a nonzero count means dropped events and potentially incomplete totals. This diagnostic does not measure hardware response speed.
+Run `BASIC BASIC\DEMOS\CONTROLS.BAS`. Move slowly, scroll, or hold a mouse or SNES-port-1 button, then press Space for a labelled report. Movement and wheel totals accumulate; movement samples also count nonzero polls, since a circle can have zero net displacement; button fields retain their last nonzero sample. Press R to reset before testing another control, or Q to leave. POLLS counts every sampling pass even without movement, so successive reports should show progress. Input-loss samples should stay zero; a nonzero count means dropped events and potentially incomplete totals. This diagnostic does not measure hardware response speed.
 
 ### Frames and drawing
 
@@ -1551,10 +1553,10 @@ SCREEN 1 initializes white on black and homes the cursor; CLS homes it again.
 TEXT has its own explicit cursor/colors and does not move the PRINT cursor.
 CR returns to column zero; LF starts the next row. Glyph wrapping and LF each
 advance a row. Output clips after row 29 until LOCATE/CLS or SCROLL repositions it. Each character checks Ctrl-C. LOCATE validates
-all operands before moving the cursor. See `BASIC BASIC\PRINTGFX.BAS`: wait for
+all operands before moving the cursor. See `BASIC BASIC\DEMOS\PRINTGFX.BAS`: wait for
 the labels and Q exits; rerunning and pressing Ctrl-C also returns to the shell.
 
-Run `BASIC BASIC\TEXT.BAS`: wait for white/yellow labels on blue, then press Q
+Run `BASIC BASIC\DEMOS\TEXT.BAS`: wait for white/yellow labels on blue, then press Q
 to return to the console. Ctrl-C also exits. `GAMES\TEXTDEMO` shows the shared
 C renderer; Q, Esc or Ctrl-C returns to the shell. The user reports all supplied hardware smoke steps worked (2026-11-29).
 
@@ -1593,12 +1595,12 @@ program. Image data occupies $1D000..$1D1FF. Logical slots map to hardware
 0,2,3,4, preserving hardware sprite 1 for the OS cursor. Session completion,
 SCREEN 0, error and Ctrl-C hide leased sprites and restore the console/palette.
 No RAM bank or catalog slot was added. Sizes, flips, palette banks and larger
-resource pools remain deferred. BASIC BASIC/GFXCHK.BAS demonstrates explicit
+resource pools remain deferred. BASIC BASIC/TESTS/GFXCHK.BAS demonstrates explicit
 scrolling and four distinct images; see [its scoped hardware check](completed/GRAPHICS_RESOURCES.md).
 
-Run `BASIC BASIC\SPRITES.BAS` for four instances; Q returns to the shell.
+Run `BASIC BASIC\DEMOS\SPRITES.BAS` for four instances; Q returns to the shell.
 
-Run `BASIC BASIC\SPRITE.BAS` with `GAMES\GAME.SPR` present. Wait for labels
+Run `BASIC BASIC\DEMOS\SPRITE.BAS` with `GAMES\GAME.SPR` present. Wait for labels
 and a white diamond on blue; it moves right in discrete steps and wraps.
 Press Q to return to the shell; Ctrl-C also exits. This is an interpreter
 smoke test, not a smooth-animation claim. The user confirms these steps work on both physical systems (2026-11-29).
@@ -1628,12 +1630,12 @@ clears only the effect's channel. No effect resumes after mute or cancellation.
 Preset waveforms/routes are fixed; user-defined sequences and music files are
 not exposed by this keyword.
 
-`BASIC BASIC/SFXCHK.BAS` exercises all presets, SOUND takeover, mute and the
-relocated CIRCLE operation; no input is needed. `BASIC BASIC/SFXBRK.BAS` repeats
+`BASIC BASIC/TESTS/SFXCHK.BAS` exercises all presets, SOUND takeover, mute and the
+relocated CIRCLE operation; no input is needed. `BASIC BASIC/TESTS/SFXBRK.BAS` repeats
 until Ctrl-C. Native `SFXDEMO.COM` uses the same SDK core/resources directly.
 See [the current effect report](../completed/PSG_EFFECTS.md) for deployment and acceptance.
 
-Run `BASIC BASIC\MEDIA.BAS` to draw lines and a circle, play a short tone,
+Run `BASIC BASIC\DEMOS\MEDIA.BAS` to draw lines and a circle, play a short tone,
 wait for a key and restore text. Ctrl-C also exits. Audible output still
 depends on the physical audio path; register checks do not prove it.
 PCM, PLAY, further sprite/resource formats and other VERA modes remain
@@ -1682,7 +1684,7 @@ app services and must have emulator coverage or a linked item in the
 [paused emulator backlog](../../emulator/docs/PAUSED.md). Keep build/run examples,
 staged `.BAS` files and this reference aligned as the language grows.
 
-[STREXT.BAS](../../assets/basic/STREXT.BAS) demonstrates comparisons, string arrays, binary bytes and MID$ assignment: run BASIC BASIC\STREXT.BAS and expect STRINGS COMPLETE. These features retain the 255-byte per-value limit.
+[STREXT.BAS](../../assets/basic/TESTS/STREXT.BAS) demonstrates comparisons, string arrays, binary bytes and MID$ assignment: run BASIC BASIC\TESTS\STREXT.BAS and expect STRINGS COMPLETE. These features retain the 255-byte per-value limit.
 
 The version-10 performance pass reuses inactive source workspace as an engine
 snapshot during a command, reducing repeated SD loads. It reserves no extra
@@ -1691,4 +1693,4 @@ is invalidated before edits and LOAD can reuse staging; failed LOAD still keeps
 the active program. DIM and numeric array writes avoid forwarding overlays.
 LED still uses the same shared hardware driver, now bound inside BASICIO.
 
-[String DATA hardware check](completed/STRING_DATA.md): run `BASIC BASIC/STRDATA.BAS`; no input is needed.
+[String DATA hardware check](completed/STRING_DATA.md): run `BASIC BASIC/TESTS/STRDATA.BAS`; no input is needed.

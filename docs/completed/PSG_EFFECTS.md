@@ -102,15 +102,15 @@ under ignored `output/psg-*` and `output/tests/basic/psg/`.
 Copy OS/BASIC.COM, OS/BASIC.OVL, OS/BASICDEV.OVL and OS/BASICFIL.OVL from
 matching `output/sd/<cpu>`. The other five package files are byte-identical to
 the accepted graphics package. The generated manifest identifies the exact
-package; normal builds still stage all nine matching BASIC files. Also copy GAMES/SFXDEMO.COM, BASIC/SFXCHK.BAS and BASIC/SFXBRK.BAS.
+package; normal builds still stage all nine matching BASIC files. Also copy GAMES/SFXDEMO.COM, BASIC/TESTS/SFXCHK.BAS and BASIC/TESTS/SFXBRK.BAS.
 No ROM, SYSTEM.BIN or ATtiny update is needed. Use the shared amplifier on one
 board at a time, then repeat on the other.
 
-1. `BASIC BASIC/SFXCHK.BAS`: no input. Hear a rising pulse, noise hit, then
+1. `BASIC BASIC/TESTS/SFXCHK.BAS`: no input. Hear a rising pulse, noise hit, then
    left/right pings; a steady tone takes over an effect and then stops. After
    the mute message there must be silence. A yellow circle appears on blue,
    text mode returns and `EFFECT CHECK COMPLETE` prints.
-2. `BASIC BASIC/SFXBRK.BAS`: repeated left/right pings. Press Ctrl-C at any point;
+2. `BASIC BASIC/TESTS/SFXBRK.BAS`: repeated left/right pings. Press Ctrl-C at any point;
    expect Break, silence and the shell prompt.
 3. `GAMES/SFXDEMO`: no input. Hear the same three presets for four passes, then
    `SFXDEMO complete; channel muted` and the shell prompt in silence.

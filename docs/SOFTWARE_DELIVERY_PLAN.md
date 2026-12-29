@@ -62,7 +62,7 @@ src/apps/app_input_actions.*    App-linked retained keys/buttons/mouse and actio
 src/apps/app_graphics_session.* App-linked VERA enter/restore/cleanup policy
 src/apps/common/app_media.h            Optional umbrella for shared input/graphics/audio services
 src/apps/app_vera_audio.*       Shared app-linked sound/effect services after PSG validation
-assets/basic/                  Original example .BAS source
+assets/basic/{LEARN,DEMOS,TESTS}/  Language examples, hardware demos and checks
 assets/games/breakout/          Original editable art, levels, sound definitions, notices
 scripts/generate_breakout_assets.ps1  Reproducible conversion into staged binary assets
 emulator/                      Separate host sources, dependencies, build, tests, docs
@@ -78,10 +78,9 @@ adapters; do not copy register access into BASIC. Proposed new helpers must
 retain portable C interfaces and isolate CPU bus access beneath them.
 
 Generated `.COM` files stay in `output/<cpu>/`. Stage `BASIC.COM` under
-`output/sd/<cpu>/OS/`, example programs under `BASIC/`, and `BREAKOUT.COM` and
+`output/sd/<cpu>/OS/`, [examples and checks](../assets/basic/README.md) under `BASIC/`, and `BREAKOUT.COM` and
 its assets under `GAMES/`. Use FAT 8.3 filenames, for example `BRKLEVEL.BIN`
-and `BRKSPR.BIN`. The current build stages OS/UTILS/GAMES only; explicitly add
-the BASIC examples directory and complete-game assets to both staging paths.
+and `BRKSPR.BIN`. Both builds stage LEARN, DEMOS and TESTS under BASIC, retaining the test data files.
 
 ## Suggested Implementation Order
 

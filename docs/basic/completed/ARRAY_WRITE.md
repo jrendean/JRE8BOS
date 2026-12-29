@@ -120,7 +120,7 @@ BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL
 and FWRITE.OVL. The frontend and engine must match. No kernel, ROM or ATtiny
 update is needed.
 
-1. Run `BASIC BASIC\ARRAYS.BAS`; expect `ARRAY SUM=21`, `ENDS=1,6` and
+1. Run `BASIC BASIC\LEARN\ARRAYS.BAS`; expect `ARRAY SUM=21`, `ENDS=1,6` and
    `SCALAR A=99`. In interactive BASIC, LOAD the example, SAVE under a new name,
    NEW, LOAD the copy and RUN again.
 2. At an interactive BASIC prompt enter NEW, then
@@ -129,7 +129,7 @@ update is needed.
 3. Enter NEW, `10 DIM A(0)`, and `20 A(0)=A(0)+1:A(0)=0:GOTO 20`.
    RUN, move the mouse briefly, then press Ctrl-C. Expect Break and a usable
    prompt; `PRINT 1` should work. BYE leaves BASIC.
-4. Run `BASIC BASIC\CONTROLS.BAS`. Move, scroll and hold/release buttons;
+4. Run `BASIC BASIC\DEMOS\CONTROLS.BAS`. Move, scroll and hold/release buttons;
    Space reports should change with zero input loss. R resets and Q exits.
 
 Repeat on both CPUs. Audio/PSG testing remains paused.

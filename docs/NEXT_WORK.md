@@ -17,11 +17,11 @@ with no production fix claimed. Reopen only on recurrence.
 [both-board gameplay and appearance](games/BRICKRUN_RELEASE.md) on 2026-12-28.
 The owner also completed the RAYCAST campaign (3) using only the controller.
 
-**6: BASIC** targets GW-BASIC 3.23 numbered ASCII source. Both emulators now run
-the [BASIC sample](../assets/basic/GWDEMO.BAS) with long names and integer
-types, indexed branches, loops and character LCD output. Integer SWAP, typed
-literals and clock reads also have guest coverage. Continue with real arithmetic,
-array bounds and file output. See the [current gaps](basic/BASIC_NEXT_WORK.md).
+**6: BASIC** targets GW-BASIC 3.23 numbered ASCII source. Both emulators run
+the [BASIC sample](../assets/basic/LEARN/GWDEMO.BAS) with long names and integer
+types, indexed branches, loops and character LCD output. Both boards run the
+format-28 interpreter with single precision, numeric matrices and bounded
+sequential output. See the [compatibility gaps](basic/BASIC_NEXT_WORK.md).
 The owner has completed #13 on a breadboard. Revisit #11 when the new PCBs and
 interrupt routing are available. #12 is low priority. New CPU preparation (#10)
 can proceed separately when selected. Item numbers remain stable.
@@ -35,8 +35,8 @@ and candidate dispositions. New dependencies still require provenance review;
 the applied licensing policy preserves retained component terms.
 
 The capacity code batches, both full native builds and final software acceptance
-are complete; the scoped SD handoff passes on both boards. Separate CPU ROM/font
-programming and visual review remain pending.
+are complete; the scoped SD handoff passes on both boards. The owner confirmed the updated CPU ROMs, font and BASIC on both boards.
+See [work status](WORK_STATUS.md#physical-rom-and-basic-confirmation).
 Provenance follow-up now closes the five current-source exceptions through
 owner-authorized licensed font replacements, retirement of the unused LCD
 experiment and explicit SD reference sourcing. [Evidence](audit/PROVENANCE_CLOSURE_20261224.md).
@@ -65,14 +65,14 @@ Historical import limitations remain documented separately.
 | # | Area | Remaining scope | Kind / dependency |
 | --- | --- | --- | --- |
 | 1 | Copyright, licensing and notices | Complete: GPLv3-only for project-authored portions, copyright 2026 JR Endean, through root/subfolder notices. Retain third-party terms. | Owner-approved policy applied; bulk headers omitted. [Decision](audit/LICENSING_PROPOSAL_20261224.md). |
-| 2 | Third-party provenance | Current-source exceptions closed through authorized replacements/retirement and explicit reference sourcing. Original historical import dates remain unrecovered. | [Closure evidence and retained terms](audit/PROVENANCE_CLOSURE_20261224.md). New ROM font needs physical visual acceptance. |
+| 2 | Third-party provenance | Current-source exceptions closed through authorized replacements/retirement and explicit reference sourcing. Original historical import dates remain unrecovered. | [Closure evidence and retained terms](audit/PROVENANCE_CLOSURE_20261224.md). Owner confirmed the new console font on both boards. |
 | 3 | RAYCAST campaign acceptance | Complete. The owner reported a successful controller-only playthrough and confirmed X at the airlock. | Both boards passed serial lifecycle checks. [Campaign](games/RAYCAST_CAMPAIGN.md). |
 | 4 | BRICKRUN release readiness | Complete. Both CPUs pass stricter sampled pacing gates and five-layout guest checks. The owner accepted the game on both boards. | [Release evidence](games/BRICKRUN_RELEASE.md). |
 | 5 | Shell and filesystem extensions | Prefix recall and command/path completion implemented. Batch files, pipes and process/stream design remain deferred until selected. | COPY/MOVE cancellation and shared write/append/range services are delivered. [Write contract](sdk/FILE_WRITE.md). |
 | 6 | BASIC compatibility and board extensions | Test GW-BASIC 3.23 source behavior alongside VERA, LCD, RTC, audio and input. | Selected. [Compatibility plan and first checks](basic/BASIC_NEXT_WORK.md). |
 | 7 | MODPLAY performance and sound quality | Measure sustainable PCM rate, sample fidelity, CPU and memory on both systems. Skip playlists. | Expand the review if profiling identifies a shared bottleneck. [Measurement plan](audio/MODPLAY.md#playback-performance-follow-up). |
 | 8 | PC-to-SD serial upload | Complete for the initial 0..65535-byte milestone: software and both-board functional checks pass, including CRC/retry/cancel and safe create/replace. The Z80 stability follow-up is resolved for now by owner acceptance. | [Usage](tools/SD_UPLOAD.md), [physical results](tools/SD_UPLOAD_PHYSICAL_20261224.md). Larger files and reconnect/resume are optional future slices. |
-| 9 | Space/performance capacity | Current recovery/duplication pass is complete and passes software and scoped both-board SD checks. Separate ROM/font programming remains a hardware follow-up. Further placement changes belong to a selected feature. | 6502 SYSTEM image headroom is now 305 bytes, EDIT frontend 16 and ELIB 706, within unchanged regions. Both CPUs also reclaim utility and ROM workspace. [Measurements and hardware handoff](performance/CAPACITY_RECOVERY_20261224.md). |
+| 9 | Space/performance capacity | Current recovery/duplication pass is complete and passes software and scoped both-board SD checks. ROM programming and display review passed on both boards. Further placement changes belong to a selected feature. | 6502 SYSTEM image headroom is now 305 bytes, EDIT frontend 16 and ELIB 706, within unchanged regions. Both CPUs also reclaim utility and ROM workspace. [Measurements and hardware handoff](performance/CAPACITY_RECOVERY_20261224.md). |
 | 10 | New CPU boards and backplane | 6809 first in the existing plan, then 8088; 8086/68000 follow chosen toolchain/ABI/addressing gates. Deliver wiring/PLD, startup/linker, ROM/system/syscalls, drivers and representative apps. | Large staged hardware/software projects; include emulator parity or an explicit linked follow-up. [Port direction](ROADMAP.md#additional-processor-ports). |
 | 11 | Interrupt-driven I/O | Revisit when the new boards are available. Verify interrupt-line routing first. Agree wiring and vectors, dispatch/acknowledgment, bounded handlers and buffering; start with a forced diagnostic source, then UART/input. | Hardware plus resident-space/reentrancy design. Current boards remain polled. Not a commitment to preemptive multitasking. [Plan](hardware/INTERRUPT_ARCHITECTURE.md). |
 | 12 | ATtiny in-system programming | Low priority. Resolve reset control and pin routing, exclusive GPIO ownership, image validation, diagnostics and external recovery before erase/program support. | Hardware prerequisites before implementation. Existing CPLD JTAG remains the update route; on-board GAL programming is excluded. [Requirements](hardware/IN_SYSTEM_PROGRAMMING.md). |

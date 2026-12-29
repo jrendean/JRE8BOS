@@ -322,6 +322,31 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"gw-baseline")) {
+        /* Pin the default dialect separately from the reference dialect.
+         * PRINT can emit a prefix before detecting an unsupported operator. */
+        static const struct {const char *line,*reply;} cases[]={
+            {"10 PRINT 7/2", "3"},
+            {"10 PRINT -7\\2", "-7\r\n? Syntax error in 10"},
+            {"10 PRINT 10 MOD 4", "10\r\n? Syntax error in 10"},
+            {"10 PRINT \"A\",\"B\"", "A B"},
+            {"10 PRINT \"A\";\"B\"", "AB"},
+            {"10 SCORE%=42:PRINT SCORE%", "? Syntax error in 10"},
+            {"10 DIM A(2,3):A(2,3)=7:PRINT A(2,3)", "? Syntax error in 10"}
+        };
+        unsigned i;
+        for(i=0;i<sizeof cases/sizeof cases[0];++i) {
+            char line[80],expected[100];
+            snprintf(line,sizeof line,"%s\r",cases[i].line);
+            command(line,"Ready");
+            offset=command("RUN\r","Ready");
+            snprintf(expected,sizeof expected,"RUN\r\n%s\r\nReady",cases[i].reply);
+            if(!strstr(serial+offset,expected)) fprintf(stderr,"Source: %s\n",cases[i].line);
+            CHECK(strstr(serial+offset,expected));
+            command("NEW\r","Ready");
+        }
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strncmp(test,"dev-",4)) {
         offset=command("POLL\r","Ready"); CHECK(strstr(serial+offset,"File error") && machine->vera.regs[13]==0x60);
         command("BYE\r","A:\\>"); goto finished;
@@ -1389,7 +1414,8 @@ int main(int argc,char **argv)
     offset=command("BASIC COUNT.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"COUNT 5"));
     CHECK(!strstr(serial,"? Syntax error in"));
 finished:
-    if(!strcmp(test,"bench-wide")) printf("PASS: %s BENCH totals beyond 64K and block bounds\n",argv[1]);
+    if(!strcmp(test,"gw-baseline")) printf("PASS: %s seven original integer BASIC probes\n",argv[1]);
+    else if(!strcmp(test,"bench-wide")) printf("PASS: %s BENCH totals beyond 64K and block bounds\n",argv[1]);
     else if(!strcmp(test,"cache-check")) printf("PASS: %s combined BASIC cache check and cached relaunch\n",argv[1]);
     else if(!strcmp(test,"atom-check")) printf("PASS: %s engine atom check file\n",argv[1]);
     else if(!strcmp(test,"brickrun-cache")) printf("PASS: %s cached BRICKRUN pointer and collection reset\n",argv[1]);

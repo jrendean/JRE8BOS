@@ -1,3 +1,12 @@
+## GW-BASIC source comparisons
+
+With the active BASIC images and guest harness built, run
+`./tests/basic/smoke.ps1 -Case gw-baseline`. Each program in the
+[comparison table](../../docs/basic/BASIC_COMPATIBILITY.md#gw-basic-323-source-comparison)
+runs alone with line 10 replaced and NEW between cases. This fixture checks the
+default integer behavior, including output before syntax errors. Keep this
+baseline separate from verified reference results.
+
 Hardware-accepted on both systems (2026-12-03): [PSG effects](../../docs/completed/PSG_EFFECTS.md), all four focused commands passed; no further hardware check remains for this batch. Earlier completed BASIC/audio procedures below are historical, not recurring hardware requests.
 
 2026-12-05 [frontend input audit](../../docs/basic/INPUT_CODE_AUDIT.md):

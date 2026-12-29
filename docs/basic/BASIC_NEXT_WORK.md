@@ -23,7 +23,8 @@ older demo-driven deferrals below describe the integer milestone.
 
 ### First compatibility checks
 
-1. Use a verified 3.23 installation for reference runs. The [1986 Microsoft reference](https://www.bitsavers.org/pdf/microsoft/gw-basic/410130013-320-R01-0686_Microsoft_GW-BASIC_Interpreter_Users_Reference_1986.pdf)
+1. Use a verified 3.23 installation for reference runs. The
+   [1986 Microsoft reference](https://www.bitsavers.org/pdf/microsoft/gw-basic/410130013-320-R01-0686_Microsoft_GW-BASIC_Interpreter_Users_Reference_1986.pdf)
    describes the 3.2 family. Verify differences against 3.23 before labeling
    a feature equivalent. Compare behavior using original short ASCII programs.
 2. Begin with the [source comparison](BASIC_COMPATIBILITY.md#gw-basic-323-source-comparison).

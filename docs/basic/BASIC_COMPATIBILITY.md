@@ -20,6 +20,7 @@ On 2026-12-28 the current interpreter produced the same results in the 6502
 and Z80 guests at 10 MHz. Enter each line in direct mode, use RUN, then NEW
 before the next case. For comparison, start each reference case at column one
 with the same console width. Record exact spaces, signs and line endings.
+Run `tests/basic/smoke.ps1 -Case gw-baseline` with a current guest harness.
 The last column lists expected semantics pending a GW-BASIC 3.23 reference run.
 
 | Numbered source line | Current behavior | Reference behavior to verify |

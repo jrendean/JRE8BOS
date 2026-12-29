@@ -45,8 +45,25 @@ capacity, board services and four catalog slots.
 
 The `gw-output` case writes strings and numbers, reads back complete records,
 checks protected paths, and verifies implicit close and discard on error.
-The draft shares the numeric array pool so strings retain the fourth object
+The output draft shares the numeric array pool so strings retain the fourth object
 slot. Append, random access and formatted records remain open.
+
+### Board checks, private format 28
+
+Both boards (6502 on COM3 and Z80 on COM4) completed MATHCHK.BAS,
+GWDEMO.BAS, CAPS.BAS and READCHK.BAS. The first 6502 READCHK invocation
+returned to the boot banner after its opening line. Two later runs on that
+board passed with the same card. The cause of the restart is unresolved.
+CRC32 matched the staged SYSTEM.BIN, all twelve BASIC runtime files and
+all three read-check files on both cards. This check used the installed ROMs
+before the JRE8BOS Console font change.
+
+PRINT #2 combined a string variable and literals into one line, then wrote
+a second record containing 1.25 and -2 to a temporary file on each card. After CLOSE, LINE INPUT read back both
+records and EOF returned -1.
+TYPE also displayed both lines. The serial test removed its temporary file.
+A nested array expression evaluated successfully. After deliberately exceeding
+the expression depth limit, both boards evaluated the next expression normally.
 
 ### Emulator verification
 

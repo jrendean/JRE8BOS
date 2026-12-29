@@ -458,7 +458,7 @@ without LET and numbered-line editing are also supported syntax.
 | READ | `READ reference {, reference}...` | Direct execution or stored program |
 | RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
 | FILES | `FILES ["directory"]` | Direct/stored; text-console directory listing, current directory by default; see the [file-service contract](completed/FILE_SERVICES.md) |
-| OPEN, CLOSE, LINE INPUT | Read-only #1/#2 file channels | Direct/stored; literal filenames, scalar/string-array record targets |
+| OPEN, CLOSE, LINE INPUT | Sequential input and output on #1/#2 | Direct/stored; literal filenames, PRINT # and scalar/string-array input targets |
 | RANDOMIZE | `RANDOMIZE seed` | Direct/stored; repeatable random stream, zero maps to one |
 | ABS, SGN, INT, FIX, CINT, CSNG, RND | Numeric functions | See numeric functions and seeded-random contracts |
 | EOF | `EOF(channel)` | -1 if closed/at end, otherwise 0; channel 1 or 2 |

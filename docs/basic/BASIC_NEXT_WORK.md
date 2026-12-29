@@ -23,10 +23,10 @@ older demo-driven deferrals below describe the integer milestone.
 
 ### Runtime 29
 
-The [numbered ASCII profile](BASIC_COMPATIBILITY.md#runtime-29) passed its
-software checks. Update both cards from their matching SD folders. The
-arithmetic overlay has a new function table. Copy the whole OS folder and
-BASIC/TESTS/MATHCHK.BAS together.
+The [numbered ASCII profile](BASIC_COMPATIBILITY.md#runtime-29) passed the
+[physical checks](#physical-acceptance-for-format-29) on both systems. Item 6
+is complete for this profile. Keep the twelve runtime files together when
+installing a card. The arithmetic overlay's function table changed in format 29.
 
 Run these commands at the shell and BASIC prompts. Use a writable card and
 a disposable LOG.TXT in the current directory.
@@ -46,6 +46,39 @@ should read .703125, .703125 and .3515625. Repeating the OPEN through CLOSE
 commands should add one more line. Use the
 [reference](BASIC_REFERENCE.md#numeric-functions-and-seeded-random-numbers)
 to convert older programs that used RND with an integer bound.
+
+### Physical acceptance for format 29
+
+Both boards passed on 2026-12-29 using runtime `8ffdd3a` and the installed ROMs.
+The host tested both root shells at 38,400 baud, 8N1. Each CRC32 matched the
+corresponding staged SD file. The 17 checks per card covered the twelve
+runtime files, MATHCHK.BAS, READCHK.BAS, READONE.TXT, READTWO.TXT and
+GWDEMO.BAS. See the [build identities](#release-checks-for-format-29).
+
+| Check | 6502 (COM3) | Z80 (COM4) |
+| --- | --- | --- |
+| BASIC/TESTS/MATHCHK.BAS | Three PASS lines, 44.1 s | Three PASS lines, 46.0 s |
+| BASIC/TESTS/READCHK.BAS | Both PASS lines, 74.4 s | Both PASS lines, 87.0 s |
+| BASIC/LEARN/GWDEMO.BAS | ANNA WINS!, 16.3 s | ANNA WINS!, 16.5 s |
+| BASIC/DEMOS/CAPS.BAS | All seven declared | All seven declared |
+| DATE$ and TIME$ | Unsupported without the clock, prompt recovered | Returned date and time |
+
+Times include loading and shell return. GWDEMO verified the serial result.
+CAPS reports firmware declarations. Neither program observes the LCD over
+serial. The earlier 6502 restart during READCHK did not recur in this run.
+Its cause remains unknown.
+
+On each CPU, RANDOMIZE 1 yielded .703125, .703125 and .3515625 for RND,
+RND(0) and RND(100). STR$ gave the same sequence. Nested RND calls advanced
+twice. Division by zero returned to Ready and the next PRINT returned 3.5.
+
+Each card lacked the chosen temporary path before the test. APPEND created
+it on channel 1. Reopening on channel 2 added a second line. LINE INPUT and
+EOF returned 0 after the first line and -1 after the second. A third append
+printed ABORT into the draft and then divided by zero. TYPE still returned
+only the two committed lines. Their 38 bytes including CRLF matched the
+host CRC32 `DD7E9DFC` on each card. DEL removed the temporary file and DIR
+confirmed its absence. Both boards returned to the root shell.
 
 ### Release checks for format 29
 
@@ -101,7 +134,7 @@ stack reserve, source capacity, board services and four catalog slots.
 ### Board checks, private format 28
 
 These records refer to the earlier interpreter. See [format 29](#runtime-29)
-for the current test and SD update.
+for the latest board results.
 
 The [physical confirmation](../WORK_STATUS.md#physical-rom-and-basic-confirmation)
 covers both CPU ROMs, the taller console font and BASIC on both systems.

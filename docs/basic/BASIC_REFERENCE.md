@@ -59,10 +59,13 @@ Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICM
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
-released. DIM may reserve a third object for arrays (two more banks and one
+released. In the default launch, DIM may reserve a third object for arrays (two more banks and one
 additional catalog slot; see DIM); string assignment may reserve a fourth
 object (four banks/one slot; see strings). BYE, file-mode completion and fatal overlay
 recovery release all owned objects. Other pre-existing bank objects are retained.
+The /GW profile shares its execution copy and numeric arrays to fit both
+array types and strings in four slots. Peak use is sixteen banks. See
+[long names and integer suffixes](#long-names-and-integer-suffixes-under-gw).
 SD staging refreshes the corresponding managed emulator image automatically;
 `emulator/run.ps1` also checks for manual staging edits before launch. Reopen
 an existing emulator session to use a refreshed image. See the
@@ -135,11 +138,26 @@ saved for the next prompt. There is no resume/CONT operation.
 ## Numbers, variables and expressions
 
 All current numeric values are **signed 16-bit integers**, from -32768 through
-32767. Literals are decimal only; there are no decimal fractions, exponent
-notation, hexadecimal/binary prefixes, numeric suffixes or Boolean literals.
+32767. The normal launch accepts decimal integer literals. In /GW, an
+integer can also use a trailing `%`, hexadecimal `&H` or octal `&O` (a bare
+`&` also introduces octal). For example `&HFF` and `&377` are 255. Bit patterns
+32768..65535 represent negative integers. `&H8000` is -32768 and `&HFFFF`
+is -1. Decimal fractions, exponents and binary prefixes remain unsupported.
+These source forms apply to code. Quoted text, file input and DATA retain
+their original bytes.
 Use `-32768` to express the minimum value. Positive `32768` is out of range.
 
-There are 26 numeric variables, `A` through `Z`, with no declaration required.
+### SWAP
+
+`SWAP X,Y` exchanges two numeric variables. Either operand may be a
+dimensioned array element. For example, `I=1:A(1)=2:SWAP I,A(I)` sets I
+to 2 and A(1) to 1. Both references and the statement ending are checked
+before the first write. The interpreter attempts to restore the first
+value if the bank rejects the second write. SWAP requires integer targets.
+
+### Numeric names
+
+In the default profile there are 26 numeric variables, `A` through `Z`, with no declaration required.
 `a` and `A` name the same variable. Names such as `AA` and `A1` are not
 supported. A$ is a separate string variable, described below. Numeric scalars start at zero when BASIC starts and are reset to zero
 by every RUN. Direct assignments persist between input lines. Program edits,
@@ -194,7 +212,7 @@ item before output, but cannot retract earlier items on a later error.
 
 The first nonempty assignment or string DIM lazily reserves one 65,535-byte
 bank object (four physical banks and one catalog slot). With both source
-stores and numeric arrays active, BASIC uses fourteen banks and all four catalog
+stores and numeric arrays active, default BASIC uses fourteen banks and all four catalog
 slots. Missing capacity gives Out of memory. Scalar slots occupy 13,338 bytes,
 followed by a 130-byte string-array directory. Array elements share the remaining
 space: each reserves one selector byte and two 256-byte length-prefixed records.
@@ -685,8 +703,12 @@ dictionary. A scalar and its array can share a name. A 27th distinct name
 of either class reports Program full. RUN builds a fresh dictionary in source
 order. Direct statements after RUN use that dictionary. LIST, SAVE and
 numbered edits work on your original text, preserving capitalization,
-spacing and comments. Temporary execution storage uses three additional
-banks and one catalog entry on demand. BYE and file-mode exit release it.
+spacing and comments. /GW reserves four additional banks and a single
+catalog entry on demand. The working copy occupies bytes 0..32767, the
+directory occupies 32768..34953 and integer arrays share the remaining
+30,581 bytes. The largest lone array is `DIM A(15288)`. The execution copy shares four banks with the dictionary and numeric
+arrays. A direct statement after RUN sees the same arrays. NEW and RUN
+discard their contents. BYE and file-mode exit release the extra object.
 
 ### GOSUB and RETURN
 
@@ -872,8 +894,8 @@ declarations survive a later failure. Cancellation/transfer failure while
 initializing one declaration does not publish that array. A newly allocated
 pool is released if its first declaration fails.
 
-The first DIM lazily reserves one catalog object and two app banks. Together
-with the source/staging stores, that uses six app banks and three catalog slots.
+The first numeric DIM in the default profile reserves one catalog object and two app banks. Together
+with the source/staging stores, that uses ten app banks and three catalog slots. With /GW the numeric pool shares the source workspace.
 Later DIM declarations share the same pool. Unavailable banks/catalog slots
 are reported as Out of memory; pre-existing objects are retained.
 

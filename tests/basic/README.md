@@ -1,5 +1,20 @@
 ## GW-BASIC source comparisons
 
+In the 64 KiB cc65 simulator, enable the register declarations as in the
+guest and keep the full 1 KiB simulator stack. The loop fixture rejects
+attempts to allocate a string object. The numeric array, string storage and
+editing fixtures still exercise their original limits. Run `make test_basic`
+for this group. The guest release harness runs the cases below on both CPUs.
+
+`-Case gw-demo` launches the staged GWDEMO.BAS and compares its console
+message, player name and final score against the emulated character display.
+
+`-Case gw-storage` checks shared numeric array space alongside string storage,
+repeated RUN, direct access after RUN, NEW and cleanup with only four slots.
+
+`-Case gw-bases` checks hexadecimal and octal constants, percent suffixes,
+invalid literals and indexed numeric SWAP in an actual /GW guest session.
+
 `-Case gw-names` checks long variables, integer suffixes, comments, program
 source preservation, re-edit, LOAD/SAVE and launching a file with /GW.
 

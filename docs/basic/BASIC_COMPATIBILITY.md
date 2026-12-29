@@ -114,6 +114,21 @@ The ordered non-audio backlog is maintained in
 [BASIC_NEXT_WORK](BASIC_NEXT_WORK.md); completed performance evidence is archived
 separately from active release gates.
 
+## Bank limits
+
+The `gw-storage` case uses a named numeric array alongside a string, reruns
+the program, inspects both from the prompt, then uses numeric and string
+arrays together after NEW. Both profiles fit the board's four catalog slots.
+One /GW workspace occupies four banks and supplies 30,581 bytes of numeric
+array space. The final odd byte cannot hold an additional integer.
+
+## Integer literals and SWAP
+
+In /GW, hexadecimal and octal constants use a 16-bit two's-complement
+interpretation. The `gw-bases` guest case checks signed boundaries, malformed
+tokens, quoted source, percent constants and swapping variables with indexed
+values. SWAP accepts integer targets in both profiles. String SWAP is open.
+
 ## Source names
 
 The `gw-names` case checks direct and numbered long names, trailing % and $,

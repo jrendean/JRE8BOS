@@ -17,8 +17,11 @@ with no production fix claimed. Reopen only on recurrence.
 [both-board gameplay and appearance](games/BRICKRUN_RELEASE.md) on 2026-12-28.
 The owner also completed the RAYCAST campaign (3) using only the controller.
 
-**6: BASIC** targets GW-BASIC 3.23 numbered ASCII source. Start with arithmetic
-and PRINT on both CPUs while preserving the board extensions.
+**6: BASIC** targets GW-BASIC 3.23 numbered ASCII source. Both emulators now run
+the [/GW sample](../assets/basic/GWDEMO.BAS) with long names and integer
+types, indexed branches, loops and character LCD output. Integer SWAP, typed
+literals and clock reads also have guest coverage. Continue with real arithmetic,
+array bounds and file output. See the [current gaps](basic/BASIC_NEXT_WORK.md).
 The owner has completed #13 on a breadboard. Revisit #11 when the new PCBs and
 interrupt routing are available. #12 is low priority. New CPU preparation (#10)
 can proceed separately when selected. Item numbers remain stable.

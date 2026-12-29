@@ -109,7 +109,10 @@ static void text_statement(basic* b) {
 #endif
 void basic_string_dimension(basic*,unsigned char,unsigned int);
 
-static void dimension(basic* b) {
+#if defined(__CC65__) && defined(BASIC_CACHE_INPUT)
+#pragma register-vars (on)
+#endif
+static void dimension(register basic* b) {
     unsigned char variable,id,fresh,header[2],string; unsigned int base,bytes,at,end_offset,n;
     int bound;
     for(;;) {
@@ -130,8 +133,19 @@ static void dimension(basic* b) {
         if(bound<0) { b->error=BASIC_SUBSCRIPT; return; }
         if((unsigned int)bound>BASIC_ARRAY_BYTES/2-2) { b->error=BASIC_MEMORY; return; }
         bytes=((unsigned int)bound+2)*2; base=b->array_used;
+        id=b->array_store;
+#ifdef JRE8BOS_APP
+        if(b->gw) {
+            basic_runtime* r=(basic_runtime*)b;
+            if(id==BASIC_NO_STORE) {
+                id=r->gw_swapped?b->active:r->gw_store;
+                base=BASIC_GW_ARRAY_START;
+            }
+            if(id==BASIC_NO_STORE || bytes>BASIC_GW_BYTES-base) { b->error=BASIC_MEMORY; return; }
+        } else
+#endif
         if(bytes>BASIC_ARRAY_BYTES-base) { b->error=BASIC_MEMORY; return; }
-        fresh=(unsigned char)(b->array_store==BASIC_NO_STORE); id=b->array_store;
+        fresh=(unsigned char)(id==BASIC_NO_STORE);
         if(fresh && !b->host.create("BASIC-AR",BASIC_ARRAY_BYTES,&id)) { b->error=BASIC_MEMORY; return; }
         end_offset=base+bytes; memset(b->io,0,sizeof b->io);
         for(at=base+2;at<end_offset;at+=n) {

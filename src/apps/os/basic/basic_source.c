@@ -6,8 +6,9 @@
 /* The value engine still indexes single letter slots. Lower names only in
  * the execution copy. Keeping every record the same width preserves source
  * positions held by DATA, GOSUB and loop frames. */
-#define NAME_BYTES 42
+#define NAME_BYTES BASIC_GW_NAME_BYTES
 typedef struct { unsigned char used[2]; char name[2][26][NAME_BYTES]; } dictionary;
+typedef char dictionary_fits[(BASIC_PROGRAM_BYTES+sizeof(dictionary)==BASIC_GW_ARRAY_START)?1:-1];
 static dictionary symbols;
 static char source[BASIC_LINE_BYTES];
 static char candidate[NAME_BYTES];
@@ -45,6 +46,34 @@ static unsigned char bind_name(unsigned char type,char* at,const char* end) {
     while(at<end) *at++=' ';
     return 0;
 }
+/* Base-prefixed integers fit in the original token span, including the sign
+ * on high-bit values. Keep DATA fields and quoted source out of this pass. */
+static unsigned char radix(char** position) {
+    char* start=*position;
+    char* p=start+1;
+    char* first;
+    char digits[6];
+    unsigned int value=0;
+    unsigned char base=8,d,n=0;
+    if(upper(*p)=='H') { base=16; ++p; }
+    else if(upper(*p)=='O') ++p;
+    first=p;
+    while(digit(*p) || (upper(*p)>='A' && upper(*p)<='F')) {
+        d=digit(*p)?(unsigned char)(*p-'0'):(unsigned char)(upper(*p)-'A'+10);
+        if(d>=base) return BASIC_SYNTAX;
+        if(value>65535U/base) return BASIC_RANGE;
+        value=value*base+d; ++p;
+    }
+    if(p==first) return BASIC_SYNTAX;
+    if(*p=='%') ++p;
+    *position=p;
+    if(value&0x8000U) { *start++='-'; value=(unsigned int)(65535U-value+1U); }
+    do { digits[n++]=(char)('0'+value%10); value/=10; } while(value);
+    if(n>p-start) return BASIC_RANGE;
+    while(n) *start++=digits[--n];
+    while(start<p) *start++=' ';
+    return 0;
+}
 static unsigned char lower_line(char* p) {
     char* start;
     unsigned char n,type,error;
@@ -53,7 +82,12 @@ static unsigned char lower_line(char* p) {
             ++p; while(*p && *p!='"') ++p;
             if(*p) ++p;
         } else if(*p=='\'') { while(*p) *p++=' '; break; }
-        else if(alpha(*p)) {
+        else if(*p=='&') {
+            error=radix(&p); if(error) return error;
+        } else if(digit(*p)) {
+            do { ++p; } while(digit(*p));
+            if(*p=='%') *p++=' ';
+        } else if(alpha(*p)) {
             start=p; n=0;
             do {
                 if(n<40) candidate[n++]=upper(*p);
@@ -113,7 +147,7 @@ static unsigned char command(register basic_runtime* r) {
     if(direct(p,"LIST") || direct(p,"SAVE") || direct(p,"LOAD")) return 0;
     run=(unsigned char)(upper(p[0])=='R' && upper(p[1])=='U' && upper(p[2])=='N' && !*spaces(p+3));
     if(r->gw_store==BASIC_NO_STORE) {
-        if(!basic_store_create("BASIC-GW",BASIC_PROGRAM_BYTES+sizeof symbols,&r->gw_store)) return BASIC_FULL;
+        if(!basic_store_create("BASIC-GW",BASIC_GW_BYTES,&r->gw_store)) return BASIC_FULL;
         memset(symbols.used,0,sizeof symbols.used);
     } else if(!run && !basic_store_read(b,r->gw_store,BASIC_PROGRAM_BYTES,(char*)&symbols,sizeof symbols)) return BASIC_IO;
     if(run || direct(p,"NEW")) memset(symbols.used,0,sizeof symbols.used);

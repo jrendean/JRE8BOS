@@ -211,7 +211,7 @@ static void release_object(unsigned char id) {
 static void cleanup(void) {
     release_object(runtime.gw_store);
     release_object(interpreter.string_store);
-    release_object(interpreter.array_store);
+    if(!interpreter.gw) release_object(interpreter.array_store);
     release_object(interpreter.active);
     release_object(interpreter.spare);
 }

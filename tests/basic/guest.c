@@ -322,6 +322,43 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"gw-demo")) {
+        const unsigned char* display=machine->gpio.lcd_ddram;
+        command("BYE\r","A:\\>");
+        offset=command("BASIC /GW BASIC\\GWDEMO.BAS\r","A:\\>");
+        CHECK(strstr(serial+offset,"\r\nANNA WINS!\r\n"));
+        CHECK(!memcmp(display,"ANNA",4) && !memcmp(display+0x40,"SCORE 3",7));
+        goto finished;
+    }
+    if(!strcmp(test,"gw-storage")) {
+        command("BYE\r","A:\\>"); command("BASIC /GW\r","Ready");
+        command("10 DIM Points%(4):Message$=\"RESULT\"\r","Ready");
+        command("20 Points%(4)=&HFF:PRINT Message$;Points%(4)\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\nRESULT 255 \r\nReady"));
+        offset=command("PRINT Message$;Points%(4)\r","Ready"); CHECK(strstr(serial+offset,"\r\nRESULT 255 \r\nReady"));
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\nRESULT 255 \r\nReady"));
+        command("NEW\r","Ready");
+        command("DIM Letters$(1),Costs%(1)\r","Ready");
+        command("Letters$(1)=\"SUM\":Costs%(1)=&H20\r","Ready");
+        offset=command("PRINT Letters$(1);Costs%(1)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\nSUM 32 \r\nReady"));
+        command("BYE\r","A:\\>");goto finished;
+    }
+    if(!strcmp(test,"gw-bases")) {
+        command("BYE\r","A:\\>"); command("BASIC /GW\r","Ready");
+        offset=command("? &h7fff;&H8000;&Hffff;&O177777;&377;100%\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 32767 -32768 -1 -1  255  100 \r\nReady"));
+        offset=command("? \"&HFFFF\";&o10+&H0F\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n&HFFFF 23 \r\nReady"));
+        command("10 DIM Scores%(2):Round%=1:Scores%(Round%)=&HF\r","Ready");
+        command("20 SWAP Round%,Scores%(Round%):? Round%;Scores%(1)\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\n 15  1 \r\nReady"));
+        offset=command("? &H10000\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("? &O78\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("? &H\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
+        offset=command("? Round%\r","Ready"); CHECK(strstr(serial+offset,"\r\n 15 \r\nReady"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"gw-names")) {
         command("BYE\r","A:\\>"); command("BASIC /GW\r","Ready");
         command("Score%=40:User.Name$=\"Beth\":score=12\r","Ready");

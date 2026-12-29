@@ -85,10 +85,15 @@ BASICRTC has mask zero and no cache owner. The same module processes /GW
 source before submission. The control module submits execution text through
 the normal engine entry when binding succeeds. A temporary bank object
 holds the execution copy and a separate name directory at offset 32768.
+The dictionary ends at 34954. The numeric arena above it borrows that same
+object in /GW. The shared catalog has four slots. Source, staging, execution
+and strings can therefore coexist. The frontend owns both source handles
+and releases each once regardless of the last swap state.
 The original and execution handles exchange places only after a complete
 translation. They exchange back before the next prompt command, so LIST,
-SAVE and editing always see the original records. Both are released on exit. It loads from SD for each
-clock request. The string evaluator scans for clock tokens before evaluating
+SAVE and editing always see the original records.
+
+Each clock request loads BASICRTC from SD. The string evaluator scans for clock tokens before evaluating
 any operand, then resumes from the original cursor after the read. A 19-byte
 snapshot at the end of the expression workspace precedes the 32-byte transfer
 scratch. Compile-time bounds separate this from the key cache and string data.

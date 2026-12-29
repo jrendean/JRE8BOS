@@ -11,16 +11,18 @@
 #define CHECK(c) do { if(!(c)) { printf("FAIL line %u: %s\n",(unsigned int)__LINE__,#c); exit(1); } } while(0)
 static basic b;
 #ifdef BASIC_INPUT_TESTS
-static char output[2048];
+/* Include the full Ctrl-U erase echo for a maximum-length input. */
+static char output[1408];
 #elif defined(BASIC_FLOW_TESTS)
 static char output[240];
 #elif defined(BASIC_FUNCTION_TESTS)
-static char output[512];
+static char output[320];
 #else
 static char output[1024];
 #endif
 static char disk[BASIC_PROGRAM_BYTES+80],stores[3][BASIC_PROGRAM_BYTES];
-#ifdef BASIC_CORE_TESTS
+#if defined(BASIC_CORE_TESTS) || defined(BASIC_WHILE_TESTS)
+#define BASIC_NO_STRING_STORE
 /* This fixture never allocates strings. Keep the monolithic simulator's
  * unused backing store out of its 64 KiB; allocation is asserted below. */
 static char string_memory[1];
@@ -35,7 +37,7 @@ static unsigned char create(const char* name,unsigned int capacity,unsigned char
     unsigned char i; CHECK(capacity==BASIC_PROGRAM_BYTES || capacity==BASIC_STRING_BYTES);
     if(fail_create && --fail_create==0) { *id=0; return 0; }
     if(!strcmp(name,"BASIC-ST")) {
-#ifdef BASIC_CORE_TESTS
+#ifdef BASIC_NO_STRING_STORE
         CHECK(0); /* No string allocation is part of the core fixture. */
 #endif
         CHECK(!allocated[3]); allocated[3]=1; *id=3; return 1;
@@ -228,6 +230,14 @@ int main(void) {
 #ifndef BASIC_FLOW_IO_TESTS
 static void flow_tests(void) {
 #ifdef BASIC_WHILE_TESTS
+    submit("DIM A(2)",0);
+    submit("P=1:A(1)=2:A(2)=7:SWAP P,A(P)",0);
+    submit("? P;A(1);A(2)",0); CHECK(!strcmp(output,"217\n"));
+    submit("SWAP A(1),A(2):SWAP P,P",0);
+    submit("? P;A(1);A(2)",0); CHECK(!strcmp(output,"271\n"));
+    submit("SWAP P,A(3)",BASIC_SUBSCRIPT); submit("SWAP P,A(1) X",BASIC_SYNTAX);
+    submit("? P;A(1)",0); CHECK(!strcmp(output,"27\n"));
+    submit("NEW",0);
     submit("WHILE 1",BASIC_UNSUPPORTED); submit("WEND",BASIC_UNSUPPORTED);
     flow_program("10 A=1:WHILE A<4:PRINT A;:A=A+1:WEND:PRINT A\n",0,"1234\n");
     flow_program("10 WHILE 0:PRINT \"WEND\":WHILE X:WEND\n20 REM WEND\n30 WEND:PRINT 9\n",0,"9\n");

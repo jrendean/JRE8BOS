@@ -33,8 +33,13 @@ typedef struct {
     app_bitmap_text_cursor text_cursor;
     /* Launch-local formatting and console state survive overlay changes. */
     unsigned char print_column,lcd_ready;
+    /* In /GW the extra object holds the executable copy, names and arrays.
+     * gw_store names the inactive member of the source pair during a run. */
     unsigned char gw_store,gw_swapped;
 } basic_runtime;
+#define BASIC_GW_NAME_BYTES 42
+#define BASIC_GW_ARRAY_START (BASIC_PROGRAM_BYTES+2U+2U*26U*BASIC_GW_NAME_BYTES)
+#define BASIC_GW_BYTES 65535U
 typedef struct { app_overlay_cache_api cache; unsigned char (*next)(basic_runtime*); } basic_control_api;
 typedef struct { app_overlay_cache_api cache; void (*execute)(basic_runtime*); } basic_device_api;
 

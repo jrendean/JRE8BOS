@@ -317,6 +317,24 @@ static void restore(basic* b,basic_source_read read) {
     }
     b->data.row=row; b->data.column=b->data_active=0;
 }
+/* Resolve both references against the original values before either write.
+ * A callback failure publishing the second cell rolls back the first. */
+static void swap_statement(register basic* b) {
+    basic_target left,right;
+    int first,second;
+    if(!basic_parse_target(b,&left)) return;
+    basic_spaces(b);
+    if(*b->cursor!=',') { b->error=BASIC_SYNTAX; return; }
+    ++b->cursor;
+    if(!basic_parse_target(b,&right)) return;
+    basic_spaces(b);
+    if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+    first=basic_value_get(b,&left); if(b->error) return;
+    second=basic_value_get(b,&right); if(b->error || first==second) return;
+    basic_value_set(b,&left,second); if(b->error) return;
+    basic_value_set(b,&right,first);
+    if(b->error) basic_value_set(b,&left,first);
+}
 static void led_statement(basic* b) {
     int index=basic_expression(b),value;
     basic_spaces(b);
@@ -356,6 +374,7 @@ void basic_io_execute(basic* b,basic_source_read read) {
         call_statement(b,request);
     else if(request==BASIC_REQUEST_WHILE || request==BASIC_REQUEST_WEND)
         while_statement(b,read,(unsigned char)(request==BASIC_REQUEST_WEND));
+    else if(request==BASIC_REQUEST_SWAP) swap_statement(b);
     else if(request==BASIC_REQUEST_LED) led_statement(b);
 #ifndef BASIC_IO_MODULE
     else if(request==BASIC_REQUEST_DEVICE) { b->error=BASIC_SYNTAX; return; }

@@ -24,11 +24,28 @@ older demo-driven deferrals below describe the integer milestone.
 ### Current implementation
 
 Both emulators accept question-mark PRINT, IF with a direct GOTO target,
-and the optional /GW integer operators, print layout and long variables. The shared LCD
-driver now handles CLEAR, LOCATE and PRINT. DATE$ and TIME$ read the RTC. See the [guest checks](../../tests/basic/README.md)
-and [source comparison](BASIC_COMPATIBILITY.md). Identity with a reference
-interpreter still needs direct verification. Fractional slash, real-valued
-variables, multiple array bounds and output channels remain open.
+WHILE/WEND, ON branches and numeric SWAP. The /GW profile accepts longer
+integer and string names, percent suffixes, hexadecimal and octal integers,
+infix MOD, integer division and console print zones. The LCD driver supports
+CLEAR, LOCATE and PRINT. DATE$ and TIME$ read a single clock snapshot.
+
+Start with `BASIC /GW BASIC\GWDEMO.BAS`. The [guest checks](../../tests/basic/README.md)
+cover the example on each emulated CPU. The [language comparison](BASIC_COMPATIBILITY.md)
+tracks manual expectations. Full fractional arithmetic, real variables,
+multiple array bounds and output channels remain open.
+
+### Space for the next language change
+
+The current 6502 engine has 32 bytes free. Device plus BSS has 33 bytes free.
+The 6502 control cache has eight free payload bytes. The source and RTC service
+ends at $7644 including BSS. Keep the $7D00 ceiling,
+512-byte guest stack gate, existing source capacity and four bank object limit.
+
+The next real-number prototype should measure the arithmetic kernel separately
+on each CPU. Cover PRINT 7/2, assignment, comparison, conversions, array
+elements, errors and SAVE/LOAD before enabling real values. Preserve checked
+16-bit integer paths for % targets and hardware arguments. The two current
+array layouts are documented in [the language reference](BASIC_REFERENCE.md#long-names-and-integer-suffixes-under-gw).
 
 ### First compatibility checks
 

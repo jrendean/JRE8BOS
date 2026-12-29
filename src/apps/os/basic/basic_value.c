@@ -64,7 +64,8 @@ void basic_arrays_clear(register basic* b) {
 #endif
     if(b->string_store!=BASIC_NO_STORE) b->host.release(b->string_store);
     b->string_store=BASIC_NO_STORE;
-    if(b->array_store!=BASIC_NO_STORE) b->host.release(b->array_store);
+    /* In the guest, /GW borrows the tail of the source service object. */
+    if(b->array_store!=BASIC_NO_STORE && !b->gw) b->host.release(b->array_store);
     b->array_store=BASIC_NO_STORE; b->array_used=0;
     memset(b->arrays,0,sizeof b->arrays);
 }
@@ -85,13 +86,15 @@ unsigned char basic_parse_target(register basic* b,basic_target* target) {
     ++b->cursor; index=expression(b); spaces(b);
     if(b->error) return 0;
     if(*b->cursor!=')') { b->error=BASIC_SYNTAX; return 0; } ++b->cursor;
-    if(!b->arrays[target->variable] || b->array_store==BASIC_NO_STORE) { b->error=BASIC_ARRAY; return 0; }
+    if(!b->arrays[target->variable]) { b->error=BASIC_ARRAY; return 0; }
     if(index<0) { b->error=BASIC_SUBSCRIPT; return 0; }
     base=b->arrays[target->variable]-1;
     if(!b->host.read(b,b->array_store,base,(char*)bytes,2)) { b->error=BASIC_IO; return 0; }
     limit=(unsigned int)bytes[0]|((unsigned int)bytes[1]<<8);
-    if(base>BASIC_ARRAY_BYTES-2 || limit>BASIC_ARRAY_BYTES/2-2 ||
-       limit+1>(BASIC_ARRAY_BYTES-base-2)/2) { b->error=BASIC_IO; return 0; }
+    /* Validate against initialized storage in either layout. A record needs
+     * a bound and at least one cell. Subtract only after ordering the ends. */
+    if(base>=b->array_used || limit>BASIC_ARRAY_BYTES/2-2 ||
+       (limit+2)*2>b->array_used-base) { b->error=BASIC_IO; return 0; }
     if((unsigned int)index>limit) { b->error=BASIC_SUBSCRIPT; return 0; }
     target->offset=base+2+(unsigned int)index*2; return 1;
 }

@@ -44,7 +44,7 @@ static void next_statement(basic* b) {
 /* The service IDs are the existing requests; local actions occupy a separate
  * range. Generate names and actions from one list so they cannot drift. */
 enum { COMMAND_REM=80,COMMAND_END,COMMAND_GOTO,COMMAND_NEXT,COMMAND_DATA,
-       COMMAND_IF,COMMAND_ELSE,COMMAND_LET,COMMAND_LINE };
+       COMMAND_IF,COMMAND_ELSE,COMMAND_LET,COMMAND_LINE,COMMAND_CLEAR };
 #include "basic_commands.h"
 #define COMMAND_NAME(name,action) name "\0"
 #define COMMAND_ACTION(name,action) action,
@@ -67,6 +67,11 @@ static unsigned char command(register basic* b) {
 #ifdef __CC65__
 #pragma register-vars (on)
 #endif
+static void clear_variables(basic* b) {
+    memset(b->variables,0,sizeof b->variables);
+    b->for_count=b->call_count=0;
+    basic_arrays_clear(b);
+}
 static unsigned char statement(register basic *b)
 {
     int value; unsigned char action=command(b);
@@ -95,6 +100,7 @@ static unsigned char statement(register basic *b)
         if(!b->running && !b->pc.column) b->error=BASIC_SYNTAX;
         else b->request=BASIC_REQUEST_ELSE;
         break;
+    case COMMAND_CLEAR: if(statement_end(b)) clear_variables(b); break;
     case COMMAND_LET: basic_assignment(b); break;
     case COMMAND_LINE: {
         const char* start=b->cursor;
@@ -217,9 +223,9 @@ static void run_loop(register basic* b,unsigned char continuing) {
 #endif
 }
 static void run(basic* b) {
-    memset(b->variables,0,sizeof b->variables); reset_data(b); basic_arrays_clear(b);
+    clear_variables(b); reset_data(b);
     b->pc.row=0; b->pc.column=0; b->running=1;
-    b->for_count=b->call_count=0; run_loop(b,0);
+    run_loop(b,0);
 }
 unsigned char basic_load(basic* b,const char* name) {
     unsigned int at=0,next,used=0,previous=0,n;
@@ -240,7 +246,7 @@ unsigned char basic_load(basic* b,const char* name) {
             if(!write_bytes(b,b->spare,used++,&newline,1)) return b->error;
         }
     }
-    basic_arrays_clear(b); swap_store(b,used); return BASIC_OK;
+    clear_variables(b); swap_store(b,used); return BASIC_OK;
 }
 #ifndef BASIC_ENGINE
 void basic_destroy(basic* b) {
@@ -273,9 +279,16 @@ unsigned char basic_submit(register basic *b,const char *text)
     }
     else if(word(b,"LOAD")) b->request=BASIC_REQUEST_LOAD;
     else if(word(b,"SAVE")) b->request=BASIC_REQUEST_SAVE;
-    else if(word(b,"RUN")) { if(direct_end(b)) run(b); }
-    else if(word(b,"LIST")) { if(direct_end(b)) b->request=BASIC_REQUEST_LIST; }
-    else if(word(b,"NEW")) { if(direct_end(b)) { b->used=0; reset_data(b); basic_arrays_clear(b); } }
+    else if(word(b,"RUN")) {
+        spaces(b);
+        if(*b->cursor) {
+            b->jump=basic_line_number(b);
+            if(!b->used && b->jump) b->error=BASIC_MISSING_LINE;
+        }
+        if(!b->error && direct_end(b)) run(b);
+    }
+    else if(word(b,"LIST")) b->request=BASIC_REQUEST_LIST;
+    else if(word(b,"NEW")) { if(direct_end(b)) { b->used=0; reset_data(b); clear_variables(b); } }
     else if(*b->cursor) { execute(b); if(!b->error && b->jump) b->error=BASIC_UNSUPPORTED; }
     return b->error;
 }

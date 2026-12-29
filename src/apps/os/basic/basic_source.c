@@ -145,7 +145,12 @@ static unsigned char command(register basic_runtime* r) {
     r->module_kind=digit(*p);
     if(r->module_kind || !*p) return 0;
     if(direct(p,"LIST") || direct(p,"SAVE") || direct(p,"LOAD")) return 0;
-    run=(unsigned char)(upper(p[0])=='R' && upper(p[1])=='U' && upper(p[2])=='N' && !*spaces(p+3));
+    run=direct(p,"RUN");
+    if(run) {
+        char* tail=spaces(p+3);
+        while(digit(*tail)) ++tail;
+        if(*spaces(tail)) return BASIC_SYNTAX;
+    }
     if(r->gw_store==BASIC_NO_STORE) {
         if(!basic_store_create("BASIC-GW",BASIC_GW_BYTES,&r->gw_store)) return BASIC_FULL;
         memset(symbols.used,0,sizeof symbols.used);

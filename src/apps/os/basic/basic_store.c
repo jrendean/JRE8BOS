@@ -1,3 +1,8 @@
+/* Bank transfers never re-enter the interpreter. Keep the counters out of
+ * the recursive expression stack on 6502. Each call initializes them. */
+#if defined(__CC65__) && defined(BASIC_CACHE_INPUT)
+#pragma static-locals (on)
+#endif
 #include "basic_io.h"
 #include "app_common.h"
 #include <string.h>

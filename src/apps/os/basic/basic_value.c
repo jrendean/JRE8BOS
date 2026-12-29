@@ -17,7 +17,7 @@ char BASIC_VALUE_CALL upper(char c) BASIC_VALUE_CALL_END { return ASCII_UPPER(c)
 unsigned char BASIC_VALUE_CALL letter(char c) BASIC_VALUE_CALL_END { return (unsigned char)((c&0xDF)-'A')<26; }
 const char* basic_token(register const char* p,register const char* text) {
     while(*text) {
-        if(ASCII_UPPER(*p)!=*text) return 0;
+        if(upper(*p)!=*text) return 0;
         ++p; ++text;
     }
     if(letter(*p) || (unsigned char)(*p-'0')<10 || *p=='$') return 0;
@@ -64,45 +64,60 @@ void basic_arrays_clear(register basic* b) {
 #endif
     if(b->string_store!=BASIC_NO_STORE) b->host.release(b->string_store);
     b->string_store=BASIC_NO_STORE;
-    /* In the guest, /GW borrows the tail of the source service object. */
-    if(b->array_store!=BASIC_NO_STORE && !b->gw) b->host.release(b->array_store);
+    /* The guest borrows the tail of the source service object. */
+#ifndef JRE8BOS_APP
+    if(b->array_store!=BASIC_NO_STORE) b->host.release(b->array_store);
+#endif
     b->array_store=BASIC_NO_STORE; b->array_used=0;
     memset(b->arrays,0,sizeof b->arrays);
 }
 #endif
-unsigned char basic_parse_target(register basic* b,basic_target* target) {
-    register const char* p; unsigned char bytes[2]; unsigned int base,limit; int index;
+unsigned char basic_parse_target(register basic* b,register basic_target* target) {
+    register const char* p; unsigned int base,limit,index;
     spaces(b);
     p=b->cursor;
-    if(!letter(*p)) { b->error=BASIC_SYNTAX; return 0; }
-    target->variable=(unsigned char)(upper(*p++)-'A');
+    target->variable=(unsigned char)((*p++&0xdf)-'A');
+    if(target->variable>=26) goto syntax;
     b->cursor=p;
     if(*p=='$') { b->error=BASIC_TYPE; return 0; }
-    if(letter(*p) || (unsigned char)(*p-'0')<10) {
-        b->error=BASIC_SYNTAX; return 0;
-    }
+    if(letter(*p) || (unsigned char)(*p-'0')<10) goto syntax;
     spaces(b); target->offset=BASIC_SCALAR_OFFSET;
     if(*b->cursor!='(') return 1;
-    ++b->cursor; index=expression(b); spaces(b);
+    ++b->cursor; index=(unsigned int)expression(b); spaces(b);
     if(b->error) return 0;
-    if(*b->cursor!=')') { b->error=BASIC_SYNTAX; return 0; } ++b->cursor;
     if(!b->arrays[target->variable]) { b->error=BASIC_ARRAY; return 0; }
-    if(index<0) { b->error=BASIC_SUBSCRIPT; return 0; }
     base=b->arrays[target->variable]-1;
-    if(!b->host.read(b,b->array_store,base,(char*)bytes,2)) { b->error=BASIC_IO; return 0; }
-    limit=(unsigned int)bytes[0]|((unsigned int)bytes[1]<<8);
+    target->offset=base;
+    limit=(unsigned int)basic_value_get(b,target);
+    if(b->error) return 0;
+    if(limit&0x8000U) {
+        /* Matrix header holds inclusive bounds. Check both coordinates before
+         * flattening so a bad column cannot address the following row. */
+        unsigned int column,width=(limit&255)+1;
+        limit=(limit&0x7fffU)>>8;
+        if(*b->cursor!=',') { b->error=BASIC_SUBSCRIPT; return 0; }
+        ++b->cursor; column=(unsigned int)expression(b); spaces(b);
+        if(b->error) return 0;
+        if(index>limit || column>=width) { b->error=BASIC_SUBSCRIPT; return 0; }
+        limit=(limit+1)*width-1;
+        index=index*width+column;
+    }
+    if(*b->cursor!=')') goto syntax;
+    ++b->cursor;
     /* Validate against initialized storage in either layout. A record needs
      * a bound and at least one cell. Subtract only after ordering the ends. */
     if(base>=b->array_used || limit>BASIC_ARRAY_BYTES/2-2 ||
        (limit+2)*2>b->array_used-base) { b->error=BASIC_IO; return 0; }
     if((unsigned int)index>limit) { b->error=BASIC_SUBSCRIPT; return 0; }
-    target->offset=base+2+(unsigned int)index*2; return 1;
+    target->offset=base+2+index*2; return 1;
+syntax:
+    b->error=BASIC_SYNTAX; return 0;
 }
 static int decode(const char* bytes) {
     /* Sign-extend explicitly, including on wider host ints. */
     return (int)(signed char)bytes[1]*256+(unsigned char)bytes[0];
 }
-int basic_value_get(register basic* b,const basic_target* target) {
+int basic_value_get(register basic* b,register const basic_target* target) {
     char bytes[2];
     if(target->offset==BASIC_SCALAR_OFFSET) return b->variables[target->variable];
     if(!b->host.read(b,b->array_store,target->offset,bytes,2)) { b->error=BASIC_IO; return 0; }
@@ -235,8 +250,8 @@ static int product(register basic *b,unsigned char integer_division)
     }
 }
 static int remainder_term(register basic* b) {
-    int a=product(b,b->gw),v;
-    while(b->gw && !b->error && word(b,"MOD")) {
+    int a=product(b,1),v;
+    while(!b->error && word(b,"MOD")) {
         v=product(b,1);
         if(b->error) return 0;
         if(!v) { b->error=BASIC_DIVZERO; return 0; }
@@ -276,20 +291,12 @@ int expression(register basic *b)
 
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 void basic_assignment(register basic* b) {
-    int value; unsigned char variable; const char* p;
+    const char* p;
     spaces(b); p=b->cursor;
-    if(word(b,"MID$")) { b->cursor=p; b->request=BASIC_REQUEST_ASSIGN; return; }
-    if(!letter(*p)) { b->error=BASIC_SYNTAX; return; }
-    variable=(unsigned char)(upper(*p++)-'A');
-    if(*p=='$') { b->request=BASIC_REQUEST_ASSIGN; return; }
-    while(*p==' ' || *p=='\t') ++p;
-    if(*p=='(') { b->request=BASIC_REQUEST_NUMASSIGN; return; }
-    if(*p!='=') { b->error=BASIC_SYNTAX; return; }
-    b->cursor=p+1; value=expression(b);
-    if(!b->error) b->variables[variable]=value;
+    /* Resolve all numeric targets on the same unwound evaluation stack. */
+    b->request=(*p && p[1]=='$') || basic_token(p,"MID$") ?
+        BASIC_REQUEST_ASSIGN : BASIC_REQUEST_NUMASSIGN;
 }
-#endif
-#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 void basic_numeric_assign(register basic* b) {
     int value; basic_target target;
     if(!basic_parse_target(b,&target)) return; spaces(b);

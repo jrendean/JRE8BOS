@@ -24,28 +24,30 @@ older demo-driven deferrals below describe the integer milestone.
 ### Current implementation
 
 Both emulators accept question-mark PRINT, IF with a direct GOTO target,
-WHILE/WEND, ON branches and numeric SWAP. The /GW profile accepts longer
+WHILE/WEND, ON branches and numeric SWAP. BASIC accepts longer
 integer and string names, percent suffixes, hexadecimal and octal integers,
-infix MOD, integer division and console print zones. The LCD driver supports
+infix MOD, integer division and console print zones. Numeric DIM accepts one or two bounds. CLEAR releases variables and
+arrays, and RUN can take an entry line. The LCD driver supports
 CLEAR, LOCATE and PRINT. DATE$ and TIME$ read a single clock snapshot.
 
-Start with `BASIC /GW BASIC\GWDEMO.BAS`. The [guest checks](../../tests/basic/README.md)
+Start with `BASIC BASIC\GWDEMO.BAS`. The [guest checks](../../tests/basic/README.md)
 cover the example on each emulated CPU. The [language comparison](BASIC_COMPATIBILITY.md)
 tracks manual expectations. Full fractional arithmetic, real variables,
-multiple array bounds and output channels remain open.
+higher-dimensional arrays and output channels remain open.
 
 ### Space for the next language change
 
-The current 6502 engine has 32 bytes free. Device plus BSS has 33 bytes free.
-The 6502 control cache has eight free payload bytes. The source and RTC service
-ends at $7644 including BSS. Keep the $7D00 ceiling,
-512-byte guest stack gate, existing source capacity and four bank object limit.
+The format-23 6502 engine ends at $7CF0 and BASICIO ends at $7CC8.
+The source and clock service ends at $7727 including BSS. Preserve the $7D00
+ceiling, 512-byte guest stack check, program capacity and four bank objects.
+The source service now shares the device image slot. Both CPUs passed
+four warm runs with no SD reads (scalar, array, string and function).
 
 The next real-number prototype should measure the arithmetic kernel separately
 on each CPU. Cover PRINT 7/2, assignment, comparison, conversions, array
 elements, errors and SAVE/LOAD before enabling real values. Preserve checked
-16-bit integer paths for % targets and hardware arguments. The two current
-array layouts are documented in [the language reference](BASIC_REFERENCE.md#long-names-and-integer-suffixes-under-gw).
+16-bit integer paths for % targets and hardware arguments. The two numeric
+array layouts are documented under [DIM](BASIC_REFERENCE.md#dim-and-array-references).
 
 ### First compatibility checks
 
@@ -58,8 +60,8 @@ array layouts are documented in [the language reference](BASIC_REFERENCE.md#long
    Record text, spacing, error line, resulting variable values and file bytes
    where applicable. Use identical inputs on 6502 and Z80. Start with
    integer expressions and PRINT before changing value storage or parsing.
-3. Preserve the current behavior for existing programs. Prototype an explicit
-   dialect selection for conflicting semantics. Measure both compiled frontends,
+3. Use a single GW-BASIC syntax for direct and numbered source. Update
+   examples and test cases alongside language changes. Measure both compiled frontends,
    overlays, bank use, stack and execution time before choosing the design.
    Then prioritize names/types, real math, arrays, control flow and file channels
    according to the accepted version's actual semantics.

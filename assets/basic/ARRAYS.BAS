@@ -8,5 +8,8 @@
 80 PRINT "ARRAY SUM=";S
 90 PRINT "ENDS=";A(0);",";A(5)
 100 PRINT "SCALAR A=";A
-110 END
+110 DIM Grid%(1,2)
+120 Grid%(0,0)=3:Grid%(1,2)=7
+130 PRINT "CORNERS=";Grid%(0,0);",";Grid%(1,2)
+140 END
 200 DATA 1,2,3,4,5,6

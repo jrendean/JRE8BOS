@@ -9,7 +9,7 @@ Microsoft BASIC, QBasic, GW-BASIC, or Commander X16 dialect compatibility.
 
 The [feature matrix](BASIC_COMPATIBILITY.md) separates working, partial and
 planned functionality. The [delivery plan](BASIC_PLAN.md) describes the larger
-language target. In particular, **floating point and multidimensional arrays are not implemented**. The core bitmap/PSG bindings are documented below.
+language target. In particular, **fractional arithmetic remains open**. The core bitmap/PSG bindings are documented below.
 
 ## Contents
 
@@ -45,7 +45,7 @@ program. There is no BASIC HELP or keyword-completion command yet.
 It accepts one filename argument, resolves it through the OS filesystem, and
 does not enter interactive mode after finishing. Success returns app status 0;
 load/runtime errors return status 1. An invalid argument count displays
-`Usage: BASIC [/GW] [file.bas]` and returns nonzero status. No filename extension is added.
+`Usage: BASIC [file.bas]` and returns nonzero status. No filename extension is added.
 
 In interactive mode, enter `BYE` on its own to return to the shell. Its letters
 are case-insensitive, but this session command must have no surrounding spaces
@@ -55,35 +55,19 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-22 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-23 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
-released. In the default launch, DIM may reserve a third object for arrays (two more banks and one
-additional catalog slot; see DIM); string assignment may reserve a fourth
-object (four banks/one slot; see strings). BYE, file-mode completion and fatal overlay
-recovery release all owned objects. Other pre-existing bank objects are retained.
-The /GW profile shares its execution copy and numeric arrays to fit both
-array types and strings in four slots. Peak use is sixteen banks. See
-[long names and integer suffixes](#long-names-and-integer-suffixes-under-gw).
+released. Executing BASIC code allocates a third object for the working copy,
+symbol dictionary and numeric arrays. Strings can allocate one further object.
+Peak use is sixteen banks and four catalog slots. BYE, program exit and fatal
+overlay recovery release the objects that BASIC owns.
+
 SD staging refreshes the corresponding managed emulator image automatically;
 `emulator/run.ps1` also checks for manual staging edits before launch. Reopen
 an existing emulator session to use a refreshed image. See the
 [build/run guide](../../src/apps/os/basic/README.md).
-
-### Choosing GW-style output
-
-Run `BASIC /GW` at the OS prompt for an interactive session, or
-`BASIC /GW BASIC\COUNT.BAS` to load a file, run it and return to the OS.
-The switch is case-insensitive and comes before the optional path. Use a
-drive-qualified path for a file literally called `/GW`. The choice lasts for
-this BASIC invocation, including NEW, LOAD and RUN. SAVE preserves the source.
-Launching BASIC again without the switch restores the original spacing.
-
-The switch currently affects PRINT and ? only. The existing checked 16-bit
-arithmetic, file channels, board bindings and errors still apply. In particular
-`PRINT 7/2` still produces the integer 3. Use all matching revision 18 BASIC
-modules when installing the new frontend.
 
 ## Source syntax and execution
 
@@ -93,8 +77,8 @@ by `...` mean repetition. These notation characters are not typed literally.
 ```text
 numbered-line  := line-number [statement { : statement }...]
 assignment     := [LET] reference = numeric-expression | [LET] string-variable = string-expression
-variable       := one letter A through Z
-reference      := variable [ ( numeric-expression ) ]
+variable       := letter { letter | digit | "." } [ "%" ]
+reference      := variable [ ( numeric-expression [ , numeric-expression ] ) ]
 string-variable := variable $
 line-number    := decimal integer 1 through 32767
 ```
@@ -107,8 +91,9 @@ number is optional, though examples include it for readability.
 
 Use `:` between executable statements. A colon inside any quoted string literal
 is ordinary text. `REM` consumes the rest of its physical line, including any
-colons. Do not put empty statements between colons; a trailing colon is accepted.
-There are no continuation lines, statement labels, apostrophe comments, escape
+colons. An apostrophe outside a quoted literal or DATA field also starts a comment.
+Do not put empty statements between colons; a trailing colon is accepted.
+There are no continuation lines, statement labels, escape
 sequences, or multiline strings.
 
 ```basic
@@ -123,7 +108,8 @@ that line; deleting a nonexistent line does nothing. Editing checks storage
 and line-number limits, but does not validate the statement grammar. Statement
 errors are reported when execution reaches the affected line.
 
-`RUN` starts at the lowest line number, clears numeric scalars and releases all arrays and string values first.
+`RUN` starts at the lowest line number unless you specify a starting line.
+Both forms reset variables and release all arrays and strings.
 Execution continues in numeric line order unless a jump, stop, break or error
 changes it. Reaching the end of the stored program finishes normally. An empty
 program does nothing. After interactive execution, BASIC displays `Ready`.
@@ -138,7 +124,7 @@ saved for the next prompt. There is no resume/CONT operation.
 ## Numbers, variables and expressions
 
 All current numeric values are **signed 16-bit integers**, from -32768 through
-32767. The normal launch accepts decimal integer literals. In /GW, an
+32767. BASIC accepts decimal integer literals. An
 integer can also use a trailing `%`, hexadecimal `&H` or octal `&O` (a bare
 `&` also introduces octal). For example `&HFF` and `&377` are 255. Bit patterns
 32768..65535 represent negative integers. `&H8000` is -32768 and `&HFFFF`
@@ -157,16 +143,15 @@ value if the bank rejects the second write. SWAP requires integer targets.
 
 ### Numeric names
 
-In the default profile there are 26 numeric variables, `A` through `Z`, with no declaration required.
-`a` and `A` name the same variable. Names such as `AA` and `A1` are not
-supported. A$ is a separate string variable, described below. Numeric scalars start at zero when BASIC starts and are reset to zero
-by every RUN. Direct assignments persist between input lines. Program edits,
-NEW, successful LOAD, END, STOP, break and errors do not clear variables.
+Names are case insensitive. See [long names and integer suffixes](#long-names-and-integer-suffixes).
+Numeric scalars start at zero when BASIC starts and are reset to zero
+by RUN, CLEAR, NEW and successful LOAD. Direct assignments persist between
+input lines. END, STOP, break and errors retain current scalar values.
 Starting another BASIC session creates fresh variables.
 
-There are also 26 independent integer array names, `A()` through `Z()`.
-`A` and `A(0)` are distinct values. Arrays require explicit DIM, use one
-zero-based subscript and start with zero-filled elements. Array references
+There are also 26 numeric slots shared by scalar and array names.
+`A` and `A(0)` are distinct values. Arrays require explicit DIM, use one or two
+zero-based subscripts and start with zero-filled elements. Array references
 work in expressions, assignments, INPUT and READ. Subscripts are checked
 integer expressions and contribute to the existing expression-depth limit.
 See DIM below for bounds, memory and lifecycle rules.
@@ -180,9 +165,9 @@ PRINT B$
 A$=A$+" again"
 ```
 
-A$ through Z$ are 26 case-insensitive string names, independent of numeric A..Z
-and integer arrays A()..Z(). No declaration is required; every string starts
-empty. `$` must immediately follow its single letter. AA$ and A1$ are not implemented. String arrays require explicit DIM; comparisons are described below. The eight current
+Up to 26 string names can be in use independently of numeric variables.
+Append `$` directly to the name, as in `Player.Name$` or `A1$`. Scalars start
+empty and require no declaration. String arrays require explicit DIM; comparisons are described below. The eight current
 string-related functions are LEN, ASC, VAL, CHR$, STR$, LEFT$, RIGHT$ and MID$.
 INPUT and READ accept numeric or string targets. LOAD/SAVE still require
 literal filenames; string expressions are not accepted as filenames or prompts.
@@ -212,7 +197,7 @@ item before output, but cannot retract earlier items on a later error.
 
 The first nonempty assignment or string DIM lazily reserves one 65,535-byte
 bank object (four physical banks and one catalog slot). With both source
-stores and numeric arrays active, default BASIC uses fourteen banks and all four catalog
+stores and the execution workspace active, BASIC uses sixteen banks and all four catalog
 slots. Missing capacity gives Out of memory. Scalar slots occupy 13,338 bytes,
 followed by a 130-byte string-array directory. Array elements share the remaining
 space: each reserves one selector byte and two 256-byte length-prefixed records.
@@ -420,6 +405,8 @@ still contributes to latency; see the BASIC execution-speed TODO.
 | Grouping | `(expression)` | Overrides ordinary precedence; nesting is bounded |
 | Unary sign | `+value`, `-value` | One optional sign on an atom; use parentheses for additional signs |
 | Product | `a*b`, `a/b` | Same precedence, evaluated left to right |
+| Integer division | `a\b` | Truncate toward zero after multiplication and division |
+| Remainder | `a MOD b` | Sign follows the dividend |
 | Sum | `a+b`, `a-b` | Same precedence, evaluated left to right |
 | Comparison | `=`, `<>`, `<`, `<=`, `>`, `>=` | One comparison per expression level; returns -1 for true, 0 for false |
 
@@ -431,8 +418,7 @@ the final mathematical result would fit: `30000+30000-30000` fails.
 Chained comparisons such as `A<B<C` are not supported; use a nested condition
 or explicit parentheses where appropriate. LEN, ASC and VAL are the current
 string-related numeric-result functions; DEVICE queries board capabilities.
-Exponentiation, integer-division backslash, MOD,
-AND, OR, NOT and short-circuit Boolean
+Exponentiation and logical AND, OR, NOT, XOR, IMP and EQV
 operators are not implemented in this profile. A condition treats zero as false and every nonzero
 integer as true.
 
@@ -443,8 +429,9 @@ PRINT -7/2
 PRINT 2<3
 ```
 
-The four output lines are `14`, `20`, `-3` and `-1`. Numbers have no implicit
-leading/trailing spaces, leading plus sign or leading zeros.
+The four values are 14, 20, -3 and -1. The first line contains ` 14 `
+including the sign space and trailing space. See [PRINT](#print) for the
+rules on padding and comma zones.
 
 ## Keyword index
 
@@ -455,12 +442,13 @@ without LET and numbered-line editing are also supported syntax.
 | --- | --- | --- |
 | BYE | `BYE` | Exact standalone interactive input; exits to shell |
 | NEW | `NEW` | Standalone direct command |
-| LIST | `LIST` | Standalone direct command |
-| RUN | `RUN` | Standalone direct command |
+| LIST | `LIST [range]` | Direct command, single line or inclusive range |
+| RUN | `RUN [line]` | Start at the requested line or the first line |
+| CLEAR | `CLEAR` | Reset variables, arrays, control stacks and open files |
 | LOAD | `LOAD "path"` | Standalone direct command |
 | SAVE | `SAVE "path"` | Standalone direct command; creates/replaces an ASCII program file |
 | LET | `[LET] A=numeric-expression` or `[LET] A$=string-expression` | Direct execution or stored program |
-| DIM | `DIM A(upper-bound) [, B(upper-bound)...]` | Direct execution or stored program; explicit integer arrays |
+| DIM | `DIM A(upper-bound[,upper-bound]) [, B(upper-bound)...]` | Direct execution or stored program; explicit integer arrays |
 | PRINT, ? | `PRINT [item { ; item | , item }...] [; | ,]` | Direct execution or stored program |
 | REM | `REM [comment]` | Direct execution or stored program |
 | GOTO | `GOTO line-number` | Stored program; a direct jump reports Unsupported |
@@ -489,8 +477,7 @@ without LET and numbered-line editing are also supported syntax.
 | SOUND, EFFECT, MUTE | PSG statements | See sound contracts below |
 
 NEW, LIST, RUN, LOAD and SAVE are not executable program statements and cannot
-be combined with other commands using colons. LIST ranges, RUN start-line
-arguments and LOAD/SAVE option lists are not implemented.
+be combined with other commands using colons. LOAD/SAVE option lists are unsupported.
 
 ## Program and session commands
 
@@ -500,29 +487,42 @@ arguments and LOAD/SAVE option lists are not implemented.
 NEW
 ```
 
-Deletes the entire stored program immediately, without confirmation. Numeric
-scalars and LED state remain unchanged. Arrays and string values are released.
-RUN subsequently clears numeric scalars too.
+Deletes the entire stored program immediately, without confirmation. BASIC
+clears numeric variables, releases arrays and strings, and closes files.
 
 ### LIST
 
 ```basic
 LIST
+LIST 20
+LIST 10-40
+LIST -20
+LIST 30-
 ```
 
-Prints every stored line in numeric order. Original keyword/literal case and
-stored spacing are retained. There are no line-range, paging, file-output or
+With no argument LIST prints every stored line in numeric order. A single
+number lists one line. The optional limits on either side of a hyphen are
+inclusive. A range with no matching records produces no output. Original keyword/literal case and
+stored spacing are retained. There are no paging, file-output or
 renumber options. An empty program produces no listing.
+
+### CLEAR
+
+`CLEAR` releases arrays and strings, zeroes numeric scalars, closes files and
+clears loop and subroutine stacks. The program remains available. Memory-size
+arguments are unsupported.
 
 ### RUN
 
 ```basic
-RUN
+10 Total%=100
+20 PRINT Total%
+RUN 20
 ```
 
-Clears variables, then executes the program from its first line. It does not
-clear or reload source, reset LEDs, or accept a starting line number. Errors
-and Ctrl-C stop execution and return to interactive input. Starting with
+`RUN` clears variables and starts at the first program line. `RUN 20` performs
+the same reset and starts at line 20, so this example prints zero. A missing
+target reports Missing line. Errors and Ctrl-C stop execution and return to interactive input. Starting with
 `BASIC file.bas` performs LOAD followed by RUN and then exits to the shell.
 
 ### LOAD
@@ -599,7 +599,7 @@ LET A=10
 B=A*2+3
 ```
 
-Evaluates a numeric expression and assigns it to a single-letter scalar or dimensioned array element.
+Evaluates a numeric expression and assigns it to a scalar or dimensioned array element.
 LET is optional. There are no multiple assignments, whole-array assignments or
 implicit string/number conversions. String targets use `[LET] A$=string-expression`
 with the rules in the string section above. A failing expression does not assign its
@@ -607,7 +607,7 @@ result. Previously completed statements remain effective after an error.
 
 ### PRINT
 
-With `/GW`, a nonnegative number gets a leading space, a negative number
+A nonnegative number gets a leading space, a negative number
 starts with its minus sign, and each number has a trailing space. A comma
 moves to the next 14-column zone (columns 1, 15, 29, ...). The console uses
 an 80-column logical width and the graphical screen uses 40 cells. A zone
@@ -623,7 +623,7 @@ Generated padding does not count against its length.
 30 PRINT "LEFT";:PRINT "RIGHT"
 ```
 
-With the switch, B starts in column 15 and the second line reads ` 1 -3  0 `.
+B starts in column 15 and the second line reads ` 1 -3  0 `.
 The last line produces `LEFTRIGHT`.
 
 In direct mode and stored programs, `?` at the start of a statement means
@@ -642,9 +642,9 @@ PRINT "WAITING";
 Each item is a numeric expression or a string expression (literal, A$..Z$,
 parentheses and + concatenation). Plain PRINT
 outputs a newline. A semicolon separates items without inserting anything;
-by default a comma inserts exactly one space. A trailing
+a comma advances to the next print zone. A trailing
 semicolon or comma suppresses the final newline; a trailing comma still
-advances to the next zone or inserts its default space. Without a trailing
+advances to the next zone when available. Without a trailing
 separator, PRINT ends with a newline.
 
 Quoted text supports ordinary printable ASCII, including colons, commas and
@@ -653,7 +653,7 @@ A backslash is printed literally:
 `PRINT "A\B"` prints `A\B`. An unterminated literal is a syntax error. PRINT can
 already have output earlier items before discovering an error; a string item
 is evaluated completely before its bytes are printed. Output
-is not rolled back. `?` is not an abbreviation for PRINT.
+is not rolled back.
 
 ### REM
 
@@ -663,7 +663,7 @@ is not rolled back. `?` is not an abbreviation for PRINT.
 ```
 
 Ignores the rest of the physical line. REM may have no comment text. Comments
-occupy program storage. An apostrophe is not a comment introducer.
+occupy program storage. An apostrophe also starts a comment outside quoted text and DATA.
 
 ### GOTO
 
@@ -677,7 +677,7 @@ Later statements on the originating line do not execute. A missing target
 reports `? Missing line in n`, with the originating line number. Direct-mode
 GOTO reports Unsupported; it does not start or resume the stored program.
 
-### Long names and integer suffixes under /GW
+### Long names and integer suffixes
 
 ```basic
 10 Player.Name$="JUNE"
@@ -688,22 +688,21 @@ GOTO reports Unsupported; it does not start or resume the stored program.
 60 PRINT Player.Name$;Score% 'The result is 10
 ```
 
-Start a session with `BASIC /GW` or launch a file with
-`BASIC /GW BASIC\GWDEMO.BAS`. An identifier starts with a letter. Letters,
+Run `BASIC BASIC\GWDEMO.BAS`. An identifier starts with a letter. Letters,
 digits and periods may follow. The first 40 characters are significant,
 ignoring case. Use `%` to declare a signed integer or `$` for a string.
 An unsuffixed name still holds an integer, in a different slot from its
 `%` form. For example, `Score`, `Score%` and `Score$` have separate values.
 Keep keywords separate from names with spaces. An apostrophe introduces a
 comment outside strings and DATA. REM comments and quoted text retain their
-contents. The native profile retains its one-letter grammar.
+contents.
 
-The /GW profile binds up to 26 numeric and 26 string names per session
+BASIC binds up to 26 numeric and 26 string names per session
 dictionary. A scalar and its array can share a name. A 27th distinct name
 of either class reports Program full. RUN builds a fresh dictionary in source
 order. Direct statements after RUN use that dictionary. LIST, SAVE and
 numbered edits work on your original text, preserving capitalization,
-spacing and comments. /GW reserves four additional banks and a single
+spacing and comments. BASIC reserves four additional banks and a single
 catalog entry on demand. The working copy occupies bytes 0..32767, the
 directory occupies 32768..34953 and integer arrays share the remaining
 30,581 bytes. The largest lone array is `DIM A(15288)`. The execution copy shares four banks with the dictionary and numeric
@@ -754,7 +753,7 @@ ON evaluates an integer selector once. GOTO jumps to the selected line and
 GOSUB saves the continuation following the entire list. Targets are literal
 line numbers. Counting starts at one. Zero and values beyond the list fall
 through. Values outside 0..255 give Range/depth error. All entries must parse
-but only the selected line must exist. With `/GW`, `RETURN 60` pops a call
+but only the selected line must exist. `RETURN 60` pops a call
 and continues at line 60. Plain RETURN resumes the saved continuation.
 
 WHILE tests its expression before each iteration. A false result skips to
@@ -877,26 +876,21 @@ line with zeroed variables.
 30 PRINT A(0);",";A(10)
 ```
 
-DIM takes one or more single-letter array names, each with one upper-bound
+DIM takes one or more array names, each with an upper-bound
 integer expression in parentheses. `DIM A(10)` creates eleven elements indexed
 0..10; `DIM A(0)` creates one. Bounds are evaluated once, left to right, when
 each declaration executes. Every new element is zero. The scalar with the
-same letter is unaffected. No implicit DIM, multidimensional arrays, OPTION
+same letter is unaffected. Numeric arrays also accept two bounds. For example,
+`DIM Scores%(2,3)` creates 12 cells. The first upper bound can be 0..127
+and the second 0..255. Both are inclusive. Budget two header bytes plus
+two bytes for each cell. String arrays take one bound. No implicit DIM, OPTION
 BASE, ERASE, REDIM or whole-array assignments are implemented. String DIM uses the separate pool described under String arrays.
 
 An already dimensioned name gives Array already dimensioned and preserves its
-contents. Negative bounds give Subscript out of range. The shared array pool
-has 32,768 bytes: each declaration uses a two-byte bound header plus two bytes
-per element. A single array can have upper bound at most 16,382 (16,383
-elements). A larger bound, insufficient remaining pool space or failed pool
-allocation gives Out of memory. DIM declarations commit individually; earlier
-declarations survive a later failure. Cancellation/transfer failure while
-initializing one declaration does not publish that array. A newly allocated
-pool is released if its first declaration fails.
-
-The first numeric DIM in the default profile reserves one catalog object and two app banks. Together
-with the source/staging stores, that uses ten app banks and three catalog slots. With /GW the numeric pool shares the source workspace.
-Later DIM declarations share the same pool. Unavailable banks/catalog slots
+contents. Negative bounds give Subscript out of range. A numeric array uses two header bytes and two bytes per cell.
+All numeric arrays share 30,581 bytes with a maximum vector bound of 15,288.
+Each declaration commits independently. A failed initialization leaves earlier
+arrays available. Unavailable banks/catalog slots
 are reported as Out of memory; pre-existing objects are retained.
 
 `A(index)` requires DIM and an integer index in 0..its declared upper bound.
@@ -1201,14 +1195,14 @@ state are implemented.
 | Program source | 32,767 bytes total, including stored LF terminators, in a 32 KiB bank object |
 | Input/source line | 79 bytes, including line number, spaces and text; LF excluded |
 | File-command filename literal | 1..79 bytes internally, additionally constrained by the input line and OS path rules |
-| Numeric variables | 26, A..Z |
+| Numeric variables | 26 numeric name slots |
 | Numeric range | -32768..32767 |
 | Line numbers | 1..32767 |
 | Expression depth | Four nested atom evaluations: up to three surrounding parentheses around a simple value |
 | Active FOR loops | Eight total across all calls; each uses a different variable |
 | Pending GOSUB calls | Eight; recursive calls count toward the same limit |
 | INPUT response | One signed decimal integer (79 characters) or string (255 bytes) |
-| Integer arrays | 26 names; one shared 32 KiB pool; maximum single upper bound 16,382 |
+| Integer arrays | 26 names; shared 30,581-byte pool; maximum single upper bound 15,288 |
 | String values | 26 scalars plus DIM string arrays; 255 bytes per value; 65,535-byte object occupying four banks; 101 array elements total |
 
 For example, `PRINT (((1)))` fits the depth limit; `PRINT ((((1))))` exceeds
@@ -1238,7 +1232,7 @@ The staged [COUNT.BAS](../../assets/basic/COUNT.BAS) is:
 ```basic
 10 REM Portable integer-profile example
 20 A=1
-30 PRINT "COUNT ";A
+30 PRINT "COUNT";A
 40 A=A+1
 50 IF A<=5 THEN 30
 60 END
@@ -1316,7 +1310,7 @@ banked source store. No new language keywords are needed for larger programs.
 
 The staged [FLOW.BAS](../../assets/basic/FLOW.BAS) uses nested positive/negative
 loops, GOSUB/RETURN and a zero-iteration loop. Run `BASIC BASIC\FLOW.BAS`.
-It prints `TOTAL=36`, `SUBROUTINE RETURNED`, and `FLOW COMPLETE`. It must not
+It prints `TOTAL= 36 `, `SUBROUTINE RETURNED`, and `FLOW COMPLETE`. It must not
 print `SKIP FAILED`. LOAD/SAVE preserve the ordinary ASCII syntax and do not
 serialize live control stacks.
 
@@ -1325,8 +1319,8 @@ serialize live control stacks.
 [INPUT.BAS](../../assets/basic/INPUT.BAS) asks for two integers and prints their
 checked sum. [DATA.BAS](../../assets/basic/DATA.BAS) sums four stored values, then
 uses RESTORE to reread the first two. Run `BASIC BASIC\INPUT.BAS` or
-`BASIC BASIC\DATA.BAS`. The DATA example prints `DATA SUM=18` and
-`FIRST=3, SECOND=-2`. The INPUT sum must also fit the signed integer range.
+`BASIC BASIC\DATA.BAS`. The DATA example prints `DATA SUM= 18 ` and
+`FIRST= 3 , SECOND=-2 `. The INPUT sum must also fit the signed integer range.
 
 [INPUTSTR.BAS](../../assets/basic/INPUTSTR.BAS) asks for a name and city as text.
 Run `BASIC BASIC\INPUTSTR.BAS`; entering `Grace` and `Zurich` prints
@@ -1336,8 +1330,8 @@ in either answer are retained as entered.
 ### Integer arrays
 
 [ARRAYS.BAS](../../assets/basic/ARRAYS.BAS) fills an array using READ and sums it
-with FOR/NEXT. Run `BASIC BASIC\ARRAYS.BAS`. It prints `ARRAY SUM=21`,
-`ENDS=1,6` and `SCALAR A=99`. SAVE stores source only; live array contents are
+with FOR/NEXT. Run `BASIC BASIC\ARRAYS.BAS`. It prints `ARRAY SUM= 21 `,
+`ENDS= 1 , 6 ` and `SCALAR A= 99 `. SAVE stores source only; live array contents are
 not serialized, and RUN starts with no dimensioned arrays.
 
 ### Strings
@@ -1367,7 +1361,7 @@ calls as ordinary ASCII source.
 ABS(n) returns the magnitude; ABS(-32768) gives Range/depth error. SGN(n)
 returns -1, 0 or 1. MOD(dividend,divisor) is a two-argument function: its
 remainder has the dividend's sign, and a zero divisor gives Division by zero.
-MOD(-32768,-1) returns zero. With `/GW`, use `A\B` for integer division and
+MOD(-32768,-1) returns zero. Use `A\B` for integer division and
 `A MOD B` for the signed remainder. For example, `PRINT -7\2;-7 MOD 2`
 prints -3 and -1. From high to low, precedence is multiplication and slash,
 backslash, MOD, addition and subtraction, then comparison. Same-level chains
@@ -1431,7 +1425,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-22 package: BASIC.COM,
+services as GAME. Install the complete matching format-23 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input
@@ -1531,7 +1525,7 @@ CR returns to column zero; LF starts the next row. Text wraps at column 40,
 clips after row 29; use explicit SCROLL to move the bitmap. Rendering checks Ctrl-C per character.
 `LOCATE x,y` positions the graphical PRINT cursor at zero-based cells x=0..39,
 y=0..29; it requires SCREEN 1. PRINT accepts the same numeric/string expressions,
-comma (one space), semicolon and trailing-newline suppression as console PRINT.
+14-column comma zones, semicolons and newline suppression as console PRINT.
 COLOR sets its foreground; the last CLS color supplies its opaque background.
 SCREEN 1 initializes white on black and homes the cursor; CLS homes it again.
 TEXT has its own explicit cursor/colors and does not move the PRINT cursor.

@@ -33,13 +33,14 @@ static void print_item(register basic* b) {
         }
     }
 #ifdef JRE8BOS_APP
-    if(((basic_runtime*)b)->graphics || b->gw) {
+    {
         m->length=length; m->target.selector=sep;
         m->mid=BASIC_STRING_DISPLAY; b->request=BASIC_REQUEST_COMMIT; return;
     }
-#endif
+#else
     for(i=0;i<length;++i) b->host.putc(basic_string_buffer[i]);
     if(sep!=';') b->host.putc(sep==','?' ':'\n');
+#endif
 }
 
 #ifdef JRE8BOS_APP

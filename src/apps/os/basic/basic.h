@@ -72,7 +72,7 @@ struct basic {
     unsigned int arrays[26],array_used;
     unsigned char array_store,string_store,pending,eval_peak;
     unsigned int random_seed;
-    unsigned char gw,clock_resume;
+    unsigned char clock_resume;
     void (*transfer_capture)(void); /* Fixed app callback immediately before its bounce buffer. */
     /* Keep frequently accessed execution fields within short indexed reach.
      * Only the scratch array grows; every byte remains in fixed frontend RAM. */

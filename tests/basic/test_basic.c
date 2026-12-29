@@ -140,7 +140,12 @@ static void array_tests(void) {
     submit("A(-1)=2",BASIC_SUBSCRIPT); submit("PRINT A(3)",BASIC_SUBSCRIPT);
     submit("PRINT A(32767+1)",BASIC_RANGE); submit("PRINT A(1,2)",BASIC_SYNTAX);
     submit("DIM B(-1)",BASIC_SUBSCRIPT); submit("DIM BB(2)",BASIC_SYNTAX);
-    submit("DIM B(1,2)",BASIC_SYNTAX); submit("DIM B",BASIC_SYNTAX);
+    submit("DIM M(1,2)",0);
+    submit("M(1,2)=37:M(0,0)=-5:PRINT M(0,0);M(0,1);M(1,2)",0);
+    CHECK(!strcmp(output,"-5037\n"));
+    submit("M(0,3)=2",BASIC_SUBSCRIPT); submit("PRINT M(2,0)",BASIC_SUBSCRIPT);
+    submit("PRINT M(1)",BASIC_SUBSCRIPT); submit("PRINT M(0,-1)",BASIC_SUBSCRIPT);
+    submit("DIM N(1,-1)",BASIC_SUBSCRIPT); submit("DIM B",BASIC_SYNTAX);
     submit("DIM B(2),C(B(0)+2)",0);
     submit("A(1)=2:B(A(1))=17:C(1)=B(2)+3:PRINT C(1)",0); CHECK(!strcmp(output,"20\n"));
     keys="bad\r42\r"; submit("I=1:INPUT A(I+1):PRINT A(2)",0); CHECK(strstr(output,"42\n"));
@@ -153,7 +158,7 @@ static void array_tests(void) {
     submit("DIM A(0)",0); submit("NEW",0); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
     fail_create=1; submit("DIM A(1)",BASIC_MEMORY); CHECK(b.array_store==BASIC_NO_STORE && !allocated[2]);
     fail_write=1; submit("DIM A(1)",BASIC_IO); CHECK(!b.arrays[0] && b.array_store==BASIC_NO_STORE && !allocated[2]);
-    cancel_limit=2; submit("DIM A(200)",BASIC_BREAK); cancel_limit=1000;
+    cancel_limit=2; submit("DIM A(175)",BASIC_BREAK); cancel_limit=1000;
     CHECK(!b.arrays[0] && b.array_store==BASIC_NO_STORE && !allocated[2]);
     submit("DIM A(0):A(0)=8",0); fail_write=1; submit("DIM B(1)",BASIC_IO);
     CHECK(!b.arrays[1]); submit("PRINT A(0)",0); CHECK(!strcmp(output,"8\n"));
@@ -256,9 +261,7 @@ static void flow_tests(void) {
     flow_program("10 ON 2 GOTO 20,123\n20 END\n",BASIC_MISSING_LINE,"");
     flow_program("10 WHILE 1:GOSUB 30:END\n30 WHILE 1:RETURN\n",0,"");
     flow_program("10 WHILE 1:WEND\n",BASIC_BREAK,"");
-    b.gw=1;
     flow_program("10 ON 1 GOSUB 100:END\n20 PRINT 7:END\n100 RETURN 20\n",0,"7\n");
-    b.gw=0;
 #else
     submit("FOR I=1 TO 3",BASIC_UNSUPPORTED); submit("NEXT",BASIC_UNSUPPORTED);
     submit("GOSUB 10",BASIC_UNSUPPORTED); submit("RETURN",BASIC_UNSUPPORTED);
@@ -595,6 +598,18 @@ int main(void)
 
 
 
+    submit("10 A=16",0); submit("20 A=A+1:PRINT A",0);
+    submit("LIST 10",0); CHECK(!strcmp(output,"10 A=16\n"));
+    submit("LIST -19",0); CHECK(!strcmp(output,"10 A=16\n"));
+    submit("LIST 15-30",0); CHECK(!strcmp(output,"20 A=A+1:PRINT A\n"));
+    submit("LIST 20-",0); CHECK(!strcmp(output,"20 A=A+1:PRINT A\n"));
+    submit("LIST 11-19",0); CHECK(!used);
+    submit("LIST BAD",BASIC_SYNTAX);
+    submit("RUN 20",0); CHECK(!strcmp(output,"1\n"));
+    submit("RUN 15",BASIC_MISSING_LINE); submit("RUN 20 BAD",BASIC_SYNTAX);
+    submit("DIM M(2,3):M(0,1)=8:CLEAR",0);
+    submit("PRINT M(0,1)",BASIC_ARRAY); submit("PRINT A",0); CHECK(!strcmp(output,"0\n"));
+    submit("NEW",0);
     submit("pRiNt 2+3*4;(2+3)*4",0); CHECK(!strcmp(output,"1420\n"));
     submit("PRINT -32768;32767;(-7/2)",0); CHECK(!strcmp(output,"-3276832767-3\n"));
     submit("PRINT 32767+1",BASIC_RANGE); submit("PRINT -32768/-1",BASIC_RANGE);

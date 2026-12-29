@@ -10,18 +10,20 @@ New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name basic-input-kind -Sources @('tests/basic/input_kind.c','src/apps/os/basic/basic_value.c') -SymbolPrefix input_kind -Z80Define INPUT_KIND_Z80_TEST -Definitions @('BASIC_ENGINE') -ToolRoot $ToolRoot
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $objects=@()
+# The simulator uses a 384-byte program pool. Capacity and cancellation
+# probes scale with this fixture. Guest tests cover full-size bank objects.
 # Use the guest's register declarations in the 64 KiB simulator image. The
 # guest splits this code across overlays and the host links it together.
 foreach($source in @('src/apps/common/app_random.c','src/apps/common/app_capabilities.c','src/apps/os/basic/basic.c','src/apps/os/basic/basic_line_number.c','src/apps/os/basic/basic_report.c','src/apps/os/basic/basic_prepare.c','src/apps/os/basic/basic_value.c','src/apps/os/basic/basic_io.c','src/apps/os/basic/basic_string.c','src/apps/os/basic/basic_string_store.c','src/apps/os/basic/basic_string_target.c','src/apps/os/basic/basic_string_mail.c','src/apps/os/basic/basic_memory.c','src/apps/os/basic/basic_string_commit.c','src/apps/os/basic/basic_string_execute.c')) {
     $object=Join-Path $testRoot ([IO.Path]::GetFileNameWithoutExtension($source)+'.o')
-    & $compiler -t sim65c02 -Ors -DBASIC_PROGRAM_BYTES=512 -DBASIC_STRING_BYTES=13981 -Isrc/apps/os/basic -Isrc/apps/common -c -o $object $source
+    & $compiler -t sim65c02 -Ors -DBASIC_PROGRAM_BYTES=384 -DBASIC_STRING_BYTES=13981 -Isrc/apps/os/basic -Isrc/apps/common -c -o $object $source
     if($LASTEXITCODE -ne 0) { throw "BASIC compilation failed: $source" }
     $objects+=$object
 }
 foreach($fixture in @('basic','if','flow','while','flow-io','data','input','functions','conversions','strings','arrays','compare','mutation','strarray','devices')) {
     $defines=@(if($fixture -eq 'devices'){'-DBASIC_DEVICE_TESTS'}elseif($fixture -eq 'compare'){'-DBASIC_COMPARE_TESTS'}elseif($fixture -eq 'mutation'){'-DBASIC_MUTATION_TESTS'}elseif($fixture -eq 'strarray'){'-DBASIC_STRARRAY_TESTS'}elseif($fixture -eq 'arrays'){'-DBASIC_ARRAY_TESTS'}elseif($fixture -eq 'strings'){'-DBASIC_STRING_TESTS'}elseif($fixture -eq 'input'){'-DBASIC_INPUT_TESTS'}elseif($fixture -eq 'functions'){@('-DBASIC_FUNCTION_TESTS','-DBASIC_SUBSTRING_TESTS')}elseif($fixture -eq 'conversions'){'-DBASIC_FUNCTION_TESTS'}elseif($fixture -eq 'if'){'-DBASIC_IF_TESTS'}elseif($fixture -eq 'data'){@('-DBASIC_FLOW_TESTS','-DBASIC_FLOW_IO_TESTS','-DBASIC_DATA_TESTS')}elseif($fixture -eq 'while'){@('-DBASIC_FLOW_TESTS','-DBASIC_WHILE_TESTS')}elseif($fixture -eq 'flow-io'){@('-DBASIC_FLOW_TESTS','-DBASIC_FLOW_IO_TESTS')}elseif($fixture -eq 'flow'){'-DBASIC_FLOW_TESTS'})
     $fixtureObject=Join-Path $testRoot "$fixture-fixture.o"
-    & $compiler -t sim65c02 -Ors -DBASIC_PROGRAM_BYTES=512 -DBASIC_STRING_BYTES=13981 -Isrc/apps/os/basic -Isrc/apps/common @defines -c -o $fixtureObject tests/basic/test_basic.c
+    & $compiler -t sim65c02 -Ors -DBASIC_PROGRAM_BYTES=384 -DBASIC_STRING_BYTES=13981 -Isrc/apps/os/basic -Isrc/apps/common @defines -c -o $fixtureObject tests/basic/test_basic.c
     if($LASTEXITCODE -ne 0) { throw "BASIC fixture compilation failed: $fixture" }
     $binary=Join-Path $testRoot "$fixture-tests"
     # The monolithic simulator fixture has no guest overlays. Reserve 1 KiB

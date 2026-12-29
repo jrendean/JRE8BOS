@@ -44,7 +44,7 @@ static void call_statement(register basic* b,unsigned char request) {
             if(*b->cursor!=',') break;
             ++b->cursor;
         }
-    } else if(!returning || (b->gw && !basic_boundary(b->cursor))) {
+    } else if(!returning || !basic_boundary(b->cursor)) {
         target=basic_line_number(b); if(b->error) return;
     }
     basic_spaces(b);
@@ -347,16 +347,30 @@ static void led_statement(basic* b) {
 void basic_io_execute(basic* b,basic_source_read read) {
     unsigned char request=b->request; b->request=0;
     if(request==BASIC_REQUEST_LIST) {
-        unsigned int at=0,n,i;
-        while(at<b->used) {
-            if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
-            n=b->used-at; if(n>BASIC_IO_BYTES) n=BASIC_IO_BYTES;
-            if(!b->host.read(b,b->active,at,b->io,n)) { b->error=BASIC_IO; return; }
-            for(i=0;i<n;++i) b->host.putc(b->io[i]); at+=n;
+        unsigned int first=0,last=32767,at=0,next,n;
+        const char* end;
+        basic_spaces(b);
+        if(*b->cursor && *b->cursor!='-') {
+            first=last=basic_line_number(b); basic_spaces(b);
         }
-        return;
+        if(*b->cursor=='-') {
+            ++b->cursor; basic_spaces(b);
+            last=*b->cursor?basic_line_number(b):32767;
+            basic_spaces(b);
+        }
+        if(b->error) return;
+        if(*b->cursor) { b->error=BASIC_SYNTAX; return; }
+        end=b->cursor;
+        while(at<b->used) {
+            if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; break; }
+            if(!record(b,read,at,&next)) break;
+            b->cursor=line; n=basic_line_number(b);
+            if(b->error || n>last) break;
+            if(n>=first) { output(b,line); b->host.putc('\n'); }
+            at=next;
+        }
+        b->cursor=end; return;
     }
-
     if(request==BASIC_REQUEST_INPUT) input(b);
     else if(request==BASIC_REQUEST_READ || request==BASIC_REQUEST_READ_MORE)
         read_values(b,read,(unsigned char)(request==BASIC_REQUEST_READ_MORE));

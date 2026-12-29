@@ -20,7 +20,7 @@ static unsigned char display_checkpoint(void) {
     return 0;
 }
 
-/* No evaluator frame survives a graphics or GW console transfer. */
+/* No evaluator frame survives a graphics or console transfer. */
 static void emit(register basic_runtime* r,unsigned int length) {
     const unsigned char* p=(const unsigned char*)basic_string_message.value;
     if(r->graphics) {
@@ -42,22 +42,21 @@ static void display_item(register basic_runtime* r) {
         if(!basic_store_read(&r->interpreter,r->service_store,BASIC_STATE_OFFSET+offsetof(basic_device_state,color),
                              (char*)&r->text_cursor.foreground,2)) { r->interpreter.error=BASIC_IO; return; }
     }
-    if(r->interpreter.gw && basic_string_message.start) {
+    if(basic_string_message.start) {
         if(*bytes!='-') { memmove(bytes+1,bytes,n); bytes[0]=' '; ++n; }
         bytes[n++]=' ';
     }
     if(basic_string_message.target.selector=='\n') bytes[n++]='\n';
     emit(r,n);
     if(!r->interpreter.error && basic_string_message.target.selector==',') {
-        if(r->interpreter.gw) pad=(unsigned char)(14-r->print_column%14);
-        if(r->interpreter.gw && r->print_column+pad>=(r->graphics?40:80)) { pad=1; bytes[0]='\n'; }
+        pad=(unsigned char)(14-r->print_column%14);
+        if(r->print_column+pad>=(r->graphics?40:80)) { pad=1; bytes[0]='\n'; }
         else memset(bytes,' ',pad);
         emit(r,pad);
     }
 }
 
 static unsigned char submit(register basic_runtime* r) {
-    if(!r->interpreter.gw) return BASIC_OP_SUBMIT;
     r->interpreter.request=BASIC_REQUEST_SOURCE; r->module_kind=8; return BASIC_OP_IO;
 }
 static unsigned char prompt(register basic_runtime* r) {
@@ -114,17 +113,15 @@ static unsigned char next(register basic_runtime* r) {
     if(r->phase==1) {
         if(r->interpreter.error) { basic_report(&r->interpreter); return BASIC_OP_DONE; }
         argc=app_get_args(arguments,argv,APP_MAX_ARGS);
-        r->interpreter.clock_resume=r->interpreter.gw=r->print_column=r->lcd_ready=0;
-        if(argc>1 && argv[1][0]=='/' && (argv[1][1]|32)=='g' &&
-           (argv[1][2]|32)=='w' && !argv[1][3]) { r->interpreter.gw=1; --argc; }
-        if(argc>2) { app_puts("Usage: BASIC [/GW] [file.bas]\n"); r->interpreter.error=BASIC_SYNTAX; return BASIC_OP_DONE; }
+        r->interpreter.clock_resume=r->print_column=r->lcd_ready=0;
+        if(argc>2) { app_puts("Usage: BASIC [file.bas]\n"); r->interpreter.error=BASIC_SYNTAX; return BASIC_OP_DONE; }
         r->file_mode=(unsigned char)(argc==2);
         if(r->file_mode) {
-            if(strlen(argv[1+r->interpreter.gw])>=sizeof r->interpreter.text) { r->interpreter.error=BASIC_FULL; return BASIC_OP_DONE; }
-            strcpy(r->interpreter.text,argv[1+r->interpreter.gw]);
+            if(strlen(argv[1])>=sizeof r->interpreter.text) { r->interpreter.error=BASIC_FULL; return BASIC_OP_DONE; }
+            strcpy(r->interpreter.text,argv[1]);
             r->phase=2; return BASIC_OP_LOAD;
         }
-        app_puts("JRE8BOS BASIC integer prototype\nBYE returns to JRE8BOS\n");
+        app_puts("JRE8BOS BASIC\nBYE returns to JRE8BOS\n");
     } else if(r->phase==2) {
         if(r->interpreter.error) { basic_report(&r->interpreter); return BASIC_OP_DONE; }
         strcpy(r->interpreter.text,"RUN"); r->module_kind=0; r->phase=4; return submit(r);

@@ -1,9 +1,10 @@
 ## GW-BASIC source comparisons
 
 In the 64 KiB cc65 simulator, enable the register declarations as in the
-guest and keep the full 1 KiB simulator stack. The loop fixture rejects
-attempts to allocate a string object. The numeric array, string storage and
-editing fixtures still exercise their original limits. Run `make test_basic`
+guest and keep the full 1 KiB simulator stack. The shared program pool is 384
+bytes in these fixtures. The array guest case fills the numeric pool. The simulator checks matrix
+shape, row isolation, signed indexes and declaration errors. The loop fixture rejects
+attempts to allocate a string object. The array and editing fixtures cover exact capacity and cancellation. Run `make test_basic`
 for this group. The guest release harness runs the cases below on both CPUs.
 
 `-Case gw-demo` launches the staged GWDEMO.BAS and compares its console
@@ -13,13 +14,13 @@ message, player name and final score against the emulated character display.
 repeated RUN, direct access after RUN, NEW and cleanup with only four slots.
 
 `-Case gw-bases` checks hexadecimal and octal constants, percent suffixes,
-invalid literals and indexed numeric SWAP in an actual /GW guest session.
+invalid literals and indexed numeric SWAP in a guest session.
 
-`-Case gw-names` checks long variables, integer suffixes, comments, program
-source preservation, re-edit, LOAD/SAVE and launching a file with /GW.
+`-Case gw-names` checks long variables, integer suffixes, comments, ranged LIST, program
+source preservation, re-edit, LOAD/SAVE and launching a file from the OS prompt.
 
-`-Case gw-loops` checks nested skipped loops, re-evaluated string conditions,
-computed branches, indexed calls and a /GW targeted RETURN in stored programs.
+`-Case gw-loops` checks CLEAR, RUN from a line, nested skipped loops, re-evaluated string conditions,
+computed branches, indexed calls and a targeted RETURN in stored programs.
 
 `-Case rtc` checks DATE$ and TIME$ against emulated clock registers, snapshots,
 substring handling, stopped and unpowered clocks, and recovery.
@@ -30,8 +31,8 @@ integer writes, row and screen wraps, invalid statements and a final clear.
 `-Case gw-integer` checks signed division, MOD precedence, numeric preparation,
 division errors and protection of BASICEXT from SAVE on each CPU.
 
-`-Case gw-print` checks launch selection, print zones, signed integer spacing,
-statement continuation and return to default PRINT on a cached relaunch.
+`-Case gw-print` checks plain BASIC startup, print zones, signed integer spacing,
+statement continuation and identical PRINT rules after a cached relaunch.
 
 `-Case gw-source` checks direct and numbered question-mark PRINT, mixed string
 output, IF/GOTO with both outcomes and target syntax through the guest shell.
@@ -40,7 +41,7 @@ With the active BASIC images and guest harness built, run
 `./tests/basic/smoke.ps1 -Case gw-baseline`. Each program in the
 [comparison table](../../docs/basic/BASIC_COMPATIBILITY.md#gw-basic-323-source-comparison)
 runs alone with line 10 replaced and NEW between cases. This fixture checks the
-default integer behavior, including output before syntax errors. Keep this
+current numeric output, including the known truncation of 7/2. Keep this
 baseline separate from verified reference results.
 
 Hardware-accepted on both systems (2026-12-03): [PSG effects](../../docs/completed/PSG_EFFECTS.md), all four focused commands passed; no further hardware check remains for this batch. Earlier completed BASIC/audio procedures below are historical, not recurring hardware requests.

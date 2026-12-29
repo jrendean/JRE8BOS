@@ -49,8 +49,10 @@ static void poll(basic_runtime* r) {
 static void execute(register basic_runtime* r) {
     static const unsigned int colors[16]={0,0x00A,0x0A0,0x0AA,0xA00,0xA0A,0xA50,0xAAA,
                                          0x555,0x55F,0x5F5,0x5FF,0xF55,0xF5F,0xFF5,0xFFF};
-    register basic* b=&r->interpreter; int v[5]; unsigned char n,valid=1; register unsigned char i;
+    register basic* b=&r->interpreter; int v[5]; unsigned char n; register unsigned char i;
     const char *name,*resume=0; register const char *scan;
+    static const unsigned char minimum[]={0,0,0,1,0,1,2,4,3,2,3,0,2};
+    static const unsigned char maximum[]={0,0,1,1,1,1,3,5,4,2,5,0,2};
     static const char names[]="POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0PALETTE\0SOUND\0MUTE\0EFFECT\0";
     /* Keep dispatch reads explicit for the Z80 compiler's switch optimizer. */
     volatile unsigned char command=0;
@@ -84,18 +86,7 @@ static void execute(register basic_runtime* r) {
         }
         n=basic_arguments(b,v,5);
         if(!b->error && !basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
-        if(!b->error) {
-            if(command==1 || command==11) valid=n==0;
-            else if(command==2 || command==4) valid=n<=1;
-            else if(command==3 || command==5) valid=n==1;
-            else if(command==6) valid=n==2 || n==3;
-            else if(command==7) valid=n==4 || n==5;
-            else if(command==8) valid=n==3 || n==4;
-            else if(command==9 || command==12) valid=n==2;
-            else if(command==10) valid=n>=3;
-            else valid=0;
-            if(!valid) b->error=BASIC_SYNTAX;
-        }
+        if(!b->error && (n<minimum[command] || n>maximum[command])) b->error=BASIC_SYNTAX;
         if(!b->error && command>=4 && command<=9 && !r->graphics) b->error=BASIC_UNSUPPORTED;
         if(!b->error) switch(command) {
         case 1: poll(r); break;

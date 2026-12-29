@@ -98,9 +98,9 @@ They capture decisions made during hardware bring-up and FAT/system-size work.
   Keep source in bank objects and variables/transfer buffers below `$4000`;
   switch code only after
   the engine returns. Deploy BASIC.COM/BASIC.OVL/BASICCTL.OVL/BASICDEV.OVL/
-  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/BASICFIL.OVL/BASICEXT.OVL/BASICRTC.OVL/FWRITE.OVL together (BASIC private format 22; shared FWRITE format 12); preserve
+  BASICIO.OVL/BASICSTR.OVL/BASICMEM.OVL/BASICFIL.OVL/BASICEXT.OVL/BASICRTC.OVL/FWRITE.OVL together (BASIC private format 23; shared FWRITE format 12); preserve
   the per-region build/CRC checks and 512-byte stack gate. See APP_OVERLAYS.md.
-  The format-22 engine cache may retain only proven immutable CODE/RODATA.
+  The format-23 engine cache may retain only proven immutable CODE/RODATA.
   Keep mutable initialized DATA in its checked first-page prefix; account for
   every replacing module's payload and BSS, and fully invalidate unpinned writes.
   Changes to linker layout, writable code or compiler/runtime sections must update

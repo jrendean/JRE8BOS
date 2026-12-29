@@ -24,7 +24,7 @@ static basic_runtime runtime={
 };
 #define interpreter runtime.interpreter
 #define input interpreter.text
-static unsigned char cache_valid;
+static unsigned char cache_valid,device_slot_owner;
 /* Page-rounded high-water extent overwritten since a verified engine image. */
 static unsigned char engine_dirty;
 static unsigned char io_store=BASIC_NO_STORE;
@@ -211,7 +211,6 @@ static void release_object(unsigned char id) {
 static void cleanup(void) {
     release_object(runtime.gw_store);
     release_object(interpreter.string_store);
-    if(!interpreter.gw) release_object(interpreter.array_store);
     release_object(interpreter.active);
     release_object(interpreter.spare);
 }
@@ -254,18 +253,23 @@ static const module modules[9]={
     {{BASIC_MEM_BYTES,BASIC_MEM_ENTRY,BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES},49152U,APP_OVERLAY_BASICMEM,32,"\\OS\\BASICMEM.OVL",31,DIRTY_PAGES(BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES)},
     {{BASIC_FIL_BYTES,BASIC_FIL_ENTRY,BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES},49152U,APP_OVERLAY_BASICFIL,64,"\\OS\\BASICFIL.OVL",31,DIRTY_PAGES(BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES)},
     {{BASIC_EXT_BYTES,BASIC_EXT_ENTRY,BASIC_EXT_BSS,BASIC_EXT_BSS_BYTES},49152U,APP_OVERLAY_BASICEXT,128,"\\OS\\BASICEXT.OVL",31,DIRTY_PAGES(BASIC_EXT_BSS,BASIC_EXT_BSS_BYTES)},
-    {{BASIC_RTC_BYTES,BASIC_RTC_ENTRY,BASIC_RTC_BSS,BASIC_RTC_BSS_BYTES},0,APP_OVERLAY_BASICRTC,0,"\\OS\\BASICRTC.OVL",255,DIRTY_PAGES(BASIC_RTC_BSS,BASIC_RTC_BSS_BYTES)}
+    {{BASIC_RTC_BYTES,BASIC_RTC_ENTRY,BASIC_RTC_BSS,BASIC_RTC_BSS_BYTES},BASIC_DEVICE_OFFSET,APP_OVERLAY_BASICRTC,2,"\\OS\\BASICRTC.OVL",253,DIRTY_PAGES(BASIC_RTC_BSS,BASIC_RTC_BSS_BYTES)}
 };
 #ifdef __CC65__
 #pragma register-vars (on)
 #endif
 static void* load_module(unsigned char index) {
     register const module* m=&modules[index]; void* api; unsigned char mask=m->mask;
-    unsigned char store=index>=4?io_store:index>=2?interpreter.spare:state_store;
+    unsigned char store=mask<4?state_store:index>=4?io_store:interpreter.spare;
     unsigned int bytes=m->exact[0];
     if(index!=2 && m->pages>engine_dirty) engine_dirty=m->pages;
     if(index==2 && engine_dirty<DIRTY_PAGES(APP_OVERLAY_BASE+BASIC_ENGINE_BYTES,0))
         bytes=(unsigned int)engine_dirty<<8;
+    /* The device and source services share the image above saved device
+     * state. An owner change invalidates the old image before any write. */
+    if(mask==2 && index!=device_slot_owner) {
+        cache_valid&=253; device_slot_owner=index;
+    }
     if((cache_valid&mask) && basic_module_restore(store,m->offset,(void*)APP_OVERLAY_BASE,bytes)) {
         memset((void*)m->exact[2],0,m->exact[3]); api=(void*)m->exact[1];
     } else {

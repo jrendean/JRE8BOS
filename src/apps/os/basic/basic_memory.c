@@ -111,16 +111,31 @@ void basic_string_dimension(basic*,unsigned char,unsigned int);
 
 #if defined(__CC65__) && defined(BASIC_CACHE_INPUT)
 #pragma register-vars (on)
+/* Statements here can evaluate expressions, but none can recursively
+ * invoke a statement from this module. Keep their frames off the C stack. */
+#pragma static-locals (on)
 #endif
 static void dimension(register basic* b) {
-    unsigned char variable,id,fresh,header[2],string; unsigned int base,bytes,at,end_offset,n;
-    int bound;
+    unsigned char variable,id,header[2],string; unsigned int base,bytes,at,end_offset,n;
+    int bound,second;
+#ifndef JRE8BOS_APP
+    unsigned char fresh;
+#endif
     for(;;) {
         basic_spaces(b);
         if(!basic_letter(*b->cursor)) { b->error=BASIC_SYNTAX; return; }
         variable=(unsigned char)(basic_upper(*b->cursor++)-'A'); string=(unsigned char)(*b->cursor=='$'); if(string) ++b->cursor; basic_spaces(b);
         if(*b->cursor!='(') { b->error=BASIC_SYNTAX; return; }
         ++b->cursor; bound=basic_expression(b); basic_spaces(b); if(b->error) return;
+        if(!string && *b->cursor==',') {
+            ++b->cursor; second=basic_expression(b); basic_spaces(b);
+            if(b->error) return;
+            if((unsigned int)bound>127 || (unsigned int)second>255) { b->error=BASIC_SUBSCRIPT; return; }
+            header[0]=(unsigned char)second; header[1]=(unsigned char)(128+bound);
+            bound=(int)((bound+1U)*(second+1U)-1U);
+        } else {
+            header[0]=(unsigned char)bound; header[1]=(unsigned char)((unsigned int)bound>>8);
+        }
         if(*b->cursor!=')') { b->error=BASIC_SYNTAX; return; }
         ++b->cursor; basic_spaces(b);
         if(!basic_boundary(b->cursor) && *b->cursor!=',') { b->error=BASIC_SYNTAX; return; }
@@ -135,32 +150,39 @@ static void dimension(register basic* b) {
         bytes=((unsigned int)bound+2)*2; base=b->array_used;
         id=b->array_store;
 #ifdef JRE8BOS_APP
-        if(b->gw) {
+        {
             basic_runtime* r=(basic_runtime*)b;
             if(id==BASIC_NO_STORE) {
                 id=r->gw_swapped?b->active:r->gw_store;
                 base=BASIC_GW_ARRAY_START;
             }
             if(id==BASIC_NO_STORE || bytes>BASIC_GW_BYTES-base) { b->error=BASIC_MEMORY; return; }
-        } else
-#endif
+        }
+#else
         if(bytes>BASIC_ARRAY_BYTES-base) { b->error=BASIC_MEMORY; return; }
+#endif
+#ifndef JRE8BOS_APP
         fresh=(unsigned char)(id==BASIC_NO_STORE);
         if(fresh && !b->host.create("BASIC-AR",BASIC_ARRAY_BYTES,&id)) { b->error=BASIC_MEMORY; return; }
+#endif
         end_offset=base+bytes; memset(b->io,0,sizeof b->io);
         for(at=base+2;at<end_offset;at+=n) {
             n=end_offset-at; if(n>BASIC_IO_BYTES) n=BASIC_IO_BYTES;
             if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; break; }
             if(!b->host.write(b,id,at,b->io,n)) { b->error=BASIC_IO; break; }
         }
-        header[0]=(unsigned char)bound; header[1]=(unsigned char)((unsigned int)bound>>8);
         if(!b->error && !b->host.write(b,id,base,(const char*)header,2)) b->error=BASIC_IO;
-        if(b->error) { if(fresh) b->host.release(id); return; }
+        if(b->error) {
+#ifndef JRE8BOS_APP
+            if(fresh) b->host.release(id);
+#endif
+            return;
+        }
         b->array_store=id; b->array_used=end_offset; b->arrays[variable]=base+1;
         if(*b->cursor!=',') return; ++b->cursor;
     }
 }
-static void file(basic* b,unsigned char operation) {
+static void file(register basic* b,unsigned char operation) {
     const char* start; char name[BASIC_LINE_BYTES]; unsigned int length=0;
     basic_spaces(b);
     if(operation==BASIC_REQUEST_FILES && basic_boundary(b->cursor)) { name[0]=0; goto ready; }
@@ -201,7 +223,7 @@ ready:
 #endif
     } else { strcpy(b->text,name); b->pending=BASIC_PENDING_LOAD; }
 }
-void basic_memory_execute(basic* b) {
+void basic_memory_execute(register basic* b) {
     unsigned char request=b->request; b->request=0;
     if(request==BASIC_REQUEST_RANDOMIZE) {
         int seed=basic_expression(b); basic_spaces(b);

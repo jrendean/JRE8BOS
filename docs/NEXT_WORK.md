@@ -18,7 +18,7 @@ with no production fix claimed. Reopen only on recurrence.
 The owner also completed the RAYCAST campaign (3) using only the controller.
 
 **6: BASIC** targets GW-BASIC 3.23 numbered ASCII source. Both emulators now run
-the [/GW sample](../assets/basic/GWDEMO.BAS) with long names and integer
+the [BASIC sample](../assets/basic/GWDEMO.BAS) with long names and integer
 types, indexed branches, loops and character LCD output. Integer SWAP, typed
 literals and clock reads also have guest coverage. Continue with real arithmetic,
 array bounds and file output. See the [current gaps](basic/BASIC_NEXT_WORK.md).

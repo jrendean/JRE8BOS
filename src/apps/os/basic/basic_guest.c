@@ -40,13 +40,13 @@ static void bind(basic_host* host) {
     host->read=basic_store_read; host->write=basic_store_write; host->load=load;
 }
 void basic_guest_init(basic* b,const basic_host* frontend) {
-    basic_host host;
+    static basic_host host;
     host=*frontend;
     bind(&host);
     basic_init(b,&host);
 }
 
-/* Array targets can recurse. Unwind the interpreter before evaluating them,
+/* Numeric targets can recurse. Unwind the interpreter before evaluating them,
  * then resume in the same engine image instead of swapping BASICMEM twice. */
 static unsigned char finish(basic* b) {
     while(b->request==BASIC_REQUEST_NUMASSIGN && !b->error) {

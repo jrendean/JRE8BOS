@@ -1,4 +1,4 @@
-# BASIC feasibility profile
+# BASIC compatibility with GW-BASIC 3.23
 
 The finite initial integer release scope and acceptance gates are defined in
 [BASIC_RELEASE_CHECKLIST.md](completed/BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
@@ -21,17 +21,19 @@ and Z80 guests at 10 MHz. Enter each line in direct mode, use RUN, then NEW
 before the next case. For comparison, start each reference case at column one
 with the same console width. Record exact spaces, signs and line endings.
 Run `tests/basic/smoke.ps1 -Case gw-baseline` with a current guest harness.
-The last column lists expected semantics pending a GW-BASIC 3.23 reference run.
+The reference column records the manual expectations. The slash division
+row is the remaining difference in this set. An original GW-BASIC binary has
+yet to be run for comparison.
 
 | Numbered source line | Default launch | Reference behavior to verify |
 | --- | --- | --- |
 | `10 PRINT 7/2` | 3 | 3.5 |
-| `10 PRINT -7\2` | Prints `-7`, then syntax error on line 10 | -3 |
-| `10 PRINT 10 MOD 4` | Prints `10`, then syntax error on line 10 | 2 using infix MOD |
-| `10 PRINT "A","B"` | B starts at column 3 | B starts at column 15 |
+| `10 PRINT -7\2` | -3 | -3 |
+| `10 PRINT 10 MOD 4` | 2 | 2 using infix MOD |
+| `10 PRINT "A","B"` | B starts at column 15 | B starts at column 15 |
 | `10 PRINT "A";"B"` | AB | AB |
-| `10 SCORE%=42:PRINT SCORE%` | Syntax error on line 10 | 42 |
-| `10 DIM A(2,3):A(2,3)=7:PRINT A(2,3)` | Syntax error on line 10 | 7 at the inclusive upper bounds |
+| `10 SCORE%=42:PRINT SCORE%` | 42 | 42 |
+| `10 DIM A(2,3):A(2,3)=7:PRINT A(2,3)` | 7 | 7 at the inclusive upper bounds |
 
 Compare [arithmetic precedence](https://kayprojournal.com/images/7/7d/GW-Basic_UG_3.2.pdf#page=36)
 and [PRINT zones](https://gw-basic.netlify.app/files/tuts/gw-man/print).
@@ -43,20 +45,17 @@ sequences and graphical PRINT while adding GW-BASIC behavior.
 Both guests accept the question-mark abbreviation for PRINT and the
 `IF expression GOTO line [ELSE arm]` form. Run `gw-source` to check direct
 and stored execution on both CPUs. The original `gw-baseline` cases still
-describe the integer profile. Shared decimal scanning keeps 1..32767 line
+describe the integer implementation. Shared decimal scanning keeps 1..32767 line
 numbers and the -32768 literal distinct. Relative to the preceding build,
 6502 BASIC/BASICIO/BASICSTR images changed by -66/-157/-10 bytes, and Z80
 by -111/-254/-21 bytes. Other 6502 image changes were BASICDEV -10,
 BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 17 bytes free before the GW output changes below.
 
-## GW output selection
+## Launch and PRINT
 
-`BASIC /GW [path]` selects numeric sign/trailing spaces and 14-column comma
-zones for PRINT and ?. The original integer language remains the default.
-With /GW, the long name and integer suffix probe prints 42. Fractional division and multiple array bounds remain open. Both
-launch forms use the same matching private format 22 package. Read the
-[PRINT rules](BASIC_REFERENCE.md#print) for console and graphical limits.
+`BASIC [path]` uses one syntax for direct and stored programs. Use a matching
+private format 23 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
 to 8077 bytes and BASICSTR from 15087 to 15103. Z80 BASICCTL grew from 5195
@@ -81,18 +80,18 @@ ordinary console still emits directly.
 | PSG audio | SOUND with checked raw frequency/volume/waveform/route; MUTE and automatic ownership cleanup |
 | Sprite resource | SPRLOAD quoted path[,image] loads four exact 128-byte raw 16x16 4bpp resources; SPRITE x,y[,visible[,slot[,image]]] selects one of four resources for four logical instances (hardware 0,2,3,4), with checked coordinates and shared cleanup. Initial one-image instances are hardware-accepted; four-resource extension also hardware-accepted on both systems (GFXCHK.BAS, 2026-12-02) |
 | Execution from file | `BASIC file.bas`; runs then returns to shell, nonzero on error |
-| Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST`, `NEW`, `RUN` |
-| Numbers | Signed 16-bit checked integers; single-letter A..Z scalars; initially zero, reset on RUN |
-| Arrays | Explicit one-dimensional `DIM A(upper)`; zero-based inclusive bounds, zero-filled integer values, separate scalar/array names, one lazy 32 KiB pool |
+| Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST [range]`, `NEW`, `CLEAR`, `RUN [line]` |
+| Numbers | Signed 16-bit checked integers; 26 named scalars; initially zero, reset by RUN, CLEAR, NEW and LOAD |
+| Arrays | Explicit numeric `DIM A(upper)` or `DIM A(row,column)`; zero-based inclusive bounds, zero-filled integer values, separate scalar/array names, 30,581-byte shared pool |
 | Expressions | LEN/ASC/VAL in all numeric expression contexts; parentheses, unary sign, `+ - * /`; division truncates toward zero; comparisons `= <> < <= > >=` return -1/0 |
-| Strings | A$..Z$, initially empty; [LET] assignment, + concatenation, parentheses; 255-byte checked values; one lazy four-bank string pool, no implicit conversion |
+| Strings | 26 named strings, initially empty; [LET] assignment, + concatenation, parentheses; 255-byte checked values; one lazy four-bank string pool, no implicit conversion |
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
 | String functions | LEN/ASC/VAL return integers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
 | Integer math/random | ABS/SGN, two-argument MOD, RANDOMIZE and bounded RND; deterministic 16-bit stream, checked errors, prepared results retained during reparsing |
-| Output | `PRINT` or `?` numeric and string expressions; semicolon concatenates/suppresses final newline; comma inserts one space by default or advances to the next zone with /GW |
+| Output | `PRINT` or `?` numeric and string expressions; semicolon concatenates/suppresses final newline; comma advances to a 14-column zone |
 | Flow | `REM`, colon-separated statements, `GOTO line`, `ON n GOTO list`, `IF expr GOTO line [ELSE arm]`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
 | Loops | `WHILE expression` and `WEND`, `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
-| Subroutines | `GOSUB line`, `ON n GOSUB list`, `RETURN` and optional target under /GW. same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
+| Subroutines | `GOSUB line`, `ON n GOSUB list`, `RETURN` and optional target by line number. Same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
 | Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal integer or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |
 | Program data | Mixed integer/quoted-string `DATA` lists, `READ A[,B$(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
@@ -118,16 +117,16 @@ separately from active release gates.
 
 The `gw-storage` case uses a named numeric array alongside a string, reruns
 the program, inspects both from the prompt, then uses numeric and string
-arrays together after NEW. Both profiles fit the board's four catalog slots.
-One /GW workspace occupies four banks and supplies 30,581 bytes of numeric
+arrays together after NEW. All values fit the board's four catalog slots.
+One execution workspace occupies four banks and supplies 30,581 bytes of numeric
 array space. The final odd byte cannot hold an additional integer.
 
 ## Integer literals and SWAP
 
-In /GW, hexadecimal and octal constants use a 16-bit two's-complement
+Hexadecimal and octal constants use a 16-bit two's-complement
 interpretation. The `gw-bases` guest case checks signed boundaries, malformed
 tokens, quoted source, percent constants and swapping variables with indexed
-values. SWAP accepts integer targets in both profiles. String SWAP is open.
+values. SWAP accepts integer targets. String SWAP is open.
 
 ## Source names
 
@@ -136,7 +135,7 @@ mixed case, embedded periods, apostrophe comments, file launches and the
 original spelling after RUN, LIST, SAVE, LOAD and editing. Execution uses
 one integer slot per distinct numeric name and one string slot per distinct
 string name. The GW-BASIC manual describes a larger type system and significant-name rules. The local limits
-are in the [language reference](BASIC_REFERENCE.md#long-names-and-integer-suffixes-under-gw).
+are in the [language reference](BASIC_REFERENCE.md#long-names-and-integer-suffixes).
 
 ## Clock functions
 
@@ -149,29 +148,29 @@ are outside the read-only interface. Device failures report Unsupported.
 ## Character display
 
 `LCD CLEAR`, `LCD LOCATE x,y` and `LCD PRINT expression` use the same 20×4
-controller and coordinates on both machines, including under /GW. The
+controller and coordinates on both machines. The
 `lcd` case exercises all four rows through the emulated bus and checks
 that malformed statements preserve the display. Physical acceptance of
 `BASIC BASIC\LCD.BAS` is pending on both boards.
 
 ## GW integer operators
 
-The /GW profile evaluates `-7\2` as -3 and `10 MOD 4` as 2. The
+BASIC evaluates `-7\2` as -3 and `10 MOD 4` as 2. The
 `gw-integer` guest case covers signs, chained operators, mixed precedence,
 integer limits, zero divisors and an assignment using LEN. The default
 launch preserves the baseline program results above. Slash still truncates
-in both profiles, so expressions involving fractional operands remain open.
+on both CPUs, so expressions involving fractional operands remain open.
 
-BASICEXT handles expression preparation in private format 22. BASICSTR remains
+BASICEXT handles expression preparation in private format 23. BASICSTR remains
 responsible for string assignment and PRINT. The new role uses the existing
 file/media and memory cache slot, which can cause more SD reads when a program
-alternates those operations with prepared expressions. The 6502 build leaves
-34 bytes in BASICDEV and 34 bytes in the fixed frontend with the existing
-stack reserves. No additional bank is required.
+alternates those operations with prepared expressions. On 6502 the private format 23 build has 16 bytes available in BASIC,
+56 bytes in BASICIO and 67 bytes in the fixed frontend, including BSS.
+Both processor builds passed the memory gate. No additional bank is required.
 
 ## Required later slices
 
-The eleven-file format-22 package is documented in APP_OVERLAYS.md. Source
+The eleven-file format-23 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -193,7 +192,7 @@ use logical offsets and are not saved. Deploy all eleven matching package files.
   Measured worst-case stack use remains open.
 - Compare candidate C interpreters using both compilers and the same fixtures;
   measure numeric runtime, code, BSS and worst-case stack before promotion.
-- Richer INPUT/file channels, multidimensional arrays,
+- Richer INPUT/file channels, higher-dimensional arrays,
   real arithmetic, math functions, structured source and procedures.
 - Real arithmetic is needed by the trajectory-game goal; this prototype's
   integer division is not the proposed final default `/` behavior.
@@ -201,7 +200,7 @@ use logical offsets and are not saved. Deploy all eleven matching package files.
   additional device queries. LCD output and read-only RTC functions are available. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-22 caches.
+  Separate historical version-10 measurements from the current format-23 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

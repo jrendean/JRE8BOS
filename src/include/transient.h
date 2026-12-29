@@ -33,4 +33,9 @@ typedef struct {
 
 #define transient_cache ((transient_cache_t*)TRANSIENT_CACHE_ADDR)
 
+/* Private SYSTEM / OS/TAB.COM exchange. Loading this helper invalidates the
+ * cached filename, whose first byte holds the insertion index until return.
+ * The helper edits transient_command_line and exits with the new cursor or 0. */
+#define shell_tab_cursor (*(volatile unsigned char*)TRANSIENT_CACHE_ADDR)
+
 #endif

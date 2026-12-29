@@ -126,6 +126,30 @@ int main(int argc,char **argv)
         goto finished;
     }
     wait(0,"A:\\>");
+    if(!strcmp(test,"shell-no-tab")) {
+        offset=command("STA\tTUS\r","A:\\>");
+        CHECK(strstr(serial+offset,"STATUS\r\nstatus $00"));
+        goto finished;
+    }
+    if(!strcmp(test,"shell-complete")) {
+        /* These are actual shell submissions. A returned suffix must traverse
+         * the COM call gate, update the editable line and survive tokenization. */
+        offset=command("BADNAME\r","A:\\>");CHECK(strstr(serial+offset,"Unknown: BADNAME"));
+        offset=command("sta\t\r","A:\\>");CHECK(strstr(serial+offset,"staTUS \r\nstatus $01"));
+        offset=command("ec\tmarker\r","A:\\>");CHECK(strstr(serial+offset,"\r\nmarker\r\n"));
+        offset=command("ECHO A:/ga\tze\t\r","A:\\>");CHECK(strstr(serial+offset,"\r\nA:/gaMES/zeD.TXT\r\n"));
+        offset=command("ECHO GAMES/BE\t\r","A:\\>");CHECK(strstr(serial+offset,"\r\nGAMES/BERRY\r\n"));
+        offset=command("ECHO GAMES/B\t\r","A:\\>");CHECK(strstr(serial+offset,"\r\nGAMES/B\r\n"));
+        offset=command("ECHO nonexistent\t\r","A:\\>");CHECK(strstr(serial+offset,"\r\nnonexistent\r\n"));
+        offset=command("ECHO B:/GAMES/ZE\t\r","A:\\>");CHECK(strstr(serial+offset,"\r\nB:/GAMES/ZE\r\n"));
+        offset=command("CD ga\t\r","A:\\GAMES>");
+        offset=command("ec\tze\t\r","A:\\GAMES>");CHECK(strstr(serial+offset,"\r\nzeD.TXT\r\n"));
+        offset=command("ECHO GUEST1\r","A:\\GAMES>");
+        offset=command("PWD\r","A:\\GAMES>");
+        offset=command("ec\033[A\r","A:\\GAMES>");CHECK(strstr(serial+offset,"\r\nGUEST1\r\n"));
+        CHECK(!machine->mmu.bank_enabled);
+        goto finished;
+    }
     if(!strcmp(test,"bench-wide")) {
         offset=command("BENCH FILE BENCH.BIN 2\r","A:\\>");
         CHECK(strstr(serial+offset,"2 reps 158 reads 80000 bytes"));

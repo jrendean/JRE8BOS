@@ -2,6 +2,8 @@
 #include "boot_services.h"
 #if defined(JRE8BOS_SYSTEM)
 #include "sys_input.h"
+#include "commands.h"
+#include "transient.h"
 #include "sys_util.h"
 #include <string.h>
 #endif
@@ -95,7 +97,7 @@ void console_dump_pair(const char* name, unsigned int value) {
 #if defined(JRE8BOS_SYSTEM)
 
 #define CONSOLE_HISTORY_COUNT 4
-#define CONSOLE_HISTORY_MAX   96
+#define CONSOLE_HISTORY_MAX TRANSIENT_CMDLINE_MAX
 #define CONSOLE_VERA_REG_ADDR_L 0x00
 #define CONSOLE_VERA_REG_ADDR_M 0x01
 #define CONSOLE_VERA_REG_ADDR_H 0x02
@@ -209,32 +211,50 @@ static void console_editor_hide_vera_cursor(void) {
     }
 }
 
-static void console_editor_replace(char* buffer,
-                                   int* length,
-                                   int* cursor,
-                                   const char* replacement,
-                                   int replacement_length,
-                                   int maxlen) {
-    int i;
-    int old_length = *length;
+#ifdef __CC65__
+/* Replacement and navigation finish synchronously and never call back into
+ * the editor. Keep their scratch out of the software stack on 6502. */
+#pragma static-locals(push, on)
+#endif
+/* Keep the shared prefix on screen. Echo only the changed tail, erase
+ * excess old cells and position the cursor on the restored draft/word. */
+static void console_editor_replace(char* buffer, int* length, int* cursor,
+                                   const char* replacement, int position, int maxlen) {
+    int first=0, end=sys_strlen(replacement), old=*length;
+    if(end>=maxlen) end=maxlen-1;
+    while(first<end && buffer[first]==replacement[first]) ++first;
+    if(first>*cursor) first=*cursor;
+    console_editor_move_left(*cursor-first);
+    console_editor_copy(buffer,replacement,end);
+    *length=end;
+    for(;first<end;++first) console_putc(buffer[first]);
+    while(first<old) { console_putc(' '); ++first; }
+    *cursor=position<end?position:end;
+    console_editor_move_left(first-*cursor);
+}
 
-    if (replacement_length >= maxlen) {
-        replacement_length = maxlen - 1;
-    }
-
-    console_editor_move_left(*cursor);
-    for (i = 0; i < old_length; i++) {
-        console_putc(' ');
-    }
-    console_editor_move_left(old_length);
-
-    console_editor_copy(buffer, replacement, replacement_length);
-    *length = replacement_length;
-    *cursor = replacement_length;
-    for (i = 0; i < replacement_length; i++) {
-        console_putc(buffer[i]);
+/* Offset zero is the draft. Search the original prefix through the cursor,
+ * never the text of the last returned match. */
+static unsigned char console_history_find(unsigned char offset, unsigned char older,
+                                          unsigned char prefix) {
+    unsigned char next=offset,i;
+    const char* entry;
+    for (;;) {
+        if(older) {
+            if(next==console_history_count) return offset;
+            ++next;
+        } else if(!--next) return 0;
+        entry=console_history[(console_history_next+CONSOLE_HISTORY_COUNT-next)%CONSOLE_HISTORY_COUNT];
+        for(i=0;i<prefix;++i) {
+            if(sys_ascii_upper_char(entry[i])!=sys_ascii_upper_char(console_history_draft[i])) break;
+        }
+        if(i==prefix) return next;
     }
 }
+
+#ifdef __CC65__
+#pragma static-locals(pop)
+#endif
 
 static void console_editor_insert(char* buffer, int* length, int* cursor, char character) {
     int i;
@@ -273,10 +293,8 @@ static void console_editor_delete(char* buffer, int* length, int* cursor) {
 static void console_getline_editor(char* buffer, int maxlen, unsigned char history_enabled) {
     int i = 0;
     int cursor = 0;
-    unsigned char history_browsing = 0;
     unsigned char history_offset = 0;
-    int draft_length = 0;
-    int draft_cursor = 0;
+    unsigned char draft_cursor = 0;
 
     if (buffer == 0 || maxlen < 2) {
         return;
@@ -298,8 +316,14 @@ static void console_getline_editor(char* buffer, int maxlen, unsigned char histo
         }
 
         if (event.type == SYS_INPUT_EVENT_CHAR) {
-            if (i < maxlen - 1) {
-                history_browsing = 0;
+            if (history_enabled && event.character=='\t') {
+                unsigned char position=commands_complete(buffer,(unsigned char)cursor);
+                if(position && position<maxlen && sys_strlen(transient_command_line)<(unsigned int)maxlen) {
+                    history_offset=0;
+                    console_editor_replace(buffer,&i,&cursor,transient_command_line,position,maxlen);
+                }
+            } else if (i < maxlen - 1) {
+                history_offset = 0;
                 console_editor_insert(buffer, &i, &cursor, event.character);
             }
             console_editor_draw_vera_cursor();
@@ -308,7 +332,7 @@ static void console_getline_editor(char* buffer, int maxlen, unsigned char histo
 
         if (event.type == SYS_INPUT_EVENT_BACKSPACE) {
             if (cursor > 0) {
-                history_browsing = 0;
+                history_offset = 0;
                 cursor--;
                 console_putc('\b');
                 console_editor_delete(buffer, &i, &cursor);
@@ -335,46 +359,20 @@ static void console_getline_editor(char* buffer, int maxlen, unsigned char histo
             continue;
         }
 
-        if (!history_enabled || console_history_count == 0) {
-            console_editor_draw_vera_cursor();
-            continue;
-        }
-
-        if (event.type == SYS_INPUT_EVENT_UP) {
-            unsigned char index;
-
-            if (!history_browsing) {
-                draft_length = i;
-                draft_cursor = cursor;
-                console_editor_copy(console_history_draft, buffer, i);
-                history_browsing = 1;
-                history_offset = 0;
-            } else if (history_offset + 1 < console_history_count) {
-                history_offset++;
+        if (history_enabled && (event.type==SYS_INPUT_EVENT_UP ||
+                               (event.type==SYS_INPUT_EVENT_DOWN && history_offset))) {
+            unsigned char next;
+            if(!history_offset) {
+                draft_cursor=(unsigned char)cursor;
+                console_editor_copy(console_history_draft,buffer,i);
             }
-            index = (unsigned char)((console_history_next + CONSOLE_HISTORY_COUNT - 1 -
-                                     history_offset) % CONSOLE_HISTORY_COUNT);
-            console_editor_replace(buffer, &i, &cursor, console_history[index],
-                                   (int)sys_strlen(console_history[index]), maxlen);
-            console_editor_draw_vera_cursor();
-            continue;
-        }
-
-        if (event.type == SYS_INPUT_EVENT_DOWN && history_browsing) {
-            if (history_offset != 0) {
-                unsigned char index;
-
-                history_offset--;
-                index = (unsigned char)((console_history_next + CONSOLE_HISTORY_COUNT - 1 -
-                                         history_offset) % CONSOLE_HISTORY_COUNT);
-                console_editor_replace(buffer, &i, &cursor, console_history[index],
-                                       (int)sys_strlen(console_history[index]), maxlen);
-            } else {
-                console_editor_replace(buffer, &i, &cursor, console_history_draft,
-                                       draft_length, maxlen);
-                cursor = draft_cursor;
-                console_editor_move_left(i - cursor);
-                history_browsing = 0;
+            next=console_history_find(history_offset,event.type==SYS_INPUT_EVENT_UP,draft_cursor);
+            if(next!=history_offset) {
+                history_offset=next;
+                console_editor_replace(buffer,&i,&cursor,
+                    next?console_history[(console_history_next+CONSOLE_HISTORY_COUNT-next)%CONSOLE_HISTORY_COUNT]:
+                         console_history_draft,
+                    next?maxlen:draft_cursor,maxlen);
             }
         }
         console_editor_draw_vera_cursor();
@@ -386,7 +384,7 @@ void console_getline(char* buffer, int maxlen) {
 }
 
 void console_getline_shell(char* buffer, int maxlen) {
-    console_getline_editor(buffer, maxlen, 1);
+    console_getline_editor(buffer, maxlen>CONSOLE_HISTORY_MAX?CONSOLE_HISTORY_MAX:maxlen, 1);
 }
 
 #else

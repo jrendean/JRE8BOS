@@ -10,6 +10,8 @@ $runRoot=Join-Path $repoRoot ('output/tests/basic/smoke/'+[guid]::NewGuid().ToSt
 New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
 foreach($board in $Machine) {
     $cases=if($OnlyCase){$OnlyCase}elseif($Benchmark){@('benchmark')}elseif($ArraysOnly){@('arrays')}elseif($StringsOnly){@('strings')}elseif($ConversionsOnly){@('conversions')}elseif($FunctionsOnly){@('conversions','functions','str-missing','str-corrupt','str-wrongcpu','str-truncated','str-oldversion')}elseif($IoOnly){@('io','string-data','string-input','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}elseif($Full){@('normal')}else{@('smoke')}
+    # The default boot harness also exercises SYSTEM's command-line editor.
+    if($cases -eq 'smoke' -and !$OnlyCase) { $cases+=@('shell-no-tab','shell-complete') }
     foreach($case in $cases) {
     $staged=Join-Path $runRoot "$board-$case"
     New-Item -ItemType Directory -Path $staged | Out-Null
@@ -17,6 +19,17 @@ foreach($board in $Machine) {
     Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.COM") -Destination (Join-Path $staged 'OS/BASIC.COM')
     Copy-Item -LiteralPath (Join-Path $SystemRoot "$board/system.bin") -Destination (Join-Path $staged 'SYSTEM.BIN')
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/$board/ECHO.COM") -Destination (Join-Path $staged 'OS/ECHO.COM')
+    if($case -eq 'shell-complete' -or $case -eq 'shell-no-tab') {
+        $helper=Join-Path $staged 'OS/TAB.COM'
+        if($case -eq 'shell-complete') {
+            Copy-Item (Join-Path $NativeRoot "$board/TAB.COM") $helper -Force
+            foreach($file in 'BERRY.TXT','BERRY2.TXT','BALL.TXT','ZED.TXT'){
+                [IO.File]::WriteAllText((Join-Path $staged "GAMES/$file"),$file)
+            }
+        } elseif(Test-Path -LiteralPath $helper){Remove-Item -LiteralPath $helper}
+        # This namesake would echo the draft if Tab were resolved through CWD.
+        Copy-Item (Join-Path $repoRoot "output/$board/ECHO.COM") (Join-Path $staged 'TAB.COM')
+    }
     if($case -eq 'bench-wide') {
         Copy-Item -LiteralPath (Join-Path $NativeRoot "$board/BENCH.COM") -Destination (Join-Path $staged 'DIAG/BENCH.COM')
         [IO.File]::WriteAllBytes((Join-Path $staged 'BENCH.BIN'),(New-Object byte[] 40000))

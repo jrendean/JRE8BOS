@@ -9,7 +9,7 @@
 #include "sys_input.h"
 #include "os.h"
 
-#define INPUT_BUFFER 96
+#define INPUT_BUFFER TRANSIENT_CMDLINE_MAX
 #define MAX_COMMAND_ARGS 20
 
 #define TRANSIENT_MAX_BYTES TRANSIENT_MAX_SIZE
@@ -141,51 +141,32 @@ static unsigned char shell_uses_supported_drive(const char* path) {
     return (unsigned char)(path[1] != ':' || sys_ascii_upper_char(path[0]) == 'A');
 }
 
+/* Only unqualified 8.3 names reach the cache, so the bounded, terminated
+ * lookup key limits the comparison even if an app changed its cached copy. */
 static unsigned char transient_cache_matches(const char* filename) {
-    transient_cache_t* cache = transient_cache;
-    unsigned int i = 0;
-
-    if (!cache->valid) {
-        return 0;
-    }
-
-    while (filename[i] != '\0' || cache->filename[i] != '\0') {
-        if (filename[i] != cache->filename[i]) {
-            return 0;
-        }
-        i++;
-        if (i >= sizeof(transient_cache->filename)) {
-            return 0;
-        }
-    }
-
-    return 1;
+    return transient_cache->valid && !sys_strcmp(filename,transient_cache->filename);
 }
 
 static void transient_set_command_line(const char* command_line) {
-    sys_strncpy(transient_command_line, command_line, TRANSIENT_CMDLINE_MAX - 1);
-    transient_command_line[TRANSIENT_CMDLINE_MAX - 1] = '\0';
+    sys_strcopy(transient_command_line, command_line, TRANSIENT_CMDLINE_MAX);
 }
 
-static void transient_run_cached(const char* command_line) {
-    transient_cache_t* cache = transient_cache;
-
+static unsigned char transient_run(const char* command_line) {
     transient_set_command_line(command_line);
     os_transient_return_code = 0;
-    trace_puts("Running cached $");
+    trace_puts("Running $");
     trace_put_hex16(TRANSIENT_LOAD_ADDR);
     trace_putc('\n');
     os_transient_cleanup();
     system_run_program(TRANSIENT_LOAD_ADDR);
     os_transient_cleanup();
-    shell_last_status = os_transient_return_code;
+    return os_transient_return_code;
 }
 
 static void transient_update_cache(const char* filename, unsigned int file_size) {
     transient_cache_t* cache = transient_cache;
 
-    sys_strncpy(cache->filename, filename, sizeof(cache->filename) - 1);
-    cache->filename[sizeof(cache->filename) - 1] = '\0';
+    sys_strcopy(cache->filename, filename, sizeof(cache->filename));
     cache->file_size = file_size;
     cache->valid = 1;
 }
@@ -235,10 +216,27 @@ static unsigned char build_transient_filename(const char* command, char* filenam
     return 1;
 }
 
+/* A failed read can partially overwrite even a previously cached COM. */
+static fat_status_t transient_load(void) {
+    unsigned int bytes_read;
+    transient_cache->valid = 0;
+    return fat_read_file_bytes(&media_file_entry, 0, (unsigned char*)TRANSIENT_LOAD_ADDR,
+                               (unsigned int)media_file_entry.file_size, &bytes_read);
+}
+
+/* Tab must never execute a same-named program in the working directory.
+ * The normal command status belongs to the last submitted command. */
+unsigned char commands_complete(const char* line, unsigned char cursor) {
+    if (fat_find_path("OS/TAB.COM", &media_file_entry) != FAT_OK) return 0;
+    if (media_file_entry.is_dir || media_file_entry.file_size == 0 || media_file_entry.file_size > TRANSIENT_MAX_BYTES) return 0;
+    if (transient_load() != FAT_OK) return 0;
+    shell_tab_cursor = cursor;
+    return transient_run(line);
+}
+
 static unsigned char try_transient_command(const char* command_line, const char* command) {
     char filename[OS_PATH_MAX];
     fat_status_t status;
-    unsigned int bytes_read;
     unsigned char cacheable = (unsigned char)!os->path_has_separator(command);
 
     if (!build_transient_filename(command, filename, sizeof(filename))) {
@@ -246,73 +244,35 @@ static unsigned char try_transient_command(const char* command_line, const char*
     }
 
     if (cacheable && transient_cache_matches(filename)) {
-        transient_run_cached(command_line);
+        shell_last_status = transient_run(command_line);
         return 1;
     }
 
     status = os_find_path(filename, &media_file_entry);
-    if (status == FAT_ERR_NOTFOUND && cacheable) {
-        sys_strcopy(transient_path, "OS/", sizeof(transient_path));
-        sys_strcopy(transient_path + 3, filename, sizeof(transient_path) - 3);
-        status = fat_find_path(transient_path, &media_file_entry);
-    }
-    if (status == FAT_ERR_NOTFOUND && cacheable) {
-        sys_strcopy(transient_path, "DIAG/", sizeof(transient_path));
-        sys_strcopy(transient_path + 5, filename, sizeof(transient_path) - 5);
-        status = fat_find_path(transient_path, &media_file_entry);
-    }
-    if (status == FAT_ERR_NOTFOUND && cacheable) {
-        sys_strcopy(transient_path, "UTILS/", sizeof(transient_path));
-        sys_strcopy(transient_path + 6, filename, sizeof(transient_path) - 6);
-        status = fat_find_path(transient_path, &media_file_entry);
+    if (cacheable) {
+        static const char* const paths[] = { "OS/", "DIAG/", "UTILS/" };
+        unsigned char i;
+        for (i=0; i<3 && status==FAT_ERR_NOTFOUND; ++i) {
+            unsigned int n=sys_strlen(paths[i]);
+            sys_strcopy(transient_path, paths[i], sizeof(transient_path));
+            sys_strcopy(transient_path+n, filename, sizeof(transient_path)-n);
+            status=fat_find_path(transient_path,&media_file_entry);
+        }
     }
     if (status == FAT_ERR_NOTFOUND) {
         return 0;
     }
-    if (status != FAT_OK) {
-        shell_print_fat_error("Transient", filename, status);
-        shell_last_status = 1;
-        return 1;
+    if (status == FAT_OK && media_file_entry.file_size <= TRANSIENT_MAX_BYTES) {
+        status = transient_load();
+        if (status == FAT_OK) {
+            if (cacheable) transient_update_cache(filename, (unsigned int)media_file_entry.file_size);
+            shell_last_status = transient_run(command_line);
+            return 1;
+        }
     }
-    if (media_file_entry.file_size > TRANSIENT_MAX_BYTES) {
-        console_puts(filename);
-        console_puts(" too large\n");
-        shell_last_status = 1;
-        return 1;
-    }
-
-    trace_puts("Loading ");
-    trace_puts(filename);
-    trace_puts(" to $");
-    trace_put_hex16(TRANSIENT_LOAD_ADDR);
-    trace_putc('\n');
-
-    /* Any load replaces (or may partially replace) the transient image. */
-    transient_cache->valid = 0;
-    status = fat_read_file_bytes(&media_file_entry,
-                                 0,
-                                 (unsigned char*)TRANSIENT_LOAD_ADDR,
-                                 (unsigned int)media_file_entry.file_size,
-                                 &bytes_read);
-    if (status != FAT_OK) {
-        shell_print_fat_error("Transient", filename, status);
-        shell_last_status = 1;
-        return 1;
-    }
-
-    transient_set_command_line(command_line);
-    if (cacheable) {
-        transient_update_cache(filename, bytes_read);
-    }
-    os_transient_return_code = 0;
-
-    trace_puts("Running $");
-    trace_put_hex16(TRANSIENT_LOAD_ADDR);
-    trace_putc('\n');
-    os_transient_cleanup();
-    system_run_program(TRANSIENT_LOAD_ADDR);
-    os_transient_cleanup();
-    shell_last_status = os_transient_return_code;
+    if (status != FAT_OK) shell_print_fat_error("Transient", filename, status);
+    else { console_puts(filename); console_puts(" too large\n"); }
+    shell_last_status = 1;
     return 1;
 }
 

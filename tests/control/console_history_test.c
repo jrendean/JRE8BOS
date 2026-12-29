@@ -1,4 +1,5 @@
 #include "console.h"
+#include "commands.h"
 #include "platform.h"
 #include "sys_input.h"
 #include <assert.h>
@@ -58,6 +59,11 @@ static void read(char* buffer, int capacity, unsigned char history) {
 static void line(const char* s) {
     char buffer[96];text(s);read(buffer,sizeof buffer,1);assert(!strcmp(s,buffer));
 }
+static unsigned char tab_calls;
+unsigned char commands_complete(const char* line,unsigned char cursor) {
+    (void)line; (void)cursor; ++tab_calls;
+    return 0; /* Missing helper. Real COM round trips use the guest fixture. */
+}
 static void run(void) {
     char buffer[97];unsigned char i;
     text("abc");key(SYS_INPUT_EVENT_LEFT,0);key(SYS_INPUT_EVENT_LEFT,0);
@@ -77,6 +83,18 @@ static void run(void) {
     read(buffer,96,1);assert(!strcmp(buffer,"dra!ft")); /* draft and cursor restored */
     for(i=0;i<10;++i) key(SYS_INPUT_EVENT_UP,0);
     read(buffer,96,1);assert(!strcmp(buffer,"gamma")); /* oldest retained, bounded */
+    line("TYPE ONE");line("DIR");line("type two");line("CD OS");
+    text("ty");key(SYS_INPUT_EVENT_UP,0);key(SYS_INPUT_EVENT_UP,0);
+    key(SYS_INPUT_EVENT_UP,0);
+    read(buffer,96,1);assert(!strcmp(buffer,"TYPE ONE"));
+    text("ty");key(SYS_INPUT_EVENT_UP,0);key(SYS_INPUT_EVENT_UP,0);
+    key(SYS_INPUT_EVENT_DOWN,0);read(buffer,96,1);assert(!strcmp(buffer,"TYPE ONE"));
+    text("ty!!");key(SYS_INPUT_EVENT_LEFT,0);key(SYS_INPUT_EVENT_LEFT,0);
+    key(SYS_INPUT_EVENT_UP,0);key(SYS_INPUT_EVENT_DOWN,0);text("X");
+    read(buffer,96,1);assert(!strcmp(buffer,"tyX!!"));
+    text("missing");key(SYS_INPUT_EVENT_UP,0);text("\t");
+    read(buffer,96,1);assert(!strcmp(buffer,"missing") && tab_calls==1);
+    text("X\t");read(buffer,96,0);assert(!strcmp(buffer,"X\t") && tab_calls==1);
     line("abcdefghijk");
     buffer[8]='!';key(SYS_INPUT_EVENT_UP,0);read(buffer,8,1);
     assert(!strcmp(buffer,"abcdefg") && buffer[8]=='!');

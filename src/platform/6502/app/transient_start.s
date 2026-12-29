@@ -5,12 +5,20 @@
 
 .segment "STARTUP"
 
+; OS/TAB runs inside console_getline_shell. Ordinary COMs may overwrite
+; the submitted draft. Preserve its live cc65 stack page during completion.
+.ifdef SHELL_EDIT_HELPER
+stack_top = __RAM_START__ + __RAM_SIZE__ - $100
+.else
+stack_top = __RAM_START__ + __RAM_SIZE__
+.endif
+
 _transient_start:
         cld
 
-        lda     #<(__RAM_START__ + __RAM_SIZE__)
+        lda     #<stack_top
         sta     c_sp
-        lda     #>(__RAM_START__ + __RAM_SIZE__)
+        lda     #>stack_top
         sta     c_sp+1
 
         lda     #<__BSS_RUN__

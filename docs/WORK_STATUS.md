@@ -39,6 +39,15 @@ only HELP changes in that batch, to describe DIAG lookup. ROM and stage0 remain 
 SYSTEM grows 79 bytes on 6502 and 67 bytes on Z80. Managed staging preserves
 unrelated card files and removes only obsolete aliases of the staged app.
 Targeted staging and diagnostic guest/capture checks cover this migration.
+At the shell prompt, type a prefix and press Up/Down to search the four saved
+lines. Down past the newest match restores the draft and cursor. With an empty
+prefix, Up starts with the newest command. Tab at the end of a word extends
+its common prefix, ignoring ASCII case. Try `sta<Tab>` or `TYPE A:/OS/HE<Tab>`.
+Unique directories get a slash. Bare commands include built-ins and COM names
+from the current directory, OS, DIAG and UTILS. Tab loads `A:/OS/TAB.COM` on
+demand and replaces the cached program. Missing helpers leave the draft intact.
+Deploy SYSTEM.BIN, OS/HELP.COM and OS/TAB.COM together.
+
 The filesystem/shell batch now provides sector-boundary COPY/MOVE cancellation,
 replacement without deleting the existing destination first, directory-slot
 self-copy rejection and an optional shared write-at service. Existing write and

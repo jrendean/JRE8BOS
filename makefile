@@ -68,7 +68,7 @@ ifeq ($(DEBUGOUTPUT),1)
 DEBUG_DEFS = -DDEBUGOUTPUT
 endif
 
-APP_OS_NAMES = HELP TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI EDIT
+APP_OS_NAMES = HELP TAB TYPE LOAD LABEL PWD DIR DATE TOUCH DEL REN ECHO MKDIR RMDIR COPY MOVE ATTRIB BASIC VI EDIT
 APP_UTILS_NAMES = HELLO LED LCD VERA DEBUG SD BANK HEXDUMP CRC32 MEM INPUT I2C MODPLAY GAMECFG SDRECV
 APP_DIAG_NAMES = VERADUMP VERACOMP VERAFX BENCH SIEVE
 APP_GAME_NAMES = GAME TEXTDEMO SFXDEMO BRICKRUN RAYCAST
@@ -109,6 +109,7 @@ APP_FAT_LABEL_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_l
 APP_FAT_ATTR_SRCS = src/apps/common/app_fat_prepare.c src/apps/common/app_fat_attr.c $(APP_FAT_IO_SRCS) src/drivers/fat_attr.c
 
 APP_SRCS_HELP = src/apps/os/help.c
+APP_SRCS_TAB = src/apps/os/tab.c
 APP_SRCS_HELLO = src/apps/utils/hello.c
 # BASIC has a fixed frontend and separate engine/FAT overlays; see build_basic.ps1.
 APP_SRCS_LED = src/apps/utils/led.c src/apps/common/app_platform_led.c src/drivers/driver_led_bank.c
@@ -160,6 +161,7 @@ APP_6502_OPT_SIEVE = $(SIEVE_CC65_FLAGS)
 # Cooperative BRICKRUN callbacks capture input without reentering its C helpers.
 # Private static locals trade a measured BSS allowance for less stack traffic.
 APP_6502_OPT_BRICKRUN = --static-locals -Os
+APP_6502_OPT_TAB = $(CL65_OPT_FLAGS) -Wa -DSHELL_EDIT_HELPER
 # RAYCAST checkpoints only dispatch retained input; they cannot reenter the
 # renderer/model/VERA helpers whose locals this app-specific profile retains.
 APP_6502_OPT_RAYCAST = --static-locals -Os

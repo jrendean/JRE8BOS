@@ -382,8 +382,8 @@ performance selection's physical validation remains complete.
 Revision 10 adds Start Game, Help and Quit, moves instructions into the field
 manual and accepts a fresh SNES X at all results. The owner confirmed X and
 reviewed the new menu and Help. Both boards passed repeated launch, serial
-navigation, menu Quit, Q and Ctrl-C cleanup. The physical campaign review
-remains open.
+navigation, menu Quit, Q and Ctrl-C cleanup. The owner reported a successful controller-only
+playthrough on 2026-12-28, closing campaign acceptance.
 
 Visual frame rate and difficulty
 remain limited; this is a bounded original three-zone raycaster, not a Doom port.

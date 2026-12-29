@@ -109,6 +109,10 @@ cycles plus a third run with S, Space, H, W and Space to exit via Quit.
 Both returned to the root shell. This checks menu behavior through the
 observed exit. The guest covers all three zones with controlled combat setup.
 
+The owner also completed a controller-only playthrough and reported it went
+well. This closes campaign acceptance on 2026-12-28. The playthrough report
+did not specify which CPU was used.
+
 ## Install
 
 Copy each CPU's staged `output/sd/<cpu>/GAMES` folder to its SD card. Install

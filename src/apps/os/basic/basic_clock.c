@@ -36,6 +36,34 @@ static void append(register basic* b,register basic_output* out,const char* byte
     else if(!basic_store_write(b,out->store,BASIC_OUTPUT_BASE+out->used,bytes,n)) b->error=BASIC_IO;
     else out->used+=n;
 }
+/* APPEND starts with an exact copy, including binary bytes and a final
+ * unterminated record. The previous file stays published until CLOSE. */
+static void open_output(register basic* b,register basic_output* out) {
+    unsigned char handle;
+    unsigned int got;
+    fat_status_t status;
+    b->request=0;
+    if(!basic_store_write(b,out->store,BASIC_GW_BYTES-OS_PATH_MAX,basic_string_buffer,OS_PATH_MAX)) {
+        b->error=BASIC_IO; return;
+    }
+    out->column=out->printing=0; out->used=0;
+    if(basic_string_message.count) {
+        status=app_file_open_read(basic_string_buffer,&handle);
+        if(status==FAT_OK) {
+            while(!b->error) {
+                if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; break; }
+                if(app_file_read(handle,(unsigned char*)b->io,BASIC_IO_BYTES,&got)!=FAT_OK) {
+                    b->error=BASIC_IO; break;
+                }
+                if(!got) break;
+                append(b,out,b->io,got);
+            }
+            app_file_close(handle);
+            if(b->error) return;
+        } else if(status!=FAT_ERR_NOTFOUND) { b->error=BASIC_IO; return; }
+    }
+    out->channel=(unsigned char)basic_string_message.start;
+}
 static void output_item(register basic* b,register basic_output* out) {
     basic_string_mail* m=&basic_string_message;
     char* p=m->value;
@@ -64,6 +92,7 @@ static void skip_space(basic* b) {
 }
 static void service(basic* b) {
     basic_output* out=&((basic_runtime*)b)->output;
+    if(b->request==BASIC_REQUEST_OUTPUT_STAGE) { open_output(b,out); return; }
     if(b->request==BASIC_REQUEST_OUTPUT_START) {
         skip_space(b);
         if(!out->channel || *b->cursor!='0'+out->channel) { b->error=BASIC_IO; return; }

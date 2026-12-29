@@ -48,7 +48,6 @@ int basic_compare(int order,char op,char second) {
 #ifndef BASIC_MATH_MODULE
 int expression(register basic *b);
 #ifdef BASIC_ENGINE
-#include "app_random.h"
 unsigned char basic_input_kind(register basic* b) {
     return word(b,"STICK")?5:word(b,"STRIG")?6:word(b,"MOUSE")?7:word(b,"RND")?8:0;
 }
@@ -244,6 +243,10 @@ static int atom(register basic *b)
      * for literals and single-letter variables. Guard NUL before looking ahead;
      * the shared matcher still owns case and full token-boundary validation. */
     function=c && letter(b->cursor[1])?basic_input_kind(b):0;
+#ifdef JRE8BOS_APP
+    if(function==8) real=b->host.math->random(b,0);
+    else
+#endif
     if(function) {
         spaces(b);
         if(*b->cursor!='(') b->error=BASIC_SYNTAX;
@@ -251,28 +254,22 @@ static int atom(register basic *b)
             ++b->cursor; value=expression(b); spaces(b);
             if(*b->cursor!=')') b->error=BASIC_SYNTAX; else ++b->cursor;
             index=(unsigned int)value;
-#ifdef JRE8BOS_APP
-            /* Direct engine statements execute once. Avoid a complete BASICEXT
-             * restore per random sample in a numeric loop. String probes still
-             * memoize their first sample in the execution copy. */
-            if(function==8) {
-                if(value<1) b->error=BASIC_RANGE;
-                if(!b->error) value=(int)(app_random_next(&b->random_seed)%index);
-            } else
-#endif
-            {
-                if(function!=7) --index;
-                if(!b->error && index>(function==7?4u:3u)) b->error=BASIC_RANGE;
-                if(!b->error) value=b->host.device((unsigned char)(index+4*(function-5)));
-            }
+            if(function!=7) --index;
+            if(!b->error && index>(function==7?4u:3u)) b->error=BASIC_RANGE;
+            if(!b->error) value=b->host.device((unsigned char)(index+4*(function-5)));
         }
     } else
+#endif
+#if defined(JRE8BOS_APP) && (defined(BASIC_IO_MODULE) || defined(BASIC_MEMORY_MODULE))
+    if((c=='R' || c=='r') && word(b,"RND")) real=b->host.math->random(b,0);
+    else
 #endif
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
     if(basic_string_start(b->cursor) && (c!='(' || basic_string_value(b)==2)) value=basic_string_compare(b);
     else if((function=basic_numeric_function(&b->cursor))!=0) {
 #ifdef JRE8BOS_APP
-        real=basic_string_number(b,function);
+        if(function==11) real=basic_string_random(b);
+        else real=basic_string_number(b,function);
 #else
         value=basic_string_number(b,function);
 #endif
@@ -482,18 +479,11 @@ static arithmetic_value sum(register basic *b)
     }
 }
 #endif
-#ifdef BASIC_MATH_MODULE
-static signed char order(basic_single a,basic_single v) {
-    if(a==v) return 0;
-    if((a^v)&0x00800000UL) return (a&0x00800000UL)?-1:1;
-    return (a<v) ^ ((a&0x00800000UL)!=0)?-1:1;
-}
-#endif
 #if defined(BASIC_MATH_MODULE) && defined(_Z80)
 static void reduce(basic* b) {
     numeric_frame* f=&pending[--top];
     if(f->priority==1)
-        current=basic_compare(order(f->left,current),f->op,f->second)?basic_from_int(-1):0;
+        current=basic_compare(basic_order(f->left,current),f->op,f->second)?basic_from_int(-1):0;
     else if(f->op=='M' || f->op=='\\') current=integer_operation(b,f->left,current,f->op);
     else {
         b->error=basic_calculate(&f->left,current,f->op);
@@ -526,7 +516,7 @@ static arithmetic_value evaluate(register basic *b)
     if(*b->cursor=='=' || (op=='<' && *b->cursor=='>')) second=*b->cursor++;
     v=sum(b);
 #ifdef BASIC_MATH_MODULE
-    return basic_compare(order(a,v),op,second)?basic_from_int(-1):0;
+    return basic_compare(basic_order(a,v),op,second)?basic_from_int(-1):0;
 #else
     return basic_compare(a<v?-1:a>v?1:0,op,second);
 #endif
@@ -579,7 +569,41 @@ static basic_single literal(basic* b) {
     }
     return v;
 }
-const basic_math_api app_overlay_api={dispatch,basic_from_int,basic_to_int,basic_calculate,literal,scalars,integer_name,order,digits};
+#include "app_random.h"
+/* String probes can revisit a token while measuring and copying one item.
+ * A sample fits in the three positions reserved by its RND keyword. */
+#ifdef __CC65__
+#pragma static-locals (off)
+#endif
+static basic_single random_value(register basic* b,register unsigned char* cache) {
+    basic_single arg=0x81000000UL; /* Omission acts like a positive argument. */
+    unsigned int sample;
+    spaces(b);
+    if(*b->cursor=='(') {
+        ++b->cursor;
+        arg=evaluate(b); /* Recursive arguments share the active atom parser. */
+        spaces(b);
+        if(b->error) return 0;
+        if(*b->cursor!=')') { b->error=BASIC_SYNTAX; return 0; }
+        ++b->cursor;
+    }
+    if(cache && cache[0]) {
+        sample=cache[1]|((unsigned int)cache[2]<<8);
+    } else {
+        if(arg&0x00800000UL)
+            b->random_seed=(unsigned int)arg^(unsigned int)(arg>>16);
+        if(arg) app_random_next(&b->random_seed);
+        sample=b->random_seed;
+        if(cache) {
+            cache[0]=1;
+            cache[1]=(unsigned char)sample;
+            cache[2]=(unsigned char)(sample>>8);
+        }
+    }
+    /* Divide the nonzero 16-bit state by 65536 via its exponent. */
+    return basic_from_magnitude(sample)-0x10000000UL;
+}
+const basic_math_api app_overlay_api={dispatch,basic_from_int,basic_to_int,basic_calculate,literal,scalars,integer_name,basic_order,digits,random_value};
 #else
 int expression(register basic* b) { return evaluate(b); }
 #endif

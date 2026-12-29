@@ -11,5 +11,6 @@ unsigned char basic_real_format(basic_single,char*);
 unsigned char basic_calculate(basic_single* left,basic_single right,char operation);
 basic_single basic_from_int(int value);
 basic_single basic_from_magnitude(uint32_t value);
+signed char basic_order(basic_single,basic_single);
 unsigned char basic_to_int(basic_single value,int* result);
 #endif

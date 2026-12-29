@@ -43,11 +43,12 @@ Launch from the root so programs can find their data and graphics.
 ## TESTS - 17 checks and six support files
 
 Start with `BASIC BASIC/TESTS/MATHCHK.BAS` and `BASIC BASIC/TESTS/READCHK.BAS`.
-Both print their results without keyboard input.
+Both print their results without keyboard input. MATHCHK needs the
+format-29 runtime. Look for three PASS lines and `MATH CHECK COMPLETE`.
 
 | Checks | Purpose |
 | --- | --- |
-| [MATHCHK](TESTS/MATHCHK.BAS), [ATOMCHK](TESTS/ATOMCHK.BAS), [BRANCH](TESTS/BRANCH.BAS), [CMDCHK](TESTS/CMDCHK.BAS) | Arithmetic, expressions, conditional branches and commands |
+| [MATHCHK](TESTS/MATHCHK.BAS), [ATOMCHK](TESTS/ATOMCHK.BAS), [BRANCH](TESTS/BRANCH.BAS), [CMDCHK](TESTS/CMDCHK.BAS) | Arithmetic, fractional RND, expressions, branches and commands |
 | [STRALL](TESTS/STRALL.BAS), [STRDATA](TESTS/STRDATA.BAS), [STREXT](TESTS/STREXT.BAS) | String functions, data and assignment |
 | [BATCHCHK](TESTS/BATCHCHK.BAS) | String comparisons and input. Enter lowercase `hello` when prompted. |
 | [FILECHK](TESTS/FILECHK.BAS), [READCHK](TESTS/READCHK.BAS) | Directory listing, line references and file channels |

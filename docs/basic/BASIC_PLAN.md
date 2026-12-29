@@ -1,11 +1,12 @@
 <!-- Current implementation/acceptance: BASIC_VALIDATION_BATCH.md; future work: BASIC_NEXT_WORK.md. -->
 # Portable General-Purpose BASIC Plan
 
-> Current checkpoint, 2026-12-06: the selected integer milestone and latest CRC/prefix-transfer batch are hardware-accepted on both boards. The current development builds use private-format-28 BASIC packages with shared FWRITE 12. [Current acceptance](../WORK_STATUS.md), [performance evidence](completed/TRANSFER_BATCH.md). This plan retains broader proposals and initial-slice history; those are not missing selected-release features.
+> [Runtime 29](BASIC_NEXT_WORK.md#runtime-29) is the current numbered ASCII profile.
+> The integer milestones and transfer measurements below record earlier releases.
 
-Current user priorities (2026-12-02): the selected integer milestone is accepted on both systems, including math/random, read channels, scrolling and four sprite resources. Shared timed PSG core, BASIC/native consumers and all four physical checks are accepted on both CPUs (2026-12-03). Append channels, higher-dimensional arrays and larger language designs remain deferred unless a concrete demo requirement needs them; see [the active backlog](BASIC_NEXT_WORK.md).
+Current user priorities (2026-12-02): the selected integer milestone is accepted on both systems, including math/random, read channels, scrolling and four sprite resources. Shared timed PSG core, BASIC/native consumers and all four physical checks are accepted on both CPUs (2026-12-03). Random-access channels, higher-dimensional arrays and larger language designs remain deferred unless a concrete demo requirement needs them; see [the active backlog](BASIC_NEXT_WORK.md).
 
-Current bounded file slice: [FILES and parser recovery](completed/FILE_SERVICES.md).
+Earlier file milestone: [FILES and parser recovery](completed/FILE_SERVICES.md).
 FILES is implemented and hardware-accepted on both systems (2026-12-02); the [read channels](completed/READ_CHANNELS.md) implements bounded OPEN/CLOSE, LINE INPUT and EOF, accepted on both systems (2026-12-02).
 
 The historical format-14 performance candidate, stack samples and compression
@@ -14,7 +15,8 @@ experiment are measured in [MEMORY_REVIEW.md](../completed/performance/MEMORY_RE
 The finite initial integer release scope and acceptance gates are defined in
 [BASIC_RELEASE_CHECKLIST.md](completed/BASIC_RELEASE_CHECKLIST.md); the broader roadmap remains separate.
 
-Status: active language/performance work, reviewed 2026-11-29. Tracked by [NEXT_WORK.md](../NEXT_WORK.md); shared work and layout
+The current runtime implements a [numbered source profile](BASIC_COMPATIBILITY.md#runtime-29).
+See [NEXT_WORK.md](../NEXT_WORK.md) for priorities. Shared work and layout
 are in [SOFTWARE_DELIVERY_PLAN.md](../SOFTWARE_DELIVERY_PLAN.md).
 
 Emulator feature development is [paused](../../emulator/docs/PAUSED.md). The first
@@ -56,14 +58,11 @@ intentionally unsupported. Track behavior per feature.
 Exact historical floating point, tokenized files, and PC-specific behavior are
 optional compatibility projects rather than baseline requirements.
 
-QBasic is especially interesting as an editing and structured-programming
-influence. Plan toward readable unnumbered source, named procedures/functions,
-and structured control flow after the smallest interpreter fits. A compact
-numbered-line mode is an initial implementation option, not a permanent language
-restriction. Keep ASCII `.BAS` as the exchange format so `EDIT.COM` can create
-and edit programs without knowing interpreter-internal tokens.
+The exchange format is numbered ASCII. EDIT.COM edits the same files used by
+LOAD and SAVE. The plan below preserves earlier design options for reference.
 
-Use a portable C interpreter as the recommended starting point. Microsoft's
+The engine shares C source across processors, with 65C02 arithmetic helpers
+for the fixed memory window. Microsoft's
 [published GW-BASIC source](https://github.com/microsoft/GW-BASIC) is historical
 assembly source; it is useful as a behavioral reference, but using it directly
 would not produce the required common C implementation. Any imported code

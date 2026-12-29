@@ -187,7 +187,12 @@ static void file(register basic* b,unsigned char operation) {
     const char* start; char name[BASIC_LINE_BYTES]; unsigned int length=0;
     basic_spaces(b);
 #ifdef JRE8BOS_APP
-    if(operation==BASIC_REQUEST_OUTPUT_OPEN) { memcpy(name,basic_string_buffer,OS_PATH_MAX); goto ready; }
+    if(operation==BASIC_REQUEST_OUTPUT_OPEN) {
+        basic_runtime* r=(basic_runtime*)b;
+        if(b->array_used>BASIC_OUTPUT_BASE) { b->error=BASIC_MEMORY; return; }
+        r->output.store=r->gw_swapped?b->active:r->gw_store;
+        goto ready;
+    }
 #endif
     if(operation==BASIC_REQUEST_FILES && basic_boundary(b->cursor)) { name[0]=0; goto ready; }
     if(*b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
@@ -210,7 +215,11 @@ ready:
         static const char protected_names[]=
             "BASIC.COM\0BASIC.OVL\0BASICIO.OVL\0BASICSTR.OVL\0BASICMEM.OVL\0"
             "BASICCTL.OVL\0BASICDEV.OVL\0BASICFIL.OVL\0BASICEXT.OVL\0BASICRTC.OVL\0BASICNUM.OVL\0FWRITE.OVL\0";
-        const char *leaf=name,*q=name,*blocked=protected_names;
+        const char *leaf=name,*q,*blocked=protected_names;
+#ifdef JRE8BOS_APP
+        if(operation==BASIC_REQUEST_OUTPUT_OPEN) leaf=basic_string_buffer;
+#endif
+        q=leaf;
         while(*q) { if(*q=='/' || *q=='\\' || *q==':') leaf=q+1; ++q; }
         while(*blocked) {
             q=basic_token(leaf,blocked);
@@ -219,15 +228,9 @@ ready:
         }
 #ifdef JRE8BOS_APP
         if(operation==BASIC_REQUEST_OUTPUT_OPEN) {
-            basic_output* out=&((basic_runtime*)b)->output;
-            basic_runtime* r=(basic_runtime*)b;
-            out->store=r->gw_swapped?b->active:r->gw_store;
-            if(b->array_used>BASIC_OUTPUT_BASE) { b->error=BASIC_MEMORY; return; }
-            if(!basic_store_write(b,out->store,BASIC_GW_BYTES-OS_PATH_MAX,name,OS_PATH_MAX)) {
-                b->error=BASIC_IO; return;
-            }
-            out->channel=(unsigned char)basic_string_message.start;
-            out->column=out->printing=0; out->used=0;
+            /* The path has passed SAVE's protected-name check. Stage any
+             * existing bytes in the same service that handles PRINT #. */
+            b->request=BASIC_REQUEST_OUTPUT_STAGE;
             return;
         }
         BASIC_WRITE_JOB.store=b->active;

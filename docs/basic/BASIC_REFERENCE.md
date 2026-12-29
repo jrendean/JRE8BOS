@@ -57,7 +57,7 @@ The build installs the runtime in `OS`. The [program guide](../../assets/basic/R
 covers the three SD directories for examples (`BASIC/LEARN`), hardware demos
 (`BASIC/DEMOS`) and regression checks (`BASIC/TESTS`).
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICNUM.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-28 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-29 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -1097,8 +1097,9 @@ these functions. A missing or incompatible BASICRTC.OVL reports File error.
 50 CLOSE #1
 ```
 
-OPEN accepts a literal path of 1 to 31 bytes, FOR INPUT or FOR OUTPUT, and
-AS #1 or AS #2. CLOSE #n closes one channel. CLOSE closes both. An occupied
+OPEN accepts a literal path of 1 to 31 bytes, FOR INPUT, FOR OUTPUT or FOR APPEND, and
+AS #1 or AS #2. Both OPEN and CLOSE accept the number with or without `#`.
+CLOSE #n closes one channel. CLOSE closes both. An occupied
 channel gives File error. One channel at a time can be open for output.
 
 ```basic
@@ -1118,7 +1119,17 @@ through the SAVE writer. The same protected filenames and media rules apply.
 A break or runtime error discards the open draft. A write failure at CLOSE reports File error. While writing, 8 KiB of the numeric array pool holds the draft
 and its 32-byte path, leaving room for 8,160 output bytes. OPEN checks existing
 arrays for overlap and DIM respects the temporary limit. Longer files,
-append mode, random access and computed paths remain open work.
+random access and computed paths remain open work.
+
+`FOR APPEND` creates a missing file or copies the existing bytes into the
+same bounded draft. The old and new data together must fit in 8,160 bytes.
+No newline is inserted before the first appended item. A read failure,
+interruption or capacity error discards the draft before publication.
+Run this twice to produce two lines.
+
+    10 OPEN "LOG.TXT" FOR APPEND AS #2
+    20 PRINT #2,"CHECK COMPLETE"
+    30 CLOSE #2
 
 LINE INPUT #n,A$ reads one whole record into a scalar string or string-array
 element. CR, LF and CRLF terminate records; blank records and a final record
@@ -1393,24 +1404,27 @@ Use / for a fractional quotient.
 
 RANDOMIZE seed accepts a signed 16-bit integer expression and restarts the
 random stream. Seed bits are interpreted as a 16-bit value; zero maps to one.
-RND(limit) accepts 1..32767 and returns an integer from zero through limit-1.
-A fresh BASIC session starts with seed one. RUN/NEW/LOAD do not reseed it;
-use RANDOMIZE explicitly when repeatable results are wanted. This is a small
-65535-state game/example generator, with modulo bias rather than a promise
-of uniform distribution or cryptographic randomness.
+RND and RND(x) with a positive x advance the stream and return a
+single-precision fraction in [0,1). RND(0) repeats the last sample.
+A negative value restarts a deterministic sequence based on its single-precision
+bits. Use `INT(RND*limit)` for integer coordinates. The argument rules follow the
+[GW-BASIC RND entry](https://gw-basic.netlify.app/files/tuts/gw-man/rnd).
 
-Each source occurrence advances the stream once, even when string sizing or
-comparison reparses it. Retained results use the existing prepared-number
-representation in the working line; stored source and saved files stay ASCII.
+The board generator has 65,535 nonzero states. Its result is the state divided
+by 65,536. BASIC starts at seed one and RUN, NEW and LOAD retain the stream.
+Use RANDOMIZE explicitly for repeatable runs. Both CPU ports use the same sequence.
+The string evaluator samples each RND once per item, including
+when measuring STR$ and then copying it. Source records and saved text keep
+the original spelling.
 
 ```basic
 10 RANDOMIZE 12345
-20 A=RND(320):B=RND(240)
+20 A=INT(RND*320):B=INT(RND*240)
 30 PRINT ABS(-20);SGN(-20);-7 MOD 3;A;B
 ```
 
-Run BASIC BASIC/TESTS/MATHCHK.BAS for two PASS lines and MATH CHECK COMPLETE;
-no interaction is required. See [math validation](completed/MATH_HELPERS.md).
+Run BASIC BASIC/TESTS/MATHCHK.BAS for three PASS lines and MATH CHECK COMPLETE.
+No interaction is required. See [math validation](completed/MATH_HELPERS.md).
 
 ## Board capabilities
 
@@ -1447,7 +1461,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-28 package: BASIC.COM,
+services as GAME. Install the complete matching format-29 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL, BASICNUM.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input
@@ -1647,7 +1661,7 @@ These spellings are targets/proposals, not currently accepted syntax:
 
 | Area | Planned or proposed surface |
 | --- | --- |
-| Further storage work | Larger/dynamic string storage, write/append/random channels and broader recovery behavior |
+| Further storage work | Larger/dynamic string storage, random-access channels and broader recovery behavior |
 | Further control flow | Multiline IF, structured loops/procedures, continuation semantics |
 | Further input | INPUT lists/numeric channels and additional raw-key bindings |
 | Values | Real numbers, multidimensional arrays, OPTION BASE, math functions |
@@ -1655,7 +1669,7 @@ These spellings are targets/proposals, not currently accepted syntax:
 | VERA resources and access | BLOAD, further sprite sizes/formats, TILE, VPEEK/VPOKE |
 | Sound | PCM, song sequencing/PLAY and user-defined effect resources |
 | Board devices | LCD CLEAR/LOCATE/PRINT and additional device queries |
-| Files/time/capabilities | Write/append channels, SYSINFO$ and richer device information |
+| Files/time/capabilities | Formatted records, SYSINFO$ and richer device information |
 | Editing/runtime | Unnumbered structured source, EDIT.COM workflow, error handling, continuation semantics where useful |
 
 Raw PEEK/POKE and INP/OUT semantics have not been chosen; native addresses

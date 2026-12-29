@@ -4,7 +4,6 @@
 #include "basic_string.h"
 #include "basic_value.h"
 #include "app_capabilities.h"
-#include "app_random.h"
 #ifndef JRE8BOS_APP
 /* The standalone integer fixtures keep their own formatter. */
 unsigned char basic_format_number(int number,char* digits) {
@@ -23,8 +22,15 @@ typedef char input_cache_fits[(sizeof(input_cache)+sizeof(basic_string_mail)<=BA
 #else
 static input_cache key_cache;
 #endif
+#ifdef JRE8BOS_APP
+basic_single basic_string_random(register basic* b) {
+    unsigned int offset=(unsigned int)(b->cursor-3-key_cache.base);
+    if(offset>sizeof key_cache.sample-3) { b->error=BASIC_FULL; return 0; }
+    return b->host.math->random(b,key_cache.sample+offset);
+}
+#endif
 void basic_input_cache_reset(const char* base) {
-    key_cache.base=base; memset(key_cache.seen,0,sizeof key_cache.seen+sizeof key_cache.empty);
+    memset(&key_cache,0,sizeof key_cache); key_cache.base=base;
 }
 /* Evaluate lengths and copy only a requested window. Function arguments are
  * validated first, then reparsed for their selected bytes. This avoids a
@@ -266,9 +272,7 @@ void basic_string_assign(register basic* b) {
 }
 #endif
 static int numeric_function(register basic* b,unsigned char kind) {
-    unsigned int n; const char* start=b->cursor-3;
-    unsigned char peak=b->eval_peak;
-    if(kind==11) b->eval_peak=b->depth;
+    unsigned int n;
     if(!expect(b,'(')) return 0;
 
     n=(unsigned int)basic_expression(b);
@@ -281,14 +285,9 @@ static int numeric_function(register basic* b,unsigned char kind) {
     if(kind==10) return (int)n<0?-1:n?1:0;
 #endif
     if(kind>=12) return (int)n;
-    if(kind==11) {
-        if(!n || n>32767U) goto range;
-        n=app_random_next(&b->random_seed)%n;
-        basic_inline_number((char*)start,b->cursor,(int)n,
-            (unsigned char)(BASIC_DEPTH-b->eval_peak+b->depth));
-        if(peak>b->eval_peak) b->eval_peak=peak;
-        return (int)n;
-    }
+#ifndef JRE8BOS_APP
+    if(kind==11) { b->error=BASIC_UNSUPPORTED; return 0; }
+#endif
     if(kind==4) {
         if(n>6) goto range;
         return app_capabilities_default()->declared & (1u<<n) ? -1 : 0;
@@ -307,7 +306,7 @@ basic_single basic_string_number(register basic* b,unsigned char kind) {
     register unsigned char length;
     unsigned char sign;
     basic_single value;
-    if((unsigned char)(kind-4)<5 || kind==11 || kind==15)
+    if((unsigned char)(kind-4)<5 || kind==15)
         return b->host.math->number(numeric_function(b,kind));
     if(!expect(b,'(')) return 0;
     if(kind>3) {

@@ -79,6 +79,10 @@ static unsigned char next_value(const char** scan,unsigned char dimension) {
             }
             q=start; kind=basic_numeric_function(&q);
             q=p; while(*q==' ' || *q=='\t') ++q;
+            /* Bare RND is too short for a six-byte prepared value. */
+#ifdef JRE8BOS_APP
+            if(kind==11) continue;
+#endif
             if(kind && *q=='(') { *scan=start; return (unsigned char)(kind|128); }
             continue;
         }

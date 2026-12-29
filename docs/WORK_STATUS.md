@@ -26,11 +26,13 @@ covered arithmetic, devices, nested arrays, error recovery and file read/write.
 The first 6502 file-read run restarted once. Two repeats passed, and the cause
 is still unknown. These tests used the cards before the program folders moved.
 
-The [program library](../assets/basic/README.md) now separates 11 language
-examples, 10 board demos and 17 checks with six support files. Both staged SD
-trees use the new paths. Physical board confirmation applies to the previous
-layout. Copy `LEARN`, `DEMOS` and `TESTS` under `BASIC` on each card for the new paths.
-GW-BASIC 3.23 source compatibility work continues.
+The staged [program library](../assets/basic/README.md) now separates
+11 language examples, 10 board demos and 17 checks with six support files.
+On 2026-12-29 both boards passed the [format 29 serial checks](basic/BASIC_NEXT_WORK.md#physical-acceptance-for-format-29).
+The updated paths worked under `LEARN`, `DEMOS` and `TESTS`. All twelve
+runtime files and the five checked assets on each card matched their
+corresponding SD tree by CRC32. The earlier 6502 file-read restart did
+not recur during this run.
 
 Repository scripts now use `build`, `test`, `validation`, `performance`,
 `utils` and `common` folders. All 126 formerly flat files have moved; Make,
@@ -446,7 +448,7 @@ facts remain explicit; no guest behavior, deployment or hardware retest changes.
 | Area | Current boundary and evidence |
 | --- | --- |
 | ROM / OS / FAT / banking | Both boards boot accepted ROM/stage/system packages. Final audit batch `807f773` passed its scoped boot/file/bank/conditional-RTC/cached-game checks by user report, 2026-12-06. [Closeout](audit/CODE_AUDIT_FINAL.md). Existing mutation commands and file-boundary cancellation are delivered; FAT is not journaled. |
-| BASIC | Both physical boards run the format-28 interpreter and shared writer 12. Deploy all twelve matching runtime files under OS. The owner confirmed operation after the CPU ROM update. [Board checks](basic/BASIC_NEXT_WORK.md#board-checks-private-format-28), [reference](basic/BASIC_REFERENCE.md), [program library](../assets/basic/README.md). |
+| BASIC | Format 29 with shared writer 12 passed on both physical boards. [Serial verification](basic/BASIC_NEXT_WORK.md#physical-acceptance-for-format-29), [reference](basic/BASIC_REFERENCE.md), [program library](../assets/basic/README.md). |
 | Latest BASIC performance | `a358a8d` atom guard and `f3c139d` CRC/engine-prefix batch are hardware-accepted on both systems, 2026-12-06. CACHECHK closes the latter; no repeat is pending. [Measured costs/results](basic/completed/TRANSFER_BATCH.md). Optimization remains ongoing, not a general speed guarantee. |
 | VI | Initial editor/save/run workflow and typing improvement accepted by user report; original physical CPU coverage was not specified. Recent shared-loader CRC change passes VI guest checks on both CPUs and belongs to the accepted transfer batch. [Guide](apps/VI.md). Search, bounded undo/counts/registers, save-as and two buffers are accepted by user report. DOS-style EDIT presentation, basic mouse interaction and shared VI relocation/file transitions are also accepted by user report, 2026-12-06; [scoped evidence](completed/apps/EDITOR_GUI.md). |
 | Input adapter | Main ATtiny firmware supports keyboard, mouse/buttons/wheel and SNES; combined loss/framing/modifier/reset recovery passed the supplied checks on both systems, 2026-12-05. [Accepted recovery](completed/audit/ATTINY_INPUT_RECOVERY.md). No reflash pending. |

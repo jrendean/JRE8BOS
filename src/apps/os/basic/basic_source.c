@@ -1,4 +1,5 @@
 #include "basic_io.h"
+#include "app_overlay.h"
 #include "basic_runtime.h"
 #include "basic_commands.h"
 #include <string.h>
@@ -10,11 +11,14 @@
 typedef struct { unsigned char used[2]; char name[2][26][NAME_BYTES]; } dictionary;
 typedef char dictionary_fits[(BASIC_PROGRAM_BYTES+sizeof(dictionary)==BASIC_GW_ARRAY_START)?1:-1];
 static dictionary symbols;
-static char source[BASIC_LINE_BYTES];
-static char candidate[NAME_BYTES];
+/* Conversion runs before evaluation, with no string or clock message live.
+ * Store copies use b->io, so these two windows never touch the cache tail. */
+#define source ((char*)APP_OVERLAY_SCRATCH)
+#define candidate (source+BASIC_LINE_BYTES)
+typedef char source_fits[(BASIC_LINE_BYTES+NAME_BYTES<=APP_OVERLAY_SCRATCH_BYTES-APP_OVERLAY_CACHE_SCRATCH_BYTES)?1:-1];
 #define KEYWORD(name,action) name "\0"
 static const char keywords[]=BASIC_COMMANDS(KEYWORD)
-    "THEN\0TO\0STEP\0OPEN\0OUTPUT\0FILES\0AS\0LCD\0CLEAR\0LOCATE\0"
+    "THEN\0TO\0STEP\0OPEN\0OUTPUT\0APPEND\0FILES\0AS\0LCD\0CLEAR\0LOCATE\0"
     "LOAD\0SAVE\0RUN\0NEW\0LIST\0"
     "POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0PALETTE\0SOUND\0MUTE\0EFFECT\0"
     "LEFT$\0RIGHT$\0MID$\0STR$\0CHR$\0INKEY$\0DATE$\0TIME$\0"

@@ -14,6 +14,11 @@ program by purpose. From the card root try
 
 ## Current language and release scope
 
+Format 29 adds fractional RND and bounded sequential APPEND. See the
+[compatibility notes](BASIC_COMPATIBILITY.md#runtime-29) for older source
+that used RND with an integer limit. Copy all twelve matching runtime files
+from the correct CPU folder when installing an update.
+
 - [Language reference](BASIC_REFERENCE.md): syntax, behavior, limits and examples.
 - [Compatibility matrix](BASIC_COMPATIBILITY.md): implemented and remaining features.
 - [Release checklist](completed/BASIC_RELEASE_CHECKLIST.md): finite integer-release gates.

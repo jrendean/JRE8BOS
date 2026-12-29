@@ -17,12 +17,13 @@ with no production fix claimed. Reopen only on recurrence.
 [both-board gameplay and appearance](games/BRICKRUN_RELEASE.md) on 2026-12-28.
 The owner also completed the RAYCAST campaign (3) using only the controller.
 
-**6: BASIC** targets GW-BASIC 3.23 numbered ASCII source. Both emulators run
-the [BASIC sample](../assets/basic/LEARN/GWDEMO.BAS) with long names and integer
-types, indexed branches, loops and character LCD output. Both boards run the
-format-28 interpreter with single precision, numeric matrices and bounded
-sequential output. See the [compatibility gaps](basic/BASIC_NEXT_WORK.md).
-The owner has completed #13 on a breadboard. Revisit #11 when the new PCBs and
+**6: BASIC** has a numbered ASCII profile with GW-BASIC 3.23 as
+its reference. Run the [language sample](../assets/basic/LEARN/GWDEMO.BAS) and
+[math check](../assets/basic/TESTS/MATHCHK.BAS) on either CPU. Both boards
+passed the previous format 28 checks. Use a matched [format 29](basic/BASIC_NEXT_WORK.md#runtime-29)
+package to run the new math check and append examples.
+
+The owner completed #13 on a breadboard. Revisit #11 when the new PCBs and
 interrupt routing are available. #12 is low priority. New CPU preparation (#10)
 can proceed separately when selected. Item numbers remain stable.
 
@@ -69,7 +70,7 @@ Historical import limitations remain documented separately.
 | 3 | RAYCAST campaign acceptance | Complete. The owner reported a successful controller-only playthrough and confirmed X at the airlock. | Both boards passed serial lifecycle checks. [Campaign](games/RAYCAST_CAMPAIGN.md). |
 | 4 | BRICKRUN release readiness | Complete. Both CPUs pass stricter sampled pacing gates and five-layout guest checks. The owner accepted the game on both boards. | [Release evidence](games/BRICKRUN_RELEASE.md). |
 | 5 | Shell and filesystem extensions | Prefix recall and command/path completion implemented. Batch files, pipes and process/stream design remain deferred until selected. | COPY/MOVE cancellation and shared write/append/range services are delivered. [Write contract](sdk/FILE_WRITE.md). |
-| 6 | BASIC compatibility and board extensions | Test GW-BASIC 3.23 source behavior alongside VERA, LCD, RTC, audio and input. | Selected. [Compatibility plan and first checks](basic/BASIC_NEXT_WORK.md). |
+| 6 | BASIC compatibility and board extensions | GW-BASIC numbered source with board APIs. | [Software complete](basic/BASIC_COMPATIBILITY.md#runtime-29). [Card check](basic/BASIC_NEXT_WORK.md#runtime-29) pending. |
 | 7 | MODPLAY performance and sound quality | Measure sustainable PCM rate, sample fidelity, CPU and memory on both systems. Skip playlists. | Expand the review if profiling identifies a shared bottleneck. [Measurement plan](audio/MODPLAY.md#playback-performance-follow-up). |
 | 8 | PC-to-SD serial upload | Complete for the initial 0..65535-byte milestone: software and both-board functional checks pass, including CRC/retry/cancel and safe create/replace. The Z80 stability follow-up is resolved for now by owner acceptance. | [Usage](tools/SD_UPLOAD.md), [physical results](tools/SD_UPLOAD_PHYSICAL_20261224.md). Larger files and reconnect/resume are optional future slices. |
 | 9 | Space/performance capacity | Current recovery/duplication pass is complete and passes software and scoped both-board SD checks. ROM programming and display review passed on both boards. Further placement changes belong to a selected feature. | 6502 SYSTEM image headroom is now 305 bytes, EDIT frontend 16 and ELIB 706, within unchanged regions. Both CPUs also reclaim utility and ROM workspace. [Measurements and hardware handoff](performance/CAPACITY_RECOVERY_20261224.md). |

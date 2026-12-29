@@ -8,6 +8,12 @@
 #define HIDDEN 0x00800000UL
 #define UNIT (HIDDEN<<3)
 #define BIAS 129
+#ifdef __CC65__
+/* The 6502 supplies compact bytewise primitives in basic_real.s. */
+uint32_t significand(basic_single);
+uint32_t shift(uint32_t);
+unsigned char pack(basic_single*,uint32_t,int,unsigned char);
+#else
 static uint32_t significand(basic_single v) {
     return ((v&(HIDDEN-1))|HIDDEN)<<3;
 }
@@ -25,16 +31,21 @@ static unsigned char pack(basic_single* out,uint32_t mag,int exponent,unsigned c
     *out=((uint32_t)exponent<<24)|((mag>>3)&(HIDDEN-1))|(negative?SIGN:0);
     return BASIC_OK;
 }
+#endif
 basic_single basic_from_magnitude(uint32_t mag) {
     basic_single out;
     (void)pack(&out,mag<<3,BIAS+23,0);
     return out;
 }
+#ifndef __CC65__
+signed char basic_order(basic_single a,basic_single v) {
+    if(a==v) return 0;
+    if((a^v)&0x00800000UL) return (a&0x00800000UL)?-1:1;
+    return (a<v) ^ ((a&0x00800000UL)!=0)?-1:1;
+}
 basic_single basic_from_int(int value) {
-    basic_single out;
-    uint32_t magnitude=(uint32_t)(value<0?-(long)value:value);
-    (void)pack(&out,magnitude<<3,BIAS+23,(unsigned char)(value<0));
-    return out;
+    if(value<0) return basic_from_magnitude((uint32_t)(-(long)value))|SIGN;
+    return basic_from_magnitude((uint32_t)value);
 }
 unsigned char basic_to_int(basic_single value,int* result) {
     int exponent=(int)(value>>24);
@@ -48,6 +59,7 @@ unsigned char basic_to_int(basic_single value,int* result) {
     *result=(int)((value&SIGN)?-(long)mag:(long)mag);
     return BASIC_OK;
 }
+#endif
 unsigned char basic_calculate(basic_single* left,basic_single right,char operation) {
     basic_single a=*left;
     uint32_t x,y,result;

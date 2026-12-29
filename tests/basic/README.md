@@ -60,7 +60,19 @@ division errors and protection of BASICEXT from SAVE on each CPU.
 
 `-Case gw-output` writes to a private emulator image, reopens the file and
 checks string variables, numeric spacing, print zones, automatic close,
-protected runtime files and preservation after a program error.
+protected runtime files and preservation after a program error. APPEND opens
+a new path, retains an unterminated record across reopen and leaves the prior
+contents intact after a runtime failure. The fixture includes an oversized
+file, a protected OS overlay and channel numbers with and without `#`.
+
+The `math` case runs `BASIC/TESTS/MATHCHK.BAS` on each guest. Check positive,
+omitted, zero, nested and negative RND arguments plus string window replays.
+The production overlays use single precision. The integer-only simulator checks RANDOMIZE seeds separately.
+
+To run the runtime-29 checks with a current harness from the repo root:
+
+    ./tests/basic/smoke.ps1 -Executable output/tests/basic/basic-guest.exe -Case math,gw-output,gw-baseline,gw-names,gw-demo,lcd,rtc
+
 
 `-Case gw-print` checks plain BASIC startup, print zones, signed integer spacing,
 statement continuation and identical PRINT rules after a cached relaunch.

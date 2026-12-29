@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 & (Join-Path $PSScriptRoot 'test_basic_mouse_queue.ps1') -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name basic-module-restore -Sources @('tests/basic/frontend_input.c','src/apps/common/app_input_state.c') -SourcesZ80 @('src/apps/os/basic/basic_mouse_queue.c') -SymbolPrefix frontend_input -Z80Define FRONTEND_INPUT_Z80 -Definitions @('FRONTEND_MODULE_TEST') -Z80LoadAddress 0x8400 -ToolRoot $ToolRoot
 & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name basic-input-kind -Sources @('tests/basic/input_kind.c','src/apps/os/basic/basic_value.c') -SymbolPrefix input_kind -Z80Define INPUT_KIND_Z80_TEST -Definitions @('BASIC_ENGINE') -ToolRoot $ToolRoot
-& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name basic-real -Sources @('tests/basic/real.c','src/apps/os/basic/basic_real.c','src/apps/os/basic/basic_real_print.c') -SymbolPrefix real -Z80Define BASIC_REAL_Z80_TEST -ToolRoot $ToolRoot
+& (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name basic-real -Sources @('tests/basic/real.c','src/apps/os/basic/basic_real.c','src/apps/os/basic/basic_real_print.c') -Sources6502 @('src/platform/6502/app/basic_real.s') -SymbolPrefix real -Z80Define BASIC_REAL_Z80_TEST -ToolRoot $ToolRoot
 $compiler=Resolve-ToolchainTool -ToolRoot $ToolRoot -Tool cc65 -Command cl65
 $objects=@()
 # The simulator uses a 384-byte program pool. Capacity and cancellation

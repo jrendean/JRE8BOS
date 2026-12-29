@@ -40,11 +40,11 @@ static void sprite_load(basic* b) {
     *last='"';
 }
 
-static unsigned char channel(basic* b) {
+static unsigned char channel(basic* b,unsigned char require_hash) {
     unsigned char n;
     basic_spaces(b);
-    if(*b->cursor!='#') { b->error=BASIC_SYNTAX; return 0; }
-    ++b->cursor; basic_spaces(b);
+    if(*b->cursor=='#') { ++b->cursor; basic_spaces(b); }
+    else if(require_hash) { b->error=BASIC_SYNTAX; return 0; }
     if(*b->cursor<'0' || *b->cursor>'9') { b->error=BASIC_SYNTAX; return 0; }
     n=(unsigned char)(*b->cursor-'0');
     if(n<1 || n>BASIC_CHANNELS) { b->error=BASIC_RANGE; return 0; }
@@ -59,30 +59,35 @@ static unsigned char boundary(basic* b) {
 static unsigned int offset(unsigned char n) {
     return BASIC_CHANNEL_OFFSET+(unsigned int)n*sizeof reader;
 }
-static void open_channel(basic* b) {
+#ifdef __CC65__
+#pragma static-locals (push, on)
+#endif
+static void open_channel(register basic* b) {
     basic_runtime* r=(basic_runtime*)b;
-    char path[OS_PATH_MAX]; unsigned char n,length=0,handle;
+    unsigned char n,length=0,handle;
     int first; unsigned char output;
     basic_spaces(b);
     if(*b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
     ++b->cursor;
     while(*b->cursor && *b->cursor!='"') {
-        if(length==sizeof path-1) { b->error=BASIC_RANGE; return; }
-        path[length++]=*b->cursor++;
+        if(length==OS_PATH_MAX-1) { b->error=BASIC_RANGE; return; }
+        basic_string_buffer[length++]=*b->cursor++;
     }
     if(!length || *b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
-    memset(path+length,0,sizeof path-length); ++b->cursor;
+    memset(basic_string_buffer+length,0,OS_PATH_MAX-length); ++b->cursor;
     if(!basic_word(b,"FOR")) { b->error=BASIC_SYNTAX; return; }
     output=basic_word(b,"OUTPUT");
+    if(!output && basic_word(b,"APPEND")) output=2;
     if((!output && !basic_word(b,"INPUT")) || !basic_word(b,"AS")) { b->error=BASIC_SYNTAX; return; }
-    n=channel(b); if(b->error || !boundary(b)) return;
+    n=channel(b,0); if(b->error || !boundary(b)) return;
     if(r->file_handles[n]!=OS_INVALID_HANDLE || r->output.channel==n+1) { b->error=BASIC_IO; return; }
     if(output) {
         if(r->output.channel) { b->error=BASIC_IO; return; }
-        memcpy(basic_string_buffer,path,OS_PATH_MAX); basic_string_message.start=n+1;
+        basic_string_message.start=n+1;
+        basic_string_message.count=output-1;
         b->request=BASIC_REQUEST_OUTPUT_OPEN; return;
     }
-    if(app_file_open_read(path,&handle)!=FAT_OK) {
+    if(app_file_open_read(basic_string_buffer,&handle)!=FAT_OK) {
         b->error=BASIC_IO; return;
     }
     r->file_handles[n]=handle;
@@ -92,6 +97,9 @@ static void open_channel(basic* b) {
     r->values[BASIC_CHANNEL_EOF+n]=reader.eof?-1:0;
     if(!b->host.write(b,r->service_store,offset(n),(const char*)&reader,sizeof reader)) b->error=BASIC_IO;
 }
+#ifdef __CC65__
+#pragma static-locals (pop)
+#endif
 static void close_channel(basic* b) {
     basic_runtime* r=(basic_runtime*)b; unsigned char n;
     if(basic_boundary(b->cursor)) {
@@ -100,7 +108,7 @@ static void close_channel(basic* b) {
         basic_channels_reset(b);
         return;
     }
-    n=channel(b); if(b->error || !boundary(b)) return;
+    n=channel(b,0); if(b->error || !boundary(b)) return;
     if(r->output.channel==n+1) { b->request=BASIC_REQUEST_OUTPUT_CLOSE; return; }
     if(r->file_handles[n]!=OS_INVALID_HANDLE)
         app_file_close((unsigned char)r->file_handles[n]);
@@ -110,7 +118,7 @@ static void line_input(basic* b) {
     basic_runtime* r=(basic_runtime*)b;
     basic_string_target target;
     unsigned char n,status,handle; unsigned int length;
-    n=channel(b); if(b->error) return;
+    n=channel(b,1); if(b->error) return;
     if(*b->cursor!=',') { b->error=BASIC_SYNTAX; return; }
     ++b->cursor;
     if(!basic_string_target_parse(b,&target) || !boundary(b)) return;

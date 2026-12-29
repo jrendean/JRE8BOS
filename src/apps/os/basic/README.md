@@ -13,8 +13,8 @@ and [delivery plan](../../../docs/basic/BASIC_PLAN.md) for implemented versus pl
 Build with `make app_6502_BASIC app_z80_BASIC`. Deploy BASIC.COM, BASIC.OVL,
 BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL, BASICNUM.OVL and FWRITE.OVL
 together under `OS`, with SYSTEM.BIN ABI `0x002E` or later; all twelve package
-files must match (BASIC private format 28; shared FWRITE format 12). Normal `apps_6502`/`apps_z80`
-staging copies the runtime into `OS` and the [program library](../../../../assets/basic/README.md)
+files must match (BASIC private format 29; shared FWRITE format 12). The `apps_6502` and `apps_z80` targets
+copy the runtime into `OS` and the [program library](../../../../assets/basic/README.md)
 into `BASIC/LEARN`, `BASIC/DEMOS` and `BASIC/TESTS` on each SD tree.
 Staging automatically refreshes the managed emulator SD image. The PowerShell
 launcher also checks for manual staging edits; reopen an existing emulator

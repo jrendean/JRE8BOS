@@ -21,9 +21,64 @@ audio and input available as system extensions across CPU ports. The
 compatibility work begins with a comparison of observable behavior. The
 older demo-driven deferrals below describe the integer milestone.
 
-### Current implementation
+### Runtime 29
 
-Both emulators accept question-mark PRINT, IF with a direct GOTO target,
+The [numbered ASCII profile](BASIC_COMPATIBILITY.md#runtime-29) passed its
+software checks. Update both cards from their matching SD folders. The
+arithmetic overlay has a new function table. Copy the whole OS folder and
+BASIC/TESTS/MATHCHK.BAS together.
+
+Run these commands at the shell and BASIC prompts. Use a writable card and
+a disposable LOG.TXT in the current directory.
+
+    BASIC BASIC/TESTS/MATHCHK.BAS
+    BASIC
+    RANDOMIZE 1
+    PRINT RND;RND(0);RND(100)
+    OPEN "LOG.TXT" FOR APPEND AS 1
+    PRINT #1,"APPEND CHECK COMPLETE"
+    CLOSE 1
+    BYE
+    TYPE LOG.TXT
+
+MATHCHK should show three PASS lines and MATH CHECK COMPLETE. The numbers
+should read .703125, .703125 and .3515625. Repeating the OPEN through CLOSE
+commands should add one more line. Use the
+[reference](BASIC_REFERENCE.md#numeric-functions-and-seeded-random-numbers)
+to convert older programs that used RND with an integer bound.
+
+### Release checks for format 29
+
+The shared BASIC suite reported 31 passes. Both emulators passed the
+seven source comparisons (`gw-baseline`), direct editing and long names
+(`gw-names`), the numbered sample (`gw-demo`), LCD and RTC.
+The `math` program exercised sample replay, reseeding and nested calls.
+Its measured margins were 188 bytes on the 6502 software stack and 268
+bytes in the Z80 reserve. These figures apply only to that case.
+
+On each CPU `gw-output` created and reopened files, preserved an unterminated
+record on the second channel, rejected a protected path and an oversized
+draft, and retained earlier bytes after a division error. Each test used a
+private image. Both CPUs rejected older engine and numeric overlays with
+valid checksums.
+
+The 6502 uses bytewise assembly for single-precision conversion, rounding
+and ordering to keep BASICNUM below $2600. The Z80 uses C. A separate
+simulation checked 4,000 deterministic operand pairs against the C arithmetic,
+ordering and conversion routines.
+
+The staged OS files match those used by the final math guests byte for byte. The
+twelve files include the matching shared writer. Hashes identify the new
+numeric service, the component whose dispatch table changed.
+
+| Target | Total runtime bytes | BASICNUM.OVL SHA-256 |
+| --- | ---: | --- |
+| 6502 | 147,151 | `67B75BFC5A4BF748C6248690C59E7B28DBB7DDB6E79BEB02E65CE595F7ADD3DF` |
+| Z80 | 127,645 | `0C57834AC775D4270F77074FE5FB8D34EA1271FC15EAFC35E91B60546A9D8A61` |
+
+### Implemented source features
+
+Both emulators accept `?` for PRINT, IF with a direct GOTO target,
 WHILE/WEND, ON branches and numeric SWAP. BASIC accepts longer
 numeric and string names, % and ! suffixes, hexadecimal and octal integers,
 infix MOD, integer division and console print zones. Numeric DIM accepts one or two bounds. CLEAR releases variables and
@@ -39,16 +94,14 @@ error preservation and a numbered SAVE/LOAD round trip. The cases gw-cells, gw-f
 bounds, INPUT/READ, fractional control flow and conversion across overlays.
 The standalone [arithmetic tests](../../tests/basic/real.c) check bit patterns on both CPUs.
 
-Private format 28 keeps the parser and its scalar storage in BASICNUM
-($1000..$25FF). Keep the $7D00 overlay ceiling, 512-byte stack reserve, source
-capacity, board services and four catalog slots.
-
-The `gw-output` case writes strings and numbers, reads back complete records,
-checks protected paths, and verifies implicit close and discard on error.
-The output draft shares the numeric array pool so strings retain the fourth object
-slot. Append, random access and formatted records remain open.
+Private format 29 keeps the expression parser and scalar storage in BASICNUM
+($1000..$25FF). Both builds retain the $7D00 overlay limit, the 512-byte
+stack reserve, source capacity, board services and four catalog slots.
 
 ### Board checks, private format 28
+
+These records refer to the earlier interpreter. See [format 29](#runtime-29)
+for the current test and SD update.
 
 The [physical confirmation](../WORK_STATUS.md#physical-rom-and-basic-confirmation)
 covers both CPU ROMs, the taller console font and BASIC on both systems.
@@ -71,41 +124,16 @@ TYPE also displayed both lines. The serial test removed its temporary file.
 A nested array expression evaluated successfully. After deliberately exceeding
 the expression depth limit, both boards evaluated the next expression normally.
 
-### Emulator verification
+### Compatibility boundary
 
-The decimal, field, array, loop and conversion cases run as actual BASIC
-commands on both processors. The direct numeric RND path avoids a string
-overlay transfer per sample. Recheck the random sequence and reparsing with
-the math case before changing RND semantics. RND(limit) currently uses the
-board random generator and a bound. GW-BASIC expects a fraction, repetition
-for zero and a new sequence for a negative argument.
+The numbered ASCII profile uses the [1986 Microsoft reference](https://www.bitsavers.org/pdf/microsoft/gw-basic/410130013-320-R01-0686_Microsoft_GW-BASIC_Interpreter_Users_Reference_1986.pdf).
+[Expected results](BASIC_COMPATIBILITY.md#gw-basic-323-source-comparison)
+are based on the manuals. Comparing transcripts from an original interpreter
+remains a distinct verification task. Tokenized programs, x86 memory and
+BIOS calls, identical random sequences and PC graphics are outside this
+milestone. The board service commands are part of the supported profile.
 
-### First compatibility checks
-
-1. Use the published manuals for expected results. Retain original interpreter
-   transcripts as a separate verification step. The
-   [1986 Microsoft reference](https://www.bitsavers.org/pdf/microsoft/gw-basic/410130013-320-R01-0686_Microsoft_GW-BASIC_Interpreter_Users_Reference_1986.pdf)
-   describes the 3.2 family. Verify differences against 3.23 before labeling
-   a feature equivalent. Compare behavior using original short ASCII programs.
-2. Begin with the [source comparison](BASIC_COMPATIBILITY.md#gw-basic-323-source-comparison).
-   Record text, spacing, error line, resulting variable values and file bytes
-   where applicable. Use identical inputs on 6502 and Z80. Start with
-   integer expressions and PRINT before changing value storage or parsing.
-3. Use a single GW-BASIC syntax for direct and numbered source. Update
-   examples and test cases alongside language changes. Measure both compiled frontends,
-   overlays, bank use, stack and execution time before choosing the design.
-   Then prioritize names/types, real math, arrays, control flow and file channels
-   according to the accepted version's actual semantics.
-4. Keep the [board extensions](BASIC_PLAN.md) available
-   through shared services. Cover existing VERA graphics, audio and input, then
-   exercise LCD geometry and output, and RTC reads with a missing-device case.
-   Verify return to text mode and cleanup on errors and Ctrl-C.
-
-Track language, board extensions and PC-specific dependencies separately.
-The initial comparison covers source behavior. Tokenized files, PC addresses,
-BIOS calls and an import of another interpreter each need their own decision.
-
-## Recommended sequence
+## Earlier milestones and optional work
 
 Accepted on both systems: [FILES and shared parser recovery](completed/FILE_SERVICES.md).
 Accepted on both systems: [command dispatch recovery](completed/COMMAND_DISPATCH.md),
@@ -122,8 +150,8 @@ applications use the same shared graphics/media helpers directly. Amplifier and
 BASIC normal/error/Ctrl-C/recovery audio checks now pass on both CPUs; remaining
 shared sound features follow this graphics batch.
 
-Defer append channels, higher-dimensional arrays and larger language designs
-(floating point, multiline IF, CONT, procedures and broader source changes)
+Defer random access, higher-dimensional arrays and larger language designs
+(double precision, multiline IF, CONT, procedures and broader source changes)
 unless a concrete demo-game requirement needs them. Existing arrays and read
 channels cover the current demo scope. The table below is a longer-term backlog,
 not an instruction to implement the deferred items next. Audio hardware output now works on both CPUs; resume remaining sound work after the math/graphics batches.

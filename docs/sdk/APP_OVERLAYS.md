@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI is 0x002F;
-module format 28 is private to this app; shared FWRITE remains version 12; VI,
+module format 29 is private to this app; shared FWRITE remains version 12; VI,
 EDIT and ELIB use private version 16. CPU interrupts remain disconnected.
 
 The [file picker](FILE_PICKER.md) has a separate checked auxiliary window at
@@ -44,11 +44,16 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 ## Arithmetic service
 
 At launch BASICCTL calls the fixed frontend loader once to validate role 21.
-The payload is a two-byte function table followed or preceded by its code and
-constant data. The pointer lives in the host table across engine initialization.
+Each address occupies two bytes. The overlay contains the function table, code and constant data. The pointer lives in the host table across engine initialization.
 The arithmetic code calls back into the active image to evaluate a primary.
 Nested calls use the same overlay until evaluation returns. On the next entry
-the new caller supplies its own callback. BASICNUM uses no cache or bank object. Its nine-entry table is 18 bytes.
+the new caller supplies its own callback. BASICNUM uses no cache or bank object. Its ten-entry table is 20 bytes. The final callback parses the optional RND
+argument using the active expression parser. String evaluators use the three
+offsets of each RND keyword in the 80-byte input sample area to store a flag
+and the seed snapshot. INKEY$ occupies distinct positions.
+The 6502 arithmetic helpers use cc65 fastcall in basic_real.s. Z80 uses
+the C equivalents in basic_real.c. Both run the same conversion, rounding
+and ordering vectors.
 String preparation uses six-byte tokens for single-precision results and four
 bytes for compact signed comparisons. The IF, ELSE and device scans skip the
 entire token because a binary operand can contain punctuation and NUL.
@@ -217,14 +222,14 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 28
+## Private module format, version 29
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | BASIC role versions 28; shared writer and VI remain 12 |
+| 4 | BASIC role versions 29; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
 | 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices, 8 VI, 9 sequential files, 19 expression preparation, 20 source and clock, 21 arithmetic |
 | 7 | Reserved zero |

@@ -16,10 +16,12 @@ static unsigned char rtc_from_bcd(unsigned char value) {
     return (unsigned char)(((value >> 4) * 10) + (value & 0x0F));
 }
 
+#ifndef RTC_READ_ONLY
 static unsigned char rtc_to_bcd(unsigned char value) {
     return (unsigned char)(((value / 10) << 4) | (value % 10));
 }
 
+#endif
 static unsigned char rtc_bcd_valid(unsigned char value, unsigned char maximum) {
     if ((value & 0x0F) > 9 || ((value >> 4) & 0x0F) > 9) {
         return 0;
@@ -129,6 +131,7 @@ static rtc_status_t rtc_read_registers(i2c_bus_t* bus,
     return status == I2C_OK ? RTC_OK : RTC_ERR_IO;
 }
 
+#ifndef RTC_READ_ONLY
 static rtc_status_t rtc_write_registers(i2c_bus_t* bus,
                                         unsigned char first,
                                         const unsigned char* values,
@@ -158,6 +161,7 @@ static rtc_status_t rtc_write_registers(i2c_bus_t* bus,
     return status == I2C_OK ? RTC_OK : RTC_ERR_IO;
 }
 
+#endif
 rtc_status_t rtc_mcp7940n_probe(i2c_bus_t* bus) {
     i2c_status_t status = i2c_start(bus);
 
@@ -211,6 +215,7 @@ rtc_status_t rtc_mcp7940n_read(i2c_bus_t* bus, rtc_datetime_t* value) {
     return RTC_OK;
 }
 
+#ifndef RTC_READ_ONLY
 rtc_status_t rtc_mcp7940n_set_date(i2c_bus_t* bus,
                                    unsigned int year,
                                    unsigned char month,
@@ -433,3 +438,4 @@ rtc_status_t rtc_mcp7940n_read_status(i2c_bus_t* bus, rtc_mcp7940n_status_t* val
     }
     return rtc_read_registers(bus, MCP7940N_REG_CONTROL, &value->control, 1);
 }
+#endif

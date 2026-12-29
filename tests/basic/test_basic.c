@@ -617,13 +617,9 @@ int main(void)
     submit("PRINT 7 MOD 3;-7 MOD 3;7 MOD -3;-32768 MOD -1",0); CHECK(!strcmp(output,"1-110\n"));
     submit("PRINT ABS(-32768)",BASIC_RANGE); submit("PRINT 1 MOD 0",BASIC_DIVZERO);
     submit("PRINT 1 MOD",BASIC_SYNTAX); submit("PRINT SGN(1,2)",BASIC_SYNTAX);
-    submit("PRINT RND(0)",BASIC_RANGE); submit("PRINT RND(-1)",BASIC_RANGE);
-    submit("RANDOMIZE 1:A=RND(100):B=RND(100)",0); CHECK(b.variables[0]==80 && b.variables[1]==40);
-    submit("RANDOMIZE 1:PRINT STR$(RND(100));RND(100)",0); CHECK(!strcmp(output,"8040\n"));
-    submit("RANDOMIZE 1:PRINT LEN(STR$(RND(100)));RND(100)",0); CHECK(!strcmp(output,"240\n"));
-    submit("RANDOMIZE 0:A=RND(100)",0); CHECK(b.variables[0]==80);
-    submit("RANDOMIZE 1:A=RND(32767):RANDOMIZE 1:B=RND(32767)",0); CHECK(b.variables[0]==b.variables[1]);
-    submit("PRINT RND(RND(1)+1)",0); CHECK(!strcmp(output,"0\n"));
+    /* The integer-only simulator has no fractional RND. See guest math. */
+    submit("RANDOMIZE 0",0); CHECK(b.random_seed==1);
+    submit("RANDOMIZE 234",0); CHECK(b.random_seed==234);
     submit("PRINT ABS(-9) MOD (SGN(2)+1)",0); CHECK(!strcmp(output,"1\n"));
     submit(" run X",BASIC_SYNTAX); submit("LiSt:PRINT 1",BASIC_SYNTAX);
     submit("nEw X",BASIC_SYNTAX);

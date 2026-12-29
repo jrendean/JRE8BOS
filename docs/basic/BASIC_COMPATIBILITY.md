@@ -7,17 +7,31 @@ For complete current keyword syntax, execution rules, examples, errors and
 limits, see the [BASIC language reference](BASIC_REFERENCE.md). This matrix is
 the summary of implemented and remaining functionality.
 
-Reviewed 2026-11-29: working integer/string/device profile, not a completed general-purpose BASIC.
-The [delivery plan](BASIC_PLAN.md) remains the target. No Microsoft dialect or
-tokenized-file compatibility is claimed. No external interpreter code imported.
-The purpose-built engine is a feasibility candidate; compare a pinned/licensed
-small existing C engine before committing to the long-term implementation.
+The shipped interpreter targets a documented subset of GW-BASIC 3.23
+numbered ASCII source plus the board extensions. See the
+[scope and validation](BASIC_NEXT_WORK.md#gw-basic-323-target-for-item-6).
+Check each feature against the table below. Use numbered ASCII for exchange
+between CPUs or with EDIT.COM.
+
+## Runtime 29
+
+Use the [language reference](BASIC_REFERENCE.md) for exact syntax.
+Check these two behaviors when migrating programs.
+
+| Earlier program | Current behavior | Source for this profile |
+| --- | --- | --- |
+| `A=RND(10)` | Any positive argument advances one fractional sample | `A=INT(RND*10)` for 0 through 9 |
+| `OPEN "LOG.TXT" FOR OUTPUT AS #1` | Replaces the file at CLOSE | Use `FOR APPEND AS 1` to keep existing bytes |
+
+RND(0) repeats the last value. A negative argument restarts the same local
+sequence on both CPUs. The [channel limit](BASIC_REFERENCE.md#sequential-files)
+applies to the whole file. See the [guest checks](../../tests/basic/README.md).
 
 ## GW-BASIC 3.23 source comparison
 
 GW-BASIC 3.23 is the selected language target for [item 6](BASIC_NEXT_WORK.md#gw-basic-323-target-for-item-6).
-On 2026-12-28 the current interpreter produced the same results in the 6502
-and Z80 guests at 10 MHz. Enter each line in direct mode, use RUN, then NEW
+The format-29 BASIC runtime produced the same results in the 6502 and Z80
+guests at 10 MHz. Enter each line in direct mode, use RUN, then NEW
 before the next case. For comparison, start each reference case at column one
 with the same console width. Record exact spaces, signs and line endings.
 Run `tests/basic/smoke.ps1 -Case gw-baseline` with a current guest harness.
@@ -36,25 +50,24 @@ yet to be run for comparison.
 
 Compare [arithmetic precedence](https://kayprojournal.com/images/7/7d/GW-Basic_UG_3.2.pdf#page=36)
 and [PRINT zones](https://gw-basic.netlify.app/files/tuts/gw-man/print).
-Keep regression cases for existing `10 MOD 4`, integer division, seeded random
+Keep regression cases for the `10 MOD 4`, integer division, seeded random
 sequences and graphical PRINT while adding GW-BASIC behavior.
 
 ## Source additions
 
-Both guests accept the question-mark abbreviation for PRINT and the
+Both guests accept the `?` abbreviation for PRINT and the
 `IF expression GOTO line [ELSE arm]` form. Run `gw-source` to check direct
-and stored execution on both CPUs. The original `gw-baseline` cases still
-describe the integer implementation. Shared decimal scanning keeps 1..32767 line
+and stored execution on both CPUs. The seven `gw-baseline` examples record the initial arithmetic and layout checks. Shared decimal scanning keeps 1..32767 line
 numbers and the -32768 literal distinct. Relative to the preceding build,
 6502 BASIC/BASICIO/BASICSTR images changed by -66/-157/-10 bytes, and Z80
 by -111/-254/-21 bytes. Other 6502 image changes were BASICDEV -10,
 BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
-17 bytes free before the GW output changes below.
+17 bytes free at that point in the historical build.
 
 ## Launch and PRINT
 
 `BASIC [path]` uses one syntax for direct and stored programs. Use a matching
-private format 28 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
+private format 29 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
 to 8077 bytes and BASICSTR from 15087 to 15103. Z80 BASICCTL grew from 5195
@@ -86,7 +99,7 @@ ordinary console still emits directly.
 | Strings | 26 named strings, initially empty; [LET] assignment, + concatenation, parentheses; 255-byte checked values; one lazy four-bank string pool, no implicit conversion |
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
 | String functions | LEN and ASC return counts or codes, VAL accepts fractional numbers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
-| Numeric functions | ABS, SGN, INT, FIX, CINT, CSNG, infix MOD, RANDOMIZE and bounded RND; deterministic 16-bit stream, checked errors, prepared results retained during reparsing |
+| Numeric functions | ABS, SGN, INT, FIX, CINT, CSNG, infix MOD, RANDOMIZE and fractional RND with optional argument. The board generator supports replay and reseeding. |
 | Output | `PRINT` or `?` numeric and string expressions; semicolon concatenates/suppresses final newline; comma advances to a 14-column zone |
 | Flow | `REM`, colon-separated statements, `GOTO line`, `ON n GOTO list`, `IF expr GOTO line [ELSE arm]`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
 | Loops | `WHILE expression` and `WEND`, `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
@@ -94,7 +107,7 @@ ordinary console still emits directly.
 | Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal number or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |
 | Program data | Mixed integer/quoted-string `DATA` lists, `READ A[,B$(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
-| Sequential files | Two channels with one simultaneous output draft, PRINT #, explicit and end-of-program CLOSE; LINE INPUT into scalar/string-array targets, CR/LF/CRLF and 255-byte records, EOF(1..2), deterministic cleanup; see [read-channel validation](completed/READ_CHANNELS.md) |
+| Sequential files | Two channels with one OUTPUT or APPEND draft, PRINT #, explicit and end-of-program CLOSE; LINE INPUT into scalar/string-array targets, CR/LF/CRLF and 255-byte records, EOF(1..2), deterministic cleanup; see [read-channel validation](completed/READ_CHANNELS.md) |
 | Directory listing | `FILES ["directory"]`, direct/stored and text-mode only; OS paths, one name per line, `/` for directories, close on success/error/Ctrl-C; accepted on both systems (2026-12-02) |
 | SAVE | Guest ASCII create/replace, including empty programs, using a shared app-local FAT writer overlay; program/variables retained |
 | Devices | `LED index,state`: indices 1..2, state 0/1; existing shared LED driver preserves UART MCR bits |
@@ -159,14 +172,14 @@ BASIC evaluates `-7\2` as -3 and `10 MOD 4` as 2. The
 integer limits, zero divisors and an assignment using LEN. The default
 launch preserves the baseline program results above. Slash performs single-precision division. The gw-real case checks fractions and conversion to integer operands.
 
-BASICEXT handles expression preparation in private format 28. BASICSTR remains
+BASICEXT handles expression preparation in private format 29. BASICSTR remains
 responsible for string assignment and PRINT. The new role uses the existing
 file/media and memory cache slot, which can cause more SD reads when a program
 alternates those operations with prepared expressions. BASICNUM holds the expression evaluator and its scalar table in the auxiliary window.
 
-## Required later slices
+## Platform limits and optional extensions
 
-The twelve-file format-28 package is documented in APP_OVERLAYS.md. Source
+The twelve-file format-29 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -186,8 +199,6 @@ use logical offsets and are not saved. Deploy all twelve matching package files.
   while engine and writer share a bounded code window. See
   [APP_OVERLAYS.md](../sdk/APP_OVERLAYS.md) for layout, header and build gates.
   Measured worst-case stack use remains open.
-- Compare candidate C interpreters using both compilers and the same fixtures;
-  measure numeric runtime, code, BSS and worst-case stack before promotion.
 - Richer INPUT/file channels, higher-dimensional arrays,
   double precision, math functions and source editing commands.
 - Single precision is available for the trajectory example. Check its math functions and frame rate on both boards.
@@ -195,10 +206,10 @@ use logical offsets and are not saved. Deploy all twelve matching package files.
   additional device queries. LCD output and read-only RTC functions are available. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-28 caches.
+  Separate historical version-10 measurements from the current format-29 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
-- Directory listing, later file channels and broader media/power-failure
+- Random-access channels and broader media/power-failure
   recovery. Existing FAT replacement is not promised to be power-fail atomic.
 - Broader cancellation/input coverage, stack high-water/timing measurements, full
   language conformance, actual hardware checks and future-port acceptance.

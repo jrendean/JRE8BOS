@@ -42,6 +42,14 @@ static void run(void) {
     display(basic_from_int(-32767-1),"-32768"); display(basic_from_int(100),"100");
     display(0xFF7FFFFFUL,"1.701412E+38");
     display(0x01000000UL,"2.938736E-39");
+    assert(basic_order(0,0)==0);
+    assert(basic_order(0x82400000UL,0x83000000UL)<0);
+    assert(basic_order(0x82C00000UL,0x83800000UL)>0);
+    assert(basic_order(0x817FFFFFUL,0x817FFFFEUL)>0);
+    assert(basic_order(0x817FFFFEUL,0x817FFFFFUL)<0);
+    assert(basic_order(0x80FFFFFFUL,0)<0);
+    assert(basic_order(0x81000000UL,0x81800000UL)>0);
+    assert(basic_order(0x8F7FFE00UL,0x8F7FFE00UL)==0);
     assert(basic_from_int(0)==0);
     assert(basic_from_int(1)==0x81000000UL);
     assert(basic_from_int(-32767-1)==0x90800000UL);

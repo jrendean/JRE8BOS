@@ -6,7 +6,7 @@
 #include "basic_string.h"
 #include <string.h>
 void BASIC_VALUE_CALL spaces(register basic *b) BASIC_VALUE_CALL_END {
-    const char* p=b->cursor;
+    register const char* p=b->cursor;
     while(*p==' ' || *p=='\t') ++p;
     b->cursor=p;
 }
@@ -15,7 +15,7 @@ void BASIC_VALUE_CALL spaces(register basic *b) BASIC_VALUE_CALL_END {
 #define ASCII_UPPER(c) ((unsigned char)((c)-'a')<26?(char)((c)&0xDF):(c))
 char BASIC_VALUE_CALL upper(char c) BASIC_VALUE_CALL_END { return ASCII_UPPER(c); }
 unsigned char BASIC_VALUE_CALL letter(char c) BASIC_VALUE_CALL_END { return (unsigned char)((c&0xDF)-'A')<26; }
-const char* basic_token(const char* p,const char* text) {
+const char* basic_token(register const char* p,register const char* text) {
     while(*text) {
         if(ASCII_UPPER(*p)!=*text) return 0;
         ++p; ++text;
@@ -211,27 +211,48 @@ static int atom(register basic *b)
     }
     return value;
 }
-static int product(register basic *b)
+/* A backslash consumes a full multiplication/division term to its right.
+ * Its recursive call disables backslash so chains stay left associative. */
+static int product(register basic *b,unsigned char integer_division)
 {
     int a=atom(b),v; char op;
     for(;;) {
         spaces(b); op=*b->cursor;
-        if(b->error || (op!='*' && op!='/')) return a;
-        ++b->cursor; v=atom(b);
         if(b->error) return 0;
-        if(op=='/' && !v) { b->error=BASIC_DIVZERO; return 0; }
+        if(integer_division && op=='\\') {
+            ++b->cursor; v=product(b,0);
+        } else if(op=='*' || op=='/') {
+            ++b->cursor; v=atom(b);
+        } else return a;
+        if(b->error) return 0;
         if(op=='*') a=checked(b,(long)a*v);
+        else if(!v) { b->error=BASIC_DIVZERO; return 0; }
         else if(a==(-32767-1) && v==-1) { b->error=BASIC_RANGE; return 0; }
         else a=a/v;
     }
 }
+static int remainder_term(register basic* b) {
+    int a=product(b,b->gw),v;
+    while(b->gw && !b->error && word(b,"MOD")) {
+        v=product(b,1);
+        if(b->error) return 0;
+        if(!v) { b->error=BASIC_DIVZERO; return 0; }
+        if(v==-1) a=0;
+#ifdef _Z80
+        else a=a-(a/v)*v;
+#else
+        else a%=v;
+#endif
+    }
+    return a;
+}
 static int sum(register basic *b)
 {
-    int a=product(b),v; char op;
+    int a=remainder_term(b),v; char op;
     for(;;) {
         spaces(b); op=*b->cursor;
         if(b->error || (op!='+' && op!='-')) return a;
-        ++b->cursor; v=product(b);
+        ++b->cursor; v=remainder_term(b);
         if(!b->error) a=checked(b,op=='+'?(long)a+v:(long)a-v);
     }
 }

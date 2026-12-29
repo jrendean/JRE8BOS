@@ -43,7 +43,7 @@ static void next_statement(basic* b) {
 }
 /* The service IDs are the existing requests; local actions occupy a separate
  * range. Generate names and actions from one list so they cannot drift. */
-enum { COMMAND_REM=64,COMMAND_END,COMMAND_GOTO,COMMAND_NEXT,COMMAND_DATA,
+enum { COMMAND_REM=80,COMMAND_END,COMMAND_GOTO,COMMAND_NEXT,COMMAND_DATA,
        COMMAND_IF,COMMAND_ELSE,COMMAND_LET,COMMAND_LINE };
 #define BASIC_COMMANDS(X) \
     X("PRINT",BASIC_REQUEST_PRINT) X("REM",COMMAND_REM) \
@@ -63,7 +63,7 @@ static const unsigned char command_actions[]={BASIC_COMMANDS(COMMAND_ACTION)};
 #undef COMMAND_NAME
 #undef COMMAND_ACTION
 #undef BASIC_COMMANDS
-static unsigned char command(basic* b) {
+static unsigned char command(register basic* b) {
     const char *name=command_names,*end; unsigned char index=0;
     /* Single-letter references are much more common than keywords. */
     if(!letter(b->cursor[1])) return 0;
@@ -74,7 +74,10 @@ static unsigned char command(basic* b) {
     }
     return 0;
 }
-static unsigned char statement(basic *b)
+#ifdef __CC65__
+#pragma register-vars (on)
+#endif
+static unsigned char statement(register basic *b)
 {
     int value; unsigned char action=command(b);
     if(action && action<COMMAND_REM) { b->request=action; return 0; }
@@ -116,7 +119,7 @@ static unsigned char statement(basic *b)
     }
     return 0;
 }
-static void execute(basic *b)
+static void execute(register basic *b)
 {
     do {
         spaces(b); if(!*b->cursor) return;
@@ -171,7 +174,7 @@ static void swap_store(basic* b,unsigned int used) {
     unsigned char old=b->active; b->active=b->spare; b->spare=old; b->used=used;
     reset_data(b);
 }
-static void edit(basic* b,const char* text) {
+static void edit(register basic* b,const char* text) {
     unsigned int target,start=0,end,next,n,length,new_length,total;
     char newline='\n';
     target=basic_line_number(b); spaces(b); if(b->error) return;
@@ -193,7 +196,7 @@ static void edit(basic* b,const char* text) {
     if(!copy_bytes(b,end,start+new_length,b->used-end)) return;
     swap_store(b,total);
 }
-static void run_loop(basic* b,unsigned char continuing) {
+static void run_loop(register basic* b,unsigned char continuing) {
     unsigned int next,n;
     while(b->pc.row<b->used && !b->error && !b->stopped) {
         if(continuing) { if(continuing==1 && *b->cursor==':') ++b->cursor; continuing=0; }
@@ -264,7 +267,7 @@ void basic_init(basic* b,const basic_host* host) {
     if(!b->host.create("BASIC-B",BASIC_SOURCE_A_BYTES,&id)) { b->host.release(b->active); b->active=BASIC_NO_STORE; b->error=BASIC_FULL; return; }
     b->spare=id;
 }
-unsigned char basic_submit(basic *b,const char *text)
+unsigned char basic_submit(register basic *b,const char *text)
 {
     b->error=b->depth=b->stopped=b->request=b->pending=0; b->line=b->jump=0; b->cursor=text; spaces(b);
     b->pc.column=0;
@@ -285,7 +288,7 @@ unsigned char basic_submit(basic *b,const char *text)
     else if(*b->cursor) { execute(b); if(!b->error && b->jump) b->error=BASIC_UNSUPPORTED; }
     return b->error;
 }
-unsigned char basic_resume(basic* b) {
+unsigned char basic_resume(register basic* b) {
     unsigned char pending=b->pending; b->pending=0;
     if(pending==BASIC_PENDING_LOAD) { if(!b->error) (void)basic_load(b,b->text); return b->error; }
     if(pending==BASIC_PENDING_PREPARE && !b->error) b->pending=BASIC_PENDING_READY;

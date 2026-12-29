@@ -241,14 +241,15 @@ typedef struct { unsigned int exact[4],offset; unsigned char kind,mask; const ch
 typedef char module_descriptor_size[(sizeof(module)==16)?1:-1];
 typedef char engine_data_prefix_fits[(BASIC_ENGINE_DATA_BYTES<=256)?1:-1];
 #define DIRTY_PAGES(bss,size) (((bss)+(size)-APP_OVERLAY_BASE+255U)>>8)
-static const module modules[7]={
+static const module modules[8]={
     {{BASIC_CONTROL_BYTES,BASIC_CONTROL_ENTRY,BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES},BASIC_CONTROL_OFFSET,APP_OVERLAY_BASICCTL,1,"\\OS\\BASICCTL.OVL",254,DIRTY_PAGES(BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES)},
     {{BASIC_DEVICE_BYTES,BASIC_DEVICE_ENTRY,BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES},BASIC_DEVICE_OFFSET,APP_OVERLAY_BASICDEV,2,"\\OS\\BASICDEV.OVL",253,DIRTY_PAGES(BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES)},
     {{BASIC_ENGINE_BYTES,BASIC_ENGINE_ENTRY,BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES},0,APP_OVERLAY_BASIC,4,"\\OS\\BASIC.OVL",251,DIRTY_PAGES(BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES)},
     {{BASIC_IO_BYTES_IMAGE,BASIC_IO_ENTRY,BASIC_IO_BSS,BASIC_IO_BSS_BYTES},16384,APP_OVERLAY_BASICIO,8,"\\OS\\BASICIO.OVL",247,DIRTY_PAGES(BASIC_IO_BSS,BASIC_IO_BSS_BYTES)},
     {{BASIC_STR_BYTES,BASIC_STR_ENTRY,BASIC_STR_BSS,BASIC_STR_BSS_BYTES},32768U,APP_OVERLAY_BASICSTR,16,"\\OS\\BASICSTR.OVL",239,DIRTY_PAGES(BASIC_STR_BSS,BASIC_STR_BSS_BYTES)},
-    {{BASIC_MEM_BYTES,BASIC_MEM_ENTRY,BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES},49152U,APP_OVERLAY_BASICMEM,32,"\\OS\\BASICMEM.OVL",159,DIRTY_PAGES(BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES)},
-    {{BASIC_FIL_BYTES,BASIC_FIL_ENTRY,BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES},49152U,APP_OVERLAY_BASICFIL,64,"\\OS\\BASICFIL.OVL",159,DIRTY_PAGES(BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES)}
+    {{BASIC_MEM_BYTES,BASIC_MEM_ENTRY,BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES},49152U,APP_OVERLAY_BASICMEM,32,"\\OS\\BASICMEM.OVL",31,DIRTY_PAGES(BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES)},
+    {{BASIC_FIL_BYTES,BASIC_FIL_ENTRY,BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES},49152U,APP_OVERLAY_BASICFIL,64,"\\OS\\BASICFIL.OVL",31,DIRTY_PAGES(BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES)},
+    {{BASIC_EXT_BYTES,BASIC_EXT_ENTRY,BASIC_EXT_BSS,BASIC_EXT_BSS_BYTES},49152U,APP_OVERLAY_BASICEXT,128,"\\OS\\BASICEXT.OVL",31,DIRTY_PAGES(BASIC_EXT_BSS,BASIC_EXT_BSS_BYTES)}
 };
 static void* load_module(unsigned char index) {
     const module* m=&modules[index]; void* api; unsigned char mask=m->mask;
@@ -260,7 +261,7 @@ static void* load_module(unsigned char index) {
     if((cache_valid&mask) && basic_module_restore(store,m->offset,(void*)APP_OVERLAY_BASE,bytes)) {
         memset((void*)m->exact[2],0,m->exact[3]); api=(void*)m->exact[1];
     } else {
-        /* Paired roles share one cache slot; clear its other owner before writes. */
+        /* Sibling roles share one cache slot; clear its other owner before writes. */
         cache_valid&=m->inverse;
         api=app_overlay_load(m->path,m->kind,4,m->exact);
         if(api && store!=BASIC_NO_STORE && ((const app_overlay_cache_api*)api)->store(store,m->offset,m->exact[0],engine_buffer)) cache_valid|=mask;
@@ -318,13 +319,13 @@ void transient_main(void) {
                 engine->init(&interpreter,&interpreter.host); interpreter.transfer_capture=capture;
                 state_store=interpreter.active; io_store=interpreter.spare;
             } else if(runtime.operation==BASIC_OP_LOAD) {
-                cache_valid&=115; (void)engine->load(&interpreter,input);
+                cache_valid&=243; (void)engine->load(&interpreter,input);
             } else if(runtime.operation==BASIC_OP_SUBMIT) {
                 runtime.save_pending=0;
-                if(runtime.module_kind) cache_valid&=115;
+                if(runtime.module_kind) cache_valid&=243;
                 (void)engine->submit(&interpreter,input);
             } else if(runtime.operation==BASIC_OP_RESUME) {
-                if(interpreter.pending==BASIC_PENDING_LOAD) cache_valid&=115;
+                if(interpreter.pending==BASIC_PENDING_LOAD) cache_valid&=243;
                 (void)engine->resume(&interpreter);
             }
             if(!(cache_valid&4) && interpreter.spare!=BASIC_NO_STORE)

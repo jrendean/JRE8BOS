@@ -23,7 +23,7 @@ with the same console width. Record exact spaces, signs and line endings.
 Run `tests/basic/smoke.ps1 -Case gw-baseline` with a current guest harness.
 The last column lists expected semantics pending a GW-BASIC 3.23 reference run.
 
-| Numbered source line | Current behavior | Reference behavior to verify |
+| Numbered source line | Default launch | Reference behavior to verify |
 | --- | --- | --- |
 | `10 PRINT 7/2` | 3 | 3.5 |
 | `10 PRINT -7\2` | Prints `-7`, then syntax error on line 10 | -3 |
@@ -54,8 +54,8 @@ BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 
 `BASIC /GW [path]` selects numeric sign/trailing spaces and 14-column comma
 zones for PRINT and ?. The original integer language remains the default.
-The arithmetic, name and array gaps above still apply with /GW. Both
-launch forms use the same matching private format 18 package. Read the
+The slash, name and array gaps above still apply with /GW. Both
+launch forms use the same matching private format 19 package. Read the
 [PRINT rules](BASIC_REFERENCE.md#print) for console and graphical limits.
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
@@ -114,9 +114,24 @@ The ordered non-audio backlog is maintained in
 [BASIC_NEXT_WORK](BASIC_NEXT_WORK.md); completed performance evidence is archived
 separately from active release gates.
 
+## GW integer operators
+
+The /GW profile evaluates `-7\2` as -3 and `10 MOD 4` as 2. The
+`gw-integer` guest case covers signs, chained operators, mixed precedence,
+integer limits, zero divisors and an assignment using LEN. The default
+launch preserves the baseline program results above. Slash still truncates
+in both profiles, so expressions involving fractional operands remain open.
+
+BASICEXT handles expression preparation in private format 19. BASICSTR remains
+responsible for string assignment and PRINT. The new role uses the existing
+file/media and memory cache slot, which can cause more SD reads when a program
+alternates those operations with prepared expressions. The 6502 build leaves
+34 bytes in BASICDEV and 34 bytes in the fixed frontend with the existing
+stack reserves. No additional bank is required.
+
 ## Required later slices
 
-The nine-file format-18 package is documented in APP_OVERLAYS.md. Source
+The ten-file format-19 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -129,7 +144,7 @@ validated module caches. The 512-byte stack gate and OS ABI 0x002E are unchanged
 Edits/LOAD commit by swapping source handles after success. SAVE stores only
 ASCII source. RUN/NEW/successful LOAD clear arrays/strings; failed LOAD, edits,
 SAVE and runtime errors retain them. Exit releases all objects. Loop/call stacks
-use logical offsets and are not saved. Deploy all nine matching package files.
+use logical offsets and are not saved. Deploy all ten matching package files.
 
 - SAVE code-size gate is resolved by app-local overlays. The original monolithic
   link exceeded the 6502 region; a fixed frontend now retains program/variables
@@ -146,7 +161,7 @@ use logical offsets and are not saved. Deploy all nine matching package files.
   LCD and RTC bindings. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-18 caches.
+  Separate historical version-10 measurements from the current format-19 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

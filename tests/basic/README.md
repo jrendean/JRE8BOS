@@ -1,5 +1,8 @@
 ## GW-BASIC source comparisons
 
+`-Case gw-integer` checks signed division, MOD precedence, numeric preparation,
+division errors and protection of BASICEXT from SAVE on each CPU.
+
 `-Case gw-print` checks launch selection, print zones, signed integer spacing,
 statement continuation and return to default PRINT on a cached relaunch.
 

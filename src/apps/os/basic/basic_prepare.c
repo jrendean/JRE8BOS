@@ -57,6 +57,7 @@ void basic_inline_number(char* target,const char* end,int value,unsigned char de
     *target++=(char)depth;
     while(target<end) *target++=' ';
 }
+#if !defined(BASIC_STRING_MODULE) || defined(BASIC_EXT_MODULE)
 /* Target mode: 0=ordinary expression, 1=DIM bounds, 2=READ list. */
 static unsigned char next_value(const char** scan,unsigned char dimension) {
     const char *p=*scan,*start,*q; unsigned char kind;
@@ -137,4 +138,5 @@ void basic_prepare(register basic* b) {
 done:
     b->cursor=start;
 }
+#endif
 #endif

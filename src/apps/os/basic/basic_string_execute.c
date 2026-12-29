@@ -33,7 +33,7 @@ static void print_item(register basic* b) {
         }
     }
 #ifdef JRE8BOS_APP
-    if(((basic_runtime*)b)->graphics || ((basic_runtime*)b)->gw) {
+    if(((basic_runtime*)b)->graphics || b->gw) {
         m->length=length; m->target.selector=sep;
         m->mid=BASIC_STRING_DISPLAY; b->request=BASIC_REQUEST_COMMIT; return;
     }
@@ -74,7 +74,9 @@ void basic_string_execute(register basic* b) {
         }
     } else {
         basic_input_cache_reset(b->cursor);
+#ifndef JRE8BOS_APP
         if(request==BASIC_REQUEST_PREPARE) { basic_prepare(b); return; }
+#endif
         /* The engine routes only string/MID$ targets here; numeric array
          * assignments already have their own engine request. */
         if(request==BASIC_REQUEST_ASSIGN) basic_string_assign(b);

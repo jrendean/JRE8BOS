@@ -54,8 +54,8 @@ statement sequence. Interactive exit returns status 0 even if an earlier input
 produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
-Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-18 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
+`0x002E` or later), with BASIC format-19 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -541,7 +541,7 @@ Program text, numeric variables and LED state remain unchanged. Syntax errors
 report Syntax error. Missing directories, protected/read-only targets, media
 and capacity failures report File error. Directory, hidden and system targets
 are denied by the shared writer. The runtime filenames BASIC.COM, BASIC.OVL,
-BASICIO.OVL, BASICSTR.OVL and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
+BASICIO.OVL, BASICSTR.OVL, BASICEXT.OVL and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
 
 The writer builds a new FAT chain before switching an existing directory entry
 to it, then releases the old chain. Tested data-write and directory-update
@@ -551,7 +551,7 @@ removal, or a failure freeing an old chain may require filesystem recovery.
 An error does not promise that disk contents are unchanged; the in-memory
 program remains available for another SAVE attempt.
 
-Install OS/BASIC.COM, OS/BASIC.OVL, OS/BASICIO.OVL, OS/BASICSTR.OVL and OS/FWRITE.OVL from the same CPU build.
+Install OS/BASIC.COM, OS/BASIC.OVL, OS/BASICIO.OVL, OS/BASICSTR.OVL, OS/BASICEXT.OVL and OS/FWRITE.OVL from the same CPU build.
 The frontend temporarily swaps code modules to fit the app window. A missing,
 incompatible or corrupt writer reports File error and reloads the engine so
 the program can still run. If the engine itself cannot be loaded/reloaded,
@@ -1243,7 +1243,12 @@ calls as ordinary ASCII source.
 ABS(n) returns the magnitude; ABS(-32768) gives Range/depth error. SGN(n)
 returns -1, 0 or 1. MOD(dividend,divisor) is a two-argument function: its
 remainder has the dividend's sign, and a zero divisor gives Division by zero.
-MOD(-32768,-1) returns zero. This slice does not add an infix MOD operator.
+MOD(-32768,-1) returns zero. With `/GW`, use `A\B` for integer division and
+`A MOD B` for the signed remainder. For example, `PRINT -7\2;-7 MOD 2`
+prints -3 and -1. From high to low, precedence is multiplication and slash,
+backslash, MOD, addition and subtraction, then comparison. Same-level chains
+associate to the left. A zero divisor raises Division by zero. The quotient
+of -32768 and -1 raises a range error. Its remainder is zero.
 Existing / continues to truncate integer division toward zero.
 
 RANDOMIZE seed accepts a signed 16-bit integer expression and restarts the
@@ -1302,8 +1307,8 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-18 package: BASIC.COM,
-BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
+services as GAME. Install the complete matching format-19 package: BASIC.COM,
+BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input
 

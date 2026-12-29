@@ -14,7 +14,11 @@ static void execute(basic* b) {
     b->host.create=basic_store_create; b->host.release=basic_store_release;
 #endif
 #endif
-#ifdef BASIC_MEMORY_MODULE
+#ifdef BASIC_EXT_MODULE
+    b->request=0;
+    basic_input_cache_reset(b->cursor);
+    basic_prepare(b);
+#elif defined(BASIC_MEMORY_MODULE)
     basic_memory_execute(b);
 #elif defined(BASIC_STRING_MODULE)
     basic_string_execute(b);

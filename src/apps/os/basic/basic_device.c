@@ -43,11 +43,14 @@ static void poll(basic_runtime* r) {
         }
     } while(--count); /* At most 2048 events, including a full retained ring. */
 }
-static void execute(basic_runtime* r) {
+#ifdef __CC65__
+#pragma register-vars (on)
+#endif
+static void execute(register basic_runtime* r) {
     static const unsigned int colors[16]={0,0x00A,0x0A0,0x0AA,0xA00,0xA0A,0xA50,0xAAA,
                                          0x555,0x55F,0x5F5,0x5FF,0xF55,0xF5F,0xFF5,0xFFF};
-    basic* b=&r->interpreter; int v[5]; unsigned char n,i,valid=1;
-    const char *name,*scan,*resume=0;
+    register basic* b=&r->interpreter; int v[5]; unsigned char n,valid=1; register unsigned char i;
+    const char *name,*resume=0; register const char *scan;
     static const char names[]="POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0PALETTE\0SOUND\0MUTE\0EFFECT\0";
     /* Keep dispatch reads explicit for the Z80 compiler's switch optimizer. */
     volatile unsigned char command=0;

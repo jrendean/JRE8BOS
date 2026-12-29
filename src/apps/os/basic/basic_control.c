@@ -42,15 +42,15 @@ static void display_item(register basic_runtime* r) {
         if(!basic_store_read(&r->interpreter,r->service_store,BASIC_STATE_OFFSET+offsetof(basic_device_state,color),
                              (char*)&r->text_cursor.foreground,2)) { r->interpreter.error=BASIC_IO; return; }
     }
-    if(r->gw && basic_string_message.start) {
+    if(r->interpreter.gw && basic_string_message.start) {
         if(*bytes!='-') { memmove(bytes+1,bytes,n); bytes[0]=' '; ++n; }
         bytes[n++]=' ';
     }
     if(basic_string_message.target.selector=='\n') bytes[n++]='\n';
     emit(r,n);
     if(!r->interpreter.error && basic_string_message.target.selector==',') {
-        if(r->gw) pad=(unsigned char)(14-r->print_column%14);
-        if(r->gw && r->print_column+pad>=(r->graphics?40:80)) { pad=1; bytes[0]='\n'; }
+        if(r->interpreter.gw) pad=(unsigned char)(14-r->print_column%14);
+        if(r->interpreter.gw && r->print_column+pad>=(r->graphics?40:80)) { pad=1; bytes[0]='\n'; }
         else memset(bytes,' ',pad);
         emit(r,pad);
     }
@@ -106,14 +106,14 @@ static unsigned char next(basic_runtime* r) {
     if(r->phase==1) {
         if(r->interpreter.error) { basic_report(&r->interpreter); return BASIC_OP_DONE; }
         argc=app_get_args(arguments,argv,APP_MAX_ARGS);
-        r->gw=r->print_column=0;
+        r->interpreter.gw=r->print_column=0;
         if(argc>1 && argv[1][0]=='/' && (argv[1][1]|32)=='g' &&
-           (argv[1][2]|32)=='w' && !argv[1][3]) { r->gw=1; --argc; }
+           (argv[1][2]|32)=='w' && !argv[1][3]) { r->interpreter.gw=1; --argc; }
         if(argc>2) { app_puts("Usage: BASIC [/GW] [file.bas]\n"); r->interpreter.error=BASIC_SYNTAX; return BASIC_OP_DONE; }
         r->file_mode=(unsigned char)(argc==2);
         if(r->file_mode) {
-            if(strlen(argv[1+r->gw])>=sizeof r->interpreter.text) { r->interpreter.error=BASIC_FULL; return BASIC_OP_DONE; }
-            strcpy(r->interpreter.text,argv[1+r->gw]);
+            if(strlen(argv[1+r->interpreter.gw])>=sizeof r->interpreter.text) { r->interpreter.error=BASIC_FULL; return BASIC_OP_DONE; }
+            strcpy(r->interpreter.text,argv[1+r->interpreter.gw]);
             r->phase=2; return BASIC_OP_LOAD;
         }
         app_puts("JRE8BOS BASIC integer prototype\nBYE returns to JRE8BOS\n");
@@ -123,8 +123,7 @@ static unsigned char next(basic_runtime* r) {
     } else {
         if(r->interpreter.request && !r->interpreter.error) {
             if(r->interpreter.request==BASIC_REQUEST_DEVICE) return BASIC_OP_DEVICE;
-            r->module_kind=r->interpreter.request>=BASIC_REQUEST_COMMIT?5:
-                           r->interpreter.request>=BASIC_REQUEST_PRINT?4:3;
+            r->module_kind=3+(r->interpreter.request>>4);
             return BASIC_OP_IO;
         }
         if(r->operation==BASIC_OP_IO || r->operation==BASIC_OP_DEVICE) return BASIC_OP_RESUME;

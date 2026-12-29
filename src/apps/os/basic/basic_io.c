@@ -305,6 +305,7 @@ void basic_io_execute(basic* b,basic_source_read read) {
     else if(request==BASIC_REQUEST_LED) led_statement(b);
 #ifndef BASIC_IO_MODULE
     else if(request==BASIC_REQUEST_DEVICE) { b->error=BASIC_SYNTAX; return; }
+    else if(request==BASIC_REQUEST_PREPARE) { b->request=request; basic_string_execute(b); return; }
     else if(request>=BASIC_REQUEST_COMMIT) { b->request=request; basic_memory_execute(b); return; }
     else if(request>=BASIC_REQUEST_PRINT) { b->request=request; basic_string_execute(b); return; }
 #endif

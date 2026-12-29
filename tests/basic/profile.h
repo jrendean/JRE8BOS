@@ -4,7 +4,7 @@
 enum { PROF_OTHER,PROF_LOAD,PROF_BANK,PROF_EXPR,PROF_CACHE,PROF_INPUT,PROF_PREPARE,PROF_RESIDENT_BANK,PROF_CACHE_BANK,PROF_KINDS };
 typedef struct { uint16_t pc; unsigned char kind; const char* name; uint64_t calls; } prof_watch;
 typedef struct { unsigned char payload[15104]; unsigned int size,first,immutable_end; prof_watch watch[20]; unsigned int count; } prof_module;
-enum { PROF_MODULE_ROLES=9 }; /* Fixed frontend plus eight app-local roles. */
+enum { PROF_MODULE_ROLES=10 }; /* Fixed frontend plus nine app-local roles. */
 static prof_module prof_modules[PROF_MODULE_ROLES+1]; /* Last entry is resident SYSTEM code. */
 static struct { uint16_t ret,entry; unsigned char kind,transfer,from; uint64_t started,reads,writes; } prof_stack[64];
 static unsigned int prof_depth,prof_role;
@@ -13,7 +13,7 @@ static unsigned char prof_enabled,prof_sync;
 static uint64_t prof_mapped_reads,prof_mapped_writes;
 static uint64_t prof_elapsed;
 static uint16_t prof_load_entry,prof_restore_entry;
-static const char* prof_names[]={"none","BASIC","FWRITE","BASICIO","BASICSTR","BASICMEM","BASICCTL","BASICDEV","BASICFIL"};
+static const char* prof_names[]={"none","BASIC","FWRITE","BASICIO","BASICSTR","BASICMEM","BASICCTL","BASICDEV","BASICFIL","BASICEXT"};
 static struct { uint64_t calls,cycles,reads,writes; } prof_transfers[PROF_MODULE_ROLES][PROF_MODULE_ROLES][2];
 static void prof_step_begin(void) {
     unsigned int role,i;
@@ -116,7 +116,7 @@ static void prof_trace(void* context,const emu_cpu_cycle* cycle,emu_result resul
 }
 static void basic_profile_init(const char* board) {
     const char* root=getenv("JRE8BOS_BASIC_PROFILE_ROOT");
-    const char* modules[]={"stub","BASIC","FWRITE","BASICIO","BASICSTR","BASICMEM","BASICCTL","BASICDEV","BASICFIL"};
+    const char* modules[]={"stub","BASIC","FWRITE","BASICIO","BASICSTR","BASICMEM","BASICCTL","BASICDEV","BASICFIL","BASICEXT"};
     const char* expr[]={"_basic_expression","_basic_numeric_assign","_basic_string_assign","_basic_string_print","_basic_string_number","_basic_string_compare","_basic_string_value","_basic_parse_target","_basic_string_target_parse"};
     unsigned int role,i; unsigned char header[20]; char path[1024]; FILE* file;
     if(!root) return;

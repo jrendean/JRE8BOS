@@ -322,6 +322,24 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"gw-integer")) {
+        command("BYE\r","A:\\>");
+        command("BASIC /GW\r","Ready");
+        offset=command("? -7\\2;7\\-2;24\\4\\2;24\\2*3\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n-3 -3  3  4 \r\nReady"));
+        offset=command("PRINT 10 MOD 4;-10 mod 4;17 MOD 8\\2;12 MOD 5+6\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 2 -2  1  8 \r\nReady"));
+        offset=command("PRINT -32768 MOD -1;MOD(-17,3);(9 MOD 5)*4\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 0 -2  16 \r\nReady"));
+        command("10 A=LEN(\"TEST\") MOD 3:B=25\\A\r","Ready");
+        command("20 IF B MOD 2 THEN ? A;B\r","Ready");
+        offset=command("RUN\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 1  25 \r\nReady"));
+        offset=command("A=3\\0\r","Ready");CHECK(strstr(serial+offset,"Division by zero"));
+        offset=command("? 3 MOD 0\r","Ready");CHECK(strstr(serial+offset,"Division by zero"));
+        offset=command("SAVE \"OS\\BASICEXT.OVL\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"gw-print")) {
         command("BYE\r","A:\\>");
         command("BASIC /gw\r","Ready");
@@ -1212,6 +1230,13 @@ int main(int argc,char **argv)
         offset=command("SAVE \"ALLCOPY.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         command("NEW\r","Ready"); command("LOAD \"ALLCOPY.BAS\"\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"FUNCTIONS OK"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strncmp(test,"ext-",4)) {
+        command("10 A=LEN(\"XY\"):PRINT A\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"File error in 10"));
+        offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"10 A=LEN(\"XY\"):PRINT A"));
+        offset=command("PRINT LEN(\"OK\")\r","Ready"); CHECK(strstr(serial+offset,"\r\n2\r\nReady"));
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strncmp(test,"str-",4)) {

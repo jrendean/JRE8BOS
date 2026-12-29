@@ -84,7 +84,7 @@ static unsigned int mod_start(const char* text) {
     while(!strstr(serial+offset,"MODPLAY: playing") && !strstr(serial+offset,"A:\\>") && runner.cycles-started<UINT64_C(1200000000)) cycles(10000);
     if(!strstr(serial+offset,"MODPLAY: playing")) stack_report();
     CHECK(strstr(serial+offset,"MODPLAY: playing"));
-    if(mod_ui_address) CHECK(mod_cell(0,2)=='O' && mod_cell(0,3)=='C');
+    if(mod_ui_address && !strstr(text," /Q")) CHECK(mod_cell(0,2)=='O' && mod_cell(0,3)=='C');
     mod_channels=machine->ram[prof_symbol(getenv("JRE8BOS_MODPLAY_MAP"),"_modplay_channels")];
     CHECK(mod_channels==1 || mod_channels==2);return offset;
 }
@@ -126,7 +126,8 @@ static void mod_controls(const char* cpu,unsigned char control,const unsigned ch
     CHECK(mod_hash==(machine->board->id==EMU_6502?0x843416E5u:0x9CA6C8B9u));
     /* Consecutive bare launches must reset defaults even with shell caching. */
     for(i=0;i<2;++i) {
-        offset=mod_start("MODPLAY MODS/PROBE.MOD\r");cycles(5000000);
+        offset=mod_start(i?"MODPLAY MODS/PROBE.MOD\r":"MODPLAY MODS/PROBE.MOD /Q\r");
+        cycles(5000000);
         CHECK((machine->vera.audio.control&15)==12 && machine->vera.audio.rate);
         mod_key('p');CHECK(!machine->vera.audio.rate);
         send_byte(i?3:'q');wait(offset,"A:\\>");CHECK(!strstr(serial+offset,"failed"));
@@ -134,6 +135,37 @@ static void mod_controls(const char* cpu,unsigned char control,const unsigned ch
     }
     mod_clean(control,psg);
     printf("PASS: %s pause freeze, volume bounds, paused restart PCM identity, natural end, cached defaults and paused Q/Ctrl-C\n",cpu);
+}
+/* One generated four-voice run with a real volume key and normal cleanup.
+ * Print diagnostics even if a higher rate starves playback. */
+static void mod_stress_profile(const char* cpu,const char* map,unsigned char control,const unsigned char* psg) {
+    unsigned int offset;
+    int quiet=getenv("JRE8BOS_MOD_QUIET")!=NULL;
+    uint64_t start,sent=0,response=0;
+    mod_hash=2166136261u;mod_fifo_min=4095;
+    stack_enabled=stack_armed=1;runner.trace=mod_trace;
+    offset=mod_start(quiet?"MODPLAY MODS/STRESS.MOD /Q\r":"MODPLAY MODS/STRESS.MOD\r");start=runner.cycles;
+    mod_prepare_shift=machine->ram[prof_symbol(map,"_modplay_preparation_shift")];
+    while(!strstr(serial+offset,"A:\\>") && runner.cycles-start<UINT64_C(600000000)) {
+        if(!sent && mod_bytes>(mod_output_rate<4 ? 10000UL : 80000UL)) {
+            sent=runner.cycles;send_byte('-');
+        }
+        cycles(5000);
+        if(sent && !response && (machine->vera.audio.control&15)==11) response=runner.cycles-sent;
+    }
+    runner.trace=NULL;
+    printf("MODPROFILE cpu=%s rate=%u shift=%u bytes=%llu hash=%08X fifo=%u peak=%u empty_syncs=%llu key_cycles=%llu "
+           "mix_max=%llu read_max=%llu tick_max=%llu ui_max=%llu mix=%llu span=%llu file_read=%llu ui=%llu prepare=%llu\n",
+        cpu,mod_output_rate,mod_prepare_shift,(unsigned long long)mod_bytes,(unsigned int)mod_hash,
+        mod_fifo_min,mod_fifo_peak,(unsigned long long)mod_empty_samples,(unsigned long long)response,
+        (unsigned long long)mod_max[0],(unsigned long long)mod_max[1],(unsigned long long)mod_max[2],
+        (unsigned long long)mod_max[3],(unsigned long long)mod_time[0],(unsigned long long)mod_time[5],
+        (unsigned long long)mod_time[6],(unsigned long long)mod_time[3],(unsigned long long)mod_prepare_cycles);
+    CHECK(strstr(serial+offset,"A:\\>") && !strstr(serial+offset,"failed") && mod_nonzero);
+    CHECK(mod_channels==2 && mod_bytes==((uint64_t)mod_output_rate*768000000/65536)*2);
+    CHECK(response && mod_calls[0] && mod_calls[1]);
+    CHECK(quiet ? !mod_calls[3] : mod_calls[3]>0);
+    mod_clean(control,psg);
 }
 static void test_modplay(const char* cpu) {
     const char* map=getenv("JRE8BOS_MODPLAY_MAP");unsigned int offset,i,j;
@@ -147,6 +179,7 @@ static void test_modplay(const char* cpu) {
     mod_pc[5]=prof_symbol(map,"_app_pcm_mix_span");mod_pc[6]=prof_symbol(map,"_app_resource_file_read");
     mod_pc[7]=prof_symbol(map,"_app_mod_prepare");
     memcpy(psg,machine->vera.vram+0x1F9C0,64);
+    if(getenv("JRE8BOS_MOD_PROFILE")) {mod_stress_profile(cpu,map,control,psg);return;}
     if(getenv("JRE8BOS_MOD_CONTROLS_ONLY")) {mod_controls(cpu,control,psg);return;}
     if(getenv("JRE8BOS_MOD_WARM_ONLY")) goto warm;
     if(getenv("JRE8BOS_MOD_LARGE_ONLY") || getenv("JRE8BOS_MOD_CORPUS_ONLY")) goto corpus;

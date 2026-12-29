@@ -38,8 +38,11 @@ the physical cards too. Without `-IncludeLocal`, only generated samples are stag
 
 - `MODPLAY` opens the [shared file browser](../sdk/FILE_PICKER.md) with `*.MOD`.
   Escape cancels before audio starts. `MODPLAY <file.mod>` loads directly,
-  validates, prepares and plays. Ctrl-C cancels
-  loading/preparation/playback. Normal order-list end or F00 stops; an explicit
+  validates, prepares and plays. Append `/Q` to either command to skip the live
+  display while keeping playback controls and serial status active. For example,
+  `MODPLAY MODS/STRESS.MOD /Q` runs the generated test with the panel off.
+  The LEVEL bars are per-voice indicators. They apply no EQ or filtering.
+  Ctrl-C cancels loading, preparation or playback. Normal order-list end or F00 stops; an explicit
   backward B jump may loop. During playback, SPACE/P pauses or resumes, R restarts,
   +/- changes master volume 0..15 (default 12), and Q/Ctrl-C stops. Restart keeps
   volume and paused state; settings are session-only. Tracker editing and browsing during playback remain deferred.
@@ -80,7 +83,8 @@ the physical cards too. Without `-IncludeLocal`, only generated samples are stag
   points at the packed samples before any original tail objects are released.
 - `app_pcm_mix.c/.h`: nonreentrant four-voice mixer, 256-byte raw caches and
   bounded 192-frame blocks (384 stereo bytes). Short loops reuse complete loop bytes already
-  in the cache; no overlapping memcpy or repeated bank fetch is needed. Fully
+  in the cache. A complete loop beginning at cache byte zero with a period
+  dividing 256 also survives phase wraps. Retriggering invalidates the cache. Fully
   consumed one-shot voices become inactive. Volume changes still use raw caches.
   MODPLAY loads the same immutable gain maps from PCMGAIN.OVL at $1100, sharing
   the picker's auxiliary window in successive phases. Native kernels and rates
@@ -165,6 +169,9 @@ logs stay under ignored output. [The original assessment](../completed/audio/MOD
 remains historical context, not current implementation status.
 
 ## Playback performance follow-up
+
+See the [10 MHz profile and reproduction commands](MODPLAY_PROFILE.md) for
+the display comparison, loop-cache savings and isolated full-detail builds.
 
 Use the existing generated four-voice STRESS case and the accepted rate and
 footprint records above. Measure each CPU at 10 MHz, starting at its accepted

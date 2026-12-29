@@ -1,6 +1,6 @@
 param([int[]]$Rate=@(16,20,24,28,32,36,40),[switch]$Stress,[ValidateSet(0,1)][int]$Shift=1)
 $ErrorActionPreference='Stop'
-# Independent fixed-PROBE oracle: no MOD engine, mixer, bank code or native span.
+# Independent PROBE and STRESS oracle: no MOD engine, mixer, bank code or native span.
 # Exact VERA time, PAL Q8 pitch, two-to-one signed averaging and hard panning.
 if(!('Jre8PcmProbeReference' -as [type])) {
 Add-Type -TypeDefinition @'

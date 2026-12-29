@@ -89,24 +89,26 @@ foreach($board in $Machine) {
             Copy-Item -LiteralPath (Join-Path (Split-Path $nativePath -Parent) $module) -Destination (Join-Path $staged 'OS')
         }
         & (Join-Path $repoRoot 'tests/mod/create_fixtures.ps1') -Destination (Join-Path $staged 'MODS')
-        $local=Join-Path $repoRoot 'tests/fixtures/mod/local'
-        foreach($file in Get-ChildItem -LiteralPath $local -Filter '*.MOD' -File) {
-            $alias=$file.Name.Replace('!','')
-            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staged "MODS/$alias")
+        if(!$env:JRE8BOS_MOD_PROFILE -and !$env:JRE8BOS_MOD_CONTROLS_ONLY) {
+            $local=Join-Path $repoRoot 'tests/fixtures/mod/local'
+            foreach($file in Get-ChildItem -LiteralPath $local -Filter '*.MOD' -File) {
+                $alias=$file.Name.Replace('!','')
+                Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staged "MODS/$alias")
+            }
+            $missing=@('KRULL.MOD','MACGYVER.MOD','RED.MOD','RIGITAL.MOD','ROCKYTOP.MOD','T2.MOD','BLADERAV.MOD') | Where-Object {!(Test-Path -LiteralPath (Join-Path $staged "MODS/$_"))}
+            $env:JRE8BOS_MOD_EXTRA_CORPUS=if(!$missing){'1'}else{$null}
+            $env:JRE8BOS_MOD_CORPUS=if((Test-Path (Join-Path $staged 'MODS/1979AA.MOD')) -and (Test-Path (Join-Path $staged 'MODS/STARWAR.MOD'))){'1'}else{'0'}
+            # Private diagnostic excerpt, never rewrite or publish the supplied song.
+            # Start at orders 22..24 to reach the late failing passage quickly;
+            # preserve stored pattern/sample offsets and the unused order entries.
+            $takme=Join-Path $local 'TAKME.MOD'
+            if(Test-Path -LiteralPath $takme) {
+                $excerpt=[IO.File]::ReadAllBytes($takme);$excerpt[950]=3
+                for($order=0;$order -lt 3;$order++) {$excerpt[952+$order]=$excerpt[952+22+$order]}
+                [IO.File]::WriteAllBytes((Join-Path $staged 'MODS/TAKHOT.MOD'),$excerpt)
+            }
+            $env:JRE8BOS_MOD_LARGE=if((Test-Path (Join-Path $staged 'MODS/AIRWOLF.MOD')) -and (Test-Path (Join-Path $staged 'MODS/TAKME.MOD'))){'1'}else{''}
         }
-        $missing=@('KRULL.MOD','MACGYVER.MOD','RED.MOD','RIGITAL.MOD','ROCKYTOP.MOD','T2.MOD','BLADERAV.MOD') | Where-Object {!(Test-Path -LiteralPath (Join-Path $staged "MODS/$_"))}
-        $env:JRE8BOS_MOD_EXTRA_CORPUS=if(!$missing){'1'}else{$null}
-        $env:JRE8BOS_MOD_CORPUS=if((Test-Path (Join-Path $staged 'MODS/1979AA.MOD')) -and (Test-Path (Join-Path $staged 'MODS/STARWAR.MOD'))){'1'}else{'0'}
-        # Private diagnostic excerpt, never rewrite or publish the supplied song.
-        # Start at orders 22..24 to reach the late failing passage quickly;
-        # preserve stored pattern/sample offsets and the unused order entries.
-        $takme=Join-Path $local 'TAKME.MOD'
-        if(Test-Path -LiteralPath $takme) {
-            $excerpt=[IO.File]::ReadAllBytes($takme);$excerpt[950]=3
-            for($order=0;$order -lt 3;$order++) {$excerpt[952+$order]=$excerpt[952+22+$order]}
-            [IO.File]::WriteAllBytes((Join-Path $staged 'MODS/TAKHOT.MOD'),$excerpt)
-        }
-        $env:JRE8BOS_MOD_LARGE=if((Test-Path (Join-Path $staged 'MODS/AIRWOLF.MOD')) -and (Test-Path (Join-Path $staged 'MODS/TAKME.MOD'))){'1'}else{''}
         # Keep symbol lookups pinned to this run's copied app, even if another
         # build later replaces the native output map during a long playback.
         $mapSnapshot=Join-Path $runRoot "$board-$case-MODPLAY.map"

@@ -44,7 +44,11 @@ static unsigned char refill(void) {
         }
         v->position+=n;filled+=n;
     }
-    v->cache_valid=1;return 1;
+    /* loop_at zero means a complete loop begins the cache. Only periods
+     * dividing 256 can repeat forever on phase wrap. A partial final copy
+     * must advance to its own offset on the next refill. */
+    v->cache_valid=(!loop_at && !(v->loop_length & (v->loop_length-1)))?2:1;
+    return 1;
 }
 unsigned char app_pcm_mix(app_pcm_voice* voices,unsigned char* output,
     unsigned char count,unsigned char (*read)(unsigned long,unsigned char*,unsigned int)) {
@@ -74,7 +78,7 @@ unsigned char app_pcm_mix(app_pcm_voice* voices,unsigned char* output,
 #endif
         do {
             app_pcm_mix_span();
-            if(app_pcm_mix_work.wrapped) {
+            if(app_pcm_mix_work.wrapped && v->cache_valid!=2) {
                 /* A final-frame wrap needs no data until the next call. The
                  * next tracker tick may retrigger this voice in the meantime. */
                 v->cache_valid=0;

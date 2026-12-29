@@ -8,11 +8,10 @@ lifecycle check below; a complete campaign playthrough on hardware remains
 outside that check.
 
 Each zone requires the blue keycard, opening the security door, clearing five
-sentinels and reaching the southeast airlock. R retries the current zone during
-play or after defeat; after victory it advances. Clearing zone 3 displays
-`ALL CLEAR R:NEW`, and R starts again at zone 1. Settings survive retry/advance;
-health, enemies, key, door and pickups reset. Each application launch starts a
-new campaign. There is no save/progression file.
+sentinels and reaching the southeast airlock. R retries during play. After
+defeat, victory or the last zone, press SNES X or R to retry, advance or start
+again respectively. Settings survive a retry or advance. Health, enemies, key,
+door and pickups reset. Each application launch starts a new campaign. There is no save/progression file.
 
 The later zones each change 24 interior cells in the base arena, making different
 routes and cover while retaining spawn, pickup, door and exit positions. These
@@ -20,9 +19,19 @@ are compact variations within the existing 16x16 arena budget. Enemy behavior,
 weapons, difficulty rules and sound effects remain as before. All content is
 original; no external code or artwork was incorporated.
 
-SNES port 1 X now uses the door on a press edge. Keyboard E/Enter still works.
-Title/help describe the campaign and controller use; the HUD identifies the
-current zone and shows the next-zone/final-clear action.
+SNES port 1 X opens doors in play. The result prompt requires a new press,
+so holding X cannot skip the result. Use the D-pad and A/B to select Start
+Game, Help or Quit. Y opens or closes Help, including in a paused game.
+Use matching revision 10 RAYCAST.COM, RAYENG.OVL and RAYMENU.OVL together.
+The original hardware evidence below predates this menu and controller update.
+
+Both revision 10 emulator runs start from the title with A, use X to retry a
+loss, advance through three zones and wrap back to zone 1. A held X through
+the airlock leaves the result visible until release and another press. The
+fixture arranges combat and camera state in RAM, so physical difficulty and
+readability still need playtesting. The Z80 build uses a direct assignment for
+the result action. With a compound OR, the optimizer emitted the OR without
+writing the result back and pad retry stalled despite a recorded button edge.
 
 ## Evidence and limits
 

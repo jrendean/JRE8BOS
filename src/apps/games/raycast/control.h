@@ -5,6 +5,10 @@
 typedef struct {int8_t forward,strafe,turn;uint8_t fire,use,speed;} rc_command;
 extern app_input_state_t rc_input;
 extern unsigned char rc_done,rc_lost,rc_menu_actions,rc_walk_speed,rc_turn_speed,rc_timing_active;
+/* Keyboard, controller and menu all feed the same one-shot flags. */
+#define RC_RESTART 2
+#define RC_TOGGLE_HELP 64
+#define RC_MENU_QUIT 255
 extern unsigned char rc_extra;
 extern unsigned int rc_video_frames,rc_dropped_steps;
 void rc_controls_init(void);

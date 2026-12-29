@@ -1,9 +1,19 @@
 #ifndef RC_ENGINE_H
 #define RC_ENGINE_H
 #include "model.h"
-#define RC_ENGINE_REVISION 9
+#include "app_input.h"
+#define RC_ENGINE_REVISION 10
+#define RC_TITLE 0
+#define RC_PLAY_SCENE 1
+#define RC_HELP 2
 #define RC_ENGINE_KIND 15
 typedef void (*rc_draw_text)(unsigned char,unsigned char,const char*,unsigned char);
+typedef struct {
+    unsigned int revision;
+    void (*draw)(unsigned char,unsigned char,rc_draw_text);
+    unsigned char (*choose)(const app_input_state_t*,rc_draw_text);
+} rc_menu_api;
+extern const rc_menu_api* rc_menu;
 typedef struct {
     unsigned int revision;
     const uint8_t* map;

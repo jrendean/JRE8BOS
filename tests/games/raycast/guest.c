@@ -26,7 +26,7 @@ static uint64_t bench_sample_time[32],bench_delay_sum,bench_delay_max;
 static uint8_t watch_expected[3];
 static const unsigned watch_address[3]={0x10000+164*160+78,0x10000+104*160+78,0x10000+112*160+84};
 static unsigned cost_active;
-static unsigned campaign_enabled;
+static unsigned campaign_enabled,menu_enabled;
 static const char* capture_prefix;
 static const char* capture_cpu;
 static unsigned hit_pending_at,hit_expiry_checked;
@@ -381,6 +381,12 @@ static void scene_samples(unsigned frames,unsigned camera,unsigned world,unsigne
         printf("TAIL cpu=%s name=%s samples=3 max_cycles=%llu\n",capture_cpu,names[scene],(unsigned long long)maximum);
     }
 }
+static void manual_label(void) {
+    label(menu_enabled?14:8,6,"FIELD MANUAL",14);
+    /* Wait for the bottom prompt before injecting Return. The Z80 can
+     * still be drawing the key table when the heading appears. */
+    if(menu_enabled) label(3,28,"H / PAD Y OR ENTER / A B  RETURN",14);
+}
 #include "campaign.inc"
 int main(int argc,char** argv) {
     unsigned frames,camera,world,scene,offset,run,i,old,angle,turned,queued,map_at,video,dropped,ticks;
@@ -406,6 +412,8 @@ int main(int argc,char** argv) {
     slash=strrchr(argv[4],'/');if(!slash) slash=strrchr(argv[4],'\\');CHECK(slash);
     snprintf(engine_map,sizeof engine_map,"%.*s/raycast-build/RAYENG.map",(int)(slash-argv[4]),argv[4]);map_at=symbol(engine_map,"_rc_map");
     campaign_enabled=symbol_find(engine_map,"_rc_stage")!=0;
+    /* The performance runner also replays archived pre-menu binaries. */
+    menu_enabled=symbol_find(argv[4],"_rc_menu")!=0;
     memcpy(saved,machine->vera.vram+0x1fa00,512);
     if(getenv("JRE8BOS_RAYCAST_BOARD_BENCH")) {
         const char* record;unsigned id,drawn,steps,video_count,drops,pose,health,health_first=0,count=0;
@@ -442,16 +450,29 @@ int main(int argc,char** argv) {
         memset(machine->vera.vram+0x10000+29*8*160+3*4,0,4);
         start=runner.cycles;offset=used;send("RAYCAST\r");wait_text(offset,"RAYCAST: native");
         if(getenv("JRE8BOS_RAYCAST_FAULT") && !strncmp(getenv("JRE8BOS_RAYCAST_FAULT"),"menu",4)) goto fault_exit;
-        label(3,29,expect_center_order?"T:AUTO []:SPEED V:80/40/40R":"T: AUTO TURN []: SPEED V: DETAIL",6);
+        if(menu_enabled) {
+            label(5,28,"W/S      MOVE   ENTER  SELECT",6);
+            label(12,13,">",11);
+            wait_setting(25,'8');
+        } else label(3,29,expect_center_order?"T:AUTO []:SPEED V:80/40/40R":"T: AUTO TURN []: SPEED V: DETAIL",6);
         printf("TRANSITION cpu=%s phase=title cached=%u cycles=%llu\n",capture_cpu,run,(unsigned long long)(runner.cycles-start));
         CHECK(!(peek(scene)&255));snprintf(path,sizeof path,"%s-%s-title.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
         if(!run) {
-            start=runner.cycles;send("h");label(8,6,"FIELD MANUAL",14);CHECK((peek(scene)&255)==2);
-            printf("TRANSITION cpu=%s phase=help cycles=%llu\n",capture_cpu,(unsigned long long)(runner.cycles-start));
-            start=runner.cycles;send(" ");label(8,6,"SECTOR 7 / LOCKDOWN",14);CHECK(!(peek(scene)&255));
-            printf("TRANSITION cpu=%s phase=help-return cycles=%llu\n",capture_cpu,(unsigned long long)(runner.cycles-start));
+            if(!menu_enabled) {
+                send("h");manual_label();send(" ");label(8,6,"SECTOR 7 / LOCKDOWN",14);
+            } else {
+                /* One pad edge per selection, even if Down is held through A. */
+                adapter(0x20,1,32,0);label(12,16,">",11);
+                start=runner.cycles;adapter(0x20,1,32,1);manual_label();
+                adapter(0x20,1,0,0);label(3,18,"NEXT/RETRY/NEW  R          X",15);
+                CHECK((peek(scene)&255)==2);
+                snprintf(path,sizeof path,"%s-%s-help.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
+                printf("TRANSITION cpu=%s phase=help cycles=%llu\n",capture_cpu,(unsigned long long)(runner.cycles-start));
+                start=runner.cycles;adapter(0x20,1,2,0);label(12,13,">",11);adapter(0x20,1,0,0);CHECK(!(peek(scene)&255));
+                printf("TRANSITION cpu=%s phase=help-return cycles=%llu\n",capture_cpu,(unsigned long long)(runner.cycles-start));
+            }
         }
-        send(" ");
+        if(run || !menu_enabled) send(" ");else {adapter(0x20,1,0,1);adapter(0x20,1,0,0);}
         if(getenv("JRE8BOS_RAYCAST_FAULT")) goto fault_exit;
         next_frame(frames,0);CHECK((peek(scene)&255)==1 && peek(camera)==1920 && peek(camera+2)==3200);
         CHECK((peek(world+27)&255)==100 && !(peek(world+28)&255));
@@ -512,7 +533,7 @@ int main(int argc,char** argv) {
                 if(i==2) {
                     reset_game(frames,world);
                     responsive_check();
-                    old=peek(frames);send("h");label(8,6,"FIELD MANUAL",14);send(" ");next_frame(frames,old);
+                    old=peek(frames);send("h");manual_label();send(" ");next_frame(frames,old);
                     CHECK(setting_matches(27,'R'));responsive_check();
                     snprintf(path,sizeof path,"%s-%s-responsive.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
                 }
@@ -567,7 +588,7 @@ int main(int argc,char** argv) {
             while(peek(camera)<1920) move_once("x",camera,32,frames);
             while(peek(camera+2)>2752) move_once("w",camera+2,-32,frames);
             send("\r");wait_value(world+34,1);old=peek(frames);next_frame(frames,old);CHECK(!machine->ram[map_at+151]);
-            send("h");label(8,6,"FIELD MANUAL",14);ticks=peek(world+25);cycles(2000000);CHECK(peek(world+25)==ticks);
+            send("h");manual_label();ticks=peek(world+25);cycles(2000000);CHECK(peek(world+25)==ticks);
             send(" ");old=peek(frames);next_frame(frames,old);CHECK((peek(world+33)&255) && (peek(world+34)&255) && !machine->ram[map_at+151]);
             snprintf(path,sizeof path,"%s-%s-door.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
             send("p");paused_label();machine->ram[world+27]=70;put_word(camera,2944);put_word(camera+2,3200);
@@ -591,7 +612,12 @@ int main(int argc,char** argv) {
             snprintf(path,sizeof path,"%s-%s-feedback.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
             send("p");paused_label();machine->ram[world+27]=10;put_word(world+25,7);send("p");wait_value(world+29,2);old=peek(frames);psg(1,330);silence();if(peek(frames)==old) next_frame(frames,old);
             old=peek(frames);cycles(1000000);CHECK(peek(frames)==old);snprintf(path,sizeof path,"%s-%s-loss.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
-            reset_game(frames,world);send("p");paused_label();
+            if(menu_enabled) {
+                label(2,27,"LOST   X/R: RETRY",10);
+                adapter(0x20,1,0,2);wait_value(world+27,100);adapter(0x20,1,0,0);
+                old=peek(frames);next_frame(frames,old);
+            } else reset_game(frames,world);
+            send("p");paused_label();
             for(i=0;i<5;++i) machine->ram[world+i*5+4]=0;machine->ram[world+28]=5;machine->ram[world+33]=machine->ram[world+34]=1;
             put_word(camera,3456);put_word(camera+2,3456);send("p");wait_value(world+29,1);old=peek(frames);next_frame(frames,old);silence();
             snprintf(path,sizeof path,"%s-%s-win.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
@@ -608,6 +634,13 @@ int main(int argc,char** argv) {
     }
     offset=used;send("RAYCAST\r");wait_text(offset,"RAYCAST: native");cycles(200000);send("\003");wait_text(offset,"GAMES>");CHECK(machine->vera.regs[13]!=6);
     puts("PASS: cancellation during setup restores the console");
+    if(menu_enabled) {
+        offset=used;send("RAYCAST\r");wait_text(offset,"RAYCAST: native");
+        wait_setting(25,'8');send("w");label(12,19,">",11);
+        offset=used;adapter(0x20,1,1,0);wait_text(offset,"GAMES>");
+        CHECK(machine->vera.regs[13]!=6);silence();
+        puts("PASS: Up wraps to Quit, pad B exits to the shell");
+    }
     if(rows_pc){CHECK(rows_checked && !rows_return);printf("COLUMN_EQUIV cpu=z80 checked=%u full-column pixels/source/registers composed=%u\n",rows_checked,composed_checked);}
     emu_runner_destroy(&runner);emu_machine_destroy(machine);free(machine);return 0;
 fault_exit:

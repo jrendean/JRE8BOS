@@ -33,9 +33,6 @@ extern const uint8_t rc_actor_chest[113];
 #ifndef RC_ROW_LIMIT
 #define RC_ROW_LIMIT 144
 #endif
-#define RC_TITLE 0
-#define RC_PLAY_SCENE 1
-#define RC_HELP 2
 /* Public symbols permit the host fixture to measure completed guest frames. */
 rc_player rc_camera;
 rc_game rc_world;
@@ -161,18 +158,19 @@ static void hud(void) {
      * Guest checks compare the actual HUD glyphs with the model values. */
     TEXT(health)=rc_world.health;TEXT(kills)=rc_world.kills;
     TEXT(key)=rc_world.key;
-    TEXT(state)=rc_world.state?rc_world.state:!TEXT(key)?4:!rc_world.door_open?5:rc_world.kills<RC_ENEMIES?6:3;
+    TEXT(state)=rc_world.state;
+    if(!TEXT(state)) TEXT(state)=!TEXT(key)?4:!rc_world.door_open?5:rc_world.kills<RC_ENEMIES?6:3;
     TEXT(notice)=rc_world.hurt?5:rc_world.notice?rc_world.message:0;
     TEXT(damage)=rc_world.hurt?damage_direction+1:0;
     if(cached_health!=TEXT(health)) {number(9,24,TEXT(health));cached_health=TEXT(health);}
     if(cached_kills!=TEXT(kills)) {number(25,24,TEXT(kills));cached_kills=TEXT(kills);}
     if(cached_key!=TEXT(key)) {text(10,25,TEXT(key)?"OK":"--",14);cached_key=TEXT(key);}
     if(cached_notice!=TEXT(notice)) {
-        text(2,3,rc_engine->message(TEXT(notice)==5?1:TEXT(notice)?TEXT(notice)+1:0),TEXT(notice)==5?10:14);
+        text(2,3,rc_engine->message(TEXT(notice)),TEXT(notice)==5?10:14);
         cached_notice=TEXT(notice);
     }
     if(cached_state!=TEXT(state)) {
-        text(2,28,rc_engine->message(TEXT(state)>=4?TEXT(state)+4:TEXT(state)==3?11:TEXT(state)+5),rc_world.state==RC_LOST?10:14);
+        text(2,27,rc_engine->message(TEXT(state)+5),rc_world.state==RC_LOST?10:14);
         cached_state=TEXT(state);
     }
     if(cached_damage!=TEXT(damage)) {text(26,3,damage_labels[TEXT(damage)],10);cached_damage=TEXT(damage);}
@@ -424,16 +422,20 @@ static void show_scene(unsigned char scene,unsigned char clear,unsigned char new
         budget=0;hud();minimap(1);fresh=1;render();
         if(paused) text(14,1,"PAUSED",11);
     }
-    budget=0;rc_timing_discard();rc_timing_active=(unsigned char)(scene==RC_PLAY_SCENE && !paused && !rc_world.state);
+    /* The main loop enables sampling after all scene changes. */
+    budget=0;rc_timing_discard();
 }
 #endif
 #ifdef RC_BOARD_BENCH
 #include "board_bench.inc"
 #else
 void transient_main(void) {
-    unsigned char i,actions,flags,dirty=0,event,steps,back=RC_TITLE,old_pickups;
+    unsigned char i,actions,dirty=0,event,steps,back=RC_TITLE,old_pickups;
+    unsigned char flags;
     rc_command command;
-    rc_controls_init();rc_audio_init();paused=autopilot=rc_column_half=half_clear=0;fresh=1;rc_frames=0;budget=255;detail=1;
+    /* The transient loader clears BSS on every launch. */
+    rc_controls_init();rc_audio_init();
+    rc_column_half=0;budget=255;detail=1;
     app_puts("RAYCAST: native\n");
     if(!app_graphics_capture(&session,APP_GRAPHICS_OWN_PSG)) return;
     rc_columns_capture();
@@ -446,21 +448,22 @@ void transient_main(void) {
     app_vera_set_bitmap_mode(0x10000UL);show_scene(RC_TITLE,0,0);
     while(!done) {
         actions=rc_menu_actions;rc_menu_actions=0;flags=(unsigned char)rc_extra;rc_extra=0;budget=0;
-        if(actions&APP_ACTION_QUIT) break;
+        if(rc_scene==RC_TITLE) flags|=rc_menu->choose(&rc_input,text);
+        if(rc_scene!=RC_PLAY_SCENE) app_input_begin_frame(&rc_input);
+        /* A result-screen X takes priority over coincident settings. Use a
+         * direct assignment: zsdcc drops the store for a compound OR here. */
+        else if(rc_world.state && (rc_input.pressed[0]&APP_SNES_X)) flags=RC_RESTART;
+        if((actions&APP_ACTION_QUIT) || flags==RC_MENU_QUIT) break;
         if(flags&1) {muted=(unsigned char)!muted;rc_audio_stop();text(31,1,muted?"OFF":"ON ",7);}
         if(flags&8 && walk_speed>1) --walk_speed;
         if(flags&16 && walk_speed<3) ++walk_speed;
-        if(flags&128) {rc_turn_speed=rc_turn_speed==3?1:rc_turn_speed+1;settings();}
-        else if(flags&24) settings();
-        if(flags&32) {detail=detail==2?1:detail==1?0:2;half_clear=rc_column_half=(unsigned char)(detail==2);fresh=dirty=1;settings();}
+        if(flags&128) {rc_turn_speed=rc_turn_speed==3?1:rc_turn_speed+1;}
+        if(flags&32) {detail=detail==2?1:detail==1?0:2;half_clear=rc_column_half=(unsigned char)(detail==2);fresh=dirty=1;}
+        if(flags&(128|32|16|8)) settings();
         if(flags&4) autopilot=(unsigned char)!autopilot;
-        if(flags&2) {paused=autopilot=0;rc_lost=0;show_scene(RC_PLAY_SCENE,1,1);dirty=0;}
-        else if(flags&64) {back=rc_scene==RC_HELP?back:rc_scene;show_scene(rc_scene==RC_HELP?back:RC_HELP,1,0);dirty=0;}
-        else if(rc_scene!=RC_PLAY_SCENE && (actions&APP_ACTION_CONFIRM)) {
-            if(rc_scene==RC_TITLE) {paused=0;show_scene(RC_PLAY_SCENE,1,1);}
-            else show_scene(back,1,0);
-            dirty=0;
-        }
+        if(rc_scene==RC_HELP && (actions&APP_ACTION_CONFIRM)) flags|=RC_TOGGLE_HELP;
+        if(flags&RC_RESTART) {paused=autopilot=0;rc_lost=0;show_scene(RC_PLAY_SCENE,1,1);dirty=0;}
+        else if(flags&RC_TOGGLE_HELP) {back=rc_scene==RC_HELP?back:rc_scene;show_scene(rc_scene==RC_HELP?back:RC_HELP,1,0);dirty=0;}
         else if(rc_scene==RC_PLAY_SCENE && !rc_world.state && (actions&APP_ACTION_PAUSE)) {
             paused=(unsigned char)!paused;rc_timing_reset();rc_audio_stop();text(14,1,paused?"PAUSED":"      ",11);
         }
@@ -483,7 +486,9 @@ void transient_main(void) {
                 /* Door opening already has an exact model event; no shadow state. */
                 if(event&128) {map_cell(RC_DOOR_X,RC_DOOR_Y,0);fresh=1;}
                 dirty=1;budget=1;checkpoint();budget=0;
-                if(rc_world.state) {rc_timing_active=0;rc_timing_discard();break;}
+                /* Discard the last play edges, but retain held buttons. A door
+                 * press must be released before X can advance or retry. */
+                if(rc_world.state) {rc_timing_active=0;rc_timing_reset();break;}
                 if(done || rc_lost || (rc_menu_actions&(APP_ACTION_PAUSE|APP_ACTION_QUIT)) || rc_extra) break;
             }
         }

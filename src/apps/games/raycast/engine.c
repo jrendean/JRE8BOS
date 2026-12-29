@@ -2,23 +2,23 @@
 extern void rc_restore_level(const rc_game*);
 static const char* const messages[]={
     "ZONE 1/3         ",
-    "UNDER ATTACK     ",
     "KEYCARD ACQUIRED ",
     "HEALTH +25       ",
     "NEED BLUE KEYCARD",
     "DOOR UNLOCKED    ",
-    "ZONE CLEAR R:NEXT",
-    "SUIT LOST R:RETRY",
+    "UNDER ATTACK     ",
+    "CLEAR  X/R: NEXT ",
+    "LOST   X/R: RETRY",
+    "FIND GOLD AIRLOCK",
     "GET BLUE KEYCARD ",
     "E/ENTER / PAD X  ",
     "CLEAR 5 THEN EXIT",
-    "FIND GOLD AIRLOCK",
 };
 static const char* const zones[2]={"ZONE 2/3         ","ZONE 3/3         "};
 static const char* message(uint8_t code) {
     volatile uint8_t index=code;if(index>=12) index=0;
     if(!index && rc_stage) return zones[rc_stage-1];
-    if(index==6 && rc_stage==2) return "ALL CLEAR R:NEW  ";
+    if(index==6 && rc_stage==2) return "WON    X/R: NEW  ";
     return messages[index];
 }
 #ifdef RC_PAGE_COLUMN

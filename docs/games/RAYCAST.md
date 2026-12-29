@@ -65,15 +65,20 @@ only at title/help/play transitions; gameplay does not read SD.
 
 Launch `emulator/run.ps1 -Machine 6502` (or `z80`), then run `GAMES/RAYCAST`.
 The root shell searches OS/UTILS; for bare-name cached launches, use `CD GAMES`
-then `RAYCAST`. Start from the title screen, recover the blue keycard, use it at
+then `RAYCAST`. Choose Start Game, Help or Quit on the title screen. The Help
+screen shows the objectives, keyboard and controller layout and settings.
+During play the lower panel shows health, kills, keycard, the current objective,
+a Help shortcut and the minimap. Recover the blue keycard, use it at
 the security door, clear five two-hit sentinels and return to the southeast floor
 sector beside the gold exit wall. Green medkits restore 25 health, capped at 100;
 full-health kits remain available. The minimap shows the player in white.
 The blaster has unlimited ammunition and a three-simulation-step cooldown.
 
 The [three-zone campaign](RAYCAST_CAMPAIGN.md) uses different routes and cover
-in each zone. R retries the current zone; after victory R advances to the next.
-After zone 3, R starts a new campaign. Each launch begins at zone 1.
+in each zone. Press X on pad 1 or R on the keyboard after a clear to advance.
+After zone 3 the same controls restart at zone 1. After defeat they retry the
+current zone. Release X after opening a door and press it again at the prompt.
+During live play R restarts the current zone and X operates the door.
 
 | Action | Keyboard / serial | SNES port 1 |
 | --- | --- | --- |
@@ -82,11 +87,12 @@ After zone 3, R starts a new campaign. Each launch begins at zone 1.
 | Fire | Space; held adapter Space | A/B, including held |
 | Strafe | Z/X | L/R |
 | Use door | E/Enter | X (press) |
-| Title/help confirmation | Space/Enter | A |
-| Help/back | H | Keyboard/serial only |
+| Move selection | Up/down or W/S | D-pad up/down |
+| Select / return from Help | Space/Enter | A/B |
+| Help/back | H | Y |
 | Pause/resume | P | Start |
 | Exit | Q/Escape/Ctrl-C | Select |
-| Retry / next zone after victory | R | Keyboard/serial only |
+| Retry / next zone / new campaign | R | X at result prompt |
 | Sound on/off | M | Keyboard/serial only |
 | Walk speed 1..3 | [ / ] | Keyboard/serial only |
 | Turn sensitivity 1..3 | K cycles fine/normal/fast | Keyboard/serial only |
@@ -170,7 +176,11 @@ Model checks cover every map cell against the preceding layout, 128 orientations
 x 80 rays, every supported wall height/texture and boundary colors, other rooms and
 subcell fractions, native/C work-record and reciprocal equivalence, cardinal/diagonal
 contacts, collision, turn wrap, rounding, cooldown, wall occlusion, attack/death
-and gated victory. Guest checks cover title/help, actual HUD digits, strafing,
+and gated victory. Guest checks drive the title menu with pad 1, open Help,
+return with Y, start with A and verify Quit wraps from the first entry. The
+campaign checks use X for retry, zone advancement and final wrap, including a
+held X through victory followed by release and a fresh press. They also cover
+actual HUD digits, strafing,
 key/locked/open-door transitions, medkits, hit-flash fade, all four attack
 directions, attacked sound plus simultaneous fire, independent turn settings,
 movement/turns, combat,

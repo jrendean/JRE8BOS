@@ -51,16 +51,17 @@ void rc_poll(void) {
     if(e.device!=INPUT_ADAPTER_DEV_MOUSE || e.type==INPUT_ADAPTER_MSG_MOUSE_BTN)
 #endif
     rc_menu_actions|=app_input_actions(&rc_input,1)&(APP_ACTION_CONFIRM|APP_ACTION_PAUSE|APP_ACTION_QUIT);
+    if(rc_input.pressed[0]&APP_SNES_Y) rc_extra|=RC_TOGGLE_HELP;
     if(rc_input.input_lost) rc_lost=1;
     if(e.device || e.type!=INPUT_ADAPTER_MSG_KEY_CHAR) return;
     c=e.value_lo;if(c>='A' && c<='Z') c+='a'-'A';
     if(c=='m') rc_extra|=1;
-    if(c=='r') rc_extra|=2;
+    if(c=='r') rc_extra|=RC_RESTART;
     if(c=='t') rc_extra|=4;
     if(c=='[') rc_extra|=8;
     if(c==']') rc_extra|=16;
     if(c=='v') rc_extra|=32;
-    if(c=='h') rc_extra|=64;
+    if(c=='h') rc_extra|=RC_TOGGLE_HELP;
     if(c=='k') rc_extra|=128;
     if(c=='e' || c==13) use_request=1;
     if(c==' ') fire_request=1;

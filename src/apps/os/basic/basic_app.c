@@ -205,11 +205,15 @@ static int query(unsigned char index) {
     return runtime.values[index];
 }
 
+static void release_object(unsigned char id) {
+    if(id!=BASIC_NO_STORE) (void)app_mem_bank_object_release(id);
+}
 static void cleanup(void) {
-    (void)app_mem_bank_object_release(interpreter.string_store);
-    (void)app_mem_bank_object_release(interpreter.array_store);
-    (void)app_mem_bank_object_release(interpreter.active);
-    (void)app_mem_bank_object_release(interpreter.spare);
+    release_object(runtime.gw_store);
+    release_object(interpreter.string_store);
+    release_object(interpreter.array_store);
+    release_object(interpreter.active);
+    release_object(interpreter.spare);
 }
 
 /* Inactive source is scratch between editing/LOAD operations. Keep a validated
@@ -291,7 +295,7 @@ void transient_main(void) {
 #ifdef BASIC_INPUT_DIAGNOSTICS
     app_puts("BASIC input diagnostics\n");
 #endif
-    state_store=interpreter.active=interpreter.spare=interpreter.array_store=interpreter.string_store=BASIC_NO_STORE;
+    state_store=runtime.gw_store=interpreter.active=interpreter.spare=interpreter.array_store=interpreter.string_store=BASIC_NO_STORE;
     runtime.phase=0; /* The shell may rerun this initialized image from cache. */
     for(;;) {
         if(interpreter.request && interpreter.request!=BASIC_REQUEST_COMMIT && !interpreter.error) {

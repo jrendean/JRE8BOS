@@ -33,6 +33,7 @@ typedef struct {
     app_bitmap_text_cursor text_cursor;
     /* Launch-local formatting and console state survive overlay changes. */
     unsigned char print_column,lcd_ready;
+    unsigned char gw_store,gw_swapped;
 } basic_runtime;
 typedef struct { app_overlay_cache_api cache; unsigned char (*next)(basic_runtime*); } basic_control_api;
 typedef struct { app_overlay_cache_api cache; void (*execute)(basic_runtime*); } basic_device_api;

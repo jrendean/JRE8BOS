@@ -1,5 +1,8 @@
 ## GW-BASIC source comparisons
 
+`-Case gw-names` checks long variables, integer suffixes, comments, program
+source preservation, re-edit, LOAD/SAVE and launching a file with /GW.
+
 `-Case gw-loops` checks nested skipped loops, re-evaluated string conditions,
 computed branches, indexed calls and a /GW targeted RETURN in stored programs.
 

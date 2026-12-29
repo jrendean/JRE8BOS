@@ -24,11 +24,11 @@ older demo-driven deferrals below describe the integer milestone.
 ### Current implementation
 
 Both emulators accept question-mark PRINT, IF with a direct GOTO target,
-and the optional /GW integer operators and print layout. The shared LCD
+and the optional /GW integer operators, print layout and long variables. The shared LCD
 driver now handles CLEAR, LOCATE and PRINT. DATE$ and TIME$ read the RTC. See the [guest checks](../../tests/basic/README.md)
 and [source comparison](BASIC_COMPATIBILITY.md). Identity with a reference
-interpreter still needs direct verification. Fractional slash, long typed
-names, multiple array bounds and output channels remain open.
+interpreter still needs direct verification. Fractional slash, real-valued
+variables, multiple array bounds and output channels remain open.
 
 ### First compatibility checks
 

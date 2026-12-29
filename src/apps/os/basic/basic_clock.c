@@ -25,4 +25,9 @@ static void read_clock(basic* b) {
     }
     b->request=b->clock_resume;
 }
-const basic_io_api app_overlay_api={{0},read_clock};
+void basic_source_submit(basic*);
+static void service(basic* b) {
+    if(b->request==BASIC_REQUEST_SOURCE) basic_source_submit(b);
+    else read_clock(b);
+}
+const basic_io_api app_overlay_api={{0},service};

@@ -54,8 +54,8 @@ BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 
 `BASIC /GW [path]` selects numeric sign/trailing spaces and 14-column comma
 zones for PRINT and ?. The original integer language remains the default.
-The slash, name and array gaps above still apply with /GW. Both
-launch forms use the same matching private format 21 package. Read the
+With /GW, the long name and integer suffix probe prints 42. Fractional division and multiple array bounds remain open. Both
+launch forms use the same matching private format 22 package. Read the
 [PRINT rules](BASIC_REFERENCE.md#print) for console and graphical limits.
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
@@ -114,6 +114,15 @@ The ordered non-audio backlog is maintained in
 [BASIC_NEXT_WORK](BASIC_NEXT_WORK.md); completed performance evidence is archived
 separately from active release gates.
 
+## Source names
+
+The `gw-names` case checks direct and numbered long names, trailing % and $,
+mixed case, embedded periods, apostrophe comments, file launches and the
+original spelling after RUN, LIST, SAVE, LOAD and editing. Execution uses
+one integer slot per distinct numeric name and one string slot per distinct
+string name. The GW-BASIC manual describes a larger type system and significant-name rules. The local limits
+are in the [language reference](BASIC_REFERENCE.md#long-names-and-integer-suffixes-under-gw).
+
 ## Clock functions
 
 `DATE$` and `TIME$` return strings as described in the [DATE$](https://gw-basic.netlify.app/files/tuts/gw-man/dates)
@@ -138,7 +147,7 @@ integer limits, zero divisors and an assignment using LEN. The default
 launch preserves the baseline program results above. Slash still truncates
 in both profiles, so expressions involving fractional operands remain open.
 
-BASICEXT handles expression preparation in private format 21. BASICSTR remains
+BASICEXT handles expression preparation in private format 22. BASICSTR remains
 responsible for string assignment and PRINT. The new role uses the existing
 file/media and memory cache slot, which can cause more SD reads when a program
 alternates those operations with prepared expressions. The 6502 build leaves
@@ -147,7 +156,7 @@ stack reserves. No additional bank is required.
 
 ## Required later slices
 
-The eleven-file format-21 package is documented in APP_OVERLAYS.md. Source
+The eleven-file format-22 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -177,7 +186,7 @@ use logical offsets and are not saved. Deploy all eleven matching package files.
   additional device queries. LCD output and read-only RTC functions are available. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-21 caches.
+  Separate historical version-10 measurements from the current format-22 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

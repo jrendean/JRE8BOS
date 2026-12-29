@@ -322,6 +322,27 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"gw-names")) {
+        command("BYE\r","A:\\>"); command("BASIC /GW\r","Ready");
+        command("Score%=40:User.Name$=\"Beth\":score=12\r","Ready");
+        offset=command("? user.name$;SCORE%+2;Score\r","Ready");
+        CHECK(strstr(serial+offset,"\r\nBeth 42  12 \r\nReady"));
+        command("10 Total%=0:Player$=\"SCORE%\"\r","Ready");
+        command("20 FOR Index%=1 TO 4:Total%=Total%+Index%:NEXT Index%\r","Ready");
+        command("30 PRINT Player$;Total% 'GW comment\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\nSCORE% 10 \r\nReady"));
+        offset=command("? TOTAL%\r","Ready"); CHECK(strstr(serial+offset,"\r\n 10 \r\nReady"));
+        offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"20 FOR Index%=1 TO 4:Total%=Total%+Index%:NEXT Index%"));
+        CHECK(strstr(serial+offset,"30 PRINT Player$;Total% 'GW comment"));
+        command("20 Total%=27\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\nSCORE% 27 \r\nReady"));
+        command("SAVE \"NAMES.BAS\"\r","Ready");
+        command("NEW\r","Ready"); command("LOAD \"NAMES.BAS\"\r","Ready");
+        offset=command("LIST\r","Ready"); CHECK(strstr(serial+offset,"20 Total%=27"));
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\nSCORE% 27 \r\nReady"));
+        command("BYE\r","A:\\>"); command("BASIC /GW NAMES.BAS\r","A:\\>");
+        command("DEL NAMES.BAS\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"gw-loops")) {
         command("10 S$=\"ABC\":A=0\r","Ready");
         command("20 WHILE LEN(S$)>0:ON LEN(S$) GOSUB 110,120,130\r","Ready");

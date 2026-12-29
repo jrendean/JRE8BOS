@@ -55,7 +55,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-21 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-22 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -658,6 +658,35 @@ target is a decimal literal from 1 to 32767, not an expression or variable.
 Later statements on the originating line do not execute. A missing target
 reports `? Missing line in n`, with the originating line number. Direct-mode
 GOTO reports Unsupported; it does not start or resume the stored program.
+
+### Long names and integer suffixes under /GW
+
+```basic
+10 Player.Name$="JUNE"
+20 Score%=0
+30 FOR Round%=1 TO 4
+40 Score%=Score%+Round%
+50 NEXT Round%
+60 PRINT Player.Name$;Score% 'The result is 10
+```
+
+Start a session with `BASIC /GW` or launch a file with
+`BASIC /GW BASIC\GWDEMO.BAS`. An identifier starts with a letter. Letters,
+digits and periods may follow. The first 40 characters are significant,
+ignoring case. Use `%` to declare a signed integer or `$` for a string.
+An unsuffixed name still holds an integer, in a different slot from its
+`%` form. For example, `Score`, `Score%` and `Score$` have separate values.
+Keep keywords separate from names with spaces. An apostrophe introduces a
+comment outside strings and DATA. REM comments and quoted text retain their
+contents. The native profile retains its one-letter grammar.
+
+The /GW profile binds up to 26 numeric and 26 string names per session
+dictionary. A scalar and its array can share a name. A 27th distinct name
+of either class reports Program full. RUN builds a fresh dictionary in source
+order. Direct statements after RUN use that dictionary. LIST, SAVE and
+numbered edits work on your original text, preserving capitalization,
+spacing and comments. Temporary execution storage uses three additional
+banks and one catalog entry on demand. BYE and file-mode exit release it.
 
 ### GOSUB and RETURN
 
@@ -1380,7 +1409,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-21 package: BASIC.COM,
+services as GAME. Install the complete matching format-22 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input

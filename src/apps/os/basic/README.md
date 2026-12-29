@@ -13,7 +13,7 @@ and [delivery plan](../../../docs/basic/BASIC_PLAN.md) for implemented versus pl
 Build with `make app_6502_BASIC app_z80_BASIC`. Deploy BASIC.COM, BASIC.OVL,
 BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL and FWRITE.OVL
 together under `OS`, with SYSTEM.BIN ABI `0x002E` or later; all eleven package
-files must match (BASIC private format 21; shared FWRITE format 12). Normal `apps_6502`/`apps_z80`
+files must match (BASIC private format 22; shared FWRITE format 12). Normal `apps_6502`/`apps_z80`
 staging copies that package and examples into `BASIC` on each SD tree.
 Staging automatically refreshes the managed emulator SD image. The PowerShell
 launcher also checks for manual staging edits; reopen an existing emulator
@@ -58,7 +58,7 @@ session; physical hardware writes the actual SD card.
 
 The guest polls Ctrl-C at statement boundaries through the existing shared
 OS input-event API, including serial input. The profile is small:
-32,767 source bytes, 79-byte numbered lines, single-letter integer variables and
+32,767 source bytes, 79-byte numbered lines, single-letter integer variables in the default profile, /GW symbol binding and
 bounded expression nesting. FOR/NEXT supports captured bounds, signed STEP
 and zero-iteration skips; GOSUB/RETURN resumes after a colon or on the next
 line. There are eight active loops and eight pending calls. See FLOW.BAS for

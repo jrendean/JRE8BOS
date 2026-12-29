@@ -56,7 +56,11 @@ static void display_item(register basic_runtime* r) {
     }
 }
 
-static unsigned char prompt(basic_runtime* r) {
+static unsigned char submit(register basic_runtime* r) {
+    if(!r->interpreter.gw) return BASIC_OP_SUBMIT;
+    r->interpreter.request=BASIC_REQUEST_SOURCE; r->module_kind=8; return BASIC_OP_IO;
+}
+static unsigned char prompt(register basic_runtime* r) {
     const char* p;
     r->print_column=0;
     app_puts("Ready\n"); app_getline(r->interpreter.text,sizeof r->interpreter.text);
@@ -65,9 +69,12 @@ static unsigned char prompt(basic_runtime* r) {
        (p[2]=='E' || p[2]=='e') && !p[3]) return BASIC_OP_DONE;
     while(*p==' ' || *p=='\t') ++p;
     r->module_kind=(unsigned char)(*p>='0' && *p<='9');
-    r->phase=3; return BASIC_OP_SUBMIT;
+    r->phase=3; return submit(r);
 }
-static unsigned char next(basic_runtime* r) {
+#ifdef __CC65__
+#pragma register-vars (on)
+#endif
+static unsigned char next(register basic_runtime* r) {
     char arguments[APP_INPUT_BUFFER]; char* argv[APP_MAX_ARGS]; int argc;
     if(!r->phase) {
         /* Cached .COM entry clears BSS, but initialized runtime data survives.
@@ -76,7 +83,8 @@ static unsigned char next(basic_runtime* r) {
         memcpy(&r->file_mode,service_defaults,sizeof service_defaults);
     }
     if(r->interpreter.request==BASIC_REQUEST_COMMIT && !r->interpreter.error) {
-        basic* b=&r->interpreter;
+        register basic* b=&r->interpreter;
+        if(b->pending==BASIC_PENDING_SUBMIT) return BASIC_OP_SUBMIT;
         b->host.read=basic_store_read; b->host.write=basic_store_write;
         b->host.create=basic_store_create; b->host.release=basic_store_release;
         b->request=0;
@@ -119,7 +127,7 @@ static unsigned char next(basic_runtime* r) {
         app_puts("JRE8BOS BASIC integer prototype\nBYE returns to JRE8BOS\n");
     } else if(r->phase==2) {
         if(r->interpreter.error) { basic_report(&r->interpreter); return BASIC_OP_DONE; }
-        strcpy(r->interpreter.text,"RUN"); r->module_kind=0; r->phase=4; return BASIC_OP_SUBMIT;
+        strcpy(r->interpreter.text,"RUN"); r->module_kind=0; r->phase=4; return submit(r);
     } else {
         if(r->interpreter.request && !r->interpreter.error) {
             if(r->interpreter.request==BASIC_REQUEST_DEVICE) return BASIC_OP_DEVICE;

@@ -385,13 +385,6 @@ static basic_single integer_operation(basic* b,basic_single left,basic_single ri
 #else
 #define arithmetic_value int
 #endif
-#ifdef BASIC_MATH_MODULE
-static signed char order(basic_single a,basic_single v) {
-    if(a==v) return 0;
-    if((a^v)&0x00800000UL) return (a&0x00800000UL)?-1:1;
-    return (a<v) ^ ((a&0x00800000UL)!=0)?-1:1;
-}
-#endif
 #if defined(BASIC_MATH_MODULE) && defined(_Z80)
 /* SDCC keeps all four precedence levels live during a subscript call.
  * Store pending operations in the numeric overlay instead. Within an
@@ -422,32 +415,6 @@ static unsigned char next_operator(basic* b,numeric_frame* next) {
         next->op='M'; next->priority=3; return 1;
     }
     next->op=op; ++b->cursor; return 1;
-}
-static void reduce(basic* b) {
-    numeric_frame* f=&pending[--top];
-    if(f->priority==1)
-        current=basic_compare(order(f->left,current),f->op,f->second)?basic_from_int(-1):0;
-    else if(f->op=='M' || f->op=='\\') current=integer_operation(b,f->left,current,f->op);
-    else {
-        b->error=basic_calculate(&f->left,current,f->op);
-        current=f->left;
-    }
-}
-static basic_single evaluate(basic* b) {
-    unsigned char base=top;
-    numeric_frame next;
-    for(;;) {
-        current=atom(b);
-        if(b->error) break;
-        if(!next_operator(b,&next)) next.priority=0;
-        while(top>base && pending[top-1].priority>=next.priority && !b->error) reduce(b);
-        if(b->error || !next.priority) break;
-        if(top>=5*BASIC_DEPTH) { b->error=BASIC_RANGE; break; }
-        next.left=current;
-        pending[top++]=next;
-    }
-    top=base;
-    return current;
 }
 #else
 /* A backslash consumes a full multiplication/division term to its right.
@@ -514,6 +481,42 @@ static arithmetic_value sum(register basic *b)
 #endif
     }
 }
+#endif
+#ifdef BASIC_MATH_MODULE
+static signed char order(basic_single a,basic_single v) {
+    if(a==v) return 0;
+    if((a^v)&0x00800000UL) return (a&0x00800000UL)?-1:1;
+    return (a<v) ^ ((a&0x00800000UL)!=0)?-1:1;
+}
+#endif
+#if defined(BASIC_MATH_MODULE) && defined(_Z80)
+static void reduce(basic* b) {
+    numeric_frame* f=&pending[--top];
+    if(f->priority==1)
+        current=basic_compare(order(f->left,current),f->op,f->second)?basic_from_int(-1):0;
+    else if(f->op=='M' || f->op=='\\') current=integer_operation(b,f->left,current,f->op);
+    else {
+        b->error=basic_calculate(&f->left,current,f->op);
+        current=f->left;
+    }
+}
+static basic_single evaluate(basic* b) {
+    unsigned char base=top;
+    numeric_frame next;
+    for(;;) {
+        current=atom(b);
+        if(b->error) break;
+        if(!next_operator(b,&next)) next.priority=0;
+        while(top>base && pending[top-1].priority>=next.priority && !b->error) reduce(b);
+        if(b->error || !next.priority) break;
+        if(top>=5*BASIC_DEPTH) { b->error=BASIC_RANGE; break; }
+        next.left=current;
+        pending[top++]=next;
+    }
+    top=base;
+    return current;
+}
+#else
 static arithmetic_value evaluate(register basic *b)
 {
     arithmetic_value a=sum(b),v; char op,second=0;

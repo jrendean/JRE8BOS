@@ -11,19 +11,20 @@
 unsigned char basic_real_format(basic_single value,register char* out) {
     unsigned char* work=(unsigned char*)(out+32);
     unsigned char n=1,count,carry,d,factor,significant,i,scientific;
-    int shift=(int)(value>>24)-152,position,places=0;
+    unsigned char exponent=(unsigned char)(value>>24),places=0;
+    signed char position,shift;
     char* start=out;
     if(!value) { *out='0';return 1; }
     if(value&0x00800000UL) *out++='-';
     work[0]=1;
     /* First accumulate the 24 bits, then adjust the binary exponent. */
-    for(count=1;count<24 || shift;++count) {
+    for(count=1;count<24 || exponent!=152;++count) {
         if(count<24) {
             value<<=1; factor=2; carry=(unsigned char)((value&0x00800000UL)!=0);
-        } else if(shift>0) {
-            factor=2; carry=0; --shift;
+        } else if(exponent>152) {
+            factor=2; carry=0; --exponent;
         } else {
-            factor=5; carry=0; ++shift; ++places;
+            factor=5; carry=0; ++exponent; ++places;
         }
         for(i=0;i<n;++i) {
             d=(unsigned char)(work[i]*factor+carry);
@@ -33,7 +34,7 @@ unsigned char basic_real_format(basic_single value,register char* out) {
         }
         if(carry) work[n++]=carry;
     }
-    position=n-places;
+    position=(signed char)(n-places);
     significant=n>7?n-7:0;
     if(significant && work[significant-1]>=5) {
         i=significant;
@@ -45,7 +46,7 @@ unsigned char basic_real_format(basic_single value,register char* out) {
     /* Fixed notation until the leading or trailing zeroes would exhaust
      * the seven digit field. The console owns sign and delimiter padding. */
     shift=position;
-    scientific=(unsigned char)(position>7 || position<=-7 || (int)(n-significant)-position>7);
+    scientific=(unsigned char)(position>7 || position<=-7 || n-significant>position+7);
     if(scientific) position=1;
     while(position>0) {
         *out++=n>significant?(char)('0'+work[--n]):'0';
@@ -59,7 +60,9 @@ unsigned char basic_real_format(basic_single value,register char* out) {
     if(scientific) {
         --shift; *out++='E';
         if(shift<0) { *out++='-'; shift=-shift; } else *out++='+';
-        *out++=(char)('0'+shift/10); *out++=(char)('0'+shift%10);
+        d='0';
+        while(shift>=10) { ++d; shift-=10; }
+        *out++=(char)d; *out++=(char)('0'+shift);
     }
     return (unsigned char)(out-start);
 }

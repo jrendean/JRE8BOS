@@ -149,7 +149,7 @@ static void input(basic* b) {
         }
         b->host.putc('\n'); basic_string_buffer[n]=0; p=basic_string_buffer;
         if(!overflow && string_variable!=255) { basic_string_stage(b,&string_target,n,1,255,0); return; }
-        if(!overflow && integer(&p,&value) && !*p) { basic_value_set(b,&target,value); return; }
+        if(!overflow && integer(&p,&value) && !*p) { basic_value_set(b,&target,BASIC_NUMBER(b,value)); return; }
         output(b,"? Redo from start\n");
     }
 }
@@ -300,7 +300,7 @@ static void read_values(basic* b,basic_source_read read,unsigned char resume) {
             basic_string_stage(b,t,(unsigned int)value,1,255,BASIC_STRING_READ); return;
         }
         target.offset=t->selector; target.variable=(unsigned char)t->records;
-        basic_value_set(b,&target,value); if(b->error) return;
+        basic_value_set(b,&target,BASIC_NUMBER(b,value)); if(b->error) return;
     }
 }
 static void restore(basic* b,basic_source_read read) {
@@ -325,7 +325,7 @@ static void restore(basic* b,basic_source_read read) {
  * A callback failure publishing the second cell rolls back the first. */
 static void swap_statement(register basic* b) {
     basic_target left,right;
-    int first,second;
+    basic_number first,second;
     if(!basic_parse_target(b,&left)) return;
     basic_spaces(b);
     if(*b->cursor!=',') { b->error=BASIC_SYNTAX; return; }
@@ -333,6 +333,11 @@ static void swap_statement(register basic* b) {
     if(!basic_parse_target(b,&right)) return;
     basic_spaces(b);
     if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+#ifdef JRE8BOS_APP
+    if(b->host.math->integer_name[left.variable]!=b->host.math->integer_name[right.variable]) {
+        b->error=BASIC_TYPE; return;
+    }
+#endif
     first=basic_value_get(b,&left); if(b->error) return;
     second=basic_value_get(b,&right); if(b->error || first==second) return;
     basic_value_set(b,&left,second); if(b->error) return;

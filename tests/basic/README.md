@@ -532,3 +532,5 @@ Combined loading/transfer follow-up: native `cache-check` runs the new
 `frontend_input.c` reuses the actual loader policy with independent overwrite
 extents/failure fakes; `crc.inc` is one retained bit-serial oracle shared by
 core and standalone CRC checks. See [batch scope](../../docs/basic/completed/TRANSFER_BATCH.md).
+
+The guest cases `gw-real` and `gw-cells` exercise the shipped evaluator. They cover decimal PRINT and SAVE/LOAD, typed arrays, SWAP, rounding and failure preservation. The monolithic integer fixtures continue to cover the shared parser and storage callbacks.

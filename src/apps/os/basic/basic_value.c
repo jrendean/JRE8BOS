@@ -96,9 +96,14 @@ unsigned char basic_parse_target(register basic* b,register basic_target* target
     if(b->error) return 0;
     if(!b->arrays[target->variable]) { b->error=BASIC_ARRAY; return 0; }
     base=b->arrays[target->variable]-1;
+    /* Both guest CPUs store 16-bit values little endian. */
+#ifdef JRE8BOS_APP
+    if(!b->host.read(b,b->array_store,base,(char*)&limit,2)) { b->error=BASIC_IO; return 0; }
+#else
     target->offset=base;
     limit=(unsigned int)basic_value_get(b,target);
     if(b->error) return 0;
+#endif
     if(limit&0x8000U) {
         /* Matrix header holds inclusive bounds. Check both coordinates before
          * flattening so a bad column cannot address the following row. */
@@ -115,10 +120,22 @@ unsigned char basic_parse_target(register basic* b,register basic_target* target
     ++b->cursor;
     /* Validate against initialized storage in either layout. A record needs
      * a bound and at least one cell. Subtract only after ordering the ends. */
+    if(index>limit) { b->error=BASIC_SUBSCRIPT; return 0; }
+#ifdef JRE8BOS_APP
+    /* DIM verifies capacity before publishing a record. Validate the selected
+     * cell as well, including a damaged header that describes too many cells. */
+    {
+        unsigned char shift=BASIC_CELL_SHIFT(b,target->variable);
+        if(base>=b->array_used || b->array_used-base<2 ||
+           limit>=((b->array_used-base-2)>>shift)) { b->error=BASIC_IO; return 0; }
+        target->offset=base+2+(index<<shift);
+    }
+#else
     if(base>=b->array_used || limit>BASIC_ARRAY_BYTES/2-2 ||
        (limit+2)*2>b->array_used-base) { b->error=BASIC_IO; return 0; }
-    if((unsigned int)index>limit) { b->error=BASIC_SUBSCRIPT; return 0; }
-    target->offset=base+2+index*2; return 1;
+    target->offset=base+2+index*2;
+#endif
+    return 1;
 syntax:
     b->error=BASIC_SYNTAX; return 0;
 }
@@ -126,33 +143,45 @@ static int decode(const char* bytes) {
     /* Sign-extend explicitly, including on wider host ints. */
     return (int)(signed char)bytes[1]*256+(unsigned char)bytes[0];
 }
-int basic_value_get(register basic* b,register const basic_target* target) {
-    char bytes[2];
-    if(target->offset==BASIC_SCALAR_OFFSET) {
+basic_number basic_value_get(register basic* b,register const basic_target* target) {
 #ifdef JRE8BOS_APP
-        int n=0;
-        b->error=b->host.math->integer(b->host.math->scalars[target->variable],&n);
-        return n;
-#else
-        return b->variables[target->variable];
-#endif
+    union { basic_single real; int integer; } cell;
+    unsigned char packed;
+    if(target->offset==BASIC_SCALAR_OFFSET) return b->host.math->scalars[target->variable];
+    packed=b->host.math->integer_name[target->variable];
+    if(!b->host.read(b,b->array_store,target->offset,(char*)&cell,packed?2:4)) {
+        b->error=BASIC_IO; return 0;
     }
+    if(packed) return b->host.math->number(cell.integer);
+    return cell.real;
+#else
+    char bytes[2];
+    if(target->offset==BASIC_SCALAR_OFFSET) return b->variables[target->variable];
     if(!b->host.read(b,b->array_store,target->offset,bytes,2)) { b->error=BASIC_IO; return 0; }
     return decode(bytes);
+#endif
 }
 #if !defined(BASIC_STRING_MODULE) && !defined(BASIC_DEVICE_MODULE) && !defined(BASIC_MEMORY_MODULE)
-void basic_value_set(register basic* b,const basic_target* target,int value) {
-    unsigned char bytes[2]; unsigned int encoded=(unsigned int)value;
-    if(target->offset==BASIC_SCALAR_OFFSET) {
+void basic_value_set(register basic* b,const basic_target* target,basic_number value) {
 #ifdef JRE8BOS_APP
-        b->host.math->scalars[target->variable]=b->host.math->number(value);
-#else
-        b->variables[target->variable]=value;
-#endif
+    int cell;
+    if(b->host.math->integer_name[target->variable]) {
+        unsigned char error=b->host.math->integer(value,&cell);
+        if(error) { b->error=error; return; }
+        value=b->host.math->number(cell);
+    }
+    if(target->offset==BASIC_SCALAR_OFFSET) { b->host.math->scalars[target->variable]=value; return; }
+    if(!b->host.math->integer_name[target->variable]) {
+        if(!b->host.write(b,b->array_store,target->offset,(const char*)&value,4)) b->error=BASIC_IO;
         return;
     }
+    if(!b->host.write(b,b->array_store,target->offset,(const char*)&cell,2)) b->error=BASIC_IO;
+#else
+    unsigned char bytes[2]; unsigned int encoded=(unsigned int)value;
+    if(target->offset==BASIC_SCALAR_OFFSET) { b->variables[target->variable]=value; return; }
     bytes[0]=(unsigned char)encoded; bytes[1]=(unsigned char)(encoded>>8);
     if(!b->host.write(b,b->array_store,target->offset,(const char*)bytes,2)) b->error=BASIC_IO;
+#endif
 }
 #endif
 /* Allocate a reference descriptor only on the reference path, rather than in
@@ -251,8 +280,7 @@ static int atom(register basic *b)
     else if(letter(c)) {
 #ifdef JRE8BOS_APP
         if(basic_parse_target(b,&target)) {
-            if(target.offset==BASIC_SCALAR_OFFSET) real=b->host.math->scalars[target.variable];
-            else value=basic_value_get(b,&target);
+            real=basic_value_get(b,&target);
         }
 #elif defined(_Z80)
         value=reference(b);
@@ -461,20 +489,12 @@ void basic_assignment(register basic* b) {
         BASIC_REQUEST_ASSIGN : BASIC_REQUEST_NUMASSIGN;
 }
 void basic_numeric_assign(register basic* b) {
-    int value; basic_target target;
-#ifdef JRE8BOS_APP
-    basic_single real;
-#endif
+    basic_number value; basic_target target;
     if(!basic_parse_target(b,&target)) return; spaces(b);
     if(*b->cursor!='=') { b->error=BASIC_SYNTAX; return; }
     ++b->cursor;
 #ifdef JRE8BOS_APP
-    real=basic_result(b);
-    if(b->error) return;
-    if(target.offset==BASIC_SCALAR_OFFSET && !b->host.math->integer_name[target.variable]) {
-        b->host.math->scalars[target.variable]=real; return;
-    }
-    b->error=b->host.math->integer(real,&value);
+    value=basic_result(b);
 #else
     value=expression(b);
 #endif

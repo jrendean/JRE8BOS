@@ -81,7 +81,7 @@ ordinary console still emits directly.
 | Execution from file | `BASIC file.bas`; runs then returns to shell, nonzero on error |
 | Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST [range]`, `NEW`, `CLEAR`, `RUN [line]` |
 | Numbers | Signed 16-bit checked integers; 26 named scalars; initially zero, reset by RUN, CLEAR, NEW and LOAD |
-| Arrays | Explicit numeric `DIM A(upper)` or `DIM A(row,column)`; zero-based inclusive bounds, zero-filled integer values, separate scalar/array names, 30,581-byte shared pool |
+| Arrays | Explicit numeric `DIM A(upper)` or `DIM A(row,column)`; zero-based inclusive bounds, zero-filled single-precision or % cells, separate scalar/array names, 30,581-byte shared pool |
 | Expressions | LEN/ASC/VAL in all numeric expression contexts; parentheses, unary sign, `+ - * /`; / preserves fractions and \ truncates the quotient; comparisons `= <> < <= > >=` return -1/0 |
 | Strings | 26 named strings, initially empty; [LET] assignment, + concatenation, parentheses; 255-byte checked values; one lazy four-bank string pool, no implicit conversion |
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
@@ -166,7 +166,7 @@ alternates those operations with prepared expressions. BASICNUM holds the expres
 
 ## Required later slices
 
-The twelve-file format-24 package is documented in APP_OVERLAYS.md. Source
+The twelve-file format-25 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -196,7 +196,7 @@ use logical offsets and are not saved. Deploy all twelve matching package files.
   additional device queries. LCD output and read-only RTC functions are available. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-24 caches.
+  Separate historical version-10 measurements from the current format-25 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

@@ -493,6 +493,22 @@ int main(int argc,char **argv)
         offset=command("IF 1 GOTO PRINT 9\r","Ready");CHECK(strstr(serial+offset,"? Syntax error"));
         command("BYE\r","A:\\>"); goto finished;
     }
+    if(!strcmp(test,"gw-cells")) {
+        command("DIM A(1,2),B%(2),C!(2)\r","Ready");
+        command("A(1,2)=1.25:C(1)=-.75:B%(2)=3.5\r","Ready");
+        offset=command("? A(1,1);A(1,2);B%(2);C(1)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 0  1.25  4 -.75 \r\nReady"));
+        offset=command("SWAP A(1,2),C(1):? A(1,2);C(1)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n-.75  1.25 \r\nReady"));
+        offset=command("SWAP B%(2),C(1)\r","Ready"); CHECK(strstr(serial+offset,"Type mismatch"));
+        offset=command("B%(2)=32768\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("? B%(2);C(1)\r","Ready"); CHECK(strstr(serial+offset,"\r\n 4  1.25 \r\nReady"));
+        command("NEW\r","Ready");
+        command("DIM R(7643):R(7643)=.125\r","Ready");
+        offset=command("DIM S(0)\r","Ready"); CHECK(strstr(serial+offset,"Out of memory"));
+        offset=command("? R(7643)\r","Ready"); CHECK(strstr(serial+offset,"\r\n .125 \r\nReady"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"gw-real")) {
         offset=command("? 7/2;-7/2;7\\2;1/3\r","Ready");
         CHECK(strstr(serial+offset,"\r\n 3.5 -3.5  3  .3333333 \r\nReady"));
@@ -1508,14 +1524,14 @@ int main(int argc,char **argv)
         offset=command("SAVE \"ARRCOPY.BAS\"\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         offset=command("PRINT A(5)\r","Ready"); CHECK(strstr(serial+offset," 9 \r\n"));
         command("NEW\r","Ready"); offset=command("PRINT A(0)\r","Ready"); CHECK(strstr(serial+offset,"Array not dimensioned"));
-        command("DIM B(15288)\r","Ready");
-        offset=command("B(8190)=-32768:B(8191)=32767:B(15288)=-123\r","Ready"); CHECK(!strstr(serial+offset,"? "));
-        offset=command("PRINT B(0);B(8190);B(8191);B(15288)\r","Ready"); CHECK(strstr(serial+offset," 0 -32768  32767 -123 \r\n"));
-        offset=command("B(-1)=0\r","Ready"); CHECK(strstr(serial+offset,"Subscript out of range"));
-        offset=command("B(15289)=0\r","Ready"); CHECK(strstr(serial+offset,"Subscript out of range"));
-        offset=command("DIM B(0)\r","Ready"); CHECK(strstr(serial+offset,"Array already dimensioned"));
+        command("DIM B%(15288)\r","Ready");
+        offset=command("B%(8190)=-32768:B%(8191)=32767:B%(15288)=-123\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("PRINT B%(0);B%(8190);B%(8191);B%(15288)\r","Ready"); CHECK(strstr(serial+offset," 0 -32768  32767 -123 \r\n"));
+        offset=command("B%(-1)=0\r","Ready"); CHECK(strstr(serial+offset,"Subscript out of range"));
+        offset=command("B%(15289)=0\r","Ready"); CHECK(strstr(serial+offset,"Subscript out of range"));
+        offset=command("DIM B%(0)\r","Ready"); CHECK(strstr(serial+offset,"Array already dimensioned"));
         offset=command("DIM C(0)\r","Ready"); CHECK(strstr(serial+offset,"Out of memory"));
-        offset=command("PRINT B(15288)\r","Ready"); CHECK(strstr(serial+offset,"-123 \r\n"));
+        offset=command("PRINT B%(15288)\r","Ready"); CHECK(strstr(serial+offset,"-123 \r\n"));
         command("BYE\r","A:\\>");
         offset=command("BASIC ARRCOPY.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM= 21 "));
         offset=command("BASIC BASIC\\ARRAYS.BAS\r","A:\\>"); CHECK(strstr(serial+offset,"ARRAY SUM= 21 "));

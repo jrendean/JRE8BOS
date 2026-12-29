@@ -33,8 +33,17 @@ unsigned char basic_arguments(basic*,int*,unsigned char);
 unsigned char basic_numeric_function(const char**);
 unsigned char basic_input_kind(basic*);
 unsigned char basic_parse_target(basic*,basic_target*);
-int basic_value_get(basic*,const basic_target*);
-void basic_value_set(basic*,const basic_target*,int);
+#ifdef JRE8BOS_APP
+typedef basic_single basic_number;
+#define BASIC_NUMBER(b,v) ((b)->host.math->number(v))
+#define BASIC_CELL_SHIFT(b,v) ((b)->host.math->integer_name[v]?1U:2U)
+#else
+typedef int basic_number;
+#define BASIC_NUMBER(b,v) (v)
+#define BASIC_CELL_SHIFT(b,v) 1U
+#endif
+basic_number basic_value_get(basic*,const basic_target*);
+void basic_value_set(basic*,const basic_target*,basic_number);
 void basic_arrays_clear(basic*);
 void basic_assignment(basic*);
 void basic_numeric_assign(basic*);

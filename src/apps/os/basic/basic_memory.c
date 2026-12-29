@@ -146,8 +146,8 @@ static void dimension(register basic* b) {
         }
         if(b->arrays[variable]) { b->error=BASIC_REDIM; return; }
         if(bound<0) { b->error=BASIC_SUBSCRIPT; return; }
-        if((unsigned int)bound>BASIC_ARRAY_BYTES/2-2) { b->error=BASIC_MEMORY; return; }
-        bytes=((unsigned int)bound+2)*2; base=b->array_used;
+        if((unsigned int)bound>=((BASIC_ARRAY_BYTES-2)>>BASIC_CELL_SHIFT(b,variable))) { b->error=BASIC_MEMORY; return; }
+        bytes=2+(((unsigned int)bound+1)<<BASIC_CELL_SHIFT(b,variable)); base=b->array_used;
         id=b->array_store;
 #ifdef JRE8BOS_APP
         {

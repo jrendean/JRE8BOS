@@ -55,7 +55,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-24 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-25 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -142,7 +142,7 @@ Use `-32768` to express the minimum value. Positive `32768` fits a single but is
 dimensioned array element. For example, `I=1:A(1)=2:SWAP I,A(I)` sets I
 to 2 and A(1) to 1. Both references and the statement ending are checked
 before the first write. The interpreter attempts to restore the first
-value if the bank rejects the second write. SWAP requires integer targets.
+value if the bank rejects the second write. SWAP requires two numeric targets of the same precision.
 
 ### Numeric names
 
@@ -708,7 +708,7 @@ numbered edits work on your original text, preserving capitalization,
 spacing and comments. BASIC reserves four additional banks and a single
 catalog entry on demand. The working copy occupies bytes 0..32767, the
 directory occupies 32768..34953 and integer arrays share the remaining
-30,581 bytes. The largest lone array is `DIM A(15288)`. The execution copy shares four banks with the dictionary and numeric
+30,581 bytes. The largest lone array is `DIM A%(15288)`. The execution copy shares four banks with the dictionary and numeric
 arrays. A direct statement after RUN sees the same arrays. NEW and RUN
 discard their contents. BYE and file-mode exit release the extra object.
 
@@ -886,12 +886,12 @@ each declaration executes. Every new element is zero. The scalar with the
 same letter is unaffected. Numeric arrays also accept two bounds. For example,
 `DIM Scores%(2,3)` creates 12 cells. The first upper bound can be 0..127
 and the second 0..255. Both are inclusive. Budget two header bytes plus
-two bytes for each cell. String arrays take one bound. No implicit DIM, OPTION
+two bytes per % cell or four bytes per single-precision cell. String arrays take one bound. No implicit DIM, OPTION
 BASE, ERASE, REDIM or whole-array assignments are implemented. String DIM uses the separate pool described under String arrays.
 
 An already dimensioned name gives Array already dimensioned and preserves its
-contents. Negative bounds give Subscript out of range. A numeric array uses two header bytes and two bytes per cell.
-All numeric arrays share 30,581 bytes with a maximum vector bound of 15,288.
+contents. Negative bounds give Subscript out of range. All numeric arrays share 30,581 bytes. With one array the largest inclusive
+bound is 15,288 for % elements or 7,643 for single-precision elements.
 Each declaration commits independently. A failed initialization leaves earlier
 arrays available. Unavailable banks/catalog slots
 are reported as Out of memory; pre-existing objects are retained.
@@ -1428,7 +1428,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-24 package: BASIC.COM,
+services as GAME. Install the complete matching format-25 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL, BASICNUM.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input

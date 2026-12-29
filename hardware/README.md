@@ -73,7 +73,7 @@ The .erc and .drc files are KiCad JSON snapshots. The remaining schematic warnin
 
 ## Modular work
 
-Open the [Rev A system overview](modular/rev-a/README.md) for the six-slot backplane, 6502 and Z80 processor cards, and common byte/word memory project. See the [connector comparison](modular/bus.csv) for differences from the recovered artwork.
+Open the [Rev A system overview](modular/rev-a/README.md) for the six-slot backplane, 6502 and Z80 processor cards, shared memory, console and VERA/audio cards. See the [connector comparison](modular/bus.csv) for differences from the recovered artwork.
 
 [Additional CPU drafts](modular/drafts/README.md) cover the 6809, 8088, 8086 and 68000. The [fabrication review](RELEASE.md) distinguishes the standalone computers and plug-in projects.
 

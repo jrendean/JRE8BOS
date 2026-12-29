@@ -730,7 +730,7 @@ registered-output syntax and pin fit with the actual fitter/programmer flow
 before burning parts.
 
 KiCad schematic source:
-- `hardware/modular/memory-card/memory-card.kicad_pro`
+- `hardware/modular/rev-a/memory/memory.kicad_pro`
 
 The KiCad project is the source of truth for the schematic. Exported SVG/PDF
 schematics can be generated later for documentation once the sheets are filled

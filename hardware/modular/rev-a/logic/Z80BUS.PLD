@@ -1,0 +1,55 @@
+Name        Z80BUS;
+Partno      Z80BUS;
+Revision    02;
+Designer    Modular;
+Company     Modular;
+Assembly    Z80GAL;
+Date        01/01/2026;
+Location    CPU;
+Device      p22v10;
+
+/* Rev A. CPU-specific files are not interchangeable. */
+Pin 1 = CLK;
+Pin 2 = RDB;
+Pin 3 = WRB;
+Pin 4 = MREQB;
+Pin 5 = IORQB;
+Pin 6 = M1_N;
+Pin 7 = RFSH_N;
+Pin 8 = CA15;
+Pin 9 = ROM_OFF;
+Pin 10 = RESET_N;
+Pin 23 = RD_N;
+Pin 22 = WR_N;
+Pin 21 = MEMREQ_N;
+Pin 20 = IOREQ_N;
+Pin 19 = RAM_SEL_N;
+Pin 18 = ROM_SEL_N;
+Pin 17 = PREFIX;
+Pin 16 = DATA_OE_N;
+Pin 15 = INTACK_N;
+Pin 14 = DIR;
+
+/* Combinational outputs. U4 drives WAIT independently of the GAL. */
+STROBE = (!RDB & WRB) # (RDB & !WRB);
+MEMBASE = RESET_N & !MREQB & IORQB & RFSH_N;
+DOMEM = MEMBASE & STROBE;
+DOIO = RESET_N & MREQB & !IORQB & M1_N & STROBE;
+DOREAD = (DOMEM # DOIO) & !RDB;
+DOWRITE = (DOMEM # DOIO) & !WRB;
+SEL_ROM = RESET_N & !MREQB & RFSH_N & !CA15 & !ROM_OFF;
+SEL_RAM = RESET_N & !MREQB & RFSH_N & (CA15 # ROM_OFF);
+DOACK = RESET_N & !IORQB & !M1_N;
+RD_N = !DOREAD;
+WR_N = !DOWRITE;
+/* MREQ precedes WR on a memory write. Suppress refresh, overlap
+ * and illegal dual strobes. No buffer grant before the data strobe.
+ */
+MEMREQ_N = !(MEMBASE & (RDB # WRB));
+IOREQ_N = !DOIO;
+RAM_SEL_N = !SEL_RAM;
+ROM_SEL_N = !SEL_ROM;
+PREFIX = SEL_ROM;
+DATA_OE_N = !(DOREAD # DOWRITE);
+INTACK_N = !DOACK;
+DIR = DOWRITE;

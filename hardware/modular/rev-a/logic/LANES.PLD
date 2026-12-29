@@ -1,0 +1,48 @@
+Name        LANES;
+Partno      LANES;
+Revision    02;
+Designer    Modular;
+Company     Modular;
+Assembly    MEMORY;
+Date        01/01/2026;
+Location    CPU;
+Device      p22v10;
+
+/* Rev A. CPU-specific files are not interchangeable. */
+Pin 1 = RAM_WIN_N;
+Pin 2 = ROM_WIN_N;
+Pin 3 = BE0_N;
+Pin 4 = BE1_N;
+Pin 5 = RD_N;
+Pin 6 = WR_N;
+Pin 7 = WIDE;
+Pin 8 = RESET_N;
+Pin 23 = RAM_L_N;
+Pin 22 = ROM_L_N;
+Pin 21 = RAM_H_N;
+Pin 20 = ROM_H_N;
+Pin 19 = RAM_WE_N;
+Pin 18 = BUF_L_N;
+Pin 17 = BUF_H_N;
+Pin 16 = TO_RAM;
+
+/* Drive or write only one selected range with a single valid strobe. */
+RR = RESET_N & !RD_N & WR_N;
+WW = RESET_N & RD_N & !WR_N;
+LOWERB = !BE0_N;
+UPPERB = WIDE & !BE1_N;
+/* Start SRAM CE as soon as the range and lane resolve. The chips
+ * have RD_N on OE. Keep WE and both transceivers strobe-qualified.
+ */
+PRESEL = RESET_N & !RAM_WIN_N & ROM_WIN_N & (RD_N # WR_N);
+RAMVALID = !RAM_WIN_N & ROM_WIN_N & (RR # WW);
+ROMVALID = RAM_WIN_N & !ROM_WIN_N & RR;
+
+RAM_L_N = !(PRESEL & LOWERB);
+ROM_L_N = !(ROMVALID & LOWERB);
+RAM_H_N = !(PRESEL & UPPERB);
+ROM_H_N = !(ROMVALID & UPPERB);
+RAM_WE_N = !(RAMVALID & (LOWERB # UPPERB) & WW);
+BUF_L_N = !((RAMVALID # ROMVALID) & LOWERB);
+BUF_H_N = !((RAMVALID # ROMVALID) & UPPERB);
+TO_RAM = WW;

@@ -1,0 +1,57 @@
+Name        C02BUS;
+Partno      C02BUS;
+Revision    02;
+Designer    Modular;
+Company     Modular;
+Assembly    C02GAL;
+Date        01/01/2026;
+Location    CPU;
+Device      p22v10;
+
+/* Rev A. CPU-specific files are not interchangeable. */
+Pin 1 = BUS_PHASE;
+Pin 2 = RWB;
+Pin 3 = CA15;
+Pin 4 = CA14;
+Pin 5 = CA13;
+Pin 6 = CA12;
+Pin 7 = CA11;
+Pin 8 = CA10;
+Pin 9 = CA9;
+Pin 10 = CA8;
+Pin 11 = ROM_OFF;
+Pin 13 = RESET_N;
+Pin 23 = RD_N;
+Pin 22 = WR_N;
+Pin 21 = MEMREQ_N;
+Pin 20 = IOREQ_N;
+Pin 19 = RAM_SEL_N;
+Pin 18 = ROM_SEL_N;
+Pin 17 = PREFIX;
+Pin 16 = DATA_OE_N;
+Pin 15 = INTACK_N;
+Pin 14 = DIR;
+
+/* Pin 1 is the U4 strobe window. U4 closes writes before PHI2 falls. */
+PAGEFE = CA15 & CA14 & CA13 & CA12 & CA11 & CA10 & CA9 & !CA8;
+ACTIVE = RESET_N & BUS_PHASE;
+/* C21 is an address tag during PHI2 low. Qualify all effects
+ * with BUS_PHASE. Address hazards alone cannot start a write.
+ */
+DOMEM = RESET_N & !PAGEFE;
+DOIO = ACTIVE & PAGEFE;
+DOREAD = ACTIVE & RWB;
+DOWRITE = ACTIVE & !RWB;
+SEL_ROM = RESET_N & !PAGEFE & CA15 & !ROM_OFF;
+SEL_RAM = RESET_N & !PAGEFE & (!CA15 # ROM_OFF);
+DOACK = 'b'0;
+RD_N = !DOREAD;
+WR_N = !DOWRITE;
+MEMREQ_N = !DOMEM;
+IOREQ_N = !DOIO;
+RAM_SEL_N = !SEL_RAM;
+ROM_SEL_N = !SEL_ROM;
+PREFIX = SEL_ROM;
+DATA_OE_N = !(DOREAD # DOWRITE);
+INTACK_N = !DOACK;
+DIR = !RWB;          /* set direction ahead of the qualified write */

@@ -1,0 +1,140 @@
+Name        WAITZ80;
+Partno      WAITZ80;
+Revision    02;
+Designer    Modular;
+Company     Modular;
+Assembly    MODCPU;
+Date        01/01/2026;
+Location    CPU;
+Device      F1504ISPPLCC44;
+
+/* CPU-local mapper and wait engine. Never use this image on an SBC. */
+PROPERTY ATMEL { preassign = keep };
+Pin 1 = RAM_SEL_N;
+Pin 2 = XTAL10;         /* GCLK2, from Y1 */
+Pin 34 = READY_N;       /* C25, active low requests an extension */
+Pin 37 = RESET_N;
+Pin 43 = MEMCTL_WR_N;
+Pin 44 = MEMCTL_CS_N;
+Pin 41 = ROM_SEL_N;
+Pin 4  = A14;
+Pin 5  = A15;
+Pin 6  = D0;
+Pin 8  = D1;
+Pin 9  = D2;
+Pin 11 = D3;
+Pin 39 = D4;
+Pin 14 = D5;
+Pin 16 = D6;
+Pin 17 = ROM_DISABLED;
+Pin 18 = SRAM_A14;
+Pin 19 = SRAM_A15;
+Pin 20 = SRAM_A16;
+Pin 21 = SRAM_A17;
+Pin 24 = SRAM_A18;
+
+Pin 12 = WAIT_N;
+Pin 25 = MREQB;
+Pin 26 = IORQB;
+Pin 27 = RFSH_N;
+Pin 40 = M1_N;
+
+Pinnode = BANK_EN;
+Pinnode = RAMB0;
+Pinnode = RAMB1;
+Pinnode = RAMB2;
+Pinnode = RAMB3;
+Pinnode = RAMB4;
+Pinnode = LOOK;
+Pinnode = TWA;
+Pinnode = TWB;
+Pinnode = TWC;
+Pinnode = TWD;
+Pinnode = TWE;
+Pinnode = DONEW;
+/* Original bank and overlay equations, with CE outputs moved to the memory card. */
+MEMCTL_CLK_N = MEMCTL_CS_N # MEMCTL_WR_N;
+
+ROM_DISABLED.d = ROM_DISABLED # D0;
+BANK_EN.d = D6;
+
+RAMB0.d = D1;
+RAMB1.d = D2;
+RAMB2.d = D3;
+RAMB3.d = D4;
+RAMB4.d = D5;
+
+ROM_DISABLED.ck = MEMCTL_CLK_N;
+BANK_EN.ck = MEMCTL_CLK_N;
+RAMB0.ck = MEMCTL_CLK_N;
+RAMB1.ck = MEMCTL_CLK_N;
+RAMB2.ck = MEMCTL_CLK_N;
+RAMB3.ck = MEMCTL_CLK_N;
+RAMB4.ck = MEMCTL_CLK_N;
+
+ROM_DISABLED.ar = !RESET_N;
+BANK_EN.ar = !RESET_N;
+RAMB0.ar = !RESET_N;
+RAMB1.ar = !RESET_N;
+RAMB2.ar = !RESET_N;
+RAMB3.ar = !RESET_N;
+RAMB4.ar = !RESET_N;
+
+/* In the Z80 bank window CA15 is low. Only ROM disable can make
+ * $4000..$7FFF RAM. Set the bank address before MREQ, leaving
+ * MEMREQ_N, RD_N and WR_N responsible for granting an access.
+ */
+BANK_WINDOW = ROM_DISABLED & BANK_EN & !A15 & A14;
+
+SRAM_A14 = (BANK_WINDOW & RAMB0) # (!BANK_WINDOW & A14);
+SRAM_A15 = (BANK_WINDOW & RAMB1) # (!BANK_WINDOW & A15);
+SRAM_A16 =  BANK_WINDOW & RAMB2;
+SRAM_A17 =  BANK_WINDOW & RAMB3;
+SRAM_A18 =  BANK_WINDOW & RAMB4;
+
+/* Synchronize bus-ready release. In reset clear the stalled flags. */
+LOOK.d = !READY_N;
+LOOK.ck = !XTAL10;
+LOOK.ar = !RESET_N;
+/* LOOK samples C25 on the WAIT sample edge. DONEW is the second
+ * stage on the next rising edge. Hold a request through sampling. */
+
+/* Use raw host requests: waiting for the GAL-qualified write is too late.
+ * A memory write can first show WR on the T2 WAIT sample edge.
+ * Ignore refresh, interrupt acknowledge and overlapping requests.
+ */
+CYCLE = RESET_N & ((!MREQB & IORQB & RFSH_N) # (MREQB & !IORQB & M1_N));
+
+/* Count actual WAIT sample edges. No dependence on whether a late
+ * MREQ reached the rising edge of T2. The first falling edge is
+ * T2 for memory. Qualify RAM only after the first WAIT sample.
+ * A missing/conflicting select takes the long path.
+ */
+RAMHIT = !MREQB & IORQB & RFSH_N & !RAM_SEL_N & ROM_SEL_N;
+ROMHIT = !MREQB & IORQB & RFSH_N & RAM_SEL_N & !ROM_SEL_N;
+TWA.d = 'b'1;
+TWB.d = TWA;
+TWC.d = TWB;
+TWD.d = TWC;
+TWE.d = TWD;
+TWA.ck = !XTAL10;
+TWB.ck = !XTAL10;
+TWC.ck = !XTAL10;
+TWD.ck = !XTAL10;
+TWE.ck = !XTAL10;
+
+/* Ordinary RAM: one wait. M1 RAM fetch: two. ROM: three.
+ * I/O and ambiguous targets take the fifth tap.
+ * Release only on the rising edge and latch through the request.
+ */
+ENOUGH = (RAMHIT & M1_N & TWA) # (RAMHIT & TWB)
+       # (ROMHIT & TWC) # TWE;
+DONEW.d = DONEW # (ENOUGH & !LOOK);
+DONEW.ck = XTAL10;
+TWA.ar = !CYCLE;
+TWB.ar = !CYCLE;
+TWC.ar = !CYCLE;
+TWD.ar = !CYCLE;
+TWE.ar = !CYCLE;
+DONEW.ar = !CYCLE;
+WAIT_N = !CYCLE # DONEW;

@@ -15,6 +15,11 @@ fp-info-cache
 !/output/fabrication/Prototype-order.md
 !/output/fabrication/SBC-*-RevA-prototype.zip
 !/output/fabrication/SHA256SUMS.txt
+!/output/fabrication/modular-rev-a/
+/output/fabrication/modular-rev-a/*
+!/output/fabrication/modular-rev-a/Modular-*-RevA-prototype.zip
+!/output/fabrication/modular-rev-a/Prototype-order.md
+!/output/fabrication/modular-rev-a/SHA256SUMS.txt
 !/output/inspection/
 /output/inspection/*
 !/output/inspection/*-front.svg

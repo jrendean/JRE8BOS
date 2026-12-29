@@ -12,6 +12,8 @@
 | [cpu-z80](modular/rev-a/cpu-z80/cpu-z80.kicad_pro) | Modular | 4 | 0 | 0 | 0 | 0 | 0 |
 | [memory](modular/rev-a/memory/memory.kicad_pro) | Modular | 4 | 0 | 0 | 0 | 0 | 0 |
 | [backplane](modular/rev-a/backplane/backplane.kicad_pro) | Modular | 4 | 0 | 0 | 0 | 0 | 0 |
+| [console](modular/rev-a/console/console.kicad_pro) | Modular | 4 | 0 | 0 | 0 | 0 | 0 |
+| [video](modular/rev-a/video/video.kicad_pro) | Modular | 4 | 0 | 0 | 0 | 0 | 0 |
 | [cpu-6809](modular/drafts/cpu-6809/cpu-6809.kicad_pro) | First-pass layout | 4 | 0 | 0 | 0 | 0 | 0 |
 
 The checks used KiCad CLI with zone refill and schematic parity enabled. ERC warnings on the revised SBCs are imported off-grid endpoints. The modular symbols use passive pin types, so verify pin directions, bus ownership and logic levels independently. The other [CPU studies](modular/drafts/README.md) have unrouted connections and are excluded above.
@@ -30,8 +32,10 @@ Fit R110 on both boards and R111 on the Z80. Keep the rear timing links in the [
 
 ## Modular cards
 
-1. Review the [system interface](modular/rev-a/README.md), DIN connector mating drawings, slot current budget, fuse, external switch ratings and installed-card spacing. Use a regulated 5 V supply. Check that all older cards accept the added grounds.
-2. Complete the [programmable logic](modular/rev-a/decode.md). Fit and simulate host-cycle, address-range and byte-lane equations. Verify both power-up maps, reset release, transceiver turnaround, SRAM write timing, low and high byte strobes and ROM-off behavior before ordering a complete system.
+The [six Rev A prototype packages](output/fabrication/modular-rev-a/Prototype-order.md) include Gerbers and drills for bare-board quotes at 1.6 mm. The backplane connector fit, loaded power and bus timing still need verification before a production run.
+
+1. Review the [system interface](modular/rev-a/README.md), DIN connector mating drawings, slot current budget, fuse, external switch ratings and installed-card spacing. Use J7 with a current-limited regulated 5 V supply and JP30 on 2-3 for initial checks. Qualify the optional 7805 path separately. Check that all older cards accept the added grounds.
+2. Review the [fitted logic](modular/rev-a/logic/README.md) and check the programmable devices against the installed CPU. Verify both power-up maps, reset release, transceiver turnaround, SRAM write timing, low and high byte strobes and ROM-off behavior before ordering a complete system.
 3. Verify the selected DIN headers and socket bodies by mating samples and an enclosure drawing. Review clock loading, return paths around antipads, local bypassing and voltage at the last slot under peak load. Four layers and clean connectivity alone cannot establish those margins.
 
 ## Release sequence

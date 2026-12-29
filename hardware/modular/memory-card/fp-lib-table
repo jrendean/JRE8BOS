@@ -1,6 +1,0 @@
-(fp_lib_table
- (version 7)
- (lib (name "Connector_DIN")(type "KiCad")(uri "${KIPRJMOD}/Connector_DIN.pretty")(options "")(descr "Recovered geometry"))
- (lib (name "Connector_PinHeader_2.54mm")(type "KiCad")(uri "${KIPRJMOD}/Connector_PinHeader_2.54mm.pretty")(options "")(descr "Recovered geometry"))
- (lib (name "Package_DIP")(type "KiCad")(uri "${KIPRJMOD}/Package_DIP.pretty")(options "")(descr "Recovered geometry"))
-)

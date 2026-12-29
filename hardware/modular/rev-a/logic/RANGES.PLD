@@ -1,0 +1,32 @@
+Name        RANGES;
+Partno      RANGES;
+Revision    01;
+Designer    Modular;
+Company     Modular;
+Assembly    MEMORY;
+Date        01/01/2026;
+Location    CPU;
+Device      p22v10;
+
+/* Rev A. CPU-specific files are not interchangeable. */
+Pin 1 = A15;
+Pin 2 = A16;
+Pin 3 = A17;
+Pin 4 = A18;
+Pin 5 = A19;
+Pin 6 = A20;
+Pin 7 = A21;
+Pin 8 = A22;
+Pin 9 = A23;
+Pin 10 = WIDE;
+Pin 11 = MEMREQ_N;
+Pin 13 = RESET_N;
+Pin 23 = RAM_WIN_N;
+Pin 22 = ROM_WIN_N;
+
+/* x8 ROM in F8xxxx, x16 ROM in FFxxxx. A15 is used locally. */
+MVALID = RESET_N & !MEMREQ_N;
+HIGHROM = A23 & A22 & A21 & A20 & A19;
+RAM_WIN_N = !(MVALID & !A23 & !A22 & !A21 & !A20 & (WIDE # !A19));
+ROM_WIN_N = !(MVALID & HIGHROM & ((!WIDE & !A18 & !A17 & !A16)
+                                 # (WIDE & A18 & A17 & A16)));

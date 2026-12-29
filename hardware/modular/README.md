@@ -1,16 +1,22 @@
 # Modular computer
 
-**Start with [Rev A](rev-a/README.md).** The six-slot backplane, two interchangeable CPU cards and one shared RAM/ROM card are in [rev-a](rev-a/). The [memory population table](rev-a/memory/population.csv) gives both builds. The [logic notes](rev-a/decode.md) specify the new PLD behavior. Install one CPU at a time.
+**Use [Rev A](rev-a/README.md) for the six-slot system.** Open the project file in each board folder. Install one CPU at a time. The [memory population table](rev-a/memory/population.csv) covers byte and word builds.
 
-The connector-only [bus draft](bus-draft/bus-draft.kicad_pro) records the ground change. The three recovered projects below retain the older contact assignment for comparison. Use Rev A when laying out additional cards.
+| Hardware | KiCad project |
+|---|---|
+| Backplane | [backplane](rev-a/backplane/backplane.kicad_pro) |
+| Slot 1 | [6502](rev-a/cpu-6502/cpu-6502.kicad_pro) or [Z80](rev-a/cpu-z80/cpu-z80.kicad_pro) |
+| Slot 2 | [Shared RAM and ROM](rev-a/memory/memory.kicad_pro) |
+| Slot 3 | [Serial console and peripherals](rev-a/console/console.kicad_pro) |
+| Slot 4 | [VERA and stereo audio](rev-a/video/video.kicad_pro) |
 
-The [system design](../../docs/wiring/MODULAR_BACKPLANE_SYSTEM.md) specifies DIN 41612, 5 V distribution and space for 24 address lines and 16 data lines. The recovered six-slot schematic says five slots in a note. The actual schematic and layout contain six. The [contact audit](bus.csv) compares all six connectors against the CPU and memory drafts. The recovered designs mark B3 through B19, B30 and B31 NC. The six-slot bus draft connects all 19 to ground. Keep those contacts as parallel return paths on new cards and on the backplane. Tie each to the adjacent ground plane with a short connection. Keep an unbroken ground layer below the front signal layer and avoid taking bus lines across voids in the rear reference plane. Check far-end ringing with a fully populated backplane before choosing termination values. Verify older mating cards before inserting them.
+Use the [Rev A contact table](rev-a/pinout.csv) for new cards. The [original contact comparison](bus.csv) records the changes from the recovered designs. Rev A connects B3-B19, B30 and B31 to ground. Verify these contacts on older cards before insertion. See the [system design](../../docs/wiring/MODULAR_BACKPLANE_SYSTEM.md) for the DIN 41612 bus concept.
 
 ## More CPU cards
 
 See the [new CPU studies](drafts/README.md) for the 6809, 8088, 8086 and 68000. These cards use the Rev A connector and common byte/word memory. Only one CPU may be installed at once.
 
-## Recommended card split
+## Card assignments
 
 | Location | Circuit | Boundary |
 |---|---|---|
@@ -23,19 +29,9 @@ See the [new CPU studies](drafts/README.md) for the 6809, 8088, 8086 and 68000. 
 
 Use IOSEL0 for bank control, IOSEL1 for the UART, IOSEL2 for GPIO and IOSEL3 for VERA. Both processor cards present the low byte, reserve the high byte and take IRQ0_N plus NMI_N. The power feed and reset source are on the backplane. Leave the other interrupt request lines separate until a priority adapter is fitted.
 
-## Recovered projects
-
-The three earlier native projects came from Git revision f2348e1. They include project-local libraries reconstructed from their saved symbols and PCB geometry. These files preserve the recovered circuits for comparison. The [EasyEDA backplane](../reference/original-Backplane/Backplane.kicad_pro) is another earlier design.
-
-| Project | Outstanding issues |
-|---|---|
-| [Backplane](backplane/backplane.kicad_pro) | Four open connections on A19, A20, IOSEL1_N and RD_N. Six stray wire ends in the schematic. Power, bypass and reset remain design notes. |
-| [Z80 CPU](z80-cpu-card/z80-cpu-card.kicad_pro) | Oscillator X1 has three pad/net conflicts. IOSEL4_N is open. Four silkscreen edge violations. Replace X1 with the dual-size clock pattern when rebuilding. |
-| [Memory](memory-card/memory-card.kicad_pro) | ROMB0 is open. An A6 via violates copper-to-edge clearance. PWR1 lacks a board footprint. ERC also reports six undriven pins and 46 warnings. Resolve the bank ownership decision before reusing the two GALs. |
-
 ## Decisions before release
 
 1. Use the grounded row B assignment. Confirm six slots. Verify the actual DIN connector pair, keying, card outline, front-panel location, maximum height, support and slot pitch with a mechanical mock-up.
 2. The CPU owns the mapper. The memory card owns physical chip selects. Confirm the boot aperture, the $4000 bank window and full RAM mode on both processors.
-3. Freeze the first 8-bit cycle truth table, clock ownership, READY behavior, interrupt priority, slot loads and reset release timing. Simulate 6502 read/write qualification and Z80 interrupt acknowledge and refresh cycles before layout.
+3. Freeze the first 8-bit cycle truth table, clock ownership, READY behavior, interrupt priority, slot loads and reset release timing. Simulate 6502 read/write qualification and Z80 interrupt acknowledge and refresh cycles before fabrication.
 4. Build up a single CPU, memory and console first. Add video after both CPU cards can boot, switch banks and access the RTC.

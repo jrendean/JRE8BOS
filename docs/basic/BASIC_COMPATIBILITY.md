@@ -91,7 +91,7 @@ ordinary console still emits directly.
 | Flow | `REM`, colon-separated statements, `GOTO line`, `ON n GOTO list`, `IF expr GOTO line [ELSE arm]`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
 | Loops | `WHILE expression` and `WEND`, `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
 | Subroutines | `GOSUB line`, `ON n GOSUB list`, `RETURN` and optional target by line number. Same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
-| Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal integer or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |
+| Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal number or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |
 | Program data | Mixed integer/quoted-string `DATA` lists, `READ A[,B$(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
 | Sequential files | Two read-only OPEN/CLOSE channels; LINE INPUT into scalar/string-array targets, CR/LF/CRLF and 255-byte records, EOF(1..2), deterministic cleanup; see [read-channel validation](completed/READ_CHANNELS.md) |
@@ -189,9 +189,8 @@ use logical offsets and are not saved. Deploy all twelve matching package files.
 - Compare candidate C interpreters using both compilers and the same fixtures;
   measure numeric runtime, code, BSS and worst-case stack before promotion.
 - Richer INPUT/file channels, higher-dimensional arrays,
-  real arithmetic, math functions, structured source and procedures.
-- Real arithmetic is needed by the trajectory-game goal; this prototype's
-  integer division is not the proposed final default `/` behavior.
+  double precision, math functions and source editing commands.
+- Single precision is available for the trajectory example. Check its math functions and frame rate on both boards.
 - Remaining device extensions: richer graphical layout and further resource formats, richer audio,
   additional device queries. LCD output and read-only RTC functions are available. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.

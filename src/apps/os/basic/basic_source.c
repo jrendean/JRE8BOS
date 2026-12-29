@@ -85,9 +85,16 @@ static unsigned char lower_line(basic* b,char* p) {
         } else if(*p=='\'') { while(*p) *p++=' '; break; }
         else if(*p=='&') {
             error=radix(&p); if(error) return error;
-        } else if(digit(*p)) {
-            do { ++p; } while(digit(*p));
-            if(*p=='%') *p++=' ';
+        } else if(digit(*p) || *p=='.') {
+            while(digit(*p)) ++p;
+            if(*p=='.') { ++p; while(digit(*p)) ++p; }
+            /* Keep the exponent marker out of the variable dictionary. */
+            if(upper(*p)=='E' && (digit(p[1]) || p[1]=='+' || p[1]=='-')) {
+                ++p;
+                if(*p=='+' || *p=='-') ++p;
+                while(digit(*p)) ++p;
+            }
+            if(*p=='%' || *p=='!') *p++=' ';
         } else if(alpha(*p)) {
             start=p; n=0;
             do {

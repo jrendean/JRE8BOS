@@ -131,7 +131,7 @@ Conversion rounds to the nearest integer with ties to even. Range errors leave
 the previous destination intact. Integer literals can also use a trailing `%`, hexadecimal `&H` or octal `&O` (a bare
 `&` also introduces octal). For example `&HFF` and `&377` are 255. Bit patterns
 32768..65535 represent negative integers. `&H8000` is -32768 and `&HFFFF`
-is -1. Exponent notation and binary prefixes remain unsupported.
+is -1. E notation accepts a signed decimal exponent, for example `1.25E2` and `5e-1`.
 These source forms apply to code. Quoted text, file input and DATA retain
 their original bytes.
 Use `-32768` to express the minimum value. Positive `32768` fits a single but is out of range for a % variable.
@@ -459,7 +459,7 @@ without LET and numbered-line editing are also supported syntax.
 | RETURN | `RETURN` | Stored program; returns from the latest GOSUB |
 | FOR, TO, STEP | `FOR variable=start TO limit [STEP increment]` | Stored program; bounded integer loop |
 | NEXT | `NEXT [variable]` | Stored program; advances the innermost loop |
-| INPUT | `INPUT ["prompt";] reference` or `INPUT ["prompt";] A$` | Direct execution or stored program; one integer or whole string per line |
+| INPUT | `INPUT ["prompt";] reference` or `INPUT ["prompt";] A$` | Direct execution or stored program; one number or whole string per line |
 | DATA | `DATA literal {, literal}...` | Stored declarations scanned by READ; direct use is a no-op |
 | READ | `READ reference {, reference}...` | Direct execution or stored program |
 | RESTORE | `RESTORE [line-number]` | Direct execution or stored program; resets the DATA position |
@@ -926,9 +926,9 @@ The prompt text is printed literally, followed by `? `; without a custom prompt
 only `? ` is printed. A colon in the prompt is ordinary text. Prompt escapes,
 INPUT lists and numeric INPUT file channels are not implemented. Read text records with LINE INPUT #n,A$; see the file-channel section below.
 
-For a numeric target, enter one decimal integer in -32768..32767. An optional `+` or `-` must touch
-the first digit; surrounding spaces/tabs are allowed. Empty lines, expressions
-such as `1+2`, multiple comma-separated values, fractions and out-of-range
+For a numeric target, enter one decimal number, optionally with a fraction and E exponent. An optional `+` or `-` must touch
+the first digit or decimal point. Surrounding spaces/tabs are allowed. Empty lines, expressions
+such as `1+2`, multiple comma-separated values and out-of-range
 numbers are invalid. BASIC prints `? Redo from start`, repeats the prompt and
 waits again. The variable changes only after a valid complete line.
 
@@ -979,11 +979,10 @@ before any retry. Cancellation retains the old element value.
 100 DATA 3,-2,7,10
 ```
 
-This prints `3,-2` and `3`. DATA holds a comma-separated list of decimal integer
-literals, each in -32768..32767, or quoted string literals, including `""`.
+This prints `3,-2` and `3`. DATA holds a comma-separated list of decimal numbers (including fractions and E exponents) or quoted string literals, including `""`.
 Numeric signs must be adjacent; surrounding spaces/tabs are ignored. Spaces,
 commas, colons and THEN/ELSE inside quotes are retained literally. Bare words,
-expressions, variables, fractions, quote escapes and empty unquoted fields are
+expressions, variables, quote escapes and empty unquoted fields are
 unavailable. Each declaration still fits the 79-character source line limit;
 this does not increase the 255-byte string capacity. A declaration can follow
 another statement after a colon;
@@ -1204,7 +1203,7 @@ state are implemented.
 | Expression depth | Four nested atom evaluations: up to three surrounding parentheses around a simple value |
 | Active FOR loops | Eight total across all calls; each uses a different variable |
 | Pending GOSUB calls | Eight; recursive calls count toward the same limit |
-| INPUT response | One signed decimal integer (79 characters) or string (255 bytes) |
+| INPUT response | One signed decimal number (79 characters) or string (255 bytes) |
 | Integer arrays | 26 names; shared 30,581-byte pool; maximum single upper bound 15,288 |
 | String values | 26 scalars plus DIM string arrays; 255 bytes per value; 65,535-byte object occupying four banks; 101 array elements total |
 
@@ -1323,7 +1322,7 @@ serialize live control stacks.
 checked sum. [DATA.BAS](../../assets/basic/DATA.BAS) sums four stored values, then
 uses RESTORE to reread the first two. Run `BASIC BASIC\INPUT.BAS` or
 `BASIC BASIC\DATA.BAS`. The DATA example prints `DATA SUM= 18 ` and
-`FIRST= 3 , SECOND=-2 `. The INPUT sum must also fit the signed integer range.
+`FIRST= 3 , SECOND=-2 `. Use % variables to check the signed integer range on entry.
 
 [INPUTSTR.BAS](../../assets/basic/INPUTSTR.BAS) asks for a name and city as text.
 Run `BASIC BASIC\INPUTSTR.BAS`; entering `Grace` and `Zurich` prints

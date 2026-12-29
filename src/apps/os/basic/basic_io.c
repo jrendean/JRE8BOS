@@ -94,7 +94,25 @@ static void for_statement(register basic* b) {
     frame->resume.column=*b->cursor==':'?(unsigned char)(b->cursor-b->text+1):0;
     frame->variable=variable; frame->limit=limit; frame->step=step; frame->call_depth=b->call_count;
 }
-static unsigned char integer(const char** cursor,int* value) {
+/* Parse a single field, never an expression. Both callers check the remaining
+ * delimiter. INPUT retries malformed fields, READ reports Bad DATA. */
+#ifdef JRE8BOS_APP
+static unsigned char numeric_field(basic* b,const char** cursor,basic_number* value) {
+    const char* saved=b->cursor;
+    const char* p=spaces(*cursor);
+    unsigned char negative=(unsigned char)(*p=='-');
+    if(negative || *p=='+') ++p;
+    b->cursor=p;
+    *value=b->host.math->literal(b);
+    *cursor=spaces(b->cursor);
+    b->cursor=saved;
+    if(b->error) { b->error=BASIC_OK; return 0; }
+    if(negative && *value) *value^=0x00800000UL;
+    return 1;
+}
+#else
+#define numeric_field(b,cursor,value) integer_field(cursor,value)
+static unsigned char integer_field(const char** cursor,int* value) {
     /* INPUT/DATA require a signed integer with at least one digit. Their
      * callers validate the tail and choose retry vs Bad DATA. VAL deliberately
      * permits a numeric prefix; line references instead reject signs and zero. */
@@ -109,11 +127,12 @@ static unsigned char integer(const char** cursor,int* value) {
     if(negative) *value=n==32768U?(-32767-1):-(int)n; else *value=(int)n;
     *cursor=spaces(p); return 1;
 }
+#endif
 static void input(basic* b) {
     const char* p=spaces(b->cursor); const char* prompt=0; unsigned char size=0,overflow,string_variable=255;
     unsigned int n,limit;
     basic_target target; basic_string_target string_target;
-    int key,value;
+    int key; basic_number value;
     if(*p=='"') {
         prompt=++p;
         while(*p && *p!='"') { ++size; ++p; }
@@ -149,7 +168,15 @@ static void input(basic* b) {
         }
         b->host.putc('\n'); basic_string_buffer[n]=0; p=basic_string_buffer;
         if(!overflow && string_variable!=255) { basic_string_stage(b,&string_target,n,1,255,0); return; }
-        if(!overflow && integer(&p,&value) && !*p) { basic_value_set(b,&target,BASIC_NUMBER(b,value)); return; }
+        if(!overflow && numeric_field(b,&p,&value) && !*p) {
+            basic_value_set(b,&target,value);
+#ifdef JRE8BOS_APP
+            if(b->error==BASIC_RANGE) b->error=BASIC_OK;
+            else return;
+#else
+            return;
+#endif
+        }
         output(b,"? Redo from start\n");
     }
 }
@@ -238,7 +265,7 @@ static const char* skip(const char* p) {
     }
     return p;
 }
-static unsigned char data_next(basic* b,basic_source_read read,int* value,unsigned char string) {
+static unsigned char data_next(basic* b,basic_source_read read,basic_number* value,unsigned char string) {
     const char *p,*start; unsigned int next; unsigned char quoted;
     while(b->data.row<b->used) {
         if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return 0; }
@@ -253,7 +280,7 @@ static unsigned char data_next(basic* b,basic_source_read read,int* value,unsign
                     if(*p!='"') goto bad;
                     *value=(int)(p-start); p=spaces(p+1);
                     if(string) memmove(basic_string_buffer,start,(unsigned int)*value);
-                } else if(!integer(&p,value)) goto bad;
+                } else if(!numeric_field(b,&p,value)) goto bad;
                 if(*p!=',' && !basic_boundary(p)) goto bad;
                 if(quoted!=string) { b->error=BASIC_TYPE; return 0; }
                 if(*p==',') { b->data.column=(unsigned char)(p-line+1); return 1; }
@@ -275,7 +302,7 @@ static unsigned char data_next(basic* b,basic_source_read read,int* value,unsign
 bad: b->error=BASIC_BAD_DATA; return 0;
 }
 static void read_values(basic* b,basic_source_read read,unsigned char resume) {
-    basic_string_target* t; basic_target target; int value;
+    basic_string_target* t; basic_target target; basic_number value;
     /* Resolve all destinations once, before consuming DATA or assigning. */
     if(!resume) {
         basic_read_work.count=basic_read_work.index=0;
@@ -300,7 +327,7 @@ static void read_values(basic* b,basic_source_read read,unsigned char resume) {
             basic_string_stage(b,t,(unsigned int)value,1,255,BASIC_STRING_READ); return;
         }
         target.offset=t->selector; target.variable=(unsigned char)t->records;
-        basic_value_set(b,&target,BASIC_NUMBER(b,value)); if(b->error) return;
+        basic_value_set(b,&target,value); if(b->error) return;
     }
 }
 static void restore(basic* b,basic_source_read read) {

@@ -466,9 +466,20 @@ static basic_single literal(basic* b) {
         ++p;
     }
     if(!digits) b->error=BASIC_SYNTAX;
+    if((*p=='E' || *p=='e') && ((unsigned char)(p[1]-'0')<10 || p[1]=='-' || p[1]=='+')) {
+        unsigned char negative=(unsigned char)(*++p=='-'),exponent=0;
+        if(negative || *p=='+') ++p;
+        if((unsigned char)(*p-'0')>=10) b->error=BASIC_SYNTAX;
+        while((unsigned char)(*p-'0')<10) {
+            /* Any larger exponent also saturates, even on the longest input. */
+            if(exponent<20) exponent=(unsigned char)(exponent*10+(*p-'0'));
+            ++p;
+        }
+        if(negative) scale-=exponent; else scale+=exponent;
+    }
     b->cursor=p;
     v=basic_from_magnitude(v);
-    while(scale && !b->error) {
+    while(v && scale && !b->error) {
         b->error=basic_calculate(&v,0x84200000UL,scale<0?'/':'*');
         if(scale<0) ++scale; else --scale;
     }

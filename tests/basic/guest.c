@@ -493,6 +493,19 @@ int main(int argc,char **argv)
         offset=command("IF 1 GOTO PRINT 9\r","Ready");CHECK(strstr(serial+offset,"? Syntax error"));
         command("BYE\r","A:\\>"); goto finished;
     }
+    if(!strcmp(test,"gw-fields")) {
+        offset=command("? 1.25E2;5e-1;3E+1;2!\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 125  .5  30  2 \r\nReady"));
+        command("INPUT \"RATE\";Rate\r","RATE? ");
+        offset=command("1+2\r","RATE? "); CHECK(strstr(serial+offset,"Redo from start"));
+        command("-.875\r","Ready");
+        offset=command("? Rate\r","Ready"); CHECK(strstr(serial+offset,"\r\n-.875 \r\nReady"));
+        command("10 DIM V(1):READ V(0),V(1),I%,T$\r","Ready");
+        command("20 ? V(0);V(1);I%;T$:END\r","Ready");
+        command("30 DATA -1.25,5E-1,2.5,\"3.75\"\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\n-1.25  .5  2 3.75\r\nReady"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"gw-cells")) {
         command("DIM A(1,2),B%(2),C!(2)\r","Ready");
         command("A(1,2)=1.25:C(1)=-.75:B%(2)=3.5\r","Ready");
@@ -1031,10 +1044,10 @@ int main(int argc,char **argv)
         goto finished;
     }
     if(!strcmp(test,"io")) {
-        command("INPUT \"NUMBER\";A\r","NUMBER? ");
+        command("INPUT \"NUMBER\";A%\r","NUMBER? ");
         offset=command("bad\r","NUMBER? "); CHECK(strstr(serial+offset,"Redo from start"));
         command("32768\r","NUMBER? "); command("-32768\r","Ready");
-        offset=command("PRINT A\r","Ready"); CHECK(strstr(serial+offset,"-32768 \r\n"));
+        offset=command("PRINT A%\r","Ready"); CHECK(strstr(serial+offset,"-32768 \r\n"));
         command("INPUT A\r","? "); offset=command("\003","Ready"); CHECK(strstr(serial+offset,"Break"));
         offset=command("SAVE \"OS\\BASICIO.OVL\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
         command("BYE\r","A:\\>");
@@ -1595,7 +1608,7 @@ int main(int argc,char **argv)
     command("LED 1,1\r","Ready"); CHECK(machine->uart.mcr&4);
     command("LED 1,0\r","Ready"); CHECK(!(machine->uart.mcr&4));
     offset=command("PRINT (((1+2)*3))\r","Ready"); CHECK(strstr(serial+offset," 9 \r\n"));
-    offset=command("PRINT -32768/-1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+    offset=command("PRINT -32768/-1\r","Ready"); CHECK(strstr(serial+offset," 32768 \r\n"));
     command("NEW\r","Ready"); command("10 GOTO 10\r","Ready");
     offset=used;
     { const uint8_t run[]={'R','U','N','\r'},stop=3; unsigned int i;

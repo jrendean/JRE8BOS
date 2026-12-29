@@ -12,27 +12,21 @@ in the [reference](BASIC_REFERENCE.md), [compatibility matrix](BASIC_COMPATIBILI
 and [release checklist](completed/BASIC_RELEASE_CHECKLIST.md). The larger [language plan](BASIC_PLAN.md)
 contains proposals, not a requirement to implement every feature for release.
 
-## Proposed language target for item 6
+## GW-BASIC 3.23 target for item 6
 
-2026-12-28. The owner wants a specific public language version alongside the
-board features. **GW-BASIC 3.23, numbered ASCII source** is the candidate for
-review. The [current reference](BASIC_REFERENCE.md) governs existing programs.
-No compatibility mode has shipped. The older demo-driven deferrals below
-describe the integer milestone.
-
-| Candidate | Fit and cost |
-| --- | --- |
-| [GW-BASIC 3.23](https://gw-basic.com/Download.html) | Shares the line editor, direct mode, line numbers, inline ELSE, string suffixes and sequential file model. Real arithmetic and typed variables affect even small programs. |
-| [Commodore 128 BASIC 7.0](https://www.commodore.ca/manuals/128_system_guide/sect-05.htm) | Attractive for retro hardware and multiline BEGIN/BEND. Device conventions and graphics would require a separate mapping. |
-| [QBasic 1.1](https://qbasic.com/documentation/SUB.html) | Prefer if the primary goal is structured source and named procedures. Requires separate work on source editing, scopes, calls and control flow. |
+On 2026-12-28 the owner selected **[GW-BASIC 3.23](https://gw-basic.com/Download.html)**
+as the language target for numbered ASCII programs. Keep VERA, LCD, RTC,
+audio and input available as system extensions across CPU ports. The
+[current reference](BASIC_REFERENCE.md) governs existing programs. The
+compatibility work begins with a comparison of observable behavior. The
+older demo-driven deferrals below describe the integer milestone.
 
 ### First compatibility checks
 
-1. Pin the language version with a reference run. Use owner-supplied access to
-   the chosen interpreter for comparison. The [1986 Microsoft reference](https://www.bitsavers.org/pdf/microsoft/gw-basic/410130013-320-R01-0686_Microsoft_GW-BASIC_Interpreter_Users_Reference_1986.pdf)
+1. Use a verified 3.23 installation for reference runs. The [1986 Microsoft reference](https://www.bitsavers.org/pdf/microsoft/gw-basic/410130013-320-R01-0686_Microsoft_GW-BASIC_Interpreter_Users_Reference_1986.pdf)
    describes the 3.2 family. Verify differences against 3.23 before labeling
    a feature equivalent. Compare behavior using original short ASCII programs.
-2. Begin with the [source comparison](BASIC_COMPATIBILITY.md#proposed-source-comparison).
+2. Begin with the [source comparison](BASIC_COMPATIBILITY.md#gw-basic-323-source-comparison).
    Record text, spacing, error line, resulting variable values and file bytes
    where applicable. Use identical inputs on 6502 and Z80. Start with
    integer expressions and PRINT before changing value storage or parsing.

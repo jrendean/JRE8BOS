@@ -48,12 +48,12 @@ JRE8BOS extensions. The same `.BAS` source
 must behave alike on 65C02, Z80, and future supported CPU ports, within declared
 resource/capability limits.
 
-For the next compatibility milestone, select a published BASIC release and
-test it explicitly. [Candidate and scope](BASIC_NEXT_WORK.md#proposed-language-target-for-item-6).
+Target GW-BASIC 3.23 for numbered ASCII source alongside system extensions.
+[Scope and verification](BASIC_NEXT_WORK.md#gw-basic-323-target-for-item-6).
 Prioritize usefulness, small-machine feasibility, and identical behavior across
 CPU ports. Publish a statement/function matrix: supported, partial, planned, or
-intentionally unsupported. Microsoft dialects are useful design references;
-exact historical floating point, tokenized files, and PC-specific behavior are
+intentionally unsupported. Track behavior per feature.
+Exact historical floating point, tokenized files, and PC-specific behavior are
 optional compatibility projects rather than baseline requirements.
 
 QBasic is especially interesting as an editing and structured-programming

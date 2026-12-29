@@ -18,7 +18,7 @@ transports. [Architecture](ARCHITECTURE.md), [ABI](ABI.md), [SDK](SDK.md).
 ## Applications and language
 
 - Grow BASIC only through explicit language semantics and measured memory/runtime
-  budgets. Its integer milestone is accepted. Compare a specific published dialect
+  budgets. Its integer milestone is accepted. Check GW-BASIC 3.23 ASCII source
   against the [compatibility matrix](basic/BASIC_COMPATIBILITY.md) and preserve
   board extensions. Real math, structured source and storage need measured designs.
 - Maintain one buffer/save/view/search/undo core behind modal VI and modeless EDIT.

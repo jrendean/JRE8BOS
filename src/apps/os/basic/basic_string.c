@@ -272,20 +272,6 @@ static int numeric_function(register basic* b,unsigned char kind) {
     if(!expect(b,'(')) return 0;
 
     n=(unsigned int)basic_expression(b);
-    if(kind==12 && !b->error) {
-        int divisor;
-        if(!expect(b,',')) return 0;
-        divisor=basic_expression(b);
-        if(b->error || !expect(b,')')) return 0;
-        if(!divisor) { b->error=BASIC_DIVZERO; return 0; }
-        if(divisor==-1) return 0;
-        /* The Z80 runtime returns a magnitude remainder for signed %. */
-#ifdef _Z80
-        return (int)n-((int)n/divisor)*divisor;
-#else
-        return (int)n%divisor;
-#endif
-    }
     if(b->error || !expect(b,')')) return 0;
 #ifndef JRE8BOS_APP
     if(kind==9) {
@@ -294,6 +280,7 @@ static int numeric_function(register basic* b,unsigned char kind) {
     }
     if(kind==10) return (int)n<0?-1:n?1:0;
 #endif
+    if(kind>=12) return (int)n;
     if(kind==11) {
         if(!n || n>32767U) goto range;
         n=app_random_next(&b->random_seed)%n;
@@ -317,16 +304,29 @@ range: b->error=BASIC_RANGE; return 0;
 basic_single basic_string_number(register basic* b,unsigned char kind) {
     char buffer[33];
     const char *saved,*source;
-    unsigned char length,sign;
+    register unsigned char length;
+    unsigned char sign;
     basic_single value;
-    if(kind>=4 && kind!=9 && kind!=10) return b->host.math->number(numeric_function(b,kind));
+    if((unsigned char)(kind-4)<5 || kind==11 || kind==15)
+        return b->host.math->number(numeric_function(b,kind));
     if(!expect(b,'(')) return 0;
-    if(kind>=9) {
+    if(kind>3) {
         value=basic_result(b);
         if(b->error || !expect(b,')')) return 0;
-        if(!value) return 0;
         if(kind==9) return value&0xff7fffffUL;
-        return (value&0x00800000UL)|0x81000000UL;
+        if(kind==10) return value?(value&0x00800000UL)|0x81000000UL:0;
+        if(kind==14) return value;
+        /* Exponent 129 has its units bit at the implied leading bit.
+         * All representable values at exponent 152 or above are integral. */
+        {
+            unsigned char e=(unsigned char)(value>>24);
+            basic_single whole;
+            if(e>=152) return value;
+            whole=e<129?0:value&(0xffffffffUL<<(152-e));
+            if(kind==12 && (value&0x00800000UL) && whole!=value)
+                b->error=b->host.math->apply(&whole,0x81000000UL,'-');
+            return whole;
+        }
     }
     source=b->cursor;
     length=(unsigned char)expression(b,b->depth,0,kind==1?0:kind==2?1:32,buffer);

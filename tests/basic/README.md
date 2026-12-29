@@ -31,6 +31,10 @@ invalid literals and indexed numeric SWAP in a guest session.
 `-Case gw-names` checks long variables, integer suffixes, comments, ranged LIST, program
 source preservation, re-edit, LOAD/SAVE and launching a file from the OS prompt.
 
+`-Case gw-round` checks INT and FIX on both sides of zero, large whole
+values, nearest-even CINT, conversion range errors and CSNG in direct and
+numbered statements. Use infix MOD in new examples.
+
 `-Case gw-loops` checks CLEAR, RUN from a line, nested skipped loops, re-evaluated string conditions,
 computed branches, indexed calls and a targeted RETURN in stored programs.
 

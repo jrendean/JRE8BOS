@@ -460,7 +460,7 @@ without LET and numbered-line editing are also supported syntax.
 | FILES | `FILES ["directory"]` | Direct/stored; text-console directory listing, current directory by default; see the [file-service contract](completed/FILE_SERVICES.md) |
 | OPEN, CLOSE, LINE INPUT | Read-only #1/#2 file channels | Direct/stored; literal filenames, scalar/string-array record targets |
 | RANDOMIZE | `RANDOMIZE seed` | Direct/stored; repeatable random stream, zero maps to one |
-| ABS, SGN, MOD, RND | Numeric functions | See numeric functions and seeded-random contracts |
+| ABS, SGN, INT, FIX, CINT, CSNG, RND | Numeric functions | See numeric functions and seeded-random contracts |
 | EOF | `EOF(channel)` | -1 if closed/at end, otherwise 0; channel 1 or 2 |
 | IF, THEN, ELSE | `IF expression THEN arm [ELSE arm]` or `IF expression GOTO line [ELSE arm]` | Direct/stored inline statements; jumps require stored source |
 | END | `END` | Direct execution or stored program; stops statement execution |
@@ -1357,10 +1357,14 @@ calls as ordinary ASCII source.
 
 ## Numeric functions and seeded random numbers
 
+FIX(x) truncates toward zero. INT(x) rounds down. For example, FIX(-2.75)
+returns -2 and INT(-2.75) returns -3. Both preserve whole values beyond the
+16-bit integer range. CINT(x) rounds to the nearest integer with ties to even,
+then checks -32768 through 32767. CSNG(x) retains a single-precision value.
+
 ABS(n) returns the magnitude. ABS(-32768) yields 32768. SGN(n)
-returns -1, 0 or 1. MOD(dividend,divisor) is a two-argument function: its
-remainder has the dividend's sign, and a zero divisor gives Division by zero.
-MOD(-32768,-1) returns zero. Use `A\B` for integer division and
+returns -1, 0 or 1. The infix remainder has the dividend's sign.
+A zero divisor raises Division by zero. -32768 MOD -1 returns zero. Use `A\B` for integer division and
 `A MOD B` for the signed remainder. For example, `PRINT -7\2;-7 MOD 2`
 prints -3 and -1. From high to low, precedence is multiplication and slash,
 backslash, MOD, addition and subtraction, then comparison. Same-level chains
@@ -1383,7 +1387,7 @@ representation in the working line; stored source and saved files stay ASCII.
 ```basic
 10 RANDOMIZE 12345
 20 A=RND(320):B=RND(240)
-30 PRINT ABS(-20);SGN(-20);MOD(-7,3);A;B
+30 PRINT ABS(-20);SGN(-20);-7 MOD 3;A;B
 ```
 
 Run BASIC BASIC/MATHCHK.BAS for two PASS lines and MATH CHECK COMPLETE;

@@ -55,7 +55,8 @@ unsigned char basic_input_kind(register basic* b) {
 #endif
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 unsigned char basic_numeric_function(const char** cursor) {
-static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0EOF\0ABS\0SGN\0RND\0MOD\0";
+    static const char names[]="LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0EOF\0"
+        "ABS\0SGN\0RND\0INT\0FIX\0CSNG\0CINT\0";
     const char *name=names,*p; unsigned char kind=1;
     while(*name) {
         p=basic_token(*cursor,name);

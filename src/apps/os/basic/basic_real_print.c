@@ -9,8 +9,9 @@
 #pragma register-vars (on)
 #endif
 unsigned char basic_real_format(basic_single value,register char* out) {
-    unsigned char* work=(unsigned char*)(out+32);
-    unsigned char n=1,count,carry,d,factor,significant,i,scientific;
+    register unsigned char* work=(unsigned char*)(out+32);
+    register unsigned char n=1;
+    unsigned char count,carry,d,factor,significant,i,scientific;
     unsigned char exponent=(unsigned char)(value>>24),places=0;
     signed char position,shift;
     char* start=out;
@@ -46,7 +47,7 @@ unsigned char basic_real_format(basic_single value,register char* out) {
     /* Fixed notation until the leading or trailing zeroes would exhaust
      * the seven digit field. The console owns sign and delimiter padding. */
     shift=position;
-    scientific=(unsigned char)(position>7 || position<=-7 || n-significant>position+7);
+    scientific=(unsigned char)(position>7 || (signed char)(n-significant-position)>7);
     if(scientific) position=1;
     while(position>0) {
         *out++=n>significant?(char)('0'+work[--n]):'0';

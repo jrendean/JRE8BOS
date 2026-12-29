@@ -36,7 +36,7 @@ yet to be run for comparison.
 
 Compare [arithmetic precedence](https://kayprojournal.com/images/7/7d/GW-Basic_UG_3.2.pdf#page=36)
 and [PRINT zones](https://gw-basic.netlify.app/files/tuts/gw-man/print).
-Keep regression cases for existing `MOD(10,4)`, integer division, seeded random
+Keep regression cases for existing `10 MOD 4`, integer division, seeded random
 sequences and graphical PRINT while adding GW-BASIC behavior.
 
 ## Source additions
@@ -86,7 +86,7 @@ ordinary console still emits directly.
 | Strings | 26 named strings, initially empty; [LET] assignment, + concatenation, parentheses; 255-byte checked values; one lazy four-bank string pool, no implicit conversion |
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
 | String functions | LEN and ASC return counts or codes, VAL accepts fractional numbers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
-| Integer math/random | ABS/SGN, two-argument MOD, RANDOMIZE and bounded RND; deterministic 16-bit stream, checked errors, prepared results retained during reparsing |
+| Numeric functions | ABS, SGN, INT, FIX, CINT, CSNG, infix MOD, RANDOMIZE and bounded RND; deterministic 16-bit stream, checked errors, prepared results retained during reparsing |
 | Output | `PRINT` or `?` numeric and string expressions; semicolon concatenates/suppresses final newline; comma advances to a 14-column zone |
 | Flow | `REM`, colon-separated statements, `GOTO line`, `ON n GOTO list`, `IF expr GOTO line [ELSE arm]`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
 | Loops | `WHILE expression` and `WEND`, `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |

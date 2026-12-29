@@ -60,7 +60,8 @@ void basic_inline_number(char* target,const char* end,int value,unsigned char de
 #if !defined(BASIC_STRING_MODULE) || defined(BASIC_EXT_MODULE)
 /* Target mode: 0=ordinary expression, 1=DIM bounds, 2=READ list. */
 static unsigned char next_value(const char** scan,unsigned char dimension) {
-    const char *p=*scan,*start,*q; unsigned char kind;
+    register const char* p=*scan;
+    const char *start,*q; unsigned char kind;
     while(*p && *p!=':') {
         if((unsigned char)*p==BASIC_INLINE_NUMBER || (unsigned char)*p==BASIC_INLINE_SINGLE) { p+=BASIC_INLINE_SIZE(p); continue; }
         if(*p=='(' && basic_string_start(p)) { *scan=p; return 5; }

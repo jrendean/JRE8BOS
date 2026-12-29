@@ -18,7 +18,7 @@ static const char keywords[]=BASIC_COMMANDS(KEYWORD)
     "LOAD\0SAVE\0RUN\0NEW\0LIST\0"
     "POLL\0FRAME\0SCREEN\0CLS\0COLOR\0PSET\0LINE\0PALETTE\0SOUND\0MUTE\0EFFECT\0"
     "LEFT$\0RIGHT$\0MID$\0STR$\0CHR$\0INKEY$\0DATE$\0TIME$\0"
-    "LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0EOF\0ABS\0SGN\0RND\0MOD\0";
+    "LEN\0ASC\0VAL\0DEVICE\0STICK\0STRIG\0MOUSE\0EOF\0ABS\0SGN\0RND\0MOD\0INT\0FIX\0CSNG\0CINT\0";
 #undef KEYWORD
 static unsigned char alpha(char c) { return (unsigned char)((c&0xdf)-'A')<26; }
 static unsigned char digit(char c) { return (unsigned char)(c-'0')<10; }

@@ -457,7 +457,7 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"\r\n-3 -3  3  4 \r\nReady"));
         offset=command("PRINT 10 MOD 4;-10 mod 4;17 MOD 8\\2;12 MOD 5+6\r","Ready");
         CHECK(strstr(serial+offset,"\r\n 2 -2  1  8 \r\nReady"));
-        offset=command("PRINT -32768 MOD -1;MOD(-17,3);(9 MOD 5)*4\r","Ready");
+        offset=command("PRINT -32768 MOD -1;-17 MOD 3;(9 MOD 5)*4\r","Ready");
         CHECK(strstr(serial+offset,"\r\n 0 -2  16 \r\nReady"));
         command("10 A=LEN(\"TEST\") MOD 3:B=25\\A\r","Ready");
         command("20 IF B MOD 2 THEN ? A;B\r","Ready");
@@ -508,6 +508,19 @@ int main(int argc,char **argv)
         command("NEW\r","Ready");
         command("10 FOR I%=1 TO 2 STEP .25:NEXT I%\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error in 10"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"gw-round")) {
+        offset=command("? FIX(-2.75);INT(-2.75);INT(2.75);FIX(2.75)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n-2 -3  2  2 \r\nReady"));
+        offset=command("? INT(-.01);FIX(-.01);INT(32768.5);FIX(9000000)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n-1  0  32768  9000000 \r\nReady"));
+        offset=command("? CINT(1.5);CINT(2.5);CINT(-3.5);CSNG(3/2)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 2  2 -4  1.5 \r\nReady"));
+        offset=command("? CINT(32768)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        command("10 T=INT(-3.25):S=FIX(-3.25):? T;S\r","Ready");
+        command("20 IF INT(-.1) THEN ? FIX(-.6)+CINT(.75)\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"-4 -3 \r\n 1 \r\nReady"));
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"gw-convert")) {
@@ -1209,7 +1222,7 @@ int main(int argc,char **argv)
     if(!strcmp(test,"math")) {
         offset=command("PRINT ABS(-32767);\",\";SGN(-20);\",\";SGN(0);\",\";SGN(20)\r","Ready");
         CHECK(strstr(serial+offset," 32767 ,-1 , 0 , 1 \r\n"));
-        offset=command("PRINT MOD(7,3);\",\";MOD(-7,3);\",\";MOD(7,-3)\r","Ready");
+        offset=command("PRINT 7 MOD 3;\",\";-7 MOD 3;\",\";7 MOD -3\r","Ready");
         CHECK(strstr(serial+offset," 1 ,-1 , 1 \r\n"));
         command("BYE\r","A:\\>");
         offset=command("BASIC BASIC\\MATHCHK.BAS\r","A:\\>");
@@ -1218,7 +1231,7 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"MATH CHECK COMPLETE") && !strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
         command("BASIC\r","Ready");
         offset=command("PRINT ABS(-32768)\r","Ready"); CHECK(strstr(serial+offset," 32768 \r\n"));
-        offset=command("PRINT MOD(1,0)\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
+        offset=command("PRINT 1 MOD 0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
         offset=command("PRINT RND(0)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("RANDOMIZE 1:PRINT STR$(RND(100));RND(100)\r","Ready"); CHECK(strstr(serial+offset,"80 40 \r\n"));
         offset=command("PRINT CHR$(255)>CHR$(0);CHR$(128)<CHR$(255)\r","Ready"); CHECK(strstr(serial+offset,"-1 -1 \r\n"));

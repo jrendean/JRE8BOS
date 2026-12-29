@@ -48,7 +48,26 @@ numbers and the -32768 literal distinct. Relative to the preceding build,
 6502 BASIC/BASICIO/BASICSTR images changed by -66/-157/-10 bytes, and Z80
 by -111/-254/-21 bytes. Other 6502 image changes were BASICDEV -10,
 BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
-17 bytes free. No limits, stack reservations or object counts changed.
+17 bytes free before the GW output changes below.
+
+## GW output selection
+
+`BASIC /GW [path]` selects numeric sign/trailing spaces and 14-column comma
+zones for PRINT and ?. The original integer language remains the default.
+The arithmetic, name and array gaps above still apply with /GW. Both
+launch forms use the same matching private format 18 package. Read the
+[PRINT rules](BASIC_REFERENCE.md#print) for console and graphical limits.
+
+Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
+to 8077 bytes and BASICSTR from 15087 to 15103. Z80 BASICCTL grew from 5195
+to 5977 bytes and BASICSTR from 14029 to 13918. The fixed context gains two
+bytes. 6502 BASICSTR has one byte left and the new control slot has 114
+bytes free. The overlay build and memory gate preserve the existing stack
+reserve, input ring capacity, source size and bank counts. In the interactive
+`gw-print` fixture at a simulated 10 MHz the 6502 and Z80 guests took 53.96
+and 55.27 host seconds respectively, including boot and multiple launches.
+GW console output transfers each completed item to the control module. The
+ordinary console still emits directly.
 
 ## Implemented profile
 
@@ -70,7 +89,7 @@ BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
 | String functions | LEN/ASC/VAL return integers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
 | Integer math/random | ABS/SGN, two-argument MOD, RANDOMIZE and bounded RND; deterministic 16-bit stream, checked errors, prepared results retained during reparsing |
-| Output | `PRINT` or `?` numeric and string expressions; semicolon concatenates/suppresses final newline; comma inserts one space |
+| Output | `PRINT` or `?` numeric and string expressions; semicolon concatenates/suppresses final newline; comma inserts one space by default or advances to the next zone with /GW |
 | Flow | `REM`, colon-separated statements, `GOTO line`, `IF expr GOTO line [ELSE arm]`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
 | Loops | `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
 | Subroutines | `GOSUB line`, `RETURN`; same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
@@ -97,7 +116,7 @@ separately from active release gates.
 
 ## Required later slices
 
-The nine-file format-16 package is documented in APP_OVERLAYS.md. Source
+The nine-file format-18 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -127,7 +146,7 @@ use logical offsets and are not saved. Deploy all nine matching package files.
   LCD and RTC bindings. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-17 caches.
+  Separate historical version-10 measurements from the current format-18 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

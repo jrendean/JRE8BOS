@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI is 0x002F;
-module format 17 is private to this app; shared FWRITE remains version 12; VI,
+module format 18 is private to this app; shared FWRITE remains version 12; VI,
 EDIT and ELIB use private version 16. CPU interrupts remain disconnected.
 
 The [file picker](FILE_PICKER.md) has a separate checked auxiliary window at
@@ -62,9 +62,9 @@ hold private state and code caches without a fifth catalog slot.
 | Offset inside BASIC-A, not a CPU address | Use |
 | --- | --- |
 | $8000-$83FF | Device state/session (first 768 bytes); two 67-byte text readers at $8300 |
-| $8400-$9FFF | Validated BASICCTL payload cache; bounded before the input ring |
-| $A000-$BFFF | 6502 event ring: 2048 four-byte slots, 2047 usable |
-| $C000-$FFFE | Validated BASICDEV payload cache |
+| $8400-$BFFF | Validated BASICDEV payload cache, up to 15,360 bytes |
+| $C000-$DFFF | 6502 event ring: 2048 four-byte slots, 2047 usable |
+| $E000-$FFFE | Validated BASICCTL payload cache, up to 8,191 bytes |
 
 Compile-time/build checks bound device state and both cache slots. Numeric
 arrays still allocate two banks lazily; strings allocate four. Peak use is
@@ -175,14 +175,14 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 17
+## Private module format, version 18
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | BASIC role versions 17; shared writer and VI remain 12 |
+| 4 | BASIC role versions 18; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
 | 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices, 8 VI, 9 sequential files |
 | 7 | Reserved zero |
@@ -258,7 +258,18 @@ as well as string commits, and BASICMEM owns checked sprite positioning.
 
 2026-12-03 effect candidate: retained device state appends seven bytes for one sequencer, below the existing 768-byte boundary before channel state. CIRCLE moves to FILE using the same shared bitmap source with per-consumer feature selection. Device code/BSS has 63 bytes remaining on 6502; stack reservations, source capacity, bank allocation and private format stay unchanged. Exact module tuples/CRC bind matching packages; older matching-format files must not be mixed.
 
-## Engine prefix reuse (format 17)
+## Format 18 and GW output
+
+The control image needs a larger private cache for the optional GW output
+formatter. The 8 KiB input ring stays aligned and has the same usable count.
+The frontend enforces matching revisions before calling any private code.
+The shared file writer keeps its original version. Reinstall the full package.
+A PRINT transfer uses length for the unpadded item, start as a numeric flag,
+target.selector for the literal separator or newline, and count for another
+item. BASICCTL can emit a second span for padding even at a 255-byte payload.
+No cursor into an overlay or evaluator frame survives the transfer.
+
+## Engine prefix reuse (introduced in format 17)
 
 Only BASIC opts into this policy. Its compiler/link gates place all initialized
 mutable engine DATA in the first 256 bytes (cc65 jump vector), or reject a Z80

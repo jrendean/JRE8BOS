@@ -31,6 +31,8 @@ typedef struct {
     unsigned char file_handles[2];
     unsigned char (*event)(os_input_event_t*);
     app_bitmap_text_cursor text_cursor;
+    /* Launch-local formatting and console state survive overlay changes. */
+    unsigned char gw,print_column;
 } basic_runtime;
 typedef struct { app_overlay_cache_api cache; unsigned char (*next)(basic_runtime*); } basic_control_api;
 typedef struct { app_overlay_cache_api cache; void (*execute)(basic_runtime*); } basic_device_api;
@@ -41,10 +43,10 @@ void basic_sprite_execute(basic_runtime*);
  * private service state and checked module caches, never source bytes. */
 #define BASIC_STATE_OFFSET 32768U
 #define BASIC_STATE_BYTES 1024U
-#define BASIC_INPUT_OFFSET 40960U
+#define BASIC_INPUT_OFFSET 49152U
 #define BASIC_INPUT_BYTES 8192U
-#define BASIC_CONTROL_OFFSET 33792U
-#define BASIC_DEVICE_OFFSET 49152U
+#define BASIC_CONTROL_OFFSET 57344U
+#define BASIC_DEVICE_OFFSET 33792U
 #define BASIC_SPRITE_IMAGE_MASK(n) ((unsigned char)((n)?(4u<<(n)):2u))
 #define BASIC_SPRITE_IMAGE_ADDRESS(n) (0x1D000UL+(unsigned int)(n)*128U)
 #endif

@@ -1,5 +1,5 @@
 #include "basic_runtime.h"
-typedef char basic_control_cache_fits[(BASIC_CONTROL_BYTES<=BASIC_INPUT_OFFSET-BASIC_CONTROL_OFFSET)?1:-1];
+typedef char basic_control_cache_fits[(BASIC_CONTROL_BYTES<=65535U-BASIC_CONTROL_OFFSET)?1:-1];
 #include "app_common.h"
 #include "platform.h"
 #include "basic_overlay.h"

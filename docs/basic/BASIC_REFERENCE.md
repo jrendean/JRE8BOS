@@ -45,7 +45,7 @@ program. There is no BASIC HELP or keyword-completion command yet.
 It accepts one filename argument, resolves it through the OS filesystem, and
 does not enter interactive mode after finishing. Success returns app status 0;
 load/runtime errors return status 1. An invalid argument count displays
-`Usage: BASIC [file.bas]` and returns nonzero status. No filename extension is added.
+`Usage: BASIC [/GW] [file.bas]` and returns nonzero status. No filename extension is added.
 
 In interactive mode, enter `BYE` on its own to return to the shell. Its letters
 are case-insensitive, but this session command must have no surrounding spaces
@@ -55,7 +55,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-16 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-18 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -67,6 +67,20 @@ SD staging refreshes the corresponding managed emulator image automatically;
 `emulator/run.ps1` also checks for manual staging edits before launch. Reopen
 an existing emulator session to use a refreshed image. See the
 [build/run guide](../../src/apps/os/basic/README.md).
+
+### Choosing GW-style output
+
+Run `BASIC /GW` at the OS prompt for an interactive session, or
+`BASIC /GW BASIC\COUNT.BAS` to load a file, run it and return to the OS.
+The switch is case-insensitive and comes before the optional path. Use a
+drive-qualified path for a file literally called `/GW`. The choice lasts for
+this BASIC invocation, including NEW, LOAD and RUN. SAVE preserves the source.
+Launching BASIC again without the switch restores the original spacing.
+
+The switch currently affects PRINT and ? only. The existing checked 16-bit
+arithmetic, file channels, board bindings and errors still apply. In particular
+`PRINT 7/2` still produces the integer 3. Use all matching revision 18 BASIC
+modules when installing the new frontend.
 
 ## Source syntax and execution
 
@@ -575,6 +589,25 @@ result. Previously completed statements remain effective after an error.
 
 ### PRINT
 
+With `/GW`, a nonnegative number gets a leading space, a negative number
+starts with its minus sign, and each number has a trailing space. A comma
+moves to the next 14-column zone (columns 1, 15, 29, ...). The console uses
+an 80-column logical width and the graphical screen uses 40 cells. A zone
+beyond the edge starts on the next row. A final separator suppresses the
+newline. Across statements the console tracks PRINT output until the next
+interactive Ready prompt. Graphics uses the current LOCATE position and the
+existing clipping and cancellation rules. A string can still hold 255 bytes.
+Generated padding does not count against its length.
+
+```basic
+10 ? "A","B"
+20 PRINT 1;-3;0
+30 PRINT "LEFT";:PRINT "RIGHT"
+```
+
+With the switch, B starts in column 15 and the second line reads ` 1 -3  0 `.
+The last line produces `LEFTRIGHT`.
+
 In direct mode and stored programs, `?` at the start of a statement means
 `PRINT`. It takes the same items, ranges and separators, uses the same output
 device, and reports the same errors. LIST and SAVE retain the original spelling.
@@ -591,9 +624,10 @@ PRINT "WAITING";
 Each item is a numeric expression or a string expression (literal, A$..Z$,
 parentheses and + concatenation). Plain PRINT
 outputs a newline. A semicolon separates items without inserting anything;
-a comma inserts exactly one space, not a fixed-width tab zone. A trailing
+by default a comma inserts exactly one space. A trailing
 semicolon or comma suppresses the final newline; a trailing comma still
-inserts its space. Without a trailing separator, PRINT ends with a newline.
+advances to the next zone or inserts its default space. Without a trailing
+separator, PRINT ends with a newline.
 
 Quoted text supports ordinary printable ASCII, including colons, commas and
 semicolons. There is no embedded-quote escape or doubled-quote syntax.
@@ -1268,7 +1302,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-16 package: BASIC.COM,
+services as GAME. Install the complete matching format-18 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input

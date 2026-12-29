@@ -1,5 +1,8 @@
 ## GW-BASIC source comparisons
 
+`-Case gw-print` checks launch selection, print zones, signed integer spacing,
+statement continuation and return to default PRINT on a cached relaunch.
+
 `-Case gw-source` checks direct and numbered question-mark PRINT, mixed string
 output, IF/GOTO with both outcomes and target syntax through the guest shell.
 

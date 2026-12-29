@@ -7,12 +7,14 @@
 #ifdef JRE8BOS_APP
 #include "basic_runtime.h"
 #endif
-/* Format once for both output paths. A full string plus its separator/newline
- * fits the existing 256-byte mailbox; no evaluator frame survives a swap. */
+/* During PRINT the mailbox carries value bytes, number flag (start),
+ * separator (target.selector) and continuation (count). */
 static void print_item(register basic* b) {
     basic_string_mail* m=&basic_string_message;
-    unsigned int length=0,i; unsigned char newline=1; char digits[7]; int number;
-    m->count=0;
+    unsigned char i,length=0;
+    char sep='\n',digits[7];
+    int number;
+    m->count=0; m->start=0;
     if(!basic_boundary(b->cursor)) {
         if(basic_string_value(b)==1) length=basic_string_format(b);
         else {
@@ -20,25 +22,26 @@ static void print_item(register basic* b) {
             if(!b->error) {
                 length=basic_format_number(number,digits);
                 for(i=0;i<length;++i) basic_string_buffer[i]=digits[length-1-i];
+                m->start=1;
             }
         }
         if(b->error) return;
         basic_spaces(b);
         if(*b->cursor==',' || *b->cursor==';') {
-            if(*b->cursor==',') basic_string_buffer[length++]=' ';
-            ++b->cursor; basic_spaces(b); newline=0;
+            sep=*b->cursor++; basic_spaces(b);
             m->count=(unsigned int)!basic_boundary(b->cursor);
         }
     }
-    if(newline) basic_string_buffer[length++]='\n';
-    m->length=length;
 #ifdef JRE8BOS_APP
-    if(((basic_runtime*)b)->graphics) {
+    if(((basic_runtime*)b)->graphics || ((basic_runtime*)b)->gw) {
+        m->length=length; m->target.selector=sep;
         m->mid=BASIC_STRING_DISPLAY; b->request=BASIC_REQUEST_COMMIT; return;
     }
 #endif
     for(i=0;i<length;++i) b->host.putc(basic_string_buffer[i]);
+    if(sep!=';') b->host.putc(sep==','?' ':'\n');
 }
+
 void basic_string_execute(register basic* b) {
     unsigned char request=b->request; b->request=0;
 #ifndef JRE8BOS_APP

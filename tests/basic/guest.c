@@ -322,6 +322,23 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"gw-print")) {
+        command("BYE\r","A:\\>");
+        command("BASIC /gw\r","Ready");
+        offset=command("? 1;-3;0\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 1 -3  0 \r\nReady"));
+        offset=command("PRINT \"A\",\"B\"\r","Ready");
+        CHECK(strstr(serial+offset,"\r\nA             B\r\nReady"));
+        offset=command("?\"A\";:? \"B\",\"C\"\r","Ready");
+        CHECK(strstr(serial+offset,"\r\nAB            C\r\nReady"));
+        offset=command("PRINT \"12345678901234\",\"Z\"\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n12345678901234              Z\r\nReady"));
+        offset=command("PRINT -32768\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n-32768 \r\nReady"));
+        command("BYE\r","A:\\>");command("BASIC\r","Ready");
+        offset=command("PRINT 1,2\r","Ready");CHECK(strstr(serial+offset,"\r\n1 2\r\nReady"));
+        command("BYE\r","A:\\>");goto finished;
+    }
     if(!strcmp(test,"gw-source")) {
         offset=command("? \"A:\";LEFT$(\"BC\",1):? 4\r","Ready");
         CHECK(strstr(serial+offset,"\r\nA:B\r\n4\r\nReady"));

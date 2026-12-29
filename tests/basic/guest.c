@@ -322,6 +322,17 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"gw-source")) {
+        offset=command("? \"A:\";LEFT$(\"BC\",1):? 4\r","Ready");
+        CHECK(strstr(serial+offset,"\r\nA:B\r\n4\r\nReady"));
+        command("10 IF 0 GOTO 40 ELSE ? \"NO\"\r","Ready");
+        command("20 IF 1 GOTO 40\r","Ready");
+        command("30 PRINT \"WRONG\"\r","Ready");
+        command("40 ?\"YES\"\r","Ready");
+        offset=command("RUN\r","Ready");CHECK(strstr(serial+offset,"\r\nNO\r\nYES\r\nReady"));
+        offset=command("IF 1 GOTO PRINT 9\r","Ready");CHECK(strstr(serial+offset,"? Syntax error"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"gw-baseline")) {
         /* Pin the default dialect separately from the reference dialect.
          * PRINT can emit a prefix before detecting an unsupported operator. */

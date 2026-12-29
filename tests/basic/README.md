@@ -1,5 +1,8 @@
 ## GW-BASIC source comparisons
 
+`-Case gw-source` checks direct and numbered question-mark PRINT, mixed string
+output, IF/GOTO with both outcomes and target syntax through the guest shell.
+
 With the active BASIC images and guest harness built, run
 `./tests/basic/smoke.ps1 -Case gw-baseline`. Each program in the
 [comparison table](../../docs/basic/BASIC_COMPATIBILITY.md#gw-basic-323-source-comparison)

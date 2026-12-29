@@ -429,7 +429,7 @@ without LET and numbered-line editing are also supported syntax.
 | SAVE | `SAVE "path"` | Standalone direct command; creates/replaces an ASCII program file |
 | LET | `[LET] A=numeric-expression` or `[LET] A$=string-expression` | Direct execution or stored program |
 | DIM | `DIM A(upper-bound) [, B(upper-bound)...]` | Direct execution or stored program; explicit integer arrays |
-| PRINT | `PRINT [item { ; item | , item }...] [; | ,]` | Direct execution or stored program |
+| PRINT, ? | `PRINT [item { ; item | , item }...] [; | ,]` | Direct execution or stored program |
 | REM | `REM [comment]` | Direct execution or stored program |
 | GOTO | `GOTO line-number` | Stored program; a direct jump reports Unsupported |
 | GOSUB | `GOSUB line-number` | Stored program; calls a subroutine |
@@ -445,7 +445,7 @@ without LET and numbered-line editing are also supported syntax.
 | RANDOMIZE | `RANDOMIZE seed` | Direct/stored; repeatable random stream, zero maps to one |
 | ABS, SGN, MOD, RND | Numeric functions | See integer math and seeded-random contracts |
 | EOF | `EOF(channel)` | -1 if closed/at end, otherwise 0; channel 1 or 2 |
-| IF, THEN, ELSE | `IF expression THEN arm [ELSE arm]` | Direct/stored inline statements; jumps require stored source |
+| IF, THEN, ELSE | `IF expression THEN arm [ELSE arm]` or `IF expression GOTO line [ELSE arm]` | Direct/stored inline statements; jumps require stored source |
 | END | `END` | Direct execution or stored program; stops statement execution |
 | STOP | `STOP` | Same current behavior as END |
 | LED | `LED index-expression,state-expression` | Direct execution or stored program |
@@ -575,6 +575,11 @@ result. Previously completed statements remain effective after an error.
 
 ### PRINT
 
+In direct mode and stored programs, `?` at the start of a statement means
+`PRINT`. It takes the same items, ranges and separators, uses the same output
+device, and reports the same errors. LIST and SAVE retain the original spelling.
+For example, `?"VALUE:";A` works with or without a space after the question mark.
+
 ```basic
 PRINT
 PRINT "HELLO"
@@ -695,6 +700,18 @@ rather than diagnosing every missing NEXT. Statement errors and Ctrl-C clear
 both stacks and return to Ready; variables and completed output remain.
 
 ### IF ... THEN ... ELSE
+
+In a numbered program, `IF expression GOTO line [ELSE arm]` is the short form
+of `IF expression THEN GOTO line [ELSE arm]`. A true result jumps to the
+decimal target (1..32767). A false result selects ELSE or skips the rest of
+the line. As with GOTO, an invalid executed target reports a syntax, range
+or missing-line error and a direct jump reports Unsupported. For example:
+
+```basic
+10 IF A=0 GOTO 30 ELSE ? "NONZERO"
+20 END
+30 ? "ZERO"
+```
 
 ```basic
 IF A<5 THEN PRINT "SMALL":A=A+1 ELSE PRINT "LARGE"

@@ -38,6 +38,18 @@ and [PRINT zones](https://gw-basic.netlify.app/files/tuts/gw-man/print).
 Keep regression cases for existing `MOD(10,4)`, integer division, seeded random
 sequences and graphical PRINT while adding GW-BASIC behavior.
 
+## Source additions
+
+Both guests accept the question-mark abbreviation for PRINT and the
+`IF expression GOTO line [ELSE arm]` form. Run `gw-source` to check direct
+and stored execution on both CPUs. The original `gw-baseline` cases still
+describe the integer profile. Shared decimal scanning keeps 1..32767 line
+numbers and the -32768 literal distinct. Relative to the preceding build,
+6502 BASIC/BASICIO/BASICSTR images changed by -66/-157/-10 bytes, and Z80
+by -111/-254/-21 bytes. Other 6502 image changes were BASICDEV -10,
+BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
+17 bytes free. No limits, stack reservations or object counts changed.
+
 ## Implemented profile
 
 | Surface | Current behavior |
@@ -58,8 +70,8 @@ sequences and graphical PRINT while adding GW-BASIC behavior.
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
 | String functions | LEN/ASC/VAL return integers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
 | Integer math/random | ABS/SGN, two-argument MOD, RANDOMIZE and bounded RND; deterministic 16-bit stream, checked errors, prepared results retained during reparsing |
-| Output | `PRINT` numeric and string expressions; semicolon concatenates/suppresses final newline; comma inserts one space |
-| Flow | `REM`, colon-separated statements, `GOTO line`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
+| Output | `PRINT` or `?` numeric and string expressions; semicolon concatenates/suppresses final newline; comma inserts one space |
+| Flow | `REM`, colon-separated statements, `GOTO line`, `IF expr GOTO line [ELSE arm]`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
 | Loops | `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
 | Subroutines | `GOSUB line`, `RETURN`; same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
 | Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal integer or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |

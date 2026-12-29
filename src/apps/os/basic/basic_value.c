@@ -70,12 +70,14 @@ void basic_arrays_clear(register basic* b) {
 }
 #endif
 unsigned char basic_parse_target(register basic* b,basic_target* target) {
-    unsigned char bytes[2]; unsigned int base,limit; int index;
+    register const char* p; unsigned char bytes[2]; unsigned int base,limit; int index;
     spaces(b);
-    if(!letter(*b->cursor)) { b->error=BASIC_SYNTAX; return 0; }
-    target->variable=(unsigned char)(upper(*b->cursor++)-'A');
-    if(*b->cursor=='$') { b->error=BASIC_TYPE; return 0; }
-    if(letter(*b->cursor) || (*b->cursor>='0' && *b->cursor<='9')) {
+    p=b->cursor;
+    if(!letter(*p)) { b->error=BASIC_SYNTAX; return 0; }
+    target->variable=(unsigned char)(upper(*p++)-'A');
+    b->cursor=p;
+    if(*p=='$') { b->error=BASIC_TYPE; return 0; }
+    if(letter(*p) || (unsigned char)(*p-'0')<10) {
         b->error=BASIC_SYNTAX; return 0;
     }
     spaces(b); target->offset=BASIC_SCALAR_OFFSET;
@@ -120,9 +122,25 @@ static int reference(register basic* b) {
     return basic_parse_target(b,&target)?basic_value_get(b,&target):0;
 }
 #endif
+/* Decimal magnitudes for signed literals and line numbers. The caller
+ * validates the first digit. Publish the cursor once after scanning, including
+ * on overflow. Only the literal -32768 may use the extra magnitude. */
+unsigned int BASIC_VALUE_CALL basic_decimal(basic* b) BASIC_VALUE_CALL_END {
+    register const char* p=b->cursor;
+    unsigned int n=0;
+    unsigned char d;
+    do {
+        d=(unsigned char)(*p++-'0');
+        if(n>3276U || (n==3276U && d>8)) { b->error=BASIC_RANGE; break; }
+        n=n*10+d;
+    } while((unsigned char)(*p-'0')<10);
+    b->cursor=p;
+    return n;
+}
+
 static int atom(register basic *b)
 {
-    unsigned int n=0; int value=0; char c; unsigned char negative=0,d;
+    int value=0; char c; unsigned char negative=0;
 #ifndef _Z80
     basic_target target;
 #endif
@@ -173,11 +191,7 @@ static int atom(register basic *b)
         value=decode(b->cursor+1); b->cursor+=4;
     }
     else if(c>='0' && c<='9') {
-        do {
-            d=(unsigned char)(*b->cursor++-'0');
-            if(n>3276U || (n==3276U && d>8)) { b->error=BASIC_RANGE; break; }
-            n=n*10+d;
-        } while(*b->cursor>='0' && *b->cursor<='9');
+        unsigned int n=basic_decimal(b);
         if(n==32768U && !negative) b->error=BASIC_RANGE;
         value=negative?(int)(-(int)(n-1)-1):(int)n; negative=0;
     } else if(letter(c)) {

@@ -87,7 +87,9 @@ static unsigned char statement(basic *b)
     case COMMAND_IF:
         if(!b->running) b->pc.column=1;
         value=expression(b);
-        if(!word(b,"THEN")) b->error=BASIC_SYNTAX;
+        /* An untaken GOTO is skipped by the same ELSE scanner as THEN.
+         * Leave the keyword for normal target validation on the taken arm. */
+        if(!word(b,"THEN") && !basic_token(b->cursor,"GOTO")) b->error=BASIC_SYNTAX;
         if(!b->error) {
             spaces(b);
             if(basic_boundary(b->cursor)) b->error=BASIC_SYNTAX;
@@ -119,6 +121,7 @@ static void execute(basic *b)
     do {
         spaces(b); if(!*b->cursor) return;
         if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
+        if(*b->cursor=='?') { ++b->cursor; b->request=BASIC_REQUEST_PRINT; return; }
         /* Literal paths are parsed by the file service, without preparation. */
         if(word(b,"FILES")) { b->request=BASIC_REQUEST_FILES; return; }
         if(word(b,"OPEN")) { b->request=BASIC_REQUEST_OPEN; return; }

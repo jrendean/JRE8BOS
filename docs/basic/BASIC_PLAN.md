@@ -48,7 +48,8 @@ JRE8BOS extensions. The same `.BAS` source
 must behave alike on 65C02, Z80, and future supported CPU ports, within declared
 resource/capability limits.
 
-No particular MS, GW-BASIC, or QBasic implementation/version is required.
+For the next compatibility milestone, select a published BASIC release and
+test it explicitly. [Candidate and scope](BASIC_NEXT_WORK.md#proposed-language-target-for-item-6).
 Prioritize usefulness, small-machine feasibility, and identical behavior across
 CPU ports. Publish a statement/function matrix: supported, partial, planned, or
 intentionally unsupported. Microsoft dialects are useful design references;

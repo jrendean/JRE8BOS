@@ -16,10 +16,12 @@ with no production fix claimed. Reopen only on recurrence.
 **4: BRICKRUN pacing and release readiness** is complete. The owner confirmed
 [both-board gameplay and appearance](games/BRICKRUN_RELEASE.md) on 2026-12-28.
 The owner also completed the RAYCAST campaign (3) using only the controller.
-Hardware items 11/12/13 stay
-deferred; the user owns optional board construction and expects CPU/backplane
-work (10) soon, without selecting port implementation yet. Menu numbers below
-remain stable identifiers.
+
+**6: BASIC** is the proposed next project. Start by choosing a documented
+language version and testing source compatibility alongside the board extensions.
+The owner has completed #13 on a breadboard. Revisit #11 when the new PCBs and
+interrupt routing are available. #12 is low priority. New CPU preparation (#10)
+can proceed separately when selected. Item numbers remain stable.
 
 The completed capacity pass covers ROM/stage/resident/app/overlay baselines on both CPUs,
 code/data/stack/bank costs, source/link duplication, dead or unnecessarily linked
@@ -64,14 +66,14 @@ Historical import limitations remain documented separately.
 | 3 | RAYCAST campaign acceptance | Complete. The owner reported a successful controller-only playthrough and confirmed X at the airlock. | Both boards passed serial lifecycle checks. [Campaign](games/RAYCAST_CAMPAIGN.md). |
 | 4 | BRICKRUN release readiness | Complete. Both CPUs pass stricter sampled pacing gates and five-layout guest checks. The owner accepted the game on both boards. | [Release evidence](games/BRICKRUN_RELEASE.md). |
 | 5 | Shell and filesystem extensions | Prefix recall and command/path completion implemented. Batch files, pipes and process/stream design remain deferred until selected. | COPY/MOVE cancellation and shared write/append/range services are delivered. [Write contract](sdk/FILE_WRITE.md). |
-| 6 | BASIC extensions | Choose a bounded slice: write/append channels, real math, multidimensional arrays, structured execution/source, richer text/sprite/asset bindings or LCD/RTC bindings. | Language semantics, memory budgets and change-specific fixtures. Existing integer milestone is complete. [Detailed choices](basic/BASIC_NEXT_WORK.md). |
-| 7 | MODPLAY/media extensions | Playlists, browsing while playing, additional effects/formats, larger-file streaming, tracker editing or background game audio. | Separate playback/ownership/CPU budgets; current standalone player and controls are accepted. [Current limits](audio/MODPLAY.md). |
+| 6 | BASIC compatibility and board extensions | Select a specific published BASIC version. Map and test its language alongside VERA, LCD, RTC, audio and input. | Proposed next project. [Target comparison and first checks](basic/BASIC_NEXT_WORK.md). |
+| 7 | MODPLAY performance and sound quality | Measure sustainable PCM rate, sample fidelity, CPU and memory on both systems. Skip playlists. | Expand the review if profiling identifies a shared bottleneck. [Measurement plan](audio/MODPLAY.md#playback-performance-follow-up). |
 | 8 | PC-to-SD serial upload | Complete for the initial 0..65535-byte milestone: software and both-board functional checks pass, including CRC/retry/cancel and safe create/replace. The Z80 stability follow-up is resolved for now by owner acceptance. | [Usage](tools/SD_UPLOAD.md), [physical results](tools/SD_UPLOAD_PHYSICAL_20261224.md). Larger files and reconnect/resume are optional future slices. |
 | 9 | Space/performance capacity | Current recovery/duplication pass is complete and passes software and scoped both-board SD checks. Separate ROM/font programming remains a hardware follow-up. Further placement changes belong to a selected feature. | 6502 SYSTEM image headroom is now 305 bytes, EDIT frontend 16 and ELIB 706, within unchanged regions. Both CPUs also reclaim utility and ROM workspace. [Measurements and hardware handoff](performance/CAPACITY_RECOVERY_20261224.md). |
 | 10 | New CPU boards and backplane | 6809 first in the existing plan, then 8088; 8086/68000 follow chosen toolchain/ABI/addressing gates. Deliver wiring/PLD, startup/linker, ROM/system/syscalls, drivers and representative apps. | Large staged hardware/software projects; include emulator parity or an explicit linked follow-up. [Port direction](ROADMAP.md#additional-processor-ports). |
-| 11 | Interrupt-driven I/O | Agree wiring and vectors, dispatch/acknowledgment, bounded handlers and buffering; start with a forced diagnostic source, then UART/input. | Hardware plus resident-space/reentrancy design. Current boards remain polled. Not a commitment to preemptive multitasking. [Plan](hardware/INTERRUPT_ARCHITECTURE.md). |
-| 12 | ATtiny in-system programming | Resolve reset control and pin routing, exclusive GPIO ownership, image validation, diagnostics and external recovery before erase/program support. | Hardware prerequisites before implementation. Existing CPLD JTAG remains the update route; on-board GAL programming is excluded. [Requirements](hardware/IN_SYSTEM_PROGRAMMING.md). |
-| 13 | Optional current-board hardware | Populate the 6502 RTC and audio amplifier if those capabilities are wanted. | Optional physical work; their absence is known and is not an unfinished current software acceptance gate. |
+| 11 | Interrupt-driven I/O | Revisit when the new boards are available. Verify interrupt-line routing first. Agree wiring and vectors, dispatch/acknowledgment, bounded handlers and buffering; start with a forced diagnostic source, then UART/input. | Hardware plus resident-space/reentrancy design. Current boards remain polled. Not a commitment to preemptive multitasking. [Plan](hardware/INTERRUPT_ARCHITECTURE.md). |
+| 12 | ATtiny in-system programming | Low priority. Resolve reset control and pin routing, exclusive GPIO ownership, image validation, diagnostics and external recovery before erase/program support. | Hardware prerequisites before implementation. Existing CPLD JTAG remains the update route; on-board GAL programming is excluded. [Requirements](hardware/IN_SYSTEM_PROGRAMMING.md). |
+| 13 | 6502 RTC and audio amplifier | Complete. The owner moved the RTC and audio breadboard to the 6502 and confirmed both worked. | The new PCBs are being made with both components planned on board. |
 | 14 | Larger optional architecture | Explicit CP/M/DOS binary compatibility, richer settings/VRAM/tile/asset formats, or separately evaluated host-front-end technologies. | Future projects, not requirements for the accepted OS/emulator. [Roadmap](ROADMAP.md). |
 
 Each broad row needs a bounded first milestone before implementation. For

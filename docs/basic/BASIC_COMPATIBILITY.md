@@ -13,6 +13,28 @@ tokenized-file compatibility is claimed. No external interpreter code imported.
 The purpose-built engine is a feasibility candidate; compare a pinned/licensed
 small existing C engine before committing to the long-term implementation.
 
+## Proposed source comparison
+
+GW-BASIC 3.23 is a proposed reference for [item 6](BASIC_NEXT_WORK.md#proposed-language-target-for-item-6).
+These are test inputs and expected distinctions. Only the current profile below
+is implemented. Use a fresh session per case with the same console width and
+cursor starting at column one. Record exact output including spaces.
+
+| Numbered source line | Current behavior | Reference behavior to verify |
+| --- | --- | --- |
+| `10 PRINT 7/2` | 3 | 3.5 |
+| `10 PRINT -7\2` | Unsupported operator | -3 |
+| `10 PRINT 10 MOD 4` | MOD takes two arguments as a function | 2 using infix MOD |
+| `10 PRINT "A","B"` | B starts at column 3 | B starts at column 15 |
+| `10 PRINT "A";"B"` | AB | AB |
+| `10 SCORE%=42:PRINT SCORE%` | Single-letter numeric names | Integer variable with a longer name |
+| `10 DIM A(2,3):A(2,3)=7:PRINT A(2,3)` | Only one subscript | 7 at the inclusive upper bounds |
+
+Compare [arithmetic precedence](https://kayprojournal.com/images/7/7d/GW-Basic_UG_3.2.pdf#page=36)
+and [PRINT zones](https://gw-basic.netlify.app/files/tuts/gw-man/print).
+Keep regression cases for existing `MOD(10,4)`, integer division, seeded random
+sequences and graphical PRINT while evaluating the proposed dialect.
+
 ## Implemented profile
 
 | Surface | Current behavior |

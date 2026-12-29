@@ -18,8 +18,9 @@ transports. [Architecture](ARCHITECTURE.md), [ABI](ABI.md), [SDK](SDK.md).
 ## Applications and language
 
 - Grow BASIC only through explicit language semantics and measured memory/runtime
-  budgets. Its selected integer milestone is already accepted; real math,
-  structured source and expanded storage are separate designs.
+  budgets. Its integer milestone is accepted. Compare a specific published dialect
+  against the [compatibility matrix](basic/BASIC_COMPATIBILITY.md) and preserve
+  board extensions. Real math, structured source and storage need measured designs.
 - Maintain one buffer/save/view/search/undo core behind modal VI and modeless EDIT.
   Grow bounded editing and interaction within explicit memory/latency budgets.
 - Continue native games from BRICKRUN's shared input, dirty rendering, audio and
@@ -27,9 +28,10 @@ transports. [Architecture](ARCHITECTURE.md), [ABI](ABI.md), [SDK](SDK.md).
   Richer strings, mappings and graphical settings screens need separate contracts.
 - Build on the accepted [MODPLAY controls](completed/audio/MODPLAY_CONTROLS.md).
   The shared picker now serves EDIT and MODPLAY; VI remains keyboard-only.
-  Additional formats/effects, a tracker, playlists,
-  streaming and background game audio remain independent milestones. Background
-  music needs a worst-case audio/game CPU budget and shared input/ownership policy.
+  Measure PCM headroom and sample quality on each CPU before adding playback
+  features. Streaming, formats, effects, a tracker and background audio remain
+  independent milestones. Background music needs a worst-case audio/game CPU
+  budget and shared input/ownership policy.
   Current standalone rates do not prove adequate spare game time.
 
 ## Resident System Growth Options

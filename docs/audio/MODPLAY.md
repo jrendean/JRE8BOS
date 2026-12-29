@@ -42,8 +42,7 @@ the physical cards too. Without `-IncludeLocal`, only generated samples are stag
   loading/preparation/playback. Normal order-list end or F00 stops; an explicit
   backward B jump may loop. During playback, SPACE/P pauses or resumes, R restarts,
   +/- changes master volume 0..15 (default 12), and Q/Ctrl-C stops. Restart keeps
-  volume and paused state; settings are session-only. Playlists, tracker and
-  browsing during playback remain deferred.
+  volume and paused state; settings are session-only. Tracker editing and browsing during playback remain deferred.
 - Four-channel, 31-instrument `M.K.` modules up to **262,140 bytes**, subject to
   free catalog slots and app banks. Each sample is at most 65,534 bytes.
   AIRWOLF (121,555) and TAKME (196,625) now fit. A 694 KiB module still needs a
@@ -164,3 +163,20 @@ Thirty-second previews are not full-song acceptance for the six other additions.
 [staged hashes](MODPLAY_MANIFEST.csv) identify deployment artifacts. Detailed
 logs stay under ignored output. [The original assessment](../completed/audio/MOD_ASSESSMENT.md)
 remains historical context, not current implementation status.
+
+## Playback performance follow-up
+
+Use the existing generated four-voice STRESS case and the accepted rate and
+footprint records above. Measure each CPU at 10 MHz, starting at its accepted
+rate. Record worst-case mixer and refill cycles, FIFO margin, underruns,
+code, BSS, stack and peak banks. Keep the control panel and input active.
+
+1. Sweep higher VERA rates one step at a time. Keep the last clean rate per
+   CPU and record where underruns, timing errors or control latency appear.
+2. Independently test retaining more source sample detail at the baseline
+   rate. Compare identical generated input, instrument loops, pitch, timing,
+   bank use and the largest song that still fits. Report output sample rate
+   and source fidelity separately.
+3. Profile before expanding scope. Investigate shared OS or memory costs only
+   when a measured bottleneck justifies it. Retain the existing safe settings
+   until both guest evidence and physical listening support a change.

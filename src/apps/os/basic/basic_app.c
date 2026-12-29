@@ -241,7 +241,7 @@ typedef struct { unsigned int exact[4],offset; unsigned char kind,mask; const ch
 typedef char module_descriptor_size[(sizeof(module)==16)?1:-1];
 typedef char engine_data_prefix_fits[(BASIC_ENGINE_DATA_BYTES<=256)?1:-1];
 #define DIRTY_PAGES(bss,size) (((bss)+(size)-APP_OVERLAY_BASE+255U)>>8)
-static const module modules[8]={
+static const module modules[9]={
     {{BASIC_CONTROL_BYTES,BASIC_CONTROL_ENTRY,BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES},BASIC_CONTROL_OFFSET,APP_OVERLAY_BASICCTL,1,"\\OS\\BASICCTL.OVL",254,DIRTY_PAGES(BASIC_CONTROL_BSS,BASIC_CONTROL_BSS_BYTES)},
     {{BASIC_DEVICE_BYTES,BASIC_DEVICE_ENTRY,BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES},BASIC_DEVICE_OFFSET,APP_OVERLAY_BASICDEV,2,"\\OS\\BASICDEV.OVL",253,DIRTY_PAGES(BASIC_DEVICE_BSS,BASIC_DEVICE_BSS_BYTES)},
     {{BASIC_ENGINE_BYTES,BASIC_ENGINE_ENTRY,BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES},0,APP_OVERLAY_BASIC,4,"\\OS\\BASIC.OVL",251,DIRTY_PAGES(BASIC_ENGINE_BSS,BASIC_ENGINE_BSS_BYTES)},
@@ -249,10 +249,14 @@ static const module modules[8]={
     {{BASIC_STR_BYTES,BASIC_STR_ENTRY,BASIC_STR_BSS,BASIC_STR_BSS_BYTES},32768U,APP_OVERLAY_BASICSTR,16,"\\OS\\BASICSTR.OVL",239,DIRTY_PAGES(BASIC_STR_BSS,BASIC_STR_BSS_BYTES)},
     {{BASIC_MEM_BYTES,BASIC_MEM_ENTRY,BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES},49152U,APP_OVERLAY_BASICMEM,32,"\\OS\\BASICMEM.OVL",31,DIRTY_PAGES(BASIC_MEM_BSS,BASIC_MEM_BSS_BYTES)},
     {{BASIC_FIL_BYTES,BASIC_FIL_ENTRY,BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES},49152U,APP_OVERLAY_BASICFIL,64,"\\OS\\BASICFIL.OVL",31,DIRTY_PAGES(BASIC_FIL_BSS,BASIC_FIL_BSS_BYTES)},
-    {{BASIC_EXT_BYTES,BASIC_EXT_ENTRY,BASIC_EXT_BSS,BASIC_EXT_BSS_BYTES},49152U,APP_OVERLAY_BASICEXT,128,"\\OS\\BASICEXT.OVL",31,DIRTY_PAGES(BASIC_EXT_BSS,BASIC_EXT_BSS_BYTES)}
+    {{BASIC_EXT_BYTES,BASIC_EXT_ENTRY,BASIC_EXT_BSS,BASIC_EXT_BSS_BYTES},49152U,APP_OVERLAY_BASICEXT,128,"\\OS\\BASICEXT.OVL",31,DIRTY_PAGES(BASIC_EXT_BSS,BASIC_EXT_BSS_BYTES)},
+    {{BASIC_RTC_BYTES,BASIC_RTC_ENTRY,BASIC_RTC_BSS,BASIC_RTC_BSS_BYTES},0,APP_OVERLAY_BASICRTC,0,"\\OS\\BASICRTC.OVL",255,DIRTY_PAGES(BASIC_RTC_BSS,BASIC_RTC_BSS_BYTES)}
 };
+#ifdef __CC65__
+#pragma register-vars (on)
+#endif
 static void* load_module(unsigned char index) {
-    const module* m=&modules[index]; void* api; unsigned char mask=m->mask;
+    register const module* m=&modules[index]; void* api; unsigned char mask=m->mask;
     unsigned char store=index>=4?io_store:index>=2?interpreter.spare:state_store;
     unsigned int bytes=m->exact[0];
     if(index!=2 && m->pages>engine_dirty) engine_dirty=m->pages;
@@ -264,7 +268,7 @@ static void* load_module(unsigned char index) {
         /* Sibling roles share one cache slot; clear its other owner before writes. */
         cache_valid&=m->inverse;
         api=app_overlay_load(m->path,m->kind,4,m->exact);
-        if(api && store!=BASIC_NO_STORE && ((const app_overlay_cache_api*)api)->store(store,m->offset,m->exact[0],engine_buffer)) cache_valid|=mask;
+        if(api && mask && store!=BASIC_NO_STORE && ((const app_overlay_cache_api*)api)->store(store,m->offset,m->exact[0],engine_buffer)) cache_valid|=mask;
     }
     /* The compiler/link gates put all mutable engine DATA in the first page.
      * Only the untouched CODE/RODATA suffix survives. A failed load clears
@@ -304,7 +308,7 @@ void transient_main(void) {
         if(runtime.operation==BASIC_OP_IO) {
             service.io=(const basic_io_api*)load_module(runtime.module_kind);
             if(service.io) service.io->execute(&interpreter);
-            else { interpreter.error=BASIC_IO; interpreter.request=0; }
+            else { interpreter.error=BASIC_IO; interpreter.request=interpreter.clock_resume=0; }
         } else if(runtime.operation==BASIC_OP_WRITE) {
             engine_dirty=255; /* Unpinned writer may replace the whole region. */
             service.writer=(const app_file_overlay_api*)app_overlay_load("\\OS\\FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *service.writer,0);

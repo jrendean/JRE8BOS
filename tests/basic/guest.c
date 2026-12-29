@@ -322,6 +322,29 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"rtc")) {
+        unsigned char* regs=machine->gpio.rtc.regs;
+        regs[0]=0x80; regs[1]=0x37; regs[2]=0x21; regs[3]=0x29;
+        regs[4]=0x29; regs[5]=0x22; regs[6]=0x24;
+        offset=command("? date$;\" \";time$\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n02-29-2024 21:37:"));
+        offset=command("A$=MID$(DATE$,4,2):B=LEN(TIME$):? A$;B\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n298\r\nReady"));
+        command("10 IF RIGHT$(DATE$,4)=\"2024\" THEN PRINT LEFT$(TIME$,5)\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\n21:37\r\nReady"));
+        offset=command("PRINT \"FIRST\":PRINT RIGHT$(DATE$,4)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\nFIRST\r\n2024\r\nReady"));
+        regs[1]=0x38;
+        offset=command("? LEFT$(TIME$,5)\r","Ready"); CHECK(strstr(serial+offset,"\r\n21:38\r\nReady"));
+        regs[0]=0;
+        offset=command("? TIME$\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
+        offset=command("PRINT \"DATE$\"\r","Ready"); CHECK(strstr(serial+offset,"\r\nDATE$\r\nReady"));
+        regs[0]=0x80;
+        emu_rtc_power(&machine->gpio.rtc,false,false);
+        offset=command("PRINT DATE$\r","Ready"); CHECK(strstr(serial+offset,"Unsupported"));
+        offset=command("? 2+3\r","Ready"); CHECK(strstr(serial+offset,"\r\n5\r\nReady"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"lcd")) {
         unsigned char* display=machine->gpio.lcd_ddram;
         command("A$=\"BASIC\":A=2\r","Ready");
@@ -1501,6 +1524,8 @@ finished:
     else if(!strcmp(test,"audit-bank-load")) printf("PASS: %s exact-fit BANK load with only one free bank\n",argv[1]);
     else if(!strcmp(test,"fat-mutation")) printf("PASS: %s FAT mutation utility round trip\n",argv[1]);
     else if(!strcmp(test,"sieve")) printf("PASS: %s SIEVE at %s Hz\n",argv[1],getenv("JRE8BOS_SIEVE_HZ")?getenv("JRE8BOS_SIEVE_HZ"):"10000000");
+    else if(!strncmp(test,"gw-",3) || !strcmp(test,"rtc") || !strcmp(test,"lcd"))
+        printf("PASS: %s BASIC %s\n",argv[1],test);
     else printf("PASS: %s BASIC %s: SAVE/LOAD or overlay recovery at 10 MHz\n",argv[1],test);
     emu_runner_destroy(&runner); emu_machine_destroy(machine); free(machine); return 0;
 }

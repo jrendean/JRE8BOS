@@ -101,6 +101,9 @@ void basic_string_execute(register basic* b) {
             while(*next==' ' || *next=='\t') ++next;
             next=basic_token(next,"PRINT"); if(!next) break;
             b->cursor=next;
+#ifdef JRE8BOS_APP
+            if(basic_clock_needed(b,BASIC_REQUEST_PRINT)) return;
+#endif
             if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; break; }
             basic_input_cache_reset(b->cursor);
         }

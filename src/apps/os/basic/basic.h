@@ -71,7 +71,7 @@ struct basic {
     unsigned int arrays[26],array_used;
     unsigned char array_store,string_store,pending,eval_peak;
     unsigned int random_seed;
-    unsigned char gw;
+    unsigned char gw,clock_resume;
     void (*transfer_capture)(void); /* Fixed app callback immediately before its bounce buffer. */
     /* Keep frequently accessed execution fields within short indexed reach.
      * Only the scratch array grows; every byte remains in fixed frontend RAM. */
@@ -83,7 +83,7 @@ enum { BASIC_OK,BASIC_SYNTAX,BASIC_RANGE,BASIC_FULL,BASIC_DIVZERO,
        BASIC_ARRAY,BASIC_SUBSCRIPT,BASIC_REDIM,BASIC_MEMORY,BASIC_TYPE,BASIC_STRING_LONG,BASIC_FRAME_TIMEOUT };
 /* PRINT group selects BASICSTR; COMMIT selects BASICCTL and its remaining
  * group uses BASICMEM. DEVICE is separate; remaining 48..63 requests use
- * the file/media overlay. PREPARE selects BASICEXT. Lower requests use BASICIO. */
+ * the file/media overlay. PREPARE selects BASICEXT and CLOCK selects BASICRTC. Lower requests use BASICIO. */
 enum { BASIC_REQUEST_NONE,BASIC_REQUEST_INPUT,BASIC_REQUEST_READ,BASIC_REQUEST_RESTORE,
        BASIC_REQUEST_DIM,BASIC_REQUEST_LED,BASIC_REQUEST_FOR,
        BASIC_REQUEST_GOSUB,BASIC_REQUEST_RETURN,BASIC_REQUEST_LIST,BASIC_REQUEST_READ_MORE=12,
@@ -91,7 +91,7 @@ enum { BASIC_REQUEST_NONE,BASIC_REQUEST_INPUT,BASIC_REQUEST_READ,BASIC_REQUEST_R
        BASIC_REQUEST_COMMIT=32,BASIC_REQUEST_DIMENSION,BASIC_REQUEST_LOAD,BASIC_REQUEST_SAVE,BASIC_REQUEST_NUMASSIGN,
        BASIC_REQUEST_FALSE,BASIC_REQUEST_ELSE,BASIC_REQUEST_TEXT,BASIC_REQUEST_LOCATE,BASIC_REQUEST_SPRITE,BASIC_REQUEST_FILES,BASIC_REQUEST_RANDOMIZE,
        BASIC_REQUEST_DEVICE=48,BASIC_REQUEST_OPEN,BASIC_REQUEST_CLOSE,BASIC_REQUEST_LINE_INPUT,BASIC_REQUEST_SCROLL,BASIC_REQUEST_SPRLOAD,BASIC_REQUEST_CIRCLE,BASIC_REQUEST_LCD_WRITE,
-       BASIC_REQUEST_PREPARE=64 };
+       BASIC_REQUEST_PREPARE=64,BASIC_REQUEST_CLOCK=80 }; /* CLOCK resumes its caller after the read. */
 enum { BASIC_PENDING_NONE,BASIC_PENDING_PREPARE,BASIC_PENDING_LOAD,BASIC_PENDING_READY,BASIC_PENDING_SKIP=32 };
 #define BASIC_INLINE_NUMBER 1
 void basic_init(basic *b,const basic_host *host);

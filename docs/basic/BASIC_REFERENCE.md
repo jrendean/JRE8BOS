@@ -54,8 +54,8 @@ statement sequence. Interactive exit returns status 0 even if an earlier input
 produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
-Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-20 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
+`0x002E` or later), with BASIC format-21 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -541,7 +541,7 @@ Program text, numeric variables and LED state remain unchanged. Syntax errors
 report Syntax error. Missing directories, protected/read-only targets, media
 and capacity failures report File error. Directory, hidden and system targets
 are denied by the shared writer. The runtime filenames BASIC.COM, BASIC.OVL,
-BASICIO.OVL, BASICSTR.OVL, BASICEXT.OVL and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
+BASICIO.OVL, BASICSTR.OVL, BASICEXT.OVL, BASICRTC.OVL and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
 
 The writer builds a new FAT chain before switching an existing directory entry
 to it, then releases the old chain. Tested data-write and directory-update
@@ -551,7 +551,7 @@ removal, or a failure freeing an old chain may require filesystem recovery.
 An error does not promise that disk contents are unchanged; the in-memory
 program remains available for another SAVE attempt.
 
-Install OS/BASIC.COM, OS/BASIC.OVL, OS/BASICIO.OVL, OS/BASICSTR.OVL, OS/BASICEXT.OVL and OS/FWRITE.OVL from the same CPU build.
+Install OS/BASIC.COM, OS/BASIC.OVL, OS/BASICIO.OVL, OS/BASICSTR.OVL, OS/BASICEXT.OVL, OS/BASICRTC.OVL and OS/FWRITE.OVL from the same CPU build.
 The frontend temporarily swaps code modules to fit the app window. A missing,
 incompatible or corrupt writer reports File error and reloads the engine so
 the program can still run. If the engine itself cannot be loaded/reloaded,
@@ -989,6 +989,28 @@ flag stuck high ends the operation with File error. An interruption during
 output can leave a partial message. The next access after a timeout retries
 initialization. Run `BASIC BASIC\LCD.BAS` to check row order and alignment.
 
+### Reading the clock
+
+Run `BASIC BASIC\CLOCK.BAS` on a board with a running RTC and a character LCD.
+
+```basic
+10 PRINT DATE$;" ";TIME$
+20 A$=RIGHT$(DATE$,4)
+30 LCD LOCATE 0,1
+40 LCD PRINT LEFT$(TIME$,5)
+```
+
+DATE$ returns ten bytes in `MM-DD-YYYY` order. TIME$ returns eight in
+`HH:MM:SS` order on a 24-hour clock. The same snapshot supplies both values
+in a PRINT statement. Each following statement can read a newer value. Both
+profiles support substring functions, comparisons and assignments from the
+clock. The functions are read-only. Use the OS DATE command to set the RTC.
+
+The shared MCP7940N reader validates the clock before returning data. An
+absent, stopped or invalid clock reports Unsupported. BASIC can continue
+executing other commands. The board with no RTC can run programs that omit
+these functions. A missing or incompatible BASICRTC.OVL reports File error.
+
 ## Files and LOAD format
 
 ### Sequential read channels
@@ -1330,8 +1352,8 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-20 package: BASIC.COM,
-BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
+services as GAME. Install the complete matching format-21 package: BASIC.COM,
+BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input
 
@@ -1538,7 +1560,7 @@ These spellings are targets/proposals, not currently accepted syntax:
 | VERA resources and access | BLOAD, further sprite sizes/formats, TILE, VPEEK/VPOKE |
 | Sound | PCM, song sequencing/PLAY and user-defined effect resources |
 | Board devices | LCD CLEAR/LOCATE/PRINT and additional device queries |
-| Files/time/capabilities | Write/append channels, DATE$/TIME$, SYSINFO$ and richer device information |
+| Files/time/capabilities | Write/append channels, SYSINFO$ and richer device information |
 | Editing/runtime | Unnumbered structured source, EDIT.COM workflow, error handling, continuation semantics where useful |
 
 Raw PEEK/POKE and INP/OUT semantics have not been chosen; native addresses

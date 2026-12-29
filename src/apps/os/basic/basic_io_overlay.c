@@ -7,6 +7,14 @@ static unsigned char led(unsigned int index,unsigned int on) {
 }
 #endif
 static void execute(basic* b) {
+#ifdef BASIC_STRING_MODULE
+#ifdef BASIC_EXT_MODULE
+    if(basic_clock_needed(b,b->request)) return;
+#else
+    if((b->request!=BASIC_REQUEST_PRINT || basic_string_message.mid!=BASIC_STRING_DISPLAY_READY) &&
+       basic_clock_needed(b,b->request)) return;
+#endif
+#endif
     b->host.read=basic_store_read;
 #ifndef BASIC_STRING_MODULE
     b->host.write=basic_store_write;

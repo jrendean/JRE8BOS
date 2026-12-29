@@ -25,14 +25,15 @@ older demo-driven deferrals below describe the integer milestone.
 
 Both emulators accept question-mark PRINT, IF with a direct GOTO target,
 and the optional /GW integer operators and print layout. The shared LCD
-driver now handles CLEAR, LOCATE and PRINT. See the [guest checks](../../tests/basic/README.md)
+driver now handles CLEAR, LOCATE and PRINT. DATE$ and TIME$ read the RTC. See the [guest checks](../../tests/basic/README.md)
 and [source comparison](BASIC_COMPATIBILITY.md). Identity with a reference
 interpreter still needs direct verification. Fractional slash, long typed
 names, multiple array bounds and output channels remain open.
 
 ### First compatibility checks
 
-1. Use a verified 3.23 installation for reference runs. The
+1. Use the published manuals for expected results. Retain original interpreter
+   transcripts as a separate verification step. The
    [1986 Microsoft reference](https://www.bitsavers.org/pdf/microsoft/gw-basic/410130013-320-R01-0686_Microsoft_GW-BASIC_Interpreter_Users_Reference_1986.pdf)
    describes the 3.2 family. Verify differences against 3.23 before labeling
    a feature equivalent. Compare behavior using original short ASCII programs.
@@ -47,7 +48,7 @@ names, multiple array bounds and output channels remain open.
    according to the accepted version's actual semantics.
 4. Keep the [board extensions](BASIC_PLAN.md) available
    through shared services. Cover existing VERA graphics, audio and input, then
-   add LCD geometry and output, and RTC reads with a missing-device case.
+   exercise LCD geometry and output, and RTC reads with a missing-device case.
    Verify return to text mode and cleanup on errors and Ctrl-C.
 
 Track language, board extensions and PC-specific dependencies separately.
@@ -85,7 +86,7 @@ not an instruction to implement the deferred items next. Audio hardware output n
 | 4 | File/directory APIs | FILES is implemented and hardware-accepted on both systems (2026-12-02). Two read-only channels, LINE INPUT, EOF and handle cleanup are implemented and accepted on both systems; writes need a separate failed-write contract using shared services. Random records are later |
 | 5 | Numeric/math feasibility | Measure a shared software real-number backend on both compilers before integration; define precision, integer/real conversion, division, overflow, formatting and useful math functions and explicit type/suffix rules (integer MOD is already implemented); then build the trajectory example |
 | 6 | Structured execution/source | Separately specify multiline IF, CONT and edit invalidation, structured loops/error handling, longer variable names/types, unnumbered source and procedures; preserve current numbered-source compatibility |
-| 7 | Remaining board bindings | Define LCD geometry/commands, RTC DATE$/TIME$ and richer capability information (seeded random generation is implemented); use shared services and explicit missing-device behavior |
+| 7 | Remaining board bindings | LCD statements and RTC reads implemented. Expand capability information (seeded random generation is implemented); use shared services and explicit missing-device behavior |
 | 8 | Editing/tooling and compatibility research | Extend the existing VI/edit/save/run workflow through a separately scoped EDIT/IDE; compare pinned/licensed C interpreters and dialect/file compatibility only against explicit requirements |
 
 This is a recommended order, not a commitment to one large implementation.

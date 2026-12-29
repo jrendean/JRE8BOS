@@ -17,7 +17,7 @@ unsigned char basic_format_number(int number,char* digits) {
 typedef struct { const char* base; unsigned char seen[10],empty[10],sample[80]; } input_cache;
 #ifdef JRE8BOS_APP
 #define key_cache (*(input_cache*)(0x4000U+sizeof(basic_string_mail)))
-typedef char input_cache_fits[(sizeof(input_cache)+sizeof(basic_string_mail)<=BASIC_STRING_WORK_LIMIT)?1:-1];
+typedef char input_cache_fits[(sizeof(input_cache)+sizeof(basic_string_mail)<=BASIC_CLOCK_OFFSET)?1:-1];
 #else
 static input_cache key_cache;
 #endif
@@ -92,6 +92,10 @@ static unsigned int function(register basic* b,unsigned char depth,unsigned char
 static unsigned char constructor(register basic* b) {
     if(basic_word(b,"CHR$")) return 1;
     if(basic_word(b,"STR$")) return 2;
+#ifdef JRE8BOS_APP
+    if(basic_word(b,"DATE$")) return 3;
+    if(basic_word(b,"TIME$")) return 4;
+#endif
     return 0;
 }
 static unsigned int inkey(register basic* b,unsigned int skip,unsigned int count,char* out) {
@@ -113,6 +117,30 @@ static unsigned int inkey(register basic* b,unsigned int skip,unsigned int count
     if(clipped(1,skip,count)) *out=(char)key_cache.sample[offset];
     return 1;
 }
+#ifdef JRE8BOS_APP
+/* The RTC overlay must run before evaluating RND, INKEY$ or any assignment.
+ * Ignore quoted examples and inline numeric bytes. Each evaluation uses one
+ * snapshot, even for repeated length probes and substring comparisons. */
+unsigned char basic_clock_needed(register basic* b,unsigned char request) {
+    const char* p=b->cursor;
+    if(b->clock_resume) { b->clock_resume=0; return 0; }
+    basic_clock_message.valid=0;
+    while(*p && *p!=':') {
+        if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=4; continue; }
+        if(*p=='"') {
+            ++p; while(*p && *p!='"') ++p;
+            if(*p) ++p;
+        } else if(basic_letter(*p)) {
+            if(basic_token(p,"DATE$") || basic_token(p,"TIME$")) {
+                b->clock_resume=request;
+                b->request=BASIC_REQUEST_CLOCK; return 1;
+            }
+            do { ++p; } while(basic_letter(*p));
+        } else ++p;
+    }
+    return 0;
+}
+#endif
 static unsigned int atom(register basic* b,unsigned char depth,unsigned int skip,unsigned int count,char* out) {
     const char* start; unsigned int length=0,at,n; unsigned char size,kind=0; basic_string_target reference;
     basic_spaces(b);
@@ -138,6 +166,15 @@ static unsigned int atom(register basic* b,unsigned char depth,unsigned int skip
     else if((kind=constructor(b))!=0) {
         int number; char digits[7];
         unsigned char character,i;
+#ifdef JRE8BOS_APP
+        if(kind>=3) {
+            if(!basic_clock_message.valid) { b->error=BASIC_UNSUPPORTED; return 0; }
+            length=kind==3?10:8;
+            n=clipped(length,skip,count);
+            if(n) memcpy(out,(kind==3?basic_clock_message.date:basic_clock_message.time)+skip,n);
+            return length;
+        }
+#endif
         if(!expect(b,'(')) return 0;
         number=numeric(b,depth); if(b->error || !expect(b,')')) return 0;
         if(kind==1) {

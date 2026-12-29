@@ -1,5 +1,8 @@
 ## GW-BASIC source comparisons
 
+`-Case rtc` checks DATE$ and TIME$ against emulated clock registers, snapshots,
+substring handling, stopped and unpowered clocks, and recovery.
+
 `-Case lcd` checks the emulated HD44780 display memory after string and
 integer writes, row and screen wraps, invalid statements and a final clear.
 

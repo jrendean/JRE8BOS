@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI is 0x002F;
-module format 20 is private to this app; shared FWRITE remains version 12; VI,
+module format 21 is private to this app; shared FWRITE remains version 12; VI,
 EDIT and ELIB use private version 16. CPU interrupts remain disconnected.
 
 The [file picker](FILE_PICKER.md) has a separate checked auxiliary window at
@@ -23,7 +23,7 @@ build/header/CRC checks for both apps. This remains an app-private format.
 
 ## Package and responsibilities
 
-Deploy all ten matching files under OS. Normal make targets stage them.
+Deploy all eleven matching files under OS. Normal make targets stage them.
 SAVE protects every basename below, including prefixed paths and mixed case.
 
 | File | Responsibility |
@@ -35,6 +35,7 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 | BASICIO.OVL | FOR setup/zero-trip scanning, GOSUB/RETURN, INPUT, DATA/READ/RESTORE, LIST and LED |
 | BASICSTR.OVL | String evaluation, INKEY$, numeric device queries, PRINT and common console/graphics PRINT formatting |
 | BASICMEM.OVL | DIM, sprite positioning, LOCATE, IF branch scanning, graphics TEXT and file-command parsing/protection |
+| BASICRTC.OVL | Read an MCP7940N snapshot for DATE$ and TIME$ (kind 20) |
 | BASICEXT.OVL | Prepare numeric expressions containing strings or functions (kind 19) |
 | BASICFIL.OVL | Checked LCD output, two sequential read channels, CIRCLE, bitmap scrolling and sprite image loading using shared native services |
 | FWRITE.OVL | FAT replacement from a callback or bank object through fixed workspace |
@@ -79,6 +80,12 @@ The string mailbox contains resolved targets, lengths, MID$ parameters and
 area. BASICMEM no longer reserves an unused 256-byte string buffer; BASICCTL owns old-value reads and atomic MID$ patching. A per-statement INKEY$ cache occupies the unused scratch tail, so
 repeated length/window parsing samples each source occurrence once. LOAD and
 pending commits never own scratch simultaneously. Code loads preserve it.
+
+BASICRTC has mask zero and no cache owner. It loads from SD for each
+clock request. The string evaluator scans for clock tokens before evaluating
+any operand, then resumes from the original cursor after the read. A 19-byte
+snapshot at the end of the expression workspace precedes the 32-byte transfer
+scratch. Compile-time bounds separate this from the key cache and string data.
 
 BASIC-B offsets $8000-$BFFF cache BASICSTR and $C000-$FFFE cache one of BASICMEM, BASICFIL and BASICEXT. Loading any of these clears all three validity bits before storing the new image.
 The inactive source object holds the engine at offset 0 and BASICIO at $4000;
@@ -176,14 +183,14 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 20
+## Private module format, version 21
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | BASIC role versions 20; shared writer and VI remain 12 |
+| 4 | BASIC role versions 21; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
 | 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices, 8 VI, 9 sequential files |
 | 7 | Reserved zero |
@@ -200,7 +207,7 @@ frontend's expected layout tuple. Older versions and wrong-CPU modules are
 rejected. Format 17 establishes the engine mutable-DATA prefix/immutable-suffix layout for bounded prefix restores; the frontend tracks page-rounded overwrite extents through every module and fully invalidates after the unpinned writer. Format 16 added the BASIC random seed; format 16 added two EOF flags and owned read handles to the private context; format 14 added the fixed transfer-capture callback and uses 64/96-byte
 source/value and snapshot transfers on 6502/Z80. Z80 restores use a separate
 256-byte buffer without changing the format. FWRITE retains its version-12 ABI for VI compatibility; all
-ten matching BASIC files must be deployed together.
+eleven matching BASIC files must be deployed together.
 
 ## Strings and numeric preparation
 

@@ -38,6 +38,10 @@ enum { BASIC_STRING_DISPLAY=2,BASIC_STRING_DISPLAY_READY,BASIC_STRING_READ };
 typedef char basic_string_mail_fits[(sizeof(basic_string_mail)<=BASIC_STRING_WORK_LIMIT)?1:-1];
 #ifdef JRE8BOS_APP
 #define basic_string_message (*(basic_string_mail*)0x4000U)
+typedef struct { unsigned char valid; char date[10],time[8]; } basic_clock_mail;
+#define BASIC_CLOCK_OFFSET (BASIC_STRING_WORK_LIMIT-sizeof(basic_clock_mail))
+#define basic_clock_message (*(basic_clock_mail*)(0x4000U+BASIC_CLOCK_OFFSET))
+unsigned char basic_clock_needed(basic*,unsigned char);
 #else
 extern basic_string_mail basic_string_message;
 #endif

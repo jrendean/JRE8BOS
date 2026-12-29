@@ -7,6 +7,7 @@ function Invoke-ModControlsFixtures {
     & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name pcm-stereo -Sources @('tests/mod/pcm_test.c','src/apps/utils/app_pcm.c','src/apps/utils/app_pcm_planar.c') -Definitions @('APP_PCM_CHANNELS=2') -SymbolPrefix pcm_test -Z80Define PCM_Z80_TEST -Z80Optimization 2
     & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-ui -Sources @('tests/mod/ui_test.c','src/apps/utils/app_mod_ui.c') -SymbolPrefix mod_ui_test -Z80Define MOD_UI_Z80_TEST -Z80Optimization 2
     & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-engine-half -Sources @('tests/mod/engine_test.c','src/apps/utils/app_mod.c','src/apps/utils/app_mod_fx.c','src/apps/utils/app_mod_prepare.c') -Definitions @('APP_MOD_PREPARE_SHIFT=1') -SymbolPrefix mod_engine_test -Z80Define MOD_ENGINE_Z80_TEST -Z80Optimization 2
+    & (Join-Path $PSScriptRoot 'test_portable_fixture.ps1') -Name mod-engine-full -Sources @('tests/mod/engine_test.c','src/apps/utils/app_mod.c','src/apps/utils/app_mod_fx.c','src/apps/utils/app_mod_prepare.c') -Definitions @('APP_MOD_PREPARE_SHIFT=0') -SymbolPrefix mod_engine_test -Z80Define MOD_ENGINE_Z80_TEST -Z80Optimization 2
 }
 if(!$ControlsOnly) { & (Join-Path $PSScriptRoot 'test_resource.ps1') }
 if(!$WarmOnly -and !$EofOnly -and !$ControlsOnly) {

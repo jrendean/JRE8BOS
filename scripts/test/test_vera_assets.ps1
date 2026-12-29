@@ -4,7 +4,7 @@ $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 # a short initializer. Hashes identify the verified upstream payloads.
 foreach($asset in @(
     @{Path='src/drivers/driver_vera_text.c';Symbol='vera_palette_data';Length=512;Hash='8405B23C61D7A8CCC7D92E6595D1C43C9F772E35EC66296C8ABFC1139F5CF52C'},
-    @{Path='src/drivers/font_cp437.c';Symbol='font_cp437_8x8';Length=2048;Hash='D571CD74915E17F7D8ABA802CE774811DB51E7E5B35F469AC060C4C6857B25AD'}
+    @{Path='src/drivers/font_cp437.c';Symbol='font_cp437_8x8';Length=2048;Hash='6A886626DB0168D2E1F661FB47F92D2FE8E8DE93F57A57FFBACB3FB0443B54A1'}
 )) {
     $source=Get-Content -LiteralPath (Join-Path $repo $asset.Path) -Raw
     $initializer=[regex]::Match($source,'(?s)\b'+$asset.Symbol+'\s*\[\d+\]\s*=\s*\{(.*?)\}').Groups[1].Value

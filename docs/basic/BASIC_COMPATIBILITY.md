@@ -54,7 +54,7 @@ BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 ## Launch and PRINT
 
 `BASIC [path]` uses one syntax for direct and stored programs. Use a matching
-private format 25 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
+private format 26 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
 to 8077 bytes and BASICSTR from 15087 to 15103. Z80 BASICCTL grew from 5195
@@ -159,14 +159,14 @@ BASIC evaluates `-7\2` as -3 and `10 MOD 4` as 2. The
 integer limits, zero divisors and an assignment using LEN. The default
 launch preserves the baseline program results above. Slash performs single-precision division. The gw-real case checks fractions and conversion to integer operands.
 
-BASICEXT handles expression preparation in private format 25. BASICSTR remains
+BASICEXT handles expression preparation in private format 26. BASICSTR remains
 responsible for string assignment and PRINT. The new role uses the existing
 file/media and memory cache slot, which can cause more SD reads when a program
 alternates those operations with prepared expressions. BASICNUM holds the expression evaluator and its scalar table in the auxiliary window.
 
 ## Required later slices
 
-The twelve-file format-25 package is documented in APP_OVERLAYS.md. Source
+The twelve-file format-26 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -195,7 +195,7 @@ use logical offsets and are not saved. Deploy all twelve matching package files.
   additional device queries. LCD output and read-only RTC functions are available. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-25 caches.
+  Separate historical version-10 measurements from the current format-26 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

@@ -28,9 +28,15 @@
 #define BASIC_SCALAR_OFFSET 0xFFFFU
 typedef struct { unsigned char variable; unsigned int offset; } basic_target;
 typedef struct { unsigned int row; unsigned char column; } basic_position;
+#ifdef JRE8BOS_APP
+#include "basic_real.h"
+typedef basic_single basic_number;
+#else
+typedef int basic_number;
+#endif
 typedef struct {
     basic_position resume;
-    int limit,step;
+    basic_number limit,step;
     unsigned char variable,call_depth;
 } basic_for_frame;
 typedef struct { basic_position resume; unsigned char for_depth; } basic_call_frame;
@@ -38,7 +44,6 @@ typedef struct basic basic;
 #ifdef JRE8BOS_APP
 /* The fixed arithmetic service calls the current overlay for a primary.
  * A statement cannot yield while this callback is live. */
-#include "basic_real.h"
 typedef basic_single (*basic_atom_fn)(basic*);
 typedef unsigned char (*basic_match_fn)(basic*,const char*);
 typedef struct {
@@ -49,6 +54,7 @@ typedef struct {
     basic_single (*literal)(basic*);
     basic_single* scalars;
     unsigned char* integer_name;
+    signed char (*order)(basic_single,basic_single);
 } basic_math_api;
 #endif
 /* Stores contain exact byte ranges, without a serialized NUL or native
@@ -86,7 +92,6 @@ struct basic {
     basic_position pc;
     unsigned int next_row;
     unsigned char running,flow,for_count,call_count;
-    basic_for_frame loops[BASIC_FOR_DEPTH];
     basic_call_frame calls[BASIC_CALL_DEPTH];
     basic_position data;
     unsigned char data_active,request,input_cr;
@@ -94,6 +99,8 @@ struct basic {
     unsigned char array_store,string_store,pending,eval_peak;
     unsigned int random_seed;
     unsigned char clock_resume;
+    /* Rarely touched frames follow the hot expression and array state. */
+    basic_for_frame loops[BASIC_FOR_DEPTH];
     void (*transfer_capture)(void); /* Fixed app callback immediately before its bounce buffer. */
     /* Keep frequently accessed execution fields within short indexed reach.
      * Only the scratch array grows; every byte remains in fixed frontend RAM. */

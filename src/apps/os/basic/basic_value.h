@@ -34,10 +34,8 @@ unsigned char basic_numeric_function(const char**);
 unsigned char basic_input_kind(basic*);
 unsigned char basic_parse_target(basic*,basic_target*);
 #ifdef JRE8BOS_APP
-typedef basic_single basic_number;
 #define BASIC_CELL_SHIFT(b,v) ((b)->host.math->integer_name[v]?1U:2U)
 #else
-typedef int basic_number;
 #define BASIC_CELL_SHIFT(b,v) 1U
 #endif
 basic_number basic_value_get(basic*,const basic_target*);

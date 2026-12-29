@@ -66,29 +66,49 @@ static void call_statement(register basic* b,unsigned char request) {
         frame->for_depth=b->for_count; b->jump=target;
     }
 }
+#ifdef JRE8BOS_APP
+#define LOOP_ONE 0x81000000UL
+#define LOOP_EXPRESSION basic_result
+#else
+#define LOOP_ONE 1
+#define LOOP_EXPRESSION basic_expression
+#endif
 static void for_statement(register basic* b) {
-    int start,limit,step=1; unsigned char variable,i; basic_for_frame* frame;
+    basic_number start,limit,step=LOOP_ONE; unsigned char variable,i; basic_for_frame* frame;
     basic_spaces(b); variable=(unsigned char)(basic_upper(*b->cursor)-'A');
     if(variable>=26) { b->error=BASIC_SYNTAX; return; }
     ++b->cursor; basic_spaces(b);
     if(*b->cursor!='=') { b->error=BASIC_SYNTAX; return; }
-    ++b->cursor; start=basic_expression(b);
+    ++b->cursor; start=LOOP_EXPRESSION(b);
     if(b->error) return;
     if(!basic_word(b,"TO")) { b->error=BASIC_SYNTAX; return; }
-    limit=basic_expression(b); if(b->error) return;
-    if(basic_word(b,"STEP")) step=basic_expression(b);
+    limit=LOOP_EXPRESSION(b); if(b->error) return;
+    if(basic_word(b,"STEP")) step=LOOP_EXPRESSION(b);
     if(b->error) return;
     basic_spaces(b); if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
-    if(!step) { b->error=BASIC_RANGE; return; }
+
     if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
     for(i=0;i<b->for_count;++i) if(b->loops[i].variable==variable) { b->error=BASIC_LOOP; return; }
     if(b->for_count==BASIC_FOR_DEPTH) { b->error=BASIC_STACK; return; }
 #ifdef JRE8BOS_APP
-    b->host.math->scalars[variable]=b->host.math->number(start);
+    if(b->host.math->integer_name[variable]) {
+        int n;
+        b->error=b->host.math->integer(start,&n); if(b->error) return;
+        start=b->host.math->number(n);
+        b->error=b->host.math->integer(limit,&n); if(b->error) return;
+        limit=b->host.math->number(n);
+        b->error=b->host.math->integer(step,&n); if(b->error) return;
+        step=b->host.math->number(n);
+    }
+    if(!step) { b->error=BASIC_RANGE; return; }
+    b->host.math->scalars[variable]=start;
+    if(b->host.math->order(start,limit)==((step&0x00800000UL)?-1:1))
 #else
+    if(!step) { b->error=BASIC_RANGE; return; }
     b->variables[variable]=start;
+    if(step>0?start>limit:start<limit)
 #endif
-    if(step>0?start>limit:start<limit) { b->pending=(unsigned char)(BASIC_PENDING_SKIP+variable); return; }
+    { b->pending=(unsigned char)(BASIC_PENDING_SKIP+variable); return; }
     frame=&b->loops[b->for_count++];
     frame->resume.row=*b->cursor==':'?b->pc.row:b->next_row;
     frame->resume.column=*b->cursor==':'?(unsigned char)(b->cursor-b->text+1):0;
@@ -230,7 +250,7 @@ static void skip_loop(register basic* b,basic_source_read read,unsigned char var
 static void while_statement(register basic* b,basic_source_read read,unsigned char closing) {
     basic_for_frame* frame;
     unsigned char column;
-    int condition;
+    basic_number condition;
     if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
     if(closing) {
         basic_spaces(b);
@@ -245,7 +265,7 @@ static void while_statement(register basic* b,basic_source_read read,unsigned ch
     column=(unsigned char)(b->cursor-b->text);
     while(column && (b->text[column-1]==' ' || b->text[column-1]=='\t')) --column;
     column-=5; /* WHILE */
-    condition=basic_expression(b); basic_spaces(b);
+    condition=LOOP_EXPRESSION(b); basic_spaces(b);
     if(b->error) return;
     if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
     if(!condition) { skip_loop(b,read,BASIC_WHILE_FRAME); return; }

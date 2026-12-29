@@ -493,6 +493,23 @@ int main(int argc,char **argv)
         offset=command("IF 1 GOTO PRINT 9\r","Ready");CHECK(strstr(serial+offset,"? Syntax error"));
         command("BYE\r","A:\\>"); goto finished;
     }
+    if(!strcmp(test,"gw-steps")) {
+        command("10 FOR F=-.5 TO .5 STEP .25:? F;:NEXT F:?\r","Ready");
+        command("20 FOR X=.5 TO -.5 STEP -.5:? X;:NEXT X:?\r","Ready");
+        command("30 FOR N=1 TO 0 STEP .25:? 99:NEXT N\r","Ready");
+        command("32 Q=.125:WHILE Q:Q=0:PRINT 77:WEND\r","Ready");
+        command("35 IF .1 THEN PRINT \"FRACTION TRUE\"\r","Ready");
+        command("40 FOR R=.25 TO .5 STEP .25:FOR K%=1 TO 2:? R*K%;:NEXT K%:NEXT R:END\r","Ready");
+        offset=command("RUN\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n-.5 -.25  0  .25  .5 \r\n"));
+        CHECK(strstr(serial+offset,"\r\n .5  0 -.5 \r\n"));
+        CHECK(strstr(serial+offset," 77 ") && strstr(serial+offset,"FRACTION TRUE") && !strstr(serial+offset," 99 "));
+        CHECK(strstr(serial+offset," .25  .5  .5  1 "));
+        command("NEW\r","Ready");
+        command("10 FOR I%=1 TO 2 STEP .25:NEXT I%\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error in 10"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"gw-fields")) {
         offset=command("? 1.25E2;5e-1;3E+1;2!\r","Ready");
         CHECK(strstr(serial+offset,"\r\n 125  .5  30  2 \r\nReady"));
@@ -1501,7 +1518,7 @@ int main(int argc,char **argv)
         offset=command("PRINT A(2)\r","Ready"); CHECK(strstr(serial+offset," 2 \r\n"));
         command("A(1)=123\r","Ready");
         offset=command("A(1)=1/0\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
-        offset=command("A(1)=32767+1\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("A(1)=1E39\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("A(1) 5\r","Ready"); CHECK(strstr(serial+offset,"Syntax error"));
         offset=command("PRINT A(1)\r","Ready"); CHECK(strstr(serial+offset," 123 \r\n"));
         offset=command("A(1)=7 PRINT 987\r","Ready");
@@ -1563,7 +1580,7 @@ int main(int argc,char **argv)
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Control stack full in 10"));
         command("NEW\r","Ready"); command("10 RETURN\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"RETURN without GOSUB in 10"));
-        command("NEW\r","Ready"); command("10 FOR I=32767 TO 32767:NEXT I\r","Ready");
+        command("NEW\r","Ready"); command("10 FOR I%=32767 TO 32767:NEXT I%\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error in 10"));
         command("NEW\r","Ready"); command("10 FOR I=2 TO 1:PRINT 9\r","Ready");
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"FOR/NEXT error in 10"));

@@ -420,6 +420,13 @@ static arithmetic_value sum(register basic *b)
 #endif
     }
 }
+#ifdef BASIC_MATH_MODULE
+static signed char order(basic_single a,basic_single v) {
+    if(a==v) return 0;
+    if((a^v)&0x00800000UL) return (a&0x00800000UL)?-1:1;
+    return (a<v) ^ ((a&0x00800000UL)!=0)?-1:1;
+}
+#endif
 static arithmetic_value evaluate(register basic *b)
 {
     arithmetic_value a=sum(b),v; char op,second=0;
@@ -429,11 +436,7 @@ static arithmetic_value evaluate(register basic *b)
     if(*b->cursor=='=' || (op=='<' && *b->cursor=='>')) second=*b->cursor++;
     v=sum(b);
 #ifdef BASIC_MATH_MODULE
-    if(a!=v) {
-        if((a^v)&0x00800000UL) second=basic_compare((a&0x00800000UL)?-1:1,op,second);
-        else second=basic_compare((a<v) ^ ((a&0x00800000UL)!=0)?-1:1,op,second);
-    } else second=basic_compare(0,op,second);
-    return second?basic_from_int(-1):0;
+    return basic_compare(order(a,v),op,second)?basic_from_int(-1):0;
 #else
     return basic_compare(a<v?-1:a>v?1:0,op,second);
 #endif
@@ -485,7 +488,7 @@ static basic_single literal(basic* b) {
     }
     return v;
 }
-const basic_math_api app_overlay_api={dispatch,basic_from_int,basic_to_int,basic_calculate,literal,scalars,integer_name};
+const basic_math_api app_overlay_api={dispatch,basic_from_int,basic_to_int,basic_calculate,literal,scalars,integer_name,order};
 #else
 int expression(register basic* b) { return evaluate(b); }
 #endif

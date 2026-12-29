@@ -61,7 +61,7 @@ static void check(unsigned int bytes,unsigned char failure) {
     unsigned char* payload=(unsigned char*)APP_OVERLAY_BASE;
     length=bytes; fault=failure; opened=closed=0; captures=payload_reads=last_payload_capture=0;
     memset(file_header,0,sizeof file_header); memcpy(file_header,"J8OV",4);
-    file_header[4]=fault==OLD_VERSION?24:25;
+    file_header[4]=fault==OLD_VERSION?25:26;
 #ifdef _Z80
     file_header[5]=fault==WRONG_CPU?1:2;
 #else

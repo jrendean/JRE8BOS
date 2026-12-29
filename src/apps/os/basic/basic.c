@@ -24,7 +24,7 @@ static unsigned char BASIC_VALUE_CALL direct_end(basic* b) BASIC_VALUE_CALL_END 
 }
 
 static void next_statement(basic* b) {
-    unsigned char variable=255; int value; basic_for_frame* frame;
+    unsigned char variable=255; basic_number value; basic_for_frame* frame;
     spaces(b);
     if(letter(*b->cursor)) { variable=(unsigned char)(upper(*b->cursor)-'A'); ++b->cursor; }
     if(!statement_end(b)) return;
@@ -35,19 +35,23 @@ static void next_statement(basic* b) {
         b->error=BASIC_LOOP; return;
     }
 #ifdef JRE8BOS_APP
-    b->error=b->host.math->integer(b->host.math->scalars[frame->variable],&value);
+    value=b->host.math->scalars[frame->variable];
+    b->error=b->host.math->apply(&value,frame->step,'+');
     if(b->error) return;
-    value=checked(b,(long)value+frame->step);
+    if(b->host.math->integer_name[frame->variable]) {
+        int n;
+        b->error=b->host.math->integer(value,&n); if(b->error) return;
+        value=b->host.math->number(n);
+    }
+    b->host.math->scalars[frame->variable]=value;
+    if(b->host.math->order(value,frame->limit)!=((frame->step&0x00800000UL)?-1:1))
 #else
     value=checked(b,(long)b->variables[frame->variable]+frame->step);
-#endif
     if(b->error) return;
-#ifdef JRE8BOS_APP
-    b->host.math->scalars[frame->variable]=b->host.math->number(value);
-#else
     b->variables[frame->variable]=value;
+    if(frame->step>0?value<=frame->limit:value>=frame->limit)
 #endif
-    if(frame->step>0?value<=frame->limit:value>=frame->limit) {
+    {
         b->pc=frame->resume; b->flow=1;
     } else --b->for_count;
 }
@@ -98,7 +102,12 @@ static unsigned char statement(register basic *b)
     case COMMAND_DATA: skip_statement(b); break;
     case COMMAND_IF:
         if(!b->running) b->pc.column=1;
+        /* A nonzero fraction is true even when its nearest integer is zero. */
+#ifdef JRE8BOS_APP
+        value=(basic_result(b)!=0);
+#else
         value=expression(b);
+#endif
         /* An untaken GOTO is skipped by the same ELSE scanner as THEN.
          * Leave the keyword for normal target validation on the taken arm. */
         if(!word(b,"THEN") && !basic_token(b->cursor,"GOTO")) b->error=BASIC_SYNTAX;

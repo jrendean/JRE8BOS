@@ -55,7 +55,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-25 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-26 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -457,7 +457,7 @@ without LET and numbered-line editing are also supported syntax.
 | GOTO | `GOTO line-number` | Stored program; a direct jump reports Unsupported |
 | GOSUB | `GOSUB line-number` | Stored program; calls a subroutine |
 | RETURN | `RETURN` | Stored program; returns from the latest GOSUB |
-| FOR, TO, STEP | `FOR variable=start TO limit [STEP increment]` | Stored program; bounded integer loop |
+| FOR, TO, STEP | `FOR variable=start TO limit [STEP increment]` | Stored program; single-precision bounds and increment, including negative steps |
 | NEXT | `NEXT [variable]` | Stored program; advances the innermost loop |
 | INPUT | `INPUT ["prompt";] reference` or `INPUT ["prompt";] A$` | Direct execution or stored program; one number or whole string per line |
 | DATA | `DATA literal {, literal}...` | Stored declarations scanned by READ; direct use is a no-op |
@@ -777,8 +777,9 @@ Ctrl-C to interrupt a running loop. Direct-mode loops report Unsupported.
 ```
 
 This prints `1`, `2`, `3`, `3`, `2`, `1`, on separate lines. The loop variable
-is one numeric letter A..Z. Start, limit and optional increment are integer
-expressions in -32768..32767. The default STEP is 1; STEP 0 gives Range/depth
+is a numeric scalar. Ordinary counters keep fractional starts, limits and steps.
+For a % counter, the three expressions convert to signed 16-bit values before
+entry. The default STEP is 1. A step that converts to zero gives Range/depth
 error. The three expressions are evaluated once, left to right, before the
 start value is assigned. Subsequent changes to variables used in the limit or
 step expressions do not change the captured limit/increment.
@@ -796,8 +797,10 @@ limit. If still inside the interval, execution resumes immediately after FOR.
 Otherwise the loop closes and execution continues after NEXT. The variable
 retains the value that ended the loop. Assigning the variable in the body is
 allowed and changes the value used by the next increment. Addition is checked:
-`FOR I=32767 TO 32767:NEXT I` gives Range/depth error at NEXT because 32768
-cannot be represented, even though it would have ended the loop.
+`FOR I%=32767 TO 32767:NEXT I%` gives Range/depth error at NEXT because 32768
+exceeds the integer range. An unsuffixed counter can store 32768. Real loops
+retain fractional limits and increments, including negative steps. IF and WHILE
+take every nonzero value as true, including fractions smaller than one half.
 
 NEXT with no variable selects the innermost active loop in the current call.
 An explicit variable must match that loop. NEXT without such a loop, a wrong
@@ -1427,7 +1430,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-25 package: BASIC.COM,
+services as GAME. Install the complete matching format-26 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL, BASICNUM.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input

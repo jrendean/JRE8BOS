@@ -38,7 +38,7 @@ case gw-real covers both operations, rounding at % assignments, comparison,
 error preservation and a numbered SAVE/LOAD round trip. The standalone
 [arithmetic tests](../../tests/basic/real.c) check bit patterns on both CPUs.
 
-Private format 25 keeps the parser and its scalar storage in BASICNUM
+Private format 26 keeps the parser and its scalar storage in BASICNUM
 ($1000..$25FF). Keep the $7D00 overlay ceiling, 512-byte stack reserve, source
 capacity, board services and four catalog slots.
 

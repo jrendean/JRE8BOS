@@ -45,8 +45,11 @@ capacity, board services and four catalog slots.
 The source service now shares the device image slot. Both CPUs passed
 four warm runs with no SD reads (scalar, array, string and function).
 
-The next real-number prototype should measure the arithmetic kernel separately
-on each CPU. Cover PRINT 7/2, assignment, comparison, conversions, array
+The [single-precision kernel](../../src/apps/os/basic/basic_real.c) passes
+the same bit-exact conversion, arithmetic and limit probes on both CPU simulators.
+It uses 32-bit intermediates and a four-byte value. Linking the kernel with the integer operator parser used 4,590 bytes on
+6502 and 4,002 on Z80, including BSS. This measurement excludes the new
+parser and formatter. Check PRINT 7/2, assignment, comparison, conversions, array
 elements, errors and SAVE/LOAD before enabling real values. Preserve checked
 16-bit integer paths for % targets and hardware arguments. The two numeric
 array layouts are documented under [DIM](BASIC_REFERENCE.md#dim-and-array-references).

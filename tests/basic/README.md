@@ -1,3 +1,10 @@
+## Numeric primitives
+
+`make test_basic` runs the same four-byte numeric tests on both CPU simulators.
+The vectors check exact bit patterns, close cancellation, rounding halfway
+to the next value, negative results, underflow, overflow and division by zero.
+Source-level behavior has its own emulator expectations below.
+
 ## GW-BASIC source comparisons
 
 The 24-series package loads BASICNUM once at startup. Test missing,

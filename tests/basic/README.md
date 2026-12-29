@@ -1,5 +1,8 @@
 ## GW-BASIC source comparisons
 
+`-Case gw-loops` checks nested skipped loops, re-evaluated string conditions,
+computed branches, indexed calls and a /GW targeted RETURN in stored programs.
+
 `-Case rtc` checks DATE$ and TIME$ against emulated clock registers, snapshots,
 substring handling, stopped and unpowered clocks, and recovery.
 

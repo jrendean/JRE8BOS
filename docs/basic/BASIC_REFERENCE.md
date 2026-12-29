@@ -679,11 +679,39 @@ pending call reports RETURN without GOSUB. A ninth pending call reports Control
 stack full. Valid direct-mode GOSUB/RETURN report Unsupported; they do not run
 or resume a program. Extra arguments or trailing text produce Syntax error.
 
-RETURN discards unfinished FOR loops started inside that call and preserves
+RETURN discards unfinished FOR and WHILE loops started inside that call and preserves
 the caller's loops. NEXT in a subroutine cannot advance a caller's loop. END,
 STOP and reaching the end of the source terminate the whole program, including
 when inside a subroutine; they do not imply RETURN. Each RUN, error or Ctrl-C
 termination discards all control frames. CONT is not implemented.
+
+### ON selection and WHILE loops
+
+```basic
+10 A=0
+20 WHILE A<3
+30 A=A+1
+40 ON A GOSUB 100,110,120
+50 WEND
+60 END
+100 PRINT "FIRST":RETURN
+110 PRINT "SECOND":RETURN
+120 PRINT "LAST":RETURN
+```
+
+ON evaluates an integer selector once. GOTO jumps to the selected line and
+GOSUB saves the continuation following the entire list. Targets are literal
+line numbers. Counting starts at one. Zero and values beyond the list fall
+through. Values outside 0..255 give Range/depth error. All entries must parse
+but only the selected line must exist. With `/GW`, `RETURN 60` pops a call
+and continues at line 60. Plain RETURN resumes the saved continuation.
+
+WHILE tests its expression before each iteration. A false result skips to
+the statement after the matching WEND. Statements can share a line or span
+several numbered lines. The zero-trip scan skips quoted text and REM comments
+and tracks nested WHILE statements. WEND closes only the innermost WHILE in
+the current call. FOR and WHILE share the eight active loop slots. Use
+Ctrl-C to interrupt a running loop. Direct-mode loops report Unsupported.
 
 ### FOR ... TO ... STEP and NEXT
 
@@ -1073,8 +1101,7 @@ The final LF is optional; when absent, LOAD appends one and it must still fit
 the total source limit. An empty file is valid.
 
 LOAD validates record structure and capacity, not every statement's syntax.
-For example, `10 WHILE A<3` can load, but fails with a syntax error when RUN
-reaches it because WHILE is not implemented. Successful loading replaces the
+For example, `10 WHILE A<` can load, but RUN reports a syntax error on that line. Successful loading replaces the
 whole program; there is no MERGE, partial import or automatic RUN.
 
 Managed emulator images are refreshed from `output/sd/<cpu>` by the build
@@ -1098,6 +1125,7 @@ shell with nonzero status. The displayed messages are:
 | Break | Ctrl-C received at a statement checkpoint |
 | File error | Failed open/read/write, invalid source bytes, missing path, disk/directory full, denied/protected target, invalid writer module, or oversized input file |
 | Unsupported | Direct-mode jump, GOSUB/RETURN or FOR/NEXT; a missing device callback in an embedding host |
+| WHILE/WEND error | Missing terminator during a zero-trip scan, unmatched WEND or WEND across a call or FOR boundary |
 | FOR/NEXT error | NEXT has no loop in the current call, wrong/reused active variable, or skipped FOR has no matching NEXT |
 | RETURN without GOSUB | RETURN has no pending call |
 | Control stack full | More than eight active FOR loops or eight pending GOSUB calls |

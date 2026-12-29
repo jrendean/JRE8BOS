@@ -322,6 +322,25 @@ int main(int argc,char **argv)
         goto finished;
     }
     command("BASIC\r","Ready");
+    if(!strcmp(test,"gw-loops")) {
+        command("10 S$=\"ABC\":A=0\r","Ready");
+        command("20 WHILE LEN(S$)>0:ON LEN(S$) GOSUB 110,120,130\r","Ready");
+        command("30 S$=RIGHT$(S$,LEN(S$)-1):WEND\r","Ready");
+        command("40 WHILE 0:WHILE 1:PRINT 1/0:WEND:WEND\r","Ready");
+        command("50 ON A-4 GOTO 60,70:END\r","Ready");
+        command("60 PRINT \"BAD\":END\r","Ready");
+        command("70 PRINT A:END\r","Ready");
+        command("110 A=A+1:RETURN\r","Ready");
+        command("120 A=A+2:RETURN\r","Ready");
+        command("130 A=A+3:RETURN\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\n6\r\nReady"));
+        command("BYE\r","A:\\>"); command("BASIC /GW\r","Ready");
+        command("10 ON 2 GOSUB 100,200:PRINT 0:END\r","Ready");
+        command("20 PRINT \"TARGET\":END\r","Ready");
+        command("100 RETURN\r","Ready"); command("200 RETURN 20\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"\r\nTARGET\r\nReady"));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"rtc")) {
         unsigned char* regs=machine->gpio.rtc.regs;
         regs[0]=0x80; regs[1]=0x37; regs[2]=0x21; regs[3]=0x29;

@@ -227,6 +227,29 @@ int main(void) {
 #ifdef BASIC_FLOW_TESTS
 #ifndef BASIC_FLOW_IO_TESTS
 static void flow_tests(void) {
+#ifdef BASIC_WHILE_TESTS
+    submit("WHILE 1",BASIC_UNSUPPORTED); submit("WEND",BASIC_UNSUPPORTED);
+    flow_program("10 A=1:WHILE A<4:PRINT A;:A=A+1:WEND:PRINT A\n",0,"1234\n");
+    flow_program("10 WHILE 0:PRINT \"WEND\":WHILE X:WEND\n20 REM WEND\n30 WEND:PRINT 9\n",0,"9\n");
+    flow_program("10 WHILE A<2:FOR I=1 TO 2:PRINT I;:NEXT:A=A+1:WEND:PRINT A\n",0,"12122\n");
+    flow_program("10 FOR I=1 TO 2:A=0:WHILE A<I:A=A+1:WEND:PRINT A;:NEXT:END\n",0,"12");
+    flow_program("10 WEND\n",BASIC_WHILE_ERROR,"");
+    flow_program("10 WHILE 0\n20 PRINT 5\n",BASIC_WHILE_ERROR,"");
+    flow_program("10 WHILE 1:NEXT\n",BASIC_LOOP,"");
+    flow_program("10 WHILE 1:GOSUB 30:END\n30 WEND\n",BASIC_WHILE_ERROR,"");
+    flow_program("10 ON 1+1 GOTO 99,30,40\n20 END\n30 PRINT 7:END\n40 PRINT 8\n",0,"7\n");
+    flow_program("10 ON 0 GOTO 999:ON 3 GOSUB 111,333:PRINT 4\n",0,"4\n");
+    flow_program("10 ON 1 GOSUB 100,200:PRINT 4:END\n100 PRINT 2;:RETURN\n200 END\n",0,"24\n");
+    flow_program("10 ON -1 GOTO 20\n",BASIC_RANGE,"");
+    flow_program("10 ON 256 GOSUB 20\n",BASIC_RANGE,"");
+    flow_program("10 ON 1 GOTO 20,:PRINT 3\n20 END\n",BASIC_SYNTAX,"");
+    flow_program("10 ON 2 GOTO 20,123\n20 END\n",BASIC_MISSING_LINE,"");
+    flow_program("10 WHILE 1:GOSUB 30:END\n30 WHILE 1:RETURN\n",0,"");
+    flow_program("10 WHILE 1:WEND\n",BASIC_BREAK,"");
+    b.gw=1;
+    flow_program("10 ON 1 GOSUB 100:END\n20 PRINT 7:END\n100 RETURN 20\n",0,"7\n");
+    b.gw=0;
+#else
     submit("FOR I=1 TO 3",BASIC_UNSUPPORTED); submit("NEXT",BASIC_UNSUPPORTED);
     submit("GOSUB 10",BASIC_UNSUPPORTED); submit("RETURN",BASIC_UNSUPPORTED);
     submit("GOSUB 0",BASIC_RANGE); submit("GOSUB 32768",BASIC_RANGE);
@@ -271,6 +294,7 @@ static void flow_tests(void) {
     flow_program("10 FOR I=1 TO 2:GOTO 10\n",BASIC_LOOP,"");
     flow_program("10 FOR I=1 TO 2:STOP:NEXT I\n",0,"");
     flow_program("10 FOR I=1 TO 2:GOTO 20\n20 GOTO 20\n",BASIC_BREAK,"");
+#endif
     submit("NEW",0);
 }
 #else

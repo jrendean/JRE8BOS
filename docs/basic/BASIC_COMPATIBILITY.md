@@ -90,9 +90,9 @@ ordinary console still emits directly.
 | String functions | LEN/ASC/VAL return integers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
 | Integer math/random | ABS/SGN, two-argument MOD, RANDOMIZE and bounded RND; deterministic 16-bit stream, checked errors, prepared results retained during reparsing |
 | Output | `PRINT` or `?` numeric and string expressions; semicolon concatenates/suppresses final newline; comma inserts one space by default or advances to the next zone with /GW |
-| Flow | `REM`, colon-separated statements, `GOTO line`, `IF expr GOTO line [ELSE arm]`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
-| Loops | `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
-| Subroutines | `GOSUB line`, `RETURN`; same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
+| Flow | `REM`, colon-separated statements, `GOTO line`, `ON n GOTO list`, `IF expr GOTO line [ELSE arm]`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
+| Loops | `WHILE expression` and `WEND`, `FOR A=start TO limit [STEP increment]`, `NEXT [A]`; captured bounds/step, inclusive signed loops, zero-iteration skips; eight active loops |
+| Subroutines | `GOSUB line`, `ON n GOSUB list`, `RETURN` and optional target under /GW. same-line/next-line continuation, eight nested/recursive calls, shared variables; RETURN unwinds callee loops |
 | Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal integer or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |
 | Program data | Mixed integer/quoted-string `DATA` lists, `READ A[,B$(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |

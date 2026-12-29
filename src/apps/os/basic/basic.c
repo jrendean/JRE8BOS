@@ -31,7 +31,7 @@ static void next_statement(basic* b) {
     if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
     if(!b->for_count) { b->error=BASIC_LOOP; return; }
     frame=&b->loops[b->for_count-1];
-    if(frame->call_depth!=b->call_count || (variable!=255 && variable!=frame->variable)) {
+    if(frame->variable==BASIC_WHILE_FRAME || frame->call_depth!=b->call_count || (variable!=255 && variable!=frame->variable)) {
         b->error=BASIC_LOOP; return;
     }
     value=checked(b,(long)b->variables[frame->variable]+frame->step);
@@ -49,7 +49,7 @@ enum { COMMAND_REM=80,COMMAND_END,COMMAND_GOTO,COMMAND_NEXT,COMMAND_DATA,
     X("PRINT",BASIC_REQUEST_PRINT) X("REM",COMMAND_REM) \
     X("END",COMMAND_END) X("STOP",COMMAND_END) X("GOTO",COMMAND_GOTO) \
     X("GOSUB",BASIC_REQUEST_GOSUB) X("RETURN",BASIC_REQUEST_RETURN) X("FOR",BASIC_REQUEST_FOR) \
-    X("NEXT",COMMAND_NEXT) X("INPUT",BASIC_REQUEST_INPUT) \
+    X("NEXT",COMMAND_NEXT) X("WHILE",BASIC_REQUEST_WHILE) X("WEND",BASIC_REQUEST_WEND) X("ON",BASIC_REQUEST_ON) X("INPUT",BASIC_REQUEST_INPUT) \
     X("READ",BASIC_REQUEST_READ) X("RESTORE",BASIC_REQUEST_RESTORE) \
     X("DIM",BASIC_REQUEST_DIMENSION) X("DATA",COMMAND_DATA) \
     X("IF",COMMAND_IF) X("ELSE",COMMAND_ELSE) X("LED",BASIC_REQUEST_LED) \

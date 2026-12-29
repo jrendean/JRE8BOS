@@ -24,10 +24,27 @@ static unsigned char keyword(const char** cursor,const char* text) {
 }
 static void output(basic* b,const char* p) { while(*p) b->host.putc(*p++); }
 
-static void call_statement(basic* b,unsigned char returning) {
-    basic_call_frame* frame; unsigned int target=0;
+#if defined(__CC65__) && defined(BASIC_CACHE_INPUT)
+#pragma register-vars (on)
+#endif
+static void call_statement(register basic* b,unsigned char request) {
+    basic_call_frame* frame; unsigned int target=0,destination;
+    unsigned char returning=(unsigned char)(request==BASIC_REQUEST_RETURN),sub=1;
+    int choice;
     basic_spaces(b);
-    if(!returning) {
+    if(request==BASIC_REQUEST_ON) {
+        choice=basic_expression(b); if(b->error) return;
+        if(choice<0 || choice>255) { b->error=BASIC_RANGE; return; }
+        if(basic_word(b,"GOTO")) sub=0;
+        else if(!basic_word(b,"GOSUB")) { b->error=BASIC_SYNTAX; return; }
+        for(;;) {
+            destination=basic_line_number(b); if(b->error) return;
+            if(--choice==0) target=destination;
+            basic_spaces(b);
+            if(*b->cursor!=',') break;
+            ++b->cursor;
+        }
+    } else if(!returning || (b->gw && !basic_boundary(b->cursor))) {
         target=basic_line_number(b); if(b->error) return;
     }
     basic_spaces(b);
@@ -36,8 +53,12 @@ static void call_statement(basic* b,unsigned char returning) {
     if(returning) {
         if(!b->call_count) { b->error=BASIC_RETURN; return; }
         frame=&b->calls[--b->call_count];
-        b->for_count=frame->for_depth; b->pc=frame->resume; b->flow=1;
+        b->for_count=frame->for_depth;
+        if(target) b->jump=target;
+        else { b->pc=frame->resume; b->flow=1; }
     } else {
+        if(!target) return;
+        if(!sub) { b->jump=target; return; }
         if(b->call_count==BASIC_CALL_DEPTH) { b->error=BASIC_STACK; return; }
         frame=&b->calls[b->call_count++];
         frame->resume.row=*b->cursor==':'?b->pc.row:b->next_row;
@@ -45,7 +66,7 @@ static void call_statement(basic* b,unsigned char returning) {
         frame->for_depth=b->for_count; b->jump=target;
     }
 }
-static void for_statement(basic* b) {
+static void for_statement(register basic* b) {
     int start,limit,step=1; unsigned char variable,i; basic_for_frame* frame;
     basic_spaces(b); variable=(unsigned char)(basic_upper(*b->cursor)-'A');
     if(variable>=26) { b->error=BASIC_SYNTAX; return; }
@@ -140,7 +161,7 @@ static const char* body(const char* p) {
 }
 /* Lexical zero-trip scan belongs with FOR setup and its existing source reader.
  * Inspect control tokens in IF clauses without evaluating skipped expressions. */
-static void skip_loop(basic* b,basic_source_read read,unsigned char variable) {
+static void skip_loop(register basic* b,basic_source_read read,unsigned char variable) {
     unsigned int row=*b->cursor==':'?b->pc.row:b->next_row,next,nesting=1;
     unsigned char column=*b->cursor==':'?(unsigned char)(b->cursor-b->text+1):0;
     const char* p;
@@ -152,11 +173,11 @@ static void skip_loop(basic* b,basic_source_read read,unsigned char variable) {
             if(*p=='"') { ++p; while(*p && *p!='"') ++p; if(*p) ++p; continue; }
             if(letter(*p)) {
                 if(keyword(&p,"REM")) break;
-                if(keyword(&p,"FOR")) { ++nesting; continue; }
-                if(keyword(&p,"NEXT")) {
+                if(keyword(&p,variable==BASIC_WHILE_FRAME?"WHILE":"FOR")) { ++nesting; continue; }
+                if(keyword(&p,variable==BASIC_WHILE_FRAME?"WEND":"NEXT")) {
                     if(--nesting==0) {
                         p=spaces(p);
-                        if(letter(*p)) {
+                        if(variable!=BASIC_WHILE_FRAME && letter(*p)) {
                             if(upper(*p++)!=(char)('A'+variable)) { b->error=BASIC_LOOP; return; }
                         }
                         p=spaces(p); if(!basic_boundary(p)) { b->error=BASIC_SYNTAX; return; }
@@ -171,7 +192,38 @@ static void skip_loop(basic* b,basic_source_read read,unsigned char variable) {
         }
         row=next; column=0;
     }
-    b->error=BASIC_LOOP;
+    b->error=variable==BASIC_WHILE_FRAME?BASIC_WHILE_ERROR:BASIC_LOOP;
+}
+/* WHILE re-enters the original keyword so the engine fetches unmodified
+ * source and reevaluates prepared expressions on each iteration. */
+static void while_statement(register basic* b,basic_source_read read,unsigned char closing) {
+    basic_for_frame* frame;
+    unsigned char column;
+    int condition;
+    if(!b->running) { b->error=BASIC_UNSUPPORTED; return; }
+    if(closing) {
+        basic_spaces(b);
+        if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+        if(!b->for_count) goto unmatched;
+        frame=&b->loops[b->for_count-1];
+        if(frame->variable!=BASIC_WHILE_FRAME || frame->call_depth!=b->call_count) goto unmatched;
+        --b->for_count;
+        b->pc=frame->resume; b->flow=1; return;
+    }
+    /* The engine consumes spaces after the dispatch keyword. */
+    column=(unsigned char)(b->cursor-b->text);
+    while(column && (b->text[column-1]==' ' || b->text[column-1]=='\t')) --column;
+    column-=5; /* WHILE */
+    condition=basic_expression(b); basic_spaces(b);
+    if(b->error) return;
+    if(!basic_boundary(b->cursor)) { b->error=BASIC_SYNTAX; return; }
+    if(!condition) { skip_loop(b,read,BASIC_WHILE_FRAME); return; }
+    if(b->for_count==BASIC_FOR_DEPTH) { b->error=BASIC_STACK; return; }
+    frame=&b->loops[b->for_count++];
+    frame->variable=BASIC_WHILE_FRAME; frame->call_depth=b->call_count;
+    frame->resume.row=b->pc.row; frame->resume.column=column;
+    return;
+unmatched: b->error=BASIC_WHILE_ERROR;
 }
 static const char* skip(const char* p) {
     unsigned char quoted=0;
@@ -300,8 +352,10 @@ void basic_io_execute(basic* b,basic_source_read read) {
         }
     }
 
-    else if(request==BASIC_REQUEST_GOSUB || request==BASIC_REQUEST_RETURN)
-        call_statement(b,(unsigned char)(request==BASIC_REQUEST_RETURN));
+    else if(request==BASIC_REQUEST_GOSUB || request==BASIC_REQUEST_RETURN || request==BASIC_REQUEST_ON)
+        call_statement(b,request);
+    else if(request==BASIC_REQUEST_WHILE || request==BASIC_REQUEST_WEND)
+        while_statement(b,read,(unsigned char)(request==BASIC_REQUEST_WEND));
     else if(request==BASIC_REQUEST_LED) led_statement(b);
 #ifndef BASIC_IO_MODULE
     else if(request==BASIC_REQUEST_DEVICE) { b->error=BASIC_SYNTAX; return; }

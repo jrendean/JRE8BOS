@@ -12,6 +12,6 @@ void basic_report(basic *b)
     static const char * const messages[]={"OK","Syntax error","Range/depth error","Program full",
         "Division by zero","Missing line","Break","File error","Unsupported",
         "FOR/NEXT error","RETURN without GOSUB","Control stack full","Out of DATA","Bad DATA",
-        "Array not dimensioned","Subscript out of range","Array already dimensioned","Out of memory","Type mismatch","String too long","Frame timeout"};
+        "Array not dimensioned","Subscript out of range","Array already dimensioned","Out of memory","Type mismatch","String too long","Frame timeout","WHILE/WEND error"};
     if(b->error) { output(b,"? "); output(b,messages[b->error]); if(b->line) { output(b," in "); number(b,(int)b->line); } b->host.putc('\n'); }
 }

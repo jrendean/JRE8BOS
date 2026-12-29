@@ -55,7 +55,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-26 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-27 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -291,9 +291,9 @@ The complete current function inventory is:
 | --- | --- | --- |
 | LEN | `LEN(text)` | Integer byte length, 0..255 |
 | ASC | `ASC(text)` | Integer value of the first byte, 0..255; empty text is an error |
-| VAL | `VAL(text)` | Checked signed-decimal integer prefix; zero if no initial digits |
+| VAL | `VAL(text)` | Signed decimal prefix, including a fraction or E exponent |
 | CHR$ | `CHR$(number)` | One byte for an integer 0..255 |
-| STR$ | `STR$(number)` | Signed decimal text for a checked 16-bit integer |
+| STR$ | `STR$(number)` | Single precision text with a reserved sign column |
 | LEFT$ | `LEFT$(text,count)` | Up to count bytes from the beginning |
 | RIGHT$ | `RIGHT$(text,count)` | Up to count bytes from the end |
 | MID$ | `MID$(text,start[,count])` | Up to count bytes from a one-based start; omitted count means the remainder |
@@ -354,22 +354,16 @@ including CHR$(0). Thus ASC(CHR$(255)) is 255 and LEN(CHR$(0)) is 1.
 These are byte operations, not Unicode/code-point conversions. PRINT emits the
 bytes unchanged; control bytes can affect the console rather than show glyphs.
 
-STR$ converts a checked integer -32768..32767 to ordinary decimal digits,
-including a minus for negatives. It adds no leading blank or plus sign:
-STR$(12) is "12", STR$(-32768) is "-32768", and STR$(0) is "0". The result has
-at most six bytes. Numeric expressions are evaluated before conversion, so
-STR$(32767+1) gives the normal arithmetic range error. Numeric/string arguments
-are not implicitly coerced (e.g. STR$("12") and LEN(12) are invalid).
+STR$ uses the same seven-significant-digit formatter as PRINT. It puts a
+space before a nonnegative value and a minus sign before a negative one.
+For example, `"X"+STR$(.25)+"Y"` gives `"X .25Y"`. LCD PRINT accepts
+the same fractional values and leaves out console padding.
 
-VAL skips leading ASCII spaces/tabs, accepts one optional + or - immediately
-followed by decimal digits, and stops at the first nondigit. It returns 0 if
-there is no digit prefix, including empty text, an isolated sign or "bad".
-The parsed prefix must fit -32768..32767; overflow reports Range/depth error
-instead of wrapping or saturating. Leading zeroes do not cause overflow.
-Trailing text is ignored: VAL("  -12tail") is -12 and VAL("12 34") is 12.
-This is the current integer profile: VAL("1.5") and VAL("1E2") both return 1;
-fractional/exponent syntax is not converted to real numbers. VAL("+ 12") is 0.
-An embedded NUL is a nondigit, so VAL("12"+CHR$(0)+"3") is 12.
+VAL skips leading spaces and tabs, accepts a sign and converts the numeric
+prefix. For example, `VAL(" -1.25 units")` returns -1.25 and `VAL("1E2")`
+returns 100. A missing prefix returns zero. Parsing stops at the first unrelated
+byte, including a NUL. Conversion uses up to 32 bytes after leading whitespace.
+ABS retains the fractional part and SGN tests the unrounded sign of its argument.
 
 All arguments are read-only; an error or cancellation retains the destination's
 prior value. Functions do not reserve a value bank solely to return temporary
@@ -466,7 +460,7 @@ without LET and numbered-line editing are also supported syntax.
 | FILES | `FILES ["directory"]` | Direct/stored; text-console directory listing, current directory by default; see the [file-service contract](completed/FILE_SERVICES.md) |
 | OPEN, CLOSE, LINE INPUT | Read-only #1/#2 file channels | Direct/stored; literal filenames, scalar/string-array record targets |
 | RANDOMIZE | `RANDOMIZE seed` | Direct/stored; repeatable random stream, zero maps to one |
-| ABS, SGN, MOD, RND | Numeric functions | See integer math and seeded-random contracts |
+| ABS, SGN, MOD, RND | Numeric functions | See numeric functions and seeded-random contracts |
 | EOF | `EOF(channel)` | -1 if closed/at end, otherwise 0; channel 1 or 2 |
 | IF, THEN, ELSE | `IF expression THEN arm [ELSE arm]` or `IF expression GOTO line [ELSE arm]` | Direct/stored inline statements; jumps require stored source |
 | END | `END` | Direct execution or stored program; stops statement execution |
@@ -1361,9 +1355,9 @@ IF. Run `BASIC BASIC\STRALL.BAS`. It prints LEN=7, ASC=74, CHR=A, STR=-32768,
 VAL=-123, ARRAY=90, SUM=509 and FUNCTIONS OK. SAVE/LOAD preserve the function
 calls as ordinary ASCII source.
 
-## Integer math and seeded random numbers
+## Numeric functions and seeded random numbers
 
-ABS(n) returns the magnitude; ABS(-32768) gives Range/depth error. SGN(n)
+ABS(n) returns the magnitude. ABS(-32768) yields 32768. SGN(n)
 returns -1, 0 or 1. MOD(dividend,divisor) is a two-argument function: its
 remainder has the dividend's sign, and a zero divisor gives Division by zero.
 MOD(-32768,-1) returns zero. Use `A\B` for integer division and
@@ -1430,7 +1424,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-26 package: BASIC.COM,
+services as GAME. Install the complete matching format-27 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL, BASICNUM.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input

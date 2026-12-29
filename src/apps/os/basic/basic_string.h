@@ -13,7 +13,7 @@ unsigned int basic_string_format(basic*);
 void basic_string_assign(basic*);
 void basic_string_execute(basic*);
 void basic_input_cache_reset(const char*);
-int basic_string_number(basic*,unsigned char);
+basic_number basic_string_number(basic*,unsigned char);
 int basic_string_compare(basic*);
 unsigned char basic_string_value(basic*);
 unsigned char basic_needs_prepare(basic*);

@@ -28,6 +28,7 @@ static void evaluate(const char* text,int expected,unsigned char error) {
 }
 static void run(void) {
     unsigned int byte;char text[2];
+    kind("RND(10)",8,3); kind("RNDS",0,0);
     kind("STICK(1)",5,5);kind("strig(1)",6,5);kind("MoUsE(0)",7,5);
     kind(" \tSTICK",5,7);kind(" \tunknown",0,2);kind("",0,0);
     kind("STICKER",0,0);kind("STRIG1",0,0);kind("MOUSE$",0,0);

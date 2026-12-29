@@ -48,8 +48,9 @@ int basic_compare(int order,char op,char second) {
 #ifndef BASIC_MATH_MODULE
 int expression(register basic *b);
 #ifdef BASIC_ENGINE
+#include "app_random.h"
 unsigned char basic_input_kind(register basic* b) {
-    return word(b,"STICK")?5:word(b,"STRIG")?6:word(b,"MOUSE")?7:0;
+    return word(b,"STICK")?5:word(b,"STRIG")?6:word(b,"MOUSE")?7:word(b,"RND")?8:0;
 }
 #endif
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
@@ -249,24 +250,48 @@ static int atom(register basic *b)
             ++b->cursor; value=expression(b); spaces(b);
             if(*b->cursor!=')') b->error=BASIC_SYNTAX; else ++b->cursor;
             index=(unsigned int)value;
-            if(function!=7) --index;
-            if(!b->error && index>(function==7?4u:3u)) b->error=BASIC_RANGE;
-            if(!b->error) value=b->host.device((unsigned char)(index+4*(function-5)));
+#ifdef JRE8BOS_APP
+            /* Direct engine statements execute once. Avoid a complete BASICEXT
+             * restore per random sample in a numeric loop. String probes still
+             * memoize their first sample in the execution copy. */
+            if(function==8) {
+                if(value<1) b->error=BASIC_RANGE;
+                if(!b->error) value=(int)(app_random_next(&b->random_seed)%index);
+            } else
+#endif
+            {
+                if(function!=7) --index;
+                if(!b->error && index>(function==7?4u:3u)) b->error=BASIC_RANGE;
+                if(!b->error) value=b->host.device((unsigned char)(index+4*(function-5)));
+            }
         }
     } else
 #endif
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
     if(basic_string_start(b->cursor) && (c!='(' || basic_string_value(b)==2)) value=basic_string_compare(b);
-    else if((function=basic_numeric_function(&b->cursor))!=0) value=basic_string_number(b,function);
+    else if((function=basic_numeric_function(&b->cursor))!=0) {
+#ifdef JRE8BOS_APP
+        real=basic_string_number(b,function);
+#else
+        value=basic_string_number(b,function);
+#endif
+    }
     else
 #endif
-    if((unsigned char)c==BASIC_INLINE_NUMBER) {
-        if(b->depth>(unsigned char)b->cursor[3]) b->error=BASIC_RANGE;
+    if((unsigned char)c==BASIC_INLINE_NUMBER || (unsigned char)c==BASIC_INLINE_SINGLE) {
+        const unsigned char allowed=(unsigned char)b->cursor[BASIC_INLINE_SIZE(b->cursor)-1];
+        if(b->depth>allowed) b->error=BASIC_RANGE;
 #if !defined(BASIC_ENGINE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
-        c=(char)(b->depth+BASIC_DEPTH-(unsigned char)b->cursor[3]);
+        c=(char)(b->depth+BASIC_DEPTH-allowed);
         if((unsigned char)c>b->eval_peak) b->eval_peak=(unsigned char)c;
 #endif
-        value=decode(b->cursor+1); b->cursor+=4;
+#ifdef JRE8BOS_APP
+        if(*b->cursor==BASIC_INLINE_SINGLE) {
+            memcpy(&real,b->cursor+1,4);
+            b->cursor+=6;
+        } else
+#endif
+        { value=decode(b->cursor+1); b->cursor+=4; }
     }
 #ifdef JRE8BOS_APP
     else if((unsigned char)(c-'0')<10 || c=='.') real=b->host.math->literal(b);
@@ -329,6 +354,9 @@ static basic_atom_fn atom;
 static basic_match_fn match;
 static basic_single scalars[26];
 static unsigned char integer_name[26];
+/* STR$ renders after evaluating its operand. Both string overlays use
+ * this scratch without overwriting the outer expression being assembled. */
+static char digits[149];
 #define arithmetic_value basic_single
 static int integer(basic* b,basic_single v) {
     int n=0;
@@ -488,7 +516,7 @@ static basic_single literal(basic* b) {
     }
     return v;
 }
-const basic_math_api app_overlay_api={dispatch,basic_from_int,basic_to_int,basic_calculate,literal,scalars,integer_name,order};
+const basic_math_api app_overlay_api={dispatch,basic_from_int,basic_to_int,basic_calculate,literal,scalars,integer_name,order,digits};
 #else
 int expression(register basic* b) { return evaluate(b); }
 #endif

@@ -2,7 +2,7 @@
 #include "basic_value.h"
 #include <string.h>
 /* Select an ELSE without evaluating the skipped arm. Nested ELSE binds to the
- * nearest unmatched IF; strings, REM and prepared four-byte atoms are opaque.
+ * nearest unmatched IF; strings, REM and prepared numeric atoms are opaque.
  * Keep this overlay's small literal destination scan local: linking the full
  * line-number helper grew this image on both CPUs. See
  * docs/basic/PARSER_CODE_AUDIT.md. */
@@ -12,7 +12,7 @@ static void branch(basic* b,unsigned char skip) {
         if(b->running) {
             const char* q=b->text; unsigned char found=0;
             while(q<p-4) {
-                if((unsigned char)*q==BASIC_INLINE_NUMBER) { q+=4; continue; }
+                if((unsigned char)*q==BASIC_INLINE_NUMBER || (unsigned char)*q==BASIC_INLINE_SINGLE) { q+=BASIC_INLINE_SIZE(q); continue; }
                 if(*q=='"') { ++q; while(*q && *q!='"') ++q; if(*q) ++q; continue; }
                 if(basic_letter(*q)) {
                     if(basic_token(q,"IF")) found=1;
@@ -24,7 +24,7 @@ static void branch(basic* b,unsigned char skip) {
         while(*p) ++p;
     } else {
         while(*p) {
-            if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=4; continue; }
+            if((unsigned char)*p==BASIC_INLINE_NUMBER || (unsigned char)*p==BASIC_INLINE_SINGLE) { p+=BASIC_INLINE_SIZE(p); continue; }
             if(*p=='"') { ++p; while(*p && *p!='"') ++p; if(*p) ++p; continue; }
             if(basic_letter(*p)) {
                 if(basic_token(p,"REM")) { while(*p) ++p; break; }

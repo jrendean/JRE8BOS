@@ -13,7 +13,7 @@ and [delivery plan](../../../docs/basic/BASIC_PLAN.md) for implemented versus pl
 Build with `make app_6502_BASIC app_z80_BASIC`. Deploy BASIC.COM, BASIC.OVL,
 BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL, BASICNUM.OVL and FWRITE.OVL
 together under `OS`, with SYSTEM.BIN ABI `0x002E` or later; all twelve package
-files must match (BASIC private format 26; shared FWRITE format 12). Normal `apps_6502`/`apps_z80`
+files must match (BASIC private format 27; shared FWRITE format 12). Normal `apps_6502`/`apps_z80`
 staging copies that package and examples into `BASIC` on each SD tree.
 Staging automatically refreshes the managed emulator SD image. The PowerShell
 launcher also checks for manual staging edits; reopen an existing emulator
@@ -58,20 +58,20 @@ session; physical hardware writes the actual SD card.
 
 The guest polls Ctrl-C at statement boundaries through the existing shared
 OS input-event API, including serial input. The profile is small:
-32,767 source bytes, 79-byte numbered lines, case-insensitive integer and string names and
+32,767 source bytes, 79-byte numbered lines, case-insensitive numeric and string names and
 bounded expression nesting. FOR/NEXT supports captured bounds, signed STEP
 and zero-iteration skips; GOSUB/RETURN resumes after a colon or on the next
 line. There are eight active loops and eight pending calls. See FLOW.BAS for
-an example: `BASIC BASIC\FLOW.BAS`. Real numbers, higher-dimensional
+an example: `BASIC BASIC\FLOW.BAS`. Double precision, higher-dimensional
 arrays, richer loops, other devices and broader recovery remain scheduled work.
 
-Numeric INPUT accepts one signed decimal integer with optional prompt, retry and
-Ctrl-C. DATA/READ/RESTORE scan integer declarations through logical bank
+Numeric INPUT accepts one signed decimal value with optional prompt, retry and
+Ctrl-C. DATA/READ/RESTORE scan mixed fields through logical bank
 positions. Try `BASIC BASIC\INPUT.BAS` and `BASIC BASIC\DATA.BAS`.
 The engine yields before BASICIO or BASICSTR is loaded, then resumes with text, variables,
 loop/call stacks and DATA position intact. Keep all module files on the SD card.
 
-`DIM A(5)` creates six zero-valued integers indexed 0..5; scalar A remains
+`DIM A(5)` creates six single-precision cells indexed 0..5. Use `DIM A%(5)` for checked integers. Scalar A remains
 separate. Arrays work in expressions, assignments, INPUT and READ. Try
 `BASIC BASIC\ARRAYS.BAS`. RUN/NEW/successful LOAD clear arrays; SAVE writes
 only source. DIM uses BASICMEM and LED uses BASICIO; PRINT uses BASICSTR to preserve the
@@ -102,14 +102,13 @@ clip, and negative counts/nonpositive MID$ starts give Range/depth error.
 Try `BASIC BASIC\STRFUNC.BAS`. LEN/ASC/VAL and CHR$/STR$ are also implemented. See [module/overlay design](../../../docs/sdk/APP_OVERLAYS.md) for the
 fixed context, bank objects, module contracts, switching and package validation.
 
-All eight listed scalar string functions are available. LEN/ASC/VAL return
-integers in assignments, IF/FOR, DIM and array/INPUT/READ indices; CHR$/STR$
-return strings. STR$ formats -32768..32767 without a leading blank; VAL reads
-a decimal prefix and checks overflow. CHR$ accepts 0..255 (including NUL),
+LEN and ASC return integer byte counts and character codes. VAL reads a
+single-precision decimal prefix, including E notation. STR$ preserves the
+fraction and reserves the leading sign column on positive values and zero. CHR$ accepts 0..255 (including NUL),
 ASC rejects empty text, and LEN counts bytes. Numeric and string nesting share
 the same four-atom budget. Try `BASIC BASIC\STRALL.BAS` for the combined demo.
 
-The version-10 design prepares numeric functions in a transient fixed statement
+BASICEXT prepares numeric functions in a temporary fixed statement
 copy for the engine/I/O parser, preserving original source columns and saved
 ASCII text. BASICMEM parses direct LOAD/SAVE; engine code performs LOAD
 after restoration. FOR setup uses BASICIO and zero-trip scanning stays in the

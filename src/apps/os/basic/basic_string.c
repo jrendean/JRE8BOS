@@ -5,7 +5,8 @@
 #include "basic_value.h"
 #include "app_capabilities.h"
 #include "app_random.h"
-/* Reversed decimal bytes shared by PRINT and STR$; at most six bytes. */
+#ifndef JRE8BOS_APP
+/* The standalone integer fixtures keep their own formatter. */
 unsigned char basic_format_number(int number,char* digits) {
     unsigned int magnitude; unsigned char i=0;
     magnitude=number<0?0U-(unsigned int)number:(unsigned int)number;
@@ -13,6 +14,7 @@ unsigned char basic_format_number(int number,char* digits) {
     if(number<0) digits[i++]='-';
     return i;
 }
+#endif
 #include <string.h>
 typedef struct { const char* base; unsigned char seen[10],empty[10],sample[80]; } input_cache;
 #ifdef JRE8BOS_APP
@@ -126,7 +128,7 @@ unsigned char basic_clock_needed(register basic* b,unsigned char request) {
     if(b->clock_resume) { b->clock_resume=0; return 0; }
     basic_clock_message.valid=0;
     while(*p && *p!=':') {
-        if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=4; continue; }
+        if((unsigned char)*p==BASIC_INLINE_NUMBER || (unsigned char)*p==BASIC_INLINE_SINGLE) { p+=BASIC_INLINE_SIZE(p); continue; }
         if(*p=='"') {
             ++p; while(*p && *p!='"') ++p;
             if(*p) ++p;
@@ -164,8 +166,15 @@ static unsigned int atom(register basic* b,unsigned char depth,unsigned int skip
         if(n && !read_bytes(b,at+1+skip,out,n)) return 0;
     } else if(basic_word(b,"INKEY$")) return inkey(b,skip,count,out);
     else if((kind=constructor(b))!=0) {
-        int number; char digits[7];
-        unsigned char character,i;
+        int number;
+#ifdef JRE8BOS_APP
+        /* Rendering happens after the inner expression completes. The buffer
+         * is disjoint from any partially assembled string or array value. */
+        char* digits=b->host.math->digits;
+#else
+        char digits[7]; unsigned char i;
+#endif
+        unsigned char character;
 #ifdef JRE8BOS_APP
         if(kind>=3) {
             if(!basic_clock_message.valid) { b->error=BASIC_UNSUPPORTED; return 0; }
@@ -176,15 +185,32 @@ static unsigned int atom(register basic* b,unsigned char depth,unsigned int skip
         }
 #endif
         if(!expect(b,'(')) return 0;
+#ifdef JRE8BOS_APP
+        if(kind==2) {
+            unsigned char old=b->depth;
+            basic_single v;
+            b->depth=(unsigned char)(depth+1); v=basic_result(b); b->depth=old;
+            if(b->error || !expect(b,')')) return 0;
+            /* STR$ reserves a sign position even for a nonnegative value. */
+            at=(unsigned int)((v&0x00800000UL)==0);
+            digits[0]=' ';
+            length=at+basic_real_format(v,digits+at);
+            n=clipped(length,skip,count);
+            if(n) memcpy(out,digits+skip,n);
+            return length;
+        }
+#endif
         number=numeric(b,depth); if(b->error || !expect(b,')')) return 0;
         if(kind==1) {
             if((unsigned int)number>255) { b->error=BASIC_RANGE; return 0; }
             character=(unsigned char)number; length=1;
             if(clipped(1,skip,count)) *out=(char)character;
+#ifndef JRE8BOS_APP
         } else {
             i=basic_format_number(number,digits);
             length=i; n=clipped(length,skip,count);
             while(n--) *out++=digits[length-1-skip++];
+#endif
         }
     } else {
         kind=0; if(basic_word(b,"LEFT$")) kind=1;
@@ -208,6 +234,7 @@ static unsigned int expression(register basic* b,unsigned char depth,unsigned in
         ++b->cursor;
     }
 }
+#ifndef BASIC_EXT_MODULE
 unsigned int basic_string_format(register basic* b) {
     return expression(b,b->depth,0,255,basic_string_buffer);
 }
@@ -237,6 +264,7 @@ void basic_string_assign(register basic* b) {
      * committed; share that check with PRINT rather than checking twice. */
     basic_string_stage(b,&target,length,start,count,mid);
 }
+#endif
 static int numeric_function(register basic* b,unsigned char kind) {
     unsigned int n; const char* start=b->cursor-3;
     unsigned char peak=b->eval_peak;
@@ -259,11 +287,13 @@ static int numeric_function(register basic* b,unsigned char kind) {
 #endif
     }
     if(b->error || !expect(b,')')) return 0;
+#ifndef JRE8BOS_APP
     if(kind==9) {
         if((int)n==(-32767-1)) goto range;
         return (int)n<0?-(int)n:(int)n;
     }
     if(kind==10) return (int)n<0?-1:n?1:0;
+#endif
     if(kind==11) {
         if(!n || n>32767U) goto range;
         n=app_random_next(&b->random_seed)%n;
@@ -283,6 +313,56 @@ static int numeric_function(register basic* b,unsigned char kind) {
 
 range: b->error=BASIC_RANGE; return 0;
 }
+#ifdef JRE8BOS_APP
+basic_single basic_string_number(register basic* b,unsigned char kind) {
+    char buffer[33];
+    const char *saved,*source;
+    unsigned char length,sign;
+    basic_single value;
+    if(kind>=4 && kind!=9 && kind!=10) return b->host.math->number(numeric_function(b,kind));
+    if(!expect(b,'(')) return 0;
+    if(kind>=9) {
+        value=basic_result(b);
+        if(b->error || !expect(b,')')) return 0;
+        if(!value) return 0;
+        if(kind==9) return value&0xff7fffffUL;
+        return (value&0x00800000UL)|0x81000000UL;
+    }
+    source=b->cursor;
+    length=(unsigned char)expression(b,b->depth,0,kind==1?0:kind==2?1:32,buffer);
+    if(b->error || !expect(b,')')) return 0;
+    if(kind!=3) {
+        if(kind==2) {
+            if(!length) { b->error=BASIC_RANGE; return 0; }
+            length=(unsigned char)buffer[0];
+        }
+        return b->host.math->number(length);
+    }
+    saved=b->cursor;
+    {
+        unsigned char skip=0;
+        do {
+            buffer[length>32?32:length]=0;
+            b->cursor=buffer; basic_spaces(b);
+            /* A sign or decimal point in the last position of a window
+             * still belongs to the following digits. Slide by the spaces
+             * consumed, leaving a full numeric field at the next pass. */
+            if(length<=32 || b->cursor==buffer) break;
+            sign=(unsigned char)(b->cursor-buffer);
+            skip+=sign; length-=sign;
+            b->cursor=source;
+            (void)expression(b,b->depth,skip,32,buffer);
+        } while(!b->error);
+    }
+    sign=(unsigned char)*b->cursor;
+    if(sign=='-' || sign=='+') ++b->cursor;
+    value=b->host.math->literal(b);
+    b->cursor=saved;
+    if(b->error==BASIC_SYNTAX) b->error=BASIC_OK;
+    if(sign=='-' && value) value|=0x00800000UL;
+    return value;
+}
+#else
 int basic_string_number(register basic* b,unsigned char kind) {
     char buffer[32]; const char *argument,*end; unsigned int n=0;
     unsigned char length,i,negative=0,state=0,c,d;
@@ -318,6 +398,7 @@ int basic_string_number(register basic* b,unsigned char kind) {
     return (int)n;
 range: b->error=BASIC_RANGE; return 0;
 }
+#endif
 
 /* Probe without allocating or emitting bytes. A grouped comparison belongs to
  * the numeric parser; a grouped string remains a string PRINT item. */

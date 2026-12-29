@@ -28,7 +28,7 @@ unsigned char basic_needs_prepare(register basic* b) {
     } else p=saved;
     b->cursor=saved;
     for(;*p && *p!=':';++p) {
-        if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=3; continue; }
+        if((unsigned char)*p==BASIC_INLINE_NUMBER || (unsigned char)*p==BASIC_INLINE_SINGLE) { p+=BASIC_INLINE_SIZE(p)-1; continue; }
         if(*p=='$' || *p=='"') return 1;
         if(basic_letter(*p) && basic_letter(p[1])) {
             if(basic_token(p,"THEN") || basic_token(p,"ELSE")) break;
@@ -62,7 +62,7 @@ void basic_inline_number(char* target,const char* end,int value,unsigned char de
 static unsigned char next_value(const char** scan,unsigned char dimension) {
     const char *p=*scan,*start,*q; unsigned char kind;
     while(*p && *p!=':') {
-        if((unsigned char)*p==BASIC_INLINE_NUMBER) { p+=4; continue; }
+        if((unsigned char)*p==BASIC_INLINE_NUMBER || (unsigned char)*p==BASIC_INLINE_SINGLE) { p+=BASIC_INLINE_SIZE(p); continue; }
         if(*p=='(' && basic_string_start(p)) { *scan=p; return 5; }
         if(*p=='"') { *scan=p; return 4; }
         if(basic_letter(*p)) {
@@ -87,7 +87,7 @@ static unsigned char next_value(const char** scan,unsigned char dimension) {
 }
 void basic_prepare(register basic* b) {
     const char* start=b->cursor; const char* p=start; const char* end;
-    unsigned char kind,dimension=0; int value;
+    unsigned char kind,dimension=0; basic_number value;
     /* String assignments are evaluated entirely by BASICSTR, including indexes
      * and MID$ arguments. INPUT's literal prompt is not a numeric operand. */
     (void)basic_word(b,"LET"); basic_spaces(b); p=b->cursor;
@@ -120,11 +120,22 @@ void basic_prepare(register basic* b) {
                 /* Keep the numeric-return branches explicit for cc65. */
                 (void)basic_numeric_function(&b->cursor);
                 value=basic_string_number(b,(unsigned char)(kind&127));
-            } else value=basic_string_compare(b);
+            } else value=(basic_number)basic_string_compare(b);
             b->depth=0;
             if(b->error) goto done;
             end=b->cursor;
-            basic_inline_number((char*)p,end,value,(unsigned char)(BASIC_DEPTH-b->eval_peak+1));
+#ifdef JRE8BOS_APP
+            /* Even VAL("") and ABS(0) occupy six source bytes. Comparisons
+             * such as ""="" still need the compact signed token. */
+            if(kind&128) {
+                char* out=(char*)p;
+                *out=BASIC_INLINE_SINGLE;
+                memcpy(out+1,&value,4);
+                out[5]=(char)(BASIC_DEPTH-b->eval_peak+1);
+                out+=6; while(out<end) *out++=' ';
+            } else
+#endif
+            basic_inline_number((char*)p,end,(int)value,(unsigned char)(BASIC_DEPTH-b->eval_peak+1));
             p=end;
             /* A following DIM declaration is outside the completed bound. */
             if(dimension==1) {

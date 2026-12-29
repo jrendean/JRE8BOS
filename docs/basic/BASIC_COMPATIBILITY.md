@@ -54,7 +54,7 @@ BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 ## Launch and PRINT
 
 `BASIC [path]` uses one syntax for direct and stored programs. Use a matching
-private format 26 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
+private format 27 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
 to 8077 bytes and BASICSTR from 15087 to 15103. Z80 BASICCTL grew from 5195
@@ -80,12 +80,12 @@ ordinary console still emits directly.
 | Sprite resource | SPRLOAD quoted path[,image] loads four exact 128-byte raw 16x16 4bpp resources; SPRITE x,y[,visible[,slot[,image]]] selects one of four resources for four logical instances (hardware 0,2,3,4), with checked coordinates and shared cleanup. Initial one-image instances are hardware-accepted; four-resource extension also hardware-accepted on both systems (GFXCHK.BAS, 2026-12-02) |
 | Execution from file | `BASIC file.bas`; runs then returns to shell, nonzero on error |
 | Program editing | Numbered lines 1..32767, sorted insertion/replacement, bare number deletes; `LIST [range]`, `NEW`, `CLEAR`, `RUN [line]` |
-| Numbers | Signed 16-bit checked integers; 26 named scalars; initially zero, reset by RUN, CLEAR, NEW and LOAD |
+| Numbers | Four-byte singles and checked % integers, 26 named numeric scalars; initially zero, reset by RUN, CLEAR, NEW and LOAD |
 | Arrays | Explicit numeric `DIM A(upper)` or `DIM A(row,column)`; zero-based inclusive bounds, zero-filled single-precision or % cells, separate scalar/array names, 30,581-byte shared pool |
 | Expressions | LEN/ASC/VAL in all numeric expression contexts; parentheses, unary sign, `+ - * /`; / preserves fractions and \ truncates the quotient; comparisons `= <> < <= > >=` return -1/0 |
 | Strings | 26 named strings, initially empty; [LET] assignment, + concatenation, parentheses; 255-byte checked values; one lazy four-bank string pool, no implicit conversion |
 | String arrays and mutation | Explicit one-dimensional DIM A$(upper), separate scalar/array names; 101 elements total; INPUT and MID$ assignment accept elements; unsigned byte comparisons return -1/0 |
-| String functions | LEN/ASC/VAL return integers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
+| String functions | LEN and ASC return counts or codes, VAL accepts fractional numbers; CHR$/STR$/LEFT$/RIGHT$/MID$ return strings; full expressions, byte semantics, checked integer bounds and shared nesting limit |
 | Integer math/random | ABS/SGN, two-argument MOD, RANDOMIZE and bounded RND; deterministic 16-bit stream, checked errors, prepared results retained during reparsing |
 | Output | `PRINT` or `?` numeric and string expressions; semicolon concatenates/suppresses final newline; comma advances to a 14-column zone |
 | Flow | `REM`, colon-separated statements, `GOTO line`, `ON n GOTO list`, `IF expr GOTO line [ELSE arm]`, inline/nested `IF expr THEN arm [ELSE arm]`, `END`, `STOP`; nearest ELSE and physical-line branch scope; direct jumps report unsupported |
@@ -132,7 +132,7 @@ values. SWAP accepts integer targets. String SWAP is open.
 The `gw-names` case checks direct and numbered long names, trailing % and $,
 mixed case, embedded periods, apostrophe comments, file launches and the
 original spelling after RUN, LIST, SAVE, LOAD and editing. Execution uses
-one integer slot per distinct numeric name and one string slot per distinct
+one single-precision slot per distinct numeric name, with checked conversion for % variables and one string slot per distinct
 string name. The GW-BASIC manual describes a larger type system and significant-name rules. The local limits
 are in the [language reference](BASIC_REFERENCE.md#long-names-and-integer-suffixes).
 
@@ -159,14 +159,14 @@ BASIC evaluates `-7\2` as -3 and `10 MOD 4` as 2. The
 integer limits, zero divisors and an assignment using LEN. The default
 launch preserves the baseline program results above. Slash performs single-precision division. The gw-real case checks fractions and conversion to integer operands.
 
-BASICEXT handles expression preparation in private format 26. BASICSTR remains
+BASICEXT handles expression preparation in private format 27. BASICSTR remains
 responsible for string assignment and PRINT. The new role uses the existing
 file/media and memory cache slot, which can cause more SD reads when a program
 alternates those operations with prepared expressions. BASICNUM holds the expression evaluator and its scalar table in the auxiliary window.
 
 ## Required later slices
 
-The twelve-file format-26 package is documented in APP_OVERLAYS.md. Source
+The twelve-file format-27 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -195,7 +195,7 @@ use logical offsets and are not saved. Deploy all twelve matching package files.
   additional device queries. LCD output and read-only RTC functions are available. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-26 caches.
+  Separate historical version-10 measurements from the current format-27 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure
@@ -207,10 +207,10 @@ Existing emulator models suffice for this prototype's console, file reads and
 LEDs. Any binding that exposes an unmodeled device feature must link a concrete
 item in the [paused emulator backlog](../../emulator/docs/PAUSED.md).
 
-All eight named scalar string functions are implemented. VAL reads a signed
-integer prefix (zero without digits, range error on overflow); STR$ adds no
-leading blank. CHR$ covers bytes 0..255, ASC rejects empty strings, and LEN
-counts embedded NUL. This remains an integer profile, not floating-point VAL.
+The gw-convert and conversions cases check VAL, STR$, ABS and SGN in direct
+commands, stored numeric assignments and conditional branches. The prepared
+form retains all four numeric bytes across overlay changes. CHR$ covers bytes
+0..255, ASC rejects empty strings and LEN counts embedded NUL.
 String comparisons, one-dimensional string arrays and MID$ assignment are implemented. String DATA/READ is implemented for mixed scalar/array targets, with strict types and shared RESTORE state. Larger values and multidimensional arrays remain outside this slice. See BASIC_REFERENCE.md for exact syntax, depth, lifecycle and examples.
 
 Version 10 reduces code-loading overhead through direct DIM/array routing,

@@ -510,6 +510,22 @@ int main(int argc,char **argv)
         offset=command("RUN\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error in 10"));
         command("BYE\r","A:\\>"); goto finished;
     }
+    if(!strcmp(test,"gw-convert")) {
+        offset=command("? STR$(1.5);STR$(-.25);STR$(0)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n 1.5-.25 0\r\nReady"));
+        offset=command("? VAL(\"-1.75 units\");ABS(-2.25);SGN(-.25)\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n-1.75  2.25 -1 \r\nReady"));
+        offset=command("A$=\"X\"+STR$(VAL(\"1.25\"))+\"Y\":? A$\r","Ready");
+        CHECK(strstr(serial+offset,"\r\nX 1.25Y\r\nReady"));
+        offset=command("? VAL(\"                               -1.25E2\")\r","Ready");
+        CHECK(strstr(serial+offset,"\r\n-125 \r\nReady"));
+        command("10 A=VAL(\".125\"):B=ABS(-.5):C=SGN(-.4)\r","Ready");
+        command("20 IF A+B=.625 THEN ? A;B;C\r","Ready");
+        command("30 IF VAL(\".75\") THEN ? 123 ELSE ? 987\r","Ready");
+        offset=command("RUN\r","Ready");
+        CHECK(strstr(serial+offset," .125  .5 -1 ") && strstr(serial+offset," 123 ") && !strstr(serial+offset," 987 "));
+        command("BYE\r","A:\\>"); goto finished;
+    }
     if(!strcmp(test,"gw-fields")) {
         offset=command("? 1.25E2;5e-1;3E+1;2!\r","Ready");
         CHECK(strstr(serial+offset,"\r\n 125  .5  30  2 \r\nReady"));
@@ -1201,7 +1217,7 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"PASS: SEEDED RANDOM AND STRING REPARSE"));
         CHECK(strstr(serial+offset,"MATH CHECK COMPLETE") && !strstr(serial+offset,"FAIL:") && !strstr(serial+offset,"? "));
         command("BASIC\r","Ready");
-        offset=command("PRINT ABS(-32768)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT ABS(-32768)\r","Ready"); CHECK(strstr(serial+offset," 32768 \r\n"));
         offset=command("PRINT MOD(1,0)\r","Ready"); CHECK(strstr(serial+offset,"Division by zero"));
         offset=command("PRINT RND(0)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("RANDOMIZE 1:PRINT STR$(RND(100));RND(100)\r","Ready"); CHECK(strstr(serial+offset,"80 40 \r\n"));
@@ -1403,14 +1419,14 @@ int main(int argc,char **argv)
         offset=command("N=((LEN(A$)))\r","Ready"); CHECK(!strstr(serial+offset,"? "));
         offset=command("N=(((LEN(A$))))\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         command("N=VAL(A$)\r","Ready");
-        offset=command("N=-VAL(A$)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
-        offset=command("PRINT N;-VAL(\"-12\")*2\r","Ready"); CHECK(strstr(serial+offset,"-32768  24 \r\n"));
+        offset=command("N=-VAL(A$)\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("PRINT N;-VAL(\"-12\")*2\r","Ready"); CHECK(strstr(serial+offset," 32768  24 \r\n"));
         offset=command("PRINT ASC(CHR$(0));ASC(CHR$(255));LEN(CHR$(0)+\"x\")\r","Ready"); CHECK(strstr(serial+offset," 0  255  2 \r\n"));
         offset=command("PRINT \"X\"+STR$(VAL(A$))+\"Y\"\r","Ready"); CHECK(strstr(serial+offset,"X-32768Y\r\n"));
-        offset=command("PRINT VAL(\"1.5\");VAL(\"bad\");VAL(\"\");STR$(32767)\r","Ready"); CHECK(strstr(serial+offset," 1  0  0 32767\r\n"));
+        offset=command("PRINT VAL(\"1.5\");VAL(\"bad\");VAL(\"\");STR$(32767)\r","Ready"); CHECK(strstr(serial+offset," 1.5  0  0  32767\r\n"));
         offset=command("PRINT ASC(\"\")\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
         offset=command("PRINT CHR$(256)\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
-        offset=command("PRINT VAL(\"32768\")\r","Ready"); CHECK(strstr(serial+offset,"Range/depth error"));
+        offset=command("PRINT VAL(\"32768\")\r","Ready"); CHECK(strstr(serial+offset," 32768 \r\n"));
         command("C$=\" \"\r","Ready");
         command("C$=C$+C$:C$=C$+C$:C$=C$+C$:C$=C$+C$\r","Ready");
         command("C$=C$+C$:C$=C$+C$:C$=C$+C$:C$=C$+LEFT$(C$,127)\r","Ready");

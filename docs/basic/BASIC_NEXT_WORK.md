@@ -25,7 +25,7 @@ older demo-driven deferrals below describe the integer milestone.
 
 Both emulators accept question-mark PRINT, IF with a direct GOTO target,
 WHILE/WEND, ON branches and numeric SWAP. BASIC accepts longer
-integer and string names, percent suffixes, hexadecimal and octal integers,
+numeric and string names, % and ! suffixes, hexadecimal and octal integers,
 infix MOD, integer division and console print zones. Numeric DIM accepts one or two bounds. CLEAR releases variables and
 arrays, and RUN can take an entry line. The LCD driver supports
 CLEAR, LOCATE and PRINT. DATE$ and TIME$ read a single clock snapshot.
@@ -35,12 +35,22 @@ cover the example on each emulated CPU. The [language comparison](BASIC_COMPATIB
 tracks manual expectations. BASICNUM now evaluates fractional expressions in
 single precision. BASICSTR prints up to seven significant digits. The guest
 case gw-real covers both operations, rounding at % assignments, comparison,
-error preservation and a numbered SAVE/LOAD round trip. The standalone
-[arithmetic tests](../../tests/basic/real.c) check bit patterns on both CPUs.
+error preservation and a numbered SAVE/LOAD round trip. The cases gw-cells, gw-fields, gw-steps and gw-convert cover typed array
+bounds, INPUT/READ, fractional control flow and conversion across overlays.
+The standalone [arithmetic tests](../../tests/basic/real.c) check bit patterns on both CPUs.
 
-Private format 26 keeps the parser and its scalar storage in BASICNUM
+Private format 27 keeps the parser and its scalar storage in BASICNUM
 ($1000..$25FF). Keep the $7D00 overlay ceiling, 512-byte stack reserve, source
 capacity, board services and four catalog slots.
+
+### Emulator verification
+
+The decimal, field, array, loop and conversion cases run as actual BASIC
+commands on both processors. The direct numeric RND path avoids a string
+overlay transfer per sample. Recheck the random sequence and reparsing with
+the math case before changing RND semantics. RND(limit) currently uses the
+board random generator and a bound. GW-BASIC expects a fraction, repetition
+for zero and a new sequence for a negative argument.
 
 ### First compatibility checks
 

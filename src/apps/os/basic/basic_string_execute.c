@@ -61,8 +61,7 @@ static void print_item(register basic* b) {
 static void lcd_statement(register basic* b) {
     basic_string_mail* m=&basic_string_message;
     int x,y;
-    char digits[7];
-    unsigned char n,i;
+    basic_single value;
     if(basic_word(b,"CLEAR")) m->mid=BASIC_LCD_CLEAR;
     else if(basic_word(b,"LOCATE")) {
         x=basic_expression(b); basic_spaces(b);
@@ -76,10 +75,9 @@ static void lcd_statement(register basic* b) {
         m->mid=BASIC_LCD_PRINT;
         if(basic_string_value(b)==1) m->length=basic_string_format(b);
         else {
-            x=basic_expression(b);
+            value=basic_result(b);
             if(b->error) return;
-            n=basic_format_number(x,digits); m->length=n;
-            for(i=0;i<n;++i) m->value[i]=digits[n-1-i];
+            m->length=basic_real_format(value,m->value);
         }
     } else { b->error=BASIC_SYNTAX; return; }
     basic_spaces(b);

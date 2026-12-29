@@ -55,6 +55,7 @@ typedef struct {
     basic_single* scalars;
     unsigned char* integer_name;
     signed char (*order)(basic_single,basic_single);
+    char* digits;
 } basic_math_api;
 #endif
 /* Stores contain exact byte ranges, without a serialized NUL or native
@@ -124,6 +125,8 @@ enum { BASIC_REQUEST_NONE,BASIC_REQUEST_INPUT,BASIC_REQUEST_READ,BASIC_REQUEST_R
        BASIC_REQUEST_PREPARE=64,BASIC_REQUEST_CLOCK=80,BASIC_REQUEST_SOURCE }; /* The last group provides GW source and clock services. */
 enum { BASIC_PENDING_NONE,BASIC_PENDING_PREPARE,BASIC_PENDING_LOAD,BASIC_PENDING_READY,BASIC_PENDING_SUBMIT,BASIC_PENDING_SKIP=32 };
 #define BASIC_INLINE_NUMBER 1
+#define BASIC_INLINE_SINGLE 2
+#define BASIC_INLINE_SIZE(p) ((unsigned char)*(p)==BASIC_INLINE_SINGLE?6:4)
 void basic_init(basic *b,const basic_host *host);
 void basic_destroy(basic *b);
 unsigned char basic_submit(basic *b,const char *text);

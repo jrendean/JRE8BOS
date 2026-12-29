@@ -55,7 +55,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-23 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-24 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -559,7 +559,7 @@ Program text, numeric variables and LED state remain unchanged. Syntax errors
 report Syntax error. Missing directories, protected/read-only targets, media
 and capacity failures report File error. Directory, hidden and system targets
 are denied by the shared writer. The runtime filenames BASIC.COM, BASIC.OVL,
-BASICIO.OVL, BASICSTR.OVL, BASICEXT.OVL, BASICRTC.OVL and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
+BASICIO.OVL, BASICSTR.OVL, BASICEXT.OVL, BASICRTC.OVL, BASICNUM.OVL and FWRITE.OVL are protected from SAVE, regardless of letter case or directory.
 
 The writer builds a new FAT chain before switching an existing directory entry
 to it, then releases the old chain. Tested data-write and directory-update
@@ -1425,8 +1425,8 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-23 package: BASIC.COM,
-BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
+services as GAME. Install the complete matching format-24 package: BASIC.COM,
+BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL, BASICNUM.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input
 

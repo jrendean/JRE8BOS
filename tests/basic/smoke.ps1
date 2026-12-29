@@ -9,7 +9,7 @@ if(!$Executable) { $Executable=Join-Path $repoRoot 'output/tests/basic/basic-gue
 $runRoot=Join-Path $repoRoot ('output/tests/basic/smoke/'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
 foreach($board in $Machine) {
-    $cases=if($OnlyCase){$OnlyCase}elseif($Benchmark){@('benchmark')}elseif($ArraysOnly){@('arrays')}elseif($StringsOnly){@('strings')}elseif($ConversionsOnly){@('conversions')}elseif($FunctionsOnly){@('conversions','functions','str-missing','str-corrupt','str-wrongcpu','str-truncated','str-oldversion')}elseif($IoOnly){@('io','string-data','string-input','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}elseif($Full){@('normal')}else{@('smoke')}
+    $cases=if($OnlyCase){$OnlyCase}elseif($Benchmark){@('benchmark')}elseif($ArraysOnly){@('arrays')}elseif($StringsOnly){@('strings')}elseif($ConversionsOnly){@('conversions')}elseif($FunctionsOnly){@('conversions','functions','str-missing','str-corrupt','str-wrongcpu','str-truncated','str-oldversion')}elseif($IoOnly){@('io','string-data','string-input','io-missing','io-corrupt','io-wrongcpu','io-truncated','io-oldversion')}elseif($FlowOnly){@('flow')}elseif($Faults){@('normal','writer-missing','writer-corrupt','writer-wrongcpu','writer-oldversion','num-missing','num-corrupt','num-wrongcpu','num-truncated','num-oldversion','engine-missing','engine-corrupt','engine-truncated','engine-oldversion')}elseif($Full){@('normal')}else{@('smoke')}
     # The default boot harness also exercises SYSTEM's command-line editor.
     if($cases -eq 'smoke' -and !$OnlyCase) { $cases+=@('shell-no-tab','shell-complete') }
     foreach($case in $cases) {
@@ -54,7 +54,7 @@ foreach($board in $Machine) {
         }
     }
     Copy-Item -LiteralPath (Join-Path $repoRoot "output/tests/basic/$board-bank.COM") -Destination (Join-Path $staged 'OS/BNKTEST.COM')
-    Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.OVL"),(Join-Path $BasicRoot "$board/BASICIO.OVL"),(Join-Path $BasicRoot "$board/BASICSTR.OVL"),(Join-Path $BasicRoot "$board/BASICMEM.OVL"),(Join-Path $BasicRoot "$board/BASICCTL.OVL"),(Join-Path $BasicRoot "$board/BASICDEV.OVL"),(Join-Path $BasicRoot "$board/BASICEXT.OVL"),(Join-Path $BasicRoot "$board/BASICRTC.OVL"),(Join-Path $BasicRoot "$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
+    Copy-Item -LiteralPath (Join-Path $BasicRoot "$board/BASIC.OVL"),(Join-Path $BasicRoot "$board/BASICIO.OVL"),(Join-Path $BasicRoot "$board/BASICSTR.OVL"),(Join-Path $BasicRoot "$board/BASICMEM.OVL"),(Join-Path $BasicRoot "$board/BASICCTL.OVL"),(Join-Path $BasicRoot "$board/BASICDEV.OVL"),(Join-Path $BasicRoot "$board/BASICEXT.OVL"),(Join-Path $BasicRoot "$board/BASICRTC.OVL"),(Join-Path $BasicRoot "$board/BASICNUM.OVL"),(Join-Path $BasicRoot "$board/FWRITE.OVL") -Destination (Join-Path $staged 'OS')
     $fileModule=Join-Path $BasicRoot "$board/BASICFIL.OVL"
     if(Test-Path -LiteralPath $fileModule) { Copy-Item -LiteralPath $fileModule -Destination (Join-Path $staged 'OS') }
     if($case -eq 'c-text' -or $case -eq 'c-game' -or $case -eq 'c-effects' -or $case.StartsWith('brickrun') -or $case -eq 'modplay') {
@@ -113,8 +113,8 @@ foreach($board in $Machine) {
         Copy-Item -LiteralPath (Join-Path (Split-Path $nativePath -Parent) 'MODPLAY.map') -Destination $mapSnapshot
         $env:JRE8BOS_MODPLAY_MAP=$mapSnapshot
     }
-    if($case.StartsWith('writer-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('ext-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-') -or $case.StartsWith('fil-')) {
-        $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('ext-')){'BASICEXT.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}elseif($case.StartsWith('dev-')){'BASICDEV.OVL'}elseif($case.StartsWith('ctl-')){'BASICCTL.OVL'}elseif($case.StartsWith('fil-')){'BASICFIL.OVL'}else{'BASIC.OVL'}
+    if($case.StartsWith('writer-') -or $case.StartsWith('num-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('ext-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-') -or $case.StartsWith('fil-')) {
+        $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('num-')){'BASICNUM.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('ext-')){'BASICEXT.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}elseif($case.StartsWith('dev-')){'BASICDEV.OVL'}elseif($case.StartsWith('ctl-')){'BASICCTL.OVL'}elseif($case.StartsWith('fil-')){'BASICFIL.OVL'}else{'BASIC.OVL'}
         $modulePath=Join-Path $staged "OS/$module"
         if($case.EndsWith('-missing')) { Remove-Item -LiteralPath $modulePath }
         else {
@@ -123,7 +123,7 @@ foreach($board in $Machine) {
             elseif($case.EndsWith('-wrongcpu')) { $bytes[5]=if($board -eq '6502'){2}else{1} }
             elseif($case.EndsWith('-truncated')) { $bytes=[byte[]]$bytes[0..40] }
             elseif($case.EndsWith('-oldversion')) {
-                $bytes[4]=if($module -eq 'FWRITE.OVL'){11}else{22}
+                $bytes[4]=if($module -eq 'FWRITE.OVL'){11}else{23}
                 # Keep the CRC valid: this must fail the version gate alone.
                 $crc=0xFFFF
                 $table=@(0x0000,0x1021,0x2042,0x3063,0x4084,0x50A5,0x60C6,0x70E7,0x8108,0x9129,0xA14A,0xB16B,0xC18C,0xD1AD,0xE1CE,0xF1EF)

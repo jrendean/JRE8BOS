@@ -3,7 +3,7 @@
 #include "app_overlay_crc.h"
 #include "app_overlay_cache.h"
 #include <string.h>
-#ifdef APP_OVERLAY_PICKER_SUPPORT
+#if defined(APP_OVERLAY_PICKER_SUPPORT) || defined(APP_OVERLAY_BASIC_MATH)
 #define LOAD_BASE load_base
 #define LOAD_LIMIT load_limit
 #else
@@ -36,8 +36,13 @@ typedef struct {
 } overlay_load_work;
 typedef char loader_scratch_fits[(sizeof(overlay_load_work)+sizeof(overlay_header)<=APP_OVERLAY_CACHE_SCRATCH_BYTES)?1:-1];
 #endif
+#if defined(APP_OVERLAY_BASIC_MATH) && defined(__CC65__)
+#pragma register-vars (on)
+#endif
 void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size,const unsigned int* exact) {
-#ifdef APP_OVERLAY_PICKER_SUPPORT
+#if defined(APP_OVERLAY_BASIC_MATH) && defined(__CC65__)
+    register unsigned int load_base,load_limit;
+#elif defined(APP_OVERLAY_PICKER_SUPPORT) || defined(APP_OVERLAY_BASIC_MATH)
     unsigned int load_base,load_limit;
 #endif
 #if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
@@ -71,13 +76,18 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
 #if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
     basic_input_capture();
 #endif
-#ifdef APP_OVERLAY_PICKER_SUPPORT
-#ifdef APP_OVERLAY_DIALOG_SUPPORT
+#if defined(APP_OVERLAY_PICKER_SUPPORT) || defined(APP_OVERLAY_BASIC_MATH)
+#ifdef APP_OVERLAY_BASIC_MATH
+    load_base=APP_OVERLAY_BASE; load_limit=APP_OVERLAY_LIMIT;
+    if(kind==APP_OVERLAY_BASICNUM) { load_base=0x1000U; load_limit=0x2600U; }
+#elif defined(APP_OVERLAY_DIALOG_SUPPORT)
     load_base=kind>=13?0x1000U:APP_OVERLAY_BASE;
 #else
     load_base=kind==13?0x1000U:APP_OVERLAY_BASE;
 #endif
+#ifndef APP_OVERLAY_BASIC_MATH
     load_limit=load_base==0x1000U?0x2600U:APP_OVERLAY_LIMIT;
+#endif
 #endif
     if(app_file_open_read(path,&handle)!=FAT_OK) return 0;
 #if !defined(APP_OVERLAY_NO_INPUT_CAPTURE)
@@ -118,7 +128,12 @@ void* app_overlay_load(const char* path,unsigned char kind,unsigned int api_size
 #else
        word(header+8)!=LOAD_BASE || !size ||
 #endif
-       size>LOAD_LIMIT-LOAD_BASE || entry<LOAD_BASE ||
+       size>LOAD_LIMIT-LOAD_BASE ||
+       /* BASIC fixes the two bases at $1000 and $4200. A low entry
+        * underflows to >= $BE00 and fails the unsigned offset check. */
+#ifndef APP_OVERLAY_BASIC_MATH
+       entry<LOAD_BASE ||
+#endif
        api_size>size || entry-LOAD_BASE>size-api_size ||
        bss<LOAD_BASE+size || bss>LOAD_LIMIT || bss_size>LOAD_LIMIT-bss) {
         goto failed;

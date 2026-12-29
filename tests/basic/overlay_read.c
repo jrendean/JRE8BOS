@@ -16,7 +16,7 @@ void overlay_test_stop(void) { for(;;) {} }
 #endif
 
 enum { VALID, SHORT_HEADER, SHORT_PAYLOAD, READ_ERROR, BAD_CRC, EXTRA_BYTE,
-       OLD_VERSION, WRONG_CPU, WRONG_ROLE, BAD_BSS, WRONG_TUPLE };
+       OLD_VERSION, WRONG_CPU, WRONG_ROLE, BAD_BSS, LOW_ENTRY, WRONG_TUPLE };
 static unsigned char file_header[20],fault,opened,closed;
 static unsigned int length,position,payload_reads,captures,last_payload_capture;
 static unsigned char pattern(unsigned int at) { return (unsigned char)(at^(at>>8)^0x5A); }
@@ -61,19 +61,19 @@ static void check(unsigned int bytes,unsigned char failure) {
     unsigned char* payload=(unsigned char*)APP_OVERLAY_BASE;
     length=bytes; fault=failure; opened=closed=0; captures=payload_reads=last_payload_capture=0;
     memset(file_header,0,sizeof file_header); memcpy(file_header,"J8OV",4);
-    file_header[4]=fault==OLD_VERSION?22:23;
+    file_header[4]=fault==OLD_VERSION?23:24;
 #ifdef _Z80
     file_header[5]=fault==WRONG_CPU?1:2;
 #else
     file_header[5]=fault==WRONG_CPU?2:1;
 #endif
     file_header[6]=fault==WRONG_ROLE?APP_OVERLAY_BASICDEV:APP_OVERLAY_BASICCTL;
-    word(8,APP_OVERLAY_BASE); word(10,length); word(12,APP_OVERLAY_BASE);
+    word(8,APP_OVERLAY_BASE); word(10,length); word(12,fault==LOW_ENTRY?APP_OVERLAY_BASE-1:APP_OVERLAY_BASE);
     word(14,fault==BAD_BSS?APP_OVERLAY_BASE:APP_OVERLAY_BASE+length); word(16,8);
     for(i=0;i<18;++i) crc=app_overlay_crc16(crc,file_header[i]);
     for(i=0;i<length;++i) crc=app_overlay_crc16(crc,pattern(i));
     word(18,crc);
-    exact[0]=length+(fault==WRONG_TUPLE); exact[1]=APP_OVERLAY_BASE;
+    exact[0]=length+(fault==WRONG_TUPLE); exact[1]=fault==LOW_ENTRY?APP_OVERLAY_BASE-1:APP_OVERLAY_BASE;
     exact[2]=APP_OVERLAY_BASE+length; exact[3]=8;
     prefix_guard=0xC3; payload[length+8]=0xD4;
     memset(payload+length,0xA5,8); *((unsigned char*)APP_OVERLAY_SCRATCH)=0xE5;

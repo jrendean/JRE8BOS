@@ -1,5 +1,10 @@
 ## GW-BASIC source comparisons
 
+The 24-series package loads BASICNUM once at startup. Test missing,
+truncated, damaged, wrong-board and stale arithmetic images with the
+`num-*` fixture cases. Run `gw-integer` and `gw-baseline` for the arithmetic
+callback across assignment, PRINT, nested functions and comparisons.
+
 In the 64 KiB cc65 simulator, enable the register declarations as in the
 guest and keep the full 1 KiB simulator stack. The shared program pool is 384
 bytes in these fixtures. The array guest case fills the numeric pool. The simulator checks matrix

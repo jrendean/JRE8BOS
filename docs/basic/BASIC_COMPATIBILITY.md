@@ -55,7 +55,7 @@ BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 ## Launch and PRINT
 
 `BASIC [path]` uses one syntax for direct and stored programs. Use a matching
-private format 23 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
+private format 24 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
 to 8077 bytes and BASICSTR from 15087 to 15103. Z80 BASICCTL grew from 5195
@@ -161,16 +161,16 @@ integer limits, zero divisors and an assignment using LEN. The default
 launch preserves the baseline program results above. Slash still truncates
 on both CPUs, so expressions involving fractional operands remain open.
 
-BASICEXT handles expression preparation in private format 23. BASICSTR remains
+BASICEXT handles expression preparation in private format 24. BASICSTR remains
 responsible for string assignment and PRINT. The new role uses the existing
 file/media and memory cache slot, which can cause more SD reads when a program
-alternates those operations with prepared expressions. On 6502 the private format 23 build has 16 bytes available in BASIC,
+alternates those operations with prepared expressions. On 6502 the private format 24 build has 16 bytes available in BASIC,
 56 bytes in BASICIO and 67 bytes in the fixed frontend, including BSS.
 Both processor builds passed the memory gate. No additional bank is required.
 
 ## Required later slices
 
-The eleven-file format-23 package is documented in APP_OVERLAYS.md. Source
+The twelve-file format-24 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -183,7 +183,7 @@ validated module caches. The 512-byte stack gate and OS ABI 0x002E are unchanged
 Edits/LOAD commit by swapping source handles after success. SAVE stores only
 ASCII source. RUN/NEW/successful LOAD clear arrays/strings; failed LOAD, edits,
 SAVE and runtime errors retain them. Exit releases all objects. Loop/call stacks
-use logical offsets and are not saved. Deploy all eleven matching package files.
+use logical offsets and are not saved. Deploy all twelve matching package files.
 
 - SAVE code-size gate is resolved by app-local overlays. The original monolithic
   link exceeded the 6502 region; a fixed frontend now retains program/variables
@@ -200,7 +200,7 @@ use logical offsets and are not saved. Deploy all eleven matching package files.
   additional device queries. LCD output and read-only RTC functions are available. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-23 caches.
+  Separate historical version-10 measurements from the current format-24 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

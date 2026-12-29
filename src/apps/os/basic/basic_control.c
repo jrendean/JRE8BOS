@@ -1,4 +1,5 @@
 #include "basic_runtime.h"
+#include "app_overlay.h"
 #include "basic_io.h"
 #include "basic_string.h"
 #include "app_common.h"
@@ -107,6 +108,12 @@ static unsigned char next(register basic_runtime* r) {
         if(app_get_version()<0x002E) {
             app_puts("BASIC requires OS ABI 002E\n"); r->interpreter.error=BASIC_UNSUPPORTED;
             return BASIC_OP_DONE;
+        }
+        r->interpreter.host.math=(const basic_math_api*)r->load_aux("\\OS\\BASICNUM.OVL",
+            APP_OVERLAY_BASICNUM,sizeof(basic_math_api),0);
+        if(!r->interpreter.host.math) {
+            app_puts("cannot load OS\\BASICNUM.OVL\n");
+            r->interpreter.error=BASIC_IO; return BASIC_OP_DONE;
         }
         r->phase=1; return BASIC_OP_INIT;
     }

@@ -35,6 +35,12 @@ typedef struct {
 } basic_for_frame;
 typedef struct { basic_position resume; unsigned char for_depth; } basic_call_frame;
 typedef struct basic basic;
+#ifdef JRE8BOS_APP
+/* The fixed arithmetic service calls the current overlay for a primary.
+ * A statement cannot yield while this callback is live. */
+typedef int (*basic_atom_fn)(basic*);
+typedef struct { int (*evaluate)(basic*,basic_atom_fn); } basic_math_api;
+#endif
 /* Stores contain exact byte ranges, without a serialized NUL or native
  * pointers. Read/write callbacks succeed only for the complete request. LOAD
  * normalizes into the supplied staging store and returns its byte length.
@@ -53,6 +59,9 @@ typedef struct {
     unsigned char (*write)(basic*,unsigned char,unsigned int,const char*,unsigned int);
     int (*key)(void); /* Nonblocking: -1=no character, otherwise unsigned byte. */
     int (*device)(unsigned char index);
+#ifdef JRE8BOS_APP
+    const basic_math_api* math;
+#endif
 } basic_host;
 struct basic {
     basic_host host;

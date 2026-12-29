@@ -12,6 +12,7 @@ New-Item -ItemType Directory -Force -Path $work | Out-Null
 $syscall=if($Machine -eq '6502'){'src/platform/6502/app/app_syscall.s'}else{'src/platform/z80/app/app_syscall.asm'}
 $startup=if($Machine -eq '6502'){'src/platform/6502/app/transient_start.s'}else{'src/platform/z80/app/transient_start.asm'}
 $io=if($Machine -eq 'z80'){@('src/platform/z80/common/io_z80.asm')}else{@()}
+if(!$FrontendOnly) { Build 'BASICNUM' @('src/apps/os/basic/basic_value.c') @('-DBASIC_MATH_MODULE') $false }
 if(!$FrontendOnly) { Build 'BASIC' @('src/apps/os/basic/basic.c','src/apps/os/basic/basic_channels.c','src/apps/os/basic/basic_line_number.c','src/apps/os/basic/basic_prepare.c','src/apps/os/basic/basic_value.c','src/apps/os/basic/basic_guest.c','src/apps/os/basic/basic_store.c','src/apps/os/basic/basic_overlay.c','src/apps/common/app_overlay_cache.c') @('-DBASIC_ENGINE') $false }
 $engineMap=Get-Content (Join-Path $work 'BASIC.map') -Raw
 $engineEntry=Address $engineMap '_app_overlay_api'
@@ -68,6 +69,6 @@ foreach($pair in @(@('BASICIO','IO'),@('BASICSTR','STR'),@('BASICMEM','MEM'),@('
 if($InputDiagnostics -and $Machine -ne 'z80') { throw 'Input diagnostics currently require Z80' }
 $diagDefines=if($InputDiagnostics){@('-DBASIC_INPUT_DIAGNOSTICS')}else{@()}
 $frontendInput=if($Machine -eq 'z80'){@('src/apps/os/basic/basic_mouse_queue.c')}else{@()}
-Build 'stub' (@($startup,$syscall,'src/apps/os/basic/basic_app.c','src/apps/common/app_overlay.c')+$io+$frontendInput) (@("-DAPP_OVERLAY_VERSION=23","-DBASIC_ENGINE_DATA_BYTES=$engineDataBytes","-DBASIC_ENGINE_BYTES=$engineBytes","-DBASIC_ENGINE_ENTRY=$engineEntry","-DBASIC_ENGINE_BSS=$engineBss","-DBASIC_ENGINE_BSS_BYTES=$engineBssBytes","-DBASIC_CONTROL_BYTES=$controlBytes","-DBASIC_CONTROL_BSS=$controlBss","-DBASIC_CONTROL_BSS_BYTES=$controlBssBytes","-DBASIC_CONTROL_ENTRY=$controlEntry","-DBASIC_DEVICE_BYTES=$deviceBytes","-DBASIC_DEVICE_BSS=$deviceBss","-DBASIC_DEVICE_BSS_BYTES=$deviceBssBytes","-DBASIC_DEVICE_ENTRY=$deviceEntry")+$cacheDefines+$diagDefines) $true
+Build 'stub' (@($startup,$syscall,'src/apps/os/basic/basic_app.c','src/apps/common/app_overlay.c')+$io+$frontendInput) (@("-DAPP_OVERLAY_VERSION=24","-DAPP_OVERLAY_BASIC_MATH","-DBASIC_ENGINE_DATA_BYTES=$engineDataBytes","-DBASIC_ENGINE_BYTES=$engineBytes","-DBASIC_ENGINE_ENTRY=$engineEntry","-DBASIC_ENGINE_BSS=$engineBss","-DBASIC_ENGINE_BSS_BYTES=$engineBssBytes","-DBASIC_CONTROL_BYTES=$controlBytes","-DBASIC_CONTROL_BSS=$controlBss","-DBASIC_CONTROL_BSS_BYTES=$controlBssBytes","-DBASIC_CONTROL_ENTRY=$controlEntry","-DBASIC_DEVICE_BYTES=$deviceBytes","-DBASIC_DEVICE_BSS=$deviceBss","-DBASIC_DEVICE_BSS_BYTES=$deviceBssBytes","-DBASIC_DEVICE_ENTRY=$deviceEntry")+$cacheDefines+$diagDefines) $true
 if($FrontendOnly) { return }
 Build-SharedFileWriter

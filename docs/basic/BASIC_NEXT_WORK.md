@@ -37,9 +37,11 @@ higher-dimensional arrays and output channels remain open.
 
 ### Space for the next language change
 
-The format-23 6502 engine ends at $7CF0 and BASICIO ends at $7CC8.
-The source and clock service ends at $7727 including BSS. Preserve the $7D00
-ceiling, 512-byte guest stack check, program capacity and four bank objects.
+Private format 24 moves the expression parser to BASICNUM ($1000..$25FF).
+Including BSS it uses 2,389 bytes on 6502 and 1,964 on Z80. The first 6502
+engine link after the move ends at $7878, freeing 1,144 bytes compared with
+$7CF0. Preserve the $7D00 overlay ceiling, 512-byte stack reserve, source
+capacity, board services and four catalog slots.
 The source service now shares the device image slot. Both CPUs passed
 four warm runs with no SD reads (scalar, array, string and function).
 

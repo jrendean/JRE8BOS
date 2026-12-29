@@ -36,6 +36,7 @@ typedef struct {
     /* The extra object holds the executable copy, names and arrays.
      * gw_store names the inactive member of the source pair during a run. */
     unsigned char gw_store,gw_swapped;
+    void* (*load_aux)(const char*,unsigned char,unsigned int,const unsigned int*);
 } basic_runtime;
 #define BASIC_GW_NAME_BYTES 42
 #define BASIC_GW_ARRAY_START (BASIC_PROGRAM_BYTES+2U+2U*26U*BASIC_GW_NAME_BYTES)

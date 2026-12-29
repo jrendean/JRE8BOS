@@ -313,6 +313,10 @@ int main(int argc,char **argv)
         offset=used; send_byte(3); wait(offset,"A:\\>"); CHECK(machine->vera.regs[13]==0x60);
         goto finished;
     }
+    if(!strncmp(test,"num-",4)) {
+        offset=command("BASIC\r","A:\\>"); CHECK(strstr(serial+offset,"cannot load OS\\BASICNUM.OVL"));
+        goto finished;
+    }
     if(!strncmp(test,"engine-",7)) {
         offset=command("BASIC\r","A:\\>"); CHECK(strstr(serial+offset,"cannot load OS\\BASIC.OVL"));
         goto finished;
@@ -461,6 +465,7 @@ int main(int argc,char **argv)
         CHECK(strstr(serial+offset,"\r\n 1  25 \r\nReady"));
         offset=command("A=3\\0\r","Ready");CHECK(strstr(serial+offset,"Division by zero"));
         offset=command("? 3 MOD 0\r","Ready");CHECK(strstr(serial+offset,"Division by zero"));
+        offset=command("SAVE \"OS\\BASICNUM.OVL\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
         offset=command("SAVE \"OS\\BASICEXT.OVL\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
         command("BYE\r","A:\\>"); goto finished;
     }

@@ -37,6 +37,11 @@ int checked(register basic* b,long n) {
     if(n < -32768L || n > 32767L) { b->error=BASIC_RANGE; return 0; }
     return (int)n;
 }
+int basic_compare(int order,char op,char second) {
+    if(!order) return (op=='=' || second=='=')?-1:0;
+    return (order<0?op=='<':(op=='>' || second=='>'))?-1:0;
+}
+#ifndef BASIC_MATH_MODULE
 int expression(register basic *b);
 #ifdef BASIC_ENGINE
 unsigned char basic_input_kind(register basic* b) {
@@ -229,6 +234,18 @@ static int atom(register basic *b)
     }
     return value;
 }
+#endif
+
+#if defined(JRE8BOS_APP) && !defined(BASIC_MATH_MODULE)
+int expression(register basic* b) {
+    return b->host.math->evaluate(b,atom);
+}
+#else
+#ifdef BASIC_MATH_MODULE
+/* Recursive calls use the same active image. After a yield, the next
+ * top-level call binds the replacement image before reading any token. */
+static basic_atom_fn atom;
+#endif
 /* A backslash consumes a full multiplication/division term to its right.
  * Its recursive call disables backslash so chains stay left associative. */
 static int product(register basic *b,unsigned char integer_division)
@@ -274,11 +291,7 @@ static int sum(register basic *b)
         if(!b->error) a=checked(b,op=='+'?(long)a+v:(long)a-v);
     }
 }
-int basic_compare(int order,char op,char second) {
-    if(!order) return (op=='=' || second=='=')?-1:0;
-    return (order<0?op=='<':(op=='>' || second=='>'))?-1:0;
-}
-int expression(register basic *b)
+static int evaluate(register basic *b)
 {
     int a=sum(b),v; char op,second=0;
     spaces(b); op=*b->cursor;
@@ -289,7 +302,18 @@ int expression(register basic *b)
     return basic_compare(a<v?-1:a>v?1:0,op,second);
 }
 
-#if !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
+#ifdef BASIC_MATH_MODULE
+static int dispatch(basic* b,basic_atom_fn primary) {
+    atom=primary;
+    return evaluate(b);
+}
+const basic_math_api app_overlay_api={dispatch};
+#else
+int expression(register basic* b) { return evaluate(b); }
+#endif
+#endif
+
+#if !defined(BASIC_MATH_MODULE) && !defined(BASIC_STRING_MODULE) && !defined(BASIC_IO_MODULE) && !defined(BASIC_MEMORY_MODULE)
 void basic_assignment(register basic* b) {
     const char* p;
     spaces(b); p=b->cursor;

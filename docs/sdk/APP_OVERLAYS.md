@@ -1,7 +1,7 @@
 # App-local BASIC overlays
 
 BASIC uses portable C on 65C02 and Z80. The resident OS ABI is 0x002F;
-module format 23 is private to this app; shared FWRITE remains version 12; VI,
+module format 24 is private to this app; shared FWRITE remains version 12; VI,
 EDIT and ELIB use private version 16. CPU interrupts remain disconnected.
 
 The [file picker](FILE_PICKER.md) has a separate checked auxiliary window at
@@ -23,7 +23,7 @@ build/header/CRC checks for both apps. This remains an app-private format.
 
 ## Package and responsibilities
 
-Deploy all eleven matching files under OS. Normal make targets stage them.
+Deploy all twelve matching files under OS. Normal make targets stage them.
 SAVE protects every basename below, including prefixed paths and mixed case.
 
 | File | Responsibility |
@@ -35,15 +35,27 @@ SAVE protects every basename below, including prefixed paths and mixed case.
 | BASICIO.OVL | FOR setup/zero-trip scanning, GOSUB/RETURN, INPUT, DATA/READ/RESTORE, LIST and LED |
 | BASICSTR.OVL | String evaluation, INKEY$, numeric device queries, PRINT and common console/graphics PRINT formatting |
 | BASICMEM.OVL | DIM, sprite positioning, LOCATE, IF branch scanning, graphics TEXT and file-command parsing/protection |
+| BASICNUM.OVL | Resident arithmetic and comparison parser (kind 21). The active evaluator supplies its own literal, variable, string and device parser. |
 | BASICRTC.OVL | Bind variables, keep an execution copy of the source and read an MCP7940N snapshot for DATE$ and TIME$ (kind 20) |
 | BASICEXT.OVL | Prepare numeric expressions containing strings or functions (kind 19) |
 | BASICFIL.OVL | Checked LCD output, two sequential read channels, CIRCLE, bitmap scrolling and sprite image loading using shared native services |
 | FWRITE.OVL | FAT replacement from a callback or bank object through fixed workspace |
 
+## Arithmetic service
+
+At launch BASICCTL calls the fixed frontend loader once to validate role 21.
+The payload is a two-byte function table followed or preceded by its code and
+constant data. The pointer lives in the host table across engine initialization.
+The arithmetic code calls back into the active image to evaluate a primary.
+Nested calls use the same overlay until evaluation returns. On the next entry
+the new caller supplies its own callback. BASICNUM uses no cache or bank object.
+The parser uses the same operator implementation in monolithic fixtures.
+
 ## Memory and ownership
 
 | CPU range | Use |
 | --- | --- |
+| $1000-$25FF | BASICNUM plus private BSS for this invocation. Other applications use this window only after BASIC exits. |
 | $2D00-$3FFF | Fixed frontend/context, character queue, Z80 event queue and I/O bounce workspace (64 bytes on 6502, 96 on Z80), plus a dedicated 256-byte Z80 restore buffer |
 | $4000-$41FF | Flat scratch: LOAD sector, string value/keyboard cache; final 32 bytes reserved for cache work and the 6502 loader header |
 | $4200-$7CFF | One code overlay and its private BSS |
@@ -196,18 +208,18 @@ restores text geometry and mutes PSG. Loss of both readable module code and its
 RAM cache remains a fatal session failure; normal module faults are rejected
 before any device mutation.
 
-## Private module format, version 23
+## Private module format, version 24
 
 The 20-byte header uses explicit little-endian unsigned words.
 
 | Offset | Field |
 | --- | --- |
 | 0..3 | ASCII J8OV |
-| 4 | BASIC role versions 23; shared writer and VI remain 12 |
+| 4 | BASIC role versions 24; shared writer and VI remain 12 |
 | 5 | CPU 1=6502, 2=Z80 |
-| 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices, 8 VI, 9 sequential files |
+| 6 | Role: 1 engine, 2 writer, 3 I/O, 4 strings, 5 memory, 6 control, 7 devices, 8 VI, 9 sequential files, 19 expression preparation, 20 source and clock, 21 arithmetic |
 | 7 | Reserved zero |
-| 8 | Load base $4200 |
+| 8 | Load base $4200 for the swappable modules, $1000 for BASICNUM |
 | 10 | Payload bytes |
 | 12 | API-table address inside payload |
 | 14 | BSS start, at/after payload end |

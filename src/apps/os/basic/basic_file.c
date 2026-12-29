@@ -62,7 +62,7 @@ static unsigned int offset(unsigned char n) {
 static void open_channel(basic* b) {
     basic_runtime* r=(basic_runtime*)b;
     char path[OS_PATH_MAX]; unsigned char n,length=0,handle;
-    int first;
+    int first; unsigned char output;
     basic_spaces(b);
     if(*b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
     ++b->cursor;
@@ -71,10 +71,18 @@ static void open_channel(basic* b) {
         path[length++]=*b->cursor++;
     }
     if(!length || *b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
-    path[length]=0; ++b->cursor;
-    if(!basic_word(b,"FOR") || !basic_word(b,"INPUT") || !basic_word(b,"AS")) { b->error=BASIC_SYNTAX; return; }
+    memset(path+length,0,sizeof path-length); ++b->cursor;
+    if(!basic_word(b,"FOR")) { b->error=BASIC_SYNTAX; return; }
+    output=basic_word(b,"OUTPUT");
+    if((!output && !basic_word(b,"INPUT")) || !basic_word(b,"AS")) { b->error=BASIC_SYNTAX; return; }
     n=channel(b); if(b->error || !boundary(b)) return;
-    if(r->file_handles[n]!=OS_INVALID_HANDLE || app_file_open_read(path,&handle)!=FAT_OK) {
+    if(r->file_handles[n]!=OS_INVALID_HANDLE || r->output.channel==n+1) { b->error=BASIC_IO; return; }
+    if(output) {
+        if(r->output.channel) { b->error=BASIC_IO; return; }
+        memcpy(basic_string_buffer,path,OS_PATH_MAX); basic_string_message.start=n+1;
+        b->request=BASIC_REQUEST_OUTPUT_OPEN; return;
+    }
+    if(app_file_open_read(path,&handle)!=FAT_OK) {
         b->error=BASIC_IO; return;
     }
     r->file_handles[n]=handle;
@@ -86,8 +94,14 @@ static void open_channel(basic* b) {
 }
 static void close_channel(basic* b) {
     basic_runtime* r=(basic_runtime*)b; unsigned char n;
-    if(basic_boundary(b->cursor)) { basic_spaces(b); basic_channels_reset(b); return; }
+    if(basic_boundary(b->cursor)) {
+        basic_spaces(b);
+        if(r->output.channel) b->request=BASIC_REQUEST_OUTPUT_CLOSE;
+        basic_channels_reset(b);
+        return;
+    }
     n=channel(b); if(b->error || !boundary(b)) return;
+    if(r->output.channel==n+1) { b->request=BASIC_REQUEST_OUTPUT_CLOSE; return; }
     if(r->file_handles[n]!=OS_INVALID_HANDLE)
         app_file_close((unsigned char)r->file_handles[n]);
     r->file_handles[n]=OS_INVALID_HANDLE; r->values[BASIC_CHANNEL_EOF+n]=-1;

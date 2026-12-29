@@ -81,6 +81,13 @@ static unsigned char next(register basic_runtime* r) {
          * Preserve the fixed callback pointer; reset mutable service values. */
         r->interpreter.request=0;
         memcpy(&r->file_mode,service_defaults,sizeof service_defaults);
+        r->output.channel=r->output.printing=0;
+    }
+    if(r->save_pending==2) {
+        if(r->operation!=BASIC_OP_WRITE) return BASIC_OP_WRITE;
+        r->save_pending=0;
+        r->output.channel=0; r->interpreter.request=0;
+        return BASIC_OP_RESUME;
     }
     if(r->interpreter.request==BASIC_REQUEST_COMMIT && !r->interpreter.error) {
         register basic* b=&r->interpreter;
@@ -89,6 +96,9 @@ static unsigned char next(register basic_runtime* r) {
         b->host.create=basic_store_create; b->host.release=basic_store_release;
         b->request=0;
         if(basic_string_message.mid==BASIC_STRING_DISPLAY) {
+            if(r->output.printing) {
+                b->request=BASIC_REQUEST_OUTPUT_DATA; r->module_kind=8; return BASIC_OP_IO;
+            }
             basic_string_message.mid=0; display_current=b;
             display_item(r);
             if(!b->error) {

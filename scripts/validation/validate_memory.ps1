@@ -66,7 +66,7 @@ function Validate-App-Overlays($dir,[int]$cpu,[switch]$Editor,[switch]$Settings,
         Assert-Ok (Test-Path -LiteralPath $path) "Missing app overlay: $path"
         $data=[IO.File]::ReadAllBytes($path)
         Assert-Ok ($data.Length -ge 20) "Truncated overlay header: $path"
-        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($role[1] -eq 2 -or $role[1] -in @(13,14) -or $Settings){12}elseif($Editor){16}else{27}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
+        Assert-Ok ([Text.Encoding]::ASCII.GetString($data,0,4) -eq 'J8OV' -and $data[4] -eq $(if($role[1] -eq 2 -or $role[1] -in @(13,14) -or $Settings){12}elseif($Editor){16}else{28}) -and $data[5] -eq $cpu -and $data[6] -eq $role[1] -and !$data[7]) "Incompatible overlay header: $path"
         $words=@(); foreach($at in @(8,10,12,14,16,18)) { $words+=([int]$data[$at]+256*[int]$data[$at+1]) }
         $base=$words[0]; $size=$words[1]; $api=$words[2]; $bss=$words[3]; $bssSize=$words[4]
         $expectedBase=if($role[1] -in @(13,14,17,18,21)){0x1000}else{0x4200};$limit=if($role[1] -in @(13,14,17,18,21)){0x2600}else{0x7D00}

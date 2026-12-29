@@ -54,7 +54,7 @@ BASICMEM -10 and BASICFIL -10. The tightest image (6502 BASICSTR) still has
 ## Launch and PRINT
 
 `BASIC [path]` uses one syntax for direct and stored programs. Use a matching
-private format 27 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
+private format 28 package on both CPUs. See the [PRINT rules](BASIC_REFERENCE.md#print).
 
 Compared with the measured shorthand/IF build, 6502 BASICCTL grew from 7122
 to 8077 bytes and BASICSTR from 15087 to 15103. Z80 BASICCTL grew from 5195
@@ -94,7 +94,7 @@ ordinary console still emits directly.
 | Interactive input | `INPUT A`, `INPUT "prompt";A(2)`, `INPUT A$`; one signed decimal number or whole string A$..Z$, numeric scalar/array targets, validation/retry, Backspace/Delete/Ctrl-U, Ctrl-C cancellation discards the cancelled entry's buffered characters |
 | Program data | Mixed integer/quoted-string `DATA` lists, `READ A[,B$(2)...]`, `RESTORE [line]`; sequential scan across banks, explicit Bad DATA/Out of DATA errors |
 | Files | `LOAD "path.bas"` via OS file reads; ASCII LF/CRLF, strictly increasing numbered nonempty lines; malformed/oversize/failed load preserves program |
-| Sequential files | Two read-only OPEN/CLOSE channels; LINE INPUT into scalar/string-array targets, CR/LF/CRLF and 255-byte records, EOF(1..2), deterministic cleanup; see [read-channel validation](completed/READ_CHANNELS.md) |
+| Sequential files | Two channels with one simultaneous output draft, PRINT #, explicit and end-of-program CLOSE; LINE INPUT into scalar/string-array targets, CR/LF/CRLF and 255-byte records, EOF(1..2), deterministic cleanup; see [read-channel validation](completed/READ_CHANNELS.md) |
 | Directory listing | `FILES ["directory"]`, direct/stored and text-mode only; OS paths, one name per line, `/` for directories, close on success/error/Ctrl-C; accepted on both systems (2026-12-02) |
 | SAVE | Guest ASCII create/replace, including empty programs, using a shared app-local FAT writer overlay; program/variables retained |
 | Devices | `LED index,state`: indices 1..2, state 0/1; existing shared LED driver preserves UART MCR bits |
@@ -159,14 +159,14 @@ BASIC evaluates `-7\2` as -3 and `10 MOD 4` as 2. The
 integer limits, zero divisors and an assignment using LEN. The default
 launch preserves the baseline program results above. Slash performs single-precision division. The gw-real case checks fractions and conversion to integer operands.
 
-BASICEXT handles expression preparation in private format 27. BASICSTR remains
+BASICEXT handles expression preparation in private format 28. BASICSTR remains
 responsible for string assignment and PRINT. The new role uses the existing
 file/media and memory cache slot, which can cause more SD reads when a program
 alternates those operations with prepared expressions. BASICNUM holds the expression evaluator and its scalar table in the auxiliary window.
 
 ## Required later slices
 
-The twelve-file format-27 package is documented in APP_OVERLAYS.md. Source
+The twelve-file format-28 package is documented in APP_OVERLAYS.md. Source
 and language limits are retained. POLL drains at most 2048 events, servicing
 the adapter throughout; 6502 retains 2047 events in existing banked space,
 while Z80 retains its motion coalescer and 31-event ordinary queue. Buffer
@@ -195,7 +195,7 @@ use logical offsets and are not saved. Deploy all twelve matching package files.
   additional device queries. LCD output and read-only RTC functions are available. Core capability/input/SNES/mouse/frame/bitmap/raw PSG
   bindings, validation, cleanup and text restoration are already implemented.
 - Ongoing speed, memory and code-size improvement; BASIC remains reported slow.
-  Separate historical version-10 measurements from the current format-27 caches.
+  Separate historical version-10 measurements from the current format-28 caches.
 - Values above 255 bytes remain deferred by user choice;
   raw bank mapping is not an application storage shortcut.
 - Directory listing, later file channels and broader media/power-failure

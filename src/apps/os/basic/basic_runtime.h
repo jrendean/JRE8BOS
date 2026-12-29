@@ -3,6 +3,7 @@
 #include "basic.h"
 #include "app_common.h"
 #include "app_overlay_cache.h"
+#include "app_overlay.h"
 #include "app_bitmap_text.h"
 #include "app_input.h"
 #include "app_graphics_session.h"
@@ -20,6 +21,19 @@ typedef char basic_cache_buffer_fits[(BASIC_IO_BYTES>=APP_OVERLAY_CACHE_BYTES)?1
 enum { BASIC_OP_DONE, BASIC_OP_INIT, BASIC_OP_LOAD, BASIC_OP_SUBMIT,
        BASIC_OP_RESUME, BASIC_OP_IO, BASIC_OP_WRITE, BASIC_OP_DEVICE,
        BASIC_OP_STOP };
+/* Output data stays private until a successful CLOSE. The last path-sized
+ * portion of its bank holds the destination across edits and expression calls. */
+#define BASIC_OUTPUT_BASE (BASIC_GW_BYTES-8192U)
+#define BASIC_OUTPUT_CAPACITY (8192U-OS_PATH_MAX)
+typedef struct {
+    unsigned char channel,store,printing,column;
+    unsigned int used;
+} basic_output;
+/* SAVE and channel CLOSE cross the same resident FWRITE gateway. The
+ * print mailbox is idle at commit. The loader uses only its reserved tail. */
+typedef struct { unsigned char store; unsigned int length; char name[BASIC_LINE_BYTES]; } basic_write_job;
+#define BASIC_WRITE_JOB (*(basic_write_job*)APP_OVERLAY_SCRATCH)
+typedef char basic_write_job_fits[(sizeof(basic_write_job)<=APP_OVERLAY_SCRATCH_BYTES-APP_OVERLAY_CACHE_SCRATCH_BYTES)?1:-1];
 typedef struct {
     basic interpreter;
     /* module_kind is an edit flag for SUBMIT, then an overlay index for I/O. */
@@ -37,6 +51,7 @@ typedef struct {
      * gw_store names the inactive member of the source pair during a run. */
     unsigned char gw_store,gw_swapped;
     void* (*load_aux)(const char*,unsigned char,unsigned int,const unsigned int*);
+    basic_output output;
 } basic_runtime;
 #define BASIC_GW_NAME_BYTES 42
 #define BASIC_GW_ARRAY_START (BASIC_PROGRAM_BYTES+2U+2U*26U*BASIC_GW_NAME_BYTES)

@@ -484,7 +484,7 @@ int main(int argc,char **argv)
     }
     if(!strcmp(test,"gw-source")) {
         offset=command("? \"A:\";LEFT$(\"BC\",1):? 4\r","Ready");
-        CHECK(strstr(serial+offset,"\r\nA:B 4 \r\nReady"));
+        CHECK(strstr(serial+offset,"\r\nA:B\r\n 4 \r\nReady"));
         command("10 IF 0 GOTO 40 ELSE ? \"NO\"\r","Ready");
         command("20 IF 1 GOTO 40\r","Ready");
         command("30 PRINT \"WRONG\"\r","Ready");
@@ -773,7 +773,7 @@ int main(int argc,char **argv)
         command("60 PRINT A$:END\r","Ready");
         offset=command("RUN\r","INPUT ACTIVE");
         adapter(0x20,1,0x81,1); adapter(0x30,5,20,246); adapter(0x32,5,255,0); adapter(0x31,5,5,0);
-        wait(offset,"8,257,20,-10"); wait(offset,"-1,5"); adapter(0x12,0,'k',0);
+        wait(offset," 8 , 257 , 20 ,-10 "); wait(offset,"-1 , 5 "); adapter(0x12,0,'k',0);
         wait(offset,"Ready"); CHECK(strstr(serial+offset,"k\r\n"));
         puts("PASS: BASIC adapter SNES/mouse/wheel and INKEY$ input"); fflush(stdout);
         command("NEW\r","Ready");
@@ -927,8 +927,9 @@ int main(int argc,char **argv)
         memcpy(font,machine->vera.vram+0xf000,sizeof font);
         memcpy(palette,machine->vera.vram+0x1fa00,sizeof palette);
         offset=command("SCREEN 1:CLS 1:COLOR 14:LOCATE 2,3:PRINT \"A\";42,\"B\":PRINT \"C\"\r","Ready");
-        CHECK(!strstr(serial+offset,"? ")); glyph(2,3,'A',14,1); glyph(3,3,'4',14,1);
-        glyph(4,3,'2',14,1); glyph(5,3,' ',14,1); glyph(6,3,'B',14,1); glyph(0,4,'C',14,1);
+        CHECK(!strstr(serial+offset,"? ")); glyph(2,3,'A',14,1); glyph(3,3,' ',14,1);
+        glyph(4,3,'4',14,1); glyph(5,3,'2',14,1); glyph(6,3,' ',14,1);
+        glyph(13,3,' ',14,1); glyph(14,3,'B',14,1); glyph(0,4,'C',14,1);
         memset(machine->vera.vram+0x19600,0xa5,32);
         command("SCREEN 1:LOCATE 39,29:PRINT \"AZ\";\r","Ready"); glyph(39,29,'A',15,0);
         for(i=0;i<32;++i) CHECK(machine->vera.vram[0x19600+i]==0xa5);
@@ -1245,6 +1246,37 @@ int main(int argc,char **argv)
         offset=command("\003","Ready"); CHECK(strstr(serial+offset,"Break"));
         offset=command("PRINT EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"-1 \r\n"));
         command("OPEN \"BASIC/READONE.TXT\" FOR INPUT AS #1:CLOSE\r","Ready");
+        command("BYE\r","A:\\>"); goto finished;
+    }
+    if(!strcmp(test,"gw-output")) {
+        offset=command("OPEN \"OS\\BASICNUM.OVL\" FOR OUTPUT AS #2\r","Ready");
+        CHECK(strstr(serial+offset,"File error"));
+        offset=command("OPEN \"OUTCHK.TXT\" FOR OUTPUT AS #2\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        offset=command("A$=\"HELLO\":PRINT #2,A$;\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("PRINT #2,\"!\"\r","Ready");
+        command("PRINT #2,1.25;-2\r","Ready");
+        command("PRINT #2,\"A\",\"B\":PRINT \"CONSOLE\"\r","Ready");
+        offset=command("CLOSE #2:PRINT 123\r","Ready"); CHECK(strstr(serial+offset," 123 "));
+        command("OPEN \"OUTCHK.TXT\" FOR INPUT AS #2\r","Ready");
+        offset=command("LINE INPUT #2,A$:PRINT \"[\";A$;\"]\"\r","Ready");
+        CHECK(strstr(serial+offset,"[HELLO!]"));
+        offset=command("LINE INPUT #2,A$:PRINT \"[\";A$;\"]\"\r","Ready");
+        CHECK(strstr(serial+offset,"[ 1.25 -2 ]"));
+        offset=command("LINE INPUT #2,A$:PRINT A$;EOF(2)\r","Ready");
+        CHECK(strstr(serial+offset,"A             B-1 "));
+        command("CLOSE\r","Ready");
+        command("10 A$=\"END-CLOSE\":OPEN \"OUTCHK.TXT\" FOR OUTPUT AS #1\r","Ready");
+        command("20 PRINT #1,A$:END\r","Ready");
+        offset=command("RUN\r","Ready"); CHECK(!strstr(serial+offset,"? "));
+        command("OPEN \"OUTCHK.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("LINE INPUT #1,A$:PRINT A$;EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"END-CLOSE-1 "));
+        command("CLOSE\r","Ready");
+        offset=command("PRINT #1,\"AFTER\"\r","Ready"); CHECK(strstr(serial+offset,"File error"));
+        command("OPEN \"OUTCHK.TXT\" FOR OUTPUT AS #1\r","Ready");
+        command("PRINT #1,\"ABORT\":A=1/0\r","Ready");
+        command("OPEN \"OUTCHK.TXT\" FOR INPUT AS #1\r","Ready");
+        offset=command("LINE INPUT #1,A$:PRINT A$;EOF(1)\r","Ready"); CHECK(strstr(serial+offset,"END-CLOSE-1 "));
+        command("CLOSE\r","Ready");
         command("BYE\r","A:\\>"); goto finished;
     }
     if(!strcmp(test,"channels")) {
@@ -1661,6 +1693,9 @@ int main(int argc,char **argv)
       for(i=0;i<sizeof run;++i) {
           CHECK(emu_uart_queue_input(&machine->uart,run+i,1,machine->now)==EMU_OK); cycles(200000);
       }
+      /* Allow the source service to finish binding the one numbered line.
+       * A break during source translation has no running line number. */
+      cycles(30000000);
       CHECK(emu_uart_queue_input(&machine->uart,&stop,1,machine->now)==EMU_OK); }
     wait(offset,"Ready"); CHECK(strstr(serial+offset,"Break in 10"));
     command("LOAD \"LARGE.BAS\"\r","Ready");

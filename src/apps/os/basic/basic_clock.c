@@ -1,4 +1,7 @@
 #include "basic_io.h"
+#include "basic_runtime.h"
+#include "basic_channels.h"
+#include <string.h>
 #include "basic_string.h"
 #include "app_platform_i2c.h"
 #include "rtc_mcp7940n.h"
@@ -26,7 +29,50 @@ static void read_clock(basic* b) {
     b->request=b->clock_resume;
 }
 void basic_source_submit(basic*);
+/* Plain data reaches the clock slot after PRINT unwinds. All transfers
+ * bounce through fixed RAM. Failure discards the unpublished draft. */
+static void append(register basic* b,register basic_output* out,const char* bytes,unsigned int n) {
+    if(n>BASIC_OUTPUT_CAPACITY-out->used) b->error=BASIC_FULL;
+    else if(!basic_store_write(b,out->store,BASIC_OUTPUT_BASE+out->used,bytes,n)) b->error=BASIC_IO;
+    else out->used+=n;
+}
+static void output_item(register basic* b,register basic_output* out) {
+    basic_string_mail* m=&basic_string_message;
+    char* p=m->value;
+    unsigned int n=m->length;
+    if(m->start) {
+        if(*p!='-') { memmove(p+1,p,n); *p=' '; ++n; }
+        p[n++]=' ';
+    }
+    if(n) append(b,out,p,n);
+    if(!b->error) {
+        out->column=(unsigned char)((out->column+n)%14);
+        if(m->target.selector=='\n') {
+            append(b,out,"\r\n",2); out->column=0;
+        } else if(m->target.selector==',') {
+            n=14-out->column; memset(p,' ',n); append(b,out,p,n); out->column=0;
+        }
+    }
+    if(!m->count) out->printing=0;
+    m->mid=BASIC_STRING_DISPLAY_READY;
+    b->request=BASIC_REQUEST_PRINT;
+}
+static void skip_space(basic* b) {
+    const char* p=b->cursor+1;
+    while(*p==' ' || *p=='\t') ++p;
+    b->cursor=p;
+}
 static void service(basic* b) {
+    basic_output* out=&((basic_runtime*)b)->output;
+    if(b->request==BASIC_REQUEST_OUTPUT_START) {
+        skip_space(b);
+        if(!out->channel || *b->cursor!='0'+out->channel) { b->error=BASIC_IO; return; }
+        skip_space(b);
+        if(*b->cursor!=',') { b->error=BASIC_SYNTAX; return; }
+        skip_space(b); out->printing=1;
+        basic_string_message.mid=0; b->request=BASIC_REQUEST_PRINT; return;
+    }
+    if(b->request==BASIC_REQUEST_OUTPUT_DATA) { output_item(b,out); return; }
     if(b->request==BASIC_REQUEST_SOURCE) basic_source_submit(b);
     else read_clock(b);
 }

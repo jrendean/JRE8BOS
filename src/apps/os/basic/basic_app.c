@@ -25,7 +25,7 @@ static basic_runtime runtime={
     0,0,0,0,0, /* phase, file mode, operation, save, module */
     0,0,0,0,BASIC_NO_STORE, /* graphics, audio, service state */
     {0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1},{OS_INVALID_HANDLE,OS_INVALID_HANDLE},event,{0},
-    0,0,BASIC_NO_STORE,0,app_overlay_load
+    0,0,BASIC_NO_STORE,0,app_overlay_load,{0}
 };
 #define interpreter runtime.interpreter
 #define input interpreter.text
@@ -48,8 +48,6 @@ typedef char event_ring_layout[(sizeof(os_input_event_t)==4 &&
 static unsigned int event_head,event_tail;
 #endif
 static unsigned char event_lost,characters[16],char_head,char_tail,break_pending;
-/* SAVE has finished parsing before this buffer is reused as its filename. */
-#define pending_save input
 /* io is scratch at every module return; text, variables and mail survive. */
 #define engine_buffer ((unsigned char*)interpreter.io)
 static const basic_overlay_api* engine;
@@ -320,12 +318,14 @@ void transient_main(void) {
         if(runtime.operation==BASIC_OP_DONE) break;
         if(runtime.operation==BASIC_OP_IO) {
             service.io=(const basic_io_api*)load_module(runtime.module_kind);
+            /* CLOSE borrows the spare source prefix, including the engine cache. */
+            if(interpreter.request==BASIC_REQUEST_OUTPUT_CLOSE) cache_valid&=251;
             if(service.io) service.io->execute(&interpreter);
             else { interpreter.error=BASIC_IO; interpreter.request=interpreter.clock_resume=0; }
         } else if(runtime.operation==BASIC_OP_WRITE) {
             engine_dirty=255; /* Unpinned writer may replace the whole region. */
             service.writer=(const app_file_overlay_api*)app_overlay_load("\\OS\\FWRITE.OVL",APP_OVERLAY_FWRITE,sizeof *service.writer,0);
-            if(!service.writer || service.writer->replace_object(pending_save,interpreter.active,interpreter.used,(unsigned char*)interpreter.io)!=FAT_OK)
+            if(!service.writer || service.writer->replace_object(BASIC_WRITE_JOB.name,BASIC_WRITE_JOB.store,BASIC_WRITE_JOB.length,(unsigned char*)interpreter.io)!=FAT_OK)
                 interpreter.error=BASIC_IO;
         } else if(runtime.operation==BASIC_OP_DEVICE || runtime.operation==BASIC_OP_STOP) {
             if(runtime.operation==BASIC_OP_DEVICE) interpreter.request=0;

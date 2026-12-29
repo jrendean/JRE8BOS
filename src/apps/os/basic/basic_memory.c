@@ -52,6 +52,7 @@ static void branch(basic* b,unsigned char skip) {
 }
 #ifdef JRE8BOS_APP
 #include "basic_runtime.h"
+#include "basic_io.h"
 #include "app_bitmap_text.h"
 static basic* text_current;
 static unsigned char text_cancel(void) {
@@ -156,7 +157,7 @@ static void dimension(register basic* b) {
                 id=r->gw_swapped?b->active:r->gw_store;
                 base=BASIC_GW_ARRAY_START;
             }
-            if(id==BASIC_NO_STORE || bytes>BASIC_GW_BYTES-base) { b->error=BASIC_MEMORY; return; }
+            if(id==BASIC_NO_STORE || bytes>(r->output.channel?BASIC_OUTPUT_BASE:BASIC_GW_BYTES)-base) { b->error=BASIC_MEMORY; return; }
         }
 #else
         if(bytes>BASIC_ARRAY_BYTES-base) { b->error=BASIC_MEMORY; return; }
@@ -185,6 +186,9 @@ static void dimension(register basic* b) {
 static void file(register basic* b,unsigned char operation) {
     const char* start; char name[BASIC_LINE_BYTES]; unsigned int length=0;
     basic_spaces(b);
+#ifdef JRE8BOS_APP
+    if(operation==BASIC_REQUEST_OUTPUT_OPEN) { memcpy(name,basic_string_buffer,OS_PATH_MAX); goto ready; }
+#endif
     if(operation==BASIC_REQUEST_FILES && basic_boundary(b->cursor)) { name[0]=0; goto ready; }
     if(*b->cursor!='"') { b->error=BASIC_SYNTAX; return; }
     start=++b->cursor; while(*b->cursor && *b->cursor!='"') ++b->cursor;
@@ -202,7 +206,7 @@ ready:
 #endif
         return;
     }
-    if(operation==BASIC_REQUEST_SAVE) {
+    if(operation==BASIC_REQUEST_SAVE || operation==BASIC_REQUEST_OUTPUT_OPEN) {
         static const char protected_names[]=
             "BASIC.COM\0BASIC.OVL\0BASICIO.OVL\0BASICSTR.OVL\0BASICMEM.OVL\0"
             "BASICCTL.OVL\0BASICDEV.OVL\0BASICFIL.OVL\0BASICEXT.OVL\0BASICRTC.OVL\0BASICNUM.OVL\0FWRITE.OVL\0";
@@ -214,6 +218,21 @@ ready:
             while(*blocked++) {}
         }
 #ifdef JRE8BOS_APP
+        if(operation==BASIC_REQUEST_OUTPUT_OPEN) {
+            basic_output* out=&((basic_runtime*)b)->output;
+            basic_runtime* r=(basic_runtime*)b;
+            out->store=r->gw_swapped?b->active:r->gw_store;
+            if(b->array_used>BASIC_OUTPUT_BASE) { b->error=BASIC_MEMORY; return; }
+            if(!basic_store_write(b,out->store,BASIC_GW_BYTES-OS_PATH_MAX,name,OS_PATH_MAX)) {
+                b->error=BASIC_IO; return;
+            }
+            out->channel=(unsigned char)basic_string_message.start;
+            out->column=out->printing=0; out->used=0;
+            return;
+        }
+        BASIC_WRITE_JOB.store=b->active;
+        BASIC_WRITE_JOB.length=b->used;
+        strcpy(BASIC_WRITE_JOB.name,name);
         strcpy(b->text,name); ((basic_runtime*)b)->save_pending=1;
         b->cursor=b->text+length;
 #else
@@ -234,6 +253,27 @@ void basic_memory_execute(register basic* b) {
         return;
     }
 #ifdef JRE8BOS_APP
+    if(request==BASIC_REQUEST_OUTPUT_CLOSE) {
+        /* Keep the fourth object slot available for strings. The spare
+         * source prefix is idle until the next edit or engine reload. */
+        basic_runtime* r=(basic_runtime*)b;
+        basic_output* out=&r->output;
+        basic_write_job* job=&BASIC_WRITE_JOB;
+        unsigned int at=0,n;
+        if(!basic_store_read(b,out->store,BASIC_GW_BYTES-OS_PATH_MAX,job->name,OS_PATH_MAX)) {
+            b->error=BASIC_IO; return;
+        }
+        while(at<out->used) {
+            if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; return; }
+            n=out->used-at; if(n>BASIC_IO_BYTES) n=BASIC_IO_BYTES;
+            if(!basic_store_read(b,out->store,BASIC_OUTPUT_BASE+at,b->io,n) ||
+               !basic_store_write(b,b->spare,at,b->io,n)) { b->error=BASIC_IO; return; }
+            at+=n;
+        }
+        job->store=b->spare; job->length=out->used;
+        r->save_pending=2; b->request=BASIC_REQUEST_COMMIT;
+        return;
+    }
     if(request==BASIC_REQUEST_SPRITE) { basic_sprite_execute((basic_runtime*)b); return; }
     if(request==BASIC_REQUEST_LOCATE) {
         int x,y;
@@ -264,7 +304,7 @@ void basic_memory_execute(register basic* b) {
 #ifndef JRE8BOS_APP
     else if(request==BASIC_REQUEST_NUMASSIGN) basic_numeric_assign(b);
 #endif
-    else if(request==BASIC_REQUEST_LOAD || request==BASIC_REQUEST_SAVE || request==BASIC_REQUEST_FILES) {
+    else if(request==BASIC_REQUEST_LOAD || request==BASIC_REQUEST_SAVE || request==BASIC_REQUEST_OUTPUT_OPEN || request==BASIC_REQUEST_FILES) {
         file(b,request); return;
     }
     else b->error=BASIC_UNSUPPORTED;

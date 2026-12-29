@@ -55,7 +55,7 @@ produced an error. `END` and `STOP` end execution, not the interactive session.
 
 The normal build stages `OS/BASIC.COM` and examples in `BASIC/` on each SD tree.
 Deploy matching `BASIC.COM`, `BASIC.OVL`, `BASICIO.OVL`, `BASICSTR.OVL`, `BASICMEM.OVL`, `BASICFIL.OVL`, `BASICEXT.OVL`, `BASICRTC.OVL`, `BASICCTL.OVL`, `BASICDEV.OVL`, `FWRITE.OVL` and SYSTEM.BIN (OS ABI
-`0x002E` or later), with BASIC format-27 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
+`0x002E` or later), with BASIC format-28 modules and shared FWRITE version 12. Older systems report `BASIC requires OS ABI 002E`.
 Startup reserves two 65,535-byte bank objects: one active program and one staging
 copy. This requires eight free app banks and two free catalog slots. Allocation
 failure reports Program full and returns nonzero status; partial allocations are
@@ -1085,7 +1085,7 @@ these functions. A missing or incompatible BASICRTC.OVL reports File error.
 
 ## Files and LOAD format
 
-### Sequential read channels
+### Sequential files
 
 ```basic
 10 OPEN "BASIC/READONE.TXT" FOR INPUT AS #1
@@ -1095,11 +1095,28 @@ these functions. A missing or incompatible BASICRTC.OVL reports File error.
 50 CLOSE #1
 ```
 
-Two read-only channels are available. OPEN accepts a nonempty literal OS path
-of at most 31 bytes, FOR INPUT AS, and a literal #1 or #2. CLOSE #n closes one
-channel; bare CLOSE closes both, including already closed channels. Reopening
-an occupied channel is a File error. Output/append/random modes and filename
-expressions are future work.
+OPEN accepts a literal path of 1 to 31 bytes, FOR INPUT or FOR OUTPUT, and
+AS #1 or AS #2. CLOSE #n closes one channel. CLOSE closes both. An occupied
+channel gives File error. One channel at a time can be open for output.
+
+```basic
+10 A$="sample"
+20 OPEN "SAMPLE.TXT" FOR OUTPUT AS #1
+30 PRINT #1,A$;1.25
+40 CLOSE #1
+50 OPEN "SAMPLE.TXT" FOR INPUT AS #1
+60 LINE INPUT #1,B$:PRINT B$
+70 CLOSE #1
+```
+
+PRINT #n writes unquoted strings, signed numeric spacing and 14-column
+comma zones. A trailing semicolon continues the record. A completed line
+ends with CR and LF. CLOSE and normal program completion publish the file
+through the SAVE writer. The same protected filenames and media rules apply.
+A break or runtime error discards the open draft. A write failure at CLOSE reports File error. While writing, 8 KiB of the numeric array pool holds the draft
+and its 32-byte path, leaving room for 8,160 output bytes. OPEN checks existing
+arrays for overlap and DIM respects the temporary limit. Longer files,
+append mode, random access and computed paths remain open work.
 
 LINE INPUT #n,A$ reads one whole record into a scalar string or string-array
 element. CR, LF and CRLF terminate records; blank records and a final record
@@ -1428,7 +1445,7 @@ firmware update is required; deploy the matching generated BASIC modules.
 ## Input, timing, graphics and audio
 
 These app-linked bindings use the same C input, frame, graphics-session and PSG
-services as GAME. Install the complete matching format-27 package: BASIC.COM,
+services as GAME. Install the complete matching format-28 package: BASIC.COM,
 BASIC.OVL, BASICCTL.OVL, BASICDEV.OVL, BASICIO.OVL, BASICSTR.OVL, BASICMEM.OVL, BASICFIL.OVL, BASICEXT.OVL, BASICRTC.OVL, BASICNUM.OVL and FWRITE.OVL. No ROM, resident OS or ATtiny update is required.
 
 ### Keyboard and sampled input

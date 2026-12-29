@@ -47,6 +47,10 @@ integer writes, row and screen wraps, invalid statements and a final clear.
 `-Case gw-integer` checks signed division, MOD precedence, numeric preparation,
 division errors and protection of BASICEXT from SAVE on each CPU.
 
+`-Case gw-output` writes to a private emulator image, reopens the file and
+checks string variables, numeric spacing, print zones, automatic close,
+protected runtime files and preservation after a program error.
+
 `-Case gw-print` checks plain BASIC startup, print zones, signed integer spacing,
 statement continuation and identical PRINT rules after a cached relaunch.
 

@@ -1,6 +1,9 @@
 #define BASIC_VALUE_ALIASES
 #include "basic_value.h"
 #include "basic_string.h"
+#ifdef JRE8BOS_APP
+#include "basic_runtime.h"
+#endif
 #include <string.h>
 
 static void reset_data(basic* b) { b->data.row=0; b->data.column=b->data_active=0; }
@@ -242,6 +245,9 @@ static void run_loop(register basic* b,unsigned char continuing) {
     }
     b->running=b->flow=b->for_count=b->call_count=0;
 #ifdef JRE8BOS_APP
+    if(!b->error && ((basic_runtime*)b)->output.channel) {
+        b->stopped=0; b->cursor=""; b->request=BASIC_REQUEST_OUTPUT_CLOSE;
+    }
     basic_channels_reset(b);
 #endif
 }

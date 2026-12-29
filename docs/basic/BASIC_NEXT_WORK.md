@@ -39,9 +39,14 @@ error preservation and a numbered SAVE/LOAD round trip. The cases gw-cells, gw-f
 bounds, INPUT/READ, fractional control flow and conversion across overlays.
 The standalone [arithmetic tests](../../tests/basic/real.c) check bit patterns on both CPUs.
 
-Private format 27 keeps the parser and its scalar storage in BASICNUM
+Private format 28 keeps the parser and its scalar storage in BASICNUM
 ($1000..$25FF). Keep the $7D00 overlay ceiling, 512-byte stack reserve, source
 capacity, board services and four catalog slots.
+
+The `gw-output` case writes strings and numbers, reads back complete records,
+checks protected paths, and verifies implicit close and discard on error.
+The draft shares the numeric array pool so strings retain the fourth object
+slot. Append, random access and formatted records remain open.
 
 ### Emulator verification
 
@@ -81,7 +86,7 @@ BIOS calls and an import of another interpreter each need their own decision.
 
 Accepted on both systems: [FILES and shared parser recovery](completed/FILE_SERVICES.md).
 Accepted on both systems: [command dispatch recovery](completed/COMMAND_DISPATCH.md),
-freeing 387/558 engine bytes on 6502/Z80 (2026-12-02). [Read channels](completed/READ_CHANNELS.md) implement two read-only channels; READCHK.BAS passed on both systems (2026-12-02). Writes remain a separate slice.
+freeing 387/558 engine bytes on 6502/Z80 (2026-12-02). [Read channels](completed/READ_CHANNELS.md) implement two read-only channels; READCHK.BAS passed on both systems (2026-12-02). The format-28 builds add sequential output with one pending draft.
 Earlier guides are not a cumulative validation list.
 
 ## Previous milestone priorities (2026-12-02)
@@ -94,7 +99,7 @@ applications use the same shared graphics/media helpers directly. Amplifier and
 BASIC normal/error/Ctrl-C/recovery audio checks now pass on both CPUs; remaining
 shared sound features follow this graphics batch.
 
-Defer write/append channels, multidimensional arrays and larger language designs
+Defer append channels, higher-dimensional arrays and larger language designs
 (floating point, multiline IF, CONT, procedures and broader source changes)
 unless a concrete demo-game requirement needs them. Existing arrays and read
 channels cover the current demo scope. The table below is a longer-term backlog,
@@ -105,7 +110,7 @@ not an instruction to implement the deferred items next. Audio hardware output n
 | 1 | Further graphical text | Initial PRINT/LOCATE, wrapping and clipping are implemented in the current batch; explicit SCROLL is implemented and hardware-accepted on both systems; richer formatting/layout is deferred |
 | 2 | More sprite/asset bindings | Four image resources and four logical instances are implemented and hardware-accepted on both systems; further sizes/formats and VRAM/palette allocation are deferred |
 | 3 | Array extensions | [String DATA/READ](completed/STRING_DATA.md) is implemented and accepted on both systems (2026-12-02); one-dimensional numeric/string arrays already exist. Define multidimensional arrays, OPTION BASE and explicit bounds/capacity/error semantics as separate bounded slices |
-| 4 | File/directory APIs | FILES is implemented and hardware-accepted on both systems (2026-12-02). Two read-only channels, LINE INPUT, EOF and handle cleanup are implemented and accepted on both systems; writes need a separate failed-write contract using shared services. Random records are later |
+| 4 | File/directory APIs | FILES is implemented and hardware-accepted on both systems (2026-12-02). Read channels, LINE INPUT, EOF and handle cleanup are implemented and accepted on both systems; sequential output uses the SAVE writer on CLOSE. Random records are later |
 | 5 | Numeric/math feasibility | Measure a shared software real-number backend on both compilers before integration; define precision, integer/real conversion, division, overflow, formatting and useful math functions and explicit type/suffix rules (integer MOD is already implemented); then build the trajectory example |
 | 6 | Structured execution/source | Separately specify multiline IF, CONT and edit invalidation, structured loops/error handling, longer variable names/types, unnumbered source and procedures; preserve current numbered-source compatibility |
 | 7 | Remaining board bindings | LCD statements and RTC reads implemented. Expand capability information (seeded random generation is implemented); use shared services and explicit missing-device behavior |

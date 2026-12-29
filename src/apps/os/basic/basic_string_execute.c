@@ -99,6 +99,10 @@ void basic_string_execute(register basic* b) {
         const char* next; unsigned char resumed=0;
 #ifdef JRE8BOS_APP
         resumed=(unsigned char)(basic_string_message.mid==BASIC_STRING_DISPLAY_READY);
+        if(!resumed) {
+            basic_spaces(b);
+            if(*b->cursor=='#') { b->request=BASIC_REQUEST_OUTPUT_START; return; }
+        }
 #endif
         if(!resumed) basic_input_cache_reset(b->cursor);
         for(;;) {
@@ -113,6 +117,8 @@ void basic_string_execute(register basic* b) {
             next=basic_token(next,"PRINT"); if(!next) break;
             b->cursor=next;
 #ifdef JRE8BOS_APP
+            basic_spaces(b);
+            if(*b->cursor=='#') { b->request=BASIC_REQUEST_OUTPUT_START; return; }
             if(basic_clock_needed(b,BASIC_REQUEST_PRINT)) return;
 #endif
             if(b->host.cancel && b->host.cancel()) { b->error=BASIC_BREAK; break; }

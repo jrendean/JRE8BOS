@@ -111,9 +111,8 @@ foreach($board in $Machine) {
         }
         # Keep symbol lookups pinned to this run's copied app, even if another
         # build later replaces the native output map during a long playback.
-        $mapSnapshot=Join-Path $runRoot "$board-$case-MODPLAY.map"
-        Copy-Item -LiteralPath (Join-Path (Split-Path $nativePath -Parent) 'MODPLAY.map') -Destination $mapSnapshot
-        $env:JRE8BOS_MODPLAY_MAP=$mapSnapshot
+        $mapFolder=New-Item -ItemType Directory -Path (Join-Path $runRoot "$board-$case-symbols")
+        Copy-Item -LiteralPath (Join-Path (Split-Path $nativePath -Parent) 'MODPLAY.map') -Destination $mapFolder.FullName
     }
     if($case.StartsWith('writer-') -or $case.StartsWith('num-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('ext-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-') -or $case.StartsWith('fil-')) {
         $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('num-')){'BASICNUM.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('ext-')){'BASICEXT.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}elseif($case.StartsWith('dev-')){'BASICDEV.OVL'}elseif($case.StartsWith('ctl-')){'BASICCTL.OVL'}elseif($case.StartsWith('fil-')){'BASICFIL.OVL'}else{'BASIC.OVL'}
@@ -203,8 +202,18 @@ foreach($board in $Machine) {
     try {
         # Preserve the whole native failure/serial trace before checking its exit.
         $ErrorActionPreference='Continue'
-        & $Executable $board (Join-Path $repoRoot "output/rom/$board/rom_burn.bin") $image $case
-        $caseExit=$LASTEXITCODE
+        $program=$Executable
+        if($case -eq 'modplay') {
+            # The guest opens only the fixed filename in this isolated snapshot.
+            $program=(Resolve-Path -LiteralPath $Executable).Path
+            Push-Location -LiteralPath $mapFolder.FullName -ErrorAction Stop
+        }
+        try {
+            & $program $board (Join-Path $repoRoot "output/rom/$board/rom_burn.bin") $image $case
+            $caseExit=$LASTEXITCODE
+        } finally {
+            if($case -eq 'modplay') { Pop-Location }
+        }
     } finally { $ErrorActionPreference=$nativePreference }
     $caseTimer.Stop()
     Write-Host ("TIMING {0} {1}: {2:N2} seconds" -f $board,$case,$caseTimer.Elapsed.TotalSeconds)

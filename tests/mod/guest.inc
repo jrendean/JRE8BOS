@@ -1,4 +1,4 @@
-static unsigned int mod_running_address,mod_prepare_address;
+static unsigned int mod_running_address,mod_prepare_address,mod_channels_address;
 static uint64_t mod_bytes,mod_empty_samples;
 static uint32_t mod_hash;
 static unsigned int mod_nonzero;
@@ -85,7 +85,7 @@ static unsigned int mod_start(const char* text) {
     if(!strstr(serial+offset,"MODPLAY: playing")) stack_report();
     CHECK(strstr(serial+offset,"MODPLAY: playing"));
     if(mod_ui_address && !strstr(text," /Q")) CHECK(mod_cell(0,2)=='O' && mod_cell(0,3)=='C');
-    mod_channels=machine->ram[prof_symbol(getenv("JRE8BOS_MODPLAY_MAP"),"_modplay_channels")];
+    mod_channels=machine->ram[mod_channels_address];
     CHECK(mod_channels==1 || mod_channels==2);return offset;
 }
 static void mod_key(unsigned char key) {send_byte(key);cycles(3000000);}
@@ -168,11 +168,11 @@ static void mod_stress_profile(const char* cpu,unsigned char control,const unsig
     mod_clean(control,psg);
 }
 static void test_modplay(const char* cpu) {
-    const char* map=getenv("JRE8BOS_MODPLAY_MAP");unsigned int offset,i,j;
+    const char* map="MODPLAY.map";unsigned int offset,i,j;
     unsigned char psg[64],control=machine->vera.audio.control;uint64_t started;
-    CHECK(map);mod_running_address=prof_symbol(map,"_modplay_running");CHECK(mod_running_address);
+    mod_running_address=prof_symbol(map,"_modplay_running");CHECK(mod_running_address);
     mod_prepare_address=prof_symbol(map,"_modplay_preparation_shift");CHECK(mod_prepare_address);
-    CHECK(prof_symbol(map,"_modplay_channels"));
+    mod_channels_address=prof_symbol(map,"_modplay_channels");CHECK(mod_channels_address);
     mod_ui_address=prof_symbol(map,"_app_mod_ui_begin");
     mod_pc[0]=prof_symbol(map,"_app_pcm_mix");mod_pc[1]=prof_symbol(map,"_app_resource_read");mod_pc[2]=prof_symbol(map,"_app_mod_tick");
     mod_pc[3]=prof_symbol(map,"_app_mod_ui_step");mod_pc[4]=prof_symbol(map,"_app_control_poll_abort");

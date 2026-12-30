@@ -96,13 +96,18 @@ During live play R restarts the current zone and X operates the door.
 | Sound on/off | M | Keyboard/serial only |
 | Walk speed 1..3 | [ / ] | Keyboard/serial only |
 | Turn sensitivity 1..3 | K cycles fine/normal/fast | Keyboard/serial only |
-| Detail 80 / 40 / 40R | V cycles modes | Keyboard/serial only |
+| Detail 80 / 40 / 40R / 40T | V cycles modes | Keyboard/serial only |
 | Automatic rotating view | T | Keyboard/serial only |
 
 Walking speed, turning sensitivity, detail and sound are visible session settings.
 40R combines 40 rays with 72 sampled viewport rows and dark alternate scanlines;
-the HUD/minimap stay at full resolution. V cycles 80 -> 40 -> 40R -> 80. Normal
-80 and 40 modes retain full vertical detail.
+the HUD/minimap stay at full resolution. V cycles 80 -> 40 -> 40R -> 40T -> 80.
+80 and 40 retain full vertical detail. In 40T, the second VERA layer draws
+walls in 8-pixel strips with a colour sample every four rows. The weapon
+and rays containing actors use the detailed bitmap. Expect coarser wall
+edges, particularly at long range. Try 40 and 40T from the same position
+with the same turn speed. [Gameplay measurements](RAYBENCH2.md#gameplay)
+
 Each launch starts at walking speed 1, fine turning 1, 80 rays and sound on;
 R retains these settings while retrying or advancing a zone. Fine turning advances
 2.8125 degrees per sampled turn; K selects 5.625 (the earlier rate) or 8.4375.

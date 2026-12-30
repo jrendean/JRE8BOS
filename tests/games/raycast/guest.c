@@ -427,6 +427,7 @@ int main(int argc,char** argv) {
     unsigned frames,camera,world,scene,offset,run,i,old,angle,turned,queued,map_at,video,dropped,ticks;
     uint64_t elapsed,start,next,reads,device_frames;uint8_t saved[512];char path[1024],engine_map[1024];const char* slash;
     if(argc==5 && (!strcmp(argv[1],"transfer") || !strcmp(argv[1],"irq") || !strcmp(argv[1],"kernel") || !strcmp(argv[1],"sweep") || !strcmp(argv[1],"columns") || !strcmp(argv[1],"half-columns") || !strcmp(argv[1],"rows") || !strcmp(argv[1],"half-rows"))) return transfer_probe(argv);
+    unsigned has_tiles;
     CHECK(argc==6 || argc==7);capture_prefix=argv[5];capture_cpu=argv[1];
     machine=malloc(sizeof *machine);CHECK(machine);CHECK(emu_board_find(argv[1]));
     emu_machine_init(machine,emu_board_find(argv[1]));CHECK(emu_rom_load(machine,argv[2])==EMU_OK);
@@ -449,6 +450,7 @@ int main(int argc,char** argv) {
     campaign_enabled=symbol_find(engine_map,"_rc_stage")!=0;
     /* The performance runner also replays archived pre-menu binaries. */
     menu_enabled=symbol_find(argv[4],"_rc_menu")!=0;
+    has_tiles=symbol_find(argv[4],"_rc_tile_attributes")!=0;
     memcpy(saved,machine->vera.vram+0x1fa00,512);
     if(getenv("JRE8BOS_RAYCAST_BOARD_BENCH")) {
         const char* record;unsigned id,drawn,steps,video_count,drops,pose,health,health_first=0,count=0;
@@ -551,6 +553,14 @@ int main(int argc,char** argv) {
         }
         watch_half=getenv("JRE8BOS_RAYCAST_RESPONSIVE")!=NULL;
         if(getenv("JRE8BOS_RAYCAST_SCENARIOS")) {
+            if(getenv("JRE8BOS_RAYCAST_DETAIL40T")) {
+                CHECK(has_tiles);
+                send("v");wait_setting(25,'4');
+                send("v");wait_setting(27,'R');
+                send("v");wait_setting(27,'T');
+                reset_game(frames,world);
+                CHECK(machine->vera.composer[0][0]&32);
+            }
             scene_samples(frames,camera,world,map_at,argv[4]);offset=used;send("q");wait_text(offset,"GAMES>");if(rows_pc) printf("COLUMN_EQUIV cpu=z80 checked=%u composed=%u\n",rows_checked,composed_checked);return 0;
         }
         if(!run) {watch_begin(3);old=peek(frames);next_frame(frames,old);watch_end(argv[1],"idle",1);}
@@ -581,14 +591,27 @@ int main(int argc,char** argv) {
             CHECK(machine->vera.vram[0x10000+200*160+8]==0xAB && peek(frames)==old);silence();
             send("p");old=peek(frames);next_frame(frames,old);adapter(0x7f,0,1,0);paused_label();
             old=peek(frames);cycles(1000000);CHECK(peek(frames)==old);
-            /* Same two-second held turn at both rendering detail settings. */
-            for(i=0;i<(expect_center_order?3u:2u);++i) {
-                unsigned reports=0,hz=10,mixed=getenv("JRE8BOS_RAYCAST_MIXED_STREAM")!=NULL;
+            /* Same two-second held turn at each rendering detail setting. */
+            for(i=0;i<(has_tiles?4u:expect_center_order?3u:2u);++i) {
+                unsigned completed=0,seen,reports=0,hz=10,mixed=getenv("JRE8BOS_RAYCAST_MIXED_STREAM")!=NULL;
+                uint64_t first_frame=0,last_frame=0;
                 const char* rate=getenv("JRE8BOS_RAYCAST_STREAM_HZ");
                 if(rate) {hz=(unsigned)atoi(rate);CHECK(hz>=10 && hz<=125);}
                 reset_game(frames,world);
                 if(i==2) memcpy(responsive_reference,machine->vera.vram+0x11400,sizeof responsive_reference);
-                if(i) {send("v");wait_setting(i==2?27:25,i==2?'R':'4');old=peek(frames);next_frame(frames,old);}
+                if(i) {send("v");wait_setting(i==1?25:27,i==3?'T':i==2?'R':'4');old=peek(frames);next_frame(frames,old);}
+                if(i==3) {
+                    unsigned cells=0,k;
+                    reset_game(frames,world);
+                    CHECK(machine->vera.composer[0][0]&32);
+                    for(k=0;k<4096;k+=2) cells+=!!machine->vera.vram[0x4001+k];
+                    CHECK(cells && cells<720);
+                    send("h");manual_label();CHECK(!(machine->vera.composer[0][0]&32));
+                    old=peek(frames);send(" ");next_frame(frames,old);
+                    CHECK(setting_matches(27,'T') && (machine->vera.composer[0][0]&32));
+                    snprintf(path,sizeof path,"%s-%s-tiles.bmp",argv[5],argv[1]);
+                    guest_frame(&machine->vera,path);
+                }
                 if(i==2) {
                     reset_game(frames,world);
                     responsive_check();
@@ -597,6 +620,7 @@ int main(int argc,char** argv) {
                     snprintf(path,sizeof path,"%s-%s-responsive.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
                 }
                 angle=peek(camera+4)&255;old=peek(video);device_frames=machine->vera.frames;
+                seen=peek(frames);
                 start=runner.cycles;next=start;queued=0;
                 if(rate || mixed) printf("STREAM_BEGIN cpu=%s mode=%u hz=%u mixed=%u cycles=%llu\n",capture_cpu,i,hz,mixed,(unsigned long long)start);
                 while(runner.cycles-start<20000000) {
@@ -607,19 +631,36 @@ int main(int argc,char** argv) {
                         if(machine->gpio.input_count>queued) queued=machine->gpio.input_count;
                     }
                     cycles(5000);
+                    if(peek(frames)!=seen) {
+                        seen=peek(frames);
+                        if(!completed) first_frame=runner.cycles;
+                        last_frame=runner.cycles;
+                        ++completed;
+                    }
                 }
                 adapter(0x20,1,0,0);cycles(7000000);turned=((peek(camera+4)&255)-angle)&127;angle=peek(camera+4)&255;cycles(5000000);
-                printf("STREAM cpu=%s rays=%s steps=%u release=%u queue=%u dropped=%u reports=%u hz=%u mixed=%u\n",argv[1],i==2?"40R":i?"40":"80",turned,(peek(camera+4)&255)==angle,machine->gpio.input_count,peek(dropped),reports,hz,mixed);
+                printf("STREAM cpu=%s rays=%s steps=%u release=%u queue=%u dropped=%u reports=%u hz=%u mixed=%u\n",argv[1],i==3?"40T":i==2?"40R":i?"40":"80",turned,(peek(camera+4)&255)==angle,machine->gpio.input_count,peek(dropped),reports,hz,mixed);
                 CHECK((peek(camera+4)&255)==angle && !machine->gpio.input_count && turned>=18 && turned<=22 && !peek(dropped));
-                printf("CLOCK cpu=%s rays=%s observed=%u device=%llu\n",argv[1],i==2?"40R":i?"40":"80",(unsigned)(peek(video)-old),(unsigned long long)(machine->vera.frames-device_frames));
+                printf("CLOCK cpu=%s rays=%s observed=%u device=%llu\n",argv[1],i==3?"40T":i==2?"40R":i?"40":"80",(unsigned)(peek(video)-old),(unsigned long long)(machine->vera.frames-device_frames));
                 CHECK((unsigned)(peek(video)-old)+2>=machine->vera.frames-device_frames);
-                printf("PACE cpu=%s rays=%s turns=%u max_queue=%u dropped=%u\n",argv[1],i==2?"40R":i?"40":"80",turned,queued,peek(dropped));
+                if(completed>1) printf("PLAY cpu=%s mode=%s intervals=%u cycles=%llu\n",argv[1],i==3?"40T":i==2?"40R":i?"40":"80",completed-1,(unsigned long long)(last_frame-first_frame));
+                printf("PACE cpu=%s rays=%s turns=%u max_queue=%u dropped=%u\n",argv[1],i==3?"40T":i==2?"40R":i?"40":"80",turned,queued,peek(dropped));
+            }
+            if(has_tiles) {
+                /* Paused cycling must not mutate the frozen picture. */
+                send("p");paused_label();old=peek(frames);
+                send("v");wait_setting(25,'8');CHECK(peek(frames)==old);
+                send("p");next_frame(frames,old);
+                CHECK(!(machine->vera.composer[0][0]&32));
+                send("v");wait_setting(25,'4');old=peek(frames);next_frame(frames,old);
+                send("v");wait_setting(27,'R');old=peek(frames);next_frame(frames,old);
             }
             if(expect_center_order) {
                 reset_game(frames,world);watch_half=1;watch_begin(2);elapsed=move_once("w",camera+2,-32,frames);watch_end(argv[1],"responsive-walk",0);watch_half=0;
                 printf("RESPONSIVE cpu=%s movement_cycles=%llu ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
                 CHECK(watch_view_writes<=11520 && watch_view_writes>0);
                 send("p");paused_label();old=peek(frames);
+                if(has_tiles) {send("v");wait_setting(27,'T');}
                 send("v");wait_setting(25,'8');send("v");wait_setting(25,'4');CHECK(setting_matches(27,' '));CHECK(peek(frames)==old);
                 send("p");old=peek(frames);next_frame(frames,old);CHECK(machine->vera.vram[0x10000+159*160+78]==0x44);
             }

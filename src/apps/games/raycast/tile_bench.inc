@@ -2,7 +2,9 @@
  * nibbles, four rows each. Transparent ink exposes the original bitmap
  * for the HUD, weapon and both halves of any actor-bearing ray. */
 static unsigned char tile_mode,tile_pair,layer1[7];
+#ifdef RC_BENCH2
 static unsigned int fixed_fields[2],turn_frames[2];
+#endif
 static void tile_capture(void) {
     unsigned char i;
     for(i=0;i<7;++i) layer1[i]=app_platform_vera_read_reg(20+i);

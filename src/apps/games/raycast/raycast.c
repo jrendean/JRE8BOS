@@ -130,7 +130,8 @@ static void text(unsigned char x,unsigned char y,const char* s,unsigned char col
     TEXT(cursor).x=x;TEXT(cursor).y=y;TEXT(cursor).foreground=color;TEXT(cursor).background=1;
     app_bitmap_text(&TEXT(cursor),(const unsigned char*)s,(unsigned int)strlen(s),checkpoint);
 }
-#ifdef RC_BENCH2
+#if defined(RC_BENCH2) || defined(RC_GAME_TILES)
+#define RC_TILES
 #include "tile_bench.inc"
 #endif
 #ifdef RC_BENCH2
@@ -159,7 +160,7 @@ static void settings(void) {
     char digits[2];
 #endif
     TEXT(digits)[0]=(char)('0'+walk_speed);TEXT(digits)[1]=0;
-    text(8,2,TEXT(digits),15);text(25,2,detail==1?"80 ":detail==2?"40R":"40 ",15);
+    text(8,2,TEXT(digits),15);text(25,2,detail==1?"80 ":detail==2?"40R":detail==3?"40T":"40 ",15);
     TEXT(digits)[0]=(char)('0'+rc_turn_speed);text(19,2,TEXT(digits),15);
 }
 static void hud(void) {
@@ -216,7 +217,7 @@ static void invalidate(const rc_billboard* p) {
     if(!p->height) return;
     for(c=p->left;c<=p->right;++c) {
         old_height[c]=0;
-#ifdef RC_BENCH2
+#ifdef RC_TILES
         if(tile_mode) old_height[c^1]=0;
 #endif
     }
@@ -325,6 +326,12 @@ static void render(void) {
 #endif
 #endif
     unsigned char moved;
+#ifdef RC_GAME_TILES
+    if(fresh && (detail==3 ? !tile_mode : tile_mode)) {
+        tile_mode=detail==3?1:0;
+        tile_setup();
+    }
+#endif
     if(half_clear) {app_bitmap_rect(0,VIEW_Y,320,VIEW_H,1,checkpoint);half_clear=0;}
     moved=(unsigned char)(fresh || rendered_camera.x!=rc_camera.x || rendered_camera.y!=rc_camera.y || rendered_camera.angle!=rc_camera.angle);
     rc_prepare_foreground(moved);
@@ -349,6 +356,8 @@ static void render(void) {
         budget=(unsigned char)!(DRAW(col)&1);checkpoint();
 #ifdef RC_BENCH2
         if(tile_mode==2 && (DRAW(col)<20 || DRAW(col)>=60)) continue;
+#endif
+#ifdef RC_TILES
         if(tile_mode==1 && (DRAW(col)&1) && tile_pair) continue;
 #endif
         if(!moved && old_height[DRAW(col)]) continue;
@@ -376,7 +385,7 @@ static void render(void) {
 #endif
             } else {DRAW(height)=old_height[DRAW(col)-1];DRAW(color)=old_style[DRAW(col)-1]>>4;DRAW(texture)=old_style[DRAW(col)-1]&15;}
         DRAW(style)=(unsigned char)((DRAW(color)<<4)|DRAW(texture));
-#ifdef RC_BENCH2
+#ifdef RC_TILES
         if(tile_mode && !(DRAW(col)&1)) {
             tile_pair=(DRAW(col)<34 || DRAW(col)>45) && !rc_actor_columns[DRAW(col)] && !rc_actor_columns[DRAW(col)+1];
             if(!fresh && DRAW(height)==old_height[DRAW(col)] && DRAW(style)==old_style[DRAW(col)] && old_height[DRAW(col)+1]) continue;
@@ -404,7 +413,7 @@ static void render(void) {
 #else
         rc_wall_build(&DRAW(wall));
 #endif
-#ifdef RC_BENCH2
+#ifdef RC_TILES
         if(tile_mode==1 && !(DRAW(col)&1)) {
             tile_column(DRAW(col));
             if(tile_pair) {
@@ -458,7 +467,7 @@ static void render(void) {
 #else
         rc_column_write(column_pixels,DRAW(col));
 #endif
-#ifdef RC_BENCH2
+#ifdef RC_TILES
 painted:
 #endif
         old_height[DRAW(col)]=DRAW(height);old_style[DRAW(col)]=DRAW(style);
@@ -468,6 +477,9 @@ painted:
 }
 #ifndef RC_BOARD_BENCH
 static void show_scene(unsigned char scene,unsigned char clear,unsigned char new_game) {
+#ifdef RC_GAME_TILES
+    if(tile_mode && scene!=RC_PLAY_SCENE) {tile_mode=0;tile_setup();}
+#endif
     rc_scene=scene;rc_hit_pending=0;rc_timing_active=0;rc_timing_reset();rc_audio_stop();budget=255;
     if(clear && !app_bitmap_clear(1,checkpoint)) return;
     if(!rc_menu_draw(scene,muted,text)) {module_error=done=1;return;}
@@ -496,6 +508,9 @@ void transient_main(void) {
     app_puts("RAYCAST: native\n");
     if(!app_graphics_capture(&session,APP_GRAPHICS_OWN_PSG)) return;
     rc_columns_capture();
+#ifdef RC_GAME_TILES
+    tile_capture();
+#endif
     if(!app_bitmap_clear(1,checkpoint)) goto cleanup;
     app_vera_set_vram_addr(APP_VERA_PALETTE_ADDR,0x10);
     for(i=0;i<16;++i) {
@@ -506,7 +521,7 @@ void transient_main(void) {
     while(!done) {
         actions=rc_menu_actions;rc_menu_actions=0;flags=(unsigned char)rc_extra;rc_extra=0;budget=0;
         if(rc_scene==RC_TITLE) flags|=rc_menu->choose(&rc_input,text);
-        if(rc_scene!=RC_PLAY_SCENE) app_input_begin_frame(&rc_input);
+        if(rc_scene!=RC_PLAY_SCENE) rc_begin_frame();
         /* A result-screen X takes priority over coincident settings. Use a
          * direct assignment: zsdcc drops the store for a compound OR here. */
         else if(rc_world.state && (rc_input.pressed[0]&APP_SNES_X)) flags=RC_RESTART;
@@ -515,7 +530,7 @@ void transient_main(void) {
         if(flags&8 && walk_speed>1) --walk_speed;
         if(flags&16 && walk_speed<3) ++walk_speed;
         if(flags&128) {rc_turn_speed=rc_turn_speed==3?1:rc_turn_speed+1;}
-        if(flags&32) {detail=detail==2?1:detail==1?0:2;half_clear=rc_column_half=(unsigned char)(detail==2);fresh=dirty=1;}
+        if(flags&32) {detail=detail==2?3:detail==3?1:detail==1?0:2;half_clear=rc_column_half=(unsigned char)(detail==2);fresh=dirty=1;}
         if(flags&(128|32|16|8)) settings();
         if(flags&4) autopilot=(unsigned char)!autopilot;
         if(rc_scene==RC_HELP && (actions&APP_ACTION_CONFIRM)) flags|=RC_TOGGLE_HELP;
@@ -554,6 +569,9 @@ void transient_main(void) {
         if(!rc_wait_video()) {done=1;break;}
     }
 cleanup:
+#ifdef RC_GAME_TILES
+    tile_restore();
+#endif
     rc_timing_active=0;rc_audio_stop();rc_columns_restore();app_graphics_restore(&session);
     if(module_error) app_puts("RAYCAST: install matching game modules\n");
     app_puts("RAYCAST exit\n");

@@ -76,6 +76,45 @@ That costs about 1.7% extra on 6502 and 2.5% on Z80. The experiment supports
 an optional mode, especially for exploration on Z80. Preserve the bitmap
 default for fine detail and enemy-heavy scenes.
 
+## Gameplay
+
+Choose **40T** in RAYCAST with three V presses from the initial 80-ray
+setting. The game shares the tile renderer with the diagnostic. Each CPU
+uses its own attribute writer. Changing modes while paused defers the
+viewport redraw until resume. Help hides the tile layer and the game
+rebuilds it on return.
+
+These are 10 MHz emulator measurements of the playable game. The table
+uses the slowest of three single-step turns in each controlled scene, in
+milliseconds from the observed camera change to the completed frame.
+These small samples include foreground work and the game loop. They
+do not bound every possible pose. The five-actor scene uses normal combat
+positions, whereas the zone stress test above nearly fills the screen.
+
+| CPU | Scene | 40 (ms) | 40T (ms) | Time saved |
+| --- | --- | ---: | ---: | ---: |
+| 6502 | Open | 55.7 | 45.4 | 18.5% |
+| 6502 | Near wall | 29.1 | 27.7 | 4.8% |
+| 6502 | Five actors | 101.7 | 95.7 | 5.9% |
+| Z80 | Open | 103.3 | 85.0 | 17.7% |
+| Z80 | Near wall | 52.5 | 50.5 | 3.8% |
+| Z80 | Five actors | 193.8 | 183.7 | 5.2% |
+
+During a two-second held turn in the full guest test, the 6502 displayed
+9.90 frames/s in 40 and 9.97 in 40T. Both are close to the 10 Hz simulation
+rate. The Z80 delivered 5.98 and 7.21 frames/s respectively. Neither guest
+dropped a simulation step. The guest's PLAY lines count intervals between
+the first and last completed picture during the input window. At 10 MHz,
+frames/s = intervals ? 10,000,000 / cycles. Treat this short run as an
+indication of pacing. The fixed camera comparisons are easier to repeat.
+
+With a staged game and matching emulator images, run
+
+    ./scripts/performance/profile_raycast_inventory.ps1 -Snapshot -Scenarios -Tiles -Case selected
+
+The logs under `output/logs/raycast-inventory-selected-*` contain each
+sample (SCENE) and the maximum (TAIL) in 10 MHz cycles.
+
 ## Workload and tradeoff
 
 The standalone build reuses the [board benchmark](RAYCAST_BOARD_BENCH.md),

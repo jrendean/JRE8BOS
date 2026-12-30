@@ -184,7 +184,7 @@ APP_SRCS_GAME = src/apps/games/game.c src/apps/common/app_sprite_load.c src/apps
 
 APP_DEFS_BRICKRUN = -DAPP_BITMAP_NO_PIXEL -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DBR_NO_REPLAY_HASH -DAPP_VERA_SAVE_COLORS=16 -DAPP_BITMAP_TEXT_PREFETCH
 APP_DEFS_RAYCAST = -DAPP_BITMAP_NO_PIXEL -DAPP_BITMAP_EVEN_RECT -DRC_ENGINE_CLIENT -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DAPP_VERA_SAVE_COLORS=16 -DAPP_BITMAP_TEXT_PREFETCH
-APP_SRCS_RAYCAST = src/apps/games/raycast/raycast.c src/apps/games/raycast/control.c src/apps/games/raycast/audio.c src/apps/games/raycast/geometry.c src/apps/games/raycast/engine_client.c src/apps/common/app_aux_overlay.c src/apps/common/app_bitmap.c src/apps/common/app_bitmap_rect.c src/apps/common/app_bitmap_text.c src/apps/common/app_input_state.c src/apps/common/app_input_actions.c src/apps/common/app_psg_effect.c src/apps/common/app_graphics_session.c src/apps/common/app_vera_audio.c src/apps/common/app_vera_gfx.c src/apps/common/app_vera_transfer.c src/apps/common/app_vera_sprite.c src/apps/common/app_platform_vera.c src/apps/common/app_control.c
+APP_SRCS_RAYCAST = src/apps/games/raycast/raycast.c src/apps/games/raycast/control.c src/apps/games/raycast/audio.c src/apps/games/raycast/geometry.c src/apps/games/raycast/engine_client.c src/apps/common/app_aux_overlay.c src/apps/common/app_bitmap.c src/apps/common/app_bitmap_rect.c src/apps/common/app_bitmap_text.c src/apps/common/app_psg_effect.c src/apps/common/app_graphics_session.c src/apps/common/app_vera_audio.c src/apps/common/app_vera_gfx.c src/apps/common/app_vera_transfer.c src/apps/common/app_vera_sprite.c src/apps/common/app_platform_vera.c src/apps/common/app_control.c
 RAYCAST_RAYS ?= cached
 ifeq ($(RAYCAST_RAYS),reference)
 APP_DEFS_RAYCAST += -DRC_RAY_REFERENCE
@@ -1078,19 +1078,24 @@ raycast_engine_z80:
 	$(PS_SCRIPT) scripts/build/build_raycast_engine.ps1 -Machine z80 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)" $(RAYCAST_Z80_ENGINE_OPTIONS)
 app_6502_RAYCAST: raycast_engine_6502
 app_z80_RAYCAST: raycast_engine_z80
+# Snapshot the benchmark sources and flags before adding the selectable
+# tile layer to the game. Each diagnostic supplies its own rendering modes.
 # Diagnostic-only frontend: reuse the selected renderer, ABI and controls.
-# Keep out of APP_NAMES so ordinary game/system builds stay unchanged.
-APP_SRCS_RAYBENCH = $(APP_SRCS_RAYCAST) src/apps/common/app_serial_debug.c src/apps/common/app_platform_serial.c
+APP_SRCS_RAYBENCH := $(APP_SRCS_RAYCAST) src/apps/common/app_serial_debug.c src/apps/common/app_platform_serial.c
 APP_DEFS_RAYBENCH = $(APP_DEFS_RAYCAST) -DRC_BOARD_BENCH
-APP_6502_OPT_RAYBENCH = $(APP_6502_OPT_RAYCAST)
-APP_Z80_OPT_RAYBENCH = $(APP_Z80_OPT_RAYCAST)
-APP_6502_SRCS_RAYBENCH = $(APP_6502_SRCS_RAYCAST)
-APP_Z80_SRCS_RAYBENCH = $(APP_Z80_SRCS_RAYCAST)
+APP_6502_OPT_RAYBENCH := $(APP_6502_OPT_RAYCAST)
+APP_Z80_OPT_RAYBENCH := $(APP_Z80_OPT_RAYCAST)
+APP_6502_SRCS_RAYBENCH := $(APP_6502_SRCS_RAYCAST)
+APP_Z80_SRCS_RAYBENCH := $(APP_Z80_SRCS_RAYCAST)
 app_6502_RAYBENCH: raycast_engine_6502
 app_z80_RAYBENCH: raycast_engine_z80
 .PHONY: app_6502_RAYBENCH app_z80_RAYBENCH raybench
 raybench: app_6502_RAYBENCH app_z80_RAYBENCH
 
+APP_6502_OPT_RAYCAST += -DRC_GAME_TILES -DRC_FOREGROUND_COVERAGE
+APP_Z80_OPT_RAYCAST += -DRC_GAME_TILES
+APP_6502_SRCS_RAYCAST += src/apps/games/raycast/foreground_coverage.c src/platform/6502/app/raycast_tiles_6502.s
+APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_tiles_z80.asm
 # Separate 8.3 diagnostic. Both timed paths share RAYBENCH's game and engine.
 APP_SRCS_RAYBNCH2 = $(filter-out src/apps/games/raycast/audio.c src/apps/common/app_psg_effect.c,$(APP_SRCS_RAYBENCH))
 APP_DEFS_RAYBNCH2 = $(APP_DEFS_RAYBENCH) -DRC_BENCH2

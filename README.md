@@ -71,8 +71,8 @@ game for both CPUs: textured walls, sentinel combat, keycard/security door,
 health pickups, minimap, title/help and an exit objective. Build/stage with
 `make raycast`, then run `GAMES/RAYCAST`. Install its matching COM and two OVLs
 together. The prototype and improved foreground redraw have user feedback;
-fine turning and combat feedback have user feedback. The latest equivalent-output
-performance update is validated in both emulators. [Measurements and packages](docs/games/RAYCAST_RESPONSIVE.md).
+fine turning and combat feedback have user feedback. Press V three times to try 40T,
+which trades wall detail for faster turns. [Gameplay measurements](docs/games/RAYBENCH2.md#gameplay).
 
 [SIEVE](docs/performance/SIEVE.md) runs repeated C/assembly prime benchmarks with one command,
 compact VSYNC results and app-specific compiler profiles. Both-CPU emulator

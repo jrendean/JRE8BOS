@@ -10,8 +10,8 @@
 #ifndef APP_MOD_PREPARE_SHIFT
 #define APP_MOD_PREPARE_SHIFT 2
 #endif
-#if APP_MOD_PREPARE_SHIFT != 1 && APP_MOD_PREPARE_SHIFT != 2
-#error APP_MOD_PREPARE_SHIFT_must_be_1_or_2
+#if APP_MOD_PREPARE_SHIFT < 0 || APP_MOD_PREPARE_SHIFT > 2
+#error APP_MOD_PREPARE_SHIFT_must_be_0_1_or_2
 #endif
 typedef struct {
     unsigned long source;
@@ -59,7 +59,8 @@ unsigned char app_mod_open(app_mod_song* song,unsigned long size,unsigned char r
 /* Rewind an opened/prepared song without rereading or preparing samples again.
  * Retains sample metadata, source ownership and the four cache addresses. */
 void app_mod_restart(app_mod_song* song);
-/* Low-fidelity preparation of the private RAM copy, never the original file:
+/* Shift 0 keeps the original source bytes and pitch. Shifts 1 and 2 use
+ * lossy preparation of the private RAM copy, never the original file:
  * box-average groups of two/four sample bytes, pack source offsets, correct pitch and
  * sample-offset commands. Must run before the first tracker tick; borrows the
  * unused voice-zero cache as scratch. Bounded chunks allow cancellation. */

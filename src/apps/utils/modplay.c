@@ -97,12 +97,15 @@ static unsigned char cancel(void) {
 void transient_main(void) {
     /* Single session, no recursion: fixed scratch saves software-stack traffic
      * on cc65. Startup clears BSS on every cached launch too. */
-    static unsigned char n,failed,ending;
+    static unsigned char n,failed,ending,quiet;
     static unsigned int remaining,prefill,waits;
     static app_resource_status_t status;
     waits=60000U;
     if(app_get_version()<0x002F) {app_puts("Needs ABI 002F\n");failed=1;goto done;}
     n=(unsigned char)app_get_args(workspace.arguments,argv,3);
+    if(n>1 && argv[n-1][0]=='/' && (argv[n-1][1]|32)=='q' && !argv[n-1][2]) {
+        quiet=1;--n;
+    }
     if(n==1) {
         selected_path[0]=0;
         n=app_file_picker(selected_path,"*.MOD",1);
@@ -112,7 +115,7 @@ void transient_main(void) {
         }
         argv[1]=selected_path;
     } else if(n!=2) {
-        app_puts("MODPLAY [file.mod]\n");goto done;
+        app_puts("MODPLAY [file.mod] [/Q]\n");goto done;
     }
     /* The picker and immutable gain maps lease the same auxiliary window in
      * successive phases. No browsing is allowed while PCM owns these maps. */
@@ -137,7 +140,7 @@ void transient_main(void) {
     if(!app_resource_file_trim(&modplay_file,song.sample[30].source+song.sample[30].length)) {failed=1;goto done;}
     volume=12;
     if(!app_pcm_begin(volume)) {app_puts("MODPLAY: PCM busy\n");failed=1;goto done;}
-    app_mod_ui_begin();
+    if(!quiet) app_mod_ui_begin();
     app_puts("MODPLAY: playing ");app_put_dec16(MODPLAY_HZ);app_puts(" Hz stereo\n");
     controls_ready=1;
     for(;;) {
@@ -148,18 +151,18 @@ void transient_main(void) {
             remaining=prefill=capacity=0;started=ending=modplay_running=restart=0;
             waits=60000U;
         }
-        if(paused) {modplay_running=0;app_mod_ui_step(&song);continue;}
+        if(paused) {modplay_running=0;if(!quiet) app_mod_ui_step(&song);continue;}
         if(ending) {
             if(!started && prefill) {app_pcm_rate(MODPLAY_RATE);started=1;}
             if(!started || app_pcm_empty()) break;
-            app_mod_ui_step(&song);
+            if(!quiet) app_mod_ui_step(&song);
             if(!--waits) {failed=1;break;}
             continue;
         }
         modplay_running=started;
         if(!capacity) {
             if(started && !app_pcm_low()) {
-                app_mod_ui_step(&song);
+                if(!quiet) app_mod_ui_step(&song);
                 if(!--waits) {app_puts("MODPLAY: PCM FIFO timeout\n");failed=1;break;}
                 continue;
             }
@@ -189,7 +192,7 @@ void transient_main(void) {
     }
 done:
     modplay_running=0;app_pcm_stop();
-    app_mod_ui_end();
+    if(!quiet) app_mod_ui_end();
     app_resource_file_release(&modplay_file);
     app_puts(failed?"MODPLAY failed\n":"MODPLAY stopped\n");app_exit(failed?1:0);
 }

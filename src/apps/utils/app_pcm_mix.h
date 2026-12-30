@@ -16,6 +16,7 @@ typedef struct {
  * position is the next source-cache fill offset, phase is Q8 within the cache.
  * Bind each active voice to its own caller-owned 256-byte flat cache before
  * mixing; compact metadata is independent of sample storage. No allocation.
+ * cache_valid is 0 for stale data, 1 for a single span, 2 for a periodic cache.
  * Set phase/cache_valid to zero when triggering a note or sample offset.
  * Reader supplies immutable sample bytes, including bank/cache boundaries.
  * Count is 1..APP_PCM_BLOCK frames; output holds count*APP_PCM_CHANNELS bytes.

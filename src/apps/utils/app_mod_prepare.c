@@ -6,6 +6,11 @@ unsigned char app_mod_prepare(app_mod_song* s,
     unsigned char (*read)(unsigned long,unsigned char*,unsigned int),
     unsigned char (*write)(unsigned long,const unsigned char*,unsigned int),
     unsigned char (*cancel)(void)) {
+#if APP_MOD_PREPARE_SHIFT == 0
+    /* Full-detail profiling uses the original sample offsets and pitch. */
+    (void)write;
+    return !s->sample_shift && read && (!cancel || !cancel());
+#else
     unsigned char c,i,j,n;unsigned int at,limit,loop_end;int value;
     unsigned long target=s->sample[0].source;
     unsigned char* scratch=s->voice[0].cache;
@@ -35,4 +40,5 @@ unsigned char app_mod_prepare(app_mod_song* s,
         if(sample->loop_length<2) sample->loop_start=sample->loop_length=0;
     }
     s->sample_shift=APP_MOD_PREPARE_SHIFT;s->pitch_factor>>=APP_MOD_PREPARE_SHIFT;return 1;
+#endif
 }

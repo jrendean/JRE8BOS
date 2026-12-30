@@ -11,7 +11,7 @@ static void reset_voices(void) {
     for(i=0;i<4;++i) voices[i].cache=voice_cache[i];
 }
 static unsigned char samples[512],output[APP_PCM_BLOCK];
-static unsigned int read_calls;
+static volatile unsigned int read_calls;
 #ifdef APP_PCM_SPAN_REFERENCE
 static signed char span_levels[512];
 static unsigned char span_expected[APP_PCM_BLOCK+2],span_actual[APP_PCM_BLOCK+2];
@@ -116,7 +116,9 @@ static void run(void) {
     voices[0].active=1;voices[0].volume=64;voices[0].end=voices[0].loop_length=256;voices[0].step=256;
     read_calls=0;
     assert(app_pcm_mix(voices,output,128,read_sample) && output[0]==16);
-    assert(app_pcm_mix(voices,output,128,read_sample) && read_calls==1 && !voices[0].cache_valid);
+    assert(app_pcm_mix(voices,output,128,read_sample) && read_calls==1);
+    assert(app_pcm_mix(voices,output,128,read_sample) && read_calls==1 && output[0]==16);
+    voices[0].cache_valid=0;
     voices[0].source=256;voices[0].position=voices[0].phase=0;
     assert(app_pcm_mix(voices,output,128,read_sample) && output[0]==240 && read_calls==2);
     reset_voices();voices[0].active=1;voices[0].cache=0;
@@ -136,6 +138,24 @@ static void run(void) {
                 assert(output[j]==(unsigned char)expected);
             }
         }
+    }
+    /* Short loops starting at cache offset zero only repeat across wraps
+     * when their length divides the cache. Include a fractional Q8 step. */
+    for(c=3;c<=8;++c) {
+        reset_voices();
+        for(i=0;i<8;++i) samples[i]=(unsigned char)(i*8);
+        voices[0].active=1;voices[0].volume=64;voices[0].step=384;
+        voices[0].end=voices[0].loop_length=c;
+        read_calls=0;
+        for(i=0;i<4;++i) {
+            assert(app_pcm_mix(voices,output,APP_PCM_BLOCK,read_sample));
+            for(j=0;j<APP_PCM_BLOCK;++j) {
+                expected=(i*APP_PCM_BLOCK+j)*3/2;
+                assert(output[j]==(expected%c)*2);
+            }
+        }
+        if(c==4 || c==8) assert(read_calls==1);
+        else assert(read_calls>1);
     }
     /* Odd short loops cover doubling, a partial final copy and the next refill. */
     for(c=3;c<=7;c+=2) {

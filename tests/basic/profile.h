@@ -20,17 +20,25 @@ static void prof_step_begin(void) {
     memset(prof_transfers,0,sizeof prof_transfers);
     for(role=0;role<=PROF_MODULE_ROLES;++role) for(i=0;i<prof_modules[role].count;++i) prof_modules[role].watch[i].calls=0;
 }
-static unsigned int prof_symbol(const char* path,const char* symbol) {
-    char line[4096]; const char* p; unsigned int value; FILE* file=fopen(path,"r");
-    CHECK(file);
+static unsigned int prof_lookup(FILE* file,const char* symbol) {
+    char line[4096]; const char* p; unsigned int value;
+    rewind(file);
     while(fgets(line,sizeof line,file)) {
         p=strstr(line,symbol);
         if(p && (p[strlen(symbol)]==' ' || p[strlen(symbol)]=='\t') &&
            (sscanf(p+strlen(symbol)," %x",&value)==1 || sscanf(p+strlen(symbol)," = $%x",&value)==1)) {
-            fclose(file); return value;
+            return value;
         }
     }
-    fclose(file); return 0;
+    return 0;
+}
+static unsigned int prof_symbol(const char* path,const char* symbol) {
+    FILE* file=fopen(path,"r");
+    unsigned int value;
+    CHECK(file);
+    value=prof_lookup(file,symbol);
+    fclose(file);
+    return value;
 }
 static void prof_add(prof_module* m,const char* map,const char* name,unsigned char kind) {
     unsigned int pc=prof_symbol(map,name);

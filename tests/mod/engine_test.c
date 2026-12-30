@@ -66,12 +66,18 @@ static void run(void) {
     assert(song.sample[0].length==8 && song.sample[0].loop_length==8 && song.sample_shift==2);
     assert(file[2108]==12 && file[2109]==44 && file[2112]==140);
     assert(app_mod_tick(&song,read_file) && song.voice[0].step==174);
-#else
+#elif APP_MOD_PREPARE_SHIFT == 1
     assert(song.sample[0].length==16 && song.sample[0].loop_length==16 && song.sample_shift==1);
     assert(file[2108]==4 && file[2109]==20);
     assert(app_mod_tick(&song,read_file) && song.voice[0].step==348);
+#else
+    assert(song.sample[0].length==32 && song.sample[0].loop_length==32 && !song.sample_shift);
+    assert(!file[2108] && file[2109]==8);
+    assert(app_mod_tick(&song,read_file) && song.voice[0].step==695);
 #endif
+#if APP_MOD_PREPARE_SHIFT
     assert(!app_mod_prepare(&song,read_file,write_file,0));
+#endif
     /* Rewind dynamic effects/voices only, keeping the prepared source and
      * cache addresses. The first tick must be identical to a fresh start. */
     song.tempo=200;song.speed=1;song.order=127;song.row=63;
@@ -83,7 +89,7 @@ static void run(void) {
     assert(!song.ended && !song.error && !song.delay && !song.delayed && !song.tick_fraction);
     assert(!song.channel[0].slide && !song.voice[0].active && song.voice[0].cache[0]==99);
     assert(song.sample_shift==APP_MOD_PREPARE_SHIFT && song.sample[0].source==2108UL);
-    assert(app_mod_tick(&song,read_file) && song.voice[0].step==(696U>>APP_MOD_PREPARE_SHIFT));
+    assert(app_mod_tick(&song,read_file) && song.voice[0].step==(APP_MOD_PREPARE_SHIFT?(696U>>APP_MOD_PREPARE_SHIFT):695U));
     fixture();
     for(i=0;i<32;++i) file[2108+i]=original[i]=(unsigned char)(i*73+128);
     assert(app_mod_open(&song,sizeof file,8,read_file));
@@ -105,9 +111,12 @@ static void run(void) {
 #if APP_MOD_PREPARE_SHIFT == 2
     assert(file[2108]==12 && app_mod_tick(&song,read_wide));
     assert(song.voice[0].source==67644UL && song.voice[0].end==8);
-#else
+#elif APP_MOD_PREPARE_SHIFT == 1
     assert(file[2108]==4 && app_mod_tick(&song,read_wide));
     assert(song.voice[0].source==67644UL && song.voice[0].end==16);
+#else
+    assert(!file[2108] && app_mod_tick(&song,read_wide));
+    assert(song.voice[0].source==67644UL && song.voice[0].end==32);
 #endif
     fixture();file[73]=4;file[75]=64;
     memset(file+2140,64,4);memset(file+2144,192,4);
@@ -117,10 +126,13 @@ static void run(void) {
 #if APP_MOD_PREPARE_SHIFT == 2
     assert(song.sample[1].source==2116UL && song.sample[1].length==2);
     assert(file[2116]==64 && file[2117]==192 && song.sample[30].source==2118UL);
-#else
+#elif APP_MOD_PREPARE_SHIFT == 1
     assert(song.sample[1].source==2124UL && song.sample[1].length==4);
     assert(file[2124]==64 && file[2125]==64 && file[2126]==192 && file[2127]==192);
     assert(song.sample[30].source==2128UL);
+#else
+    assert(song.sample[1].source==2140UL && song.sample[1].length==8);
+    assert(song.sample[30].source==2148UL && file[2140]==64 && file[2144]==192);
 #endif
 }
 #ifdef MOD_ENGINE_Z80_TEST

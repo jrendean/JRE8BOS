@@ -89,29 +89,30 @@ foreach($board in $Machine) {
             Copy-Item -LiteralPath (Join-Path (Split-Path $nativePath -Parent) $module) -Destination (Join-Path $staged 'OS')
         }
         & (Join-Path $repoRoot 'tests/mod/create_fixtures.ps1') -Destination (Join-Path $staged 'MODS')
-        $local=Join-Path $repoRoot 'tests/fixtures/mod/local'
-        foreach($file in Get-ChildItem -LiteralPath $local -Filter '*.MOD' -File) {
-            $alias=$file.Name.Replace('!','')
-            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staged "MODS/$alias")
+        if(!$env:JRE8BOS_MOD_PROFILE -and !$env:JRE8BOS_MOD_CONTROLS_ONLY) {
+            $local=Join-Path $repoRoot 'tests/fixtures/mod/local'
+            foreach($file in Get-ChildItem -LiteralPath $local -Filter '*.MOD' -File) {
+                $alias=$file.Name.Replace('!','')
+                Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staged "MODS/$alias")
+            }
+            $missing=@('KRULL.MOD','MACGYVER.MOD','RED.MOD','RIGITAL.MOD','ROCKYTOP.MOD','T2.MOD','BLADERAV.MOD') | Where-Object {!(Test-Path -LiteralPath (Join-Path $staged "MODS/$_"))}
+            $env:JRE8BOS_MOD_EXTRA_CORPUS=if(!$missing){'1'}else{$null}
+            $env:JRE8BOS_MOD_CORPUS=if((Test-Path (Join-Path $staged 'MODS/1979AA.MOD')) -and (Test-Path (Join-Path $staged 'MODS/STARWAR.MOD'))){'1'}else{'0'}
+            # Private diagnostic excerpt, never rewrite or publish the supplied song.
+            # Start at orders 22..24 to reach the late failing passage quickly;
+            # preserve stored pattern/sample offsets and the unused order entries.
+            $takme=Join-Path $local 'TAKME.MOD'
+            if(Test-Path -LiteralPath $takme) {
+                $excerpt=[IO.File]::ReadAllBytes($takme);$excerpt[950]=3
+                for($order=0;$order -lt 3;$order++) {$excerpt[952+$order]=$excerpt[952+22+$order]}
+                [IO.File]::WriteAllBytes((Join-Path $staged 'MODS/TAKHOT.MOD'),$excerpt)
+            }
+            $env:JRE8BOS_MOD_LARGE=if((Test-Path (Join-Path $staged 'MODS/AIRWOLF.MOD')) -and (Test-Path (Join-Path $staged 'MODS/TAKME.MOD'))){'1'}else{''}
         }
-        $missing=@('KRULL.MOD','MACGYVER.MOD','RED.MOD','RIGITAL.MOD','ROCKYTOP.MOD','T2.MOD','BLADERAV.MOD') | Where-Object {!(Test-Path -LiteralPath (Join-Path $staged "MODS/$_"))}
-        $env:JRE8BOS_MOD_EXTRA_CORPUS=if(!$missing){'1'}else{$null}
-        $env:JRE8BOS_MOD_CORPUS=if((Test-Path (Join-Path $staged 'MODS/1979AA.MOD')) -and (Test-Path (Join-Path $staged 'MODS/STARWAR.MOD'))){'1'}else{'0'}
-        # Private diagnostic excerpt, never rewrite or publish the supplied song.
-        # Start at orders 22..24 to reach the late failing passage quickly;
-        # preserve stored pattern/sample offsets and the unused order entries.
-        $takme=Join-Path $local 'TAKME.MOD'
-        if(Test-Path -LiteralPath $takme) {
-            $excerpt=[IO.File]::ReadAllBytes($takme);$excerpt[950]=3
-            for($order=0;$order -lt 3;$order++) {$excerpt[952+$order]=$excerpt[952+22+$order]}
-            [IO.File]::WriteAllBytes((Join-Path $staged 'MODS/TAKHOT.MOD'),$excerpt)
-        }
-        $env:JRE8BOS_MOD_LARGE=if((Test-Path (Join-Path $staged 'MODS/AIRWOLF.MOD')) -and (Test-Path (Join-Path $staged 'MODS/TAKME.MOD'))){'1'}else{''}
         # Keep symbol lookups pinned to this run's copied app, even if another
         # build later replaces the native output map during a long playback.
-        $mapSnapshot=Join-Path $runRoot "$board-$case-MODPLAY.map"
-        Copy-Item -LiteralPath (Join-Path (Split-Path $nativePath -Parent) 'MODPLAY.map') -Destination $mapSnapshot
-        $env:JRE8BOS_MODPLAY_MAP=$mapSnapshot
+        $mapFolder=New-Item -ItemType Directory -Path (Join-Path $runRoot "$board-$case-symbols")
+        Copy-Item -LiteralPath (Join-Path (Split-Path $nativePath -Parent) 'MODPLAY.map') -Destination $mapFolder.FullName
     }
     if($case.StartsWith('writer-') -or $case.StartsWith('num-') -or $case.StartsWith('engine-') -or $case.StartsWith('io-') -or $case.StartsWith('ext-') -or $case.StartsWith('str-') -or $case.StartsWith('mem-') -or $case.StartsWith('dev-') -or $case.StartsWith('ctl-') -or $case.StartsWith('fil-')) {
         $module=if($case.StartsWith('writer-')){'FWRITE.OVL'}elseif($case.StartsWith('num-')){'BASICNUM.OVL'}elseif($case.StartsWith('io-')){'BASICIO.OVL'}elseif($case.StartsWith('ext-')){'BASICEXT.OVL'}elseif($case.StartsWith('str-')){'BASICSTR.OVL'}elseif($case.StartsWith('mem-')){'BASICMEM.OVL'}elseif($case.StartsWith('dev-')){'BASICDEV.OVL'}elseif($case.StartsWith('ctl-')){'BASICCTL.OVL'}elseif($case.StartsWith('fil-')){'BASICFIL.OVL'}else{'BASIC.OVL'}
@@ -201,10 +202,26 @@ foreach($board in $Machine) {
     try {
         # Preserve the whole native failure/serial trace before checking its exit.
         $ErrorActionPreference='Continue'
-        & $Executable $board (Join-Path $repoRoot "output/rom/$board/rom_burn.bin") $image $case
-        $caseExit=$LASTEXITCODE
+        $program=$Executable
+        if($case -eq 'modplay') {
+            # The guest opens only the fixed filename in this isolated snapshot.
+            $program=(Resolve-Path -LiteralPath $Executable).Path
+            Push-Location -LiteralPath $mapFolder.FullName -ErrorAction Stop
+        }
+        try {
+            & $program $board (Join-Path $repoRoot "output/rom/$board/rom_burn.bin") $image $case
+            $caseExit=$LASTEXITCODE
+        } finally {
+            if($case -eq 'modplay') { Pop-Location }
+        }
     } finally { $ErrorActionPreference=$nativePreference }
     $caseTimer.Stop()
+    if($case -eq 'modplay') {
+        $capture=Join-Path $mapFolder.FullName "modplay-$board.bmp"
+        if(Test-Path -LiteralPath $capture) {
+            Copy-Item -LiteralPath $capture -Destination (Join-Path $repoRoot 'output/tests/basic')
+        }
+    }
     Write-Host ("TIMING {0} {1}: {2:N2} seconds" -f $board,$case,$caseTimer.Elapsed.TotalSeconds)
     if($caseExit -ne 0) { throw "BASIC guest smoke failed: $board; $runRoot" }
     if((Get-FileHash -LiteralPath $image).Hash -ne $before) { throw 'Base image was modified' }

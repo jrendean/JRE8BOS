@@ -58,6 +58,24 @@ elapsed seconds for both held turns.
 | --- | --- |
 | ![6502 paired preview](images/raybench2-6502.png) | ![Z80 paired preview](images/raybench2-z80.png) |
 
+## Zone tests
+
+Run `scripts/test/test_raycast_board_bench.ps1 -Scenes` for an emulator-only
+sweep of the staged diagnostic. [Scene measurements](RAYBENCH2_SCENES.csv)
+include two passes of each mode, eight angles per view, on all three maps.
+The host selects a level at game start and injects camera and actor positions
+before projection. The engine decodes its own walls and door. Simulation
+is frozen. The harness measures from foreground preparation to the completed
+frame counter, verifies sampled wall colours against A and compares all
+bitmap fallback pixels. Identical close views result where the same geometry
+is visible. These figures isolate drawing cost and exclude the paced game.
+
+Hallways, close walls and a locked doorway save roughly 9 to 21% across both
+boards. Five close sentinels leave only 2.8% of cells available for tiles.
+That costs about 1.7% extra on 6502 and 2.5% on Z80. The experiment supports
+an optional mode, especially for exploration on Z80. Preserve the bitmap
+default for fine detail and enemy-heavy scenes.
+
 ## Workload and tradeoff
 
 The standalone build reuses the [board benchmark](RAYCAST_BOARD_BENCH.md),

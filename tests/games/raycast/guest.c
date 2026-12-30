@@ -44,15 +44,16 @@ static void output(void* context,emu_tick tick,uint8_t data) {
     (void)context;(void)tick;CHECK(used+1<sizeof serial);serial[used++]=(char)data;
 }
 static void cycles(uint64_t n) {CHECK(emu_runner_cycles(&runner,n)==EMU_OK);}
-/* Same read-only stack sampling policy as tests/basic/stack.h. Sample paired
- * 6502 software-SP changes only at calls/returns, not at torn-byte updates. */
+#include "tile_scenes.inc"
+/* Sample paired 6502 stack changes at calls and returns, avoiding torn updates. */
 static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) {
     emu_cpu_state state;unsigned pc,op,sp;
     (void)context;CHECK(result==EMU_OK);
+    if(fixture_zone) fixture_trace(c);
     if(rows_pc) column_equivalence(c);
     if(bench_active_at && c->active && c->bus.space==EMU_MEMORY && c->bus.direction==EMU_WRITE && c->bus.address==bench_active_at) {
         unsigned id=machine->ram[bench_id_at];
-        if(c->bus.data && id<8) {CHECK(!bench_running);bench_running=1;bench_start=runner.cycles;bench_reads=machine->vera.card.reads;bench_samples=bench_applied=bench_shown=0;bench_delay_sum=bench_delay_max=0;if(getenv("JRE8BOS_RAYCAST_BENCH_COST")) cost_begin(bench_map);}
+        if(c->bus.data && id<8) {CHECK(!bench_running);fixture_index=0;bench_running=1;bench_start=runner.cycles;bench_reads=machine->vera.card.reads;bench_samples=bench_applied=bench_shown=0;bench_delay_sum=bench_delay_max=0;if(getenv("JRE8BOS_RAYCAST_BENCH_COST")) cost_begin(bench_map);}
         else if(bench_running) {
             unsigned row,x;CHECK(id<8);bench_running=0;bench_cycles[id]=runner.cycles-bench_start;CHECK(bench_reads==machine->vera.card.reads);
             if(bench_sample_pc && id>=4) {
@@ -60,7 +61,8 @@ static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) 
                 printf("PRESENT cpu=%s id=%u commands=32 mean_cycles=%llu max_cycles=%llu\n",capture_cpu,id,(unsigned long long)(bench_delay_sum/32),(unsigned long long)bench_delay_max);
             }
             if(cost_active){printf("BENCH_COST cpu=%s id=%u\n",capture_cpu,id);cost_report(capture_cpu);}
-            if(tile_bench) {
+            if(fixture_zone) {CHECK(fixture_index==32);}
+            else if(tile_bench) {
                 int tiles=(id&3)==1 || (id&3)==2;
                 CHECK((machine->vera.composer[0][0]&32)==(tiles?32:0));
                 if(id<2) {
@@ -425,8 +427,8 @@ int main(int argc,char** argv) {
     unsigned frames,camera,world,scene,offset,run,i,old,angle,turned,queued,map_at,video,dropped,ticks;
     uint64_t elapsed,start,next,reads,device_frames;uint8_t saved[512];char path[1024],engine_map[1024];const char* slash;
     if(argc==5 && (!strcmp(argv[1],"transfer") || !strcmp(argv[1],"irq") || !strcmp(argv[1],"kernel") || !strcmp(argv[1],"sweep") || !strcmp(argv[1],"columns") || !strcmp(argv[1],"half-columns") || !strcmp(argv[1],"rows") || !strcmp(argv[1],"half-rows"))) return transfer_probe(argv);
-    CHECK(argc==6);capture_prefix=argv[5];capture_cpu=argv[1];
-    CHECK(argc==6);machine=malloc(sizeof *machine);CHECK(machine);CHECK(emu_board_find(argv[1]));
+    CHECK(argc==6 || argc==7);capture_prefix=argv[5];capture_cpu=argv[1];
+    machine=malloc(sizeof *machine);CHECK(machine);CHECK(emu_board_find(argv[1]));
     emu_machine_init(machine,emu_board_find(argv[1]));CHECK(emu_rom_load(machine,argv[2])==EMU_OK);
     CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK);machine->uart.output=output;
     wait_text(0,"A:\\>");offset=used;send("CD GAMES\r");wait_text(offset,"GAMES>");
@@ -454,10 +456,22 @@ int main(int argc,char** argv) {
         unsigned char layer1[7];
         memcpy(layer1,machine->vera.regs+20,7);
         bench_map=argv[4];bench_active_at=symbol(argv[4],"_rc_bench_active");bench_id_at=symbol(argv[4],"_rc_bench_id");runner.trace=stack_trace;
+        if(argc==7) {
+            CHECK(tile_bench && argv[6][0]>='1' && argv[6][0]<='3' && !argv[6][1]);
+            fixture_zone=argv[6][0]-'0';
+            fixture_start=symbol(engine_map,"_rc_game_start");
+            fixture_prepare=symbol(argv[4],"_rc_prepare_foreground");
+            fixture_stage=symbol(engine_map,"_rc_stage");
+            fixture_frames=frames;fixture_world=world;fixture_camera=camera;fixture_map=map_at;
+        }
         if(machine->board->id==EMU_Z80 && getenv("JRE8BOS_RAYCAST_BENCH_LATENCY")) {
             bench_sample_pc=symbol(argv[4],"_sample");bench_game_pc=symbol(engine_map,"_rc_game_tick");bench_frame_at=frames;
         }
         offset=used;send(tile_bench?"RAYBNCH2\r":"RAYBENCH\r");
+        if(fixture_zone) {
+            wait_text(offset,"RB DATA 0003");fixture_report();
+            emu_runner_destroy(&runner);emu_machine_destroy(machine);free(machine);return 0;
+        }
         if(tile_bench) {
             char bmp[512];
             wait_text(offset,"RB COMPARE");cycles(400000);

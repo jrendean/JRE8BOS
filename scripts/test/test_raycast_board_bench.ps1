@@ -1,4 +1,5 @@
-param([switch]$SkipBuild,[switch]$Tiles)
+param([switch]$SkipBuild,[switch]$Tiles,[switch]$Scenes)
+if($Scenes){$Tiles=$true}
 $name=if($Tiles){"RAYBNCH2"}else{"RAYBENCH"}
 $tag=if($Tiles){"raybench2"}else{"raycast-board"}
 $ErrorActionPreference='Stop'
@@ -35,6 +36,13 @@ try {
     $exe=Build-HostGuestHarness -Source tests/games/raycast/guest.c -Destination "$root/guest.exe"
     $env:JRE8BOS_RAYCAST_BOARD_BENCH=1
     foreach($cpu in @('6502','z80')) {
+        if($Scenes) {
+            foreach($zone in 1..3) {
+                & $exe $cpu "output/rom/$cpu/rom_burn.bin" "output/emulator/images/$cpu/sdcard.img" "output/$cpu/$name.map" "$root/zone$zone" $zone *> "output/logs/rc-scenes-$cpu-$zone.log"
+                if($LASTEXITCODE){throw "$cpu zone $zone scene benchmark failed"}
+            }
+            continue
+        }
         $previous=$ErrorActionPreference
         try {
             $ErrorActionPreference='Continue'
@@ -47,4 +55,5 @@ try {
         }
         Write-Output "PASS $cpu board benchmark"
     }
+    if($Scenes) { & scripts/performance/report_raycast_scenes.ps1 }
 } finally {Remove-Item Env:JRE8BOS_RAYCAST_BOARD_BENCH -ErrorAction SilentlyContinue;Pop-Location}

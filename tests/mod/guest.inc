@@ -199,7 +199,7 @@ static void test_modplay(const char* cpu) {
             char image_path[100];cycles(15000000);
             if(mod_ui_address) {
                 CHECK(mod_cell(7,4)=='0' && mod_cell(8,4)=='1' && mod_cell(12,4)=='6' && mod_cell(13,4)=='4');
-                snprintf(image_path,sizeof image_path,"output/tests/basic/modplay-%s.bmp",cpu);frame(image_path);
+                snprintf(image_path,sizeof image_path,"modplay-%s.bmp",cpu);frame(image_path);
             }
             send_byte(3);
         }

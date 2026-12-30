@@ -216,6 +216,12 @@ foreach($board in $Machine) {
         }
     } finally { $ErrorActionPreference=$nativePreference }
     $caseTimer.Stop()
+    if($case -eq 'modplay') {
+        $capture=Join-Path $mapFolder.FullName "modplay-$board.bmp"
+        if(Test-Path -LiteralPath $capture) {
+            Copy-Item -LiteralPath $capture -Destination (Join-Path $repoRoot 'output/tests/basic')
+        }
+    }
     Write-Host ("TIMING {0} {1}: {2:N2} seconds" -f $board,$case,$caseTimer.Elapsed.TotalSeconds)
     if($caseExit -ne 0) { throw "BASIC guest smoke failed: $board; $runRoot" }
     if((Get-FileHash -LiteralPath $image).Hash -ne $before) { throw 'Base image was modified' }

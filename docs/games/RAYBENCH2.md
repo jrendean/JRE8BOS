@@ -129,8 +129,15 @@ prompt. Run `./scripts/test/test_raycast_serial.ps1 -CheckStaged` to repeat.
 | 6502 | COM3 | B4F64834 | D9309820 | 5A7B65A6 | 1600 | 1332 |
 | z80 | COM4 | F179E948 | 26CD1B99 | 77A0BB35 | 2550 | 1783 |
 
-The serial log records command delivery and shell returns. Visual detail
-and smoothness during a held controller turn still need a display check.
+In the physical play comparison the player reported little perceptible
+speed difference between 40 and 40T and found the walls harder to read in
+40T. Prefer bitmap 40 for reduced ray count. Keep 40T available for comparison.
+
+In the diagnostic's saved 640 by 480 bitmap and tile captures on each CPU,
+the vertical line at x=110 across the viewport (y=64..351, step 2) has
+17 colour transitions in the bitmap and seven in the tile view. The tile
+sampler can miss narrow seams entirely or expand one row to four. This
+example illustrates the loss of depth cues at one pose.
 
 ## Workload and tradeoff
 

@@ -240,7 +240,8 @@ pause/reset, sound, detail/speed controls and cached relaunch are implemented.
 An optional [40T tile mode](games/RAYBENCH2.md#gameplay) follows 40R on V.
 The original 80-ray view remains the default. The physical comparison
 used RAYBNCH2. Both boards passed CRC32 and serial launch/exit checks for the
-playable game. Visual comparison of 40 and 40T remains open.
+playable game. The player found 40T walls harder to read with little
+perceived speed change from 40. Prefer bitmap 40 for reduced detail.
 Both-compiler models and actual guest lifecycle/combat/stream/stack checks pass.
 The user reports the initial prototype functioning well enough in the emulator
 and on both physical systems, 2026-12-08, with distracting foreground redraw.

@@ -915,6 +915,7 @@ endef
 
 $(foreach app,$(filter-out BASIC VI EDIT GAMECFG,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
 $(eval $(call APP_6502_RULE,RAYBENCH))
+$(eval $(call APP_6502_RULE,RAYBNCH2))
 
 app_6502_EDIT: app_6502_VI
 	$(PS_SCRIPT) scripts/build/build_editor.ps1 -Frontend EDIT -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
@@ -1021,6 +1022,7 @@ endef
 
 $(foreach app,$(filter-out BASIC VI EDIT GAMECFG MODPLAY,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
 $(eval $(call APP_Z80_RULE,RAYBENCH))
+$(eval $(call APP_Z80_RULE,RAYBNCH2))
 
 app_6502_MODPLAY: file_picker_6502
 
@@ -1088,6 +1090,18 @@ app_6502_RAYBENCH: raycast_engine_6502
 app_z80_RAYBENCH: raycast_engine_z80
 .PHONY: app_6502_RAYBENCH app_z80_RAYBENCH raybench
 raybench: app_6502_RAYBENCH app_z80_RAYBENCH
+
+# Separate 8.3 diagnostic. Both timed paths share RAYBENCH's game and engine.
+APP_SRCS_RAYBNCH2 = $(filter-out src/apps/games/raycast/audio.c src/apps/common/app_psg_effect.c,$(APP_SRCS_RAYBENCH))
+APP_DEFS_RAYBNCH2 = $(APP_DEFS_RAYBENCH) -DRC_BENCH2
+APP_6502_OPT_RAYBNCH2 = $(APP_6502_OPT_RAYBENCH) -DRC_FOREGROUND_COVERAGE
+APP_Z80_OPT_RAYBNCH2 = $(APP_Z80_OPT_RAYBENCH)
+APP_6502_SRCS_RAYBNCH2 = $(APP_6502_SRCS_RAYBENCH) src/apps/games/raycast/foreground_coverage.c src/platform/6502/app/raycast_tiles_6502.s
+APP_Z80_SRCS_RAYBNCH2 = $(APP_Z80_SRCS_RAYBENCH) src/platform/z80/app/raycast_tiles_z80.asm
+app_6502_RAYBNCH2: raycast_engine_6502
+app_z80_RAYBNCH2: raycast_engine_z80
+.PHONY: app_6502_RAYBNCH2 app_z80_RAYBNCH2 raybench2
+raybench2: app_6502_RAYBNCH2 app_z80_RAYBNCH2
 raycast: app_6502_RAYCAST app_z80_RAYCAST
 	$(PS_SCRIPT) scripts/build/stage_raycast.ps1 -OutputRoot "$(OUTDIR)"
 test_raycast:

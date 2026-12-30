@@ -27,6 +27,7 @@ static uint8_t watch_expected[3];
 static const unsigned watch_address[3]={0x10000+164*160+78,0x10000+104*160+78,0x10000+112*160+84};
 static unsigned cost_active;
 static unsigned campaign_enabled,menu_enabled;
+static int tile_bench;
 static const char* capture_prefix;
 static const char* capture_cpu;
 static unsigned hit_pending_at,hit_expiry_checked;
@@ -59,7 +60,36 @@ static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) 
                 printf("PRESENT cpu=%s id=%u commands=32 mean_cycles=%llu max_cycles=%llu\n",capture_cpu,id,(unsigned long long)(bench_delay_sum/32),(unsigned long long)bench_delay_max);
             }
             if(cost_active){printf("BENCH_COST cpu=%s id=%u\n",capture_cpu,id);cost_report(capture_cpu);}
-            if(!(id&3)) memcpy(bench_view[id/4],machine->vera.vram+0x11400,23040);
+            if(tile_bench) {
+                int tiles=(id&3)==1 || (id&3)==2;
+                CHECK((machine->vera.composer[0][0]&32)==(tiles?32:0));
+                if(id<2) {
+                    char bmp[512];
+                    snprintf(bmp,sizeof bmp,"%s-%s-%s.bmp",capture_prefix,capture_cpu,tiles?"tile":"bitmap");
+                    guest_frame(&machine->vera,bmp);
+                }
+                if(!(id&3)) memcpy(bench_view[id/4],machine->vera.vram+0x11400,23040);
+                if(tiles) {
+                    unsigned populated=0;
+                    CHECK(machine->vera.regs[20]==0x10 && machine->vera.regs[21]==32 && machine->vera.regs[22]==40);
+                    /* Fixed poses must sample precisely the matching bitmap.
+                     * Every transparent cell retains all original scene pixels. */
+                    for(row=0;row<18;++row) for(x=0;x<40;++x) {
+                        unsigned char ink=machine->vera.vram[0x4201+row*128+x*2];
+                        unsigned at=row*1280+x*4;
+                        if(ink) ++populated;
+                        if(id<4) {
+                            if(ink) {
+                                CHECK(ink==((bench_view[0][at+160]&15)|(bench_view[0][at+800]&240)));
+                            } else {
+                                unsigned y;
+                                for(y=0;y<8;++y) CHECK(!memcmp(machine->vera.vram+0x11400+at+y*160,bench_view[0]+at+y*160,4));
+                            }
+                        }
+                    }
+                    CHECK(populated && populated<720);
+                }
+            } else if(!(id&3)) memcpy(bench_view[id/4],machine->vera.vram+0x11400,23040);
             else for(row=0;row<144;++row) for(x=0;x<160;++x) {
                 unsigned char expected=((id&3)!=3 && (row&1))?0x11:bench_view[id/4][row*160+x];
                 CHECK(machine->vera.vram[0x11400+row*160+x]==expected);
@@ -168,14 +198,17 @@ static void column_equivalence(const emu_cpu_cycle* c) {
             rows_return=0;++rows_checked;
         }
         if(pc==rows_pc || pc==pair_pc) {
-            unsigned address=machine->vera.address[0],row;
+            unsigned address=machine->vera.address[0],row,previous=rows_column;
             CHECK(!rows_return && address>=0x11400 && address<0x16e00);
             state=emu_cpu_inspect(runner.cpu);rows_registers=state;
             row=(address-0x11400)/160;rows_column=((address-0x11400)%160)/2;
             rows_source=(pc==rows_pc?peek(state.hl):state.hl)-row;
             CHECK(rows_source>=0x1000 && rows_source+144<=0x8000);
             if(composed_wall_pc) {
-                CHECK(composed_ready);
+                /* Only the untimed split mirrors an actor stripe into the
+                 * second panel. Check both writes against the same raster. */
+                CHECK(composed_ready || (tile_bench && !bench_running &&
+                    machine->ram[bench_id_at]==8 && rows_column==previous+40));
                 for(y=0;y<144;++y) if(!machine->ram[rows_half_at] || !(y&1))
                     CHECK(machine->ram[rows_source+y]==composed_pixels[y]);
                 composed_ready=0;++composed_checked;
@@ -417,11 +450,21 @@ int main(int argc,char** argv) {
     memcpy(saved,machine->vera.vram+0x1fa00,512);
     if(getenv("JRE8BOS_RAYCAST_BOARD_BENCH")) {
         const char* record;unsigned id,drawn,steps,video_count,drops,pose,health,health_first=0,count=0;
+        tile_bench=strstr(argv[4],"RAYBNCH2.map")!=NULL;
+        unsigned char layer1[7];
+        memcpy(layer1,machine->vera.regs+20,7);
         bench_map=argv[4];bench_active_at=symbol(argv[4],"_rc_bench_active");bench_id_at=symbol(argv[4],"_rc_bench_id");runner.trace=stack_trace;
         if(machine->board->id==EMU_Z80 && getenv("JRE8BOS_RAYCAST_BENCH_LATENCY")) {
             bench_sample_pc=symbol(argv[4],"_sample");bench_game_pc=symbol(engine_map,"_rc_game_tick");bench_frame_at=frames;
         }
-        offset=used;send("RAYBENCH\r");wait_text(offset,"RAYBENCH: complete");wait_text(offset,"GAMES>");
+        offset=used;send(tile_bench?"RAYBNCH2\r":"RAYBENCH\r");
+        if(tile_bench) {
+            char bmp[512];
+            wait_text(offset,"RB COMPARE");cycles(400000);
+            snprintf(bmp,sizeof bmp,"%s-%s-comparison.bmp",capture_prefix,capture_cpu);
+            guest_frame(&machine->vera,bmp);
+        }
+        wait_text(offset,"RAYBENCH: complete");wait_text(offset,"GAMES>");
         record=serial+offset;
         while((record=strstr(record,"RB DATA "))!=NULL) {
             CHECK(sscanf(record,"RB DATA %x frames=%x steps=%x video=%x dropped=%x angle=%x health=%x",&id,&drawn,&steps,&video_count,&drops,&pose,&health)==7);
@@ -431,16 +474,18 @@ int main(int argc,char** argv) {
             CHECK(id==count && id<8 && steps==32 && !drops && drawn>0 && drawn<=32 && bench_cycles[id]);
             if(id<4) CHECK(drawn==32 && pose==96 && health==100);
             else {CHECK(pose==0 && video_count>=192);if(id==4) health_first=health;CHECK(health==health_first);}
-            printf("BOARD cpu=%s id=%u mode=%s phase=%s cycles=%llu frames=%u steps=%u video=%u health=%u\n",capture_cpu,id,(id&3)==1 || (id&3)==2?"40R":"40",id<4?"render":"paced",(unsigned long long)bench_cycles[id],drawn,steps,video_count,health);
+            printf("BOARD cpu=%s id=%u mode=%s phase=%s cycles=%llu frames=%u steps=%u video=%u health=%u\n",capture_cpu,id,(id&3)==1 || (id&3)==2?(tile_bench?"tile":"40R"):(tile_bench?"bitmap":"40"),id<4?"render":"paced",(unsigned long long)bench_cycles[id],drawn,steps,video_count,health);
             ++count;++record;
         }
+        if(tile_bench) CHECK(!memcmp(layer1,machine->vera.regs+20,7));
         CHECK(count==8 && !bench_running);silence();CHECK(machine->vera.regs[13]!=6);
         CHECK(!memcmp(machine->vera.vram+0x1fa20,saved+32,480));
         if(machine->board->id==EMU_6502) {CHECK(soft_min>=0x7d00);printf("BENCH STACK cpu=6502 used=%u\n",0x7f00-soft_min);}
         else {CHECK(z80_min>=0x8000);printf("BENCH STACK cpu=z80 minimum=%04X\n",z80_min);}
-        offset=used;send("RAYBENCH\r");wait_text(offset,"RB BEGIN 0000");send("q");wait_text(offset,"GAMES>");CHECK(strstr(serial+offset,"RAYBENCH: cancelled"));
-        offset=used;send("RAYBENCH\r");cycles(200000);send("\003");wait_text(offset,"GAMES>");
+        offset=used;send(tile_bench?"RAYBNCH2\r":"RAYBENCH\r");wait_text(offset,"RB BEGIN 0000");send("q");wait_text(offset,"GAMES>");CHECK(strstr(serial+offset,"RAYBENCH: cancelled"));
+        offset=used;send(tile_bench?"RAYBNCH2\r":"RAYBENCH\r");cycles(200000);send("\003");wait_text(offset,"GAMES>");
         CHECK(machine->vera.regs[13]!=6);silence();CHECK(!memcmp(machine->vera.vram+0x1fa20,saved+32,480));
+        if(tile_bench) CHECK(!memcmp(layer1,machine->vera.regs+20,7));
         puts("PASS: board benchmark sequence, real sampler, no timed SD reads, stack, cancellation and cleanup");
         if(rows_pc){CHECK(rows_checked && !rows_return);printf("COLUMN_EQUIV cpu=z80 checked=%u full-column pixels/source/registers composed=%u\n",rows_checked,composed_checked);}
         emu_runner_destroy(&runner);emu_machine_destroy(machine);free(machine);return 0;

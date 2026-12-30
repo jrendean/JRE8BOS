@@ -1,0 +1,93 @@
+# RAYBENCH2: bitmap and tile comparison
+
+Run `GAMES/RAYBNCH2` from the root shell on either CPU. The eight-letter
+name fits the FAT 8.3 command format. Use that CPU's staged
+`GAMES/RAYBNCH2.COM` and matching `GAMES/RAYENG.OVL`. No ROM update is needed.
+Leave the controls alone during the timed turn. Q or Ctrl-C cancels the run.
+
+The last screen shows two copies of the same center crop at their original
+scale. **A (left)** uses the classic bitmap. **B (right)** uses tile walls
+and bitmap detail. The comparison stays up for about six seconds and then
+returns to the shell. Take a photo during that hold if you want a record.
+The serial markers retain the original RAYBENCH protocol.
+
+- **64 poses** adds the video ticks consumed by two 32-picture runs. Lower
+  is faster. Tick rounding can hide small differences.
+- **64 turns** adds the completed pictures during two 32-command held turns.
+  Higher is smoother. Both drivers keep the same 10 Hz game sampler. The
+  6502 can finish all 64 pictures in either mode, even when B costs less.
+  Use the host's elapsed cycles or UART timing for frames per second.
+
+## Measured at 10 MHz in the board emulators
+
+| CPU | Fixed view A / B (ms) | Render time saved | Turn frames A / B | Turn rate A / B (FPS) |
+| --- | ---: | ---: | ---: | ---: |
+| 6502 | 76.91 / 65.17 | 15.3% | 64 / 64 | 9.74 / 9.80 |
+| Z80 | 144.61 / 124.87 | 13.7% | 46 / 56 | 6.73 / 8.25 |
+
+The tile path gives the 6502 more time before the next command. The Z80
+shows ten more pictures in the same 64-command workload. Its average draw
+still takes longer than a 100 ms update. The 6502 used 282 bytes of software
+stack and the lowest measured Z80 SP was $818C. All eight trials per CPU
+completed with zero dropped steps. Physical timing is pending.
+
+| 6502 | Z80 |
+| --- | --- |
+| ![6502 paired preview](images/raybench2-6502.png) | ![Z80 paired preview](images/raybench2-z80.png) |
+
+## Workload and tradeoff
+
+The standalone build reuses the [board benchmark](RAYCAST_BOARD_BENCH.md),
+game engine, camera, cached ray traversal, wall composer, object projection,
+foreground, controls, clock, column transfers and native kernels. Both paths
+use 40 rays, the same 320 by 144 viewport and ABBA order in each phase.
+The trials use the same 32 camera poses and the same held-turn commands.
+Both omit the dynamic HUD/minimap and muted effects driver to make room for
+the comparison. Clear, setup, SD access, warmup, labels, serial reports and
+the split view sit outside the timed intervals. Compare A and B within
+this build. The original RAYBENCH still tests 40 against 40R.
+
+A writes packed 4-bit bitmap columns, retaining the board-specific dirty
+region optimizations. B overlays a VERA 64 by 32, 1-bit text map at
+`$4000..$4FFF` with a single 8 by 8 glyph at `$5000..$5007`.
+The glyph selects foreground for four rows and background for four.
+Its two palette indices come from rows 1 and 5 of the original eight-row
+wall slice. A native routine writes the 18 attributes of one wall ray
+through DATA0 with stride 128. The map index stays zero. An all-tile wall
+view would need only 720 attribute bytes after setup. Actual traffic varies
+with dirty regions and the amount of foreground.
+
+Stripes intersecting projected actors or the weapon use the original bitmap
+on both paths, even for partly hidden actors. Index zero in both nibbles
+makes those tiles transparent. This keeps the gun, pickups and enemies sharp.
+The cost is visible in the four-pixel vertical steps on wall edges and the
+loss of thin seams. This is an experimental detail tradeoff, not a new
+default for RAYCAST.
+
+## Reproduce
+
+With normal system, emulator and SD builds present, use PowerShell at the
+repository root.
+
+```powershell
+./scripts/test/test_raycast_board_bench.ps1 -Tiles
+```
+
+This builds the optional `make raybench2` targets, checks both memory maps,
+stages the SD folders, refreshes emulator images and boots both guests at
+10 MHz. The guest checks trial order, camera, health, command count, dropped
+commands, timed SD reads, sampled ink against the classic bitmap, transparent
+regions, stack reserve, layer restoration, cancellation and relaunch.
+The Z80 harness additionally compares native stripes with its independent
+compositor. The untimed comparison draws a bitmap stripe a second time when
+both panels need the same foreground.
+
+See `output/tests/raybench2/` for trial and summary CSVs and PNGs of each
+full-width view and the split screen. The summary uses total cycles divided by
+the 10 MHz emulated clock. It divides the two 32-frame fixed-pose runs by
+64 and uses total frames divided by elapsed seconds for the paced trials.
+
+After copying the staged files and booting both boards at their root prompts,
+run `./scripts/performance/profile_raycast_boards.ps1 -Tiles` with exclusive
+serial access. Hardware timing uses UART receipt timestamps, with separate
+logs and CSV output under `output/logs/raybench2-*-physical.*`.

@@ -25,11 +25,23 @@ void transient_main(void) {
     unsigned char i,n,steps,event,dirty;
     unsigned int start_video,start_frames,elapsed_video,completed;
     rc_command command;
-    rc_controls_init();rc_audio_init();paused=autopilot=half_clear=0;
+    rc_controls_init();
+#ifndef RC_BENCH2
+    rc_audio_init();
+#endif
+    paused=autopilot=half_clear=0;
     rc_frames=0;budget=255;detail=0;rc_column_half=0;
+#ifdef RC_BENCH2
+    app_puts("RAYBNCH2: A vs B; Q/Ctrl-C cancels\n");
+#else
     app_puts("RAYBENCH r9: hands off; Q/Ctrl-C cancels\n");
+#endif
     if(!app_graphics_capture(&session,APP_GRAPHICS_OWN_PSG)) return;
     rc_columns_capture();
+#ifdef RC_BENCH2
+    tile_capture();
+    fixed_fields[0]=fixed_fields[1]=turn_frames[0]=turn_frames[1]=0;
+#endif
     if(!app_bitmap_clear(1,checkpoint)) goto bench_cleanup;
     app_vera_set_vram_addr(APP_VERA_PALETTE_ADDR,0x10);
     for(i=0;i<16;++i) {
@@ -39,14 +51,25 @@ void transient_main(void) {
     app_vera_set_bitmap_mode(0x10000UL);
     if(!rc_engine_load()) {done=1;goto bench_cleanup;}
     for(rc_bench_id=0;rc_bench_id<8 && !done;++rc_bench_id) {
+#ifdef RC_BENCH2
+        rc_controls_init();
+        tile_mode=(rc_bench_id&3)==1 || (rc_bench_id&3)==2;
+        tile_setup();
+#else
         rc_controls_init();rc_muted=1;detail=(rc_bench_id&3)==1 || (rc_bench_id&3)==2?2:0;
         half_clear=rc_column_half=(unsigned char)(detail==2);
-        /* Diagnostic setup omits title/help/menu loading. The renderer, world,
-         * HUD updates and minimap used inside the trials remain production code. */
+#endif
+        /* The original diagnostic keeps the HUD/minimap. The A/B microbenchmark
+         * omits those and the muted effect driver equally from both paths. */
         budget=255;if(!app_bitmap_clear(1,checkpoint)) break;
         rc_scene=RC_PLAY_SCENE;rc_game_new(&rc_world,&rc_camera);
+#ifdef RC_BENCH2
+        budget=0;fresh=1;render();
+        text(2,2,tile_mode?"B  TILE 40":"A  BITMAP 40",15);
+#else
         cached_health=cached_kills=cached_state=cached_key=cached_notice=cached_damage=255;
         budget=0;settings();hud();minimap(1);fresh=1;render();
+#endif
         if(done) break;
         /* Warmup consumes the mode-entry clear and establishes angle 96. */
         rc_timing_active=0;rc_timing_reset();rc_dropped_steps=0;
@@ -71,8 +94,12 @@ void transient_main(void) {
                     rc_walk(&rc_camera,command.forward,command.strafe,command.speed);
                     event=rc_game_tick(&rc_world,&rc_camera,command.fire,command.use);
                     if(event&2) rc_hit_pending=1;
+#ifndef RC_BENCH2
                     if(event&4) damage_direction=rc_damage_direction(&rc_camera,&rc_world.enemies[rc_world.attacker]);
-                    rc_audio_event(event,rc_world.state);hud();minimap(0);dirty=1;
+                    rc_audio_event(event,rc_world.state);
+                    hud();minimap(0);
+#endif
+                    dirty=1;
                     budget=1;checkpoint();budget=0;
                     if(bench_cancel()) break;
                 }
@@ -82,6 +109,10 @@ void transient_main(void) {
         }
         rc_timing_active=rc_bench_active=0;rc_clock();elapsed_video=rc_video_frames-start_video;
         bench_marker("END");
+#ifdef RC_BENCH2
+        if(rc_bench_id<4) fixed_fields[tile_mode]+=elapsed_video;
+        else turn_frames[tile_mode]+=rc_frames-start_frames;
+#endif
         bench_out("RB DATA ");bench_hex(rc_bench_id);
         bench_out(" frames=");bench_hex(rc_frames-start_frames);
         bench_out(" steps=");bench_hex(completed);
@@ -91,7 +122,37 @@ void transient_main(void) {
         bench_out(" health=");bench_hex(rc_world.health);bench_out("\n");
         rc_input.snes[0]=0;rc_timing_reset();
     }
+#ifdef RC_BENCH2
+    /* Fixed poses: both render 64 pictures, fewer video ticks wins.
+     * Paced turns: both run 64 commands, more completed pictures wins. */
+    if(!done) {
+        tile_mode=2;tile_setup();
+        rc_game_new(&rc_world,&rc_camera);
+        budget=255;fresh=1;
+        if(app_bitmap_clear(1,checkpoint)) {
+            render();
+            text(1,0,"A: BITMAP",15);text(21,0,"B: TILES",15);
+            text(1,23,"64 POSES: VIDEO TICKS (LESS)",14);
+            text(1,26,"64 TURNS: FRAMES (HIGHER)",14);
+            for(i=0;i<2;++i) {
+                number(3+i*20,24,fixed_fields[i]);
+                number(3+i*20,27,turn_frames[i]);
+            }
+            bench_out("RB COMPARE\n");
+            start_video=rc_video_frames;
+            while((unsigned int)(rc_video_frames-start_video)<360 && !bench_cancel())
+                if(!rc_wait_video()) {done=1;break;}
+        }
+    }
+#endif
 bench_cleanup:
-    rc_timing_active=rc_bench_active=0;rc_audio_stop();rc_columns_restore();app_graphics_restore(&session);
+#ifdef RC_BENCH2
+    tile_restore();
+#endif
+    rc_timing_active=rc_bench_active=0;
+#ifndef RC_BENCH2
+    rc_audio_stop();
+#endif
+    rc_columns_restore();app_graphics_restore(&session);
     app_puts(done?"RAYBENCH: cancelled\n":"RAYBENCH: complete\n");
 }

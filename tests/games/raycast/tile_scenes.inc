@@ -35,7 +35,7 @@ static void check_wall_cell(unsigned row,unsigned x,const uint8_t* p,unsigned at
     }
 }
 static unsigned fixture_overlay[4][4];
-static uint8_t fixture_base[32][23040];
+static uint8_t fixture_base[32][23040],fixture_plan[32][23040];
 static void put_word(unsigned at,unsigned value);
 static void fixture_pose(void) {
     /* Eight distinct angles per pose. Each boundary includes the cost
@@ -65,7 +65,20 @@ static void fixture_end(unsigned id) {
     CHECK(id<4 && at<32 && elapsed && elapsed<10000000);
     if(!id) memcpy(fixture_base[at],pixels,23040);
     if(id==3) CHECK(!memcmp(fixture_base[at],pixels,23040));
-    if(id==1 || id==2) { /* Both tile passes use the first bitmap view as oracle. */
+    if(plan_flag) {
+        CHECK(machine->ram[plan_flag]==(id==1 || id==2));
+        if(!id && !at) verify_wall_plans();
+        if(view!=3 && at%8==5 && id<2) {
+            unsigned saved=machine->vera.scanout.valid;
+            char path[512];
+            snprintf(path,sizeof path,"%s-%s-view%u-%s.bmp",capture_prefix,capture_cpu,view,id?"plan":"bitmap");
+            machine->vera.scanout.valid=0;
+            guest_frame(&machine->vera,path);
+            machine->vera.scanout.valid=(uint8_t)saved;
+        }
+        if(id==1) memcpy(fixture_plan[at],pixels,23040);
+        if(id==2) CHECK(!memcmp(fixture_plan[at],pixels,23040));
+    } else if(id==1 || id==2) { /* Both tile passes use the first bitmap view as oracle. */
         for(x=0;x<40;++x) {
             unsigned covered=machine->vera.vram[0x4201+2*x];
             if(view!=3) CHECK(!!covered==(x<17 || x>22));
@@ -103,8 +116,10 @@ static void fixture_trace(const emu_cpu_cycle* c) {
 static void fixture_report(void) {
     const char* names[]={"hall","wall","door","actors"};
     unsigned id,s;
-    printf("DETAIL cpu=%s zone=%u rows=%u split_errors=%u errors=%u\n",capture_cpu,fixture_zone,wall_rows,split_misses,pattern_misses);
-    CHECK(wall_rows && (!pattern_bench || pattern_misses<split_misses));
+    if(!plan_flag) {
+        printf("DETAIL cpu=%s zone=%u rows=%u split_errors=%u errors=%u\n",capture_cpu,fixture_zone,wall_rows,split_misses,pattern_misses);
+        CHECK(wall_rows && (!pattern_bench || pattern_misses<split_misses));
+    }
     CHECK(!bench_running && fixture_index==32 && bench_cycles[3]);
     for(s=0;s<4;++s) for(id=0;id<4;++id) {
         CHECK(fixture_cost[id][s]);

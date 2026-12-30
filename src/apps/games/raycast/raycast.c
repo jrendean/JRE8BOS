@@ -299,6 +299,14 @@ void rc_prepare_foreground(unsigned char moved) {
     if(draw_flash!=(unsigned char)(rc_world.flash!=0)) for(PREP(i)=37;PREP(i)<=42;++PREP(i)) old_height[PREP(i)]=0;
     draw_flash=(unsigned char)(rc_world.flash!=0);
 }
+#ifdef RC_PLAN_BENCH
+/* Material, side and fog are resolved once per hit. Keep the low
+ * nibble for the existing texture key and leave HUD colours intact. */
+unsigned char rc_wall_plan;
+static const unsigned char wall_ink[6][4]={
+    {7,6,5,4},{7,6,5,4},{11,10,9,8},{14,13,12,12},{11,10,9,8},{15,14,13,12}
+};
+#endif
 static void render(void) {
 #ifndef _6502
 #if defined(RC_WALL_CACHE) && !defined(RC_WALL_CACHE_LEAF)
@@ -375,9 +383,16 @@ static void render(void) {
                 if(DRAW(height)>VIEW_H) DRAW(height)=VIEW_H;
                 if(DRAW(height)<2) DRAW(height)=2;
 #endif
-                DRAW(color)=(unsigned char)RC_WALL_MATERIAL_COLOR(DRAW(h).material);
-                if(DRAW(h).side) --DRAW(color);
-                if(DRAW(h).distance>1536 && DRAW(color)>2) --DRAW(color);
+#ifdef RC_PLAN_BENCH
+                if(rc_wall_plan) {
+                    DRAW(color)=wall_ink[DRAW(h).material<6?DRAW(h).material:1][(DRAW(h).side<<1)|(DRAW(h).distance>1536)];
+                } else
+#endif
+                {
+                    DRAW(color)=(unsigned char)RC_WALL_MATERIAL_COLOR(DRAW(h).material);
+                    if(DRAW(h).side) --DRAW(color);
+                    if(DRAW(h).distance>1536 && DRAW(color)>2) --DRAW(color);
+                }
 #ifdef RC_WALL_STYLE_KEY
                 DRAW(texture)=RC_WALL_TEXTURE_KEY(DRAW(h).texture);
 #else

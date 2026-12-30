@@ -1,19 +1,21 @@
-param([switch]$SkipBuild,[switch]$Tiles,[switch]$Scenes,[switch]$Patterns)
-if($Scenes -or $Patterns){$Tiles=$true}
+param([switch]$SkipBuild,[switch]$Tiles,[switch]$Scenes,[switch]$Patterns,[switch]$WallPlans)
+if($WallPlans -and ($Patterns -or $Tiles)){throw 'WallPlans compares two bitmap views; select it alone or with Scenes'}
+if(($Scenes -and !$WallPlans) -or $Patterns){$Tiles=$true}
 $name=if($Tiles){"RAYBNCH2"}else{"RAYBENCH"}
-$tag=if($Patterns){'raypatterns'}elseif($Tiles){"raybench2"}else{"raycast-board"}
+$tag=if($WallPlans){'wallplans'}elseif($Patterns){'raypatterns'}elseif($Tiles){"raybench2"}else{"raycast-board"}
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../common/toolchain.ps1')
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 Push-Location $repo
 try {
-    # The pattern experiment reuses the diagnostic filename. Isolate its
+    # Experiments reuse the diagnostic filenames. Isolate their
     # build, SD images and results from the normal board diagnostic.
     $build='output'
-    $options=@("RAYBENCH_PATTERNS=off")
-    if($Patterns){
+    $options=@("RAYBENCH_PATTERNS=off","RAYBENCH_WALLS=off")
+    if($Patterns -or $WallPlans){
         $build="output/tests/$tag/build"
-        $options=@("OUTDIR=$build",'RAYBENCH_PATTERNS=on','-o','raycast_engine_6502','-o','raycast_engine_z80')
+        $variant=if($WallPlans){'RAYBENCH_WALLS=on'}else{'RAYBENCH_PATTERNS=on'}
+        $options=@("OUTDIR=$build",$variant,'-o','raycast_engine_6502','-o','raycast_engine_z80')
         foreach($cpu in '6502','z80'){
             New-Item -ItemType Directory -Force "$build/$cpu/raycast-build","$build/sd/$cpu" |Out-Null
             Copy-Item "output/sd/$cpu/*" "$build/sd/$cpu" -Recurse -Force
@@ -21,7 +23,7 @@ try {
             Copy-Item "output/$cpu/RAYENG.OVL" "$build/$cpu"
         }
     }
-    $sceneTag=if($Patterns){"raypatterns"}else{"rc-scenes"}
+    $sceneTag=if($Patterns -or $WallPlans){$tag}else{"rc-scenes"}
     if(!$SkipBuild) {
         $previous=$ErrorActionPreference
         try {$ErrorActionPreference='Continue';make @options -o system_6502 -o system_z80 "app_6502_$name" "app_z80_$name" *> "output/logs/$tag-build.log";$code=$LASTEXITCODE}
@@ -37,12 +39,12 @@ try {
             $m=[regex]::Match($map,'__BSS_UNINITIALIZED_head\s*= \$([0-9A-F]+)')
             if(!$m.Success -or [Convert]::ToInt32($m.Groups[1].Value,16) -gt 0x7E00 -or (Get-Item "$build/z80/$name.COM").Length -gt (0x7800-0x2D00)){throw 'Benchmark exceeds Z80 memory limits'}
         }
-        if($Tiles) {
+        if($Tiles -or $WallPlans) {
             Copy-Item "$build/$cpu/RAYENG.OVL" "$build/sd/$cpu/GAMES/RAYENG.OVL"
         }
         Copy-Item "$build/$cpu/$name.COM" "$build/sd/$cpu/GAMES/$name.COM"
     }
-    if($Tiles) {
+    if($Tiles -or $WallPlans) {
         & scripts/build/update_emulator_sd.ps1 -Machine all -OutputRoot $build | Out-Null
     } else {
         & scripts/build/stage_raycast.ps1 *> output/logs/raycast-board-stage.log
@@ -68,7 +70,12 @@ try {
         if($Tiles) {
             & scripts/performance/report_raybench2.ps1 -Machine $cpu -Patterns:$Patterns
         }
+        if($WallPlans) {
+            $lines=Get-Content "output/logs/$tag-$cpu-emulator.log"
+            if(!($lines -match '^PLAN: ') -or !($lines -match 'mode=plan ')){throw "Missing wall plan A/B on $cpu"}
+            $lines -match '^BOARD '
+        }
         Write-Output "PASS $cpu board benchmark"
     }
-    if($Scenes) { & scripts/performance/report_raycast_scenes.ps1 -Patterns:$Patterns }
+    if($Scenes) { & scripts/performance/report_raycast_scenes.ps1 -Patterns:$Patterns -WallPlans:$WallPlans }
 } finally {Remove-Item Env:JRE8BOS_RAYCAST_BOARD_BENCH -ErrorAction SilentlyContinue;Pop-Location}

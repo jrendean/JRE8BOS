@@ -1,6 +1,9 @@
 ; Private C fastcall RAM-column leaf, HL=checked five-byte work record.
 ; 144 RAM rows, only even slots in 40R; IX/IY and work record preserved. No IO.
 ; Scratch is nonreentrant, matching the 65C02 leaf; game IRQs are disconnected.
+IFDEF RC_PLAN_BENCH
+EXTERN _rc_wall_plan,_rc_joint_rows
+ENDIF
 PUBLIC _rc_wall_build
 EXTERN _rc_column_half,rc_fill_even_z80,rc_fill_dense_z80
 SECTION bss_compiler
@@ -94,6 +97,36 @@ seam:   ld e,a
         add a,a
         or e
         ld (rc_wall_seam),a
+IFDEF RC_PLAN_BENCH
+        ld a,(_rc_wall_plan)
+        or a
+        jr z,original
+        ld a,(ix+0)
+        sub 17
+        ld l,a
+        ld h,0
+        ld de,_rc_joint_rows
+        add hl,de
+        ld de,128
+        ld bc,(rc_wall_pixels)
+        ld a,c
+        or a
+        jr nz,original       ; unaligned columns need normal address arithmetic
+        ld a,(rc_wall_seam)
+        REPT 8
+        ld c,(hl)
+        ld (bc),a
+        add hl,de
+        ENDR
+        ld a,(rc_wall_top)
+        add a,(ix+0)
+        dec a
+        ld c,a
+        ld a,$11
+        ld (bc),a
+        jp done
+original:
+ENDIF
         ; Quotient/fraction/error/count stay in D/C/E/B for eight joints.
         ; No C callbacks, IO, or alternate register bank.
         ld a,(ix+0)

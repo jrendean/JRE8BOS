@@ -3,6 +3,9 @@
 .export _rc_wall_build
 .import _rc_column_half,rc_fill_even_6502
 .importzp ptr1,ptr2,ptr3,ptr4,sreg,tmp1,tmp2,tmp3,tmp4
+.ifdef RC_PLAN_BENCH
+.import _rc_wall_plan,_rc_joint_rows
+.endif
 .segment "CODE"
 .ifdef RC_WALL_CACHE_NATIVE
 .export _rc_wall_cached_build
@@ -90,7 +93,33 @@ seam:   sta tmp2
         tax
         lda #$33
         jsr fill
-joints: lda tmp1
+joints:
+.ifdef RC_PLAN_BENCH
+        lda _rc_wall_plan
+        beq original
+        lda tmp1
+        sec
+        sbc #17
+        bcc finished
+        tax
+        lda tmp4
+        .repeat 8, band
+        ldy _rc_joint_rows+128*band,x
+        sta (ptr2),y
+        .endrepeat
+        ; A dark sill outlines the floor contact on near walls.
+        lda sreg
+        clc
+        adc tmp1
+        tay
+        dey
+        lda #$11
+        sta (ptr2),y
+finished:
+        rts
+original:
+.endif
+        lda tmp1
         and #7
         sta ptr3
         stz ptr3+1

@@ -28,6 +28,7 @@ static const unsigned watch_address[3]={0x10000+164*160+78,0x10000+104*160+78,0x
 static unsigned cost_active;
 static unsigned campaign_enabled,menu_enabled;
 static int tile_bench,pattern_bench;
+static unsigned plan_flag,plan_rows;
 static const char* capture_prefix;
 static const char* capture_cpu;
 static unsigned hit_pending_at,hit_expiry_checked;
@@ -44,6 +45,24 @@ static void output(void* context,emu_tick tick,uint8_t data) {
     (void)context;(void)tick;CHECK(used+1<sizeof serial);serial[used++]=(char)data;
 }
 static void cycles(uint64_t n) {CHECK(emu_runner_cycles(&runner,n)==EMU_OK);}
+static void verify_wall_plans(void) {
+    unsigned h,k;
+    CHECK(plan_rows && plan_rows+1024<=0x7d00);
+    for(h=17;h<=144;++h) {
+        uint8_t seen[144]={0},expected[144]={0};
+        unsigned y=(144-h)/2,rem=0;
+        for(k=0;k<8;++k) {
+            unsigned loc=machine->ram[plan_rows+128*k+h-17],size=h/8;
+            CHECK(loc<144);
+            seen[loc]=1;
+            rem+=h%8;
+            if(rem>=8) {rem-=8;++size;}
+            if(size>2) expected[y]=1;
+            y+=size;
+        }
+        CHECK(!memcmp(seen,expected,144));
+    }
+}
 #include "tile_scenes.inc"
 /* Sample paired 6502 stack changes at calls and returns, avoiding torn updates. */
 static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) {
@@ -62,6 +81,21 @@ static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) 
             }
             if(cost_active){printf("BENCH_COST cpu=%s id=%u\n",capture_cpu,id);cost_report(capture_cpu);}
             if(fixture_zone) {CHECK(fixture_index==32);}
+            else if(plan_flag) {
+                unsigned alt=(id&3)==1 || (id&3)==2;
+                const uint8_t *picture=machine->vera.vram+0x11400;
+                CHECK(machine->ram[plan_flag]==alt);
+                if(!id) verify_wall_plans();
+                if(id<2) {
+                    unsigned saved_valid=machine->vera.scanout.valid;
+                    char bmp[512];
+                    machine->vera.scanout.valid=0;
+                    snprintf(bmp,sizeof bmp,"%s-%s-%s.bmp",capture_prefix,capture_cpu,alt?"plan":"bitmap");
+                    guest_frame(&machine->vera,bmp);
+                    machine->vera.scanout.valid=(uint8_t)saved_valid;
+                    memcpy(bench_view[id],picture,23040);
+                } else if(id<4) CHECK(!memcmp(bench_view[alt],picture,23040));
+            }
             else if(tile_bench) {
                 int tiles=(id&3)==1 || (id&3)==2;
                 CHECK((machine->vera.composer[0][0]&32)==(tiles?32:0));
@@ -461,13 +495,16 @@ int main(int argc,char** argv) {
     if(getenv("JRE8BOS_RAYCAST_BOARD_BENCH")) {
         const char* record;unsigned id,drawn,steps,video_count,drops,pose,health,health_first=0,count=0;
         pattern_bench=symbol_find(argv[4],"_rc_pattern_column")!=0;
+        plan_flag=symbol_find(argv[4],"_rc_wall_plan");
+        if(plan_flag) plan_rows=symbol(argv[4],"_rc_joint_rows");
+        if(plan_flag) puts("PLAN: bitmap 40 vs precalculated walls");
         if(pattern_bench) puts("PATTERN: 256 native wall masks");
         tile_bench=strstr(argv[4],"RAYBNCH2.map")!=NULL;
         unsigned char layer1[7];
         memcpy(layer1,machine->vera.regs+20,7);
         bench_map=argv[4];bench_active_at=symbol(argv[4],"_rc_bench_active");bench_id_at=symbol(argv[4],"_rc_bench_id");runner.trace=stack_trace;
         if(argc==7) {
-            CHECK(tile_bench && argv[6][0]>='1' && argv[6][0]<='3' && !argv[6][1]);
+            CHECK((tile_bench || plan_flag) && argv[6][0]>='1' && argv[6][0]<='3' && !argv[6][1]);
             fixture_zone=argv[6][0]-'0';
             fixture_start=symbol(engine_map,"_rc_game_start");
             fixture_prepare=symbol(argv[4],"_rc_prepare_foreground");
@@ -498,7 +535,11 @@ int main(int argc,char** argv) {
             CHECK(id==count && id<8 && steps==32 && !drops && drawn>0 && drawn<=32 && bench_cycles[id]);
             if(id<4) CHECK(drawn==32 && pose==96 && health==100);
             else {CHECK(pose==0 && video_count>=192);if(id==4) health_first=health;CHECK(health==health_first);}
-            printf("BOARD cpu=%s id=%u mode=%s phase=%s cycles=%llu frames=%u steps=%u video=%u health=%u\n",capture_cpu,id,(id&3)==1 || (id&3)==2?(tile_bench?"tile":"40R"):(tile_bench?"bitmap":"40"),id<4?"render":"paced",(unsigned long long)bench_cycles[id],drawn,steps,video_count,health);
+            {
+                const char* mode=(id&3)==1 || (id&3)==2 ?
+                    (plan_flag?"plan":tile_bench?"tile":"40R"):(tile_bench?"bitmap":"40");
+                printf("BOARD cpu=%s id=%u mode=%s phase=%s cycles=%llu frames=%u steps=%u video=%u health=%u\n",capture_cpu,id,mode,id<4?"render":"paced",(unsigned long long)bench_cycles[id],drawn,steps,video_count,health);
+            }
             ++count;++record;
         }
         if(tile_bench) CHECK(!memcmp(layer1,machine->vera.regs+20,7));

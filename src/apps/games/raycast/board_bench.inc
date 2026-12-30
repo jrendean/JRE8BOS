@@ -55,6 +55,10 @@ void transient_main(void) {
         rc_controls_init();
         tile_mode=(rc_bench_id&3)==1 || (rc_bench_id&3)==2;
         tile_setup();
+#elif defined(RC_PLAN_BENCH)
+        /* Both paths are dense bitmap 40. The default B uses even rows only. */
+        rc_controls_init();rc_muted=1;
+        rc_wall_plan=(rc_bench_id&3)==1 || (rc_bench_id&3)==2;
 #else
         rc_controls_init();rc_muted=1;detail=(rc_bench_id&3)==1 || (rc_bench_id&3)==2?2:0;
         half_clear=rc_column_half=(unsigned char)(detail==2);

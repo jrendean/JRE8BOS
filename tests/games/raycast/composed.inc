@@ -38,6 +38,8 @@ static void composed_begin(unsigned pc,const emu_cpu_state* state) {
         wall.texture=machine->ram[composed_wall_at+2];wall.pixels=composed_pixels;
         CHECK(wall.height>=2 && wall.height<=144 && wall.color>=2 && wall.color<=15 && wall.texture<=15);
         rc_wall_reference(&wall);
+        if(plan_flag && machine->ram[plan_flag] && wall.height>=17)
+            composed_pixels[(144-wall.height)/2+wall.height-1]=0x11;
         for(i=0;i<8;++i) {
             unsigned p=source+13*i;
             actors[i].depth=(uint16_t)peek(p);actors[i].center=(int8_t)machine->ram[p+2];

@@ -2,13 +2,15 @@ param(
     [Parameter(Mandatory=$true)][ValidateSet('6502','z80')][string]$Machine,
     [ValidateRange(0,128)][int]$Rate=0,
     [ValidateSet(0,1)][int]$Shift=1,
-    [switch]$Quiet
+    [switch]$Quiet,
+    [switch]$Refill
 )
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $repo 'scripts/common/toolchain.ps1')
 $previousProfile=$env:JRE8BOS_MOD_PROFILE
 $previousQuiet=$env:JRE8BOS_MOD_QUIET
+$previousRefill=$env:JRE8BOS_MOD_REFILL
 Push-Location $repo
 try {
     Enter-HostCompilerEnvironment
@@ -28,6 +30,7 @@ try {
     $guest=Build-HostGuestHarness -Destination "$dir/profile.exe"
     $env:JRE8BOS_MOD_PROFILE='1'
     $env:JRE8BOS_MOD_QUIET=if($Quiet){'1'}else{$null}
+    $env:JRE8BOS_MOD_REFILL=if($Refill){'1'}else{$null}
     & ./tests/basic/smoke.ps1 -Executable $guest -NativeRoot $dir -Machine $Machine -Case modplay |
         Tee-Object -Variable trace
     $line=$trace | Where-Object {$_ -like 'MODPROFILE *'}
@@ -36,9 +39,10 @@ try {
         throw "Output disagrees with STRESS reference $($expected.Hash)"
     }
     if($line -notmatch ' fifo=[1-9]\d* .* empty_syncs=0 '){throw 'Audio FIFO drained during playback'}
-    "MODPLAY bytes=$((Get-Item "$dir/$Machine/MODPLAY.COM").Length) quiet=$Quiet artifacts=$dir"
+    "MODPLAY bytes=$((Get-Item "$dir/$Machine/MODPLAY.COM").Length) quiet=$Quiet refill=$Refill artifacts=$dir"
 } finally {
     $env:JRE8BOS_MOD_PROFILE=$previousProfile
     $env:JRE8BOS_MOD_QUIET=$previousQuiet
+    $env:JRE8BOS_MOD_REFILL=$previousRefill
     Pop-Location
 }

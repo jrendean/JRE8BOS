@@ -22,6 +22,25 @@ $bankWords=($bankFit.Length-$bytes.Length)/2
 $bankFit[72]=[byte]($bankWords -shr 8);$bankFit[73]=[byte]($bankWords -band 255)
 [IO.File]::WriteAllBytes((Join-Path $Destination 'BANKFIT.MOD'),$bankFit)
 $stress=$bytes.Clone();$stress[1084+60*16+2]=0;$stress[950]=4
+if($env:JRE8BOS_MOD_REFILL) {
+    # Preserve the PCM oracle but force cache refills with a 32 KiB loop.
+    # Unused instruments fill the remaining space to the loader limit.
+    $file=New-Object byte[] (4*65535)
+    [Array]::Copy($stress,$file,$stress.Length)
+    $file[42]=$file[48]=64
+    $file[43]=$file[49]=0
+    for($at=2108;$at -lt 2108+32768;$at+=256) {
+        [Array]::Copy($stress,2108,$file,$at,256)
+    }
+    $left=$file.Length-2108-32768
+    for($header=72;$left -gt 0;$header+=30) {
+        $size=[Math]::Min(65534,$left)
+        $file[$header]=$size -shr 9
+        $file[$header+1]=($size -shr 1) -band 255
+        $left-=$size
+    }
+    $stress=$file
+}
 [IO.File]::WriteAllBytes((Join-Path $Destination 'STRESS.MOD'),$stress)
 $pan=$bytes.Clone()
 [Array]::Clear($pan,1084,1024)

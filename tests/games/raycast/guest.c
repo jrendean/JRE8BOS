@@ -598,7 +598,12 @@ int main(int argc,char** argv) {
         next_frame(frames,0);CHECK((peek(scene)&255)==1 && peek(camera)==1920 && peek(camera+2)==3200);
         CHECK((peek(world+27)&255)==100 && !(peek(world+28)&255));
         digit(9,'1');digit(10,'0');digit(11,'0');digit(25,'0');digit(26,'0');digit(27,'0');
-        CHECK(setting_matches(8,'1') && setting_matches(25,'8'));
+        if(plan_flag && menu_enabled) {
+            label(1,2,"[] SPD:",6);
+            label(12,2,"K TURN:",6);
+            label(23,2,"V:",6);
+        }
+        CHECK(setting_matches(8,'1') && setting_matches(19,'1') && setting_matches(25,'8'));
         snprintf(path,sizeof path,"%s-%s-start.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
         if(getenv("JRE8BOS_RAYCAST_DETAIL40")) {
             send("v");wait_setting(25,'4');old=peek(frames);next_frame(frames,old);reset_game(frames,world);
@@ -726,8 +731,16 @@ int main(int argc,char** argv) {
             }
             reset_game(frames,world);elapsed=move_once("w",camera+2,-32,frames);
             printf("DETAIL cpu=%s rays=40 movement_cycles=%llu ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
-            send("]");wait_setting(8,'2');move_once("w",camera+2,-64,frames);
-            send("[");wait_setting(8,'1');reset_game(frames,world);move_once("z",camera,-32,frames);CHECK(peek(camera+2)==3200);
+            send("]");wait_setting(8,'2');CHECK(setting_matches(19,'1'));move_once("w",camera+2,-64,frames);
+            send("[");wait_setting(8,'1');CHECK(setting_matches(19,'1'));reset_game(frames,world);move_once("z",camera,-32,frames);CHECK(peek(camera+2)==3200);
+            /* Brackets must not affect the active turn rate. */
+            send("k");wait_setting(19,'2');
+            send("]");wait_setting(8,'2');CHECK(setting_matches(19,'2'));
+            send("]");wait_setting(8,'3');CHECK(setting_matches(19,'2'));
+            send("k");wait_setting(19,'3');CHECK(setting_matches(8,'3'));
+            send("[");wait_setting(8,'2');CHECK(setting_matches(19,'3'));
+            send("k");wait_setting(19,'1');CHECK(setting_matches(8,'2'));
+            send("[");wait_setting(8,'1');CHECK(setting_matches(19,'1'));
             /* Independent turn setting, bounded cycle, paused dirty regions,
              * fine steps and release. Walking speed stays at one. */
             send("p");paused_label();old=peek(frames);ticks=peek(world+25);

@@ -208,7 +208,9 @@ During live play R restarts the current zone and X operates the door.
 | Detail 80 / 40 / 40R / 40T | V cycles modes | Keyboard/serial only |
 | Automatic rotating view | T | Keyboard/serial only |
 
-Walking speed, turning sensitivity, detail and sound are visible session settings.
+The HUD groups each key with its value. `[` lowers walking speed and `]`
+raises it (SPD, 1..3). `K` cycles turning sensitivity (TURN, 1..3).
+Walking speed, turning sensitivity, detail and sound are session settings.
 40 and 40R use [directional shading and a floor outline](#precomputed-bitmap-walls).
 40R combines 40 rays with 72 sampled viewport rows and dark alternate scanlines;
 the HUD/minimap stay at full resolution. V cycles 80 -> 40 -> 40R -> 40T -> 80.

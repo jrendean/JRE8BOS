@@ -29,7 +29,30 @@ The tile path gives the 6502 more time before the next command. The Z80
 shows ten more pictures in the same 64-command workload. Its average draw
 still takes longer than a 100 ms update. The 6502 used 282 bytes of software
 stack and the lowest measured Z80 SP was $818C. All eight trials per CPU
-completed with zero dropped steps. Physical timing is pending.
+completed with zero dropped steps.
+
+## Physical boards
+
+Both boards completed all eight trials and returned to the root prompt.
+The 6502 used COM3 and the Z80 used COM4 at 38,400 baud. Neither dropped a
+command. Every fixed trial ended at angle 96 with 100 health. Every held turn
+ended at angle 0 with 100 health. [All 16 hardware trials](RAYBENCH2_PHYSICAL.csv)
+
+| CPU | Bitmap / tile ms per fixed frame | Time saved | Turn frames A / B | Turn FPS A / B |
+| --- | ---: | ---: | ---: | ---: |
+| 6502 | 77.04 / 64.68 | 16.0% | 64 / 64 | 9.73 / 9.79 |
+| Z80 | 144.76 / 124.98 | 13.7% | 46 / 56 | 6.69 / 8.26 |
+
+The physical and emulated runs completed the same number of turn frames
+in each mode. Every fixed-pose mean was within 1% of the emulator.
+On the Z80, the 23.5% increase in turn FPS merits a gameplay trial. On the
+6502, the extra render time available per update makes the visual tradeoff
+less attractive at the current 10 Hz command rate.
+
+Times span UART begin/end line receipt, including host scheduling and 5 ms
+polling. Fixed time uses the total elapsed milliseconds for 64 completed frames
+divided by 64. Turn FPS uses the total pictures shown divided by the combined
+elapsed seconds for both held turns.
 
 | 6502 | Z80 |
 | --- | --- |

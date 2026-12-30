@@ -1,0 +1,74 @@
+/* Emulator-only pose injection into the actual staged RAYBENCH. The
+ * overlay decodes its own zone data; no map or engine state is cloned.
+ * rc_game is byte packed on both boards. See reset_game for +29 and +41. */
+static unsigned fixture_zone,fixture_start,fixture_prepare,fixture_stage;
+static unsigned fixture_camera,fixture_world,fixture_map,fixture_index;
+static unsigned fixture_frames;
+static uint64_t fixture_start_cycle,fixture_cost[4][4];
+static uint8_t fixture_base[32][23040],fixture_plan[32][23040];
+static void put_word(unsigned at,unsigned value);
+static void fixture_pose(void) {
+    /* Eight distinct angles per pose. Each boundary includes the cost
+     * of entering the next view. The final group turns into the sentinels. */
+    static const unsigned x[]={384,288,1830,1920},y[]={384,384,2864,3200};
+    static const unsigned heading[]={0,64,96,96};
+    unsigned i,camera=fixture_camera,world=fixture_world,n=fixture_index;
+    unsigned view=n>>3;
+    CHECK(n<32 && machine->ram[fixture_stage]==fixture_zone-1);
+    CHECK(!machine->ram[fixture_map+(y[view]>>8)*16+(x[view]>>8)]);
+    CHECK(machine->ram[fixture_map+151]==5);
+    put_word(camera,x[view]);put_word(camera+2,y[view]);
+    machine->ram[camera+4]=(uint8_t)((heading[view]+(n&7)+124)&127);
+    machine->ram[world+35]=7; /* All loose items collected. */
+    for(i=0;i<5;++i) {
+        unsigned ex=1700+i*110,ey=2816;
+        CHECK(!machine->ram[fixture_map+(ey>>8)*16+(ex>>8)]);
+        put_word(world+5*i,ex);put_word(world+5*i+2,ey);
+        machine->ram[world+5*i+4]=(uint8_t)(view==3?2:0);
+    }
+    fixture_start_cycle=runner.cycles;
+}
+static void fixture_end(unsigned id) {
+    unsigned at=fixture_index,view=at/8;
+    const uint8_t* pixels=machine->vera.vram+0x11400;
+    unsigned elapsed=(unsigned)(runner.cycles-fixture_start_cycle);
+    CHECK(id<4 && at<32 && elapsed && elapsed<10000000);
+    if(!id) memcpy(fixture_base[at],pixels,23040);
+    if(id==3) CHECK(!memcmp(fixture_base[at],pixels,23040));
+    CHECK(machine->ram[plan_flag]==(id==1 || id==2));
+    if(!id && !at) verify_wall_plans();
+    if(view!=3 && at%8==5 && id<2) {
+        unsigned saved=machine->vera.scanout.valid;
+        char path[512];
+        snprintf(path,sizeof path,"%s-%s-view%u-%s.bmp",capture_prefix,capture_cpu,view,id?"plan":"bitmap");
+        machine->vera.scanout.valid=0;
+        guest_frame(&machine->vera,path);
+        machine->vera.scanout.valid=(uint8_t)saved;
+    }
+    if(id==1) memcpy(fixture_plan[at],pixels,23040);
+    if(id==2) CHECK(!memcmp(fixture_plan[at],pixels,23040));
+    fixture_cost[id][view]+=elapsed;
+    ++fixture_index;
+}
+static void fixture_trace(const emu_cpu_cycle* c) {
+    if(!c->active || c->bus.space!=EMU_MEMORY) return;
+    if(c->sync && !bench_sync && c->bus.direction==EMU_READ) {
+        if(c->bus.address==fixture_start) {
+            machine->ram[fixture_world+41]=(uint8_t)(fixture_zone-1);
+            machine->ram[fixture_world+29]=0;
+        }
+        if(c->bus.address==fixture_prepare && bench_running) fixture_pose();
+    }
+    if(c->bus.direction==EMU_WRITE && c->bus.address==fixture_frames && bench_running)
+        fixture_end(machine->ram[bench_id_at]);
+}
+static void fixture_report(void) {
+    const char* names[]={"hall","wall","door","actors"};
+    unsigned id,s;
+    CHECK(!bench_running && fixture_index==32 && bench_cycles[3]);
+    for(s=0;s<4;++s) for(id=0;id<4;++id) {
+        CHECK(fixture_cost[id][s]);
+        printf("SCENEPLAN cpu=%s zone=%u scene=%s id=%u cycles=%llu\n",
+               capture_cpu,fixture_zone,names[s],id,(unsigned long long)fixture_cost[id][s]);
+    }
+}

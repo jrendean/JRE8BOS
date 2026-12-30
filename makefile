@@ -184,7 +184,7 @@ APP_SRCS_GAME = src/apps/games/game.c src/apps/common/app_sprite_load.c src/apps
 
 APP_DEFS_BRICKRUN = -DAPP_BITMAP_NO_PIXEL -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DBR_NO_REPLAY_HASH -DAPP_VERA_SAVE_COLORS=16 -DAPP_BITMAP_TEXT_PREFETCH
 APP_DEFS_RAYCAST = -DAPP_BITMAP_NO_PIXEL -DAPP_BITMAP_EVEN_RECT -DRC_ENGINE_CLIENT -DAPP_BITMAP_NO_CIRCLE -DAPP_BITMAP_NO_LINE -DAPP_VERA_SAVE_COLORS=16 -DAPP_BITMAP_TEXT_PREFETCH
-APP_SRCS_RAYCAST = src/apps/games/raycast/raycast.c src/apps/games/raycast/control.c src/apps/games/raycast/audio.c src/apps/games/raycast/geometry.c src/apps/games/raycast/engine_client.c src/apps/common/app_aux_overlay.c src/apps/common/app_bitmap.c src/apps/common/app_bitmap_rect.c src/apps/common/app_bitmap_text.c src/apps/common/app_input_state.c src/apps/common/app_input_actions.c src/apps/common/app_psg_effect.c src/apps/common/app_graphics_session.c src/apps/common/app_vera_audio.c src/apps/common/app_vera_gfx.c src/apps/common/app_vera_transfer.c src/apps/common/app_vera_sprite.c src/apps/common/app_platform_vera.c src/apps/common/app_control.c
+APP_SRCS_RAYCAST = src/apps/games/raycast/raycast.c src/apps/games/raycast/control.c src/apps/games/raycast/audio.c src/apps/games/raycast/geometry.c src/apps/games/raycast/engine_client.c src/apps/common/app_aux_overlay.c src/apps/common/app_bitmap.c src/apps/common/app_bitmap_rect.c src/apps/common/app_bitmap_text.c src/apps/common/app_psg_effect.c src/apps/common/app_graphics_session.c src/apps/common/app_vera_audio.c src/apps/common/app_vera_gfx.c src/apps/common/app_vera_transfer.c src/apps/common/app_vera_sprite.c src/apps/common/app_platform_vera.c src/apps/common/app_control.c
 RAYCAST_RAYS ?= cached
 ifeq ($(RAYCAST_RAYS),reference)
 APP_DEFS_RAYCAST += -DRC_RAY_REFERENCE
@@ -1077,17 +1077,34 @@ raycast_engine_z80:
 app_6502_RAYCAST: raycast_engine_6502
 app_z80_RAYCAST: raycast_engine_z80
 # Diagnostic-only frontend: reuse the selected renderer, ABI and controls.
-# Keep out of APP_NAMES so ordinary game/system builds stay unchanged.
-APP_SRCS_RAYBENCH = $(APP_SRCS_RAYCAST) src/apps/common/app_serial_debug.c src/apps/common/app_platform_serial.c
-APP_DEFS_RAYBENCH = $(APP_DEFS_RAYCAST) -DRC_BOARD_BENCH
-APP_6502_OPT_RAYBENCH = $(APP_6502_OPT_RAYCAST)
-APP_Z80_OPT_RAYBENCH = $(APP_Z80_OPT_RAYCAST)
-APP_6502_SRCS_RAYBENCH = $(APP_6502_SRCS_RAYCAST)
-APP_Z80_SRCS_RAYBENCH = $(APP_Z80_SRCS_RAYCAST)
+APP_SRCS_RAYBENCH := $(APP_SRCS_RAYCAST) src/apps/common/app_serial_debug.c src/apps/common/app_platform_serial.c
+APP_DEFS_RAYBENCH := $(APP_DEFS_RAYCAST) -DRC_BOARD_BENCH
+APP_6502_OPT_RAYBENCH := $(APP_6502_OPT_RAYCAST)
+APP_Z80_OPT_RAYBENCH := $(APP_Z80_OPT_RAYCAST)
+ifneq ($(filter on packed,$(RAYBENCH_WALLS)),)
+APP_DEFS_RAYBENCH += -DRC_WALL_PLANS
+APP_6502_OPT_RAYBENCH += --asm-define RC_WALL_PLANS
+APP_Z80_OPT_RAYBENCH += -Ca-DRC_WALL_PLANS
+APP_SRCS_RAYBENCH += src/apps/games/raycast/wall_plans.c
+ifeq ($(RAYBENCH_WALLS),packed)
+APP_DEFS_RAYBENCH += -DRC_PACKED_JOINTS
+APP_6502_OPT_RAYBENCH += --asm-define RC_PACKED_JOINTS
+APP_Z80_OPT_RAYBENCH += -Ca-DRC_PACKED_JOINTS
+endif
+endif
+APP_6502_SRCS_RAYBENCH := $(APP_6502_SRCS_RAYCAST)
+APP_Z80_SRCS_RAYBENCH := $(APP_Z80_SRCS_RAYCAST)
 app_6502_RAYBENCH: raycast_engine_6502
 app_z80_RAYBENCH: raycast_engine_z80
 .PHONY: app_6502_RAYBENCH app_z80_RAYBENCH raybench
 raybench: app_6502_RAYBENCH app_z80_RAYBENCH
+
+# Only full-row and responsive 40 share the packed wall palette. Keep the
+# board diagnostics above independent of the selected playable renderer.
+APP_SRCS_RAYCAST += src/apps/games/raycast/wall_plans.c
+APP_DEFS_RAYCAST += -DRC_WALL_PLANS -DRC_PACKED_JOINTS
+APP_6502_OPT_RAYCAST += --asm-define RC_WALL_PLANS --asm-define RC_PACKED_JOINTS
+APP_Z80_OPT_RAYCAST += -Ca-DRC_WALL_PLANS -Ca-DRC_PACKED_JOINTS
 raycast: app_6502_RAYCAST app_z80_RAYCAST
 	$(PS_SCRIPT) scripts/build/stage_raycast.ps1 -OutputRoot "$(OUTDIR)"
 test_raycast:

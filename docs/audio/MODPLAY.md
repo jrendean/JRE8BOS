@@ -168,22 +168,15 @@ Thirty-second previews are not full-song acceptance for the six other additions.
 logs stay under ignored output. [The original assessment](../completed/audio/MOD_ASSESSMENT.md)
 remains historical context, not current implementation status.
 
-## Playback performance follow-up
+## Playback performance results
 
-See the [10 MHz profile and reproduction commands](MODPLAY_PROFILE.md) for
-the display comparison, loop-cache savings and isolated full-detail builds.
+The [10 MHz measurements](MODPLAY_PROFILE.md#rate-and-source-detail-review)
+cover stereo clock limits, mixer and read costs, control response and both
+preparation modes up to 262,140 bytes. The short loop first ran dry at VERA
+86 on 6502 and 40 on Z80. The longer loop made repeated bank reads a major
+cost, particularly when preserving all source bytes.
 
-Use the existing generated four-voice STRESS case and the accepted rate and
-footprint records above. Measure each CPU at 10 MHz, starting at its accepted
-rate. Record worst-case mixer and refill cycles, FIFO margin, underruns,
-code, BSS, stack and peak banks. Keep the control panel and input active.
-
-1. Sweep higher VERA rates one step at a time. Keep the last clean rate per
-   CPU and record where underruns, timing errors or control latency appear.
-2. Independently test retaining more source sample detail at the baseline
-   rate. Compare identical generated input, instrument loops, pitch, timing,
-   bank use and the largest song that still fits. Report output sample rate
-   and source fidelity separately.
-3. Profile before expanding scope. Investigate shared OS or memory costs only
-   when a measured bottleneck justifies it. Retain the existing safe settings
-   until both guest evidence and physical listening support a change.
+Keep the hardware-accepted stereo rates 52 and 24 with pair averaging. Both
+CPUs played the maximum file at those rates with either preparation and
+matched the reference. Any proposal to change the defaults needs its own
+physical listening check on both systems.

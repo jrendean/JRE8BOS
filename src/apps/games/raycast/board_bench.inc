@@ -25,7 +25,9 @@ void transient_main(void) {
     unsigned char i,n,steps,event,dirty;
     unsigned int start_video,start_frames,elapsed_video,completed;
     rc_command command;
-    rc_controls_init();rc_audio_init();paused=autopilot=half_clear=0;
+    rc_controls_init();
+    rc_audio_init();
+    paused=autopilot=half_clear=0;
     rc_frames=0;budget=255;detail=0;rc_column_half=0;
     app_puts("RAYBENCH r9: hands off; Q/Ctrl-C cancels\n");
     if(!app_graphics_capture(&session,APP_GRAPHICS_OWN_PSG)) return;
@@ -41,8 +43,8 @@ void transient_main(void) {
     for(rc_bench_id=0;rc_bench_id<8 && !done;++rc_bench_id) {
         rc_controls_init();rc_muted=1;detail=(rc_bench_id&3)==1 || (rc_bench_id&3)==2?2:0;
         half_clear=rc_column_half=(unsigned char)(detail==2);
-        /* Diagnostic setup omits title/help/menu loading. The renderer, world,
-         * HUD updates and minimap used inside the trials remain production code. */
+        /* The original diagnostic keeps the HUD/minimap. The A/B microbenchmark
+         * omits those and the muted effect driver equally from both paths. */
         budget=255;if(!app_bitmap_clear(1,checkpoint)) break;
         rc_scene=RC_PLAY_SCENE;rc_game_new(&rc_world,&rc_camera);
         cached_health=cached_kills=cached_state=cached_key=cached_notice=cached_damage=255;
@@ -72,7 +74,9 @@ void transient_main(void) {
                     event=rc_game_tick(&rc_world,&rc_camera,command.fire,command.use);
                     if(event&2) rc_hit_pending=1;
                     if(event&4) damage_direction=rc_damage_direction(&rc_camera,&rc_world.enemies[rc_world.attacker]);
-                    rc_audio_event(event,rc_world.state);hud();minimap(0);dirty=1;
+                    rc_audio_event(event,rc_world.state);
+                    hud();minimap(0);
+                    dirty=1;
                     budget=1;checkpoint();budget=0;
                     if(bench_cancel()) break;
                 }
@@ -92,6 +96,8 @@ void transient_main(void) {
         rc_input.snes[0]=0;rc_timing_reset();
     }
 bench_cleanup:
-    rc_timing_active=rc_bench_active=0;rc_audio_stop();rc_columns_restore();app_graphics_restore(&session);
+    rc_timing_active=rc_bench_active=0;
+    rc_audio_stop();
+    rc_columns_restore();app_graphics_restore(&session);
     app_puts(done?"RAYBENCH: cancelled\n":"RAYBENCH: complete\n");
 }

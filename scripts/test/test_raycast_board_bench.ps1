@@ -1,33 +1,77 @@
-param([switch]$SkipBuild)
+param([switch]$SkipBuild,[switch]$Scenes,[switch]$WallPlans,[switch]$Packed)
+if($Packed -or $Scenes){$WallPlans=$true}
+$name='RAYBENCH'
+$tag=if($Packed){'wallpacked'}elseif($WallPlans){'wallplans'}else{'raycast-board'}
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../common/toolchain.ps1')
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 Push-Location $repo
 try {
+    # Experiments reuse the diagnostic filenames. Isolate their
+    # build, SD images and results from the normal board diagnostic.
+    $build='output'
+    $options=@("RAYBENCH_WALLS=off")
+    if($WallPlans){
+        $build="output/tests/$tag/build"
+        $variant=if($Packed){'RAYBENCH_WALLS=packed'}else{'RAYBENCH_WALLS=on'}
+        $options=@("OUTDIR=$build",$variant,'-o','raycast_engine_6502','-o','raycast_engine_z80')
+        foreach($cpu in '6502','z80'){
+            New-Item -ItemType Directory -Force "$build/$cpu/raycast-build","$build/sd/$cpu" |Out-Null
+            Copy-Item "output/sd/$cpu/*" "$build/sd/$cpu" -Recurse -Force
+            Copy-Item "output/$cpu/raycast-build/RAYENG.map" "$build/$cpu/raycast-build"
+            Copy-Item "output/$cpu/RAYENG.OVL" "$build/$cpu"
+        }
+    }
+    $planMarker=if($Packed){'^PLAN: bitmap 40 vs packed$'}else{'^PLAN: bitmap 40 vs absolute$'}
     if(!$SkipBuild) {
         $previous=$ErrorActionPreference
-        try {$ErrorActionPreference='Continue';make -o system_6502 -o system_z80 app_6502_RAYBENCH app_z80_RAYBENCH *> output/logs/raycast-board-build.log;$code=$LASTEXITCODE}
+        try {$ErrorActionPreference='Continue';make @options -o system_6502 -o system_z80 "app_6502_$name" "app_z80_$name" *> "output/logs/$tag-build.log";$code=$LASTEXITCODE}
         finally {$ErrorActionPreference=$previous}
         if($code){throw 'Benchmark build failed'}
     }
     foreach($cpu in @('6502','z80')) {
-        $map=Get-Content "output/$cpu/RAYBENCH.map" -Raw
+        $map=Get-Content "$build/$cpu/$name.map" -Raw
         if($cpu -eq '6502') {
             $m=[regex]::Match($map,'__RAM_LAST__\s+([0-9A-F]+)')
             if(!$m.Success -or [Convert]::ToInt32($m.Groups[1].Value,16) -gt 0x7D00){throw 'Benchmark exceeds 6502 stack reserve'}
         } else {
             $m=[regex]::Match($map,'__BSS_UNINITIALIZED_head\s*= \$([0-9A-F]+)')
-            if(!$m.Success -or [Convert]::ToInt32($m.Groups[1].Value,16) -gt 0x7E00 -or (Get-Item output/z80/RAYBENCH.COM).Length -gt (0x7800-0x2D00)){throw 'Benchmark exceeds Z80 memory limits'}
+            if(!$m.Success -or [Convert]::ToInt32($m.Groups[1].Value,16) -gt 0x7E00 -or (Get-Item "$build/z80/$name.COM").Length -gt (0x7800-0x2D00)){throw 'Benchmark exceeds Z80 memory limits'}
         }
-        Copy-Item "output/$cpu/RAYBENCH.COM" "output/sd/$cpu/GAMES/RAYBENCH.COM"
+        if($WallPlans) {
+            Copy-Item "$build/$cpu/RAYENG.OVL" "$build/sd/$cpu/GAMES/RAYENG.OVL"
+        }
+        Copy-Item "$build/$cpu/$name.COM" "$build/sd/$cpu/GAMES/$name.COM"
     }
-    & scripts/build/stage_raycast.ps1 *> output/logs/raycast-board-stage.log
-    $root='output/tests/raycast-board';New-Item -ItemType Directory -Force $root | Out-Null
+    if($WallPlans) {
+        & scripts/build/update_emulator_sd.ps1 -Machine all -OutputRoot $build | Out-Null
+    } else {
+        & scripts/build/stage_raycast.ps1 *> output/logs/raycast-board-stage.log
+    }
+    $root="output/tests/$tag";New-Item -ItemType Directory -Force $root | Out-Null
     $exe=Build-HostGuestHarness -Source tests/games/raycast/guest.c -Destination "$root/guest.exe"
     $env:JRE8BOS_RAYCAST_BOARD_BENCH=1
     foreach($cpu in @('6502','z80')) {
-        & $exe $cpu "output/rom/$cpu/rom_burn.bin" "output/emulator/images/$cpu/sdcard.img" "output/$cpu/RAYBENCH.map" "$root/frame" *> "output/logs/raycast-board-$cpu-emulator.log"
-        if($LASTEXITCODE){throw "Benchmark $cpu guest failed"}
+        if($Scenes) {
+            foreach($zone in 1..3) {
+                & $exe $cpu "output/rom/$cpu/rom_burn.bin" "$build/emulator/images/$cpu/sdcard.img" "$build/$cpu/$name.map" "$root/zone$zone" $zone *> "output/logs/$tag-$cpu-$zone.log"
+                if($LASTEXITCODE){throw "$cpu zone $zone scene benchmark failed"}
+            }
+            continue
+        }
+        $previous=$ErrorActionPreference
+        try {
+            $ErrorActionPreference='Continue'
+            & $exe $cpu "output/rom/$cpu/rom_burn.bin" "$build/emulator/images/$cpu/sdcard.img" "$build/$cpu/$name.map" "$root/frame" *> "output/logs/$tag-$cpu-emulator.log"
+            $code=$LASTEXITCODE
+        } finally { $ErrorActionPreference=$previous }
+        if($code){throw "Benchmark $cpu guest failed; see output/logs/$tag-$cpu-emulator.log"}
+        if($WallPlans) {
+            $lines=Get-Content "output/logs/$tag-$cpu-emulator.log"
+            if(!($lines -match $planMarker) -or !($lines -match 'mode=plan ')){throw "Missing wall plan A/B on $cpu"}
+            $lines -match '^BOARD '
+        }
         Write-Output "PASS $cpu board benchmark"
     }
+    if($Scenes) { & scripts/performance/report_raycast_scenes.ps1 -Packed:$Packed }
 } finally {Remove-Item Env:JRE8BOS_RAYCAST_BOARD_BENCH -ErrorAction SilentlyContinue;Pop-Location}

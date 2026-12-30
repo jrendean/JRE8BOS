@@ -138,14 +138,22 @@ static void mod_controls(const char* cpu,unsigned char control,const unsigned ch
 }
 /* One generated four-voice run with a real volume key and normal cleanup.
  * Print diagnostics even if a higher rate starves playback. */
-static void mod_stress_profile(const char* cpu,unsigned char control,const unsigned char* psg) {
+static void mod_stress_profile(const char* cpu,unsigned char control,const unsigned char* psg,unsigned int file) {
     unsigned int offset;
+    unsigned long loaded=getenv("JRE8BOS_MOD_REFILL")?262140UL:2364UL,prepared;
     int quiet=getenv("JRE8BOS_MOD_QUIET")!=NULL;
     uint64_t start,sent=0,response=0;
     mod_hash=2166136261u;mod_fifo_min=4095;
     stack_enabled=stack_armed=1;runner.trace=mod_trace;
     offset=mod_start(quiet?"MODPLAY MODS/STRESS.MOD /Q\r":"MODPLAY MODS/STRESS.MOD\r");start=runner.cycles;
     mod_prepare_shift=machine->ram[mod_prepare_address];
+    /* app_resource_file starts with a little-endian 32-bit size. */
+    CHECK(file && file+3<0x10000);
+    prepared=machine->ram[file]|((unsigned long)machine->ram[file+1]<<8)|
+        ((unsigned long)machine->ram[file+2]<<16)|((unsigned long)machine->ram[file+3]<<24);
+    CHECK(prepared==2108+((loaded-2108)>>mod_prepare_shift));
+    printf("MODRESOURCE cpu=%s loaded=%lu prepared=%lu banks=%lu retained=%lu\n",cpu,loaded,prepared,
+        (loaded+16383)/16384,(prepared+16383)/16384);
     while(!strstr(serial+offset,"A:\\>") && runner.cycles-start<UINT64_C(600000000)) {
         if(!sent && mod_bytes>(mod_output_rate<4 ? 10000UL : 80000UL)) {
             sent=runner.cycles;send_byte('-');
@@ -183,7 +191,7 @@ static void test_modplay(const char* cpu) {
     file_address=prof_lookup(map,"_modplay_file");
     fclose(map);
     memcpy(psg,machine->vera.vram+0x1F9C0,64);
-    if(getenv("JRE8BOS_MOD_PROFILE")) {mod_stress_profile(cpu,control,psg);return;}
+    if(getenv("JRE8BOS_MOD_PROFILE")) {mod_stress_profile(cpu,control,psg,file_address);return;}
     if(getenv("JRE8BOS_MOD_CONTROLS_ONLY")) {mod_controls(cpu,control,psg);return;}
     if(getenv("JRE8BOS_MOD_WARM_ONLY")) goto warm;
     if(getenv("JRE8BOS_MOD_LARGE_ONLY") || getenv("JRE8BOS_MOD_CORPUS_ONLY")) goto corpus;

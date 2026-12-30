@@ -5,6 +5,7 @@ $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $root=Join-Path $repo 'output/tests/raycast-inventory'
 Push-Location $repo
 try {
+    $modes=@('80','40','40R')
     if($Snapshot) {
         foreach($cpu in @('6502','z80')) {
             $d=Join-Path $root "selected/$cpu"
@@ -17,7 +18,7 @@ try {
     $exe=Build-HostGuestHarness -Source tests/games/raycast/guest.c -Destination "$root/guest.exe"
     if($Scenarios){$env:JRE8BOS_RAYCAST_SCENARIOS=1}else{$env:JRE8BOS_RAYCAST_COST=1}
     foreach($name in $Case) {
-        foreach($mode in @('80','40','40R')) {
+        foreach($mode in $modes) {
             if($mode -eq '40'){$env:JRE8BOS_RAYCAST_DETAIL40=1}
             if($mode -eq '40R'){$env:JRE8BOS_RAYCAST_RESPONSIVE=1}
             try {

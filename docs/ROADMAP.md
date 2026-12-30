@@ -28,8 +28,8 @@ transports. [Architecture](ARCHITECTURE.md), [ABI](ABI.md), [SDK](SDK.md).
   Richer strings, mappings and graphical settings screens need separate contracts.
 - Build on the accepted [MODPLAY controls](completed/audio/MODPLAY_CONTROLS.md).
   The shared picker now serves EDIT and MODPLAY; VI remains keyboard-only.
-  Measure PCM headroom and sample quality on each CPU before adding playback
-  features. Streaming, formats, effects, a tracker and background audio remain
+  The [PCM and sample preparation review](audio/MODPLAY_PROFILE.md#rate-and-source-detail-review)
+  keeps the accepted defaults. Streaming, formats, effects, a tracker and background audio remain
   independent milestones. Background music needs a worst-case audio/game CPU
   budget and shared input/ownership policy.
   Current standalone rates do not prove adequate spare game time.

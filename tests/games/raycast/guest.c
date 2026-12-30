@@ -27,6 +27,7 @@ static uint8_t watch_expected[3];
 static const unsigned watch_address[3]={0x10000+164*160+78,0x10000+104*160+78,0x10000+112*160+84};
 static unsigned cost_active;
 static unsigned campaign_enabled,menu_enabled;
+static unsigned plan_flag,plan_rows,plan_masks;
 static const char* capture_prefix;
 static const char* capture_cpu;
 static unsigned hit_pending_at,hit_expiry_checked;
@@ -43,15 +44,42 @@ static void output(void* context,emu_tick tick,uint8_t data) {
     (void)context;(void)tick;CHECK(used+1<sizeof serial);serial[used++]=(char)data;
 }
 static void cycles(uint64_t n) {CHECK(emu_runner_cycles(&runner,n)==EMU_OK);}
-/* Same read-only stack sampling policy as tests/basic/stack.h. Sample paired
- * 6502 software-SP changes only at calls/returns, not at torn-byte updates. */
+static void verify_wall_plans(void) {
+    unsigned h,k;
+    if(plan_masks) CHECK(plan_masks+8<=0x7d00);
+    else CHECK(plan_rows && plan_rows+1024<=0x7d00);
+    for(h=17;h<=144;++h) {
+        uint8_t seen[144]={0},expected[144]={0};
+        unsigned y=(144-h)/2,rem=0,line=y;
+        for(k=0;k<8;++k) {
+            unsigned loc,size=h/8;
+            if(plan_masks) {
+                unsigned gap=h/8+!!(machine->ram[plan_masks+(h&7)]&(128>>k));
+                if(gap>2) seen[line]=1;
+                line+=gap;
+            } else {
+                loc=machine->ram[plan_rows+128*k+h-17];
+                CHECK(loc<144);
+                seen[loc]=1;
+            }
+            rem+=h%8;
+            if(rem>=8) {rem-=8;++size;}
+            if(size>2) expected[y]=1;
+            y+=size;
+        }
+        CHECK(!memcmp(seen,expected,144));
+    }
+}
+#include "wall_scenes.inc"
+/* Sample paired 6502 stack changes at calls and returns, avoiding torn updates. */
 static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) {
     emu_cpu_state state;unsigned pc,op,sp;
     (void)context;CHECK(result==EMU_OK);
+    if(fixture_zone) fixture_trace(c);
     if(rows_pc) column_equivalence(c);
     if(bench_active_at && c->active && c->bus.space==EMU_MEMORY && c->bus.direction==EMU_WRITE && c->bus.address==bench_active_at) {
         unsigned id=machine->ram[bench_id_at];
-        if(c->bus.data && id<8) {CHECK(!bench_running);bench_running=1;bench_start=runner.cycles;bench_reads=machine->vera.card.reads;bench_samples=bench_applied=bench_shown=0;bench_delay_sum=bench_delay_max=0;if(getenv("JRE8BOS_RAYCAST_BENCH_COST")) cost_begin(bench_map);}
+        if(c->bus.data && id<8) {CHECK(!bench_running);fixture_index=0;bench_running=1;bench_start=runner.cycles;bench_reads=machine->vera.card.reads;bench_samples=bench_applied=bench_shown=0;bench_delay_sum=bench_delay_max=0;if(getenv("JRE8BOS_RAYCAST_BENCH_COST")) cost_begin(bench_map);}
         else if(bench_running) {
             unsigned row,x;CHECK(id<8);bench_running=0;bench_cycles[id]=runner.cycles-bench_start;CHECK(bench_reads==machine->vera.card.reads);
             if(bench_sample_pc && id>=4) {
@@ -59,7 +87,23 @@ static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) 
                 printf("PRESENT cpu=%s id=%u commands=32 mean_cycles=%llu max_cycles=%llu\n",capture_cpu,id,(unsigned long long)(bench_delay_sum/32),(unsigned long long)bench_delay_max);
             }
             if(cost_active){printf("BENCH_COST cpu=%s id=%u\n",capture_cpu,id);cost_report(capture_cpu);}
-            if(!(id&3)) memcpy(bench_view[id/4],machine->vera.vram+0x11400,23040);
+            if(fixture_zone) {CHECK(fixture_index==32);}
+            else if(plan_flag) {
+                unsigned alt=(id&3)==1 || (id&3)==2;
+                const uint8_t *picture=machine->vera.vram+0x11400;
+                CHECK(machine->ram[plan_flag]==alt);
+                if(!id) verify_wall_plans();
+                if(id<2) {
+                    unsigned saved_valid=machine->vera.scanout.valid;
+                    char bmp[512];
+                    machine->vera.scanout.valid=0;
+                    snprintf(bmp,sizeof bmp,"%s-%s-%s.bmp",capture_prefix,capture_cpu,alt?"plan":"bitmap");
+                    guest_frame(&machine->vera,bmp);
+                    machine->vera.scanout.valid=(uint8_t)saved_valid;
+                    memcpy(bench_view[id],picture,23040);
+                } else if(id<4) CHECK(!memcmp(bench_view[alt],picture,23040));
+            }
+            else if(!(id&3)) memcpy(bench_view[id/4],machine->vera.vram+0x11400,23040);
             else for(row=0;row<144;++row) for(x=0;x<160;++x) {
                 unsigned char expected=((id&3)!=3 && (row&1))?0x11:bench_view[id/4][row*160+x];
                 CHECK(machine->vera.vram[0x11400+row*160+x]==expected);
@@ -392,14 +436,15 @@ int main(int argc,char** argv) {
     unsigned frames,camera,world,scene,offset,run,i,old,angle,turned,queued,map_at,video,dropped,ticks;
     uint64_t elapsed,start,next,reads,device_frames;uint8_t saved[512];char path[1024],engine_map[1024];const char* slash;
     if(argc==5 && (!strcmp(argv[1],"transfer") || !strcmp(argv[1],"irq") || !strcmp(argv[1],"kernel") || !strcmp(argv[1],"sweep") || !strcmp(argv[1],"columns") || !strcmp(argv[1],"half-columns") || !strcmp(argv[1],"rows") || !strcmp(argv[1],"half-rows"))) return transfer_probe(argv);
-    CHECK(argc==6);capture_prefix=argv[5];capture_cpu=argv[1];
-    CHECK(argc==6);machine=malloc(sizeof *machine);CHECK(machine);CHECK(emu_board_find(argv[1]));
+    CHECK(argc==6 || argc==7);capture_prefix=argv[5];capture_cpu=argv[1];
+    machine=malloc(sizeof *machine);CHECK(machine);CHECK(emu_board_find(argv[1]));
     emu_machine_init(machine,emu_board_find(argv[1]));CHECK(emu_rom_load(machine,argv[2])==EMU_OK);
     CHECK(emu_sd_open(&machine->vera.card,argv[3])==EMU_OK);CHECK(emu_runner_init(&runner,machine,10000000)==EMU_OK);machine->uart.output=output;
     wait_text(0,"A:\\>");offset=used;send("CD GAMES\r");wait_text(offset,"GAMES>");
     frames=symbol(argv[4],"_rc_frames");camera=symbol(argv[4],"_rc_camera");world=symbol(argv[4],"_rc_world");scene=symbol(argv[4],"_rc_scene");
     expect_center_order=symbol_find(argv[4],"_rc_render_column")!=0;
     column_pc=symbol_find(argv[4],"_rc_column_write");
+    plan_flag=symbol_find(argv[4],"_rc_wall_plan");
     if(machine->board->id==EMU_Z80) {
         rows_pc=symbol_find(argv[4],"_rc_column_pair_rows");
         if(rows_pc){
@@ -417,11 +462,29 @@ int main(int argc,char** argv) {
     memcpy(saved,machine->vera.vram+0x1fa00,512);
     if(getenv("JRE8BOS_RAYCAST_BOARD_BENCH")) {
         const char* record;unsigned id,drawn,steps,video_count,drops,pose,health,health_first=0,count=0;
+        if(plan_flag) {
+            plan_masks=symbol_find(argv[4],"_rc_joint_masks");
+            if(!plan_masks) plan_rows=symbol(argv[4],"_rc_joint_rows");
+        }
+        if(plan_flag) printf("PLAN: bitmap 40 vs %s\n",plan_masks?"packed":"absolute");
         bench_map=argv[4];bench_active_at=symbol(argv[4],"_rc_bench_active");bench_id_at=symbol(argv[4],"_rc_bench_id");runner.trace=stack_trace;
+        if(argc==7) {
+            CHECK(plan_flag && argv[6][0]>='1' && argv[6][0]<='3' && !argv[6][1]);
+            fixture_zone=argv[6][0]-'0';
+            fixture_start=symbol(engine_map,"_rc_game_start");
+            fixture_prepare=symbol(argv[4],"_rc_prepare_foreground");
+            fixture_stage=symbol(engine_map,"_rc_stage");
+            fixture_frames=frames;fixture_world=world;fixture_camera=camera;fixture_map=map_at;
+        }
         if(machine->board->id==EMU_Z80 && getenv("JRE8BOS_RAYCAST_BENCH_LATENCY")) {
             bench_sample_pc=symbol(argv[4],"_sample");bench_game_pc=symbol(engine_map,"_rc_game_tick");bench_frame_at=frames;
         }
-        offset=used;send("RAYBENCH\r");wait_text(offset,"RAYBENCH: complete");wait_text(offset,"GAMES>");
+        offset=used;send("RAYBENCH\r");
+        if(fixture_zone) {
+            wait_text(offset,"RB DATA 0003");fixture_report();
+            emu_runner_destroy(&runner);emu_machine_destroy(machine);free(machine);return 0;
+        }
+        wait_text(offset,"RAYBENCH: complete");wait_text(offset,"GAMES>");
         record=serial+offset;
         while((record=strstr(record,"RB DATA "))!=NULL) {
             CHECK(sscanf(record,"RB DATA %x frames=%x steps=%x video=%x dropped=%x angle=%x health=%x",&id,&drawn,&steps,&video_count,&drops,&pose,&health)==7);
@@ -431,7 +494,11 @@ int main(int argc,char** argv) {
             CHECK(id==count && id<8 && steps==32 && !drops && drawn>0 && drawn<=32 && bench_cycles[id]);
             if(id<4) CHECK(drawn==32 && pose==96 && health==100);
             else {CHECK(pose==0 && video_count>=192);if(id==4) health_first=health;CHECK(health==health_first);}
-            printf("BOARD cpu=%s id=%u mode=%s phase=%s cycles=%llu frames=%u steps=%u video=%u health=%u\n",capture_cpu,id,(id&3)==1 || (id&3)==2?"40R":"40",id<4?"render":"paced",(unsigned long long)bench_cycles[id],drawn,steps,video_count,health);
+            {
+                const char* mode=(id&3)==1 || (id&3)==2 ?
+                    (plan_flag?"plan":"40R"):"40";
+                printf("BOARD cpu=%s id=%u mode=%s phase=%s cycles=%llu frames=%u steps=%u video=%u health=%u\n",capture_cpu,id,mode,id<4?"render":"paced",(unsigned long long)bench_cycles[id],drawn,steps,video_count,health);
+            }
             ++count;++record;
         }
         CHECK(count==8 && !bench_running);silence();CHECK(machine->vera.regs[13]!=6);
@@ -477,7 +544,12 @@ int main(int argc,char** argv) {
         next_frame(frames,0);CHECK((peek(scene)&255)==1 && peek(camera)==1920 && peek(camera+2)==3200);
         CHECK((peek(world+27)&255)==100 && !(peek(world+28)&255));
         digit(9,'1');digit(10,'0');digit(11,'0');digit(25,'0');digit(26,'0');digit(27,'0');
-        CHECK(setting_matches(8,'1') && setting_matches(25,'8'));
+        if(plan_flag && menu_enabled) {
+            label(1,2,"[] SPD:",6);
+            label(12,2,"K TURN:",6);
+            label(23,2,"V:",6);
+        }
+        CHECK(setting_matches(8,'1') && setting_matches(19,'1') && setting_matches(25,'8'));
         snprintf(path,sizeof path,"%s-%s-start.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
         if(getenv("JRE8BOS_RAYCAST_DETAIL40")) {
             send("v");wait_setting(25,'4');old=peek(frames);next_frame(frames,old);reset_game(frames,world);
@@ -522,14 +594,15 @@ int main(int argc,char** argv) {
             CHECK(machine->vera.vram[0x10000+200*160+8]==0xAB && peek(frames)==old);silence();
             send("p");old=peek(frames);next_frame(frames,old);adapter(0x7f,0,1,0);paused_label();
             old=peek(frames);cycles(1000000);CHECK(peek(frames)==old);
-            /* Same two-second held turn at both rendering detail settings. */
+            /* Same two-second held turn at each rendering detail setting. */
             for(i=0;i<(expect_center_order?3u:2u);++i) {
-                unsigned reports=0,hz=10,mixed=getenv("JRE8BOS_RAYCAST_MIXED_STREAM")!=NULL;
+                unsigned completed=0,seen,reports=0,hz=10,mixed=getenv("JRE8BOS_RAYCAST_MIXED_STREAM")!=NULL;
+                uint64_t first_frame=0,last_frame=0;
                 const char* rate=getenv("JRE8BOS_RAYCAST_STREAM_HZ");
                 if(rate) {hz=(unsigned)atoi(rate);CHECK(hz>=10 && hz<=125);}
                 reset_game(frames,world);
                 if(i==2) memcpy(responsive_reference,machine->vera.vram+0x11400,sizeof responsive_reference);
-                if(i) {send("v");wait_setting(i==2?27:25,i==2?'R':'4');old=peek(frames);next_frame(frames,old);}
+                if(i) {send("v");wait_setting(i==1?25:27,i==2?'R':'4');old=peek(frames);next_frame(frames,old);}
                 if(i==2) {
                     reset_game(frames,world);
                     responsive_check();
@@ -538,6 +611,7 @@ int main(int argc,char** argv) {
                     snprintf(path,sizeof path,"%s-%s-responsive.bmp",argv[5],argv[1]);guest_frame(&machine->vera,path);
                 }
                 angle=peek(camera+4)&255;old=peek(video);device_frames=machine->vera.frames;
+                seen=peek(frames);
                 start=runner.cycles;next=start;queued=0;
                 if(rate || mixed) printf("STREAM_BEGIN cpu=%s mode=%u hz=%u mixed=%u cycles=%llu\n",capture_cpu,i,hz,mixed,(unsigned long long)start);
                 while(runner.cycles-start<20000000) {
@@ -548,12 +622,19 @@ int main(int argc,char** argv) {
                         if(machine->gpio.input_count>queued) queued=machine->gpio.input_count;
                     }
                     cycles(5000);
+                    if(peek(frames)!=seen) {
+                        seen=peek(frames);
+                        if(!completed) first_frame=runner.cycles;
+                        last_frame=runner.cycles;
+                        ++completed;
+                    }
                 }
                 adapter(0x20,1,0,0);cycles(7000000);turned=((peek(camera+4)&255)-angle)&127;angle=peek(camera+4)&255;cycles(5000000);
                 printf("STREAM cpu=%s rays=%s steps=%u release=%u queue=%u dropped=%u reports=%u hz=%u mixed=%u\n",argv[1],i==2?"40R":i?"40":"80",turned,(peek(camera+4)&255)==angle,machine->gpio.input_count,peek(dropped),reports,hz,mixed);
                 CHECK((peek(camera+4)&255)==angle && !machine->gpio.input_count && turned>=18 && turned<=22 && !peek(dropped));
                 printf("CLOCK cpu=%s rays=%s observed=%u device=%llu\n",argv[1],i==2?"40R":i?"40":"80",(unsigned)(peek(video)-old),(unsigned long long)(machine->vera.frames-device_frames));
                 CHECK((unsigned)(peek(video)-old)+2>=machine->vera.frames-device_frames);
+                if(completed>1) printf("PLAY cpu=%s mode=%s intervals=%u cycles=%llu\n",argv[1],i==2?"40R":i?"40":"80",completed-1,(unsigned long long)(last_frame-first_frame));
                 printf("PACE cpu=%s rays=%s turns=%u max_queue=%u dropped=%u\n",argv[1],i==2?"40R":i?"40":"80",turned,queued,peek(dropped));
             }
             if(expect_center_order) {
@@ -561,13 +642,22 @@ int main(int argc,char** argv) {
                 printf("RESPONSIVE cpu=%s movement_cycles=%llu ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
                 CHECK(watch_view_writes<=11520 && watch_view_writes>0);
                 send("p");paused_label();old=peek(frames);
-                send("v");wait_setting(25,'8');send("v");wait_setting(25,'4');CHECK(setting_matches(27,' '));CHECK(peek(frames)==old);
+                send("v");wait_setting(25,'8');wait_setting(27,' ');CHECK(peek(frames)==old);
+                send("v");wait_setting(25,'4');CHECK(setting_matches(27,' '));CHECK(peek(frames)==old);
                 send("p");old=peek(frames);next_frame(frames,old);CHECK(machine->vera.vram[0x10000+159*160+78]==0x44);
             }
             reset_game(frames,world);elapsed=move_once("w",camera+2,-32,frames);
             printf("DETAIL cpu=%s rays=40 movement_cycles=%llu ms=%.2f\n",argv[1],(unsigned long long)elapsed,(double)elapsed/10000.0);
-            send("]");wait_setting(8,'2');move_once("w",camera+2,-64,frames);
-            send("[");wait_setting(8,'1');reset_game(frames,world);move_once("z",camera,-32,frames);CHECK(peek(camera+2)==3200);
+            send("]");wait_setting(8,'2');CHECK(setting_matches(19,'1'));move_once("w",camera+2,-64,frames);
+            send("[");wait_setting(8,'1');CHECK(setting_matches(19,'1'));reset_game(frames,world);move_once("z",camera,-32,frames);CHECK(peek(camera+2)==3200);
+            /* Brackets must not affect the active turn rate. */
+            send("k");wait_setting(19,'2');
+            send("]");wait_setting(8,'2');CHECK(setting_matches(19,'2'));
+            send("]");wait_setting(8,'3');CHECK(setting_matches(19,'2'));
+            send("k");wait_setting(19,'3');CHECK(setting_matches(8,'3'));
+            send("[");wait_setting(8,'2');CHECK(setting_matches(19,'3'));
+            send("k");wait_setting(19,'1');CHECK(setting_matches(8,'2'));
+            send("[");wait_setting(8,'1');CHECK(setting_matches(19,'1'));
             /* Independent turn setting, bounded cycle, paused dirty regions,
              * fine steps and release. Walking speed stays at one. */
             send("p");paused_label();old=peek(frames);ticks=peek(world+25);

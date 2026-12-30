@@ -29,7 +29,8 @@ static unsigned char choose(const app_input_state_t* input,rc_draw_text text) {
 
 static void draw(unsigned char scene,unsigned char muted,rc_draw_text text) {
     text(2,1,"BOS BREACH",15);text(22,1,muted?"M SOUND: OFF":"M SOUND: ON ",7);
-    text(2,2,"SPEED  /3 K TURN  /3 V:    RAYS",6);
+    /* The resident game fills columns 8, 19 and 25 after each scene load. */
+    text(1,2,"[] SPD: /3 K TURN: /3 V:    RAYS",6);
     if(scene==RC_PLAY_SCENE) {
         text(2,24,"HEALTH     /100  KILLS     /5",7);
         text(2,25,"KEYCARD --          H/Y HELP",6);
@@ -61,8 +62,8 @@ static void draw(unsigned char scene,unsigned char muted,rc_draw_text text) {
         text(3,18,"NEXT/RETRY/NEW  R          X",15);
         text(3,19,"PAUSE           P          START",15);
         text(3,20,"QUIT            Q          SELECT",15);
-        text(3,22,"[ ] WALK SPEED  K TURN  T AUTO",6);
-        text(3,23,"V 80/40/40R    M SOUND",6);
+        text(3,22,"[ ] WALK SPEED  K TURN RATE",6);
+        text(3,23,"V 80/40/40R  M SOUND  T AUTO",6);
         text(3,25,"[^] [>] [V] [<]  HIT DIRECTION",10);
         text(3,28,"H / PAD Y OR ENTER / A B  RETURN",14);
     }

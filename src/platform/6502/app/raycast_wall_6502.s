@@ -3,6 +3,14 @@
 .export _rc_wall_build
 .import _rc_column_half,rc_fill_even_6502
 .importzp ptr1,ptr2,ptr3,ptr4,sreg,tmp1,tmp2,tmp3,tmp4
+.ifdef RC_WALL_PLANS
+.import _rc_wall_plan
+.ifdef RC_PACKED_JOINTS
+.import _rc_joint_masks
+.else
+.import _rc_joint_rows
+.endif
+.endif
 .segment "CODE"
 .ifdef RC_WALL_CACHE_NATIVE
 .export _rc_wall_cached_build
@@ -90,7 +98,82 @@ seam:   sta tmp2
         tax
         lda #$33
         jsr fill
-joints: lda tmp1
+joints:
+.ifdef RC_WALL_PLANS
+        lda _rc_wall_plan
+        bne active
+        jmp original
+active: lda tmp1
+.ifdef RC_PACKED_JOINTS
+        cmp #17
+        bcc finished
+        ldx _rc_column_half
+        bne half
+        cmp #24
+        bcc sill            ; small heights retain the sparse joint loop
+        and #7
+        tax
+        lda _rc_joint_masks,x
+        sta ptr3
+        lda tmp1
+        lsr a
+        lsr a
+        lsr a
+        sta ptr4
+        ldy sreg
+        lda tmp4
+        sta (ptr2),y
+        .repeat 7
+        asl ptr3
+        tya
+        adc ptr4
+        tay
+        lda tmp4
+        sta (ptr2),y
+        .endrepeat
+sill:
+.else
+        sec
+        sbc #17
+        bcc finished
+        tax
+        lda tmp4
+        .repeat 8, band
+        ldy _rc_joint_rows+128*band,x
+        sta (ptr2),y
+        .endrepeat
+.endif
+        ; A dark sill outlines the floor contact on near walls.
+        lda sreg
+        clc
+        adc tmp1
+        tay
+        dey
+        lda #$11
+        sta (ptr2),y
+.ifdef RC_PACKED_JOINTS
+        lda tmp1
+        cmp #24
+        bcc original
+.endif
+finished:
+        rts
+.ifdef RC_PACKED_JOINTS
+half:   ; The normal sparse path writes only even rows. Match the sill
+        ; when visible and never touch a skipped byte.
+        clc
+        adc sreg
+        dec a
+        lsr a
+        bcs original
+        asl a
+        tay
+        lda #$11
+        sta (ptr2),y
+.endif
+original:
+.endif
+        lda tmp1
         and #7
         sta ptr3
         stz ptr3+1

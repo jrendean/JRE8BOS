@@ -168,16 +168,20 @@ static void mod_stress_profile(const char* cpu,unsigned char control,const unsig
     mod_clean(control,psg);
 }
 static void test_modplay(const char* cpu) {
-    const char* map="MODPLAY.map";unsigned int offset,i,j;
+    FILE* map=fopen("MODPLAY.map","r");
+    unsigned int offset,i,j,file_address;
     unsigned char psg[64],control=machine->vera.audio.control;uint64_t started;
-    mod_running_address=prof_symbol(map,"_modplay_running");CHECK(mod_running_address);
-    mod_prepare_address=prof_symbol(map,"_modplay_preparation_shift");CHECK(mod_prepare_address);
-    mod_channels_address=prof_symbol(map,"_modplay_channels");CHECK(mod_channels_address);
-    mod_ui_address=prof_symbol(map,"_app_mod_ui_begin");
-    mod_pc[0]=prof_symbol(map,"_app_pcm_mix");mod_pc[1]=prof_symbol(map,"_app_resource_read");mod_pc[2]=prof_symbol(map,"_app_mod_tick");
-    mod_pc[3]=prof_symbol(map,"_app_mod_ui_step");mod_pc[4]=prof_symbol(map,"_app_control_poll_abort");
-    mod_pc[5]=prof_symbol(map,"_app_pcm_mix_span");mod_pc[6]=prof_symbol(map,"_app_resource_file_read");
-    mod_pc[7]=prof_symbol(map,"_app_mod_prepare");
+    CHECK(map);
+    mod_running_address=prof_lookup(map,"_modplay_running");CHECK(mod_running_address);
+    mod_prepare_address=prof_lookup(map,"_modplay_preparation_shift");CHECK(mod_prepare_address);
+    mod_channels_address=prof_lookup(map,"_modplay_channels");CHECK(mod_channels_address);
+    mod_ui_address=prof_lookup(map,"_app_mod_ui_begin");
+    mod_pc[0]=prof_lookup(map,"_app_pcm_mix");mod_pc[1]=prof_lookup(map,"_app_resource_read");mod_pc[2]=prof_lookup(map,"_app_mod_tick");
+    mod_pc[3]=prof_lookup(map,"_app_mod_ui_step");mod_pc[4]=prof_lookup(map,"_app_control_poll_abort");
+    mod_pc[5]=prof_lookup(map,"_app_pcm_mix_span");mod_pc[6]=prof_lookup(map,"_app_resource_file_read");
+    mod_pc[7]=prof_lookup(map,"_app_mod_prepare");
+    file_address=prof_lookup(map,"_modplay_file");
+    fclose(map);
     memcpy(psg,machine->vera.vram+0x1F9C0,64);
     if(getenv("JRE8BOS_MOD_PROFILE")) {mod_stress_profile(cpu,control,psg);return;}
     if(getenv("JRE8BOS_MOD_CONTROLS_ONLY")) {mod_controls(cpu,control,psg);return;}
@@ -285,7 +289,7 @@ warm:
      * slots stay owned, and cancellation must preserve those unrelated owners. */
     for(i=0;i<3;++i) {offset=command("BANK LOAD MODS/PROBE.MOD\r","A:\\>");CHECK(strstr(serial+offset,"Loaded"));}
     offset=mod_start("MODPLAY MODS/EXACT.MOD\r");started=runner.cycles;
-    CHECK(machine->ram[prof_symbol(map,"_modplay_file")+4]==1);
+    CHECK(file_address && machine->ram[file_address+4]==1);
     while(!machine->ram[mod_running_address] && runner.cycles-started<100000000) cycles(1000);
     CHECK(machine->ram[mod_running_address]);send_byte(3);wait(offset,"A:\\>");CHECK(!strstr(serial+offset,"failed"));
     offset=command("BANK LIST\r","A:\\>");
@@ -343,9 +347,9 @@ corpus:
                 stack_enabled=stack_armed=1;
                 offset=mod_start(cmd);started=runner.cycles;
                 mod_prepare_shift=machine->ram[mod_prepare_address];
-                CHECK(prof_symbol(map,"_modplay_file"));
+                CHECK(file_address);
                 {
-                    unsigned int at=prof_symbol(map,"_modplay_file");
+                    unsigned int at=file_address;
                     uint32_t size=(uint32_t)machine->ram[at]|((uint32_t)machine->ram[at+1]<<8)|((uint32_t)machine->ram[at+2]<<16)|((uint32_t)machine->ram[at+3]<<24);
                     CHECK(size && (uint32_t)machine->ram[at+4]==(size+65534u)/65535u);
                 }

@@ -115,6 +115,23 @@ With a staged game and matching emulator images, run
 The logs under `output/logs/raycast-inventory-selected-*` contain each
 sample (SCENE) and the maximum (TAIL) in 10 MHz cycles.
 
+### Playable build on the boards
+
+On 2026-12-29 both boards passed two launches of the game from commit
+521600a at 38,400 baud. The serial test verified all three files against
+the staged SD folders with CRC32, sent the three V presses for 40T,
+opened and closed Help, turned, cycled back to 80 and retried. Q and
+Ctrl-C each returned to the games prompt. Both boards ended at the root
+prompt. Run `./scripts/test/test_raycast_serial.ps1 -CheckStaged` to repeat.
+
+| CPU | Port | RAYCAST.COM | RAYENG.OVL | RAYMENU.OVL | Q to prompt (ms) | Ctrl-C to prompt (ms) |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| 6502 | COM3 | B4F64834 | D9309820 | 5A7B65A6 | 1600 | 1332 |
+| z80 | COM4 | F179E948 | 26CD1B99 | 77A0BB35 | 2550 | 1783 |
+
+The serial log records command delivery and shell returns. Visual detail
+and smoothness during a held controller turn still need a display check.
+
 ## Workload and tradeoff
 
 The standalone build reuses the [board benchmark](RAYCAST_BOARD_BENCH.md),

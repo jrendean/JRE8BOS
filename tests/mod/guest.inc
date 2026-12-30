@@ -1,4 +1,4 @@
-static unsigned int mod_running_address;
+static unsigned int mod_running_address,mod_prepare_address;
 static uint64_t mod_bytes,mod_empty_samples;
 static uint32_t mod_hash;
 static unsigned int mod_nonzero;
@@ -138,14 +138,14 @@ static void mod_controls(const char* cpu,unsigned char control,const unsigned ch
 }
 /* One generated four-voice run with a real volume key and normal cleanup.
  * Print diagnostics even if a higher rate starves playback. */
-static void mod_stress_profile(const char* cpu,const char* map,unsigned char control,const unsigned char* psg) {
+static void mod_stress_profile(const char* cpu,unsigned char control,const unsigned char* psg) {
     unsigned int offset;
     int quiet=getenv("JRE8BOS_MOD_QUIET")!=NULL;
     uint64_t start,sent=0,response=0;
     mod_hash=2166136261u;mod_fifo_min=4095;
     stack_enabled=stack_armed=1;runner.trace=mod_trace;
     offset=mod_start(quiet?"MODPLAY MODS/STRESS.MOD /Q\r":"MODPLAY MODS/STRESS.MOD\r");start=runner.cycles;
-    mod_prepare_shift=machine->ram[prof_symbol(map,"_modplay_preparation_shift")];
+    mod_prepare_shift=machine->ram[mod_prepare_address];
     while(!strstr(serial+offset,"A:\\>") && runner.cycles-start<UINT64_C(600000000)) {
         if(!sent && mod_bytes>(mod_output_rate<4 ? 10000UL : 80000UL)) {
             sent=runner.cycles;send_byte('-');
@@ -171,7 +171,7 @@ static void test_modplay(const char* cpu) {
     const char* map=getenv("JRE8BOS_MODPLAY_MAP");unsigned int offset,i,j;
     unsigned char psg[64],control=machine->vera.audio.control;uint64_t started;
     CHECK(map);mod_running_address=prof_symbol(map,"_modplay_running");CHECK(mod_running_address);
-    CHECK(prof_symbol(map,"_modplay_preparation_shift"));
+    mod_prepare_address=prof_symbol(map,"_modplay_preparation_shift");CHECK(mod_prepare_address);
     CHECK(prof_symbol(map,"_modplay_channels"));
     mod_ui_address=prof_symbol(map,"_app_mod_ui_begin");
     mod_pc[0]=prof_symbol(map,"_app_pcm_mix");mod_pc[1]=prof_symbol(map,"_app_resource_read");mod_pc[2]=prof_symbol(map,"_app_mod_tick");
@@ -179,7 +179,7 @@ static void test_modplay(const char* cpu) {
     mod_pc[5]=prof_symbol(map,"_app_pcm_mix_span");mod_pc[6]=prof_symbol(map,"_app_resource_file_read");
     mod_pc[7]=prof_symbol(map,"_app_mod_prepare");
     memcpy(psg,machine->vera.vram+0x1F9C0,64);
-    if(getenv("JRE8BOS_MOD_PROFILE")) {mod_stress_profile(cpu,map,control,psg);return;}
+    if(getenv("JRE8BOS_MOD_PROFILE")) {mod_stress_profile(cpu,control,psg);return;}
     if(getenv("JRE8BOS_MOD_CONTROLS_ONLY")) {mod_controls(cpu,control,psg);return;}
     if(getenv("JRE8BOS_MOD_WARM_ONLY")) goto warm;
     if(getenv("JRE8BOS_MOD_LARGE_ONLY") || getenv("JRE8BOS_MOD_CORPUS_ONLY")) goto corpus;
@@ -209,7 +209,7 @@ static void test_modplay(const char* cpu) {
             (unsigned long long)mod_time[2],(unsigned long long)mod_calls[2]);
         CHECK(!strstr(serial+offset,"underrun") && !strstr(serial+offset,"failed"));
         CHECK(mod_bytes>1024 && mod_nonzero && !mod_empty_samples);
-        mod_prepare_shift=machine->ram[prof_symbol(map,"_modplay_preparation_shift")];
+        mod_prepare_shift=machine->ram[mod_prepare_address];
         if(!i) {
             CHECK(mod_output_rate && mod_bytes==((uint64_t)mod_output_rate*180000000/65536)*mod_channels);
             if(mod_channels==1 && mod_prepare_shift==1 && mod_output_rate==24) CHECK(mod_hash==0xC958C5C9u);
@@ -342,7 +342,7 @@ corpus:
                 mod_profile_started=0;
                 stack_enabled=stack_armed=1;
                 offset=mod_start(cmd);started=runner.cycles;
-                mod_prepare_shift=machine->ram[prof_symbol(map,"_modplay_preparation_shift")];
+                mod_prepare_shift=machine->ram[mod_prepare_address];
                 CHECK(prof_symbol(map,"_modplay_file"));
                 {
                     unsigned int at=prof_symbol(map,"_modplay_file");

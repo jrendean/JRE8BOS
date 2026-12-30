@@ -1,8 +1,9 @@
-param([ValidateSet('6502','z80')][string]$Machine)
+param([ValidateSet('6502','z80')][string]$Machine,[switch]$Patterns)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$out=Join-Path $root 'output/tests/raybench2'
-$log=Join-Path $root "output/logs/raybench2-$Machine-emulator.log"
+$tag=if($Patterns){'raypatterns'}else{'raybench2'}
+$out=Join-Path $root "output/tests/$tag"
+$log=Join-Path $root "output/logs/$tag-$Machine-emulator.log"
 $lines=Get-Content -LiteralPath $log
 if(!($lines -match '^PASS: board benchmark')){throw "Incomplete $Machine benchmark"}
 $trials=foreach($line in $lines) {
@@ -16,8 +17,13 @@ $trials=foreach($line in $lines) {
     }
 }
 if($trials.Count -ne 8){throw 'Need all eight ABBA trials'}
+if($Patterns) {
+    if(!($lines -match '^PATTERN: ')){throw "Expected glyph benchmark on $Machine"}
+    foreach($trial in $trials){if($trial.Mode -eq 'tile'){$trial.Mode='glyph'}}
+}
 $trials | Export-Csv "$out/$Machine-trials.csv" -NoTypeInformation
-$summary=foreach($mode in 'bitmap','tile') {
+$overlay=if($Patterns){'glyph'}else{'tile'}
+$summary=foreach($mode in 'bitmap',$overlay) {
     $fixed=@($trials | Where-Object {$_.Mode -eq $mode -and $_.Phase -eq 'render'})
     $turn=@($trials | Where-Object {$_.Mode -eq $mode -and $_.Phase -eq 'paced'})
     if($fixed.Count -ne 2 -or $turn.Count -ne 2){throw 'Incomplete trial pair'}

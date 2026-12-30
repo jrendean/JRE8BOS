@@ -5,6 +5,35 @@ static unsigned fixture_zone,fixture_start,fixture_prepare,fixture_stage;
 static unsigned fixture_camera,fixture_world,fixture_map,fixture_index;
 static unsigned fixture_frames;
 static uint64_t fixture_start_cycle,fixture_cost[4][4];
+/* Count mismatched displayed rows, using one bitmap pixel per ray per row.
+ * Decode the actual glyph bytes, including VRAM bit order and both inks. */
+static unsigned pattern_misses,split_misses,wall_rows;
+static void check_wall_cell(unsigned row,unsigned x,const uint8_t* p,unsigned attr) {
+    unsigned y,k,index=machine->vera.vram[0x4200+128*row+2*x];
+    unsigned ink=p[0]&15,other=ink,mask=0;
+    for(y=0;y<8;++y) {
+        unsigned sample=p[160*y]&15;
+        if(sample!=ink) other=sample;
+        mask=(mask<<1)|(sample==ink);
+    }
+    for(y=0;y<8;++y) {
+        unsigned bits=machine->vera.vram[0x5000+8*index+y];
+        unsigned sample=p[160*y]&15;
+        unsigned actual=bits?attr&15:attr>>4;
+        unsigned coarse=p[160*(y<4?1:5)]&15;
+        if(pattern_bench) {
+            CHECK(index==mask && attr==(ink|(other<<4)));
+            CHECK(bits==((mask&(128u>>y))?255u:0u));
+        } else {
+            CHECK(index==0 && attr==((p[160]&15u)|(p[800]&240u)));
+            CHECK(actual==coarse);
+        }
+        for(k=0;k<4;++k) CHECK(p[y*160+k]==sample*17);
+        pattern_misses+=actual!=sample;
+        split_misses+=coarse!=sample;
+        ++wall_rows;
+    }
+}
 static unsigned fixture_overlay[4][4];
 static uint8_t fixture_base[32][23040];
 static void put_word(unsigned at,unsigned value);
@@ -46,7 +75,7 @@ static void fixture_end(unsigned id) {
                 unsigned off=row*1280+4*x;
                 const uint8_t* p=fixture_base[at]+off;
                 if(attr) {
-                    CHECK(attr==(unsigned)((p[160]&15)|(p[800]&240)));
+                    check_wall_cell(row,x,p,attr);
                     ++fixture_overlay[id][view];
                 } else {
                     unsigned j;
@@ -74,6 +103,8 @@ static void fixture_trace(const emu_cpu_cycle* c) {
 static void fixture_report(void) {
     const char* names[]={"hall","wall","door","actors"};
     unsigned id,s;
+    printf("DETAIL cpu=%s zone=%u rows=%u split_errors=%u errors=%u\n",capture_cpu,fixture_zone,wall_rows,split_misses,pattern_misses);
+    CHECK(wall_rows && (!pattern_bench || pattern_misses<split_misses));
     CHECK(!bench_running && fixture_index==32 && bench_cycles[3]);
     for(s=0;s<4;++s) for(id=0;id<4;++id) {
         CHECK(fixture_cost[id][s]);

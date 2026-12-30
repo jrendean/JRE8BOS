@@ -1,10 +1,18 @@
+param([switch]$Patterns)
+$tag=if($Patterns){"raypatterns"}else{"raybench2"}
+$sceneTag=if($Patterns){"raypatterns"}else{"rc-scenes"}
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 Push-Location $repo
 try {
     $rows=foreach($machine in '6502','z80'){
         foreach($zone in 1..3){
-            $lines=Get-Content "output/logs/rc-scenes-$machine-$zone.log"
+            $lines=Get-Content "output/logs/$sceneTag-$machine-$zone.log"
+            if($Patterns) {
+                $detail=$lines -match '^DETAIL '
+                if(!$detail){throw "Missing detail comparison for $machine zone $zone"}
+                Write-Host $detail
+            }
             $measure=foreach($line in $lines){
                 if($line -match '^SCENETILE cpu=(\w+) zone=(\d) scene=(\w+) id=(\d) cycles=(\d+) cells=(\d+)$'){
                     [pscustomobject]@{cpu=$Matches[1];zone=$matches[2];scene=$Matches[3];trial=$Matches[4];cycles=[int]$Matches[5];cells=[int]$Matches[6]}
@@ -19,6 +27,6 @@ try {
             }
         }
     }
-    $rows | Export-Csv 'output/tests/raybench2/scenes.csv' -NoTypeInformation
+    $rows | Export-Csv "output/tests/$tag/scenes.csv" -NoTypeInformation
     $rows | Format-Table -AutoSize
 } finally {Pop-Location}

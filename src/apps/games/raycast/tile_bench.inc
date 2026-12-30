@@ -1,5 +1,4 @@
-/* VERA L1 text over L0 bitmap. A single 8x8 glyph selects the two ink
- * nibbles, four rows each. Transparent ink exposes the original bitmap
+/* VERA L1 text over L0 bitmap. Zero ink exposes the original bitmap
  * for the HUD, weapon and both halves of any actor-bearing ray. */
 static unsigned char tile_mode,tile_pair,layer1[7];
 #ifdef RC_BENCH2
@@ -22,23 +21,43 @@ static void tile_setup(void) {
     app_platform_vera_write_address(0x4000,0x10);
     for(n=0;n<4096;++n) app_platform_vera_write_reg(3,0);
     app_platform_vera_write_address(0x5000,0x10);
+#ifdef RC_PATTERN_TILES
+    /* A glyph number is eight coverage bits, MSB at the top. Each
+     * stripe can preserve a one-row mortar line or a sub-cell edge. */
+    for(n=0;n<2048;++n)
+        app_platform_vera_write_reg(3,(n>>3)&(128>>(n&7))?255:0);
+#else
+    /* One glyph selects the two inks for four rows each. */
     for(n=0;n<8;++n) app_platform_vera_write_reg(3,n<4?255:0);
+#endif
     for(n=20;n<27;++n) app_platform_vera_write_reg((unsigned char)n,0);
     app_platform_vera_write_reg(20,0x10);
     app_platform_vera_write_reg(21,0x20);
     app_platform_vera_write_reg(22,0x28);
     app_platform_vera_write_reg(9,0x71);
 }
-/* The leaf packs two sampled, solid-colour rows in each attribute.
- * NULL clears the overlay for the bitmap actor/weapon stripe. */
-#ifdef _Z80
-void rc_tile_attributes(const unsigned char*) __z88dk_fastcall;
+#ifdef RC_PATTERN_TILES
+#define RC_TILE_WRITE rc_pattern_column
 #else
-void rc_tile_attributes(const unsigned char*);
+#define RC_TILE_WRITE rc_tile_attributes
+#endif
+#ifdef _Z80
+void RC_TILE_WRITE(const unsigned char*) __z88dk_fastcall;
+#else
+void RC_TILE_WRITE(const unsigned char*);
 #endif
 static void tile_column(unsigned char col) {
     /* Each even/odd column uses the same 40-mode ray. VERA stride 128
      * advances one 64-cell map row per attribute write. */
+#ifdef RC_PATTERN_TILES
+    /* DATA1 advances glyphs while DATA0 advances the matching ink pairs. */
+    if(tile_pair) {
+        app_platform_vera_write_reg(5,1);
+        app_platform_vera_write_address(0x4200u+col,0x80);
+        app_platform_vera_write_reg(5,0);
+    }
+#endif
     app_platform_vera_write_address(0x4201u+col,0x80);
-    rc_tile_attributes(tile_pair?column_pixels:0);
+    RC_TILE_WRITE(tile_pair?column_pixels:0);
 }
+#undef RC_TILE_WRITE

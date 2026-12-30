@@ -1099,10 +1099,13 @@ APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_tiles_z80.asm
 # Separate 8.3 diagnostic. Both timed paths share RAYBENCH's game and engine.
 APP_SRCS_RAYBNCH2 = $(filter-out src/apps/games/raycast/audio.c src/apps/common/app_psg_effect.c,$(APP_SRCS_RAYBENCH))
 APP_DEFS_RAYBNCH2 = $(APP_DEFS_RAYBENCH) -DRC_BENCH2
+ifeq ($(RAYBENCH_PATTERNS),on)
+APP_DEFS_RAYBNCH2 += -DRC_PATTERN_TILES
+endif
 APP_6502_OPT_RAYBNCH2 = $(APP_6502_OPT_RAYBENCH) -DRC_FOREGROUND_COVERAGE
 APP_Z80_OPT_RAYBNCH2 = $(APP_Z80_OPT_RAYBENCH)
-APP_6502_SRCS_RAYBNCH2 = $(APP_6502_SRCS_RAYBENCH) src/apps/games/raycast/foreground_coverage.c src/platform/6502/app/raycast_tiles_6502.s
-APP_Z80_SRCS_RAYBNCH2 = $(APP_Z80_SRCS_RAYBENCH) src/platform/z80/app/raycast_tiles_z80.asm
+APP_6502_SRCS_RAYBNCH2 = $(APP_6502_SRCS_RAYBENCH) src/apps/games/raycast/foreground_coverage.c src/platform/6502/app/raycast_$(if $(filter on,$(RAYBENCH_PATTERNS)),patterns,tiles)_6502.s
+APP_Z80_SRCS_RAYBNCH2 = $(APP_Z80_SRCS_RAYBENCH) src/platform/z80/app/raycast_$(if $(filter on,$(RAYBENCH_PATTERNS)),patterns,tiles)_z80.asm
 app_6502_RAYBNCH2: raycast_engine_6502
 app_z80_RAYBNCH2: raycast_engine_z80
 .PHONY: app_6502_RAYBNCH2 app_z80_RAYBNCH2 raybench2

@@ -27,7 +27,7 @@ static uint8_t watch_expected[3];
 static const unsigned watch_address[3]={0x10000+164*160+78,0x10000+104*160+78,0x10000+112*160+84};
 static unsigned cost_active;
 static unsigned campaign_enabled,menu_enabled;
-static int tile_bench;
+static int tile_bench,pattern_bench;
 static const char* capture_prefix;
 static const char* capture_cpu;
 static unsigned hit_pending_at,hit_expiry_checked;
@@ -66,9 +66,15 @@ static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) 
                 int tiles=(id&3)==1 || (id&3)==2;
                 CHECK((machine->vera.composer[0][0]&32)==(tiles?32:0));
                 if(id<2) {
+                    /* This marker is a completed draw, not vertical blank.
+                     * Read live VRAM instead of the last scanned (torn) turn.
+                     * No emulated cycles run while exporting either view. */
+                    unsigned valid=machine->vera.scanout.valid;
                     char bmp[512];
+                    machine->vera.scanout.valid=0;
                     snprintf(bmp,sizeof bmp,"%s-%s-%s.bmp",capture_prefix,capture_cpu,tiles?"tile":"bitmap");
                     guest_frame(&machine->vera,bmp);
+                    machine->vera.scanout.valid=(uint8_t)valid;
                 }
                 if(!(id&3)) memcpy(bench_view[id/4],machine->vera.vram+0x11400,23040);
                 if(tiles) {
@@ -82,7 +88,7 @@ static void stack_trace(void* context,const emu_cpu_cycle* c,emu_result result) 
                         if(ink) ++populated;
                         if(id<4) {
                             if(ink) {
-                                CHECK(ink==((bench_view[0][at+160]&15)|(bench_view[0][at+800]&240)));
+                                check_wall_cell(row,x,bench_view[0]+at,ink);
                             } else {
                                 unsigned y;
                                 for(y=0;y<8;++y) CHECK(!memcmp(machine->vera.vram+0x11400+at+y*160,bench_view[0]+at+y*160,4));
@@ -454,6 +460,8 @@ int main(int argc,char** argv) {
     memcpy(saved,machine->vera.vram+0x1fa00,512);
     if(getenv("JRE8BOS_RAYCAST_BOARD_BENCH")) {
         const char* record;unsigned id,drawn,steps,video_count,drops,pose,health,health_first=0,count=0;
+        pattern_bench=symbol_find(argv[4],"_rc_pattern_column")!=0;
+        if(pattern_bench) puts("PATTERN: 256 native wall masks");
         tile_bench=strstr(argv[4],"RAYBNCH2.map")!=NULL;
         unsigned char layer1[7];
         memcpy(layer1,machine->vera.regs+20,7);

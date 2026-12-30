@@ -65,7 +65,11 @@ void transient_main(void) {
         rc_scene=RC_PLAY_SCENE;rc_game_new(&rc_world,&rc_camera);
 #ifdef RC_BENCH2
         budget=0;fresh=1;render();
+#ifdef RC_PATTERN_TILES
+        text(2,2,tile_mode?"B  GLYPH 40":"A  BITMAP 40",15);
+#else
         text(2,2,tile_mode?"B  TILE 40":"A  BITMAP 40",15);
+#endif
 #else
         cached_health=cached_kills=cached_state=cached_key=cached_notice=cached_damage=255;
         budget=0;settings();hud();minimap(1);fresh=1;render();

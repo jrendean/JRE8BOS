@@ -139,6 +139,61 @@ the vertical line at x=110 across the viewport (y=64..351, step 2) has
 sampler can miss narrow seams entirely or expand one row to four. This
 example illustrates the loss of depth cues at one pose.
 
+## Pattern experiment
+
+The X16 Wolf3D shareware folder contains compiled programs and separate
+wall, ray and distance resources. A 320-byte VERA address increment in the
+binary is consistent with writing a bitmap column. The files alone do not
+establish the inner loop. This experiment uses original RAYCAST wall data
+and a generated VERA font. It requires no Wolf3D files.
+
+Compare these completed 40-ray views at the same pose. The viewport pixels
+match across CPUs for each mode. The earlier captures sampled the last
+scanned frame, which could contain part of a turn. The emulator harness now
+exports live VRAM at the completed draw marker without advancing either CPU.
+
+| Bitmap 40 | Split tile 40T | Pattern tiles |
+| --- | --- | --- |
+| ![Original wall seams](images/raypatterns-bitmap.png) | ![Coarse split rows](images/raypatterns-split.png) | ![Thin seams and edges](images/raypatterns-glyph.png) |
+
+The split tile samples just two rows per cell. The experiment loads 256
+one-bit 8x8 glyphs at $5000..$57FF once on mode entry. Each bit of the glyph
+number selects a whole row. The native writers send the glyph number and ink
+pair through VERA's two strided ports. For two-colour cells the result is
+exact. If a wall, a seam and the ceiling share a cell, the first colour and
+the last differing colour win. Actor and weapon columns still use the bitmap.
+
+Across 96 poses per CPU (three zones, four views, eight angles), the test
+decoded each opaque tile from VRAM against its bitmap counterpart. One
+sample represents eight identical horizontal wall pixels on a ray. Of
+712,800 row samples on each CPU, the split rule gave 42,162 mismatches
+(5.92%) and the glyphs gave 666 (0.093%). The oracle also checks every
+transparent stripe against the underlying bitmap. This measures sampled
+colour fidelity, separate from perceived clarity on a physical display.
+
+| CPU | Fixed bitmap / glyph (ms) | Turn frames bitmap / glyph | Turn FPS bitmap / glyph |
+| --- | ---: | ---: | ---: |
+| 6502 | 76.92 / 71.36 | 64 / 64 | 9.77 / 9.79 |
+| Z80 | 143.99 / 137.84 | 46 / 50 | 6.82 / 7.29 |
+
+At 10 MHz the Z80 gained four pictures over 64 turn commands. The 6502
+already completed one picture per command. The split tile control produced
+56 pictures on Z80. The new path spends time encoding all eight rows and
+writing two bytes per cell. Across the three zones, hall render time fell
+9.9% on 6502 and 5.7% on Z80. With five nearby actors, only 2.8% of cells
+used the overlay and render time rose 2.1% and 3.0% respectively. Keep
+the pattern variant in the diagnostic while investigating cheaper column
+encoding. The default game and plain RAYBNCH2 use their original renderers.
+
+After a normal system and game build, run these from the repository root.
+The pattern build uses isolated files in `output/tests/raypatterns/`. The
+second command reuses the first build and reports per-zone detail and timing.
+
+```powershell
+./scripts/test/test_raycast_board_bench.ps1 -Patterns
+./scripts/test/test_raycast_board_bench.ps1 -Patterns -Scenes -SkipBuild
+```
+
 ## Workload and tradeoff
 
 The standalone build reuses the [board benchmark](RAYCAST_BOARD_BENCH.md),

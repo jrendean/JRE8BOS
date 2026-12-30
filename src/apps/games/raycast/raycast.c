@@ -299,7 +299,7 @@ void rc_prepare_foreground(unsigned char moved) {
     if(draw_flash!=(unsigned char)(rc_world.flash!=0)) for(PREP(i)=37;PREP(i)<=42;++PREP(i)) old_height[PREP(i)]=0;
     draw_flash=(unsigned char)(rc_world.flash!=0);
 }
-#ifdef RC_PLAN_BENCH
+#ifdef RC_WALL_PLANS
 /* Material, side and fog are resolved once per hit. Keep the low
  * nibble for the existing texture key and leave HUD colours intact. */
 unsigned char rc_wall_plan;
@@ -341,6 +341,9 @@ static void render(void) {
     }
 #endif
     if(half_clear) {app_bitmap_rect(0,VIEW_Y,320,VIEW_H,1,checkpoint);half_clear=0;}
+#if defined(RC_WALL_PLANS) && !defined(RC_BOARD_BENCH)
+    rc_wall_plan=(unsigned char)(detail==0 || detail==2);
+#endif
     moved=(unsigned char)(fresh || rendered_camera.x!=rc_camera.x || rendered_camera.y!=rc_camera.y || rendered_camera.angle!=rc_camera.angle);
     rc_prepare_foreground(moved);
 #ifdef RC_WALL_CACHE_LEAF
@@ -383,7 +386,7 @@ static void render(void) {
                 if(DRAW(height)>VIEW_H) DRAW(height)=VIEW_H;
                 if(DRAW(height)<2) DRAW(height)=2;
 #endif
-#ifdef RC_PLAN_BENCH
+#ifdef RC_WALL_PLANS
                 if(rc_wall_plan) {
                     DRAW(color)=wall_ink[DRAW(h).material<6?DRAW(h).material:1][(DRAW(h).side<<1)|(DRAW(h).distance>1536)];
                 } else

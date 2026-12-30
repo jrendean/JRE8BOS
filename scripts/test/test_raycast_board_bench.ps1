@@ -1,8 +1,9 @@
-param([switch]$SkipBuild,[switch]$Tiles,[switch]$Scenes,[switch]$Patterns,[switch]$WallPlans)
+param([switch]$SkipBuild,[switch]$Tiles,[switch]$Scenes,[switch]$Patterns,[switch]$WallPlans,[switch]$Packed)
+if($Packed){$WallPlans=$true}
 if($WallPlans -and ($Patterns -or $Tiles)){throw 'WallPlans compares two bitmap views; select it alone or with Scenes'}
 if(($Scenes -and !$WallPlans) -or $Patterns){$Tiles=$true}
 $name=if($Tiles){"RAYBNCH2"}else{"RAYBENCH"}
-$tag=if($WallPlans){'wallplans'}elseif($Patterns){'raypatterns'}elseif($Tiles){"raybench2"}else{"raycast-board"}
+$tag=if($Packed){'wallpacked'}elseif($WallPlans){'wallplans'}elseif($Patterns){'raypatterns'}elseif($Tiles){"raybench2"}else{"raycast-board"}
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../common/toolchain.ps1')
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -14,7 +15,7 @@ try {
     $options=@("RAYBENCH_PATTERNS=off","RAYBENCH_WALLS=off")
     if($Patterns -or $WallPlans){
         $build="output/tests/$tag/build"
-        $variant=if($WallPlans){'RAYBENCH_WALLS=on'}else{'RAYBENCH_PATTERNS=on'}
+        $variant=if($Packed){'RAYBENCH_WALLS=packed'}elseif($WallPlans){'RAYBENCH_WALLS=on'}else{'RAYBENCH_PATTERNS=on'}
         $options=@("OUTDIR=$build",$variant,'-o','raycast_engine_6502','-o','raycast_engine_z80')
         foreach($cpu in '6502','z80'){
             New-Item -ItemType Directory -Force "$build/$cpu/raycast-build","$build/sd/$cpu" |Out-Null
@@ -23,6 +24,7 @@ try {
             Copy-Item "output/$cpu/RAYENG.OVL" "$build/$cpu"
         }
     }
+    $planMarker=if($Packed){'^PLAN: bitmap 40 vs packed$'}else{'^PLAN: bitmap 40 vs absolute$'}
     $sceneTag=if($Patterns -or $WallPlans){$tag}else{"rc-scenes"}
     if(!$SkipBuild) {
         $previous=$ErrorActionPreference
@@ -72,10 +74,10 @@ try {
         }
         if($WallPlans) {
             $lines=Get-Content "output/logs/$tag-$cpu-emulator.log"
-            if(!($lines -match '^PLAN: ') -or !($lines -match 'mode=plan ')){throw "Missing wall plan A/B on $cpu"}
+            if(!($lines -match $planMarker) -or !($lines -match 'mode=plan ')){throw "Missing wall plan A/B on $cpu"}
             $lines -match '^BOARD '
         }
         Write-Output "PASS $cpu board benchmark"
     }
-    if($Scenes) { & scripts/performance/report_raycast_scenes.ps1 -Patterns:$Patterns -WallPlans:$WallPlans }
+    if($Scenes) { & scripts/performance/report_raycast_scenes.ps1 -Patterns:$Patterns -WallPlans:$WallPlans -Packed:$Packed }
 } finally {Remove-Item Env:JRE8BOS_RAYCAST_BOARD_BENCH -ErrorAction SilentlyContinue;Pop-Location}

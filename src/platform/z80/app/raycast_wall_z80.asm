@@ -1,8 +1,13 @@
 ; Private C fastcall RAM-column leaf, HL=checked five-byte work record.
 ; 144 RAM rows, only even slots in 40R; IX/IY and work record preserved. No IO.
 ; Scratch is nonreentrant, matching the 65C02 leaf; game IRQs are disconnected.
-IFDEF RC_PLAN_BENCH
-EXTERN _rc_wall_plan,_rc_joint_rows
+IFDEF RC_WALL_PLANS
+EXTERN _rc_wall_plan
+IFDEF RC_PACKED_JOINTS
+EXTERN _rc_joint_masks
+ELSE
+EXTERN _rc_joint_rows
+ENDIF
 ENDIF
 PUBLIC _rc_wall_build
 EXTERN _rc_column_half,rc_fill_even_z80,rc_fill_dense_z80
@@ -97,10 +102,62 @@ seam:   ld e,a
         add a,a
         or e
         ld (rc_wall_seam),a
-IFDEF RC_PLAN_BENCH
+IFDEF RC_WALL_PLANS
         ld a,(_rc_wall_plan)
         or a
         jr z,original
+IFDEF RC_PACKED_JOINTS
+        ld a,(ix+0)
+        and 7
+        ld l,a
+        ld h,0
+        ld de,_rc_joint_masks
+        add hl,de
+        ld c,(hl)
+        ld hl,(rc_wall_pixels)
+        ld a,(rc_wall_top)
+        add a,(ix+0)
+        dec a
+        ld e,a
+        ld d,0
+        add hl,de
+        ld a,(_rc_column_half)
+        or a
+        jr z,paint_sill
+        ld a,(rc_wall_pixels)
+        xor l
+        and 1
+        jr nz,original
+paint_sill:
+        ld (hl),$11
+        ld a,(_rc_column_half)
+        or a
+        jr nz,original
+        ld a,(ix+0)
+        cp 24
+        jr c,original         ; at 17..23 only some seams are visible
+        srl a
+        srl a
+        srl a
+        ld d,a
+        ld hl,(rc_wall_pixels)
+        ld a,l
+        or a
+        jr nz,original
+        ld a,(rc_wall_top)
+        ld l,a
+        ld a,(rc_wall_seam)
+        ld e,a
+        ld (hl),a
+        REPT 7
+        sla c
+        ld a,l
+        adc a,d
+        ld l,a
+        ld (hl),e
+        ENDR
+        jp done
+ELSE
         ld a,(ix+0)
         sub 17
         ld l,a
@@ -125,6 +182,7 @@ IFDEF RC_PLAN_BENCH
         ld a,$11
         ld (bc),a
         jp done
+ENDIF
 original:
 ENDIF
         ; Quotient/fraction/error/count stay in D/C/E/B for eight joints.

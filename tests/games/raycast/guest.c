@@ -28,7 +28,7 @@ static const unsigned watch_address[3]={0x10000+164*160+78,0x10000+104*160+78,0x
 static unsigned cost_active;
 static unsigned campaign_enabled,menu_enabled;
 static int tile_bench,pattern_bench;
-static unsigned plan_flag,plan_rows;
+static unsigned plan_flag,plan_rows,plan_masks;
 static const char* capture_prefix;
 static const char* capture_cpu;
 static unsigned hit_pending_at,hit_expiry_checked;
@@ -47,14 +47,22 @@ static void output(void* context,emu_tick tick,uint8_t data) {
 static void cycles(uint64_t n) {CHECK(emu_runner_cycles(&runner,n)==EMU_OK);}
 static void verify_wall_plans(void) {
     unsigned h,k;
-    CHECK(plan_rows && plan_rows+1024<=0x7d00);
+    if(plan_masks) CHECK(plan_masks+8<=0x7d00);
+    else CHECK(plan_rows && plan_rows+1024<=0x7d00);
     for(h=17;h<=144;++h) {
         uint8_t seen[144]={0},expected[144]={0};
-        unsigned y=(144-h)/2,rem=0;
+        unsigned y=(144-h)/2,rem=0,line=y;
         for(k=0;k<8;++k) {
-            unsigned loc=machine->ram[plan_rows+128*k+h-17],size=h/8;
-            CHECK(loc<144);
-            seen[loc]=1;
+            unsigned loc,size=h/8;
+            if(plan_masks) {
+                unsigned gap=h/8+!!(machine->ram[plan_masks+(h&7)]&(128>>k));
+                if(gap>2) seen[line]=1;
+                line+=gap;
+            } else {
+                loc=machine->ram[plan_rows+128*k+h-17];
+                CHECK(loc<144);
+                seen[loc]=1;
+            }
             rem+=h%8;
             if(rem>=8) {rem-=8;++size;}
             if(size>2) expected[y]=1;
@@ -476,6 +484,7 @@ int main(int argc,char** argv) {
     frames=symbol(argv[4],"_rc_frames");camera=symbol(argv[4],"_rc_camera");world=symbol(argv[4],"_rc_world");scene=symbol(argv[4],"_rc_scene");
     expect_center_order=symbol_find(argv[4],"_rc_render_column")!=0;
     column_pc=symbol_find(argv[4],"_rc_column_write");
+    plan_flag=symbol_find(argv[4],"_rc_wall_plan");
     if(machine->board->id==EMU_Z80) {
         rows_pc=symbol_find(argv[4],"_rc_column_pair_rows");
         if(rows_pc){
@@ -495,9 +504,11 @@ int main(int argc,char** argv) {
     if(getenv("JRE8BOS_RAYCAST_BOARD_BENCH")) {
         const char* record;unsigned id,drawn,steps,video_count,drops,pose,health,health_first=0,count=0;
         pattern_bench=symbol_find(argv[4],"_rc_pattern_column")!=0;
-        plan_flag=symbol_find(argv[4],"_rc_wall_plan");
-        if(plan_flag) plan_rows=symbol(argv[4],"_rc_joint_rows");
-        if(plan_flag) puts("PLAN: bitmap 40 vs precalculated walls");
+        if(plan_flag) {
+            plan_masks=symbol_find(argv[4],"_rc_joint_masks");
+            if(!plan_masks) plan_rows=symbol(argv[4],"_rc_joint_rows");
+        }
+        if(plan_flag) printf("PLAN: bitmap 40 vs %s\n",plan_masks?"packed":"absolute");
         if(pattern_bench) puts("PATTERN: 256 native wall masks");
         tile_bench=strstr(argv[4],"RAYBNCH2.map")!=NULL;
         unsigned char layer1[7];

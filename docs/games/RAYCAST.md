@@ -37,6 +37,115 @@ All four software slices are implemented and covered by the bounded emulator
 checks below. The 45-minute visual milestone was reached with real guest
 screenshots; hardware and release work remain separate.
 
+## Precomputed bitmap walls
+
+| Bitmap 40 | Precompiled seams and stronger face shading |
+| --- | --- |
+| ![Baseline passage](images/wall40-bitmap.png) | ![Wall plan passage](images/wall40-plan.png) |
+
+The comparison holds the angle, weapon, actors, 40 rays and all 144 rows
+constant. The B path separates face orientations by two palette levels on
+normal walls, uses a compiled material/side/distance lookup, and outlines
+the bottom of walls at least 17 rows high. This gives depth cues while
+keeping wall seams at their original row instead of rounding them to tiles.
+
+In the game, press **V once** from startup for bitmap **40** or twice for
+**40R**. These two views share the new face shading and wall joints. 40R
+still leaves alternate scanlines dark. The starting 80-ray view and the
+40T text overlay keep their previous wall styles. The comparison images
+above were taken in zone 1 at the same angle on the two emulated CPUs.
+
+### What the game precomputes
+
+Static data replaces the repeated projection work for wall courses. The game
+still casts the live map, resolves doors and composes actors each frame.
+For height h, each course is either floor(h/8) rows or one row taller. The
+remainder h mod 8 determines exactly which courses get that extra row.
+Eight one-byte masks encode all of these sequences. For instance, remainder
+four has mask 0x55, alternating ordinary and taller courses. Both native
+painters shift those bits into the carry flag and add the extra row directly.
+A 24-byte colour table resolves the material, face direction and far shading.
+
+Below 17 rows, walls are too small for a visible seam. Heights 17..23 use
+the original sparse seam test. Responsive 40R paints only the visible even
+rows, including the new floor outline when it falls on one of those rows.
+The lookup bytes and assembly live in RAYCAST.COM. No runtime file loading,
+new overlay, ROM change or Wolf3D data is needed.
+
+### Full lookup diagnostic
+
+The reference plan stores 128 heights (17 through 144) by eight seam positions
+as 1,024 bytes of constant data. Shorter walls have no course tall enough
+for a joint. The fixture checks all 1,024 entries against an independent
+integer error accumulator on both targets, including the 17..23 transition.
+The Z80 guest also compares the resulting walls after foreground composition.
+
+The source material for this experiment was the X16 Wolf3D folder supplied
+by the player. Its separate wall, distance and ray files suggest splitting
+static data from the inner loop. This project derives the table from its
+own projection formula and requires no external game files.
+
+Run the isolated diagnostic after the normal system/game build:
+
+```powershell
+./scripts/test/test_raycast_board_bench.ps1 -WallPlans
+./scripts/test/test_raycast_board_bench.ps1 -WallPlans -Scenes -SkipBuild
+```
+
+The full diagnostic keeps the HUD, minimap and sampler. The fixed A/B/B/A
+runs render 32 poses per trial. At 10 MHz the two-pass means were:
+
+| CPU | Classic 40 | Precompiled 40 | Time saved | Held-turn pictures over 64 commands |
+| --- | ---: | ---: | ---: | ---: |
+| 6502 | 75.88 ms | 74.17 ms | 2.25% | 64 to 64 |
+| Z80 | 144.72 ms | 140.58 ms | 2.87% | 46 to 48 |
+
+The figures include the diagnostic selector, lighting changes and extra
+sill writes. The table alone needs more space than the 6502 game has free.
+A trial link with the full game and the selector overran RAM by 301 bytes
+before the 512-byte stack reserve. The Z80 trial linked at 19,027 bytes.
+
+### Compact diagnostic and game checks
+
+The shipping lookup uses 8 bytes for seam placement versus 1,024 for the
+full prototype. Including the code and colours, the 6502 game ends at
+$7C95 (107 bytes before the $7D00 gate); the measured software stack used
+189 bytes. The Z80 COM is 18,089 bytes, the BSS head is $7D78 and the
+lowest observed SP is $8181. Neither board needs additional RAM.
+
+| CPU | Original bitmap 40 | Packed plan 40 | Fixed time saved | Held-turn pictures |
+| --- | ---: | ---: | ---: | ---: |
+| 6502 | 75.89 ms | 74.72 ms | 1.54% | 64 to 64 |
+| Z80 | 144.73 ms | 141.34 ms | 2.34% | 46 to 48 |
+
+These are 10 MHz emulator results, including the A/B switch on both paths.
+The elapsed-time changes are small. The clearer lighting is the main reason
+for selecting the packed version. Both playable guests passed the 40/40R
+even-row comparison, campaign, audio, mode changes, cancellation and cached
+launch tests. The native wall fixture checks guarded output for every height
+2..144, both row modes, 16 texture keys and six ink values on each CPU.
+
+```powershell
+./scripts/test/test_raycast_board_bench.ps1 -Packed
+./scripts/test/test_raycast_board_bench.ps1 -Packed -Scenes -SkipBuild
+```
+
+Across the three zones, each scene averages 24 poses. Times in milliseconds
+show classic 40 followed by the packed version.
+
+| CPU | Hall | Near wall | Door | Five actors |
+| --- | ---: | ---: | ---: | ---: |
+| 6502 | 50.66 / 50.22 | 30.09 / 30.29 | 38.14 / 38.09 | 93.52 / 91.46 |
+| Z80 | 96.34 / 94.82 | 57.07 / 56.81 | 72.47 / 71.67 | 184.29 / 178.84 |
+
+The isolated captures under `output/tests/wallpacked/` include bitmap and
+plan views for each CPU and zone. The scene report under that directory
+lists milliseconds per picture. At a near wall on the 6502 the extra ink
+cost about 0.20 ms. The 6502 held turn already reached the 10 Hz command
+limit. The Z80 completed one additional picture on each 32-command turn.
+These timings are emulator measurements. The installed boards still need
+a display check in motion.
+
 ## Design and budgets
 
 - Portable C, existing app SDK, no OS ABI or emulator device changes.
@@ -100,6 +209,7 @@ During live play R restarts the current zone and X operates the door.
 | Automatic rotating view | T | Keyboard/serial only |
 
 Walking speed, turning sensitivity, detail and sound are visible session settings.
+40 and 40R use [directional shading and a floor outline](#precomputed-bitmap-walls).
 40R combines 40 rays with 72 sampled viewport rows and dark alternate scanlines;
 the HUD/minimap stay at full resolution. V cycles 80 -> 40 -> 40R -> 40T -> 80.
 80 and 40 retain full vertical detail. In 40T, the second VERA layer draws

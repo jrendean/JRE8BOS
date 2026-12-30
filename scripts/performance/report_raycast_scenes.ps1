@@ -1,5 +1,7 @@
-param([switch]$Patterns,[switch]$WallPlans)
-$tag=if($WallPlans){'wallplans'}elseif($Patterns){"raypatterns"}else{"raybench2"}
+param([switch]$Patterns,[switch]$WallPlans,[switch]$Packed)
+if($Packed){$WallPlans=$true}
+$tag=if($Packed){'wallpacked'}elseif($WallPlans){'wallplans'}elseif($Patterns){"raypatterns"}else{"raybench2"}
+$planMarker=if($Packed){'^PLAN: bitmap 40 vs packed$'}else{'^PLAN: bitmap 40 vs absolute$'}
 $sceneTag=if($Patterns -or $WallPlans){$tag}else{"rc-scenes"}
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -8,7 +10,7 @@ try {
     $rows=foreach($machine in '6502','z80'){
         foreach($zone in 1..3){
             $lines=Get-Content "output/logs/$sceneTag-$machine-$zone.log"
-            if($WallPlans -and !($lines -match '^PLAN: ')){throw "Wrong wall diagnostic for $machine zone $zone"}
+            if($WallPlans -and !($lines -match $planMarker)){throw "Wrong wall diagnostic for $machine zone $zone"}
             if($Patterns) {
                 $detail=$lines -match '^DETAIL '
                 if(!$detail){throw "Missing detail comparison for $machine zone $zone"}

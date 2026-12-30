@@ -244,6 +244,8 @@ playable game. The player found 40T walls harder to read with little
 perceived speed change from 40. Prefer bitmap 40 for reduced detail.
 An isolated [VERA wall pattern experiment](games/RAYBENCH2.md#pattern-experiment)
 restores most seams, with smaller turn gains than 40T on Z80.
+Bitmap 40 and 40R now use [compiled joint masks and stronger face shading](games/RAYCAST.md#precomputed-bitmap-walls).
+Both emulators passed. Physical visibility feedback on this build is pending.
 Both-compiler models and actual guest lifecycle/combat/stream/stack checks pass.
 The user reports the initial prototype functioning well enough in the emulator
 and on both physical systems, 2026-12-08, with distracting foreground redraw.

@@ -1082,14 +1082,19 @@ app_z80_RAYCAST: raycast_engine_z80
 # tile layer to the game. Each diagnostic supplies its own rendering modes.
 # Diagnostic-only frontend: reuse the selected renderer, ABI and controls.
 APP_SRCS_RAYBENCH := $(APP_SRCS_RAYCAST) src/apps/common/app_serial_debug.c src/apps/common/app_platform_serial.c
-APP_DEFS_RAYBENCH = $(APP_DEFS_RAYCAST) -DRC_BOARD_BENCH
+APP_DEFS_RAYBENCH := $(APP_DEFS_RAYCAST) -DRC_BOARD_BENCH
 APP_6502_OPT_RAYBENCH := $(APP_6502_OPT_RAYCAST)
 APP_Z80_OPT_RAYBENCH := $(APP_Z80_OPT_RAYCAST)
-ifeq ($(RAYBENCH_WALLS),on)
-APP_DEFS_RAYBENCH += -DRC_PLAN_BENCH
-APP_6502_OPT_RAYBENCH += --asm-define RC_PLAN_BENCH
-APP_Z80_OPT_RAYBENCH += -Ca-DRC_PLAN_BENCH
+ifneq ($(filter on packed,$(RAYBENCH_WALLS)),)
+APP_DEFS_RAYBENCH += -DRC_WALL_PLANS
+APP_6502_OPT_RAYBENCH += --asm-define RC_WALL_PLANS
+APP_Z80_OPT_RAYBENCH += -Ca-DRC_WALL_PLANS
 APP_SRCS_RAYBENCH += src/apps/games/raycast/wall_plans.c
+ifeq ($(RAYBENCH_WALLS),packed)
+APP_DEFS_RAYBENCH += -DRC_PACKED_JOINTS
+APP_6502_OPT_RAYBENCH += --asm-define RC_PACKED_JOINTS
+APP_Z80_OPT_RAYBENCH += -Ca-DRC_PACKED_JOINTS
+endif
 endif
 APP_6502_SRCS_RAYBENCH := $(APP_6502_SRCS_RAYCAST)
 APP_Z80_SRCS_RAYBENCH := $(APP_Z80_SRCS_RAYCAST)
@@ -1116,6 +1121,12 @@ app_6502_RAYBNCH2: raycast_engine_6502
 app_z80_RAYBNCH2: raycast_engine_z80
 .PHONY: app_6502_RAYBNCH2 app_z80_RAYBNCH2 raybench2
 raybench2: app_6502_RAYBNCH2 app_z80_RAYBNCH2
+# Only full-row and responsive 40 share the packed wall palette. Keep the
+# board diagnostics above independent of the selected playable renderer.
+APP_SRCS_RAYCAST += src/apps/games/raycast/wall_plans.c
+APP_DEFS_RAYCAST += -DRC_WALL_PLANS -DRC_PACKED_JOINTS
+APP_6502_OPT_RAYCAST += --asm-define RC_WALL_PLANS --asm-define RC_PACKED_JOINTS
+APP_Z80_OPT_RAYCAST += -Ca-DRC_WALL_PLANS -Ca-DRC_PACKED_JOINTS
 raycast: app_6502_RAYCAST app_z80_RAYCAST
 	$(PS_SCRIPT) scripts/build/stage_raycast.ps1 -OutputRoot "$(OUTDIR)"
 test_raycast:

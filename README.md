@@ -70,9 +70,7 @@ The accepted [PCM scrub](docs/completed/audio/PCM_PERFORMANCE.md) raises stereo 
 game for both CPUs: textured walls, sentinel combat, keycard/security door,
 health pickups, minimap, title/help and an exit objective. Build/stage with
 `make raycast`, then run `GAMES/RAYCAST`. Install its matching COM and two OVLs
-together. The prototype and improved foreground redraw have user feedback;
-fine turning and combat feedback have user feedback. Press V three times to try 40T,
-which trades wall detail for faster turns. [Gameplay measurements](docs/games/RAYBENCH2.md#gameplay).
+together. Press **V** to cycle through 80, 40 and 40R.
 
 [SIEVE](docs/performance/SIEVE.md) runs repeated C/assembly prime benchmarks with one command,
 compact VSYNC results and app-specific compiler profiles. Both-CPU emulator

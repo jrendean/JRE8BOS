@@ -45,7 +45,7 @@ foreach($board in @(@('6502',$Port6502),@('z80',$PortZ80))) {
             Send-Console(' ');$reply=Read-Console 6000;$transcript+=$reply
             if($reply -match 'GAMES>'){throw 'Game returned during help return'}
             # Discrete UART commands; these do not exercise held SNES input.
-            foreach($key in @('a','d','w','s',' ','p','p','v','v','v','h',' ','a','d','v','k','e','r')) {
+            foreach($key in @('a','d','w','s',' ','p','p','v','v','h',' ','a','d','v','k','e','r')) {
                 $delay=if($key -eq 'h' -or $key -eq ' '){6000}else{400}
                 Send-Console($key);$reply=Read-Console $delay;$transcript+=$reply
                 if($reply -match 'GAMES>'){throw 'Game returned during commands'}
@@ -57,7 +57,7 @@ foreach($board in @(@('6502',$Port6502),@('z80',$PortZ80))) {
             $playing=$false;$exits+=$clock.ElapsedMilliseconds
         }
         Send-Console("CD \`r");$transcript+=Read-Console 8000 -Prompt
-        $results+=[pscustomobject]@{cpu=$board[0];port=$board[1];baud=$Baud;staged_headers_checked=[bool]$CheckStaged;staged_crc_checked=[bool]$CheckStaged;exit_console_ms=$exits;scope='UART launch/help-return, 40T commands, retry and q/Ctrl-C return only; no screen or held-controller observation';transcript=$transcript}
+        $results+=[pscustomobject]@{cpu=$board[0];port=$board[1];baud=$Baud;staged_headers_checked=[bool]$CheckStaged;staged_crc_checked=[bool]$CheckStaged;exit_console_ms=$exits;scope='UART launch/help-return, 80/40/40R cycling, retry and q/Ctrl-C return only; no screen or held-controller observation';transcript=$transcript}
         Write-Output "PASS $($board[0]) $($board[1]): two launches and console returns"
     } finally {
         [IO.File]::WriteAllText((Join-Path $repo "output/logs/$LogPrefix-physical-$($board[0]).txt"),$transcript)

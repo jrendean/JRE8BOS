@@ -1,12 +1,11 @@
-param([switch]$Snapshot,[switch]$Scenarios,[switch]$Tiles,[string[]]$Case=@('baseline','selected'))
+param([switch]$Snapshot,[switch]$Scenarios,[string[]]$Case=@('baseline','selected'))
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../common/toolchain.ps1')
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $root=Join-Path $repo 'output/tests/raycast-inventory'
 Push-Location $repo
 try {
-    if($Tiles -and !$Scenarios){throw 'Use -Tiles with -Scenarios and a 40T build'}
-    $modes=if($Tiles){@('40','40T')}else{@('80','40','40R')}
+    $modes=@('80','40','40R')
     if($Snapshot) {
         foreach($cpu in @('6502','z80')) {
             $d=Join-Path $root "selected/$cpu"
@@ -21,7 +20,6 @@ try {
     foreach($name in $Case) {
         foreach($mode in $modes) {
             if($mode -eq '40'){$env:JRE8BOS_RAYCAST_DETAIL40=1}
-            if($mode -eq '40T'){$env:JRE8BOS_RAYCAST_DETAIL40T=1}
             if($mode -eq '40R'){$env:JRE8BOS_RAYCAST_RESPONSIVE=1}
             try {
                 foreach($cpu in @('6502','z80')) {
@@ -32,7 +30,7 @@ try {
                     if($LASTEXITCODE){throw "Profile failed: $log"}
                     Write-Output "PASS $name $mode $cpu $suffix"
                 }
-            } finally {Remove-Item Env:JRE8BOS_RAYCAST_DETAIL40,Env:JRE8BOS_RAYCAST_DETAIL40T,Env:JRE8BOS_RAYCAST_RESPONSIVE -ErrorAction SilentlyContinue}
+            } finally {Remove-Item Env:JRE8BOS_RAYCAST_DETAIL40,Env:JRE8BOS_RAYCAST_RESPONSIVE -ErrorAction SilentlyContinue}
         }
     }
 } finally {

@@ -1,7 +1,5 @@
 # RAYCAST physical mode benchmark
 
-For the separate bitmap versus VERA tile experiment use [RAYBENCH2](RAYBENCH2.md).
-
 2026-12-09. The user reported that revision 8 works on both boards, Z80 is
 substantially slower, and 40R might feel slower than 40. This bounded diagnostic
 compares the same scene and scripted work in both modes, separating render cost

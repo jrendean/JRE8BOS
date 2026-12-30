@@ -64,9 +64,7 @@ void rc_clock(void) {
     app_platform_vera_write_reg(7,1);
 #endif
     ++rc_video_frames;
-#ifndef RC_BENCH2
     rc_audio_tick();
-#endif
     if(rc_timing_active) {if(++phase==6) {phase=0;sample();}} else phase=0;
 }
 void rc_poll(void) {

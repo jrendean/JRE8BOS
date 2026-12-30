@@ -51,8 +51,8 @@ keeping wall seams at their original row instead of rounding them to tiles.
 
 In the game, press **V once** from startup for bitmap **40** or twice for
 **40R**. These two views share the new face shading and wall joints. 40R
-still leaves alternate scanlines dark. The starting 80-ray view and the
-40T text overlay keep their previous wall styles. The comparison images
+still leaves alternate scanlines dark. The starting 80-ray view retains
+its original wall style. The comparison images
 above were taken in zone 1 at the same angle on the two emulated CPUs.
 
 ### What the game precomputes
@@ -205,7 +205,7 @@ During live play R restarts the current zone and X operates the door.
 | Sound on/off | M | Keyboard/serial only |
 | Walk speed 1..3 | [ / ] | Keyboard/serial only |
 | Turn sensitivity 1..3 | K cycles fine/normal/fast | Keyboard/serial only |
-| Detail 80 / 40 / 40R / 40T | V cycles modes | Keyboard/serial only |
+| Detail 80 / 40 / 40R | V cycles modes | Keyboard/serial only |
 | Automatic rotating view | T | Keyboard/serial only |
 
 The HUD groups each key with its value. `[` lowers walking speed and `]`
@@ -213,12 +213,8 @@ raises it (SPD, 1..3). `K` cycles turning sensitivity (TURN, 1..3).
 Walking speed, turning sensitivity, detail and sound are session settings.
 40 and 40R use [directional shading and a floor outline](#precomputed-bitmap-walls).
 40R combines 40 rays with 72 sampled viewport rows and dark alternate scanlines;
-the HUD/minimap stay at full resolution. V cycles 80 -> 40 -> 40R -> 40T -> 80.
-80 and 40 retain full vertical detail. In 40T, the second VERA layer draws
-walls in 8-pixel strips with a colour sample every four rows. The weapon
-and rays containing actors use the detailed bitmap. Expect coarser wall
-edges, particularly at long range. Try 40 and 40T from the same position
-with the same turn speed. [Gameplay measurements](RAYBENCH2.md#gameplay)
+the HUD/minimap stay at full resolution. V cycles 80 -> 40 -> 40R -> 80.
+80 and 40 retain full vertical detail.
 
 Each launch starts at walking speed 1, fine turning 1, 80 rays and sound on;
 R retains these settings while retrying or advancing a zone. Fine turning advances

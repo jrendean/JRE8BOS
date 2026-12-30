@@ -915,7 +915,6 @@ endef
 
 $(foreach app,$(filter-out BASIC VI EDIT GAMECFG,$(APP_NAMES)),$(eval $(call APP_6502_RULE,$(app))))
 $(eval $(call APP_6502_RULE,RAYBENCH))
-$(eval $(call APP_6502_RULE,RAYBNCH2))
 
 app_6502_EDIT: app_6502_VI
 	$(PS_SCRIPT) scripts/build/build_editor.ps1 -Frontend EDIT -Machine 6502 -ToolRoot "$(TOOLROOT)" -OutDir "$(OUTDIR)"
@@ -1022,7 +1021,6 @@ endef
 
 $(foreach app,$(filter-out BASIC VI EDIT GAMECFG MODPLAY,$(APP_NAMES)),$(eval $(call APP_Z80_RULE,$(app))))
 $(eval $(call APP_Z80_RULE,RAYBENCH))
-$(eval $(call APP_Z80_RULE,RAYBNCH2))
 
 app_6502_MODPLAY: file_picker_6502
 
@@ -1078,8 +1076,6 @@ raycast_engine_z80:
 	$(PS_SCRIPT) scripts/build/build_raycast_engine.ps1 -Machine z80 -OutDir "$(OUTDIR)" -ToolRoot "$(TOOLROOT)" $(RAYCAST_Z80_ENGINE_OPTIONS)
 app_6502_RAYCAST: raycast_engine_6502
 app_z80_RAYCAST: raycast_engine_z80
-# Snapshot the benchmark sources and flags before adding the selectable
-# tile layer to the game. Each diagnostic supplies its own rendering modes.
 # Diagnostic-only frontend: reuse the selected renderer, ABI and controls.
 APP_SRCS_RAYBENCH := $(APP_SRCS_RAYCAST) src/apps/common/app_serial_debug.c src/apps/common/app_platform_serial.c
 APP_DEFS_RAYBENCH := $(APP_DEFS_RAYCAST) -DRC_BOARD_BENCH
@@ -1103,24 +1099,6 @@ app_z80_RAYBENCH: raycast_engine_z80
 .PHONY: app_6502_RAYBENCH app_z80_RAYBENCH raybench
 raybench: app_6502_RAYBENCH app_z80_RAYBENCH
 
-APP_6502_OPT_RAYCAST += -DRC_GAME_TILES -DRC_FOREGROUND_COVERAGE
-APP_Z80_OPT_RAYCAST += -DRC_GAME_TILES
-APP_6502_SRCS_RAYCAST += src/apps/games/raycast/foreground_coverage.c src/platform/6502/app/raycast_tiles_6502.s
-APP_Z80_SRCS_RAYCAST += src/platform/z80/app/raycast_tiles_z80.asm
-# Separate 8.3 diagnostic. Both timed paths share RAYBENCH's game and engine.
-APP_SRCS_RAYBNCH2 = $(filter-out src/apps/games/raycast/audio.c src/apps/common/app_psg_effect.c,$(APP_SRCS_RAYBENCH))
-APP_DEFS_RAYBNCH2 = $(APP_DEFS_RAYBENCH) -DRC_BENCH2
-ifeq ($(RAYBENCH_PATTERNS),on)
-APP_DEFS_RAYBNCH2 += -DRC_PATTERN_TILES
-endif
-APP_6502_OPT_RAYBNCH2 = $(APP_6502_OPT_RAYBENCH) -DRC_FOREGROUND_COVERAGE
-APP_Z80_OPT_RAYBNCH2 = $(APP_Z80_OPT_RAYBENCH)
-APP_6502_SRCS_RAYBNCH2 = $(APP_6502_SRCS_RAYBENCH) src/apps/games/raycast/foreground_coverage.c src/platform/6502/app/raycast_$(if $(filter on,$(RAYBENCH_PATTERNS)),patterns,tiles)_6502.s
-APP_Z80_SRCS_RAYBNCH2 = $(APP_Z80_SRCS_RAYBENCH) src/platform/z80/app/raycast_$(if $(filter on,$(RAYBENCH_PATTERNS)),patterns,tiles)_z80.asm
-app_6502_RAYBNCH2: raycast_engine_6502
-app_z80_RAYBNCH2: raycast_engine_z80
-.PHONY: app_6502_RAYBNCH2 app_z80_RAYBNCH2 raybench2
-raybench2: app_6502_RAYBNCH2 app_z80_RAYBNCH2
 # Only full-row and responsive 40 share the packed wall palette. Keep the
 # board diagnostics above independent of the selected playable renderer.
 APP_SRCS_RAYCAST += src/apps/games/raycast/wall_plans.c

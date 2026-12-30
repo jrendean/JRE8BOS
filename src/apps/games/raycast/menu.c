@@ -63,7 +63,7 @@ static void draw(unsigned char scene,unsigned char muted,rc_draw_text text) {
         text(3,19,"PAUSE           P          START",15);
         text(3,20,"QUIT            Q          SELECT",15);
         text(3,22,"[ ] WALK SPEED  K TURN RATE",6);
-        text(3,23,"V 80/40/40R/40T  M SOUND  T AUTO",6);
+        text(3,23,"V 80/40/40R  M SOUND  T AUTO",6);
         text(3,25,"[^] [>] [V] [<]  HIT DIRECTION",10);
         text(3,28,"H / PAD Y OR ENTER / A B  RETURN",14);
     }

@@ -1,7 +1,7 @@
 param([ValidateSet('6502','z80')][string[]]$Machine=@('6502','z80'),
-      [string]$Port6502='COM3',[string]$PortZ80='COM4',[int]$Baud=38400,[switch]$Tiles)
-$program=if($Tiles){"RAYBNCH2"}else{"RAYBENCH"}
-$tag=if($Tiles){"raybench2"}else{"raycast-board"}
+      [string]$Port6502='COM3',[string]$PortZ80='COM4',[int]$Baud=38400)
+$program='RAYBENCH'
+$tag='raycast-board'
 # Physical wall time from UART markers, not emulated cycles or assumed CPU Hz.
 # BEGIN/END receipt includes marker transmission and host scheduling uncertainty.
 $ErrorActionPreference='Stop'
@@ -19,8 +19,7 @@ foreach($cpu in $Machine) {
         if($reply -notmatch 'A:\\>|GAMES>'){throw "No prompt on $name"}
         Send-Console("CD \`r");$text+=Read-Console 8000 -Prompt
         Send-Console("DIR GAMES`r");$reply=Read-Console 12000 -Prompt;$text+=$reply
-        $required=@("$program.COM","RAYENG.OVL")
-        if(!$Tiles){$required+=@("RAYCAST.COM","RAYMENU.OVL")}
+        $required=@("$program.COM","RAYENG.OVL","RAYCAST.COM","RAYMENU.OVL")
         foreach($file in $required) {
             $size=(Get-Item (Join-Path $repo "output/$cpu/$file")).Length
             $pattern='\s'+$size+'\s+'+[regex]::Escape($file)+'(?:\s|$)'
@@ -45,7 +44,7 @@ foreach($cpu in $Machine) {
                     if($id -ge 4){if($id -eq 4){$healthFirst=$health};if($angle -ne 0 -or $video -lt 192 -or $health -ne $healthFirst){throw 'Held-turn result differs'}}
                     $ms=$ends[$id]-$begins[$id]
                     if($ms -le 0){throw 'Invalid UART timing interval'}
-                    $rows+=[pscustomobject]@{cpu=$cpu;port=$name;trial=$id;mode=$(if(($id%4) -in 1,2){if($Tiles){'tile'}else{'40R'}}else{if($Tiles){'bitmap'}else{'40'}});phase=$(if($id -lt 4){'render'}else{'paced'});wall_ms=[Math]::Round($ms,2);frames=$frames;steps=$steps;video=$video;dropped=$drops;angle=$angle;health=$health;ms_per_completed_frame=[Math]::Round($ms/$frames,2);run_complete=$false;source='UART line receipt; 5 ms polling plus host scheduling/marker overhead'}
+                    $rows+=[pscustomobject]@{cpu=$cpu;port=$name;trial=$id;mode=$(if(($id%4) -in 1,2){'40R'}else{'40'});phase=$(if($id -lt 4){'render'}else{'paced'});wall_ms=[Math]::Round($ms,2);frames=$frames;steps=$steps;video=$video;dropped=$drops;angle=$angle;health=$health;ms_per_completed_frame=[Math]::Round($ms/$frames,2);run_complete=$false;source='UART line receipt; 5 ms polling plus host scheduling/marker overhead'}
                     ++$count;Write-Output "$cpu trial $id ($($rows[-1].mode)) : $([Math]::Round($ms,1)) ms, $frames frames"
                 }
             }

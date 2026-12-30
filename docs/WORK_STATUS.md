@@ -237,15 +237,12 @@ The remaining non-emulator work is enumerated in [NEXT_WORK](NEXT_WORK.md#remain
 prototype, built/staged and emulator-validated on both CPUs, 2026-12-07.
 Textured walls, collision, five sentinels, shooting, health, minimap, exit,
 pause/reset, sound, detail/speed controls and cached relaunch are implemented.
-An optional [40T tile mode](games/RAYBENCH2.md#gameplay) follows 40R on V.
-The original 80-ray view remains the default. The physical comparison
-used RAYBNCH2. Both boards passed CRC32 and serial launch/exit checks for the
-playable game. The player found 40T walls harder to read with little
-perceived speed change from 40. Prefer bitmap 40 for reduced detail.
-An isolated [VERA wall pattern experiment](games/RAYBENCH2.md#pattern-experiment)
-restores most seams, with smaller turn gains than 40T on Z80.
-Bitmap 40 and 40R now use [compiled joint masks and stronger face shading](games/RAYCAST.md#precomputed-bitmap-walls).
-Both emulators passed. Physical visibility feedback on this build is pending.
+V cycles through 80 (default), 40 and 40R. The player found the tile walls
+harder to read with little speed gain over bitmap 40, so the tile experiment
+was retired. Removing it saved 941 bytes in the 6502 executable and 633 bytes
+in the Z80 executable. Both boards passed serial launch and exit checks before removal.
+Bitmap 40 and 40R use [compiled joint masks and stronger face shading](games/RAYCAST.md#precomputed-bitmap-walls).
+Both emulators passed. The player reported a clearer view and a small speed gain.
 Both-compiler models and actual guest lifecycle/combat/stream/stack checks pass.
 The user reports the initial prototype functioning well enough in the emulator
 and on both physical systems, 2026-12-08, with distracting foreground redraw.
